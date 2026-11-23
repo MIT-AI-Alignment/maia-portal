@@ -1,0 +1,267 @@
+<script lang="ts">
+	import { tick } from 'svelte';
+	import { page } from '$app/stores';
+	import { addAnnotation, addComment, db, me, peopleById, removeAnnotation } from '$lib/portal/store';
+	import { REACTIONS, REACTION_LIST, type Annotation, type ReactionKey } from '$lib/portal/model';
+	import { ago } from '$lib/portal/format';
+	import Avatar from '$lib/portal/components/Avatar.svelte';
+	import RoleTag from '$lib/portal/components/RoleTag.svelte';
+	import CommentThread from '$lib/portal/components/CommentThread.svelte';
+
+	$: post = $db.posts.find(p => p.id === $page.params.id);
+	$: author = post && $peopleById.get(post.authorId);
+	$: annotations = post ? $db.annotations.filter(a => a.postId === post.id) : [];
+	$: comments = post ? $db.comments.filter(c => c.postId === post.id) : [];
+
+	let sort: 'top' | 'new' = 'top';
+	const karma = (votes: Record<string, number>) => Object.values(votes).reduce((sum, value) => sum + value, 0);
+	$: roots = comments.filter(c => !c.parentId).sort((a, b) =>
+		sort === 'top' ? karma(b.votes) - karma(a.votes) || a.createdAt.localeCompare(b.createdAt) : b.createdAt.localeCompare(a.createdAt));
+
+	// --- Highlights ----------------------------------------------------------
+	// Paragraph text is cut at every annotation boundary; a segment is marked when
+	// at least one annotation covers it.
+	type Segment = { text: string; ids: string[] };
+	function segments(text: string, list: Annotation[]): Segment[] {
+		const cuts = [...new Set([0, text.length, ...list.flatMap(a => [a.start, a.end])])]
+			.filter(cut => cut >= 0 && cut <= text.length).sort((a, b) => a - b);
+		return cuts.slice(0, -1).map((from, index) => ({
+			text: text.slice(from, cuts[index + 1]),
+			ids: list.filter(a => a.start <= from && a.end >= cuts[index + 1]).map(a => a.id)
+		}));
+	}
+
+	// Margin entries: annotations on the same span are shown together.
+	type Group = { key: string; start: number; end: number; quote: string; items: Annotation[] };
+	function groups(text: string, list: Annotation[]): Group[] {
+		const map = new Map<string, Group>();
+		for (const a of [...list].sort((x, y) => x.start - y.start || x.createdAt.localeCompare(y.createdAt))) {
+			const key = `${a.para}:${a.start}:${a.end}`;
+			if (!map.has(key)) map.set(key, { key, start: a.start, end: a.end, quote: text.slice(a.start, a.end), items: [] });
+			map.get(key)!.items.push(a);
+		}
+		return [...map.values()];
+	}
+	const reactionCounts = (items: Annotation[]) =>
+		(Object.keys(REACTIONS) as ReactionKey[])
+			.map(key => ({ key, who: items.filter(a => a.reaction === key).map(a => a.authorId) }))
+			.filter(entry => entry.who.length);
+
+	let active: string[] = []; // annotation ids emphasised by hovering the text or the margin
+
+	// --- Selection toolbar ---------------------------------------------------
+	let pending: { para: number; start: number; end: number; quote: string; x: number; y: number } | null = null;
+	let noting = false;
+	let note = '';
+	let composer: HTMLTextAreaElement;
+	let draft = '';
+	let quote = '';
+
+	function readSelection() {
+		if (noting) return;
+		const selection = window.getSelection();
+		if (!selection || selection.isCollapsed || !selection.rangeCount) return (pending = null);
+		const range = selection.getRangeAt(0);
+		const element = (node: Node) => (node instanceof Element ? node : node.parentElement)?.closest<HTMLElement>('[data-para]');
+		const paragraph = element(range.startContainer);
+		if (!paragraph || paragraph !== element(range.endContainer)) return (pending = null);
+		const before = document.createRange();
+		before.selectNodeContents(paragraph);
+		before.setEnd(range.startContainer, range.startOffset);
+		const raw = range.toString();
+		const start = before.toString().length + (raw.length - raw.trimStart().length);
+		const text = raw.trim();
+		if (text.length < 3) return (pending = null);
+		const box = range.getBoundingClientRect();
+		// Keep the toolbar (about 600px wide, wrapping on phones) inside the viewport.
+		const half = Math.min(300, window.innerWidth / 2 - 8);
+		pending = {
+			para: Number(paragraph.dataset.para), start, end: start + text.length, quote: text,
+			x: Math.min(Math.max(box.left + box.width / 2, half + 8), window.innerWidth - half - 8), y: box.top
+		};
+	}
+
+	function clear() {
+		pending = null;
+		noting = false;
+		note = '';
+		window.getSelection()?.removeAllRanges();
+	}
+	function addReaction(reaction: ReactionKey) {
+		if (!pending || !post) return;
+		addAnnotation({ postId: post.id, para: pending.para, start: pending.start, end: pending.end, reaction });
+		clear();
+	}
+	function saveNote() {
+		if (!pending || !post || !note.trim()) return;
+		addAnnotation({ postId: post.id, para: pending.para, start: pending.start, end: pending.end, note: note.trim() });
+		clear();
+	}
+	async function quoteInComment() {
+		if (!pending) return;
+		quote = pending.quote;
+		clear();
+		await tick();
+		composer.focus();
+		composer.scrollIntoView({ block: 'center', behavior: 'smooth' });
+	}
+	function toggleGroupReaction(group: Group, reaction: ReactionKey) {
+		if (!post) return;
+		addAnnotation({ postId: post.id, para: Number(group.key.split(':')[0]), start: group.start, end: group.end, reaction });
+	}
+	function send() {
+		if (!post || !draft.trim()) return;
+		addComment(post.id, draft, quote ? { quote } : {});
+		draft = '';
+		quote = '';
+	}
+</script>
+
+<svelte:head><title>{post?.title ?? 'Post'} · MAIA forum</title></svelte:head>
+<svelte:document on:selectionchange={() => { if (!window.getSelection()?.toString()) { if (!noting) pending = null; } }} />
+
+<div class="p-page">
+	<a class="p-link p-small" href="/portal/forum/">← Forum</a>
+	{#if !post}
+		<p class="p-card p-empty">This post does not exist.</p>
+	{:else}
+		<header class="post-head">
+			<h1>{post.title}</h1>
+			<div class="byline">
+				<Avatar name={author?.name ?? '?'} small />
+				<strong>{author?.name}</strong>
+				{#if author}<RoleTag role={author.role} />{/if}
+				<span class="p-muted p-small">{ago(post.createdAt)}</span>
+				{#if post.source}
+					<a class="p-link p-small" href={post.source.url} target="_blank" rel="noopener">Original: {post.source.label} ↗</a>
+				{/if}
+			</div>
+		</header>
+
+		<p class="p-small p-muted hint">Select any text to react to it, leave a margin note, or quote it in a comment.</p>
+
+		<!-- svelte-ignore a11y-no-static-element-interactions -->
+		<div class="article" on:mouseup={readSelection} on:keyup={readSelection} on:touchend={readSelection}>
+			{#each post.paragraphs as text, index}
+				{@const here = annotations.filter(a => a.para === index)}
+				<div class="line">
+					<!-- Segments must stay on one line: paragraph offsets count text characters. -->
+					<p data-para={index}>{#each segments(text, here) as segment}{#if segment.ids.length}<mark class:active={segment.ids.some(id => active.includes(id))} on:mouseenter={() => (active = segment.ids)} on:mouseleave={() => (active = [])}>{segment.text}</mark>{:else}{segment.text}{/if}{/each}</p>
+					<div class="margin">
+						{#each groups(text, here) as group (group.key)}
+							{@const ids = group.items.map(a => a.id)}
+							<!-- svelte-ignore a11y-no-static-element-interactions -->
+							<div class="note" class:active={ids.some(id => active.includes(id))} on:mouseenter={() => (active = ids)} on:mouseleave={() => (active = [])}>
+								<div class="reactions">
+									{#each reactionCounts(group.items) as entry}
+										<button
+											type="button" class="reaction" class:on={!!$me && entry.who.includes($me.id)}
+											title={entry.who.map(id => $peopleById.get(id)?.name ?? id).join(', ')}
+											on:click={() => toggleGroupReaction(group, entry.key)}
+										>{REACTIONS[entry.key]} <span class="p-num">{entry.who.length}</span></button>
+									{/each}
+								</div>
+								{#each group.items.filter(a => a.note) as item (item.id)}
+									<div class="note-body">
+										<span class="who">{$peopleById.get(item.authorId)?.name ?? 'Someone'}</span>
+										{item.note}
+										{#if item.authorId === $me?.id}
+											<button type="button" class="remove" on:click={() => removeAnnotation(item.id)}>Remove</button>
+										{/if}
+									</div>
+								{/each}
+							</div>
+						{/each}
+					</div>
+				</div>
+			{/each}
+		</div>
+
+		<section class="discussion">
+			<div class="p-row">
+				<h2>{comments.length} comments</h2>
+				<div class="sort">
+					<button type="button" class:on={sort === 'top'} on:click={() => (sort = 'top')}>Top</button>
+					<button type="button" class:on={sort === 'new'} on:click={() => (sort = 'new')}>New</button>
+				</div>
+			</div>
+			<form class="composer" on:submit|preventDefault={send}>
+				{#if quote}
+					<blockquote>{quote} <button type="button" class="remove" on:click={() => (quote = '')}>Remove quote</button></blockquote>
+				{/if}
+				<textarea class="p-input" bind:this={composer} bind:value={draft} placeholder="Add a comment, suggestion or take"></textarea>
+				<div><button class="p-btn primary" type="submit" disabled={!draft.trim()}>Comment</button></div>
+			</form>
+			{#each roots as comment (comment.id)}
+				<div class="root"><CommentThread {comment} /></div>
+			{/each}
+		</section>
+	{/if}
+</div>
+
+{#if pending}
+	<!-- svelte-ignore a11y-no-static-element-interactions -->
+	<div class="toolbar p-card" style="left: {pending.x}px; top: {pending.y}px" on:mousedown={event => { if (!noting) event.preventDefault(); }}>
+		{#if noting}
+			<form on:submit|preventDefault={saveNote}>
+				<!-- svelte-ignore a11y-autofocus -->
+				<input class="p-input" bind:value={note} placeholder="Margin note" autofocus on:keydown={event => event.key === 'Escape' && clear()} />
+				<button class="p-btn primary small" type="submit" disabled={!note.trim()}>Save</button>
+				<button class="p-btn quiet small" type="button" on:click={clear}>Cancel</button>
+			</form>
+		{:else}
+			{#each REACTION_LIST as [key, label]}
+				<button type="button" on:click={() => addReaction(key)}>{label}</button>
+			{/each}
+			<span class="divider"></span>
+			<button type="button" on:click={() => (noting = true)}><i class="fa-regular fa-note-sticky" aria-hidden="true"></i> Note</button>
+			<button type="button" on:click={quoteInComment}><i class="fa-solid fa-quote-left" aria-hidden="true"></i> Quote</button>
+		{/if}
+	</div>
+{/if}
+
+<style>
+	.post-head { margin: 12px 0 8px; max-width: 720px; }
+	.post-head h1 { font-size: 26px; line-height: 1.25; }
+	.byline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+	strong { font-weight: 600; }
+	.hint { margin: 0 0 20px; }
+
+	.line { display: grid; grid-template-columns: minmax(0, 660px) minmax(0, 280px); gap: 28px; }
+	.line p { margin: 0 0 18px; font-size: 16.5px; line-height: 1.7; }
+	mark { background: var(--p-mark); color: inherit; border-radius: 2px; cursor: default; }
+	mark.active { background: var(--p-mark-strong); }
+	.margin { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; }
+	.note { padding-left: 10px; border-left: 2px solid var(--maia-border); font-size: 13px; line-height: 1.45; }
+	.note.active { border-left-color: var(--maia-accent); }
+	.reactions { display: flex; flex-wrap: wrap; gap: 4px; }
+	.reactions:not(:empty) + .note-body { margin-top: 6px; }
+	.reaction { padding: 0 6px; border: 1px solid var(--maia-border); border-radius: 4px; font-size: 12px; }
+	.reaction.on { border-color: var(--maia-accent); background: var(--p-mark); }
+	.note-body + .note-body { margin-top: 6px; }
+	.who { font-weight: 600; margin-right: 4px; }
+	.remove { color: var(--maia-muted); font-size: 12px; text-decoration: underline; text-underline-offset: 2px; margin-left: 4px; }
+
+	.discussion { max-width: 660px; margin-top: 16px; padding-top: 20px; border-top: 1px solid var(--maia-border); }
+	.sort { display: flex; gap: 12px; font-size: 13px; font-weight: 600; color: var(--maia-muted); }
+	.sort .on { color: var(--maia-ink); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--maia-accent); }
+	.composer { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 6px; }
+	blockquote { margin: 0; padding: 2px 10px; border-left: 2px solid var(--maia-accent); color: var(--maia-muted); font-size: 14px; }
+	.root { padding-bottom: 14px; border-bottom: 1px solid var(--maia-border); }
+	.root:last-child { border-bottom: 0; }
+
+	.toolbar {
+		position: fixed; z-index: 40; transform: translate(-50%, calc(-100% - 8px)); display: flex; align-items: center; gap: 2px;
+		padding: 4px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14); font-size: 13px; max-width: calc(100vw - 16px); flex-wrap: wrap;
+	}
+	.toolbar > button { padding: 4px 8px; border-radius: 4px; font-weight: 600; white-space: nowrap; }
+	.toolbar > button:hover { background: var(--p-hover); color: var(--maia-accent); }
+	.toolbar .divider { width: 1px; align-self: stretch; background: var(--maia-border); margin: 2px 4px; }
+	.toolbar form { display: flex; gap: 6px; align-items: center; }
+	.toolbar input { width: 260px; min-height: 28px; padding: 2px 8px; font-size: 13px; }
+
+	@media (max-width: 980px) {
+		.line { grid-template-columns: minmax(0, 1fr); gap: 0; }
+		.margin:not(:empty) { margin: -8px 0 18px; }
+	}
+</style>

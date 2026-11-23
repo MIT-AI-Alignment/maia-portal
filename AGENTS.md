@@ -20,6 +20,7 @@
 | Semester programs, including AISF and partner programs | `src/lib/programHistory.ts` |
 | Hermes Fellowship page (`/hermes/`): copy and mentor profiles | `src/lib/hermes.ts`; deadline and form link in `CONFIG.hermes` |
 | Event photos, attendance, collections/categories | `src/lib/eventMedia.ts`, `eventAttendance.ts`, `eventCollections.ts`, `semesterTimeline.ts` |
+| Member portal prototype (`/portal/`): roles, example data, browser-only storage | `src/lib/portal/` (`model.ts`, `seed.ts`, `store.ts`), pages in `src/routes/portal/`. No real auth or database yet; never commit real member or applicant data |
 | Local images and merch files | `static/images/`, `static/merch/` |
 
 Both Events views read the **public** MAIA calendar configured in `config.ts` through 600-second Vercel ISR. Updates are request-triggered after expiration, without a rebuild. Errors must fail regeneration rather than overwrite the cache with empty content. Keep the private planning calendar private. Verify dates, links, and photos against current sources; do not invent missing details. Undated events can stay website-only with “Date TBD.” All-day calendar end dates are exclusive.

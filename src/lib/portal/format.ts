@@ -1,0 +1,40 @@
+const zone = 'America/New_York';
+const format = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', { timeZone: zone, ...options });
+
+const dayFormat = format({ weekday: 'short', month: 'short', day: 'numeric' });
+const timeFormat = format({ hour: 'numeric', minute: '2-digit' });
+const shortFormat = format({ month: 'short', day: 'numeric' });
+const keyFormat = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' });
+
+// All-day calendar values are plain dates; noon UTC keeps them on the same Eastern day.
+const date = (value: string | Date) =>
+	value instanceof Date ? value : new Date(value.length === 10 ? value + 'T12:00:00Z' : value);
+
+export const day = (value: string | Date) => dayFormat.format(date(value));
+export const shortDay = (value: string | Date) => shortFormat.format(date(value));
+export const time = (value: string) => (value.length === 10 ? '' : timeFormat.format(date(value)));
+/** YYYY-MM-DD in Eastern time, for grouping by calendar day. */
+export const dayKey = (value: string | Date) => keyFormat.format(date(value));
+
+export function when(start: string, end?: string) {
+	const startTime = time(start);
+	if (!startTime) return day(start);
+	return `${day(start)} · ${startTime}${end ? '–' + time(end) : ''}`;
+}
+
+export function ago(value: string, now = new Date()) {
+	const minutes = Math.round((now.getTime() - date(value).getTime()) / 60000);
+	if (minutes < 1) return 'just now';
+	if (minutes < 60) return `${minutes}m ago`;
+	if (minutes < 60 * 24) return `${Math.round(minutes / 60)}h ago`;
+	if (minutes < 60 * 24 * 7) return `${Math.round(minutes / 1440)}d ago`;
+	return shortDay(value);
+}
+
+export const percent = (p: number) => Math.round(p * 100) + '%';
+export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+export function clock(time24: string) {
+	const [hour, minute] = time24.split(':').map(Number);
+	return `${hour % 12 || 12}${minute ? ':' + String(minute).padStart(2, '0') : ''} ${hour < 12 ? 'am' : 'pm'}`;
+}

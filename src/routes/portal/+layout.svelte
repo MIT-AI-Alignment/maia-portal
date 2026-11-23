@@ -1,0 +1,74 @@
+<script lang="ts">
+	import '$lib/portal/portal.css';
+	import { page } from '$app/stores';
+	import { goto } from '$app/navigation';
+	import { me, resetDemo, signOut } from '$lib/portal/store';
+	import { can } from '$lib/portal/model';
+	import { theme, toggleTheme } from '$lib/stores/theme';
+	import Avatar from '$lib/portal/components/Avatar.svelte';
+	import RoleTag from '$lib/portal/components/RoleTag.svelte';
+
+	$: onLogin = $page.route.id === '/portal/login';
+	$: if (!$me && !onLogin) goto('/portal/login/', { replaceState: true });
+
+	$: nav = [
+		{ href: '/portal/', label: 'Dashboard', icon: 'fa-solid fa-house' },
+		{ href: '/portal/events/', label: 'Events', icon: 'fa-solid fa-calendar-days' },
+		{ href: '/portal/attendance/', label: 'Attendance', icon: 'fa-solid fa-list-check' },
+		{ href: '/portal/forum/', label: 'Forum', icon: 'fa-solid fa-comments' },
+		{ href: '/portal/forecasts/', label: 'Forecasts', icon: 'fa-solid fa-chart-line' },
+		{ href: '/portal/aisf/', label: 'AISF', icon: 'fa-solid fa-graduation-cap' },
+		...(can($me?.role, 'directory') ? [{ href: '/portal/people/', label: 'People', icon: 'fa-solid fa-user-group' }] : [])
+	];
+	const current = (href: string, path: string) => (href === '/portal/' ? path === href : path.startsWith(href));
+
+	function leave() {
+		signOut();
+		goto('/portal/login/');
+	}
+</script>
+
+<svelte:head>
+	<meta name="robots" content="noindex" />
+</svelte:head>
+
+<div class="portal">
+	{#if onLogin}
+		<slot />
+	{:else if $me}
+		<div class="p-shell">
+			<aside class="p-side">
+				<a class="p-brand" href="/" title="Back to mitaialignment.org">
+					<img
+						src={$theme === 'dark' ? '/images/brand/maia-horizontal-size-5-dark-transparent.svg' : '/images/brand/maia-horizontal-size-5-light-transparent.svg'}
+						alt="MAIA"
+					/>
+				</a>
+				<nav class="p-nav" aria-label="Portal">
+					{#each nav as item}
+						<a href={item.href} aria-current={current(item.href, $page.url.pathname) ? 'page' : undefined} title={item.label}>
+							<i class={item.icon} aria-hidden="true"></i><span>{item.label}</span>
+						</a>
+					{/each}
+				</nav>
+				<div class="p-side-foot">
+					<p class="p-demo">
+						Prototype with example data saved in this browser.
+						<button type="button" on:click={resetDemo}>Reset</button>
+					</p>
+					<a class="p-user" href="/portal/account/" title="Your account">
+						<Avatar name={$me.name} />
+						<span><strong>{$me.name}</strong><span class="p-small p-muted"><RoleTag role={$me.role} /></span></span>
+					</a>
+					<div class="p-row">
+						<button type="button" class="p-btn quiet" on:click={toggleTheme} aria-label="Switch theme">
+							<i class="fa-solid {$theme === 'dark' ? 'fa-sun' : 'fa-moon'}" aria-hidden="true"></i>
+						</button>
+						<button type="button" class="p-btn quiet" on:click={leave}>Sign out</button>
+					</div>
+				</div>
+			</aside>
+			<main class="p-main"><slot /></main>
+		</div>
+	{/if}
+</div>

@@ -178,6 +178,10 @@
 				
 				<!-- Theme and mobile navigation controls -->
 				<div class="flex items-center gap-2">
+					<a
+						href="/portal/"
+						class="inline-flex h-11 items-center px-2 text-sm font-semibold rounded-md whitespace-nowrap text-maia-950 dark:text-maia-100 hover:underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-maia-500"
+					>Member login</a>
 					<button
 						type="button"
 						class="inline-flex h-11 w-11 shrink-0 items-center justify-center leading-none rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-maia-500 text-maia-950 dark:text-maia-100"
