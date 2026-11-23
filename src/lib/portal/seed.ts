@@ -219,8 +219,20 @@ const applications: Application[] = [
 	applicant('vcastro', 'Valeria Castro', 'MEng', '6-3', 'Graduate', 4)
 ];
 
+// Timestamps above are written in Eastern time for readability. Stored values are
+// UTC so plain string comparison orders them correctly alongside new records.
+const OFFSET_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[-+]\d{2}:\d{2}$/;
+function toUtc<T>(value: T): T {
+	if (typeof value === 'string') return (OFFSET_TIME.test(value) ? new Date(value).toISOString() : value) as T;
+	if (Array.isArray(value)) return value.map(toUtc) as T;
+	if (value && typeof value === 'object') {
+		return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, toUtc(item)])) as T;
+	}
+	return value;
+}
+
 export function seed(): Database {
-	return structuredClone({
+	return toUtc({
 		people, events, rsvps, checkins,
 		posts: [post], annotations, comments,
 		questions, forecasts,

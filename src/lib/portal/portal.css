@@ -135,19 +135,28 @@
 .portal .p-demo { font-size: 12px; color: var(--maia-muted); padding: 0 8px; }
 .portal .p-demo button { text-decoration: underline; text-underline-offset: 2px; }
 
+.portal .p-nav .short { display: none; }
+
+/* Phones: brand and account in a top bar, sections in a bottom tab bar. */
 @media (max-width: 860px) {
 	.portal .p-shell { display: block; }
 	.portal .p-side {
-		position: sticky; z-index: 20; height: auto; flex-direction: row; align-items: center; gap: 4px;
-		padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--maia-border); background: var(--maia-canvas);
-		overflow-x: auto;
+		position: sticky; z-index: 20; height: 52px; flex-direction: row; align-items: center; justify-content: space-between;
+		padding: 0 12px; border-right: 0; border-bottom: 1px solid var(--maia-border); background: var(--maia-canvas);
 	}
-	.portal .p-brand { padding: 0 8px 0 0; }
-	.portal .p-brand span, .portal .p-nav a span, .portal .p-user > span, .portal .p-demo { display: none; }
-	.portal .p-nav { flex-direction: row; }
-	.portal .p-nav a { padding: 10px; }
-	.portal .p-nav a i { font-size: 15px; }
-	.portal .p-side-foot { margin: 0 0 0 auto; flex-direction: row; align-items: center; }
-	.portal .p-page { padding: 20px 16px 48px; }
+	.portal .p-brand { padding: 0; }
+	.portal .p-user > span:not(.p-avatar), .portal .p-demo, .portal .signout { display: none; }
+	.portal .p-user { padding: 4px; }
+	.portal .p-side-foot { margin: 0; flex-direction: row-reverse; align-items: center; gap: 4px; }
+	.portal .p-nav {
+		position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; flex-direction: row; gap: 0;
+		padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); background: var(--maia-canvas); border-top: 1px solid var(--maia-border);
+	}
+	.portal .p-nav a { flex: 1; min-width: 0; flex-direction: column; gap: 3px; padding: 6px 0 4px; font-size: 10.5px; font-weight: 600; }
+	.portal .p-nav a i { font-size: 16px; width: auto; }
+	.portal .p-nav a[aria-current='page'] { background: transparent; color: var(--maia-accent); }
+	.portal .p-nav .long { display: none; }
+	.portal .p-nav .short { display: block; }
+	.portal .p-page { padding: 20px 16px 96px; }
 	.portal .p-grid.two { grid-template-columns: minmax(0, 1fr); }
 }

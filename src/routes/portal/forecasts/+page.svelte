@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { db, me, peopleById, placeForecast, resolveQuestion } from '$lib/portal/store';
 	import { can, type Question } from '$lib/portal/model';
-	import { brier, leaderboard, mean, median, runningMean, scored } from '$lib/portal/brier';
+	import { brier, leaderboard, mean, median, scored } from '$lib/portal/brier';
 	import { percent, shortDay } from '$lib/portal/format';
 	import BrierChart from '$lib/portal/components/BrierChart.svelte';
 	import RoleTag from '$lib/portal/components/RoleTag.svelte';
@@ -58,41 +58,53 @@
 						{@const closed = question.closes < nowIso}
 						{@const stats = crowd(question)}
 						{@const current = value(question.id, mine, drafts)}
-						<article class="p-card p-pad" id={question.id}>
-							<div class="p-row top">
-								<h2>{question.title}</h2>
-								<span class="p-tag">{question.topic}</span>
+						<article class="p-card" id={question.id}>
+							<div class="p-pad">
+								<div class="p-row top">
+									<h2>{question.title}</h2>
+									<span class="p-small p-muted when">{closed ? 'Closed' : 'Closes'} {shortDay(question.closes)}</span>
+								</div>
+								<p class="p-small p-muted">{question.detail}</p>
+								<div class="control" class:unset={!mine.has(question.id) && drafts[question.id] === undefined}>
+									<output class="p-num" for="range-{question.id}">{current}<span>%</span></output>
+									<div class="track">
+										<input
+											id="range-{question.id}" type="range" min="1" max="99" value={current} disabled={closed}
+											style="--fill: {current}%" aria-label="Your probability for: {question.title}"
+											on:input={event => (drafts = { ...drafts, [question.id]: Number(event.currentTarget.value) / 100 })}
+										/>
+										{#if mine.has(question.id) && stats.median !== undefined}
+											<span class="median" style="left: {stats.median * 100}%" title="Community median {percent(stats.median)}"></span>
+										{/if}
+										<div class="ends p-small p-muted"><span>No</span><span>Yes</span></div>
+									</div>
+									{#if !closed}
+										<button type="button" class="p-btn primary" disabled={drafts[question.id] === undefined && mine.has(question.id)} on:click={() => save(question.id)}>
+											{mine.has(question.id) ? 'Update' : 'Forecast'}
+										</button>
+									{/if}
+								</div>
 							</div>
-							<p class="p-small p-muted">{question.detail} {closed ? 'Closed' : 'Closes'} {shortDay(question.closes)}.</p>
-							{#if !closed}
-								<div class="slider">
-									<span class="p-small p-muted">No</span>
-									<input
-										type="range" min="1" max="99" value={current} aria-label="Your probability for: {question.title}"
-										on:input={event => (drafts = { ...drafts, [question.id]: Number(event.currentTarget.value) / 100 })}
-									/>
-									<span class="p-small p-muted">Yes</span>
-									<output class="p-num">{current}%</output>
-									<button type="button" class="p-btn small primary" disabled={drafts[question.id] === undefined && mine.has(question.id)} on:click={() => save(question.id)}>
-										{mine.has(question.id) ? 'Update' : 'Forecast'}
-									</button>
-								</div>
-							{/if}
-							<p class="p-small p-muted crowd">
-								{#if mine.has(question.id)}
-									You: <span class="p-num">{percent(mine.get(question.id) ?? 0)}</span> ·
-									Community median <span class="p-num">{stats.median === undefined ? 'n/a' : percent(stats.median)}</span> from {stats.count} forecasts
-								{:else}
-									{stats.count} forecasts so far. The community median shows after you forecast.
-								{/if}
-							</p>
-							{#if canResolve}
-								<div class="resolve p-small">
-									Resolve as
-									<button type="button" class="p-btn small" on:click={() => resolveQuestion(question.id, true)}>Yes</button>
-									<button type="button" class="p-btn small" on:click={() => resolveQuestion(question.id, false)}>No</button>
-								</div>
-							{/if}
+							<footer class="p-small p-muted">
+								<span>
+									{#if mine.has(question.id)}
+										Community median <span class="p-num">{stats.median === undefined ? 'n/a' : percent(stats.median)}</span> across {stats.count} forecasts
+										{#if drafts[question.id] !== undefined} · unsaved change{/if}
+									{:else}
+										{stats.count} forecasts so far. The median shows after you forecast.
+									{/if}
+								</span>
+								<span class="foot-right">
+									<span class="p-tag">{question.topic}</span>
+									{#if canResolve}
+										<details class="resolve">
+											<summary>Resolve</summary>
+											<button type="button" class="p-btn small" on:click={() => resolveQuestion(question.id, true)}>Yes</button>
+											<button type="button" class="p-btn small" on:click={() => resolveQuestion(question.id, false)}>No</button>
+										</details>
+									{/if}
+								</span>
+							</footer>
 						</article>
 					{:else}
 						<p class="p-card p-empty">No open questions.</p>
@@ -128,9 +140,9 @@
 				</header>
 				<div class="p-pad">
 					{#if record.length}
-						<BrierChart points={runningMean(record)} />
+						<BrierChart items={record} />
 						<p class="p-small p-muted">
-							Mean Brier score across {record.length} resolved questions{#if rank}, rank {rank} of {board.length}{/if}. Higher on the chart is better.
+							Mean Brier score across {record.length} resolved questions{#if rank}, rank {rank} of {board.length}{/if}.
 						</p>
 					{:else}
 						<p class="p-muted">Your score appears once a question you forecast resolves.</p>
@@ -164,14 +176,37 @@
 <style>
 	.questions article { scroll-margin-top: 72px; }
 	.top { align-items: flex-start; }
-	.slider { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
-	.slider input { flex: 1; min-width: 0; accent-color: var(--maia-accent); }
-	.slider output { width: 44px; text-align: right; font-weight: 600; }
-	.crowd { margin-top: 8px; }
-	.resolve { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--maia-border); color: var(--maia-muted); }
+	.top h2 { font-size: 16px; line-height: 1.35; }
+	.when { white-space: nowrap; padding-top: 2px; }
+	.control { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 16px; align-items: center; margin-top: 14px; }
+	output { font-size: 28px; font-weight: 500; letter-spacing: -0.03em; line-height: 1; }
+	output span { font-size: 15px; color: var(--maia-muted); margin-left: 1px; }
+	.unset output { color: var(--maia-muted); }
+	.track { position: relative; padding-top: 6px; }
+	input[type='range'] {
+		appearance: none; -webkit-appearance: none; display: block; width: 100%; height: 6px; border-radius: 3px; cursor: pointer;
+		background: linear-gradient(to right, var(--maia-accent) var(--fill), var(--maia-border) var(--fill));
+	}
+	.unset input[type='range'] { background: var(--maia-border); }
+	input[type='range']::-webkit-slider-thumb {
+		-webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--maia-card); border: 2px solid var(--maia-accent);
+	}
+	input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--maia-card); border: 2px solid var(--maia-accent); }
+	input[type='range']:focus-visible { outline: 2px solid var(--maia-accent); outline-offset: 4px; }
+	input[type='range']:disabled { cursor: default; opacity: 0.6; }
+	.median { position: absolute; top: 1px; width: 2px; height: 16px; margin-left: -1px; background: var(--maia-ink); pointer-events: none; }
+	.ends { display: flex; justify-content: space-between; margin-top: 6px; }
+	footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 8px 16px; border-top: 1px solid var(--maia-border); }
+	.foot-right { display: inline-flex; align-items: center; gap: 10px; }
+	.resolve { display: inline-flex; align-items: center; gap: 6px; }
+	.resolve summary { cursor: pointer; font-weight: 600; list-style: none; }
+	.resolve summary::-webkit-details-marker { display: none; }
+	.resolve summary:hover { color: var(--maia-ink); }
+	.resolve[open] { display: inline-flex; }
+	.resolve[open] summary { margin-right: 2px; }
 	tr.me td { background: var(--p-mark); }
 	@media (max-width: 520px) {
-		.slider { flex-wrap: wrap; }
-		.slider input { flex-basis: 60%; }
+		.control { grid-template-columns: 64px minmax(0, 1fr); }
+		.control .p-btn { grid-column: 1 / -1; }
 	}
 </style>

@@ -229,7 +229,7 @@
 
 	.line { display: grid; grid-template-columns: minmax(0, 660px) minmax(0, 280px); gap: 28px; }
 	.line p { margin: 0 0 18px; font-size: 16.5px; line-height: 1.7; }
-	mark { background: var(--p-mark); color: inherit; border-radius: 2px; cursor: default; }
+	mark { background: var(--p-mark); color: inherit; border-radius: 2px; cursor: default; box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--maia-accent) 55%, transparent); }
 	mark.active { background: var(--p-mark-strong); }
 	.margin { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; }
 	.note { padding-left: 10px; border-left: 2px solid var(--maia-border); font-size: 13px; line-height: 1.45; }

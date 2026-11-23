@@ -10,7 +10,7 @@ export function scheduleFor(d: Database, person: Person, calendar: PortalEvent[]
 		...d.events.filter(event => canSee(event.audience, person.role)),
 		...[...cohortIds].flatMap(id => cohortSessions(d, id, TERM.weeks, week => weekRange(week).start)),
 		...calendar
-	].sort((a, b) => a.start.localeCompare(b.start));
+	].sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
 }
 
 export const AUDIENCE_LABEL = {

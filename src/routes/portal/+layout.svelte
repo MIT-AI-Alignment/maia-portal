@@ -12,14 +12,14 @@
 	$: if (!$me && !onLogin) goto('/portal/login/', { replaceState: true });
 
 	$: nav = [
-		{ href: '/portal/', label: 'Dashboard', icon: 'fa-solid fa-house' },
+		{ href: '/portal/', label: 'Dashboard', short: 'Home', icon: 'fa-solid fa-house' },
 		{ href: '/portal/events/', label: 'Events', icon: 'fa-solid fa-calendar-days' },
-		{ href: '/portal/attendance/', label: 'Attendance', icon: 'fa-solid fa-list-check' },
+		{ href: '/portal/attendance/', label: 'Attendance', short: 'Record', icon: 'fa-solid fa-list-check' },
 		{ href: '/portal/forum/', label: 'Forum', icon: 'fa-solid fa-comments' },
 		{ href: '/portal/forecasts/', label: 'Forecasts', icon: 'fa-solid fa-chart-line' },
 		{ href: '/portal/aisf/', label: 'AISF', icon: 'fa-solid fa-graduation-cap' },
 		...(can($me?.role, 'directory') ? [{ href: '/portal/people/', label: 'People', icon: 'fa-solid fa-user-group' }] : [])
-	];
+	] as { href: string; label: string; short?: string; icon: string }[];
 	const current = (href: string, path: string) => (href === '/portal/' ? path === href : path.startsWith(href));
 
 	function leave() {
@@ -47,7 +47,7 @@
 				<nav class="p-nav" aria-label="Portal">
 					{#each nav as item}
 						<a href={item.href} aria-current={current(item.href, $page.url.pathname) ? 'page' : undefined} title={item.label}>
-							<i class={item.icon} aria-hidden="true"></i><span>{item.label}</span>
+							<i class={item.icon} aria-hidden="true"></i><span class="long">{item.label}</span><span class="short">{item.short ?? item.label}</span>
 						</a>
 					{/each}
 				</nav>
@@ -64,7 +64,7 @@
 						<button type="button" class="p-btn quiet" on:click={toggleTheme} aria-label="Switch theme">
 							<i class="fa-solid {$theme === 'dark' ? 'fa-sun' : 'fa-moon'}" aria-hidden="true"></i>
 						</button>
-						<button type="button" class="p-btn quiet" on:click={leave}>Sign out</button>
+						<button type="button" class="p-btn quiet signout" on:click={leave}>Sign out</button>
 					</div>
 				</div>
 			</aside>

@@ -123,7 +123,7 @@ export function cohortSessions(d: Database, cohortId: string, weeks: number, wee
 		const date = day.toISOString().slice(0, 10);
 		// Eastern offset: daylight time ends November 1, 2026.
 		const offset = date < '2026-11-01' ? '-04:00' : '-05:00';
-		const start = `${date}T${cohort.time}:00${offset}`;
+		const start = new Date(`${date}T${cohort.time}:00${offset}`).toISOString();
 		const end = new Date(new Date(start).getTime() + 90 * 60000).toISOString();
 		return {
 			id: `aisf-${cohort.id}-${week}`, title: `AISF Week ${week} · Cohort ${cohort.id}`,

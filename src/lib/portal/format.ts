@@ -38,3 +38,16 @@ export function clock(time24: string) {
 	const [hour, minute] = time24.split(':').map(Number);
 	return `${hour % 12 || 12}${minute ? ':' + String(minute).padStart(2, '0') : ''} ${hour < 12 ? 'am' : 'pm'}`;
 }
+
+const monthFormat = format({ month: 'short' });
+const numberFormat = format({ day: 'numeric' });
+const longDayFormat = format({ weekday: 'long', month: 'long', day: 'numeric' });
+export const monthShort = (value: string | Date) => monthFormat.format(date(value));
+export const dayNumber = (value: string | Date) => numberFormat.format(date(value));
+export const longDay = (value: string | Date) => longDayFormat.format(date(value));
+
+/** "Today", "Tomorrow", or the weekday and date, for agenda headings. */
+export function relativeDay(key: string, now = new Date()) {
+	const diff = Math.round((Date.parse(key + 'T12:00:00Z') - Date.parse(dayKey(now) + 'T12:00:00Z')) / 864e5);
+	return diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : day(key);
+}

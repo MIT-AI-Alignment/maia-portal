@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { applyForMembership, db, me, updateProfile } from '$lib/portal/store';
+	import { goto } from '$app/navigation';
+	import { applyForMembership, db, me, signOut, updateProfile } from '$lib/portal/store';
 	import { ROLES, type Role } from '$lib/portal/model';
 	import { shortDay } from '$lib/portal/format';
 	import RoleTag from '$lib/portal/components/RoleTag.svelte';
@@ -31,6 +32,7 @@
 			<h1>Your account</h1>
 			<p class="p-muted">{person.email} · joined {shortDay(person.joined)}</p>
 		</div>
+		<button type="button" class="p-btn" on:click={() => { signOut(); goto('/portal/login/'); }}>Sign out</button>
 	</div>
 
 	<div class="p-stack">
