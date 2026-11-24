@@ -1,0 +1,17 @@
+// How each collection of the Database type maps to its table in the `portal` schema.
+import type { Database } from './model.ts';
+
+export type Table = { key: string[]; newestFirst?: boolean; byEvent?: boolean };
+// `newestFirst` collections are the ones actions add to at the front.
+// `byEvent` collections are maps from an event id to a list of people.
+export const TABLES: Record<keyof Database, Table> = {
+	people: { key: ['id'] }, events: { key: ['id'] },
+	rsvps: { key: ['id'], byEvent: true }, checkins: { key: ['id'], byEvent: true },
+	posts: { key: ['id'], newestFirst: true }, annotations: { key: ['id'] }, comments: { key: ['id'] },
+	questions: { key: ['id'] }, forecasts: { key: ['questionId', 'personId'] }, cohorts: { key: ['id'] },
+	applications: { key: ['id'] }, forms: { key: ['id'] }, register: { key: ['personId', 'week'] },
+	switches: { key: ['id'], newestFirst: true }, membership: { key: ['id'], newestFirst: true },
+	jobs: { key: ['id'], newestFirst: true }, rounds: { key: ['id'], newestFirst: true },
+	meetings: { key: ['id'], newestFirst: true }
+};
+export const NAMES = Object.keys(TABLES) as (keyof Database)[];

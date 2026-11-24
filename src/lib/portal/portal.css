@@ -135,6 +135,8 @@
 .portal .p-demo { font-size: 12px; color: var(--maia-muted); padding: 0 8px; }
 .portal .p-demo button { text-decoration: underline; text-underline-offset: 2px; }
 
+.portal .p-sync { margin: 0; padding: 8px 32px; border-bottom: 1px solid var(--maia-border); color: var(--p-bad); font-size: 13px; }
+
 .portal .p-nav .short, .portal .p-nav .more-toggle { display: none; }
 
 /* Phones: brand and account in a top bar, sections in a bottom tab bar. */

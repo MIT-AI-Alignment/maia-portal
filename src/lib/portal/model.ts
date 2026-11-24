@@ -164,7 +164,8 @@ export type Cohort = {
 	capacity: number;
 };
 
-export const DECISIONS = ['Accept', 'Weak accept', 'Spring accept', 'Distance', 'Reject'] as const;
+// The decisions AISF admissions record in Airtable.
+export const DECISIONS = ['Accept', 'Advanced', 'Spring accept', 'Distance', 'Reapply'] as const;
 export type Decision = (typeof DECISIONS)[number];
 
 export type Application = {

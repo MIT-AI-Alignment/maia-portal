@@ -20,7 +20,7 @@
 | Semester programs, including AISF and partner programs | `src/lib/programHistory.ts` |
 | Hermes Fellowship page (`/hermes/`): copy and mentor profiles | `src/lib/hermes.ts`; deadline and form link in `CONFIG.hermes` |
 | Event photos, attendance, collections/categories | `src/lib/eventMedia.ts`, `eventAttendance.ts`, `eventCollections.ts`, `semesterTimeline.ts` |
-| Member portal prototype (`/portal/`): roles, example data, browser-only storage | `src/lib/portal/` (`model.ts`, `seed.ts`, `store.ts`; handbook text in `handbook.ts`), pages in `src/routes/portal/`. No real auth or database yet; never commit real member or applicant data |
+| Member portal (`/portal/`): roles, rules for every change, example data | `src/lib/portal/` (`model.ts`, `actions.ts`, `store.ts`, `seed.ts`; handbook text in `handbook.ts`), pages in `src/routes/portal/`. Server side in `src/lib/server/portal/` and `src/routes/portal/{api,auth}/`; schema in `supabase/migrations/`. See “Member portal” below |
 | Local images and merch files | `static/images/`, `static/merch/` |
 
 Both Events views read the **public** MAIA calendar configured in `config.ts` through 600-second Vercel ISR. Updates are request-triggered after expiration, without a rebuild. Errors must fail regeneration rather than overwrite the cache with empty content. Keep the private planning calendar private. Verify dates, links, and photos against current sources; do not invent missing details. Undated events can stay website-only with “Date TBD.” All-day calendar end dates are exclusive.
@@ -28,6 +28,12 @@ Both Events views read the **public** MAIA calendar configured in `config.ts` th
 Daily Vercel cron requests also warm both Events views. Public Partiful/Luma links in the calendar URL or description supply optional summaries/photos; curated local media takes priority. Public-calendar titles, dates, and locations stay authoritative. Bound enrichment requests and preserve calendar/last-good metadata on event-page errors. Never import private RSVP data. Prefer adding missing public RSVP links to the calendar; use `eventSources.ts` only for verified overrides. Update this guide if cron paths or cache behavior changes.
 
 Keep the compact event dates, Orientation/CPW groupings, and mobile layout. Store organizer photos locally so they do not depend on expiring links. Profiles without photos are currently hidden. Use verified contact details and distinguish partner-run programs from MAIA programs.
+
+## Member portal
+
+Without `PORTAL_DATABASE_URL` the portal is a browser-only demo with example data, and that is what production currently serves. With it set (copy `.env.example` to `.env.local`), the server holds the data in Postgres and enforces every permission: `actions.ts` is run by both browser and server, `src/lib/server/portal/view.ts` decides what each role is sent, and a new field in `model.ts` needs a column in a new migration.
+
+Local database: `supabase start` (ports 5532x, Studio at http://127.0.0.1:55323), then `node --experimental-strip-types scripts/portal-load.mjs --seed` for example data. `scripts/portal-import.mjs` builds real term data from exports kept under `tmp/`, which git ignores. Never commit real member, fellow or applicant data, and never point a preview or production deployment at a database holding it without the exec board's say-so. Sign-in is Google limited to `mit.edu` accounts (`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`); `PORTAL_DEV_LOGIN` signs in as anyone and only works on localhost.
 
 ## Preview and check
 

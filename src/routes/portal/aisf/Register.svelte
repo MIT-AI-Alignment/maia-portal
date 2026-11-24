@@ -41,7 +41,7 @@
 			<tbody>
 				{#each fellows as fellow (fellow.id)}
 					<tr>
-						<td>{fellow.name}<div class="p-small p-muted">{fellow.year} · {fellow.course}</div></td>
+						<td class="who">{fellow.name}<div class="p-small p-muted" title={fellow.course}>{[fellow.year, fellow.course].filter(Boolean).join(' · ')}</div></td>
 						{#each weeks as n}
 							{@const value = status(fellow.id, n)}
 							<td class="center" class:now={n === week}>
@@ -65,6 +65,9 @@
 
 <style>
 	.pick { gap: 10px; }
+	/* Fields of study are free text from the application; keep each fellow to two lines. */
+	.who { max-width: 240px; }
+	.who div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.now { background: color-mix(in srgb, var(--maia-accent) 7%, transparent); }
 	.mark {
 		width: 40px; height: 28px; border: 1px solid var(--maia-border); border-radius: 5px; background: transparent; text-align: center;

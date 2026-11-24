@@ -2,11 +2,22 @@
 	import '$lib/portal/portal.css';
 	import { page } from '$app/stores';
 	import { afterNavigate, goto } from '$app/navigation';
-	import { me, resetDemo, signOut } from '$lib/portal/store';
+	import { onMount } from 'svelte';
+	import { connect, live, me, refresh, resetDemo, signOut, syncError } from '$lib/portal/store';
 	import { can } from '$lib/portal/model';
 	import { theme, toggleTheme } from '$lib/stores/theme';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import RoleTag from '$lib/portal/components/RoleTag.svelte';
+
+	export let data;
+	// With a portal database the server sends this person's data; without one the demo data stays.
+	if (data.portal) connect(data.portal);
+	onMount(() => {
+		// Pick up other people's changes when the tab is looked at again.
+		const check = () => document.visibilityState === 'visible' && refresh();
+		document.addEventListener('visibilitychange', check);
+		return () => document.removeEventListener('visibilitychange', check);
+	});
 
 	$: onLogin = $page.route.id === '/portal/login';
 	$: if (!$me && !onLogin) goto('/portal/login/', { replaceState: true });
@@ -30,8 +41,8 @@
 	$: moreActive = nav.some(item => !item.phone && current(item.href, $page.url.pathname));
 	const current = (href: string, path: string) => (href === '/portal/' ? path === href : path.startsWith(href));
 
-	function leave() {
-		signOut();
+	async function leave() {
+		await signOut();
 		goto('/portal/login/');
 	}
 </script>
@@ -63,10 +74,12 @@
 					</button>
 				</nav>
 				<div class="p-side-foot">
-					<p class="p-demo">
-						Prototype with example data saved in this browser.
-						<button type="button" on:click={resetDemo}>Reset</button>
-					</p>
+					{#if !$live}
+						<p class="p-demo">
+							Prototype with example data saved in this browser.
+							<button type="button" on:click={resetDemo}>Reset</button>
+						</p>
+					{/if}
 					<a class="p-user" href="/portal/account/" title="Your account">
 						<Avatar name={$me.name} />
 						<span><strong>{$me.name}</strong><span class="p-small p-muted"><RoleTag role={$me.role} /></span></span>
@@ -79,7 +92,12 @@
 					</div>
 				</div>
 			</aside>
-			<main class="p-main"><slot /></main>
+			<main class="p-main">
+				{#if $syncError}
+					<p class="p-sync" role="alert">{$syncError} <button type="button" class="p-link" on:click={() => syncError.set('')}>Dismiss</button></p>
+				{/if}
+				<slot />
+			</main>
 		</div>
 	{/if}
 </div>

@@ -4,9 +4,9 @@
 import type {
 	Annotation, Application, CardStatus, Cohort, Comment, Database, Forecast, Job, Meeting, PairingRound,
 	Person, PortalEvent, Post, Question, ReactionKey, RegisterEntry, WeeklyForm
-} from './model';
-import { weekRange } from './model';
-import { pairFellows } from './pairing';
+} from './model.ts';
+import { weekRange } from './model.ts';
+import { pairFellows } from './pairing.ts';
 
 // Small deterministic hash so the example data is identical on every load.
 function unit(key: string): number {
@@ -215,10 +215,10 @@ const applicant = (id: string, name: string, year: string, course: string, track
 	({ id, name, email: `${id}@mit.edu`, year, course, track, mlBackground, decision, cohortId, submittedAt: `2026-09-${String(10 + Math.floor(unit(id) * 13)).padStart(2, '0')}` });
 
 const applications: Application[] = [
-	...fellows.map(f => applicant(f.id, f.name, f.year, f.course, f.cohortId === 'G01' ? 'Graduate' : 'Undergraduate', 1 + Math.floor(unit('ml' + f.id) * 5), unit('wa' + f.id) < 0.25 ? 'Weak accept' : 'Accept', f.cohortId)),
+	...fellows.map(f => applicant(f.id, f.name, f.year, f.course, f.cohortId === 'G01' ? 'Graduate' : 'Undergraduate', 1 + Math.floor(unit('ml' + f.id) * 5), unit('wa' + f.id) < 0.25 ? 'Advanced' : 'Accept', f.cohortId)),
 	applicant('pdubois', 'Pascal Dubois', 'Junior', '6-3', 'Undergraduate', 4, 'Spring accept'),
 	applicant('skhan', 'Sana Khan', 'First-year', 'Undeclared', 'Undergraduate', 1, 'Spring accept'),
-	applicant('jwright', 'Jordan Wright', 'Senior', '15', 'Undergraduate', 2, 'Reject'),
+	applicant('jwright', 'Jordan Wright', 'Senior', '15', 'Undergraduate', 2, 'Reapply'),
 	applicant('mtanaka', 'Mei Tanaka', 'PhD', 'Math', 'Graduate', 5, 'Distance'),
 	applicant('dolsen', 'Dag Olsen', 'Sophomore', '6-4', 'Undergraduate', 3),
 	applicant('vcastro', 'Valeria Castro', 'MEng', '6-3', 'Graduate', 4)

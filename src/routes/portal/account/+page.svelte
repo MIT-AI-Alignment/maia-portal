@@ -33,7 +33,7 @@
 	$: status = [
 		{
 			label: 'Membership',
-			value: person.role !== 'fellow' ? `Member since ${shortDay(person.joined)}` : application ? MEMBERSHIP[application.status] : 'Not applied',
+			value: person.role !== 'fellow' ? (person.joined ? `Member since ${shortDay(person.joined)}` : 'Member') : application ? MEMBERSHIP[application.status] : 'Not applied',
 			detail: application && person.role === 'fellow' ? `Applied ${shortDay(application.at)}` : '',
 			tone: person.role !== 'fellow' ? 'ok' : !application ? 'muted' : application.status === 'pending' ? 'warn' : application.status === 'approved' ? 'ok' : 'bad'
 		},
@@ -54,7 +54,7 @@
 	<div class="p-head">
 		<div>
 			<h1>Your account</h1>
-			<p class="p-muted">{person.email} · joined {shortDay(person.joined)}</p>
+			<p class="p-muted">{person.email}{#if person.joined} · joined {shortDay(person.joined)}{/if}</p>
 		</div>
 		<button type="button" class="p-btn" on:click={() => { signOut(); goto('/portal/login/'); }}>Sign out</button>
 	</div>

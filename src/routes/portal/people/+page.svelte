@@ -37,7 +37,7 @@
 	<div class="p-head">
 		<div>
 			<h1>People</h1>
-			<p class="p-muted">{ROLE_KEYS.map(key => `${$db.people.filter(p => p.role === key).length} ${ROLES[key].label.toLowerCase()}s`).join(' · ')}</p>
+			<p class="p-muted">{ROLE_KEYS.map(key => `${$db.people.filter(p => p.role === key).length} ${key}s`).join(' · ')}</p>
 		</div>
 	</div>
 
