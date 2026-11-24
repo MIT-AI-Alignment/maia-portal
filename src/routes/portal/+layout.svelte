@@ -1,7 +1,7 @@
 <script lang="ts">
 	import '$lib/portal/portal.css';
 	import { page } from '$app/stores';
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { me, resetDemo, signOut } from '$lib/portal/store';
 	import { can } from '$lib/portal/model';
 	import { theme, toggleTheme } from '$lib/stores/theme';
@@ -11,15 +11,23 @@
 	$: onLogin = $page.route.id === '/portal/login';
 	$: if (!$me && !onLogin) goto('/portal/login/', { replaceState: true });
 
+	// `phone` marks the sections that sit in the phone tab bar; the rest open from More.
+	$: jobs = can($me?.role, 'jobs');
 	$: nav = [
-		{ href: '/portal/', label: 'Dashboard', short: 'Home', icon: 'fa-solid fa-house' },
-		{ href: '/portal/events/', label: 'Events', icon: 'fa-solid fa-calendar-days' },
-		{ href: '/portal/attendance/', label: 'Attendance', short: 'Record', icon: 'fa-solid fa-list-check' },
-		{ href: '/portal/forum/', label: 'Forum', icon: 'fa-solid fa-comments' },
+		{ href: '/portal/', label: 'Dashboard', short: 'Home', icon: 'fa-solid fa-house', phone: true },
+		{ href: '/portal/events/', label: 'Events', icon: 'fa-solid fa-calendar-days', phone: true },
+		{ href: '/portal/attendance/', label: 'Attendance', icon: 'fa-solid fa-list-check' },
+		{ href: '/portal/forum/', label: 'Forum', icon: 'fa-solid fa-comments', phone: true },
 		{ href: '/portal/forecasts/', label: 'Forecasts', icon: 'fa-solid fa-chart-line' },
-		{ href: '/portal/aisf/', label: 'AISF', icon: 'fa-solid fa-graduation-cap' },
-		...(can($me?.role, 'directory') ? [{ href: '/portal/people/', label: 'People', icon: 'fa-solid fa-user-group' }] : [])
-	] as { href: string; label: string; short?: string; icon: string }[];
+		{ href: '/portal/aisf/', label: 'AISF', icon: 'fa-solid fa-graduation-cap', phone: !jobs },
+		...(jobs ? [{ href: '/portal/jobs/', label: 'Job board', short: 'Jobs', icon: 'fa-solid fa-clipboard-list', phone: true }] : []),
+		{ href: '/portal/meet/', label: 'One-on-ones', short: '1:1s', icon: 'fa-solid fa-mug-hot', phone: true },
+		...(can($me?.role, 'directory') ? [{ href: '/portal/people/', label: 'People', icon: 'fa-solid fa-user-group' }] : []),
+		{ href: '/portal/handbook/', label: 'Handbook', icon: 'fa-solid fa-book' }
+	] as { href: string; label: string; short?: string; icon: string; phone?: boolean }[];
+	let more = false;
+	afterNavigate(() => (more = false));
+	$: moreActive = nav.some(item => !item.phone && current(item.href, $page.url.pathname));
 	const current = (href: string, path: string) => (href === '/portal/' ? path === href : path.startsWith(href));
 
 	function leave() {
@@ -44,12 +52,15 @@
 						alt="MAIA"
 					/>
 				</a>
-				<nav class="p-nav" aria-label="Portal">
+				<nav class="p-nav" class:more aria-label="Portal">
 					{#each nav as item}
-						<a href={item.href} aria-current={current(item.href, $page.url.pathname) ? 'page' : undefined} title={item.label}>
+						<a href={item.href} class:extra={!item.phone} aria-current={current(item.href, $page.url.pathname) ? 'page' : undefined} title={item.label}>
 							<i class={item.icon} aria-hidden="true"></i><span class="long">{item.label}</span><span class="short">{item.short ?? item.label}</span>
 						</a>
 					{/each}
+					<button type="button" class="more-toggle" aria-expanded={more} class:active={moreActive || more} on:click={() => (more = !more)}>
+						<i class="fa-solid fa-ellipsis" aria-hidden="true"></i><span>More</span>
+					</button>
 				</nav>
 				<div class="p-side-foot">
 					<p class="p-demo">

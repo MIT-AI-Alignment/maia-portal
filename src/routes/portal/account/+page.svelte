@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { applyForMembership, db, me, signOut, updateProfile } from '$lib/portal/store';
-	import { ROLES, type Role } from '$lib/portal/model';
+	import { applyForMembership, db, me, requestCard, signOut, updateProfile } from '$lib/portal/store';
+	import { CARD, ROLES, can, type Role } from '$lib/portal/model';
 	import { shortDay } from '$lib/portal/format';
 	import RoleTag from '$lib/portal/components/RoleTag.svelte';
 
@@ -22,6 +22,30 @@
 	let why = '';
 	$: application = $db.membership.find(m => m.personId === person.id);
 	$: facilitates = $db.cohorts.filter(c => c.facilitatorIds.includes(person.id)).map(c => c.id);
+
+	const MEMBERSHIP = {
+		pending: 'Submitted, with the exec board for review',
+		approved: 'Approved',
+		declined: 'Not approved this round'
+	} as const;
+	type Tone = 'ok' | 'warn' | 'bad' | 'muted';
+	// Where this person stands on everything MAIA tracks about them.
+	$: status = [
+		{
+			label: 'Membership',
+			value: person.role !== 'fellow' ? `Member since ${shortDay(person.joined)}` : application ? MEMBERSHIP[application.status] : 'Not applied',
+			detail: application && person.role === 'fellow' ? `Applied ${shortDay(application.at)}` : '',
+			tone: person.role !== 'fellow' ? 'ok' : !application ? 'muted' : application.status === 'pending' ? 'warn' : application.status === 'approved' ? 'ok' : 'bad'
+		},
+		{
+			label: 'Card access',
+			value: !can(person.role, 'card') ? 'Organizers only' : person.card ? CARD[person.card] : 'Not requested',
+			detail: can(person.role, 'card') ? 'MAIA office, by MIT ID' : '',
+			tone: person.card === 'active' ? 'ok' : person.card ? 'warn' : 'muted'
+		},
+		...(person.cohortId ? [{ label: 'AISF', value: `Fellow in cohort ${person.cohortId}`, detail: '', tone: 'ok' }] : []),
+		...(facilitates.length ? [{ label: 'Facilitating', value: `Cohort ${facilitates.join(' and ')}`, detail: '', tone: 'ok' }] : [])
+	] as { label: string; value: string; detail: string; tone: Tone }[];
 </script>
 
 <svelte:head><title>Account · MAIA portal</title></svelte:head>
@@ -36,6 +60,24 @@
 	</div>
 
 	<div class="p-stack">
+		<section class="p-card">
+			<header><h2>Your status</h2><a class="p-link p-small" href="/portal/handbook/">What these mean</a></header>
+			<ul class="p-list">
+				{#each status as row}
+					<li class="status">
+						<span class="p-muted p-small">{row.label}</span>
+						<span>
+							<span class="p-{row.tone}">{row.value}</span>
+							{#if row.detail}<span class="p-small p-muted"> · {row.detail}</span>{/if}
+						</span>
+						{#if row.label === 'Card access' && can(person.role, 'card') && !person.card}
+							<button type="button" class="p-btn small" on:click={requestCard}>Request access</button>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		</section>
+
 		<section class="p-card">
 			<header><h2>Your role</h2><RoleTag role={person.role} /></header>
 			<div class="p-pad">
@@ -73,7 +115,7 @@
 					</p>
 				{:else}
 					<form class="p-pad p-stack" on:submit|preventDefault={() => applyForMembership(why)}>
-						<p class="p-muted p-small">Members get office access, member dinners and reading groups, and can start forum posts.</p>
+						<p class="p-muted p-small">Members get member dinners and reading groups, the job board and one-on-ones, and can start forum posts.</p>
 						<label class="p-field">
 							<span>What do you want to work on or learn as a member?</span>
 							<textarea class="p-input" bind:value={why} required></textarea>
@@ -104,5 +146,6 @@
 <style>
 	ul { margin: 0; padding: 0; list-style: none; font-size: 14px; }
 	tr.locked td:nth-child(2) { color: var(--maia-muted); }
+	.status { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
 	.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 </style>

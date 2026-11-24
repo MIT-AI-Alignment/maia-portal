@@ -17,18 +17,20 @@ export const ROLES: Record<Role, { label: string; rank: number; summary: string;
 	member: {
 		label: 'Member',
 		rank: 1,
-		summary: 'Admitted MAIA member with office access.',
+		summary: 'Admitted MAIA member.',
 		grants: [
 			'Member-only events: dinners, reading groups, retreats',
 			'Start forum posts as well as comment',
-			'Member directory'
+			'Member directory, job board and one-on-ones'
 		]
 	},
 	organizer: {
 		label: 'Organizer',
 		rank: 2,
-		summary: 'Runs programs or facilitates an AISF cohort.',
+		summary: 'Runs programs or facilitates an AISF cohort. Every facilitator is an organizer.',
 		grants: [
+			'Card access to the MAIA office',
+			'Post and lead job listings',
 			'Attendance register for cohorts and event check-in',
 			'Aggregate weekly feedback (three or more responses)',
 			'Organizer-only planning events'
@@ -41,20 +43,21 @@ export const ROLES: Record<Role, { label: string; rank: number; summary: string;
 		grants: [
 			'AISF applications and decisions',
 			'Cohort switch and membership approvals',
+			'Card access approvals and one-on-one pairing rounds',
 			'Change roles and resolve forecast questions'
 		]
 	}
 };
 
 export type Capability =
-	| 'memberEvents' | 'post' | 'directory'
-	| 'register' | 'feedback' | 'checkin' | 'organizerEvents'
-	| 'applications' | 'approvals' | 'roles' | 'resolve';
+	| 'memberEvents' | 'post' | 'directory' | 'jobs'
+	| 'register' | 'feedback' | 'checkin' | 'organizerEvents' | 'postJob' | 'card'
+	| 'applications' | 'approvals' | 'roles' | 'resolve' | 'pairing';
 
 const MIN_RANK: Record<Capability, number> = {
-	memberEvents: 1, post: 1, directory: 1,
-	register: 2, feedback: 2, checkin: 2, organizerEvents: 2,
-	applications: 3, approvals: 3, roles: 3, resolve: 3
+	memberEvents: 1, post: 1, directory: 1, jobs: 1,
+	register: 2, feedback: 2, checkin: 2, organizerEvents: 2, postJob: 2, card: 2,
+	applications: 3, approvals: 3, roles: 3, resolve: 3, pairing: 3
 };
 
 export const can = (role: Role | undefined, capability: Capability) =>
@@ -69,7 +72,16 @@ export type Person = {
 	course: string;
 	cohortId?: string;
 	joined: string;
+	/** Office card access, organizers and execs only. Unset means never requested. */
+	card?: CardStatus;
 };
+
+export const CARD = {
+	requested: 'Requested, waiting for an exec to approve',
+	approved: 'Approved, waiting for the card office to activate it',
+	active: 'Active'
+} as const;
+export type CardStatus = keyof typeof CARD;
 
 export type Audience = 'everyone' | 'fellows' | 'members' | 'organizers';
 
@@ -205,6 +217,47 @@ export type MembershipApplication = {
 	at: string;
 };
 
+// A piece of work organizers need hands for. Leads run it; one lead is the point of contact.
+export type Job = {
+	id: string;
+	title: string;
+	description: string;
+	area: string;
+	leadIds: string[];
+	contactId: string;
+	helperIds: string[];
+	/** Helpers wanted, if the leads have a number in mind. */
+	wanted?: number;
+	due?: string;
+	status: 'open' | 'closed';
+	createdAt: string;
+	updates: { id: string; authorId: string; at: string; body: string }[];
+};
+
+export const PAIRINGS = {
+	organizers: 'Organizers with organizers',
+	members: 'Members with members',
+	facilitators: 'Facilitators with their fellows'
+} as const;
+export type PairingKind = keyof typeof PAIRINGS;
+
+export type PairingRound = { id: string; kind: PairingKind; at: string; by: string; unpaired: string[] };
+
+// A one-on-one. Booked directly (a is the person who asked) or created by a pairing round.
+export type Meeting = {
+	id: string;
+	a: string;
+	b: string;
+	roundId?: string;
+	at?: string;
+	place?: string;
+	note?: string;
+	/** open: matched, no time yet. proposed: `proposedBy` suggested `at`. */
+	status: 'open' | 'proposed' | 'confirmed' | 'declined';
+	proposedBy?: string;
+	createdAt: string;
+};
+
 export type Database = {
 	people: Person[];
 	events: PortalEvent[];
@@ -221,6 +274,9 @@ export type Database = {
 	register: RegisterEntry[];
 	switches: SwitchRequest[];
 	membership: MembershipApplication[];
+	jobs: Job[];
+	rounds: PairingRound[];
+	meetings: Meeting[];
 };
 
 // Fall 2026 fellowship weeks, Wednesday to Tuesday.

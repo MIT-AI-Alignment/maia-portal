@@ -53,3 +53,24 @@ test('fellowship weeks run Wednesday to Tuesday across the November clock change
 	assert.equal(termOver(new Date('2026-11-24T23:00:00-05:00')), false);
 	assert.equal(termOver(new Date('2026-11-25T01:00:00-05:00')), true);
 });
+
+test('pairing covers everyone once and avoids repeat pairs when it can', async () => {
+	const { pairUp, pairFellows } = await import('../src/lib/portal/pairing.ts');
+	const ids = ['a', 'b', 'c', 'd', 'e'];
+	let seed = 7;
+	const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+	for (let run = 0; run < 50; run++) {
+		const { pairs, unpaired } = pairUp(ids, [], random);
+		assert.equal(pairs.length, 2);
+		assert.equal(unpaired.length, 1);
+		assert.deepEqual([...pairs.flat(), ...unpaired].sort(), ids);
+	}
+	for (let run = 0; run < 50; run++) {
+		const { pairs } = pairUp(['a', 'b', 'c', 'd'], [['a', 'b'], ['c', 'd']], random);
+		assert.ok(pairs.every(pair => pair.slice().sort().join('') !== 'ab' && pair.slice().sort().join('') !== 'cd'));
+	}
+	assert.deepEqual(
+		pairFellows([{ id: 'G', facilitatorIds: ['x', 'y'] }], [{ id: 'f1', cohortId: 'G' }, { id: 'f2', cohortId: 'G' }, { id: 'f3', cohortId: 'G' }, { id: 'z', cohortId: 'U' }]),
+		[['x', 'f1'], ['y', 'f2'], ['x', 'f3']]
+	);
+});

@@ -4,13 +4,14 @@
 import { derived, get, writable } from 'svelte/store';
 import { browser } from '$app/environment';
 import { seed } from './seed';
-import { can } from './model';
+import { ROLES, can } from './model';
+import { pairFellows, pairUp } from './pairing';
 import type {
-	Annotation, Audience, Comment, Database, Decision, Person, PortalEvent, Post, ReactionKey,
-	RegisterStatus, Role, WeeklyForm
+	Annotation, Audience, CardStatus, Comment, Database, Decision, Job, Meeting, PairingKind, Person,
+	PortalEvent, Post, ReactionKey, RegisterStatus, Role, WeeklyForm
 } from './model';
 
-const DB_KEY = 'maia-portal:db:v1';
+const DB_KEY = 'maia-portal:db:v2';
 const SESSION_KEY = 'maia-portal:session';
 
 function read<T>(key: string): T | undefined {
@@ -81,9 +82,29 @@ export function signOut() {
 	sessionId.set(null);
 }
 
-export function setRole(personId: string, role: Role) {
+/** Returns a message when the change is refused. */
+export function setRole(personId: string, role: Role): string | undefined {
 	if (!can(self().role, 'roles')) return;
-	db.update(d => ({ ...d, people: d.people.map(p => (p.id === personId ? { ...p, role } : p)) }));
+	const organizer = can(role, 'card');
+	if (!organizer && get(db).cohorts.some(c => c.facilitatorIds.includes(personId))) {
+		return 'Facilitators are organizers. Remove them from their cohort first.';
+	}
+	// Organizers get card access: promotion opens a request, demotion ends it.
+	db.update(d => ({
+		...d,
+		people: d.people.map(p => (p.id === personId ? { ...p, role, card: organizer ? (p.card ?? 'requested') : undefined } : p))
+	}));
+}
+
+export function requestCard() {
+	const person = self();
+	if (!can(person.role, 'card') || person.card) return;
+	db.update(d => ({ ...d, people: d.people.map(p => (p.id === person.id ? { ...p, card: 'requested' } : p)) }));
+}
+
+export function setCard(personId: string, card: CardStatus) {
+	if (!can(self().role, 'approvals')) return;
+	db.update(d => ({ ...d, people: d.people.map(p => (p.id === personId && can(p.role, 'card') ? { ...p, card } : p)) }));
 }
 
 export function updateProfile(patch: Pick<Person, 'name' | 'year' | 'course'>) {
@@ -300,6 +321,109 @@ export function reviewMembership(id: string, approve: boolean) {
 			membership: d.membership.map(m => (m.id === id ? { ...m, status: approve ? 'approved' : 'declined' } : m)),
 			// Approval promotes a fellow to member; their cohort assignment is kept.
 			people: approve ? d.people.map(p => (p.id === application.personId && p.role === 'fellow' ? { ...p, role: 'member' } : p)) : d.people
+		};
+	});
+}
+
+// --- Job board ---------------------------------------------------------------
+
+const runsJob = (job: Job, person: Person) => job.leadIds.includes(person.id) || can(person.role, 'roles');
+
+export function addJob(job: Pick<Job, 'title' | 'description' | 'area' | 'leadIds' | 'contactId' | 'wanted' | 'due'>) {
+	if (!can(self().role, 'postJob') || !job.leadIds.includes(job.contactId)) return;
+	db.update(d => ({
+		...d,
+		jobs: [{ ...job, id: uid(), helperIds: [], status: 'open', createdAt: now(), updates: [] }, ...d.jobs]
+	}));
+}
+
+const editJob = (jobId: string, change: (job: Job, person: Person) => Job) => {
+	const person = self();
+	db.update(d => ({ ...d, jobs: d.jobs.map(job => (job.id === jobId ? change(job, person) : job)) }));
+};
+
+export function toggleHelp(jobId: string) {
+	editJob(jobId, (job, person) =>
+		job.status === 'open' && !job.leadIds.includes(person.id) && can(person.role, 'jobs')
+			? { ...job, helperIds: toggle(job.helperIds, person.id) } : job);
+}
+
+export function addJobUpdate(jobId: string, body: string) {
+	editJob(jobId, (job, person) =>
+		runsJob(job, person) && body.trim()
+			? { ...job, updates: [...job.updates, { id: uid(), authorId: person.id, at: now(), body: body.trim() }] } : job);
+}
+
+export function setJobStatus(jobId: string, status: Job['status']) {
+	editJob(jobId, (job, person) => (runsJob(job, person) ? { ...job, status } : job));
+}
+
+// --- One-on-ones -------------------------------------------------------------
+
+/** Who this person can ask for a one-on-one: fellows their facilitators, everyone else any member plus their own fellows. */
+export function canMeet(d: Database, person: Person): Person[] {
+	const facilitators = (cohortId?: string) => d.cohorts.find(c => c.id === cohortId)?.facilitatorIds ?? [];
+	const mine = new Set(d.cohorts.filter(c => c.facilitatorIds.includes(person.id)).map(c => c.id));
+	return d.people
+		.filter(p => p.id !== person.id && (person.role === 'fellow'
+			? facilitators(person.cohortId).includes(p.id)
+			: p.role !== 'fellow' || (!!p.cohortId && mine.has(p.cohortId))))
+		.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function bookMeeting(withId: string, at: string, place: string, note: string) {
+	const person = self();
+	if (!canMeet(get(db), person).some(p => p.id === withId)) return;
+	const meeting: Meeting = {
+		id: uid(), a: person.id, b: withId, at, place: place.trim() || undefined, note: note.trim() || undefined,
+		status: 'proposed', proposedBy: person.id, createdAt: now()
+	};
+	db.update(d => ({ ...d, meetings: [meeting, ...d.meetings] }));
+}
+
+const editMeeting = (id: string, change: (meeting: Meeting, personId: string) => Meeting) => {
+	const personId = self().id;
+	db.update(d => ({
+		...d,
+		meetings: d.meetings.map(m => (m.id === id && (m.a === personId || m.b === personId) ? change(m, personId) : m))
+	}));
+};
+
+export function proposeTime(id: string, at: string, place: string) {
+	editMeeting(id, (m, personId) => ({ ...m, at, place: place.trim() || m.place, status: 'proposed', proposedBy: personId }));
+}
+
+/** Only the person who did not propose the time can accept it; either can decline. */
+export function respondMeeting(id: string, accept: boolean) {
+	editMeeting(id, (m, personId) =>
+		!accept ? { ...m, status: 'declined' }
+			: m.status === 'proposed' && m.proposedBy !== personId ? { ...m, status: 'confirmed' } : m);
+}
+
+export function pairingPool(d: Database, kind: PairingKind): string[] {
+	if (kind === 'facilitators') return d.people.filter(p => p.cohortId).map(p => p.id);
+	return d.people
+		.filter(p => (kind === 'organizers' ? ROLES[p.role].rank >= ROLES.organizer.rank : p.role === 'member'))
+		.map(p => p.id);
+}
+
+export function runPairing(kind: PairingKind) {
+	const by = self();
+	if (!can(by.role, 'pairing')) return;
+	db.update(d => {
+		const roundId = uid();
+		const earlier = new Set(d.rounds.filter(r => r.kind === kind).map(r => r.id));
+		const previous = d.meetings.filter(m => m.roundId && earlier.has(m.roundId)).map((m): [string, string] => [m.a, m.b]);
+		const { pairs, unpaired } = kind === 'facilitators'
+			? { pairs: pairFellows(d.cohorts, d.people.filter(p => p.cohortId)), unpaired: [] }
+			: pairUp(pairingPool(d, kind), previous);
+		return {
+			...d,
+			rounds: [{ id: roundId, kind, at: now().slice(0, 10), by: by.id, unpaired }, ...d.rounds],
+			meetings: [
+				...pairs.map(([a, b]): Meeting => ({ id: uid(), a, b, roundId, status: 'open', createdAt: now() })),
+				...d.meetings
+			]
 		};
 	});
 }

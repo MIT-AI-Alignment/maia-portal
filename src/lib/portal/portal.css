@@ -135,7 +135,7 @@
 .portal .p-demo { font-size: 12px; color: var(--maia-muted); padding: 0 8px; }
 .portal .p-demo button { text-decoration: underline; text-underline-offset: 2px; }
 
-.portal .p-nav .short { display: none; }
+.portal .p-nav .short, .portal .p-nav .more-toggle { display: none; }
 
 /* Phones: brand and account in a top bar, sections in a bottom tab bar. */
 @media (max-width: 860px) {
@@ -152,9 +152,22 @@
 		position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; flex-direction: row; gap: 0;
 		padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); background: var(--maia-canvas); border-top: 1px solid var(--maia-border);
 	}
-	.portal .p-nav a { flex: 1; min-width: 0; flex-direction: column; gap: 3px; padding: 6px 0 4px; font-size: 10.5px; font-weight: 600; }
-	.portal .p-nav a i { font-size: 16px; width: auto; }
-	.portal .p-nav a[aria-current='page'] { background: transparent; color: var(--maia-accent); }
+	.portal .p-nav :is(a, .more-toggle) {
+		display: flex; align-items: center; flex: 1; min-width: 0; flex-direction: column; gap: 3px; padding: 6px 0 4px;
+		font-size: 10.5px; font-weight: 600; color: var(--maia-muted); border-radius: 6px;
+	}
+	.portal .p-nav :is(a, .more-toggle) i { font-size: 16px; width: auto; }
+	.portal .p-nav a[aria-current='page'], .portal .p-nav .more-toggle.active { background: transparent; color: var(--maia-accent); }
+	/* Sections that do not fit the tab bar open as a list above it. */
+	.portal .p-nav a.extra { display: none; }
+	.portal .p-nav.more { flex-wrap: wrap; }
+	.portal .p-nav.more :is(a, .more-toggle) { flex-basis: 14%; }
+	.portal .p-nav.more a.extra {
+		display: flex; order: -1; flex: 0 0 100%; flex-direction: row; gap: 12px; padding: 12px 16px; font-size: 15px;
+		border-bottom: 1px solid var(--maia-border); border-radius: 0;
+	}
+	.portal .p-nav.more a.extra .short { display: none; }
+	.portal .p-nav.more a.extra .long { display: block; }
 	.portal .p-nav .long { display: none; }
 	.portal .p-nav .short { display: block; }
 	.portal .p-page { padding: 20px 16px 96px; }

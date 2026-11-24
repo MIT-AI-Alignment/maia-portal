@@ -3,7 +3,7 @@
 	import { ROLES, TERM, can, currentWeek, termOver } from '$lib/portal/model';
 	import type { PortalEvent } from '$lib/portal/model';
 	import { scheduleFor } from '$lib/portal/schedule';
-	import { ago, dayKey, longDay, percent, relativeDay, shortDay } from '$lib/portal/format';
+	import { ago, dayKey, longDay, percent, relativeDay, shortDay, when } from '$lib/portal/format';
 	import { mean, scored } from '$lib/portal/brier';
 	import MonthCalendar from '$lib/portal/components/MonthCalendar.svelte';
 	import EventRow from '$lib/portal/components/EventRow.svelte';
@@ -55,6 +55,16 @@
 			const pending = $db.switches.filter(s => s.status === 'pending').length + $db.membership.filter(m => m.status === 'pending').length;
 			return pending ? [{ text: `${pending} requests are waiting for an exec decision`, href: '/portal/aisf/', action: 'Review' }] : [];
 		})() : []),
+		...$db.meetings
+			.filter(m => (m.a === person.id || m.b === person.id) && (m.status === 'open' || (m.status === 'proposed' && m.proposedBy !== person.id)))
+			.slice(0, 3)
+			.map(m => {
+				const other = $peopleById.get(m.a === person.id ? m.b : m.a)?.name ?? 'someone';
+				return m.status === 'open'
+					? { text: `Find a time for your one-on-one with ${other}`, href: '/portal/meet/', action: 'Propose' }
+					: { text: `${other} proposed a one-on-one`, note: m.at ? when(m.at) : '', href: '/portal/meet/', action: 'Reply' };
+			}),
+		...(can(person.role, 'card') && !person.card ? [{ text: 'Request card access to the MAIA office', href: '/portal/account/', action: 'Request' }] : []),
 		...open.filter(q => !myForecasts.has(q.id)).slice(0, 2).map(q => ({
 			text: q.title, note: `Closes ${shortDay(q.closes)}`, href: `/portal/forecasts/#${q.id}`, action: 'Forecast'
 		}))

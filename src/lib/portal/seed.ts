@@ -2,10 +2,11 @@
 // number here is invented. Do not replace it with real member or applicant records:
 // this repository is public.
 import type {
-	Annotation, Application, Cohort, Comment, Database, Forecast, Person, PortalEvent, Post,
-	Question, ReactionKey, RegisterEntry, WeeklyForm
+	Annotation, Application, CardStatus, Cohort, Comment, Database, Forecast, Job, Meeting, PairingRound,
+	Person, PortalEvent, Post, Question, ReactionKey, RegisterEntry, WeeklyForm
 } from './model';
 import { weekRange } from './model';
+import { pairFellows } from './pairing';
 
 // Small deterministic hash so the example data is identical on every load.
 function unit(key: string): number {
@@ -44,6 +45,10 @@ const people: Person[] = [
 	person('omartin', 'Oscar Martin', 'fellow', 'MEng', '6-4', 'G01'),
 	person('lpetrov', 'Lena Petrova', 'fellow', 'PhD', 'Physics', 'G01')
 ];
+
+// Organizers hold office card access; two are still part-way through the process.
+const cards: Record<string, CardStatus> = { mokafor: 'active', dreyes: 'active', tlindq: 'active', hsato: 'active', kmensah: 'approved', ivarga: 'requested' };
+for (const p of people) if (cards[p.id]) p.card = cards[p.id];
 
 const cohorts: Cohort[] = [
 	{ id: 'U01', day: 1, time: '19:00', room: '26-142', track: 'Undergraduate', facilitatorIds: ['tlindq'], capacity: 6 },
@@ -219,6 +224,75 @@ const applications: Application[] = [
 	applicant('vcastro', 'Valeria Castro', 'MEng', '6-3', 'Graduate', 4)
 ];
 
+const jobs: Job[] = [
+	{
+		id: 'j-capstone', title: 'Capstone showcase: setup and front desk', area: 'Events', status: 'open',
+		description: 'Set up 32-123 from 5 pm on December 1, run check-in at the door, and reset the room afterwards. Two people on setup, two on the desk.',
+		leadIds: ['hsato', 'kmensah'], contactId: 'hsato', helperIds: ['praman', 'wzhao'], wanted: 4, due: '2026-12-01',
+		createdAt: '2026-11-12T16:00:00-05:00',
+		updates: [
+			{ id: 'u1', authorId: 'hsato', at: '2026-11-14T11:20:00-05:00', body: 'Room is confirmed. Catering order goes in on the 24th, so tell me about dietary needs before then.' },
+			{ id: 'u2', authorId: 'kmensah', at: '2026-11-21T18:05:00-05:00', body: 'Setup is covered. We still need two people for the front desk from 5:45.' }
+		]
+	},
+	{
+		id: 'j-facilitators', title: 'Spring AISF: recruit and train facilitators', area: 'AISF', status: 'open',
+		description: 'Find six facilitators for spring, run the two training sessions in January, and pair each new facilitator with a returning one.',
+		leadIds: ['tlindq'], contactId: 'tlindq', helperIds: ['ivarga'], wanted: 3, due: '2026-12-12',
+		createdAt: '2026-11-17T10:30:00-05:00',
+		updates: [{ id: 'u3', authorId: 'tlindq', at: '2026-11-20T09:40:00-05:00', body: 'Interest form is drafted. Looking for someone to own the training sessions.' }]
+	},
+	{
+		id: 'j-reading', title: 'Host the January reading group', area: 'Programs', status: 'open',
+		description: 'Pick four papers, book the office for Thursday evenings, and lead or find a lead for each session.',
+		leadIds: ['ivarga', 'dreyes'], contactId: 'ivarga', helperIds: [], wanted: 1,
+		createdAt: '2026-11-19T14:10:00-05:00', updates: []
+	},
+	{
+		id: 'j-office', title: 'Office restock and tidy rota', area: 'Operations', status: 'open',
+		description: 'One week each: check snacks and whiteboard markers, take out recycling, and note anything broken.',
+		leadIds: ['mokafor'], contactId: 'mokafor', helperIds: ['lferrei', 'hsato'],
+		createdAt: '2026-11-03T12:00:00-05:00',
+		updates: [{ id: 'u4', authorId: 'mokafor', at: '2026-11-18T08:30:00-05:00', body: 'December weeks are open. Sign up and I will add you to the rota.' }]
+	},
+	{
+		id: 'j-posters', title: 'Poster run for the November talk', area: 'Outreach', status: 'closed',
+		description: 'Print and put up posters in Stata, the Infinite and the student center.',
+		leadIds: ['kmensah'], contactId: 'kmensah', helperIds: ['jabiola', 'nhaddad'], due: '2026-11-02',
+		createdAt: '2026-10-26T15:00:00-04:00',
+		updates: [{ id: 'u5', authorId: 'kmensah', at: '2026-11-02T20:15:00-05:00', body: 'Done, forty posters up. Thanks both.' }]
+	}
+];
+
+const rounds: PairingRound[] = [
+	{ id: 'r-org', kind: 'organizers', at: '2026-11-16', by: 'mokafor', unpaired: [] },
+	{ id: 'r-mem', kind: 'members', at: '2026-11-16', by: 'mokafor', unpaired: ['lferrei'] },
+	{ id: 'r-fac', kind: 'facilitators', at: '2026-11-17', by: 'dreyes', unpaired: [] }
+];
+
+const meeting = (id: string, a: string, b: string, roundId: string | undefined, rest: Partial<Meeting>): Meeting =>
+	({ id, a, b, roundId, status: 'open', createdAt: '2026-11-16T09:00:00-05:00', ...rest });
+
+const meetings: Meeting[] = [
+	meeting('m-org-1', 'mokafor', 'tlindq', 'r-org', { status: 'confirmed', at: '2026-11-19T15:00:00-05:00', place: 'MAIA office' }),
+	meeting('m-org-2', 'dreyes', 'hsato', 'r-org', { status: 'confirmed', at: '2026-11-25T16:00:00-05:00', place: 'Stata café' }),
+	meeting('m-org-3', 'kmensah', 'ivarga', 'r-org', {}),
+	meeting('m-mem-1', 'praman', 'wzhao', 'r-mem', { status: 'proposed', proposedBy: 'wzhao', at: '2026-11-30T12:30:00-05:00', place: 'Student center' }),
+	meeting('m-mem-2', 'jabiola', 'nhaddad', 'r-mem', { status: 'confirmed', at: '2026-11-20T13:00:00-05:00', place: 'MAIA office' }),
+	// Facilitator check-ins: a third already happened, a third are booked, the rest still need a time.
+	...pairFellows(cohorts, fellows).map(([facilitator, fellow], index): Meeting => {
+		const kind = index % 3;
+		return meeting(`m-fac-${fellow}`, facilitator, fellow, 'r-fac',
+			kind === 0 ? { status: 'confirmed', at: `2026-11-${19 + (index % 4)}T16:30:00-05:00`, place: 'MAIA office' }
+				: kind === 1 ? { status: 'proposed', proposedBy: facilitator, at: `2026-12-0${1 + (index % 4)}T17:00:00-05:00`, place: 'MAIA office' }
+					: {});
+	}),
+	meeting('m-direct-1', 'praman', 'mokafor', undefined, {
+		status: 'proposed', proposedBy: 'praman', at: '2026-11-27T14:00:00-05:00', place: 'MAIA office',
+		note: 'Would like advice on starting a spring reading group.', createdAt: '2026-11-22T19:30:00-05:00'
+	})
+];
+
 // Timestamps above are written in Eastern time for readability. Stored values are
 // UTC so plain string comparison orders them correctly alongside new records.
 const OFFSET_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[-+]\d{2}:\d{2}$/;
@@ -244,6 +318,7 @@ export function seed(): Database {
 		],
 		membership: [
 			{ id: 'm1', personId: 'azhou', why: 'I want to keep working on the interpretability project from my capstone and join the reading group.', status: 'pending', at: '2026-11-18' }
-		]
+		],
+		jobs, rounds, meetings
 	} satisfies Database);
 }
