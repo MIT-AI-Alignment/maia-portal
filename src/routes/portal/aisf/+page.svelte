@@ -1,52 +1,69 @@
 <script lang="ts">
+	import { fly } from 'svelte/transition';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/stores';
 	import { db, me } from '$lib/portal/store';
-	import { TERM, can } from '$lib/portal/model';
+	import { TERM, currentWeek } from '$lib/portal/model';
+	import { aisfHome, aisfViews } from '$lib/portal/aisf';
 	import Fellowship from './Fellowship.svelte';
-	import Register from './Register.svelte';
+	import Sessions from './Sessions.svelte';
+	import Roster from './Roster.svelte';
+	import Cohort from './Cohort.svelte';
 	import Feedback from './Feedback.svelte';
-	import Applications from './Applications.svelte';
-	import Approvals from './Approvals.svelte';
+	import MemberApps from '../membership/Applications.svelte';
+	import Insights from './Insights.svelte';
 
+	// Fellows see their own cohort. Facilitators and exec see the whole fellowship,
+	// laid out like the facilitator app: Sessions, People, Feedback.
+	// The sidebar lists the same views; these tabs show where it does not (phones, collapsed sidebar).
 	$: person = $me!;
-	$: tabs = [
-		...(person.cohortId ? [{ id: 'mine', label: 'My fellowship' }] : []),
-		...(can(person.role, 'register') ? [{ id: 'register', label: 'Register' }] : []),
-		...(can(person.role, 'feedback') ? [{ id: 'feedback', label: 'Feedback' }] : []),
-		...(can(person.role, 'applications') ? [{ id: 'applications', label: 'Applications' }] : []),
-		...(can(person.role, 'approvals') ? [{ id: 'approvals', label: `Approvals (${pendingCount})` }] : [])
-	];
-	$: pendingCount = $db.switches.filter(s => s.status === 'pending').length + $db.membership.filter(m => m.status === 'pending').length;
-	let tab = '';
-	$: if (!tabs.some(item => item.id === tab)) tab = tabs[0]?.id ?? '';
+	$: tabs = aisfViews($db, person);
+	$: wanted = $page.url.searchParams.get('view') ?? '';
+	$: tab = tabs.some(item => item.id === wanted) ? wanted : aisfHome($db, person);
+	const show = (id: string) => goto(`?view=${id}`, { replaceState: true, noScroll: true, keepFocus: true });
+
+	// The session the Sessions view shows.
+	// A notice about a session links straight to it with ?cohort= and ?week=.
+	let cohortId = $page.url.searchParams.get('cohort') ?? '';
+	// A link to a cohort from elsewhere on this page (Insights, People) changes it too.
+	$: linked = $page.url.searchParams.get('cohort');
+	$: if (linked) cohortId = linked;
+	let week = Number($page.url.searchParams.get('week')) || currentWeek();
 </script>
 
-<svelte:head><title>AISF · MAIA portal</title></svelte:head>
+<svelte:head><title>AISF | MAIA portal</title></svelte:head>
 
 <div class="p-page">
 	<div class="p-head">
 		<div>
 			<h1>AI Safety Fundamentals</h1>
-			<p class="p-muted">{TERM.label} · {$db.people.filter(p => p.cohortId).length} fellows in {$db.cohorts.length} cohorts</p>
+			<p class="p-muted">{TERM.label}, {$db.people.filter(p => p.cohortId).length} fellows in {$db.cohorts.length} cohorts</p>
 		</div>
-		<a class="p-link p-small" href="/aisf/">Curriculum ↗</a>
+		<a class="p-link out p-small" href="/aisf/">Curriculum</a>
 	</div>
 
 	{#if tabs.length > 1}
-		<div class="p-tabs" role="tablist">
+		<div class="p-tabs p-views" role="tablist">
 			{#each tabs as item}
-				<button role="tab" aria-selected={tab === item.id} on:click={() => (tab = item.id)}>{item.label}</button>
+				<button role="tab" aria-selected={tab === item.id} on:click={() => show(item.id)}>{item.label}</button>
 			{/each}
 		</div>
 	{/if}
 
-	{#if tab === 'mine'}<Fellowship />
-	{:else if tab === 'register'}<Register />
-	{:else if tab === 'feedback'}<Feedback />
-	{:else if tab === 'applications'}<Applications />
-	{:else if tab === 'approvals'}<Approvals />
-	{:else}
-		<div class="p-card p-pad">
-			<p>You are not in a cohort this term. The <a class="p-link" href="/aisf/">curriculum</a> is public, and the next fellowship runs in Spring 2027.</p>
+	{#key tab}
+		<div in:fly={{ y: 8, duration: 200 }}>
+			{#if tab === 'mine'}<Fellowship />
+			{:else if tab === 'sessions'}<Sessions bind:cohortId bind:week />
+			{:else if tab === 'cohorts'}<Cohort bind:cohortId />
+			{:else if tab === 'people'}<Roster />
+			{:else if tab === 'feedback'}<Feedback />
+			{:else if tab === 'insights'}<Insights />
+			{:else if tab === 'membership'}<MemberApps />
+			{:else}
+				<div class="p-card p-pad">
+					<p>You are not in a cohort this term. The <a class="p-link" href="/aisf/">curriculum</a> is public, and the next AISF runs in SP'27.</p>
+				</div>
+			{/if}
 		</div>
-	{/if}
+	{/key}
 </div>

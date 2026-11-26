@@ -1,19 +1,23 @@
 // What one signed-in person is sent. The browser holds a copy of the database, so
 // anything they may not see has to be removed here rather than hidden by a page.
-import { can } from '../../portal/model.ts';
+import { can, directsAisf } from '../../portal/model.ts';
 import { canSee } from '../../portal/actions.ts';
+import { canSeeProject, listsProject, pagesFor } from '../../portal/projects.ts';
 import type { Database, Person } from '../../portal/model.ts';
 
 export const EMPTY: Database = {
 	people: [], events: [], rsvps: {}, checkins: {}, posts: [], annotations: [], comments: [], questions: [],
-	forecasts: [], cohorts: [], applications: [], forms: [], register: [], switches: [], membership: [],
-	jobs: [], rounds: [], meetings: []
+	forecasts: [], cohorts: [], applications: [], forms: [], register: [], standouts: [], switches: [], membership: [],
+	projects: [], rounds: [], meetings: []
 };
 
 export function view(d: Database, me: Person): Database {
 	const member = can(me.role, 'directory');
 	const organizer = can(me.role, 'register');
 	const exec = can(me.role, 'approvals');
+	const director = directsAisf(me);
+	const myCohorts = new Set(d.cohorts.filter(c => c.facilitatorIds.includes(me.id)).map(c => c.id));
+	const cohortOf = new Map(d.people.map(p => [p.id, p.cohortId]));
 	const facilitators = new Set(d.cohorts.find(c => c.id === me.cohortId)?.facilitatorIds ?? []);
 	const mine = <T extends { personId: string }>(list: T[]) => list.filter(item => item.personId === me.id);
 
@@ -22,24 +26,50 @@ export function view(d: Database, me: Person): Database {
 		// Fellows see names, plus contact details for their own facilitators. Card status is for execs.
 		people: d.people.map(p => {
 			if (p.id === me.id || exec) return p;
-			const { card: _card, ...rest } = p;
+			// Phone numbers and notice settings are for the person and exec.
+			const { card: _card, phone: _phone, phoneVerified: _verified, contact: _contact, muted: _muted, dismissed: _dismissed, ...kept } = p;
+			// How someone attended in earlier terms goes, like the register, to them and to organizers.
+			const rest = organizer || !kept.history ? kept : { ...kept, history: kept.history.map(({ status: _status, sessions: _sessions, weeks: _weeks, ...line }) => line) };
 			return member || facilitators.has(p.id) ? rest : { ...rest, email: '', year: '', course: '' };
 		}),
 		events: d.events.filter(event => canSee(event.audience, me.role)),
 		checkins: organizer ? d.checkins : Object.fromEntries(
 			Object.entries(d.checkins).filter(([, people]) => people.includes(me.id)).map(([id]) => [id, [me.id]])),
-		applications: can(me.role, 'applications') ? d.applications : [],
-		// Organizers get ratings for the aggregate view; what a fellow wrote stays with them.
-		forms: organizer ? d.forms.map(f => (f.personId === me.id ? f : { ...f, takeaway: '', improve: '' })) : mine(d.forms),
+		applications: director ? d.applications : [],
+		// Whoever directs AISF reads the forms in full: the ratings and what each fellow wrote.
+		// Facilitators and other organizers learn only that a form came in and for which session.
+		forms: director ? d.forms
+			: organizer ? d.forms.map(f => (f.personId === me.id ? f : { ...f, takeaway: '', improve: '', session: 0, readings: 0, facilitation: 0 })) : mine(d.forms),
 		register: organizer ? d.register : mine(d.register),
-		switches: exec ? d.switches : mine(d.switches),
-		membership: exec ? d.membership : mine(d.membership),
-		jobs: can(me.role, 'jobs') ? d.jobs : [],
+		standouts: organizer ? d.standouts : [],
+		// Facilitators need to know who is visiting which session, but not why.
+		switches: director ? d.switches : d.switches.flatMap(s => {
+			if (s.personId === me.id) return [s];
+			return organizer && s.kind === 'makeup' && s.status === 'approved' ? [{ ...s, reason: '' }] : [];
+		}),
+		// Exec reviews every membership application. A fellow's facilitators read the application, its
+		// status and the AI-writing check, and give context of their own: never what exec said, or who.
+		// An applicant sees their own application and its status.
+		membership: d.membership.flatMap(m => {
+			if (exec) return [m];
+			if (m.personId && m.personId !== me.id && myCohorts.has(cohortOf.get(m.personId) ?? '')) return [{ ...m, reviews: [], airtable: undefined, context: (m.context ?? []).filter(c => c.by === me.id) }];
+			return m.personId === me.id ? [{ ...m, reviews: [], ai: undefined, airtable: undefined, context: undefined }] : [];
+		}),
+		// Anyone with Projects sees every live project's name, people and logbook. Its links,
+		// pages and join requests go only to those the project's own setting lets in.
+		projects: d.projects.flatMap(project => {
+			// Pages marked for leads go only to the project's leads, and to exec.
+			if (canSeeProject(project, me)) return [{ ...project, pages: pagesFor(project, me) }];
+			// The Drive folder's address goes with the links: not to people the project keeps out.
+			return listsProject(project, me) ? [{ ...project, links: [], pages: [], requestIds: [], facts: project.facts?.slack ? { slack: project.facts.slack } : undefined }] : [];
+		}),
 		rounds: exec ? d.rounds : d.rounds.map(round => ({ ...round, unpaired: [] })),
 		// Your own one-on-ones. Execs also get round pairings, without the details, to see how a round went.
 		meetings: d.meetings.flatMap(m => {
 			if (m.a === me.id || m.b === me.id) return [m];
-			return exec && m.roundId ? [{ ...m, note: undefined, place: undefined }] : [];
+			// Who was paired with whom in the weekly round is public; the rest of a meeting is not.
+			const open = d.rounds.find(round => round.id === m.roundId)?.kind === 'weekly';
+			return (exec || open) && m.roundId ? [{ ...m, note: undefined, place: undefined, at: undefined }] : [];
 		})
 	};
 }

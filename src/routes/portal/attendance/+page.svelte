@@ -4,7 +4,7 @@
 	import { shortDay, when } from '$lib/portal/format';
 
 	const nowIso = new Date().toISOString();
-	const STATUS = { present: 'Present', makeup: 'Makeup', excused: 'Excused', absent: 'Absent' } as const;
+	const STATUS = { present: 'Present', makeup: 'Make-up', excused: 'Excused', absent: 'Absent' } as const;
 
 	$: person = $me!;
 	$: pastEvents = $db.events
@@ -26,14 +26,14 @@
 	$: sessionsAttended = weeks.filter(w => w.entry?.status === 'present' || w.entry?.status === 'makeup').length;
 </script>
 
-<svelte:head><title>Attendance · MAIA portal</title></svelte:head>
+<svelte:head><title>Attendance | MAIA portal</title></svelte:head>
 
 <div class="p-page narrow">
 	<div class="p-head">
 		<div>
 			<h1>Your attendance</h1>
 			<p class="p-muted">
-				{attended.length} of {pastEvents.length} events{#if person.cohortId} · {sessionsAttended} of {sessionsHeld} AISF sessions{/if}.
+				{attended.length} of {pastEvents.length} events{#if person.cohortId}, {sessionsAttended} of {sessionsHeld} AISF sessions{/if}.
 				Organizers record check-ins; ask one if something is missing.
 			</p>
 		</div>
@@ -42,7 +42,7 @@
 	<div class="p-stack">
 		{#if person.cohortId}
 			<section class="p-card">
-				<header><h2>AISF {TERM.label} · Cohort {person.cohortId}</h2><a class="p-link p-small" href="/portal/aisf/">Weekly form</a></header>
+				<header><h2>AISF {TERM.label}, Cohort {person.cohortId}</h2><a class="p-link p-small" href="/portal/aisf/">Weekly form</a></header>
 				<div class="p-table-wrap">
 					<table class="p-table">
 						<thead><tr><th>Week</th><th>Dates</th><th>Session</th><th>Weekly form</th></tr></thead>
@@ -54,7 +54,7 @@
 									<td>
 										{#if w.entry}
 											<span class:p-ok={w.entry.status === 'present' || w.entry.status === 'makeup'} class:p-bad={w.entry.status === 'absent'} class:p-muted={w.entry.status === 'excused'}>{STATUS[w.entry.status]}</span>
-										{:else}<span class="p-muted">{w.number >= week ? 'Not yet recorded' : 'No record'}</span>{/if}
+										{:else}<span class="p-muted">{w.number >= week ? 'Upcoming' : 'Not marked'}</span>{/if}
 									</td>
 									<td>
 										{#if w.form}<span class="p-ok">Submitted {shortDay(w.form.at)}</span>

@@ -5,23 +5,24 @@ export type Role = 'fellow' | 'member' | 'organizer' | 'exec';
 
 export const ROLES: Record<Role, { label: string; rank: number; summary: string; grants: string[] }> = {
 	fellow: {
-		label: 'AISF Fellow',
+		label: 'Fellow',
 		rank: 0,
-		summary: 'Enrolled in this term’s AI Safety Fundamentals cohort.',
+		summary: 'Has taken or is taking AISF. A fellow stays a fellow whether or not they become a member.',
 		grants: [
-			'Your cohort, weekly form, makeup and switch requests',
-			'Open events and fellowship sessions',
+			'Fellow-only socials, education events and meetings',
+			'Your cohort and the weekly form during AISF',
 			'Read and comment in the forum, place forecasts'
 		]
 	},
 	member: {
 		label: 'Member',
 		rank: 1,
-		summary: 'Admitted MAIA member.',
+		summary: 'Admitted by application, which sets a higher bar than the fellowship.',
 		grants: [
+			'Member meetings and member-only discussion',
 			'Member-only events: dinners, reading groups, retreats',
 			'Start forum posts as well as comment',
-			'Member directory, job board and one-on-ones'
+			'Member directory, projects (join one or propose one) and one-on-ones'
 		]
 	},
 	organizer: {
@@ -30,7 +31,7 @@ export const ROLES: Record<Role, { label: string; rank: number; summary: string;
 		summary: 'Runs programs or facilitates an AISF cohort. Every facilitator is an organizer.',
 		grants: [
 			'Card access to the MAIA office',
-			'Post and lead job listings',
+			'Lead projects and see organizer-level ones',
 			'Attendance register for cohorts and event check-in',
 			'Aggregate weekly feedback (three or more responses)',
 			'Organizer-only planning events'
@@ -42,7 +43,7 @@ export const ROLES: Record<Role, { label: string; rank: number; summary: string;
 		summary: 'Executive board.',
 		grants: [
 			'AISF applications and decisions',
-			'Cohort switch and membership approvals',
+			'Membership decisions',
 			'Card access approvals and one-on-one pairing rounds',
 			'Change roles and resolve forecast questions'
 		]
@@ -51,12 +52,12 @@ export const ROLES: Record<Role, { label: string; rank: number; summary: string;
 
 export type Capability =
 	| 'memberEvents' | 'post' | 'directory' | 'jobs'
-	| 'register' | 'feedback' | 'checkin' | 'organizerEvents' | 'postJob' | 'card'
+	| 'register' | 'feedback' | 'checkin' | 'organizerEvents' | 'card'
 	| 'applications' | 'approvals' | 'roles' | 'resolve' | 'pairing';
 
 const MIN_RANK: Record<Capability, number> = {
 	memberEvents: 1, post: 1, directory: 1, jobs: 1,
-	register: 2, feedback: 2, checkin: 2, organizerEvents: 2, postJob: 2, card: 2,
+	register: 2, feedback: 2, checkin: 2, organizerEvents: 2, card: 2,
 	applications: 3, approvals: 3, roles: 3, resolve: 3, pairing: 3
 };
 
@@ -74,7 +75,46 @@ export type Person = {
 	joined: string;
 	/** Office card access, organizers and execs only. Unset means never requested. */
 	card?: CardStatus;
+	/** False once someone has moved on: still listed, marked inactive. Unset counts as active. */
+	active?: boolean;
+	/** Someone who has left: graduated, or no longer around. Shown greyed, as Alum. */
+	alum?: boolean;
+	/** When they took their current role, if the portal recorded it; otherwise `joined` stands in. */
+	roleSince?: string;
+	/** Involvement from earlier terms that the roster cannot show: what it was, and the term when known. */
+	/** Earlier terms. An AISF line can carry the cohort, how the records mark it (Attended, Completed) and the sessions counted. */
+	history?: { what: string; when?: string; cohort?: string; status?: string; sessions?: number; weeks?: number[] }[];
+	/** A few lines about themselves, shown in the directory. */
+	bio?: string;
+	/** Notices they dismissed (see notices.ts). */
+	dismissed?: string[];
+	/** Named responsibilities on top of the role, e.g. "Director of AISF". */
+	titles?: string[];
+	/** Address of a profile photo. */
+	photo?: string;
+	/** Opted in to be paired with someone at random each week. */
+	pairUp?: boolean;
+	/** Big/Little: this person's Big, and whether they want one or will take a Little. */
+	bigId?: string;
+	wantsBig?: boolean;
+	canBig?: boolean;
+	/** Meeting up: the half-hours of a normal week they are free, each with a place (see pairing.ts), and whether group dinners appeal. */
+	free?: string[];
+	dinners?: boolean;
+	phone?: string;
+	/** The phone number they confirmed with a texted code. It counts only while it equals `phone`. */
+	phoneVerified?: string;
+	/** How this person prefers to be reached. */
+	contact?: Contact;
+	/** Kinds of notice switched off. */
+	muted?: NoticeKind[];
 };
+
+// Named responsibilities that carry permissions or a project of their own.
+export const AISF_DIRECTOR = 'Director of AISF';
+export const SPEAKER_LEAD = 'Speaker events lead';
+/** AISF directors run the fellowship: applications, cohort switches and every cohort's records. */
+export const directsAisf = (person: Person | undefined) => !!person && (can(person.role, 'applications') || !!person.titles?.includes(AISF_DIRECTOR));
 
 export const CARD = {
 	requested: 'Requested, waiting for an exec to approve',
@@ -83,7 +123,7 @@ export const CARD = {
 } as const;
 export type CardStatus = keyof typeof CARD;
 
-export type Audience = 'everyone' | 'fellows' | 'members' | 'organizers';
+export type Audience = 'everyone' | 'fellows' | 'members' | 'organizers' | 'exec';
 
 export type PortalEvent = {
 	id: string;
@@ -93,8 +133,32 @@ export type PortalEvent = {
 	location?: string;
 	description?: string;
 	audience: Audience;
+	/** Where people RSVP when it is not here: the event's Luma or Partiful page. */
 	url?: string;
 	source: 'portal' | 'calendar' | 'aisf';
+	kind?: EventKind;
+	/** The project that runs it. People on that project can change it. */
+	projectId?: string;
+	createdBy?: string;
+	/** A meeting split into groups that meet in different places. People register for one. */
+	sections?: EventSection[];
+	/** Who registered for which section, in the order they did. */
+	signups?: { personId: string; sectionId: string; at: string }[];
+};
+
+// Member meetings take registration here, by section. Speaker events and socials send
+// people to their Luma or Partiful page.
+export const EVENT_KINDS = { meeting: 'Member meeting', speaker: 'Speaker event', social: 'Social', other: 'Other' } as const;
+export type EventKind = keyof typeof EVENT_KINDS;
+export const PLACES = { office: 'MAIA office (CIC)', campus: 'On campus' } as const;
+export type EventSection = {
+	id: string;
+	name: string;
+	place: keyof typeof PLACES;
+	/** The room, for a section on campus. */
+	room?: string;
+	/** Seats. Unset, there is no limit. Past it, people wait in the order they registered. */
+	capacity?: number;
 };
 
 export const REACTIONS = {
@@ -106,6 +170,15 @@ export const REACTIONS = {
 	evidence: 'Needs evidence'
 } as const;
 export type ReactionKey = keyof typeof REACTIONS;
+/** A symbol for each reaction; the name is its tooltip. */
+export const REACTION_ICONS: Record<ReactionKey, string> = {
+	insightful: 'fa-solid fa-lightbulb', agree: 'fa-solid fa-check', disagree: 'fa-solid fa-xmark',
+	crux: 'fa-solid fa-crosshairs', unclear: 'fa-solid fa-question', evidence: 'fa-solid fa-magnifying-glass'
+};
+export const REACTION_HELP: Record<ReactionKey, string> = {
+	insightful: 'This taught me something', agree: 'I think this is right', disagree: 'I think this is wrong',
+	crux: 'The whole argument turns on this', unclear: 'I do not follow this', evidence: 'I would want evidence for this'
+};
 export const REACTION_LIST = Object.entries(REACTIONS) as [ReactionKey, string][];
 
 export type Post = {
@@ -114,6 +187,8 @@ export type Post = {
 	authorId: string;
 	createdAt: string;
 	source?: { label: string; url: string };
+	/** Who wrote the original, for a post that passes on someone else's writing. Shown instead of the poster. */
+	byline?: string;
 	paragraphs: string[];
 };
 
@@ -150,6 +225,8 @@ export type Question = {
 	closes: string;
 	outcome?: boolean;
 	resolvedAt?: string;
+	/** Who asked it. Questions from before members could ask have none. */
+	authorId?: string;
 };
 
 export type Forecast = { questionId: string; personId: string; p: number; at: string };
@@ -162,6 +239,8 @@ export type Cohort = {
 	track: 'Undergraduate' | 'Graduate';
 	facilitatorIds: string[];
 	capacity: number;
+	/** Facilitators who cannot make a week's session, and whoever said they would cover it. */
+	away?: { week: number; personId: string; coverId?: string }[];
 };
 
 // The decisions AISF admissions record in Airtable.
@@ -179,6 +258,25 @@ export type Application = {
 	submittedAt: string;
 	decision?: Decision;
 	cohortId?: string;
+	/** Everything else the application form and its reviewers recorded. Sent only to whoever directs AISF. */
+	detail?: ApplicationDetail;
+};
+
+/** A file copied over from an application form: kept outside the site and served only to people allowed to read the application. */
+export type FileRef = { name: string; size?: number };
+export type ApplicationDetail = {
+	university?: string;
+	/** Whether they said they had applied before, in their words. */
+	previous?: string;
+	answers: { label: string; text: string }[];
+	links?: { label: string; url: string }[];
+	files?: FileRef[];
+	/** Each director's own stance, by person id (or the column's name where nobody matches). */
+	reviews?: { by: string; stance: string; portal?: boolean }[];
+	/** Automated reads of the application, kept beside the people's. */
+	ai?: { by: string; verdict?: string; note?: string }[];
+	scores?: { label: string; value: number; note?: string }[];
+	notes?: string;
 };
 
 export type WeeklyForm = {
@@ -210,39 +308,169 @@ export type SwitchRequest = {
 	at: string;
 };
 
+// How a reviewer weighs in on a membership application.
+// The same options as the reviewers' Decision columns in the Airtable table.
+export const STANCES = ['Strong accept', 'Accept', 'Weak accept', 'Indifferent', 'Weak reject', 'Reject', 'Strong reject', 'Interview', 'Auto-AISF'] as const;
+export type Stance = (typeof STANCES)[number];
+/** What a facilitator is asked about a fellow who has applied for membership: where the fellow stands on each
+ * axis among the facilitator's own fellows who came to at least one session. */
+export const CONTEXT_AXES = {
+	engagement: 'Engagement in sessions', understanding: 'Understanding of the material', contribution: 'Contribution to discussion', reliability: 'Preparation'
+} as const;
+export type ContextAxis = keyof typeof CONTEXT_AXES;
+/** The standings on offer, stored as the share of fellows at or above them: 10 is the top 10%, 100 the bottom half. */
+export const PERCENTILES = { 10: 'Top 10%', 25: 'Top 25%', 50: 'Top half', 100: 'Bottom half' } as const;
+
+// A membership application, sent from the portal or synced from the application form.
+// Exec sees all of them; a fellow's facilitators see that fellow's; applicants see only their own status.
 export type MembershipApplication = {
 	id: string;
-	personId: string;
-	why: string;
+	/** Set when the applicant is someone on the roster. */
+	personId?: string;
+	name: string;
+	email: string;
+	/** What the applicant wrote, question by question. */
+	answers: { label: string; text: string }[];
 	status: 'pending' | 'approved' | 'declined';
 	at: string;
+	reviews: { by: string; stance: Stance; note?: string; at: string }[];
+	/** The résumé and anything else attached to the form. */
+	files?: FileRef[];
+	/** What the fellow's facilitators say about them: a percentile on each axis and a note. Context for exec, not a vote. */
+	context?: { by: string; ratings: Partial<Record<ContextAxis, number>>; note?: string; at: string }[];
+	/** What the Airtable table holds besides the reviews: shared notes, interview notes, the initial and final decisions. */
+	airtable?: { notes?: string; interview?: string; initial?: string; final?: string };
+	/** Pangram's reading of the written answers: the share that is AI-written and AI-assisted, 0 to 1. */
+	ai?: {
+		ai: number; assisted: number; label: string; version?: string; at: string;
+		/** The stretches Pangram flagged: answer number `a`, characters `s` to `e`, AI-written or AI-assisted. */
+		marks?: { a: number; s: number; e: number; k: 'ai' | 'assisted' }[];
+	};
 };
 
-// A piece of work organizers need hands for. Leads run it; one lead is the point of contact.
-export type Job = {
+/** A fellow a facilitator singled out for a week's session. */
+export type Standout = { personId: string; week: number; by: string; note?: string };
+
+// A project: a piece of MAIA's work with people on it. Leads run it; contributors
+// help. Everyone on it keeps the logbook, which is how the rest of MAIA sees progress.
+export const VISIBILITY = { members: 'Members', organizers: 'Organizers and exec', exec: 'Exec only' } as const;
+export type Visibility = keyof typeof VISIBILITY;
+
+export type LogEntry = {
+	id: string; authorId: string; date: string; hours: number; text: string; at: string;
+	/** Set on a note that is not work: the person marked themselves inactive on the project, or active again. */
+	status?: 'active' | 'inactive';
+};
+
+// A project can grow pages of its own: notes, a table, or a form whose answers land in a table.
+export const COLUMN_TYPES = { text: 'Short text', long: 'Long text', number: 'Number', date: 'Date', check: 'Checkbox', choice: 'Choice' } as const;
+export type ColumnType = keyof typeof COLUMN_TYPES;
+export type Column = { id: string; name: string; type: ColumnType; options?: string[]; /** Form: must be answered. */ required?: boolean };
+export type Cell = string | number | boolean;
+export type Row = { id: string; cells: Record<string, Cell>; by?: string; at: string };
+export const PAGE_KINDS = { notes: 'Notes', table: 'Table', form: 'Form', chart: 'Chart' } as const;
+export type PageKind = keyof typeof PAGE_KINDS;
+export type ProjectPage = {
 	id: string;
 	title: string;
-	description: string;
-	area: string;
-	leadIds: string[];
-	contactId: string;
-	helperIds: string[];
-	/** Helpers wanted, if the leads have a number in mind. */
-	wanted?: number;
-	due?: string;
-	status: 'open' | 'closed';
-	createdAt: string;
-	updates: { id: string; authorId: string; at: string; body: string }[];
+	kind: PageKind;
+	/** Notes: the text. Form: the line shown above the questions. */
+	body?: string;
+	/** Table: its columns. Form: its questions. */
+	columns: Column[];
+	/** Table: its rows. Form: the answers sent in. */
+	rows: Row[];
+	/** Form: whether it is taking answers. */
+	open?: boolean;
+	/** Shown only to the project's leads (and exec, who see every page). */
+	leadsOnly?: boolean;
+	/** Chart: which page's rows it draws, and how. */
+	chart?: ChartSpec;
 };
 
+// A chart counts or totals the rows of a table or form on the same project.
+export const MEASURES = { count: 'Number of rows', sum: 'Total of', average: 'Average of' } as const;
+export type ChartSpec = {
+	sourceId: string;
+	/** The column whose values become the bars or points. */
+	groupBy: string;
+	measure: keyof typeof MEASURES;
+	/** For a total or an average: the number column. */
+	valueOf?: string;
+	kind: 'bar' | 'line';
+};
+
+/** Everyone on a project is asked for a logbook entry after this many days without one. */
+export const NUDGE_DAYS = 10;
+
+// Where a project talks. The portal keeps records; conversation happens in Slack.
+// People added to a project are added to its Slack channel and given its Drive folder.
+export const PROJECT_FACTS = { slack: 'Slack channel', drive: 'Google Drive folder' } as const;
+/** The id in a Drive folder's address, or empty when the address is not a folder's. */
+export const driveFolder = (value: string) => value.trim().match(/^https:\/\/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/([A-Za-z0-9_-]{10,})/)?.[1] ?? '';
+export type ProjectFacts = Partial<Record<keyof typeof PROJECT_FACTS, string>>;
+/** A Slack channel's name as Slack writes it: lower case, no spaces, no leading #. Empty when it cannot be one. */
+export const slackName = (value: string) => {
+	const name = value.trim().replace(/^#/, '').toLowerCase();
+	return /^[a-z0-9][a-z0-9_-]{0,79}$/.test(name) ? name : '';
+};
+
+export type Project = {
+	id: string;
+	name: string;
+	summary: string;
+	/** Chosen from the name and description when the project is created (see projects.ts). */
+	icon: string;
+	/** proposed: waiting for an exec to approve it. */
+	status: 'proposed' | 'active' | 'closed' | 'declined';
+	visibility: Visibility;
+	/** Open projects take requests to help; on the rest only leads add people. */
+	open: boolean;
+	leadIds: string[];
+	/** The lead to go to about the project. Unset, it is the first lead. */
+	contactId?: string;
+	contributorIds: string[];
+	/** People who asked to help and are waiting for a lead. */
+	requestIds: string[];
+	/** People on the project who are marked inactive: no reminders. */
+	inactiveIds: string[];
+	links: { label: string; url: string }[];
+	/** Standing facts shown on the project page. An empty one is not shown. */
+	facts?: ProjectFacts;
+	pages: ProjectPage[];
+	/** A built-in workspace that belongs to this project, e.g. the AISF pages. */
+	tool?: 'aisf' | 'membership' | 'applications';
+	proposedBy: string;
+	createdAt: string;
+	log: LogEntry[];
+};
+
+// What someone can be told about, and how. Everything is on unless switched off.
+export const NOTICES = {
+	projectUpdate: 'You have not logged activity on a project recently',
+	attendanceForm: 'Your weekly AISF form is due',
+	newProject: 'A new project is posted',
+	chat: 'Someone asks you for a one-on-one, or you are paired',
+	requests: 'Something is waiting for your decision'
+} as const;
+export type NoticeKind = keyof typeof NOTICES;
+export const CONTACT = { email: 'Email', slack: 'Slack', phone: 'Text message' } as const;
+export type Contact = keyof typeof CONTACT;
+
 export const PAIRINGS = {
+	weekly: 'Weekly, everyone who opted in',
+	dinners: 'Group dinners',
 	organizers: 'Organizers with organizers',
 	members: 'Members with members',
 	facilitators: 'Facilitators with their fellows'
 } as const;
 export type PairingKind = keyof typeof PAIRINGS;
 
-export type PairingRound = { id: string; kind: PairingKind; at: string; by: string; unpaired: string[] };
+export type PairingRound = {
+	id: string; kind: PairingKind; at: string; by: string; unpaired: string[];
+	/** Dinner rounds seat people at tables instead of pairing them. */
+	tables?: { block: string; ids: string[] }[];
+};
 
 // A one-on-one. Booked directly (a is the person who asked) or created by a pairing round.
 export type Meeting = {
@@ -273,9 +501,10 @@ export type Database = {
 	applications: Application[];
 	forms: WeeklyForm[];
 	register: RegisterEntry[];
+	standouts: Standout[];
 	switches: SwitchRequest[];
 	membership: MembershipApplication[];
-	jobs: Job[];
+	projects: Project[];
 	rounds: PairingRound[];
 	meetings: Meeting[];
 };
@@ -300,3 +529,14 @@ const termDay = (now: Date) =>
 
 export const currentWeek = (now = new Date()) => Math.max(1, Math.min(TERM.weeks, Math.floor(termDay(now) / 7) + 1));
 export const termOver = (now = new Date()) => termDay(now) >= TERM.weeks * 7;
+
+/** Where someone stands: around and taking part, around and not, or gone. */
+export type Standing = 'active' | 'inactive' | 'alum';
+export const standing = (person: Person): Standing => (person.alum ? 'alum' : person.active === false ? 'inactive' : 'active');
+/** What a standing means for a role, for the hover text on its badge. */
+export function standingNote(role: Role, where: Standing): string {
+	if (where === 'alum') return 'Has graduated or left MAIA.';
+	if (role === 'fellow') return where === 'active' ? 'An active fellow: said at the start of the semester that they want to stay involved.' : 'An inactive fellow: did not say at the start of the semester that they want to stay involved.';
+	if (role === 'member') return where === 'active' ? 'An active member: expected at two member meetings a month.' : 'An inactive member: not taking part this semester.';
+	return where === 'active' ? '' : `Not active as ${role === 'exec' ? 'exec' : 'an organizer'} this semester.`;
+}

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Who from '$lib/portal/components/Who.svelte';
+	import Select from '$lib/portal/components/Select.svelte';
 	import { db, me, canSee, toggleCheckin } from '$lib/portal/store';
 	import { can } from '$lib/portal/model';
 	import { scheduleFor } from '$lib/portal/schedule';
@@ -6,6 +8,8 @@
 	import MonthCalendar from '$lib/portal/components/MonthCalendar.svelte';
 	import EventRow from '$lib/portal/components/EventRow.svelte';
 	import RoleTag from '$lib/portal/components/RoleTag.svelte';
+	import { eventProjects } from '$lib/portal/events';
+	import { editing } from '$lib/portal/eventEdit';
 
 	export let data;
 
@@ -29,7 +33,10 @@
 	$: sheet = portalEvents.find(event => event.id === checkinEvent);
 	$: invited = sheet ? $db.people.filter(p => canSee(sheet.audience, p.role)).sort((a, b) => a.name.localeCompare(b.name)) : [];
 	$: present = new Set($db.checkins[checkinEvent] ?? []);
-	$: rsvped = new Set($db.rsvps[checkinEvent] ?? []);
+	// On a meeting with sections, registering for one counts as the RSVP.
+	$: sectionOf = new Map((sheet?.signups ?? []).map(item => [item.personId, sheet?.sections?.find(section => section.id === item.sectionId)?.name ?? '']));
+	$: rsvped = new Set([...($db.rsvps[checkinEvent] ?? []), ...sectionOf.keys()]);
+	$: adds = eventProjects($db, person).length > 0;
 
 	// Group the upcoming list by month.
 	$: months = upcoming.reduce((groups, event) => {
@@ -41,13 +48,16 @@
 	}, [] as { label: string; events: typeof upcoming }[]);
 </script>
 
-<svelte:head><title>Events · MAIA portal</title></svelte:head>
+<svelte:head><title>Events | MAIA portal</title></svelte:head>
 
 <div class="p-page">
 	<div class="p-head">
 		<div>
 			<h1>Events</h1>
-			<p class="p-muted">Public MAIA calendar plus events open to you as <RoleTag role={person.role} />.</p>
+		</div>
+		<div class="top">
+			<a title="See which events you were checked in to" class="p-btn" href="/portal/attendance/">Your attendance</a>
+			{#if adds}<button type="button" class="p-btn primary" title="Put an event on the schedule for one of your projects" on:click={() => editing.set('new')}>Add event</button>{/if}
 		</div>
 	</div>
 
@@ -58,7 +68,7 @@
 		{#if canCheckIn}<button role="tab" aria-selected={tab === 'checkin'} on:click={() => (tab = 'checkin')}>Check-in</button>{/if}
 	</div>
 
-	{#if data.calendarFailed}<p class="p-small p-muted note">The public MAIA calendar could not be loaded; showing portal events only.</p>{/if}
+	{#if data.calendarFailed}<p class="p-small p-muted note">A MAIA calendar could not be loaded, so some events may be missing.</p>{/if}
 
 	{#if tab === 'upcoming'}
 		<div class="p-stack">
@@ -88,22 +98,20 @@
 			<header>
 				<label class="p-row picker">
 					<span class="p-label">Event</span>
-					<select class="p-input" bind:value={checkinEvent}>
-						{#each portalEvents as event}<option value={event.id}>{shortDay(event.start)} · {event.title}</option>{/each}
-					</select>
+					<Select bind:value={checkinEvent} label="Event" options={portalEvents.map(event => ({ value: event.id, label: `${shortDay(event.start)}, ${event.title}` }))} />
 				</label>
-				<span class="p-small p-muted p-num">{present.size} checked in · {rsvped.size} RSVPs</span>
+				<span class="p-small p-muted p-num">{present.size} checked in, {rsvped.size} RSVPs</span>
 			</header>
-			<p class="p-pad p-small p-muted">{when(sheet.start, sheet.end)}{#if sheet.location} · {sheet.location}{/if}</p>
+			<p class="p-pad p-small p-muted">{when(sheet.start, sheet.end)}{#if sheet.location}, {sheet.location}{/if}</p>
 			<div class="p-table-wrap">
 				<table class="p-table">
 					<thead><tr><th>Name</th><th>Role</th><th>RSVP</th><th class="center">Checked in</th></tr></thead>
 					<tbody>
 						{#each invited as p (p.id)}
 							<tr>
-								<td>{p.name}</td>
+								<td><Who id={p.id} /></td>
 								<td><RoleTag role={p.role} /></td>
-								<td class="p-small p-muted">{rsvped.has(p.id) ? 'Going' : ''}</td>
+								<td class="p-small p-muted">{sectionOf.get(p.id) || (rsvped.has(p.id) ? 'Going' : '')}</td>
 								<td class="center">
 									<input type="checkbox" checked={present.has(p.id)} on:change={() => toggleCheckin(sheet.id, p.id)} aria-label="Check in {p.name}" />
 								</td>
@@ -118,6 +126,7 @@
 
 <style>
 	.month { margin-bottom: 8px; }
+	.top { display: flex; gap: 8px; }
 	.day { border-top: 1px solid var(--maia-border); }
 	.note { margin: -8px 0 16px; }
 	.picker { gap: 10px; }

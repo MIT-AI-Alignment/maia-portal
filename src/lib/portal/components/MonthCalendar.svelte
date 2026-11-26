@@ -42,9 +42,9 @@
 	<div class="p-row bar">
 		<h2>{title}</h2>
 		<div>
-			<button type="button" class="p-btn small quiet" on:click={goToday}>Today</button>
-			<button type="button" class="p-btn small quiet" on:click={() => step(-1)} aria-label="Previous month"><i class="fa-solid fa-chevron-left"></i></button>
-			<button type="button" class="p-btn small quiet" on:click={() => step(1)} aria-label="Next month"><i class="fa-solid fa-chevron-right"></i></button>
+			<button title="Jump back to this month and today" type="button" class="p-btn small quiet" on:click={goToday}>Today</button>
+			<button title="Previous month" type="button" class="p-btn small quiet" on:click={() => step(-1)} aria-label="Previous month"><i class="fa-solid fa-chevron-left"></i></button>
+			<button title="Next month" type="button" class="p-btn small quiet" on:click={() => step(1)} aria-label="Next month"><i class="fa-solid fa-chevron-right"></i></button>
 		</div>
 	</div>
 	<div class="grid head" aria-hidden="true">
@@ -85,6 +85,7 @@
 	.grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 	.head { border-top: 1px solid var(--maia-border); }
 	.head span { padding: 6px 8px; font-size: 12px; font-weight: 600; color: var(--maia-muted); }
+	.compact .head span { padding: 6px 0; text-align: center; }
 	.cell {
 		display: flex; flex-direction: column; gap: 2px; min-height: 92px; padding: 6px; text-align: left;
 		border-top: 1px solid var(--maia-border); border-right: 1px solid var(--maia-border); overflow: hidden;

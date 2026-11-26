@@ -1,6 +1,8 @@
 <script lang="ts">
+	import Who from './Who.svelte';
 	import { REACTIONS, REACTION_LIST, type Comment, type ReactionKey } from '../model';
-	import { addComment, db, me, peopleById, react, vote } from '../store';
+	import { addComment, db, karmaOf, me, peopleById, react, vote } from '../store';
+	import { SCORE_FLOOR, scoreOf } from '../karma';
 	import { ago } from '../format';
 	import Avatar from './Avatar.svelte';
 	import RoleTag from './RoleTag.svelte';
@@ -13,7 +15,7 @@
 	let menu: HTMLDetailsElement;
 
 	$: author = $peopleById.get(comment.authorId);
-	$: score = Object.values(comment.votes).reduce((sum, value) => sum + value, 0);
+	$: score = scoreOf(comment);
 	$: mine = $me ? comment.votes[$me.id] : undefined;
 	$: replies = $db.comments.filter(c => c.parentId === comment.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 	$: used = (Object.keys(REACTIONS) as ReactionKey[]).filter(key => comment.reactions[key]?.length);
@@ -33,7 +35,8 @@
 <article class="comment" id="c-{comment.id}" class:nested={depth > 0}>
 	<div class="meta">
 		<Avatar name={author?.name ?? '?'} small />
-		<strong>{author?.name ?? 'Former member'}</strong>
+		<strong><Who id={author?.id} fallback="Former member" /></strong>
+		{#if author}<span class="p-small p-muted" title="Karma: the votes on everything {author.name.split(' ')[0]} has written here">{$karmaOf.get(author.id) ?? 0} karma</span>{/if}
 		{#if author}<RoleTag role={author.role} />{/if}
 		<span class="p-small p-muted">{ago(comment.createdAt)}</span>
 	</div>
@@ -41,9 +44,9 @@
 	<p class="body">{comment.body}</p>
 	<div class="actions">
 		<span class="votes">
-			<button type="button" class:on={mine === 1} on:click={() => vote(comment.id, 1)} aria-label="Upvote" aria-pressed={mine === 1}><i class="fa-solid fa-chevron-up"></i></button>
-			<span class="p-num" title="Karma">{score}</span>
-			<button type="button" class:on={mine === -1} on:click={() => vote(comment.id, -1)} aria-label="Downvote" aria-pressed={mine === -1}><i class="fa-solid fa-chevron-down"></i></button>
+			<button title="Vote this comment up" type="button" class:on={mine === 1} on:click={() => vote(comment.id, 1)} aria-label="Upvote" aria-pressed={mine === 1}><i class="fa-solid fa-chevron-up"></i></button>
+			<span class="p-num" title="Upvotes less downvotes. It cannot go below {SCORE_FLOOR}.">{score}</span>
+			<button title="Vote this comment down" type="button" class:on={mine === -1} disabled={score <= SCORE_FLOOR && mine !== -1} on:click={() => vote(comment.id, -1)} aria-label="Downvote" aria-pressed={mine === -1}><i class="fa-solid fa-chevron-down"></i></button>
 		</span>
 		{#each used as key}
 			{@const who = comment.reactions[key] ?? []}
@@ -60,15 +63,15 @@
 				{/each}
 			</div>
 		</details>
-		<button type="button" class="link" on:click={() => (replying = !replying)}>Reply</button>
+		<button title="Write a reply under this comment" type="button" class="link" on:click={() => (replying = !replying)}>Reply</button>
 	</div>
 	{#if replying}
 		<form class="reply" on:submit|preventDefault={send}>
 			<!-- svelte-ignore a11y-autofocus -->
-			<textarea class="p-input" bind:value={reply} placeholder="Reply to {author?.name.split(' ')[0] ?? 'comment'}" autofocus></textarea>
+			<textarea class="p-input" bind:value={reply} autofocus></textarea>
 			<div>
-				<button class="p-btn primary small" type="submit" disabled={!reply.trim()}>Reply</button>
-				<button class="p-btn quiet small" type="button" on:click={() => (replying = false)}>Cancel</button>
+				<button title="Post your reply" class="p-btn primary small" type="submit" disabled={!reply.trim()}>Reply</button>
+				<button title="Close without replying" class="p-btn quiet small" type="button" on:click={() => (replying = false)}>Cancel</button>
 			</div>
 		</form>
 	{/if}

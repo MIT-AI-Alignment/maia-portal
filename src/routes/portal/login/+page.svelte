@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/portal/components/Select.svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { db, isMitEmail, me, signIn } from '$lib/portal/store';
@@ -9,7 +10,8 @@
 	const PROBLEMS: Record<string, string> = {
 		google: 'Google sign-in did not finish. Try again.',
 		mit: 'Use your MIT Google account (kerberos@mit.edu).',
-		roster: 'That MIT account is not on the MAIA roster yet. Ask an exec to add you.'
+		roster: 'That MIT account is not on the MAIA roster yet. Ask an exec to add you.',
+		link: 'That sign-in link has expired. Ask for a new one.'
 	};
 
 	let email = '';
@@ -17,6 +19,7 @@
 	let role: Role = 'member';
 	let error = '';
 	let search = '';
+	let sent = false;
 
 	// Set when the site has a portal database; otherwise this page is the browser-only demo.
 	$: server = $page.data.portal as import('../+layout.server').PortalServer | null;
@@ -41,6 +44,13 @@
 		}
 	}
 
+	async function sendLink() {
+		await fetch('/portal/auth/link', {
+			method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email })
+		});
+		sent = true;
+	}
+
 	async function devSignIn(id: string) {
 		const response = await fetch('/portal/auth/dev', {
 			method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id })
@@ -50,7 +60,7 @@
 	}
 </script>
 
-<svelte:head><title>Member sign-in · MAIA</title></svelte:head>
+<svelte:head><title>Sign in | MAIA portal</title></svelte:head>
 
 <div class="login">
 	<a href="/" class="logo">
@@ -64,15 +74,25 @@
 		<div class="p-card p-pad p-stack">
 			<div>
 				<h1>Member portal</h1>
-				<p class="p-muted">Sign in with your MIT account. You stay signed in on this browser.</p>
+				<p class="p-muted">We email you a sign-in link once. After that you stay signed in on this browser.</p>
 			</div>
 			{#if problem}<p class="p-error" role="alert">{problem}</p>{/if}
-			{#if server.google}
-				<a class="p-btn primary" href="/portal/auth/google" data-sveltekit-reload>
-					<i class="fa-brands fa-google" aria-hidden="true"></i>Continue with MIT Google
-				</a>
+			{#if sent}
+				<p role="status">If {email.trim()} is on the MAIA roster, a link is on its way. It works for 15 minutes.</p>
+				<button title="Go back and type a different email address" type="button" class="p-btn" on:click={() => (sent = false)}>Use another address</button>
 			{:else}
-				<p class="p-small p-muted">MIT sign-in is not set up on this copy of the site yet.</p>
+				<form class="p-stack" on:submit|preventDefault={sendLink}>
+					<label class="p-field">
+						<span>Email MAIA has for you</span>
+						<input class="p-input" type="email" bind:value={email} autocomplete="email" required />
+					</label>
+					<button title="We email a link that signs you in. No password." class="p-btn primary" type="submit">Send sign-in link</button>
+				</form>
+				{#if server.google}
+					<a title="Sign in with your mit.edu Google account" class="p-btn" href="/portal/auth/google" data-sveltekit-reload>
+						<i class="fa-brands fa-google" aria-hidden="true"></i>Sign in with MIT Google
+					</a>
+				{/if}
 			{/if}
 		</div>
 
@@ -85,10 +105,8 @@
 				<ul class="p-card p-list">
 					{#each found as person (person.id)}
 						<li class="p-row">
-							<span><strong>{person.name}</strong></span>
-							<button type="button" class="p-btn small" on:click={() => devSignIn(person.id)} aria-label="Sign in as {person.name}">
-								<RoleTag role={person.role} />
-							</button>
+							<span class="who"><strong>{person.name}</strong><RoleTag role={person.role} /></span>
+							<button title="Open the portal as this person. Only works on this computer." type="button" class="p-btn small" on:click={() => devSignIn(person.id)} aria-label="Sign in as {person.name}">Sign in</button>
 						</li>
 					{:else}
 						<li class="p-muted">Nobody by that name.</li>
@@ -104,22 +122,20 @@
 			</div>
 			<label class="p-field">
 				<span>MIT email</span>
-				<input class="p-input" type="email" bind:value={email} placeholder="kerberos@mit.edu" autocomplete="email" required />
+				<input class="p-input" type="email" bind:value={email} autocomplete="email" required />
 			</label>
 			{#if isNew}
 				<label class="p-field">
 					<span>Name</span>
-					<input class="p-input" bind:value={name} placeholder="First and last name" autocomplete="name" required />
+					<input class="p-input" bind:value={name} autocomplete="name" required />
 				</label>
 				<label class="p-field">
 					<span>Preview as</span>
-					<select class="p-input" bind:value={role}>
-						{#each Object.entries(ROLES) as [key, info]}<option value={key}>{info.label}</option>{/each}
-					</select>
+					<Select bind:value={role} label="Preview as" options={Object.entries(ROLES).map(([key, info]) => ({ value: key, label: info.label }))} />
 				</label>
 			{/if}
 			{#if error}<p class="p-error" role="alert">{error}</p>{/if}
-			<button class="p-btn primary" type="submit">Continue</button>
+			<button title="Open the demo with this name and role" class="p-btn primary" type="submit">Sign in</button>
 			<p class="p-small p-muted">
 				Demo: no account is checked and the data is examples saved in this browser.
 			</p>
@@ -130,10 +146,8 @@
 			<ul class="p-card p-list">
 				{#each examples as person}
 					<li class="p-row">
-						<span><strong>{person.name}</strong> <span class="p-muted p-small">{person.email}</span></span>
-						<button type="button" class="p-btn small" on:click={() => signIn(person.email)} aria-label="Sign in as {person.name}">
-							<RoleTag role={person.role} />
-						</button>
+						<span class="who"><strong>{person.name}</strong><RoleTag role={person.role} /></span>
+						<button title="Sign in as this example person" type="button" class="p-btn small" on:click={() => signIn(person.email)} aria-label="Sign in as {person.name}">Sign in</button>
 					</li>
 				{/each}
 			</ul>
@@ -146,6 +160,6 @@
 	.logo img { height: 40px; width: auto; }
 	.examples { display: flex; flex-direction: column; gap: 8px; }
 	.examples p { margin: 0; }
-	.examples :global(.p-btn .p-tag) { border: 0; padding: 0; color: inherit; }
+	.who { display: flex; align-items: center; gap: 8px; min-width: 0; }
 	strong { font-weight: 600; }
 </style>

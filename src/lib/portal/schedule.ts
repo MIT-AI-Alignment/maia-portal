@@ -17,5 +17,6 @@ export const AUDIENCE_LABEL = {
 	everyone: 'Open to all',
 	fellows: 'Fellows and members',
 	members: 'Members only',
-	organizers: 'Organizers only'
+	organizers: 'Organizers only',
+	exec: 'Exec only'
 } as const;

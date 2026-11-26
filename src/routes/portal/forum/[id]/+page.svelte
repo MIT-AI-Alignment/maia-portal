@@ -1,8 +1,9 @@
 <script lang="ts">
+	import Who from '$lib/portal/components/Who.svelte';
 	import { tick } from 'svelte';
 	import { page } from '$app/stores';
 	import { addAnnotation, addComment, db, me, peopleById, removeAnnotation } from '$lib/portal/store';
-	import { REACTIONS, REACTION_LIST, type Annotation, type ReactionKey } from '$lib/portal/model';
+	import { REACTIONS, REACTION_HELP, REACTION_ICONS, REACTION_LIST, type Annotation, type ReactionKey } from '$lib/portal/model';
 	import { ago } from '$lib/portal/format';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import RoleTag from '$lib/portal/components/RoleTag.svelte';
@@ -117,28 +118,31 @@
 	}
 </script>
 
-<svelte:head><title>{post?.title ?? 'Post'} · MAIA forum</title></svelte:head>
+<svelte:head><title>{post?.title ?? 'Post'} | MAIA portal</title></svelte:head>
 <svelte:document on:selectionchange={() => { if (!window.getSelection()?.toString()) { if (!noting) pending = null; } }} />
 
 <div class="p-page">
-	<a class="p-link p-small" href="/portal/forum/">← Forum</a>
+	<p class="crumb"><a class="p-link" href="/portal/forum/">Forum</a></p>
 	{#if !post}
 		<p class="p-card p-empty">This post does not exist.</p>
 	{:else}
 		<header class="post-head">
 			<h1>{post.title}</h1>
 			<div class="byline">
-				<Avatar name={author?.name ?? '?'} small />
-				<strong>{author?.name}</strong>
-				{#if author}<RoleTag role={author.role} />{/if}
+				{#if post.byline}
+					<strong>{post.byline}</strong>
+				{:else}
+					<Avatar name={author?.name ?? '?'} small />
+					<strong><Who id={author?.id} /></strong>
+					{#if author}<RoleTag role={author.role} />{/if}
+				{/if}
 				<span class="p-muted p-small">{ago(post.createdAt)}</span>
 				{#if post.source}
-					<a class="p-link p-small" href={post.source.url} target="_blank" rel="noopener">Original: {post.source.label} ↗</a>
+					<a class="p-link p-small" href={post.source.url} target="_blank" rel="noopener">Original: {post.source.label}</a>
 				{/if}
 			</div>
 		</header>
 
-		<p class="p-small p-muted hint">Select any text to react to it, leave a margin note, or quote it in a comment.</p>
 
 		<!-- svelte-ignore a11y-no-static-element-interactions -->
 		<div class="article" on:mouseup={readSelection} on:keyup={readSelection} on:touchend={readSelection}>
@@ -156,17 +160,17 @@
 									{#each reactionCounts(group.items) as entry}
 										<button
 											type="button" class="reaction" class:on={!!$me && entry.who.includes($me.id)}
-											title={entry.who.map(id => $peopleById.get(id)?.name ?? id).join(', ')}
+											title="{REACTIONS[entry.key]}: {entry.who.map(id => $peopleById.get(id)?.name ?? id).join(', ')}" aria-label="{REACTIONS[entry.key]}, {entry.who.length}"
 											on:click={() => toggleGroupReaction(group, entry.key)}
-										>{REACTIONS[entry.key]} <span class="p-num">{entry.who.length}</span></button>
+										><i class={REACTION_ICONS[entry.key]} aria-hidden="true"></i> <span class="p-num">{entry.who.length}</span></button>
 									{/each}
 								</div>
 								{#each group.items.filter(a => a.note) as item (item.id)}
 									<div class="note-body">
-										<span class="who">{$peopleById.get(item.authorId)?.name ?? 'Someone'}</span>
+										<span class="who"><Who id={item.authorId} /></span>
 										{item.note}
 										{#if item.authorId === $me?.id}
-											<button type="button" class="remove" on:click={() => removeAnnotation(item.id)}>Remove</button>
+											<button title="Delete this highlight or note" type="button" class="remove" on:click={() => removeAnnotation(item.id)}>Delete</button>
 										{/if}
 									</div>
 								{/each}
@@ -181,16 +185,16 @@
 			<div class="p-row">
 				<h2>{comments.length} comments</h2>
 				<div class="sort">
-					<button type="button" class:on={sort === 'top'} on:click={() => (sort = 'top')}>Top</button>
-					<button type="button" class:on={sort === 'new'} on:click={() => (sort = 'new')}>New</button>
+					<button title="Most upvoted comments first" type="button" class:on={sort === 'top'} on:click={() => (sort = 'top')}>Top</button>
+					<button title="Newest comments first" type="button" class:on={sort === 'new'} on:click={() => (sort = 'new')}>New</button>
 				</div>
 			</div>
 			<form class="composer" on:submit|preventDefault={send}>
 				{#if quote}
-					<blockquote>{quote} <button type="button" class="remove" on:click={() => (quote = '')}>Remove quote</button></blockquote>
+					<blockquote>{quote} <button title="Drop the quoted text from your comment" type="button" class="remove" on:click={() => (quote = '')}>Remove quote</button></blockquote>
 				{/if}
-				<textarea class="p-input" bind:this={composer} bind:value={draft} placeholder="Add a comment, suggestion or take"></textarea>
-				<div><button class="p-btn primary" type="submit" disabled={!draft.trim()}>Comment</button></div>
+				<textarea class="p-input" bind:this={composer} bind:value={draft}></textarea>
+				<div><button title="Post your comment under this post" class="p-btn primary" type="submit" disabled={!draft.trim()}>Comment</button></div>
 			</form>
 			{#each roots as comment (comment.id)}
 				<div class="root"><CommentThread {comment} /></div>
@@ -206,16 +210,24 @@
 			<form on:submit|preventDefault={saveNote}>
 				<!-- svelte-ignore a11y-autofocus -->
 				<input class="p-input" bind:value={note} placeholder="Margin note" autofocus on:keydown={event => event.key === 'Escape' && clear()} />
-				<button class="p-btn primary small" type="submit" disabled={!note.trim()}>Save</button>
-				<button class="p-btn quiet small" type="button" on:click={clear}>Cancel</button>
+				<button title="Save what you wrote" class="p-btn primary small" type="submit" disabled={!note.trim()}>Save</button>
+				<button title="Close without saving" class="p-btn quiet small" type="button" on:click={clear}>Cancel</button>
 			</form>
 		{:else}
 			{#each REACTION_LIST as [key, label]}
-				<button type="button" on:click={() => addReaction(key)}>{label}</button>
+				<button type="button" class="icon" title={label} aria-label={label} on:click={() => addReaction(key)}><i class={REACTION_ICONS[key]} aria-hidden="true"></i></button>
 			{/each}
+			<details class="legend">
+				<summary title="What the symbols mean" aria-label="What the symbols mean"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></summary>
+				<ul>
+					{#each REACTION_LIST as [key, label]}
+						<li><i class={REACTION_ICONS[key]} aria-hidden="true"></i><span><strong>{label}</strong> {REACTION_HELP[key]}</span></li>
+					{/each}
+				</ul>
+			</details>
 			<span class="divider"></span>
-			<button type="button" on:click={() => (noting = true)}><i class="fa-regular fa-note-sticky" aria-hidden="true"></i> Note</button>
-			<button type="button" on:click={quoteInComment}><i class="fa-solid fa-quote-left" aria-hidden="true"></i> Quote</button>
+			<button title="Add a note in the margin beside the text you selected" type="button" on:click={() => (noting = true)}><i class="fa-regular fa-note-sticky" aria-hidden="true"></i> Note</button>
+			<button title="Quote the selected text in a new comment" type="button" on:click={quoteInComment}><i class="fa-solid fa-quote-left" aria-hidden="true"></i> Quote</button>
 		{/if}
 	</div>
 {/if}
@@ -223,6 +235,19 @@
 <style>
 	.post-head { margin: 12px 0 8px; max-width: 720px; }
 	.post-head h1 { font-size: 26px; line-height: 1.25; }
+	.crumb { margin: 0 0 6px; }
+	.toolbar .icon { width: 30px; text-align: center; }
+	.legend { position: relative; }
+	.legend summary { list-style: none; cursor: pointer; padding: 4px 8px; color: var(--maia-muted); border-radius: 4px; }
+	.legend summary::-webkit-details-marker { display: none; }
+	.legend summary:hover { color: var(--maia-ink); }
+	.legend ul {
+		position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; width: 280px; margin: 0; padding: 8px 10px; list-style: none;
+		background: var(--maia-card); border: 1px solid var(--maia-border); border-radius: 8px; box-shadow: 0 10px 28px -12px rgb(0 0 0 / 0.45);
+	}
+	.legend li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; padding: 4px 0; font-size: 13px; font-weight: 400; white-space: normal; }
+	.legend li i { color: var(--maia-accent); padding-top: 3px; text-align: center; }
+	.legend strong { font-weight: 600; }
 	.byline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 	strong { font-weight: 600; }
 	.hint { margin: 0 0 20px; }

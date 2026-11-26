@@ -1,6 +1,11 @@
 <script lang="ts">
 	import type { PortalEvent } from '../model';
-	import { db, me, toggleRsvp } from '../store';
+	import { slide } from 'svelte/transition';
+	import { cubicOut } from 'svelte/easing';
+	import Who from './Who.svelte';
+	import { db, me, registerSection, toggleRsvp } from '../store';
+	import { canEditEvent, rsvpHost, seats, sectionPlace, signupOf } from '../events';
+	import { editing } from '../eventEdit';
 	import { day, dayNumber, monthShort, time } from '../format';
 	import { AUDIENCE_LABEL } from '../schedule';
 
@@ -12,6 +17,11 @@
 	$: going = !!$me && ($db.rsvps[event.id] ?? []).includes($me.id);
 	$: attended = !!$me && ($db.checkins[event.id] ?? []).includes($me.id);
 	$: count = ($db.rsvps[event.id] ?? []).length;
+	$: sections = event.source === 'portal' ? event.sections ?? [] : [];
+	$: mine = $me ? signupOf(event, $me.id) : undefined;
+	$: editable = !!$me && canEditEvent($db, $me, event);
+	$: host = rsvpHost(event.url);
+	let open = false;
 	$: start = time(event.start);
 	$: hours = start ? start + (event.end ? '–' + time(event.end) : '') : 'All day';
 	$: details = [
@@ -29,22 +39,50 @@
 	{/if}
 	<div class="body">
 		<div class="title">
-			{#if event.url}<a href={event.url} target="_blank" rel="noopener">{event.title} <span aria-hidden="true">↗</span></a>{:else}{event.title}{/if}
+			{#if event.url}<a class="p-link" href={event.url} target="_blank" rel="noopener">{event.title}</a>{:else}{event.title}{/if}
 		</div>
-		<div class="p-small p-muted">{details.join(' · ')}</div>
+		<div class="p-small p-muted">{details.join(', ')}</div>
 		{#if event.description}<div class="p-small description">{event.description}</div>{/if}
 	</div>
 	{#if event.source === 'portal'}
-		{#if past}
+		<div class="side">
+		{#if editable}<button type="button" class="pen" aria-label="Edit {event.title}" title="Edit this event’s details" on:click={() => editing.set(event)}><i class="fa-solid fa-pen" aria-hidden="true"></i></button>{/if}
+		{#if sections.length}
+			<span class="p-small state" class:p-ok={mine && !mine.waiting} class:p-muted={!mine || !!mine.waiting}>{mine ? (mine.waiting ? `Waiting, ${mine.section.name}` : mine.section.name) : ''}</span>
+			{#if !past}<button type="button" class="p-btn small" class:primary={!mine} aria-expanded={open} title="See the sections and register for one" on:click={() => (open = !open)}>{mine ? 'Change' : 'Register'}</button>{/if}
+		{:else if event.url && !past}
+			<a class="p-btn small" href={event.url} target="_blank" rel="noopener" title="Opens the event’s {host || 'RSVP'} page">RSVP{host ? ` on ${host}` : ''}</a>
+		{:else if past}
 			<span class="p-small state" class:p-ok={attended} class:p-muted={!attended}>{attended ? 'Attended' : 'Not checked in'}</span>
 		{:else}
-			<button type="button" class="p-btn small" class:on={going} aria-pressed={going} on:click={() => toggleRsvp(event.id)} title="{count} going">
+			<button type="button" class="p-btn small" class:on={going} aria-pressed={going} on:click={() => toggleRsvp(event.id)} title="Say whether you are going. {count} going so far.">
 				{#if going}<i class="fa-solid fa-check" aria-hidden="true"></i>{/if}
 				{going ? 'Going' : 'RSVP'}
 			</button>
 		{/if}
+		</div>
 	{:else if event.source === 'aisf'}
 		<span class="p-small p-muted state">Your cohort</span>
+	{/if}
+	{#if sections.length && open && !past}
+		<ul class="sections" transition:slide={{ duration: 220, easing: cubicOut }}>
+			{#each sections as section (section.id)}
+				{@const list = seats(event, section)}
+				{@const here = mine?.section.id === section.id}
+				<li class:here>
+					<span class="name"><strong>{section.name}</strong><span class="p-small p-muted">{sectionPlace(section)}</span></span>
+					<span class="p-small who">{#each list.in as id, i (id)}{i ? ', ' : ''}<Who {id} />{/each}{#if list.waiting.length}<span class="p-muted">{list.in.length ? ', ' : ''}{list.waiting.length} waiting</span>{/if}</span>
+					<span class="p-small p-num p-muted count" title="Seats taken">{list.in.length}{section.capacity ? ` of ${section.capacity}` : ''}</span>
+					{#if !past}
+						{#if here}
+							<button type="button" class="p-btn small" title="Give up your place in this section" on:click={() => registerSection(event.id, null)}>Leave</button>
+						{:else}
+							<button type="button" class="p-btn small" class:primary={!mine} title={section.capacity && list.in.length >= section.capacity ? 'This section is full. You join its waiting list.' : mine ? 'Move your registration to this section' : 'Register for this section'} on:click={() => registerSection(event.id, section.id)}>{section.capacity && list.in.length >= section.capacity ? 'Join waiting list' : mine ? 'Move here' : 'Register'}</button>
+						{/if}
+					{/if}
+				</li>
+			{/each}
+		</ul>
 	{/if}
 </div>
 
@@ -58,6 +96,19 @@
 	.title a:hover { color: var(--maia-accent); }
 	.description { margin-top: 2px; }
 	.state { white-space: nowrap; padding-top: 2px; }
+	.side { display: flex; align-items: center; gap: 8px; }
+	.pen { width: 26px; height: 26px; border-radius: 6px; font-size: 12px; color: var(--maia-muted); opacity: 0; transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease; }
+	.event:hover .pen, .pen:focus-visible { opacity: 1; }
+	.pen:hover { background: var(--p-hover); color: var(--maia-ink); }
+	/* A meeting's sections open under it: who is in each, and how full it is. */
+	.sections { grid-column: 2 / -1; list-style: none; margin: 4px 0 2px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+	.sections li { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--maia-ink) 4%, transparent); border: 1px solid transparent; transition: border-color 180ms ease, background-color 180ms ease; }
+	.sections li.here { border-color: color-mix(in srgb, var(--maia-accent) 55%, transparent); background: color-mix(in srgb, var(--maia-accent) 9%, transparent); }
+	.name { display: flex; flex-direction: column; line-height: 1.3; min-width: 0; }
+	.name strong { font-weight: 600; }
+	.who { min-width: 0; }
+	.count { white-space: nowrap; }
+	@media (max-width: 700px) { .sections { grid-column: 1 / -1; } .sections li { grid-template-columns: minmax(0, 1fr) auto; } .who { grid-column: 1 / -1; order: 3; } }
 	.past .date strong { color: var(--maia-muted); }
 	.event :global(.p-btn) { margin-top: 1px; }
 </style>

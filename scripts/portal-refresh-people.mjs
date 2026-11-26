@@ -1,0 +1,219 @@
+// Brings the portal's people up to date with the Ops Hub base in Airtable without touching
+// anything else: adds members the portal does not have yet, marks members active or not,
+// sets the date each was approved, and fills in earlier terms of involvement.
+//
+// Inputs, all exported to tmp/ (git-ignored, real names):
+//   tmp/airtable-opshub.json        { people }: the People table
+//   tmp/ops-memberships.json        the Memberships table: Status, Approved At
+//   tmp/ops-program-history.json    the Program History table: one row per person, program and term
+//
+//   node --experimental-strip-types scripts/portal-refresh-people.mjs [--dry] [--history] [--alum]
+//
+// What changes: new rows in people; `active`, `joined` on members; `history` on everyone
+// matched; and who is an organizer, which follows the People table's Internal Role and
+// nothing else (not Slack). This term's facilitators keep organizer access, since taking
+// attendance needs it, and exec are left alone. Titles, cohorts, bios and every other
+// table are untouched.
+import { existsSync, readFileSync } from 'node:fs';
+import postgres from 'postgres';
+
+const url = process.env.PORTAL_DATABASE_URL ?? readFileSync('.env.local', 'utf8').match(/^PORTAL_DATABASE_URL=(.+)$/m)?.[1];
+if (!url) throw new Error('Set PORTAL_DATABASE_URL.');
+if (!/@(127\.0\.0\.1|localhost)[:/]/.test(url) && !process.argv.includes('--not-local')) throw new Error('That is not a local database. Pass --not-local to change it anyway.');
+const dry = process.argv.includes('--dry');
+// --history writes only people's history and leaves roles, dates and who is active alone.
+const write = !dry && !process.argv.includes('--history') && !process.argv.includes('--alum');
+// --alum writes only who is an alum.
+const alumOnly = !dry && process.argv.includes('--alum');
+const read = path => JSON.parse(readFileSync(path, 'utf8'));
+const fields = rows => new Map(rows.map(row => [row.id, row.fields]));
+
+const ops = fields(read('tmp/airtable-opshub.json').people);
+const memberships = read('tmp/ops-memberships.json').map(row => row.fields);
+const programs = read('tmp/ops-program-history.json').map(row => row.fields);
+const { TERM } = await import('../src/lib/portal/model.ts');
+
+const mail = value => String(value ?? '').trim().toLowerCase();
+const nameKey = value => String(value ?? '').normalize('NFD').replace(/[^a-zA-Z ]/g, '').toLowerCase().trim();
+const emailsOf = person => ['MIT Email', 'Default Email', 'Personal Email'].map(key => mail(person[key])).filter(Boolean);
+const day = value => (/^\d{4}-\d{2}-\d{2}/.test(String(value ?? '')) ? String(value).slice(0, 10) : '');
+const term = value => String(value ?? '').match(/\b(Spring|Summer|Fall) \d{4}\b/)?.[0] ?? '';
+
+// What a Program History row says someone did, if it is evidence they took part.
+const TOOK_PART = new Set(['Attended', 'Completed', 'Accepted / Enrolled', 'Rostered', 'Reported completion', 'Reported participation']);
+const INTRO = { 'HAIST/MAIA Intro Fellowship': 'Intro fellowship', 'MAIA/AISST Intro Technical Fellowship': 'Intro technical fellowship', 'MAIA/AISST Intro Policy Fellowship': 'Intro policy fellowship' };
+// The cohort a row names after the term: "Fall 2025 | Atticus" is "Atticus". Older bases wrote it as a linked record.
+function cohortOf(row) {
+	const label = String(row['Cohort / Term'] ?? '').split('|').slice(1).join('|').trim();
+	const linked = [...label.matchAll(/\['([^']+)'\]/g)].map(match => match[1]);
+	return (linked.length ? linked.join(', ') : label).replace(/^\((.*)\)$/, '$1').replace(/^#\d+ /, '').trim();
+}
+// How many sessions the source counted them at, where it says.
+const COUNTED = [/(\d+) distinct recorded weeks/, /(\d+) explicit weekly checkboxes checked/, /(\d+) explicit [Pp]resent marks/, /attendance linked-record count: (\d+)/];
+function sessionsOf(row) {
+	const notes = String(row['Evidence Notes'] ?? '');
+	const found = COUNTED.map(pattern => notes.match(pattern)?.[1]).find(Boolean);
+	return found ? Number(found) : undefined;
+}
+// A fellow's line carries the cohort, how the source marked them and the sessions it counted.
+const detail = row => {
+	const status = row['Participation Status'];
+	// The weeks the source lists them at: "4 distinct recorded weeks: [1, 2, 3, 7]".
+	const listed = String(row['Evidence Notes'] ?? '').match(/weeks?[^\[\]]{0,60}: \[([\d, ]+)\]/)?.[1];
+	const weeks = listed ? [...new Set(listed.split(',').map(Number).filter(Boolean))].sort((a, b) => a - b) : undefined;
+	const extra = { cohort: cohortOf(row) || undefined, status: status === 'Completed' || status === 'Attended' ? status : undefined, sessions: sessionsOf(row) || undefined, weeks };
+	return Object.fromEntries(Object.entries(extra).filter(([, value]) => value !== undefined));
+};
+function involvement(row) {
+	const when = term(row['Cohort / Term']) || term(row['History Entry']);
+	if (row.Program === 'AISF' && TOOK_PART.has(row['Participation Status']) && when) return { what: 'AISF fellow', when, ...detail(row) };
+	// Organizing rows are AISF rosters (the cohort is named after whoever ran it), bar the odd self-report.
+	if (row.Program === 'MAIA Organizing' && when) return /AISF/.test(row['History Entry']) ? { what: 'AISF facilitator', when, ...(cohortOf(row) ? { cohort: cohortOf(row) } : {}) } : { what: 'Organizer', when };
+	if (INTRO[row.Program] && TOOK_PART.has(row['Participation Status']) && when) return { what: INTRO[row.Program], when, ...detail(row) };
+	// A CV that says "Member, 2022–" is worth showing, marked as the person's own account.
+	if (row.Program === 'Membership' && row['Participation Status'] !== 'Membership approved' && /^\d{4}/.test(String(row['Start as Reported'] ?? ''))) {
+		return { what: 'Member, by their own account', when: String(row['Start as Reported']).slice(0, 4) };
+	}
+}
+const pastOf = new Map();
+for (const row of programs) {
+	const item = involvement(row);
+	if (!item || item.when === TERM.label) continue; // this term is shown from the live roster
+	for (const id of row.Person ?? []) pastOf.set(id, [...(pastOf.get(id) ?? []), item]);
+}
+// Summer 2026 has no facilitator roster: its cohorts are named after whoever ran them (a first name and
+// initial, then the time slot). A name that fits exactly one organizer or facilitator in the People table is credited with it.
+const SHORT = { ellie: 'elliott' }; // the name a cohort was labelled with, where it is not the one on record
+const runners = [...ops].filter(([, person]) => (person['Internal Role'] ?? []).length);
+const unplaced = new Set();
+for (const label of new Set(programs.filter(row => row.Program === 'AISF' && term(row['Cohort / Term']) === 'Summer 2026').map(cohortOf).filter(Boolean))) {
+	const [who, slot] = label.split(' — ');
+	const [first, initial = ''] = who.split(' ');
+	const named = ([, person]) => {
+		const [given, ...rest] = String(person['Full Name'] ?? '').trim().split(/\s+/);
+		return nameKey(given) === (SHORT[nameKey(first)] ?? nameKey(first)) && nameKey(rest.at(-1) ?? '').startsWith(nameKey(initial));
+	};
+	// Someone who has since stepped back from organizing is looked for among everyone.
+	const fits = runners.filter(named).length ? runners.filter(named) : [...ops].filter(named);
+	if (fits.length !== 1 || !slot) { unplaced.add(who); continue; }
+	pastOf.set(fits[0][0], [...(pastOf.get(fits[0][0]) ?? []), { what: 'AISF facilitator', when: 'Summer 2026', cohort: slot }]);
+}
+if (unplaced.size) console.log(`Summer 2026 cohorts with no single match in the People table: ${[...unplaced].join(', ')}.`);
+// Week-by-week attendance the Ops Hub only counts: Spring 2026 from that term's attendance table, Summer 2026 from
+// its weekly form export. Both are optional files. A person is found by email, or by name where the form has no email.
+const weeklyOf = { 'Spring 2026': new Map(), 'Summer 2026': new Map() };
+const mark = (term, key, week) => {
+	if (!key || !(week >= 1 && week <= 12)) return;
+	weeklyOf[term].set(key, (weeklyOf[term].get(key) ?? new Set()).add(week));
+};
+if (existsSync('tmp/airtable-s26-attendance.json')) {
+	for (const { fields: row } of read('tmp/airtable-s26-attendance.json')) {
+		for (const key of [mail(row.Email), mail(row['Email (from Name)']?.[0]), nameKey(row['Name (from Name)']?.[0])]) mark('Spring 2026', key, Number(row['Week Number']));
+	}
+}
+if (existsSync('tmp/summer26-feedback.csv')) {
+	// Email, Week Number and Name are the first three columns, and none of them holds a comma or a line break.
+	for (const line of readFileSync('tmp/summer26-feedback.csv', 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/).slice(1)) {
+		const cells = line.match(/^([^,"]*),(\d+),([^,"]*),/);
+		if (cells) for (const key of [mail(cells[1]), nameKey(cells[3])]) mark('Summer 2026', key, Number(cells[2]));
+	}
+}
+const membershipOf = new Map(memberships.map(row => [row.Member?.[0], row]));
+
+const sql = postgres(url, { onnotice: () => {} });
+await sql.begin(async tx => {
+	const people = await tx`select id, name, email, role, joined, history, active from portal.people`;
+	const facilitators = new Set((await tx`select unnest("facilitatorIds") as id from portal.cohorts`).map(row => row.id));
+	const stillOrganizers = new Set();
+	const changed = [];
+	const byEmail = new Map(people.filter(p => p.email).map(p => [mail(p.email), p]));
+	const byName = new Map(people.map(p => [nameKey(p.name), p]));
+	const ids = new Set(people.map(p => p.id));
+	const tally = { added: 0, active: 0, inactive: 0, dated: 0, history: 0, alum: 0, weekly: 0 };
+	const noEmail = [];
+
+	for (const [recordId, person] of ops) {
+		const membership = membershipOf.get(recordId);
+		const emails = emailsOf(person);
+		let found = emails.map(address => byEmail.get(address)).find(Boolean) ?? (membership ? byName.get(nameKey(person['Full Name'])) : undefined);
+		// The date they were approved: the Memberships record, else the welcome email noted in their history.
+		const approved = day(membership?.['Approved At']) || day(membership?.['Acceptance Email Sent At'])
+			|| String(person['Membership History'] ?? '').match(/accepted by (\d{4}-\d{2}-\d{2})/)?.[1] || day(person['Member Since']?.[0]) || '';
+
+		const organizer = [person['Internal Role'] ?? []].flat().some(role => role === 'Organizer' || role === 'Exec');
+		if (!found && (membership || organizer)) {
+			const email = emails[0] ?? '';
+			// The portal knows people by their email address; a member with none on file is listed and left out.
+			if (!email) {
+				noEmail.push(String(person['Full Name'] ?? '').trim());
+				continue;
+			}
+			let id = email.split('@')[0].replace(/[^a-z0-9._-]/g, '');
+			while (ids.has(id)) id += '2';
+			ids.add(id);
+			found = {
+				id, name: String(person['Full Name'] ?? '').trim(), email, role: organizer ? 'organizer' : 'member', joined: approved, history: null, active: null, fresh: true,
+				year: [person['Degree Type'], person['Expected Grad Year']].filter(Boolean).join(' '), course: String(person['Field of Study'] ?? '')
+			};
+			if (!found.name) continue;
+			if (write) await tx`insert into portal.people (id, name, email, role, year, course, joined) values (${found.id}, ${found.name}, ${found.email}, ${found.role}, ${found.year}, ${found.course}, ${found.joined})`;
+			tally.added += 1;
+		}
+		if (!found) continue;
+		if (organizer) {
+			stillOrganizers.add(found.id);
+			if (found.role === 'member' || found.role === 'fellow') {
+				changed.push(`${found.name} is now an organizer`);
+				found.role = 'organizer';
+				if (write) await tx`update portal.people set role = 'organizer' where id = ${found.id}`;
+			}
+		}
+
+		// Active or not applies to members; organizers, exec and this term's fellows are active by being on the roster.
+		if (membership && found.role === 'member') {
+			const active = membership.Status === 'Active';
+			tally[active ? 'active' : 'inactive'] += 1;
+			if (write) await tx`update portal.people set active = ${active ? null : false} where id = ${found.id}`;
+			const since = approved;
+			if (since && since !== found.joined) {
+				tally.dated += 1;
+				if (write) await tx`update portal.people set joined = ${since} where id = ${found.id}`;
+			}
+		}
+		// An alum is whoever the People table calls one, by type or by MIT affiliation.
+		if (found.role === 'member' && !found.fresh) {
+			const alum = person.Type === 'Alum' || person['MIT Affiliation'] === 'Alum';
+			if (alum) tally.alum += 1;
+			if (write || alumOnly) await tx`update portal.people set alum = ${alum ? true : null} where id = ${found.id}`;
+		}
+
+		// What the Ops Hub says replaces an older line for the same thing and term; several cohorts in a term are several lines.
+		const fresh = [];
+		for (const item of pastOf.get(recordId) ?? []) {
+			const same = fresh.findIndex(old => old.what === item.what && old.when === item.when && (old.what !== 'AISF facilitator' || old.cohort === item.cohort));
+			if (same < 0) fresh.push(item);
+			else if ((item.sessions ?? 0) > (fresh[same].sessions ?? 0) || (item.status === 'Completed' && fresh[same].status !== 'Completed')) fresh[same] = item;
+		}
+		for (const item of fresh) {
+			const weekly = item.what === 'AISF fellow' && weeklyOf[item.when];
+			if (!weekly) continue;
+			const weeks = [...emails, nameKey(person['Full Name'])].map(key => weekly.get(key)).find(Boolean);
+			if (weeks) { item.weeks = [...weeks].sort((a, b) => a - b); tally.weekly += 1; }
+		}
+		const history = [...(found.history ?? []).filter(old => !fresh.some(item => item.what === old.what && item.when === old.when)), ...fresh];
+		if (JSON.stringify(history) !== JSON.stringify(found.history ?? [])) {
+			tally.history += 1;
+			if (!dry && !alumOnly) await tx`update portal.people set history = ${tx.json(history)} where id = ${found.id}`;
+		}
+	}
+	// An organizer the People table no longer lists goes back to member, unless they facilitate this term.
+	for (const p of people) {
+		if (p.role !== 'organizer' || stillOrganizers.has(p.id) || facilitators.has(p.id)) continue;
+		changed.push(`${p.name} is no longer an organizer`);
+		if (write) await tx`update portal.people set role = 'member', titles = null, card = null where id = ${p.id}`;
+	}
+	if (changed.length) console.log(changed.join('\n'));
+	console.log(`${dry ? 'Would change' : 'Changed'}: ${tally.added} members added, ${tally.active} active and ${tally.inactive} inactive members marked, ${tally.dated} approval dates set, ${tally.alum} alums, ${tally.history} people with more history (${tally.weekly} terms given weeks from the Spring and Summer 2026 forms).`);
+	if (noEmail.length) console.log(`Left out, no email address on file: ${noEmail.join(', ')}.`);
+});
+await sql.end();

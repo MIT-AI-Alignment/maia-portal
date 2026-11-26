@@ -2,11 +2,12 @@
 // number here is invented. Do not replace it with real member or applicant records:
 // this repository is public.
 import type {
-	Annotation, Application, CardStatus, Cohort, Comment, Database, Forecast, Job, Meeting, PairingRound,
+	Annotation, Application, CardStatus, Cohort, Comment, Database, Forecast, Project, Meeting, PairingRound,
 	Person, PortalEvent, Post, Question, ReactionKey, RegisterEntry, WeeklyForm
 } from './model.ts';
 import { weekRange } from './model.ts';
 import { pairFellows } from './pairing.ts';
+import { iconFor } from './projects.ts';
 
 // Small deterministic hash so the example data is identical on every load.
 function unit(key: string): number {
@@ -149,7 +150,7 @@ const comments: Comment[] = [
 		'Not basic. As far as I can tell, yes: it is the set they have used consistently, which is what makes the historical comparison possible. It also means the curve says less about models that are weak at code for unrelated reasons. We cover this trade-off in Week 6 if you want the longer version.',
 		{ parentId: 'c6', votes: votes(['swhit', 'praman', 'kmensah']), reactions: { agree: ['kmensah'] } }),
 	comment('c8', 'dreyes', '2026-11-23T11:20:00-05:00',
-		'Takes I would like to see forecast rather than argued: does a second lab publish comparable numbers by the end of December, and does anyone name a first limit? I added both to the Forecasts tab.',
+		'Takes I would like to see forecast rather than argued: does a second lab publish comparable numbers by the end of December, and does anyone name a first limit? I added both to Forecasting.',
 		{ votes: votes(['mokafor', 'tlindq', 'wzhao', 'jabiola', 'azhou', 'cnguyen']), reactions: { agree: ['tlindq', 'cnguyen'] } })
 ];
 
@@ -224,45 +225,78 @@ const applications: Application[] = [
 	applicant('vcastro', 'Valeria Castro', 'MEng', '6-3', 'Graduate', 4)
 ];
 
-const jobs: Job[] = [
+const base = { requestIds: [], inactiveIds: [], links: [], pages: [], open: true, status: 'active' as const, icon: '' };
+const drafts: Project[] = [
 	{
-		id: 'j-capstone', title: 'Capstone showcase: setup and front desk', area: 'Events', status: 'open',
-		description: 'Set up 32-123 from 5 pm on December 1, run check-in at the door, and reset the room afterwards. Two people on setup, two on the desk.',
-		leadIds: ['hsato', 'kmensah'], contactId: 'hsato', helperIds: ['praman', 'wzhao'], wanted: 4, due: '2026-12-01',
-		createdAt: '2026-11-12T16:00:00-05:00',
-		updates: [
-			{ id: 'u1', authorId: 'hsato', at: '2026-11-14T11:20:00-05:00', body: 'Room is confirmed. Catering order goes in on the 24th, so tell me about dietary needs before then.' },
-			{ id: 'u2', authorId: 'kmensah', at: '2026-11-21T18:05:00-05:00', body: 'Setup is covered. We still need two people for the front desk from 5:45.' }
+		...base, id: 'p-curriculum', name: 'AISF curriculum', visibility: 'organizers', proposedBy: 'tlindq', createdAt: '2026-08-20T15:00:00.000Z',
+		summary: 'Choosing and editing the weekly readings, and writing the facilitator guide for each session.',
+		leadIds: ['tlindq'], contributorIds: ['ivarga', 'hsato'],
+		links: [{ label: 'Public curriculum', url: 'https://mitaialignment.org/aisf/' }],
+		log: [
+			{ id: 'l1', authorId: 'tlindq', date: '2026-11-21', hours: 3, text: 'week 8 curriculum', at: '2026-11-21T22:10:00.000Z' },
+			{ id: 'l2', authorId: 'ivarga', date: '2026-11-16', hours: 2, text: 'week 7 feedback notes', at: '2026-11-16T18:00:00.000Z' },
+			{ id: 'l3', authorId: 'tlindq', date: '2026-11-09', hours: 2.5, text: 'week 7 curriculum', at: '2026-11-09T20:30:00.000Z' },
+			{ id: 'l8', authorId: 'hsato', date: '2026-11-02', hours: 1.5, text: 'week 6 facilitator guide', at: '2026-11-02T19:00:00.000Z' }
 		]
 	},
 	{
-		id: 'j-facilitators', title: 'Spring AISF: recruit and train facilitators', area: 'AISF', status: 'open',
-		description: 'Find six facilitators for spring, run the two training sessions in January, and pair each new facilitator with a returning one.',
-		leadIds: ['tlindq'], contactId: 'tlindq', helperIds: ['ivarga'], wanted: 3, due: '2026-12-12',
-		createdAt: '2026-11-17T10:30:00-05:00',
-		updates: [{ id: 'u3', authorId: 'tlindq', at: '2026-11-20T09:40:00-05:00', body: 'Interest form is drafted. Looking for someone to own the training sessions.' }]
+		...base, id: 'p-facilitation', name: 'AISF facilitation', visibility: 'organizers', tool: 'aisf', proposedBy: 'tlindq', createdAt: '2026-08-20T15:00:00.000Z',
+		summary: 'Running the weekly cohort sessions: attendance, make-ups, and keeping fellows engaged.',
+		leadIds: ['tlindq'], contributorIds: ['hsato', 'kmensah', 'ivarga', 'dreyes'],
+		// Sessions count three hours each on their own; this is for anything besides.
+		log: [{ id: 'l5', authorId: 'kmensah', date: '2026-11-12', hours: 1, text: 'followed up with fellows who missed two weeks', at: '2026-11-12T23:00:00.000Z' }]
 	},
 	{
-		id: 'j-reading', title: 'Host the January reading group', area: 'Programs', status: 'open',
-		description: 'Pick four papers, book the office for Thursday evenings, and lead or find a lead for each session.',
-		leadIds: ['ivarga', 'dreyes'], contactId: 'ivarga', helperIds: [], wanted: 1,
-		createdAt: '2026-11-19T14:10:00-05:00', updates: []
+		...base, id: 'p-membership', name: 'Member apps', visibility: 'exec', open: false, tool: 'membership', proposedBy: 'mokafor', createdAt: '2026-09-01T15:00:00.000Z',
+		summary: 'Reading applications to become a MAIA member and deciding on them.',
+		leadIds: ['mokafor', 'dreyes'], contributorIds: [], log: []
 	},
 	{
-		id: 'j-office', title: 'Office restock and tidy rota', area: 'Operations', status: 'open',
-		description: 'One week each: check snacks and whiteboard markers, take out recycling, and note anything broken.',
-		leadIds: ['mokafor'], contactId: 'mokafor', helperIds: ['lferrei', 'hsato'],
-		createdAt: '2026-11-03T12:00:00-05:00',
-		updates: [{ id: 'u4', authorId: 'mokafor', at: '2026-11-18T08:30:00-05:00', body: 'December weeks are open. Sign up and I will add you to the rota.' }]
+		...base, id: 'p-speakers', name: 'Speaker events', visibility: 'members', proposedBy: 'kmensah', createdAt: '2026-09-11T18:00:00.000Z',
+		summary: 'Guest talks: inviting speakers, booking rooms and getting people in the door.',
+		leadIds: ['kmensah'], contributorIds: ['lferrei'], requestIds: ['praman'],
+		links: [{ label: 'Speaker wishlist', url: 'https://example.com/speaker-wishlist' }],
+		log: [
+			{ id: 'l6', authorId: 'kmensah', date: '2026-11-20', hours: 1.5, text: 'Confirmed the January speaker and booked 32-155.', at: '2026-11-20T17:00:00.000Z' },
+			{ id: 'l7', authorId: 'lferrei', date: '2026-11-06', hours: 1, text: 'Postered the Infinite Corridor for the November talk.', at: '2026-11-06T15:00:00.000Z' }
+		]
 	},
 	{
-		id: 'j-posters', title: 'Poster run for the November talk', area: 'Outreach', status: 'closed',
-		description: 'Print and put up posters in Stata, the Infinite and the student center.',
-		leadIds: ['kmensah'], contactId: 'kmensah', helperIds: ['jabiola', 'nhaddad'], due: '2026-11-02',
-		createdAt: '2026-10-26T15:00:00-04:00',
-		updates: [{ id: 'u5', authorId: 'kmensah', at: '2026-11-02T20:15:00-05:00', body: 'Done, forty posters up. Thanks both.' }]
+		...base, id: 'p-retreat', name: 'Spring member retreat', status: 'proposed', visibility: 'members', proposedBy: 'nhaddad', createdAt: '2026-11-22T16:00:00.000Z',
+		summary: 'A weekend away in February for members: one day of talks, one day of nothing in particular.',
+		leadIds: ['nhaddad'], contributorIds: [], log: []
 	}
 ];
+// A table and a form on one project, so both kinds of page can be seen at once.
+drafts.find(p => p.id === 'p-speakers')!.pages = [
+	{
+		id: 'pg-wishlist', title: 'Speaker wishlist', kind: 'table',
+		columns: [
+			{ id: 'c-name', name: 'Speaker', type: 'text' }, { id: 'c-topic', name: 'Topic', type: 'text' },
+			{ id: 'c-status', name: 'Status', type: 'choice', options: ['Idea', 'Invited', 'Confirmed', 'Declined'] }, { id: 'c-date', name: 'Date', type: 'date' }
+		],
+		rows: [
+			{ id: 'r1', cells: { 'c-name': 'Example Researcher', 'c-topic': 'Evaluating oversight', 'c-status': 'Confirmed', 'c-date': '2027-01-21' }, by: 'kmensah', at: '2026-11-20T17:00:00.000Z' },
+			{ id: 'r2', cells: { 'c-name': 'Another Speaker', 'c-topic': 'Compute governance', 'c-status': 'Invited' }, by: 'lferrei', at: '2026-11-21T17:00:00.000Z' }
+		]
+	},
+	{
+		id: 'pg-suggest', title: 'Suggest a speaker', kind: 'form', open: true, body: 'Who should MAIA invite next term?',
+		columns: [
+			{ id: 'f-who', name: 'Who?', type: 'text' }, { id: 'f-why', name: 'Why would they be good?', type: 'text' },
+			{ id: 'f-know', name: 'Do you know them personally?', type: 'check' }
+		],
+		rows: [{ id: 'a1', cells: { 'f-who': 'A policy person from DC', 'f-why': 'We have had mostly technical talks' }, by: 'praman', at: '2026-11-22T15:00:00.000Z' }]
+	}
+];
+// Every project opens with a blank-page Overview; what used to be its links starts it off.
+const projects = drafts.map(project => ({
+	...project, icon: iconFor(project.name, project.summary), links: [],
+	pages: [{
+		id: `${project.id}-overview`, title: 'Overview', kind: 'notes' as const, columns: [], rows: [],
+		body: [project.summary, ...project.links.map(link => `[${link.label}](${link.url})`)].join('\n\n')
+	}, ...project.pages]
+}));
 
 const rounds: PairingRound[] = [
 	{ id: 'r-org', kind: 'organizers', at: '2026-11-16', by: 'mokafor', unpaired: [] },
@@ -310,15 +344,15 @@ export function seed(): Database {
 		people, events, rsvps, checkins,
 		posts: [post], annotations, comments,
 		questions, forecasts,
-		cohorts, applications, forms, register,
+		cohorts, applications, forms, register, standouts: [],
 		switches: [
 			{ id: 's1', personId: 'rgupta', kind: 'makeup', week: 8, from: 'U01', to: 'U03', reason: 'Problem set due Monday night; Wednesday works this week.', status: 'pending', at: '2026-11-21' },
 			{ id: 's2', personId: 'mbauer', kind: 'permanent', from: 'U02', to: 'U01', reason: 'Lab section moved to Tuesday afternoons.', status: 'pending', at: '2026-11-20' },
 			{ id: 's3', personId: 'ykim', kind: 'makeup', week: 6, from: 'U03', to: 'U02', reason: 'Away game.', status: 'approved', reviewedBy: 'mokafor', at: '2026-11-03' }
 		],
 		membership: [
-			{ id: 'm1', personId: 'azhou', why: 'I want to keep working on the interpretability project from my capstone and join the reading group.', status: 'pending', at: '2026-11-18' }
+			{ id: 'm1', personId: 'azhou', name: 'Alice Zhou', email: 'azhou@mit.edu', status: 'pending', at: '2026-11-18', reviews: [], answers: [{ label: 'What do you want to work on or learn as a member?', text: 'I want to keep working on the interpretability project from my capstone and join the reading group.' }] }
 		],
-		jobs, rounds, meetings
+		projects, rounds, meetings
 	} satisfies Database);
 }

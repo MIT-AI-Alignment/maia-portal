@@ -1,77 +1,86 @@
 <script lang="ts">
-	import { db } from '$lib/portal/store';
-	import { TERM } from '$lib/portal/model';
+	import Select from '$lib/portal/components/Select.svelte';
+	import { db, peopleById } from '$lib/portal/store';
+	import { currentWeek } from '$lib/portal/model';
+	import { WEEKS, sessionOf, weekLabel } from '$lib/portal/aisf';
+	import { shortDay } from '$lib/portal/format';
+	import { answerHtml } from '$lib/portal/rich';
 
-	// Ratings are shown only as means over at least this many responses, so no
-	// single fellow's answers can be read off the table.
+	// Averages are shown only from three responses up, so no rating can be traced to one fellow.
 	const MINIMUM = 3;
-	const weeks = Array.from({ length: TERM.weeks }, (_, index) => index + 1);
+	const QUESTIONS = [['session', 'Session enjoyment'], ['readings', 'Readings'], ['facilitation', 'Discussion quality']] as const;
 	const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
 
-	$: rows = weeks.map(week => {
-		const forms = $db.forms.filter(f => f.week === week);
-		const enough = forms.length >= MINIMUM;
-		return {
-			week, count: forms.length, enough,
-			session: enough ? average(forms.map(f => f.session)) : 0,
-			readings: enough ? average(forms.map(f => f.readings)) : 0,
-			facilitation: enough ? average(forms.map(f => f.facilitation)) : 0
-		};
-	});
-	$: byCohort = $db.cohorts.map(cohort => {
-		const forms = $db.forms.filter(f => f.cohortId === cohort.id);
-		const fellows = $db.people.filter(p => p.cohortId === cohort.id).length;
-		return { cohort, count: forms.length, fellows, session: forms.length >= MINIMUM ? average(forms.map(f => f.session)) : undefined };
-	});
-	$: fellowCount = $db.people.filter(p => p.cohortId).length;
+	let week = currentWeek();
+	$: cards = $db.cohorts
+		.map(cohort => {
+			const forms = $db.forms.filter(f => f.week === week && f.cohortId === cohort.id);
+			return {
+				cohort, count: forms.length, start: sessionOf($db, cohort.id, week).start,
+				scores: forms.length >= MINIMUM ? QUESTIONS.map(([key, label]) => ({ label, value: average(forms.map(f => f[key])) })) : null,
+				// What fellows wrote, longest first, without their names.
+				updates: forms.map(f => f.takeaway.trim()).filter(Boolean).sort((a, b) => b.length - a.length),
+				other: forms.map(f => f.improve.trim()).filter(Boolean).sort((a, b) => b.length - a.length)
+			};
+		})
+		.sort((a, b) => a.start.localeCompare(b.start));
+	$: all = $db.forms.filter(f => f.week === week);
 </script>
 
-<div class="p-grid two">
-	<section class="p-card">
-		<header><h2>Ratings by week</h2><span class="p-small p-muted">Mean, 1–7</span></header>
-		<div class="p-table-wrap">
-			<table class="p-table">
-				<thead><tr><th>Week</th><th>Forms</th><th>Session</th><th>Readings</th><th>Facilitation</th></tr></thead>
-				<tbody>
-					{#each rows as row}
-						<tr>
-							<td class="p-num">{row.week}</td>
-							<td class="p-num">{row.count}<span class="p-muted">/{fellowCount}</span></td>
-							{#if row.enough}
-								{#each [row.session, row.readings, row.facilitation] as value}
-									<td><span class="bar" style="width: {(value / 7) * 64}px"></span><span class="p-num">{value.toFixed(1)}</span></td>
-								{/each}
-							{:else}
-								<td colspan="3" class="p-muted p-small">{row.count ? `Fewer than ${MINIMUM} responses` : 'No responses yet'}</td>
-							{/if}
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</div>
-	</section>
+<div class="p-stack">
+	<div class="p-row">
+		<Select bind:value={week} label="Week" options={WEEKS.map(n => ({ value: n, label: weekLabel(n) }))} />
+		<span class="p-small p-muted">
+			{all.length} responses{#if all.length >= MINIMUM}, session {average(all.map(f => f.session)).toFixed(1)} / 7{/if}
+		</span>
+	</div>
 
-	<section class="p-card">
-		<header><h2>By cohort</h2><span class="p-small p-muted">All weeks</span></header>
-		<div class="p-table-wrap">
-			<table class="p-table">
-				<thead><tr><th>Cohort</th><th>Fellows</th><th>Forms</th><th>Session</th></tr></thead>
-				<tbody>
-					{#each byCohort as row}
-						<tr>
-							<td>{row.cohort.id}</td>
-							<td class="p-num">{row.fellows}</td>
-							<td class="p-num">{row.count}</td>
-							<td class="p-num">{row.session === undefined ? '–' : row.session.toFixed(1)}</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</div>
-		<p class="p-pad p-small p-muted">Written answers are not shown here. Means appear once a week or cohort has {MINIMUM} or more responses.</p>
-	</section>
+	<div class="cards">
+		{#each cards as card (card.cohort.id)}
+			<section class="p-card p-pad">
+				<h3><a class="p-link" href="?view=cohorts&cohort={card.cohort.id}" title="Follow this cohort through the term">{card.cohort.id}</a> <span class="p-muted">{card.cohort.facilitatorIds.map(id => $peopleById.get(id)?.name.split(' ')[0]).join(', ')}</span></h3>
+				<p class="p-small p-muted">{shortDay(card.start)}, {card.count} {card.count === 1 ? 'response' : 'responses'}</p>
+				{#if card.scores}
+					<dl>
+						{#each card.scores as score}
+							<dt>{score.label}</dt>
+							<dd>
+								<span class="meter" aria-hidden="true"><span style="width: {(score.value / 7) * 100}%"></span></span>
+								<span class="p-num">{score.value.toFixed(1)} / 7</span>
+							</dd>
+						{/each}
+					</dl>
+				{:else}
+					<p class="p-small p-muted wait">{card.count ? `Only ${card.count} so far.` : 'No responses yet.'} Averages appear once {MINIMUM} fellows have answered, so nobody’s rating can be singled out.</p>
+				{/if}
+				{#if card.updates.length}
+					<h4>Takeaways <span class="p-muted">{card.updates.length}</span></h4>
+					<ul class="said">{#each card.updates as text}<li class="p-answer">{@html answerHtml(text)}</li>{/each}</ul>
+				{/if}
+				{#if card.other.length}
+					<h4>Suggestions <span class="p-muted">{card.other.length}</span></h4>
+					<ul class="said">{#each card.other as text}<li class="p-answer">{@html answerHtml(text)}</li>{/each}</ul>
+				{/if}
+			</section>
+		{/each}
+	</div>
 </div>
 
 <style>
-	.bar { display: inline-block; height: 6px; margin-right: 8px; background: var(--maia-accent); border-radius: 1px; vertical-align: middle; }
+	.week { width: auto; }
+	.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+	h3 { font-size: 15px; }
+	h3 span { font-weight: 400; margin-left: 4px; }
+	p { margin: 2px 0 0; }
+	dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 16px; margin: 14px 0 0; font-size: 14px; }
+	dd { margin: 0; display: flex; align-items: center; gap: 10px; }
+	.meter { width: 96px; height: 4px; border-radius: 2px; background: var(--maia-border); overflow: hidden; }
+	.meter span { display: block; height: 100%; background: var(--maia-accent); }
+	.wait { margin-top: 14px; }
+	h4 { font-size: 13px; font-weight: 600; margin: 18px 0 6px; }
+	h4 span { font-weight: 400; margin-left: 4px; }
+	/* Each comment is set off by a rule down its left, like a quotation. */
+	.said { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.5; }
+	.said li { padding-left: 10px; border-left: 2px solid color-mix(in srgb, var(--maia-accent) 40%, transparent); overflow-wrap: anywhere; }
+	@media (max-width: 700px) { .cards { grid-template-columns: 1fr; } }
 </style>

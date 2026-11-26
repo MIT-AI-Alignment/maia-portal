@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { cohortSize, db, me, peopleById, requestSwitch, submitWeeklyForm } from '$lib/portal/store';
+	import Who from '$lib/portal/components/Who.svelte';
+	import Select from '$lib/portal/components/Select.svelte';
+	import { cancelMakeup, db, me, peopleById, requestMakeup, submitWeeklyForm } from '$lib/portal/store';
 	import { TERM, currentWeek, weekRange } from '$lib/portal/model';
 	import { WEEKDAYS, clock, shortDay } from '$lib/portal/format';
 
@@ -35,20 +37,18 @@
 		saved = true;
 	}
 
-	let kind: 'makeup' | 'permanent' = 'makeup';
+	$: others = $db.cohorts.filter(c => c.id !== cohort.id && c.track === cohort.track);
+	// Make-ups: joining another cohort's session for one week. Recorded straight away.
 	let to = '';
 	let makeupWeek = currentWeek();
-	let reason = '';
-	$: others = $db.cohorts.filter(c => c.id !== cohort.id && c.track === cohort.track);
-	$: requests = $db.switches.filter(s => s.personId === person.id);
-	function send() {
-		requestSwitch({ kind, to, reason: reason.trim(), week: kind === 'makeup' ? makeupWeek : undefined });
-		reason = '';
+	$: makeups = $db.switches.filter(s => s.personId === person.id && s.kind === 'makeup').sort((a, b) => (a.week ?? 0) - (b.week ?? 0));
+	function sendMakeup() {
+		requestMakeup({ week: makeupWeek, to });
 		to = '';
 	}
 	const label = (id: string) => {
 		const c = $db.cohorts.find(item => item.id === id);
-		return c ? `${c.id} · ${WEEKDAYS[c.day]} ${clock(c.time)}` : id;
+		return c ? `${c.id}, ${WEEKDAYS[c.day]} ${clock(c.time)}` : id;
 	};
 </script>
 
@@ -57,19 +57,12 @@
 		<section class="p-card">
 			<header>
 				<h2>Weekly attendance and feedback</h2>
-				<select class="p-input week" bind:value={week} aria-label="Week">
-					{#each Array.from({ length: TERM.weeks }, (_, i) => i + 1) as n}
-						<option value={n}>Week {n} ({shortDay(weekRange(n).start)}–{shortDay(weekRange(n).end)})</option>
-					{/each}
-				</select>
+				<Select bind:value={week} label="Week" options={Array.from({ length: TERM.weeks }, (_, i) => ({ value: i + 1, label: `Week ${i + 1} (${shortDay(weekRange(i + 1).start)}–${shortDay(weekRange(i + 1).end)})` }))} />
 			</header>
 			<form class="p-pad p-stack" on:submit|preventDefault={submit}>
 				<label class="p-field">
 					<span>Which session did you attend?</span>
-					<select class="p-input" bind:value={form.cohortId}>
-						<option value="">My cohort ({label(cohort.id)})</option>
-						{#each others as other}<option value={other.id}>Makeup with {label(other.id)}</option>{/each}
-					</select>
+					<Select bind:value={form.cohortId} label="Session attended" options={[{ value: '', label: `My cohort (${label(cohort.id)})` }, ...others.map(other => ({ value: other.id, label: `Make-up with ${label(other.id)}` }))]} />
 				</label>
 				{#each QUESTIONS as [key, question]}
 					<fieldset class="p-field">
@@ -99,7 +92,7 @@
 						{:else if existing}Submitted {shortDay(existing.at)}. You can edit it.
 						{:else}Facilitators see ratings only in aggregate, never your written answers by name.{/if}
 					</span>
-					<button class="p-btn primary" type="submit" disabled={!complete}>{existing ? 'Update' : 'Submit'}</button>
+					<button title="Send your attendance and feedback for the week. You can edit it afterwards." class="p-btn primary" type="submit" disabled={!complete}>{existing ? 'Update' : 'Submit'}</button>
 				</div>
 			</form>
 		</section>
@@ -111,47 +104,30 @@
 			<ul class="p-list">
 				<li class="p-row"><span class="p-muted">Meets</span><span>{WEEKDAYS[cohort.day]}s, {clock(cohort.time)}</span></li>
 				<li class="p-row"><span class="p-muted">Room</span><span>{cohort.room}</span></li>
-				<li class="p-row"><span class="p-muted">Facilitated by</span><span>{cohort.facilitatorIds.map(id => $peopleById.get(id)?.name).join(', ')}</span></li>
+				<li class="p-row"><span class="p-muted">Facilitated by</span><span>{#each cohort.facilitatorIds as id, i}{i ? ', ' : ''}<Who {id} />{/each}</span></li>
 				<li><span class="p-muted">With</span> {mates.map(p => p.name).join(', ')}</li>
 			</ul>
 		</section>
 
 		<section class="p-card">
-			<header><h2>Makeup or switch</h2></header>
-			<form class="p-pad p-stack" on:submit|preventDefault={send}>
-				<div class="choice">
-					<label><input type="radio" bind:group={kind} value="makeup" /> One-time makeup</label>
-					<label><input type="radio" bind:group={kind} value="permanent" /> Switch cohorts</label>
+			<header><h2>Going to another session?</h2></header>
+			<form class="p-pad p-stack" on:submit|preventDefault={sendMakeup}>
+				<div class="makeup">
+					<div class="p-field"><span>Week</span>
+						<Select bind:value={makeupWeek} label="Week" options={Array.from({ length: TERM.weeks }, (_, i) => ({ value: i + 1, label: `Week ${i + 1}` }))} />
+					</div>
+					<div class="p-field"><span>Session</span>
+						<Select bind:value={to} label="Session" placeholder="Choose a session" options={others.map(other => ({ value: other.id, label: label(other.id) }))} />
+					</div>
 				</div>
-				{#if kind === 'makeup'}
-					<label class="p-field">
-						<span>Week</span>
-						<select class="p-input" bind:value={makeupWeek}>
-							{#each Array.from({ length: TERM.weeks - currentWeek() + 1 }, (_, i) => i + currentWeek()) as n}<option value={n}>Week {n}</option>{/each}
-						</select>
-					</label>
-				{/if}
-				<label class="p-field">
-					<span>Session</span>
-					<select class="p-input" bind:value={to} required>
-						<option value="" disabled>Choose a session</option>
-						{#each others as other}
-							{@const seats = other.capacity - cohortSize($db, other.id)}
-							<option value={other.id} disabled={kind === 'permanent' && seats <= 0}>{label(other.id)}{kind === 'permanent' ? ` (${Math.max(seats, 0)} open)` : ''}</option>
-						{/each}
-					</select>
-				</label>
-				<label class="p-field"><span>Reason</span><input class="p-input" bind:value={reason} required /></label>
-				<div><button class="p-btn" type="submit" disabled={!to || !reason.trim()}>Send request</button></div>
+				<div><button title="Record that you will join this session for the week, so both facilitators know" class="p-btn primary" type="submit" disabled={!to}>Tell the facilitators</button></div>
 			</form>
-			{#if requests.length}
+			{#if makeups.length}
 				<ul class="p-list requests">
-					{#each requests as request (request.id)}
+					{#each makeups as makeup (makeup.id)}
 						<li class="p-row">
-							<span class="p-small">{request.kind === 'makeup' ? `Week ${request.week} makeup` : 'Switch'} to {request.to}</span>
-							<span class="p-small" class:p-ok={request.status === 'approved'} class:p-bad={request.status === 'declined'} class:p-muted={request.status === 'pending'}>
-								{request.status === 'pending' ? 'Waiting for exec' : request.status === 'approved' ? 'Approved' : 'Declined'}
-							</span>
+							<span>Week {makeup.week}: joining {label(makeup.to)}</span>
+							<button title="Cancel this make-up. You are expected at your own cohort again." type="button" class="p-link" on:click={() => cancelMakeup(makeup.week ?? 0)}>Cancel</button>
 						</li>
 					{/each}
 				</ul>
@@ -175,5 +151,8 @@
 	.scale label:focus-within { outline: 2px solid var(--maia-accent); outline-offset: 2px; }
 	.choice { display: flex; gap: 16px; flex-wrap: wrap; font-size: 14px; }
 	.choice input { accent-color: var(--maia-accent); margin-right: 4px; }
+	.requests { border-top: 1px solid var(--maia-border); }
+	.makeup { display: grid; grid-template-columns: 0.7fr 1.3fr; gap: 12px; }
+	.makeup > * { min-width: 0; }
 	.requests { border-top: 1px solid var(--maia-border); }
 </style>

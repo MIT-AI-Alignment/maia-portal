@@ -1,0 +1,99 @@
+// Turns a record of the Member Applications table in Airtable into the portal's
+// membership application. Shared by the one-off import and the server's regular sync.
+import type { MembershipApplication, Person, Stance } from './model.ts';
+
+type AirtableRecord = { id: string; createdTime: string; fields: Record<string, unknown> };
+
+const STANCE: Record<string, Stance> = {
+	'strong accept': 'Strong accept', accept: 'Accept', 'weak accept': 'Weak accept', indifferent: 'Indifferent',
+	'weak reject': 'Weak reject', reject: 'Reject', 'strong reject': 'Strong reject', interview: 'Interview', 'auto-aisf': 'Auto-AISF'
+};
+const QUESTIONS = [
+	['maia_interests', 'Why MAIA'], ['ai_interests', 'Interests in AI'], ['career_plans', 'Career plans'],
+	['perceived_risks_of_ai', 'Risks of AI'], ['respondent_achievements', 'Achievements'],
+	['respondent_linkedin', 'LinkedIn'], ['respondent_github', 'GitHub'], ['respondent_comments', 'Anything else'], ['AI Disclosure', 'AI disclosure']
+];
+const clean = (value: unknown) => String(value ?? '').replace(/\s+/g, ' ').trim();
+const first = (name: string) => name.normalize('NFKD').toLowerCase().replace(/[^a-z ]/g, '').trim().split(' ')[0];
+
+/** The applicant's written answers as one text for AI detection. Empty when there is too little to judge. */
+export function essay(application: MembershipApplication): string {
+	const text = essayParts(application).map(part => part.text).join('\n\n');
+	return text.split(/\s+/).length >= 75 ? text : '';
+}
+
+/** The answers that go into the essay, each with its place in `answers` and where it starts in the essay. */
+export function essayParts(application: MembershipApplication): { index: number; text: string; start: number }[] {
+	let start = 0;
+	return application.answers.flatMap((answer, index) => {
+		if (/^https?:\/\/\S+$/.test(answer.text) || /linkedin|github/i.test(answer.label)) return [];
+		const part = { index, text: answer.text, start };
+		start += answer.text.length + 2;
+		return [part];
+	});
+}
+
+/** Null for rows without a name and an address. */
+export function memberApplication(record: AirtableRecord, people: Person[]): MembershipApplication | null {
+	const f = record.fields;
+	const email = clean(f.Email).toLowerCase();
+	if (!clean(f.Name) || !email) return null;
+	const reviewers = people.filter(p => p.role === 'organizer' || p.role === 'exec');
+	const past = Object.keys(f).find(key => key.startsWith('What is your past experience'));
+	// Each reviewer has a "<First name> Decision" column in the table.
+	const reviews = Object.keys(f).filter(key => / Decision$/.test(key) && !/Initial|Final/.test(key)).flatMap(key => {
+		const stance = STANCE[clean(f[key]).toLowerCase()];
+		const who = key.replace(' Decision', '');
+		const match = reviewers.filter(p => first(p.name) === first(who));
+		return stance ? [{ by: match.length === 1 ? match[0].id : who, stance, at: record.createdTime.slice(0, 10) }] : [];
+	});
+	const final = clean(f['⚙️ Final Decision']);
+	return {
+		id: record.id, personId: people.find(p => p.email === email)?.id, name: clean(f.Name), email,
+		answers: [
+			...QUESTIONS.map(([key, label]) => ({ label, text: String(f[key] ?? '').trim() })),
+			{ label: 'Past experience with AI safety', text: String((past && f[past]) ?? '').trim() }
+		].filter(answer => answer.text),
+		status: final === 'Accept' ? 'approved' : final === 'Reject' ? 'declined' : 'pending',
+		at: String(f.Created ?? record.createdTime).slice(0, 10), reviews,
+		airtable: {
+			notes: String(f['Notes (Please put your name after your note)'] ?? '').trim() || undefined, interview: String(f['Interview Notes'] ?? '').trim() || undefined,
+			initial: clean(f['Initial Decision']) || undefined, final: final || undefined
+		}
+	};
+}
+
+// The Applications table of the newer base the membership form now writes to. Its answers
+// are lookups (lists), reviewers have "<First name> Membership Rating" columns, and
+// fellowship applications share the table, so those are left out.
+const OPS_QUESTIONS = [
+	['What They Want From MAIA', 'Why MAIA'], ['Approaches to AI Risk', 'Interests in AI'], ['Career Plans', 'Career plans'],
+	['AI Risk Concerns', 'Risks of AI'], ['Concerns About AI Risks', 'Concerns about AI risks'], ['Achievements', 'Achievements'],
+	['AI Safety Experience', 'Past experience with AI safety'], ['LinkedIn', 'LinkedIn'], ['GitHub', 'GitHub'], ['Anything Else', 'Anything else']
+];
+const flat = (value: unknown) => (Array.isArray(value) ? value : [value]).filter(Boolean).map(String).join('\n').trim();
+
+export function opsApplication(record: AirtableRecord, people: Person[]): MembershipApplication | null {
+	const f = record.fields;
+	const email = flat(f['Applicant Email']).split('\n')[0].toLowerCase();
+	// "Name (email) | Membership | Fall 2026"
+	const name = clean(String(f.Application ?? '').split(' (')[0]);
+	if (!flat(f['Application Type']).includes('Membership') || !name || !email) return null;
+	const reviewers = people.filter(p => p.role === 'organizer' || p.role === 'exec');
+	const reviews = Object.keys(f).filter(key => / Membership Rating$/.test(key)).flatMap(key => {
+		// "Reject (Distance)": the stance, with the reason kept as the note.
+		const [, rating, reason] = clean(f[key]).match(/^([^(]+?)\s*(?:\((.+)\))?$/) ?? [];
+		const stance = STANCE[(rating ?? '').toLowerCase()];
+		const who = key.replace(' Membership Rating', '');
+		const match = reviewers.filter(p => first(p.name) === first(who));
+		return stance ? [{ by: match.length === 1 ? match[0].id : who, stance, note: reason || undefined, at: record.createdTime.slice(0, 10) }] : [];
+	});
+	const outcome = clean(f['Membership Outcome']);
+	return {
+		id: record.id, personId: people.find(p => p.email === email)?.id, name, email,
+		answers: OPS_QUESTIONS.map(([key, label]) => ({ label, text: flat(f[key]) })).filter(answer => answer.text),
+		status: outcome === 'Accept' ? 'approved' : /reject/i.test(outcome) ? 'declined' : 'pending',
+		at: (flat(f['Latest Submission At']) || record.createdTime).slice(0, 10), reviews,
+		airtable: { notes: flat(f.Notes) || undefined, final: outcome || undefined }
+	};
+}

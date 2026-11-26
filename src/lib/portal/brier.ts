@@ -1,4 +1,4 @@
-import type { Forecast, Question } from './model';
+import type { Forecast, Question } from './model.ts';
 
 // Brier score for a binary question: squared error between the stated probability
 // and the outcome. 0 is perfect, 0.25 is what always answering 50% earns, 1 is worst.
@@ -49,3 +49,42 @@ export function leaderboard(personIds: string[], questions: Question[], forecast
 		.filter(row => row.count >= minimum)
 		.sort((a, b) => a.score - b.score);
 }
+
+// A fair board. Raw Brier scores reward picking easy questions, and a short lucky run
+// can top a table. So each forecast is compared with what everyone else said on the same
+// question, and people are ranked by the cautious end of an interval around their average.
+export type Standing = { personId: string; count: number; brier: number; skill: number; low: number; high: number };
+
+/** Two-sided 90% t value for n forecasts: wide for a handful, settling near 1.645. */
+const T90 = [0, 0, 6.31, 2.92, 2.35, 2.13, 2.02, 1.94, 1.89, 1.86, 1.83, 1.81, 1.8, 1.78, 1.77, 1.76, 1.75];
+const spread = (n: number) => T90[n] ?? (n <= 30 ? 1.72 : 1.66);
+
+/**
+ * `skill` is the average, over the resolved questions a person forecast, of
+ * (mean Brier of the other forecasters on that question) minus (their own Brier).
+ * Above zero is better than the room. `low` and `high` bound it at 90%; the board is
+ * ordered by `low`. Questions nobody else forecast count toward Brier but not skill.
+ */
+export function standings(personIds: string[], questions: Question[], forecasts: Forecast[], minimum = 5): Standing[] {
+	const resolved = questions.filter(q => q.outcome !== undefined);
+	const byQuestion = new Map(resolved.map(q => [q.id, forecasts.filter(f => f.questionId === q.id)]));
+	return personIds.flatMap(personId => {
+		const own: number[] = [], edges: number[] = [];
+		for (const question of resolved) {
+			const all = byQuestion.get(question.id)!;
+			const mine = all.find(f => f.personId === personId);
+			if (!mine) continue;
+			const score = brier(mine.p, question.outcome!);
+			own.push(score);
+			const others = all.filter(f => f.personId !== personId).map(f => brier(f.p, question.outcome!));
+			if (others.length) edges.push(mean(others)! - score);
+		}
+		if (edges.length < minimum) return [];
+		const skill = mean(edges)!;
+		const deviation = Math.sqrt(edges.reduce((sum, edge) => sum + (edge - skill) ** 2, 0) / (edges.length - 1 || 1));
+		const half = spread(edges.length) * deviation / Math.sqrt(edges.length);
+		return [{ personId, count: edges.length, brier: mean(own)!, skill, low: skill - half, high: skill + half }];
+	}).sort((a, b) => b.low - a.low || b.skill - a.skill);
+}
+
+export const MINIMUM_RESOLVED = 5;

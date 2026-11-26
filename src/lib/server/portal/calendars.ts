@@ -1,0 +1,71 @@
+// MAIA's Google Calendars, one per circle: public, members, organizers, exec. Each
+// person is sent the ones their role may see: a link to add the calendar to their own
+// Google Calendar, and its events, which join the portal's own on the dashboard.
+//
+// The public calendar needs nothing. For each of the others (MEMBERS, ORGANIZERS, EXEC):
+//   PORTAL_CALENDAR_<NAME>_ID   the calendar's id, for the "add to my calendar" link
+//   PORTAL_CALENDAR_<NAME>_ICS  its "secret address in iCal format", so the portal can
+//                               read the events; without it only the link is shown
+import { env } from '$env/dynamic/private';
+import { CONFIG } from '$lib/config';
+import { can, type Audience, type Capability, type PortalEvent, type Role } from '$lib/portal/model';
+import { readCalendarEvents } from '$lib/server/calendar';
+
+export type CalendarLink = { key: string; name: string; who: string; addUrl: string; shown: boolean };
+
+const PUBLIC_ID = decodeURIComponent(CONFIG.events.calendarIcalLink.split('/ical/')[1].split('/')[0]);
+const list = (): { key: string; name: string; who: string; audience: Audience; needs?: Capability; id?: string; ics?: string }[] => [
+	{ key: 'public', name: 'MAIA public', who: 'Open to everyone', audience: 'everyone', id: PUBLIC_ID, ics: CONFIG.events.calendarIcalLink },
+	{ key: 'members', name: 'MAIA members', who: 'Members', audience: 'members', needs: 'memberEvents', id: env.PORTAL_CALENDAR_MEMBERS_ID, ics: env.PORTAL_CALENDAR_MEMBERS_ICS },
+	{ key: 'organizers', name: 'MAIA organizers', who: 'Organizers and exec', audience: 'organizers', needs: 'organizerEvents', id: env.PORTAL_CALENDAR_ORGANIZERS_ID, ics: env.PORTAL_CALENDAR_ORGANIZERS_ICS },
+	{ key: 'exec', name: 'MAIA exec', who: 'Exec only', audience: 'exec', needs: 'approvals', id: env.PORTAL_CALENDAR_EXEC_ID, ics: env.PORTAL_CALENDAR_EXEC_ICS }
+];
+
+const TTL = 10 * 60 * 1000;
+const cache = new Map<string, { at: number; events: PortalEvent[] }>();
+const fetching = new Set<string>();
+
+/** A calendar's events from 45 days back on. The last good copy is kept when Google cannot be reached. */
+async function events(fetch: typeof globalThis.fetch, key: string, ics: string, audience: Audience, now = false): Promise<{ events: PortalEvent[]; failed: boolean }> {
+	const held = cache.get(key);
+	if (held && Date.now() - held.at < TTL) return { events: held.events, failed: false };
+	// A copy that has gone stale is still shown straight away, and fetched afresh for the
+	// next visit, so only the very first visit ever waits on Google.
+	if (held) {
+		if (!fetching.has(key)) {
+			fetching.add(key);
+			void events(globalThis.fetch, key, ics, audience, true).finally(() => fetching.delete(key));
+		}
+		if (!now) return { events: held.events, failed: false };
+	}
+	try {
+		const response = await fetch(ics, { signal: AbortSignal.timeout(8000) });
+		if (!response.ok) throw new Error(`Calendar responded ${response.status}`);
+		const since = new Date(Date.now() - 45 * 864e5).toISOString();
+		const read = readCalendarEvents(await response.text())
+			.filter(event => event.start >= since.slice(0, event.start.length))
+			.map((event): PortalEvent => ({
+				id: key === 'public' ? event.id : `${key}:${event.id}`, title: event.title, start: event.start, end: event.end,
+				location: event.location || undefined, url: event.url, audience, source: 'calendar'
+			}));
+		cache.set(key, { at: Date.now(), events: read });
+		return { events: read, failed: false };
+	} catch (error) {
+		console.error(`Portal calendar "${key}" unavailable`, error instanceof Error ? error.message : error);
+		return { events: held?.events ?? [], failed: true };
+	}
+}
+
+/** The calendars and events for someone with this role; signed out, the public one only. */
+export async function calendarsFor(fetch: typeof globalThis.fetch, role: Role | null) {
+	const mine = list().filter(calendar => !calendar.needs || (role && can(role, calendar.needs)));
+	const read = await Promise.all(mine.map(calendar => (calendar.ics ? events(fetch, calendar.key, calendar.ics, calendar.audience) : { events: [], failed: false })));
+	return {
+		calendar: read.flatMap(result => result.events),
+		calendarFailed: read.some(result => result.failed),
+		calendars: mine.filter(calendar => calendar.id).map((calendar): CalendarLink => ({
+			key: calendar.key, name: calendar.name, who: calendar.who, shown: !!calendar.ics,
+			addUrl: `https://calendar.google.com/calendar/u/0/r?cid=${encodeURIComponent(calendar.id!)}`
+		}))
+	};
+}

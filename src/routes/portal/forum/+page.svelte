@@ -26,28 +26,27 @@
 	}
 </script>
 
-<svelte:head><title>Forum · MAIA portal</title></svelte:head>
+<svelte:head><title>Forum | MAIA portal</title></svelte:head>
 
 <div class="p-page narrow">
 	<div class="p-head">
 		<div>
 			<h1>Forum</h1>
-			<p class="p-muted">Developments worth discussing. {canPost ? '' : 'Members start posts; fellows can comment and react.'}</p>
 		</div>
-		{#if canPost && !writing}<button type="button" class="p-btn primary" on:click={() => (writing = true)}>New post</button>{/if}
+		{#if canPost && !writing}<button title="Write a post for the forum" type="button" class="p-btn primary" on:click={() => (writing = true)}>New post</button>{/if}
 	</div>
 
 	{#if writing}
 		<form class="p-card p-pad p-stack" on:submit|preventDefault={publish}>
 			<label class="p-field"><span>Title</span><input class="p-input" bind:value={title} required /></label>
-			<label class="p-field"><span>Link to the original (optional)</span><input class="p-input" type="url" bind:value={url} placeholder="https://" /></label>
+			<label class="p-field"><span>Link to the original (optional)</span><input class="p-input" type="url" bind:value={url} /></label>
 			<label class="p-field">
 				<span>Your summary or take</span>
-				<textarea class="p-input" rows="8" bind:value={text} required placeholder="Blank lines separate paragraphs. Summarize in your own words and link the source."></textarea>
+				<textarea class="p-input" rows="8" bind:value={text} required></textarea>
 			</label>
 			<div>
-				<button class="p-btn primary" type="submit" disabled={!title.trim() || !text.trim()}>Publish</button>
-				<button class="p-btn quiet" type="button" on:click={() => (writing = false)}>Cancel</button>
+				<button title="Post this to the forum" class="p-btn primary" type="submit" disabled={!title.trim() || !text.trim()}>Publish</button>
+				<button title="Close without posting" class="p-btn quiet" type="button" on:click={() => (writing = false)}>Cancel</button>
 			</div>
 		</form>
 	{/if}
@@ -61,8 +60,8 @@
 					<span class="excerpt p-muted">{item.post.paragraphs[0]}</span>
 				</a>
 				<div class="meta p-small p-muted">
-					<Avatar name={author?.name ?? '?'} small /> {author?.name}
-					· {item.comments} comments · {item.marks} highlights · active {ago(item.latest)}
+					{#if item.post.byline}{item.post.byline},{:else}<Avatar name={author?.name ?? '?'} small /> {author?.name},{/if}
+					{item.comments} comments, {item.marks} highlights, active {ago(item.latest)}
 				</div>
 			</li>
 		{/each}

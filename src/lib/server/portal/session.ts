@@ -8,8 +8,8 @@ const COOKIE = 'maia_portal';
 const DAYS = 180;
 const hex = (bytes: Uint8Array) => Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
 export const randomToken = (bytes = 32) => hex(crypto.getRandomValues(new Uint8Array(bytes)));
-const hash = async (token: string) => hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))));
-const local = (url: URL) => ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+export const hash = async (token: string) => hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))));
+export const local = (url: URL) => ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
 
 /** Sign-in without verification, for trying the portal on your own machine only. */
 export const devLogin = (url: URL) => env.PORTAL_DEV_LOGIN === 'true' && local(url);

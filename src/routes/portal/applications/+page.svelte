@@ -1,0 +1,196 @@
+<script lang="ts">
+	// Reviewing AISF applications, for whoever directs AISF. It sits under the AISF logistics
+	// project. Each application opens to everything the form and its reviewers recorded:
+	// the answers, each director's stance, the AI reviews and scores, whether they applied
+	// before, and the résumé. A director gives their own stance and sets the final decision.
+	import Select from '$lib/portal/components/Select.svelte';
+	import Who from '$lib/portal/components/Who.svelte';
+	import { db, me, peopleById, rateApplication, setDecision } from '$lib/portal/store';
+	import { DECISIONS, directsAisf, type Application, type Decision } from '$lib/portal/model';
+	import { shortDay } from '$lib/portal/format';
+	import { answerHtml } from '$lib/portal/rich';
+
+	const STANCES = ['Strong accept', 'Accept', 'Weak accept', 'Advanced', 'Spring accept', 'Distance', 'Reapply', 'Reject'];
+	// The same pill colours as the membership review, so a stance reads the same in both.
+	const COLOR: Record<string, string> = {
+		'strong accept': '#93e088', accept: '#d1f7c4', 'weak accept': '#c2f5e9', advanced: '#cfdfff', 'spring accept': '#ede2fe',
+		distance: '#ffeab6', reapply: '#ffdce5', reject: '#ff9eb7'
+	};
+	const color = (option = '') => COLOR[option.toLowerCase()] ?? '#eeeeee';
+	const CHOICES = [{ value: '', label: 'Awaiting decision' }, ...DECISIONS.map(d => ({ value: d as string, label: d as string }))];
+
+	$: person = $me!;
+	$: allowed = directsAisf(person);
+	$: project = $db.projects.find(p => p.tool === 'applications');
+	let query = '';
+	let filter = 'all';
+	let before = 'any';
+	let open = '';
+	$: applied = (a: Application) => /^y/i.test(a.detail?.previous ?? '');
+	$: rows = $db.applications
+		.filter(a => filter === 'all' || (filter === 'undecided' ? !a.decision : filter === 'mine' ? !stance(a) : a.decision === filter))
+		.filter(a => before === 'any' || applied(a) === (before === 'yes'))
+		.filter(a => !query.trim() || `${a.name} ${a.course} ${a.year} ${a.detail?.university ?? ''}`.toLowerCase().includes(query.trim().toLowerCase()))
+		.sort((a, b) => a.submittedAt.localeCompare(b.submittedAt));
+	$: counts = [...DECISIONS.map(d => [d, $db.applications.filter(a => a.decision === d).length] as const), ['Awaiting decision', $db.applications.filter(a => !a.decision).length] as const];
+	$: stance = (a: Application) => a.detail?.reviews?.find(review => review.by === person.id)?.stance ?? '';
+	const decide = (id: string, value: unknown) => setDecision(id, (value || undefined) as Decision | undefined);
+	const fileUrl = (a: Application, name: string) => `/portal/api/file/${a.id}/${encodeURIComponent(name)}`;
+	const href = (url: string) => (/^https?:/.test(url) ? url : `https://${url}`);
+</script>
+
+<svelte:head><title>Application review | MAIA portal</title></svelte:head>
+
+<div class="p-page">
+	<div class="p-head">
+		<div>
+			<h1>Application review</h1>
+			<p class="p-muted">{counts.map(([label, n]) => `${n} ${label.toLowerCase()}`).join(', ')}</p>
+		</div>
+		{#if project}<a title="Open this project’s people and logged activity" class="p-btn" href="/portal/projects/{project.id}/">AISF logistics</a>{/if}
+	</div>
+
+	{#if !allowed}
+		<p class="p-card p-empty">Only the directors of AISF review its applications.</p>
+	{:else}
+		<section class="p-card">
+			<header>
+				<div class="filters">
+					<input class="p-input" type="search" bind:value={query} placeholder="Search name, course, year, university" aria-label="Search applications" />
+					<Select bind:value={filter} label="Filter by decision" options={[{ value: 'all', label: 'All decisions' }, { value: 'undecided', label: 'Awaiting decision' }, { value: 'mine', label: 'Without your stance' }, ...CHOICES.slice(1)]} />
+					<Select bind:value={before} label="Filter by whether they applied before" options={[{ value: 'any', label: 'New and returning' }, { value: 'yes', label: 'Applied before' }, { value: 'no', label: 'First application' }]} />
+				</div>
+				<span class="p-small p-muted">{rows.length} shown</span>
+			</header>
+			<ul class="p-list">
+				{#each rows as a (a.id)}
+					{@const expanded = open === a.id}
+					{@const d = a.detail}
+					<li>
+						<button title="Show or hide this application" type="button" class="row" aria-expanded={expanded} on:click={() => (open = expanded ? '' : a.id)}>
+							<span class="who">
+								<strong>{a.name}</strong>
+								<span class="p-small p-muted">{[a.year, a.course, d?.university !== 'MIT' ? d?.university : '', applied(a) ? 'applied before' : ''].filter(Boolean).join(', ')}</span>
+							</span>
+							<span class="chips side">
+								{#each d?.reviews ?? [] as review}<span class="chip dot" style:background={color(review.stance)} title="{$peopleById.get(review.by)?.name ?? review.by}: {review.stance}"></span>{/each}
+								{#each d?.scores ?? [] as score}<span class="p-small p-muted" title={score.label}>{score.label.split(' ')[0]} <span class="p-num">{score.value}</span></span>{/each}
+							</span>
+							<span class="chip final" style:background={color(a.decision)}>{a.decision ?? 'Awaiting decision'}</span>
+							<i class="fa-solid fa-chevron-{expanded ? 'up' : 'down'}" aria-hidden="true"></i>
+						</button>
+
+						{#if expanded}
+							<div class="detail">
+								<dl>
+									{#each d?.answers ?? [] as answer}
+										<dt>{answer.label}</dt>
+										<dd><div class="answer p-answer">{@html answerHtml(answer.text)}</div></dd>
+									{:else}
+										<dd class="p-muted">Answers not imported.</dd>
+									{/each}
+								</dl>
+
+								<div class="aside">
+									<div class="box">
+										<h3>Decision</h3>
+										<div class="line"><span class="p-small p-muted">Final</span><Select small value={a.decision ?? ''} options={CHOICES} label="Final decision for {a.name}" on:change={event => decide(a.id, event.detail)} /></div>
+										<p class="p-small p-muted yours">Your stance</p>
+										<div class="options" role="radiogroup" aria-label="Your stance on {a.name}">
+											{#each STANCES as option}
+												<button type="button" role="radio" class="chip" class:on={stance(a) === option} aria-checked={stance(a) === option} style:background={color(option)} title={stance(a) === option ? 'Take your stance back' : `Set your stance to ${option}`} on:click={() => rateApplication(a.id, stance(a) === option ? '' : option)}>{option}</button>
+											{/each}
+										</div>
+										{#each (d?.reviews ?? []).filter(review => review.by !== person.id) as review}
+											<p class="p-small said"><Who id={review.by} fallback={review.by} /><span class="chip" style:background={color(review.stance)}>{review.stance}</span></p>
+										{/each}
+									</div>
+
+									<div class="box">
+										<h3>Applicant</h3>
+										<p class="p-small">{[a.year, a.course, d?.university].filter(Boolean).join(', ')}</p>
+										<p class="p-small">{a.track} track, applied {shortDay(a.submittedAt)}{a.cohortId ? `, cohort ${a.cohortId}` : ''}</p>
+										{#if d?.previous}<p class="p-small"><span class="p-muted">Applied before</span> {d.previous}</p>{/if}
+										{#each d?.files ?? [] as file}<p class="p-small"><a class="p-link" href={fileUrl(a, file.name)} target="_blank" rel="noreferrer" title="Open this file">{file.name}</a></p>{/each}
+										{#each d?.links ?? [] as link}<p class="p-small"><a class="p-link" href={href(link.url)} target="_blank" rel="noreferrer">{link.label}</a></p>{/each}
+										{#if d?.notes}<p class="p-small notes">{d.notes}</p>{/if}
+									</div>
+
+									{#if d?.scores?.length}
+										<div class="box">
+											<h3>Scores</h3>
+											{#each d.scores as score}
+												<p class="p-small"><strong>{score.label} <span class="p-num">{score.value}/5</span></strong>{#if score.note}<span class="p-muted">: {score.note}</span>{/if}</p>
+											{/each}
+										</div>
+									{/if}
+
+									{#if d?.ai?.length}
+										<div class="box">
+											<h3>AI reviews</h3>
+											{#each d.ai as item}
+												<div class="ai">
+													<p class="p-small"><strong>{item.by}</strong>{#if item.verdict}<span class="chip" style:background={color(item.verdict)}>{item.verdict}</span>{/if}</p>
+													{#if item.note}<div class="p-small p-answer">{@html answerHtml(item.note)}</div>{/if}
+												</div>
+											{/each}
+										</div>
+									{/if}
+								</div>
+							</div>
+						{/if}
+					</li>
+				{:else}
+					<li class="p-muted none">No applications match.</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
+</div>
+
+<style>
+	.filters { display: flex; flex-wrap: wrap; gap: 8px; }
+	.filters input { width: 280px; }
+	header { flex-wrap: wrap; }
+	li { padding: 0 !important; }
+	.none { padding: 14px 16px !important; }
+	.row { display: grid; grid-template-columns: minmax(0, 1fr) auto 120px 16px; align-items: center; gap: 16px; width: 100%; padding: 11px 16px; text-align: left; }
+	.row:hover { background: var(--p-hover); }
+	.row > i { font-size: 11px; color: var(--maia-muted); }
+	.who { display: flex; flex-direction: column; min-width: 0; }
+	.who .p-small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	strong { font-weight: 600; }
+	.chips { display: flex; align-items: center; gap: 4px; }
+	.chips .p-small { margin-left: 8px; }
+	/* Airtable-style option pills: a light fill with dark text, the same in both themes. */
+	.chip { display: inline-block; padding: 1px 8px; border-radius: 9px; font-size: 13px; line-height: 20px; color: #1d1f25; white-space: nowrap; }
+	.chip.dot { width: 10px; height: 10px; padding: 0; border-radius: 50%; }
+	.final { justify-self: end; }
+	.detail { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); gap: 28px; padding: 6px 16px 20px; align-items: start; }
+	dl { margin: 0; }
+	dt { font-size: 13px; font-weight: 600; color: var(--maia-muted); margin-top: 12px; }
+	dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+	.answer :global(p) { margin: 0 0 10px; }
+	.answer :global(p:last-child) { margin-bottom: 0; }
+	.aside { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+	.box { border: 1px solid var(--maia-border); border-radius: 8px; padding: 12px 14px; }
+	h3 { margin: 0 0 10px; font-size: 14px; }
+	.box p { margin: 0 0 6px; overflow-wrap: anywhere; }
+	.box p:last-child { margin-bottom: 0; }
+	.line { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+	.yours { margin-top: 12px !important; }
+	.options { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+	.options .chip { opacity: 0.55; border: 2px solid transparent; line-height: 22px; transition: opacity 120ms ease, border-color 120ms ease; }
+	.options .chip:hover { opacity: 0.85; }
+	.options .chip.on { opacity: 1; border-color: var(--maia-ink); font-weight: 600; }
+	.said { display: flex; align-items: center; gap: 8px; }
+	.notes { white-space: pre-wrap; color: var(--maia-muted); }
+	.ai { padding: 8px 0; border-top: 1px solid var(--maia-border); }
+	.ai:first-of-type { border-top: 0; padding-top: 0; }
+	.ai p { display: flex; align-items: center; gap: 8px; }
+	@media (max-width: 900px) {
+		.row { grid-template-columns: minmax(0, 1fr) auto 16px; }
+		.side { display: none; }
+		.detail { grid-template-columns: 1fr; gap: 8px; }
+	}
+</style>

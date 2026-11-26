@@ -11,3 +11,9 @@ vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vscode
 tmp/
+
+# Profile photos fetched for a local portal database; real people, never committed.
+static/portal-photos/
+
+# Local Claude Code settings
+.claude/

@@ -1,77 +1,143 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { applyForMembership, db, me, requestCard, signOut, updateProfile } from '$lib/portal/store';
-	import { CARD, ROLES, can, type Role } from '$lib/portal/model';
+	import { page } from '$app/stores';
+	import { MEETINGS_PER_MONTH, lastMonths, monthRecord } from '$lib/portal/meetings';
+	import { applyForMembership, db, live, me, refresh, requestCard, setNotice, signOut, updateProfile } from '$lib/portal/store';
+	import { AISF_DIRECTOR, CARD, CONTACT, NOTICES, ROLES, can, standing, type Contact, type NoticeKind, type PortalEvent, type Role } from '$lib/portal/model';
+	import { COURSES, COURSE_OPTIONS, YEARS } from '$lib/portal/courses';
+	import Select from '$lib/portal/components/Select.svelte';
 	import { shortDay } from '$lib/portal/format';
 	import RoleTag from '$lib/portal/components/RoleTag.svelte';
 
 	const ROLE_KEYS = Object.keys(ROLES) as Role[];
+	const NOTICE_KINDS = Object.keys(NOTICES) as NoticeKind[];
+	// Everything this person's role gives them, including what the roles below it give.
+	$: perks = [
+		...ROLE_KEYS.filter(key => ROLES[key].rank <= ROLES[person.role].rank).flatMap(key => ROLES[key].grants),
+		...(person.titles?.includes(AISF_DIRECTOR) && !can(person.role, 'applications') ? ['AISF applications and every cohort’s records'] : [])
+	];
 	$: person = $me!;
-	let profile = { name: '', year: '', course: '' };
+	let profile = { name: '', year: '', phone: '', contact: 'email' as Contact, bio: '' };
+	// Typed digits fall into (617) 555-0100 as you go. A number starting with + is left as typed.
+	function phoneFormat(value: string) {
+		if (value.trim().startsWith('+')) return value.replace(/[^0-9+ ]/g, '').slice(0, 20);
+		const digits = value.replace(/\D/g, '').slice(0, 10);
+		if (digits.length < 4) return digits;
+		if (digits.length < 7) return `(${digits.slice(0, 3)}) ${digits.slice(3)}`;
+		return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
+	}
+	function typePhone(event: Event) {
+		profile.phone = phoneFormat((event.currentTarget as HTMLInputElement).value);
+		// With no number there is nothing to text.
+		if (!profile.phone && profile.contact === 'phone') profile.contact = 'email';
+		saved = false;
+	}
+	const WHY_PHONE = 'Optional, but recommended. It is only used if MAIA needs to reach you quickly, and only exec can see it.';
+	// A number is confirmed by typing back a code texted to it.
+	$: onFile = person.phone ?? '';
+	$: verified = !!onFile && person.phoneVerified === onFile;
+	let step: 'idle' | 'sending' | 'sent' | 'checking' = 'idle';
+	let code = '';
+	let phoneProblem = '';
+	async function phoneCall(body: { step: 'send' | 'check'; code?: string }) {
+		const response = await fetch('/portal/api/phone', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => undefined);
+		if (response?.ok) return '';
+		return (await response?.json().catch(() => undefined))?.message ?? 'That did not work. Try again.';
+	}
+	async function sendCode() {
+		step = 'sending';
+		phoneProblem = await phoneCall({ step: 'send' });
+		step = phoneProblem ? 'idle' : 'sent';
+		code = '';
+	}
+	async function checkCode() {
+		step = 'checking';
+		phoneProblem = await phoneCall({ step: 'check', code });
+		if (!phoneProblem) await refresh();
+		step = phoneProblem ? 'sent' : 'idle';
+	}
+	let courses: string[] = [];
 	let loaded = '';
 	$: if (loaded !== person.id) {
 		loaded = person.id;
-		profile = { name: person.name, year: person.year, course: person.course };
+		// Only values from the lists are editable; anything older stays on file until replaced.
+		profile = { name: person.name, year: YEARS.includes(person.year) ? person.year : '', phone: phoneFormat(person.phone ?? ''), contact: person.contact ?? 'email', bio: person.bio ?? '' };
+		courses = person.course.split(', ').filter(code => Object.hasOwn(COURSES, code));
 	}
 	let saved = false;
+	let timer: ReturnType<typeof setTimeout>;
 	function save() {
-		updateProfile({ name: profile.name.trim() || person.name, year: profile.year.trim(), course: profile.course.trim() });
+		updateProfile({ name: profile.name.trim() || person.name, year: profile.year || person.year, course: courses.length ? courses.join(', ') : person.course, phone: profile.phone, contact: profile.contact, bio: profile.bio });
+		// The button itself confirms: it settles into "Saved" for two seconds, then comes back.
 		saved = true;
+		clearTimeout(timer);
+		timer = setTimeout(() => (saved = false), 2000);
 	}
 
+	// When they took their current role, as far as the portal knows.
+	$: since = person.roleSince ?? person.joined;
 	let why = '';
 	$: application = $db.membership.find(m => m.personId === person.id);
 	$: facilitates = $db.cohorts.filter(c => c.facilitatorIds.includes(person.id)).map(c => c.id);
 
 	const MEMBERSHIP = {
-		pending: 'Submitted, with the exec board for review',
-		approved: 'Approved',
-		declined: 'Not approved this round'
+		pending: 'Submitted',
+		approved: 'Accepted',
+		declined: 'Not accepted this round, still a fellow'
 	} as const;
 	type Tone = 'ok' | 'warn' | 'bad' | 'muted';
+	$: month = monthRecord($db, person.id, lastMonths(1)[0], [...$db.events, ...(($page.data.calendar ?? []) as PortalEvent[])]);
 	// Where this person stands on everything MAIA tracks about them.
 	$: status = [
 		{
 			label: 'Membership',
-			value: person.role !== 'fellow' ? (person.joined ? `Member since ${shortDay(person.joined)}` : 'Member') : application ? MEMBERSHIP[application.status] : 'Not applied',
-			detail: application && person.role === 'fellow' ? `Applied ${shortDay(application.at)}` : '',
+			value: person.role !== 'fellow' ? (since ? `${ROLES[person.role].label} since ${shortDay(since)}` : ROLES[person.role].label) : application ? (application.status === 'pending' ? `Submitted on ${shortDay(application.at)}` : MEMBERSHIP[application.status]) : 'Not applied',
+			detail: application && person.role === 'fellow' && application.status !== 'pending' ? `Applied ${shortDay(application.at)}` : '',
 			tone: person.role !== 'fellow' ? 'ok' : !application ? 'muted' : application.status === 'pending' ? 'warn' : application.status === 'approved' ? 'ok' : 'bad'
 		},
-		{
+		// A fellow is active or inactive by whether they said at the start of the semester that they want to stay involved.
+		...(person.role === 'fellow' ? [{ label: 'Standing', value: standing(person) === 'active' ? 'Active fellow' : standing(person) === 'alum' ? 'Alum' : 'Inactive fellow', detail: '', tone: standing(person) === 'active' ? 'ok' : 'muted' }] : []),
+		// A member's standing, and how they are doing against two member meetings a month.
+		...(person.role === 'member' ? [
+			{ label: 'Standing', value: standing(person) === 'active' ? 'Active member' : standing(person) === 'alum' ? 'Alum' : 'Inactive member', detail: `active members come to ${MEETINGS_PER_MONTH} member meetings a month`, tone: standing(person) === 'active' ? 'ok' : 'muted' },
+			{ label: 'Member meetings', value: `${month.attended} of ${MEETINGS_PER_MONTH} this month`, detail: `${month.held} held so far`, tone: month.met ? 'ok' : month.behind ? 'warn' : 'muted' }
+		] : []),
+		// Card access is listed only for people who can have it.
+		...(can(person.role, 'card') ? [{
 			label: 'Card access',
-			value: !can(person.role, 'card') ? 'Organizers only' : person.card ? CARD[person.card] : 'Not requested',
-			detail: can(person.role, 'card') ? 'MAIA office, by MIT ID' : '',
+			value: person.card ? CARD[person.card] : 'Not requested',
+			detail: 'MAIA office, by MIT ID',
 			tone: person.card === 'active' ? 'ok' : person.card ? 'warn' : 'muted'
-		},
+		}] : []),
 		...(person.cohortId ? [{ label: 'AISF', value: `Fellow in cohort ${person.cohortId}`, detail: '', tone: 'ok' }] : []),
 		...(facilitates.length ? [{ label: 'Facilitating', value: `Cohort ${facilitates.join(' and ')}`, detail: '', tone: 'ok' }] : [])
 	] as { label: string; value: string; detail: string; tone: Tone }[];
 </script>
 
-<svelte:head><title>Account · MAIA portal</title></svelte:head>
+<svelte:head><title>Account | MAIA portal</title></svelte:head>
 
 <div class="p-page narrow">
 	<div class="p-head">
 		<div>
-			<h1>Your account</h1>
-			<p class="p-muted">{person.email}{#if person.joined} · joined {shortDay(person.joined)}{/if}</p>
+			<h1>Account</h1>
+			<p class="p-muted">{person.email}{#if person.joined}, joined {shortDay(person.joined)}{/if}</p>
 		</div>
-		<button type="button" class="p-btn" on:click={() => { signOut(); goto('/portal/login/'); }}>Sign out</button>
+		<button title="Sign out of the portal on this browser" type="button" class="p-btn" on:click={() => { signOut(); goto('/portal/login/'); }}>Sign out</button>
 	</div>
 
 	<div class="p-stack">
 		<section class="p-card">
-			<header><h2>Your status</h2><a class="p-link p-small" href="/portal/handbook/">What these mean</a></header>
+			<header><h2 class="with-help">Your status <a class="help" href="/portal/handbook/" title="Open the handbook" aria-label="Open the handbook">?</a></h2></header>
 			<ul class="p-list">
 				{#each status as row}
 					<li class="status">
 						<span class="p-muted p-small">{row.label}</span>
 						<span>
 							<span class="p-{row.tone}">{row.value}</span>
-							{#if row.detail}<span class="p-small p-muted"> · {row.detail}</span>{/if}
+							{#if row.detail}<span class="p-small p-muted">, {row.detail}</span>{/if}
 						</span>
 						{#if row.label === 'Card access' && can(person.role, 'card') && !person.card}
-							<button type="button" class="p-btn small" on:click={requestCard}>Request access</button>
+							<button title="Ask exec for card access to the MAIA office" type="button" class="p-btn small" on:click={requestCard}>Request access</button>
 						{/if}
 					</li>
 				{/each}
@@ -81,62 +147,95 @@
 		<section class="p-card">
 			<header><h2>Your role</h2><RoleTag role={person.role} /></header>
 			<div class="p-pad">
-				<p>{ROLES[person.role].summary}
-					{#if person.cohortId} You are in AISF cohort {person.cohortId}.{/if}
-					{#if facilitates.length} You facilitate {facilitates.join(' and ')}.{/if}
-				</p>
-			</div>
-			<div class="p-table-wrap">
-				<table class="p-table">
-					<thead><tr><th>Role</th><th>What it adds</th><th></th></tr></thead>
-					<tbody>
-						{#each ROLE_KEYS as key}
-							{@const has = ROLES[key].rank <= ROLES[person.role].rank}
-							<tr class:locked={!has}>
-								<td><RoleTag role={key} /></td>
-								<td><ul>{#each ROLES[key].grants as grant}<li>{grant}</li>{/each}</ul></td>
-								<td class="p-small" class:p-ok={has} class:p-muted={!has}>{has ? 'You have this' : 'Not yet'}</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
+				<ul class="perks">
+					<li>{ROLES[person.role].summary}</li>
+					{#each person.titles ?? [] as title}<li>{title}</li>{/each}
+					{#if person.cohortId}<li>Fellow in AISF cohort {person.cohortId}</li>{/if}
+					{#if facilitates.length}<li>Facilitator of {facilitates.join(' and ')}</li>{/if}
+				</ul>
+				<h3>What you can do</h3>
+				<ul class="perks">{#each perks as perk}<li>{perk}</li>{/each}</ul>
 			</div>
 		</section>
 
 		{#if person.role === 'fellow'}
 			<section class="p-card">
-				<header><h2>Apply for MAIA membership</h2></header>
+				<header><h2>Membership application</h2></header>
 				{#if application}
 					<p class="p-pad">
-						Submitted {shortDay(application.at)}.
-						<span class:p-ok={application.status === 'approved'} class:p-bad={application.status === 'declined'}>
-							{application.status === 'pending' ? 'The exec board reviews applications at its weekly meeting.' : application.status === 'approved' ? 'Approved.' : 'Not approved this round.'}
-						</span>
+						Submitted on {shortDay(application.at)}.
+						{#if application.status !== 'pending'}<span class:p-ok={application.status === 'approved'} class:p-bad={application.status === 'declined'}>{application.status === 'approved' ? 'Accepted.' : 'Not accepted this round. You remain a fellow, with fellow-only socials, education events and meetings.'}</span>{/if}
 					</p>
 				{:else}
 					<form class="p-pad p-stack" on:submit|preventDefault={() => applyForMembership(why)}>
-						<p class="p-muted p-small">Members get member dinners and reading groups, the job board and one-on-ones, and can start forum posts.</p>
 						<label class="p-field">
 							<span>What do you want to work on or learn as a member?</span>
 							<textarea class="p-input" bind:value={why} required></textarea>
 						</label>
-						<div><button class="p-btn primary" type="submit" disabled={!why.trim()}>Submit application</button></div>
+						<div><button title="Send your application to become a MAIA member" class="p-btn primary" type="submit" disabled={!why.trim()}>Submit application</button></div>
 					</form>
 				{/if}
 			</section>
 		{/if}
+
+		<section class="p-card" id="notifications">
+			<header><h2>Notifications</h2><span class="p-small p-muted">Reaching you by {CONTACT[person.contact ?? 'email'].toLowerCase()}</span></header>
+			<ul class="p-list">
+				{#each NOTICE_KINDS as kind}
+					{@const on = !person.muted?.includes(kind)}
+					<li>
+						<label class="notice">
+							<input type="checkbox" checked={on} on:change={() => setNotice(kind, !on)} />
+							<span>{NOTICES[kind]}</span>
+						</label>
+					</li>
+				{/each}
+			</ul>
+			<p class="p-pad p-small p-muted foot">
+				Shown on your dashboard. Nothing is sent by email, Slack or text yet.
+			</p>
+		</section>
 
 		<section class="p-card">
 			<header><h2>Profile</h2></header>
 			<form class="p-pad p-stack" on:submit|preventDefault={save}>
 				<label class="p-field"><span>Name</span><input class="p-input" bind:value={profile.name} on:input={() => (saved = false)} required /></label>
 				<div class="pair">
-					<label class="p-field"><span>Year</span><input class="p-input" bind:value={profile.year} on:input={() => (saved = false)} placeholder="Sophomore" /></label>
-					<label class="p-field"><span>Course</span><input class="p-input" bind:value={profile.course} on:input={() => (saved = false)} placeholder="6-4" /></label>
+					<div class="p-field"><span>Degree and class year</span>
+						<Select bind:value={profile.year} label="Degree and class year" placeholder={person.year || 'Choose'} options={YEARS.map(year => ({ value: year, label: year }))} on:change={() => (saved = false)} />
+					</div>
+					<div class="p-field"><span>Course (pick two for a double major)</span>
+						<Select multiple searchable bind:value={courses} label="Course" placeholder={person.course || 'Choose'} options={COURSE_OPTIONS} on:change={() => (saved = false)} />
+					</div>
 				</div>
-				<div class="p-row">
-					<span class="p-small p-ok">{saved ? 'Saved.' : ''}</span>
-					<button class="p-btn primary" type="submit">Save</button>
+				<div class="pair">
+					<label class="p-field" title={WHY_PHONE}><span>Phone number <span class="p-muted">(optional, recommended)</span></span><input class="p-input" type="tel" inputmode="tel" value={profile.phone} on:input={typePhone} autocomplete="tel" pattern={'(\\(\\d{3}\\) \\d{3}-\\d{4}|\\+[0-9 ]{8,19})'} /></label>
+					<div class="p-field" title={profile.phone ? 'How MAIA reaches you when something needs your attention' : 'Text message is available once you add a phone number'}><span>Preferred method of contact</span>
+						<Select bind:value={profile.contact} label="Preferred method of contact" options={Object.entries(CONTACT).map(([value, label]) => ({ value, label, disabled: value === 'phone' && !profile.phone }))} on:change={() => (saved = false)} />
+					</div>
+				</div>
+				{#if $live && onFile && profile.phone === phoneFormat(onFile)}
+					<div class="verify">
+						{#if verified}
+							<span class="p-small p-ok"><i class="fa-solid fa-check" aria-hidden="true"></i> {phoneFormat(onFile)} is confirmed</span>
+						{:else if step === 'sent' || step === 'checking'}
+							<label class="p-small" for="phone-code">Code texted to {phoneFormat(onFile)}</label>
+							<input id="phone-code" class="p-input code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" bind:value={code} />
+							<button type="button" class="p-btn small primary" title="Check the code and confirm this number" disabled={code.trim().length !== 6 || step === 'checking'} on:click={checkCode}>Confirm</button>
+							<button type="button" class="p-btn small" title="Text a new code. The old one stops working." on:click={sendCode}>Send again</button>
+						{:else}
+							<span class="p-small p-muted">{phoneFormat(onFile)} is not confirmed</span>
+							<button type="button" class="p-btn small" title="Text a six-digit code to this number to confirm it is yours" disabled={step === 'sending'} on:click={sendCode}>Confirm number</button>
+						{/if}
+						{#if phoneProblem}<span class="p-error" role="alert">{phoneProblem}</span>{/if}
+					</div>
+				{/if}
+				<label class="p-field"><span>Bio</span><textarea class="p-input" bind:value={profile.bio} on:input={() => (saved = false)} maxlength="500"></textarea></label>
+				{#if courses.length}<p class="p-small p-muted chosen">{courses.map(code => (COURSES[code] === code ? code : `${code} ${COURSES[code]}`)).join(', ')}</p>{/if}
+				<div class="save">
+					<button title="Save your profile" class="p-btn primary" class:done={saved} type="submit" disabled={saved}>
+						{#if saved}<i class="fa-solid fa-check" aria-hidden="true"></i>Saved{:else}Save changes{/if}
+					</button>
 				</div>
 			</form>
 		</section>
@@ -144,8 +243,23 @@
 </div>
 
 <style>
-	ul { margin: 0; padding: 0; list-style: none; font-size: 14px; }
-	tr.locked td:nth-child(2) { color: var(--maia-muted); }
+	h3 { margin: 16px 0 6px; }
+	.perks + h3 { margin-top: 18px; }
+	.perks { margin: 0; padding-left: 18px; list-style: disc; }
+	.perks li { margin-bottom: 4px; }
+	.notice { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+	.notice input { margin-top: 4px; accent-color: var(--maia-accent); }
+	.foot { margin: 0; border-top: 1px solid var(--maia-border); }
+	.chosen { margin: -8px 0 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+	.pair > * { min-width: 0; }
+	.save { display: flex; justify-content: flex-end; }
+	.verify { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: -6px; }
+	.code { width: 96px; min-height: 30px; padding: 3px 8px; letter-spacing: 0.12em; font-variant-numeric: tabular-nums; }
+	.save .p-btn { min-width: 132px; transition: background-color 200ms ease, border-color 200ms ease, opacity 200ms ease; }
+	.save .p-btn.done { background: var(--p-ok); border-color: var(--p-ok); opacity: 1; }
 	.status { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
-	.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+	.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+	.with-help { display: inline-flex; align-items: center; gap: 8px; }
+	.help { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border: 1px solid var(--maia-muted); border-radius: 50%; font-size: 11px; font-weight: 600; line-height: 1; color: var(--maia-muted); }
+	.help:hover { color: var(--maia-accent); border-color: var(--maia-accent); }
 </style>

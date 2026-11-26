@@ -4,12 +4,15 @@
 //
 // Without a database (PORTAL_DATABASE_URL unset) the portal is a demo: example
 // data kept in this browser's localStorage, with nothing verified.
+import { karma } from './karma';
 import { derived, get, writable } from 'svelte/store';
 import { browser } from '$app/environment';
 import { seed } from './seed';
 import { ACTIONS, ids, isMitEmail, type ActionName, type Ctx } from './actions';
 import type {
-	Annotation, CardStatus, Database, Decision, Job, PairingKind, Person, RegisterStatus, Role, ReactionKey, WeeklyForm
+	Annotation, CardStatus, Cell, ChartSpec, ColumnType, Contact, Database, Decision, NoticeKind, PairingKind, Person, Project, ProjectFacts, RegisterStatus, Role,
+	ReactionKey, Stance, Visibility, WeeklyForm,
+	Standing
 } from './model';
 
 export { canMeet, canSee, cohortSessions, cohortSize, isMitEmail, pairingPool } from './actions';
@@ -50,6 +53,10 @@ sessionId.subscribe(value => write(SESSION_KEY, value));
 
 export const me = derived([db, sessionId], ([$db, $id]) => $db.people.find(p => p.id === $id));
 export const peopleById = derived(db, $db => new Map($db.people.map(p => [p.id, p])));
+/** Photo by name, looked up once for everyone and not once for every face on a page. */
+export const photoByName = derived(db, $db => new Map($db.people.filter(p => p.photo).map(p => [p.name, p.photo!])));
+/** Each person's karma: the votes on what they have written in the forum. */
+export const karmaOf = derived(db, $db => karma($db));
 
 /** The layout calls this with what the server sent for the signed-in person. */
 export function connect(server: { state: Database; meId: string | null }) {
@@ -148,11 +155,18 @@ export async function signOut() {
 
 /** Returns a message when the change is refused. */
 export const setRole = (personId: string, role: Role) => run('setRole', personId, role).error;
+export const setStanding = (personId: string, to: Standing) => void run('setStanding', personId, to);
+export const setTitles = (personId: string, titles: string[]) => void run('setTitles', personId, titles);
+export const setProjectContact = (id: string, personId: string) => void run('setProjectContact', id, personId);
+export const setProjectFacts = (id: string, facts: ProjectFacts) => run('setProjectFacts', id, facts).error;
 export const requestCard = () => void run('requestCard');
 export const setCard = (personId: string, card: CardStatus) => void run('setCard', personId, card);
-export const updateProfile = (patch: Pick<Person, 'name' | 'year' | 'course'>) => void run('updateProfile', patch);
+export const updateProfile = (patch: Pick<Person, 'name' | 'year' | 'course'> & { phone?: string; contact?: Contact; bio?: string }) => void run('updateProfile', patch);
 
 export const toggleRsvp = (eventId: string) => void run('toggleRsvp', eventId);
+export const saveEvent = (draft: Parameters<typeof ACTIONS.saveEvent>[1]) => run('saveEvent', draft);
+export const removeEvent = (eventId: string) => void run('removeEvent', eventId);
+export const registerSection = (eventId: string, sectionId: string | null) => void run('registerSection', eventId, sectionId);
 export const toggleCheckin = (eventId: string, personId: string) => void run('toggleCheckin', eventId, personId);
 
 export const addComment = (postId: string, body: string, extra: { parentId?: string; quote?: string } = {}) =>
@@ -165,25 +179,63 @@ export const removeAnnotation = (id: string) => void run('removeAnnotation', id)
 /** Returns the new post's id. */
 export const addPost = (title: string, text: string, url?: string): string | undefined => run('addPost', title, text, url).ids[0];
 
-export const placeForecast = (questionId: string, p: number) => void run('placeForecast', questionId, p);
+export const placeForecast = (questionId: string, p: number) => run('placeForecast', questionId, p).error;
+/** Returns a message when the question is refused. */
+export const askQuestion = (question: { title: string; detail: string; closes: string; topic: 'AI' | 'MAIA' }) => run('askQuestion', question).error;
+export const removeQuestion = (questionId: string) => void run('removeQuestion', questionId);
 export const resolveQuestion = (questionId: string, outcome: boolean) => void run('resolveQuestion', questionId, outcome);
 
 export const submitWeeklyForm = (form: Omit<WeeklyForm, 'id' | 'personId' | 'at'>) => void run('submitWeeklyForm', form);
 export const setRegister = (personId: string, week: number, status: RegisterStatus | null) =>
 	void run('setRegister', personId, week, status);
-export const requestSwitch = (request: { kind: 'makeup' | 'permanent'; week?: number; to: string; reason: string }) =>
-	void run('requestSwitch', request);
+export const requestMakeup = (request: { week: number; to: string }) => void run('requestMakeup', request);
+export const cancelMakeup = (week: number) => void run('cancelMakeup', week);
 /** Returns a message when the change is refused. */
 export const reviewSwitch = (id: string, approve: boolean) => run('reviewSwitch', id, approve).error;
 export const setDecision = (applicationId: string, decision: Decision | undefined) => void run('setDecision', applicationId, decision);
 export const applyForMembership = (why: string) => void run('applyForMembership', why);
+export const weighIn = (id: string, stance: Stance, note?: string) => void run('weighIn', id, stance, note);
+export const giveContext = (id: string, ratings: Record<string, number>, note?: string) => void run('giveContext', id, ratings, note);
+export const rateApplication = (applicationId: string, stance: string) => void run('rateApplication', applicationId, stance);
+export const toggleStandout = (personId: string, week: number) => void run('toggleStandout', personId, week);
+export const setAway = (cohortId: string, week: number, away: boolean) => void run('setAway', cohortId, week, away);
+export const coverSession = (cohortId: string, week: number, personId: string, cover: boolean) => void run('coverSession', cohortId, week, personId, cover);
+export const noteStandout = (personId: string, week: number, note: string) => void run('noteStandout', personId, week, note);
+export const setBigLittle = (wants: { wantsBig?: boolean; canBig?: boolean }) => void run('setBigLittle', wants);
+/** Returns a message when the change is refused. */
+export const assignBig = (littleId: string, bigId: string | null) => run('assignBig', littleId, bigId).error;
+/** Returns a message when the change is refused. */
+export const matchBigs = () => run('matchBigs').error;
+export const setAvailability = (mine: { free?: string[]; dinners?: boolean }) => void run('setAvailability', mine);
+export const setPairUp = (on: boolean) => void run('setPairUp', on);
 export const reviewMembership = (id: string, approve: boolean) => void run('reviewMembership', id, approve);
 
-export const addJob = (job: Pick<Job, 'title' | 'description' | 'area' | 'leadIds' | 'contactId' | 'wanted' | 'due'>) =>
-	void run('addJob', job);
-export const toggleHelp = (jobId: string) => void run('toggleHelp', jobId);
-export const addJobUpdate = (jobId: string, body: string) => void run('addJobUpdate', jobId, body);
-export const setJobStatus = (jobId: string, status: Job['status']) => void run('setJobStatus', jobId, status);
+export const proposeProject = (draft: { name: string; summary: string; visibility?: Visibility; open?: boolean }) => run('proposeProject', draft).ids[0];
+export const reviewProject = (id: string, approve: boolean) => void run('reviewProject', id, approve);
+export const updateProject = (id: string, patch: Partial<Pick<Project, 'name' | 'summary' | 'visibility' | 'open' | 'status' | 'icon'>>) => void run('updateProject', id, patch);
+export const setProjectActive = (id: string, active: boolean) => void run('setProjectActive', id, active);
+export const updatePage = (id: string, pageId: string, patch: { title?: string; body?: string; open?: boolean; leadsOnly?: boolean; chart?: ChartSpec }) => void run('updatePage', id, pageId, patch);
+export const removePage = (id: string, pageId: string) => void run('removePage', id, pageId);
+/** Returns a message when the change is refused. */
+export const addColumn = (id: string, pageId: string, column: { name: string; type: ColumnType; options?: string[]; required?: boolean }) => run('addColumn', id, pageId, column).error;
+export const updateColumn = (id: string, pageId: string, columnId: string, patch: { name?: string; options?: string[]; required?: boolean; move?: -1 | 1 }) => void run('updateColumn', id, pageId, columnId, patch);
+export const removeColumn = (id: string, pageId: string, columnId: string) => void run('removeColumn', id, pageId, columnId);
+export const addRow = (id: string, pageId: string) => void run('addRow', id, pageId);
+export const setCell = (id: string, pageId: string, rowId: string, columnId: string, value: Cell | null) => void run('setCell', id, pageId, rowId, columnId, value);
+export const removeRow = (id: string, pageId: string, rowId: string) => void run('removeRow', id, pageId, rowId);
+/** Returns a message when the answer is refused. */
+export const submitForm = (id: string, pageId: string, answers: Record<string, Cell>) => run('submitForm', id, pageId, answers).error;
+export const askToJoin = (id: string, inactive = false) => void run('askToJoin', id, inactive);
+export const reviewJoin = (id: string, personId: string, accept: boolean) => void run('reviewJoin', id, personId, accept);
+/** Returns a message when the change is refused. */
+export const setProjectRole = (id: string, personId: string, role: 'lead' | 'contributor' | null) => run('setProjectRole', id, personId, role).error;
+/** Returns a message when the change is refused. */
+export const leaveProject = (id: string) => run('leaveProject', id).error;
+export const logUpdate = (id: string, entry: { date: string; hours: number; text: string }) => void run('logUpdate', id, entry);
+export const removeLogEntry = (id: string, entryId: string) => void run('removeLogEntry', id, entryId);
+/** Returns a message when the change is refused. */
+export const dismissNotice = (key: string) => void run('dismissNotice', key);
+export const setNotice = (kind: NoticeKind, on: boolean) => void run('setNotice', kind, on);
 
 export const bookMeeting = (withId: string, at: string, place: string, note: string) => void run('bookMeeting', withId, at, place, note);
 export const proposeTime = (id: string, at: string, place: string) => void run('proposeTime', id, at, place);

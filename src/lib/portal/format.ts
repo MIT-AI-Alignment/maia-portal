@@ -4,6 +4,8 @@ const format = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(
 const dayFormat = format({ weekday: 'short', month: 'short', day: 'numeric' });
 const timeFormat = format({ hour: 'numeric', minute: '2-digit' });
 const shortFormat = format({ month: 'short', day: 'numeric' });
+const yearFormat = format({ month: 'short', day: 'numeric', year: 'numeric' });
+const yearOf = format({ year: 'numeric' });
 const keyFormat = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' });
 
 // All-day calendar values are plain dates; noon UTC keeps them on the same Eastern day.
@@ -11,7 +13,9 @@ const date = (value: string | Date) =>
 	value instanceof Date ? value : new Date(value.length === 10 ? value + 'T12:00:00Z' : value);
 
 export const day = (value: string | Date) => dayFormat.format(date(value));
-export const shortDay = (value: string | Date) => shortFormat.format(date(value));
+/** "Nov 24", with the year added when it is not this year. */
+export const shortDay = (value: string | Date) =>
+	(yearOf.format(date(value)) === yearOf.format(new Date()) ? shortFormat : yearFormat).format(date(value));
 export const time = (value: string) => (value.length === 10 ? '' : timeFormat.format(date(value)));
 /** YYYY-MM-DD in Eastern time, for grouping by calendar day. */
 export const dayKey = (value: string | Date) => keyFormat.format(date(value));
@@ -19,7 +23,7 @@ export const dayKey = (value: string | Date) => keyFormat.format(date(value));
 export function when(start: string, end?: string) {
 	const startTime = time(start);
 	if (!startTime) return day(start);
-	return `${day(start)} · ${startTime}${end ? '–' + time(end) : ''}`;
+	return `${day(start)}, ${startTime}${end ? '–' + time(end) : ''}`;
 }
 
 export function ago(value: string, now = new Date()) {
@@ -51,3 +55,17 @@ export function relativeDay(key: string, now = new Date()) {
 	const diff = Math.round((Date.parse(key + 'T12:00:00Z') - Date.parse(dayKey(now) + 'T12:00:00Z')) / 864e5);
 	return diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : day(key);
 }
+
+/** A date (YYYY-MM-DD) and a 24-hour time (HH:MM) on the Eastern clock, as an ISO instant. */
+export function easternIso(day: string, time24: string): string {
+	// Eastern is four or five hours behind UTC; take whichever reads back as the time asked for.
+	for (const offset of ['-04:00', '-05:00']) {
+		const at = new Date(`${day}T${time24}:00${offset}`);
+		if (!Number.isNaN(at.getTime()) && clock24(at.toISOString()) === time24) return at.toISOString();
+	}
+	return '';
+}
+
+const clockFormat = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+/** The Eastern time of an instant as HH:MM, for a time field. */
+export const clock24 = (iso: string) => clockFormat.format(new Date(iso));

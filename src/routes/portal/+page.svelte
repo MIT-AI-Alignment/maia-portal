@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { db, me, peopleById } from '$lib/portal/store';
+	import { groupOf, notices, prompts } from '$lib/portal/notices';
+	import { activity as entriesOf, feed } from '$lib/portal/activity';
+	import Select from '$lib/portal/components/Select.svelte';
+	import { db, dismissNotice, me, peopleById } from '$lib/portal/store';
 	import { ROLES, TERM, can, currentWeek, termOver } from '$lib/portal/model';
 	import type { PortalEvent } from '$lib/portal/model';
 	import { scheduleFor } from '$lib/portal/schedule';
@@ -42,33 +45,33 @@
 	$: myBrier = mean(record.map(item => item.score));
 
 	// What this person should do next, derived from their role.
-	$: todo = [
-		...(person.cohortId && !over && !$db.forms.some(f => f.personId === person.id && f.week === week)
-			? [{ text: `Submit your week ${week} attendance and feedback form`, href: '/portal/aisf/', action: 'Fill in' }] : []),
-		...(over ? [] : $db.cohorts.filter(c => c.facilitatorIds.includes(person.id)).flatMap(cohort => {
-			const fellows = $db.people.filter(p => p.cohortId === cohort.id);
-			const marked = $db.register.filter(r => r.week === week && fellows.some(f => f.id === r.personId)).length;
-			return marked < fellows.length
-				? [{ text: `Mark week ${week} attendance for cohort ${cohort.id} (${marked} of ${fellows.length} done)`, href: '/portal/aisf/', action: 'Open register' }] : [];
-		})),
-		...(can(person.role, 'approvals') ? (() => {
-			const pending = $db.switches.filter(s => s.status === 'pending').length + $db.membership.filter(m => m.status === 'pending').length;
-			return pending ? [{ text: `${pending} requests are waiting for an exec decision`, href: '/portal/aisf/', action: 'Review' }] : [];
-		})() : []),
-		...$db.meetings
-			.filter(m => (m.a === person.id || m.b === person.id) && (m.status === 'open' || (m.status === 'proposed' && m.proposedBy !== person.id)))
-			.slice(0, 3)
-			.map(m => {
-				const other = $peopleById.get(m.a === person.id ? m.b : m.a)?.name ?? 'someone';
-				return m.status === 'open'
-					? { text: `Find a time for your one-on-one with ${other}`, href: '/portal/meet/', action: 'Propose' }
-					: { text: `${other} proposed a one-on-one`, note: m.at ? when(m.at) : '', href: '/portal/meet/', action: 'Reply' };
-			}),
-		...(can(person.role, 'card') && !person.card ? [{ text: 'Request card access to the MAIA office', href: '/portal/account/', action: 'Request' }] : []),
-		...open.filter(q => !myForecasts.has(q.id)).slice(0, 2).map(q => ({
-			text: q.title, note: `Closes ${shortDay(q.closes)}`, href: `/portal/forecasts/#${q.id}`, action: 'Forecast'
-		}))
-	] as { text: string; note?: string; href: string; action: string }[];
+	// Everything waiting on this person, under the project it belongs to.
+	$: todo = [...notices($db, person), ...prompts($db, person)];
+	$: todoGroups = todo.reduce((groups, item) => {
+		const title = groupOf($db, item);
+		const group = groups.find(g => g.title === title);
+		if (group) group.items.push(item);
+		else groups.push({ title, items: [item] });
+		return groups;
+	}, [] as { title: string; items: typeof todo }[]);
+	// Hours this person logged on projects, and what everyone has been doing.
+	// The person picks the stretch of time; hours are summed over it, in all and per project.
+	const FRAMES = [
+		{ value: '7', label: 'Last 7 days' }, { value: '28', label: 'Last 4 weeks' }, { value: '90', label: 'Last 3 months' },
+		{ value: 'all', label: 'All time' }, { value: 'custom', label: 'Choose dates' }
+	];
+	let frame = '7';
+	let from = dayKey(new Date(Date.now() - 27 * 864e5));
+	let to = today;
+	$: range = frame === 'custom' ? { from, to } : { from: frame === 'all' ? '' : dayKey(new Date(Date.now() - (Number(frame) - 1) * 864e5)), to: today };
+	$: inRange = (entry: { authorId: string; date: string }) => entry.authorId === person.id && entry.date >= range.from && entry.date <= range.to;
+	$: myProjects = $db.projects.filter(p => p.status === 'active' && (p.leadIds.includes(person.id) || p.contributorIds.includes(person.id)));
+	$: myHours = myProjects.map(project => {
+		const mine = entriesOf($db, project).filter(inRange);
+		return { project, hours: mine.reduce((sum, entry) => sum + entry.hours, 0), updates: mine.length };
+	});
+	$: totalHours = myHours.reduce((sum, row) => sum + row.hours, 0);
+	$: updates = feed($db).slice(0, 6);
 
 	$: activity = [
 		...$db.comments.map(c => ({
@@ -80,95 +83,159 @@
 		}))
 	].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 5);
 	$: postTitle = (href: string) => $db.posts.find(p => href.includes(`/${p.id}/`))?.title.replace(/^Linkpost: /, '') ?? 'a post';
+	// Someone waiting on a membership decision sees that their application was submitted.
+	$: applied = $db.membership.filter(m => m.personId === person.id && m.status === 'pending').sort((a, b) => b.at.localeCompare(a.at));
 </script>
 
-<svelte:head><title>Dashboard · MAIA portal</title></svelte:head>
+<svelte:head><title>Dashboard | MAIA portal</title></svelte:head>
 
 <div class="p-page">
 	<div class="p-head">
 		<div>
 			<h1>{longDay(now)}</h1>
 			<p class="p-muted">
-				{person.name}{#if !over && (person.cohortId || person.role !== 'member')} · AISF {TERM.label}, week {week} of {TERM.weeks}{/if}
+				{person.name}{#if !over && (person.cohortId || person.role !== 'member')}, AISF {TERM.label}, week {week} of {TERM.weeks}{/if}
 			</p>
 		</div>
-		<a class="role" href="/portal/account/" title={ROLES[person.role].summary}>Signed in as <RoleTag role={person.role} /></a>
 	</div>
 
 	<div class="p-grid two">
-		<div class="p-stack">
-			{#if todo.length}
+		<div class="p-stack" data-tour="yours">
+			<h2 class="col">Yours</h2>
+			{#if applied.length}
 				<section class="p-card">
-					<header><h2>To do</h2></header>
-					<ul class="p-list">
-						{#each todo as item}
-							<li class="p-row">
-								<span>{item.text}{#if item.note}<span class="p-small p-muted"> · {item.note}</span>{/if}</span>
-								<a class="p-btn small" href={item.href}>{item.action}</a>
+					<header><h2>Applications</h2></header>
+					<ul class="applied">
+						{#each applied as item (item.id)}
+							<li>
+								<div class="p-row"><span>MAIA membership</span><span class="p-ok">Submitted on {shortDay(item.at)}</span></div>
+								{#if item.answers.length}
+									<details class="answers">
+										<summary title="Read what you sent">What you submitted</summary>
+										{#each item.answers as answer}<h3>{answer.label}</h3><p>{answer.text}</p>{/each}
+									</details>
+								{/if}
 							</li>
 						{/each}
 					</ul>
 				</section>
 			{/if}
-
+			{#if todo.length}
+				<section class="p-card">
+					<header><h2>To do</h2><span class="p-count">{todo.length}</span></header>
+					{#each todoGroups as group (group.title)}
+						<h3 class="group">{group.title}</h3>
+						<ul class="p-list">
+							{#each group.items as item}
+								<li class="p-row">
+									<span>{item.text}{#if item.note}<span class="p-muted">, {item.note}</span>{/if}</span>
+									<span class="acts">
+										<a class="p-btn small" href={item.href}>{item.action}</a>
+										{#if 'dismiss' in item && item.dismiss}
+											<button title="Hide this notice. Nothing else changes." type="button" class="p-btn small quiet" on:click={() => dismissNotice(item.dismiss ?? '')}>Dismiss</button>
+										{/if}
+									</span>
+								</li>
+							{/each}
+						</ul>
+					{/each}
+				</section>
+			{/if}
+			{#if myProjects.length}
+				<section class="p-card">
+					<header><h2>Your hours</h2><Select small bind:value={frame} label="Time frame" options={FRAMES} /></header>
+					{#if frame === 'custom'}
+						<div class="dates">
+							<label class="p-field"><span>From</span><input class="p-input" type="date" bind:value={from} max={to} /></label>
+							<label class="p-field"><span>To</span><input class="p-input" type="date" bind:value={to} min={from} max={today} /></label>
+						</div>
+					{/if}
+					<p class="total"><strong class="p-num">{totalHours} h</strong><span class="p-small p-muted">{range.from ? `${shortDay(range.from)} to ${shortDay(range.to)}` : 'since you started logging'}</span></p>
+					<ul class="p-list">
+						{#each myHours as row (row.project.id)}
+							<li class="p-row">
+								<a class="p-link" href="/portal/projects/{row.project.id}/">{row.project.name}</a>
+								<span class="p-small p-muted">{row.hours} h{row.updates ? `, ${row.updates} ${row.updates === 1 ? 'entry' : 'entries'}` : ', nothing logged'}</span>
+							</li>
+						{/each}
+					</ul>
+				</section>
+			{/if}
+		</div>
+		<div class="p-stack" data-tour="schedule">
+			<h2 class="col">Schedule</h2>
 			<section class="p-card">
 				<header>
 					<h2>{selected === today ? 'Next two weeks' : relativeDay(selected)}</h2>
 					{#if selected === today}<a class="p-link p-small" href="/portal/events/">All events</a>
-					{:else}<button type="button" class="p-link p-small" on:click={() => (selected = today)}>Back to agenda</button>{/if}
+					{:else}<button title="Go back to the next two weeks" type="button" class="p-link p-small" on:click={() => (selected = today)}>Next two weeks</button>{/if}
 				</header>
 				{#each days as group (group.key)}
-					{#if selected === today}<h3 class="day">{relativeDay(group.key)}{#if group.key === today || relativeDay(group.key) === 'Tomorrow'}<span class="p-muted"> · {shortDay(group.key)}</span>{/if}</h3>{/if}
+					{#if selected === today}<h3 class="day">{relativeDay(group.key)}{#if group.key === today || relativeDay(group.key) === 'Tomorrow'}<span class="p-muted">, {shortDay(group.key)}</span>{/if}</h3>{/if}
 					<ul class="p-list">
 						{#each group.events as event (event.id)}<li><EventRow {event} lead="time" /></li>{/each}
 					</ul>
 				{:else}
 					<p class="p-empty">{selected === today ? 'Nothing scheduled in the next two weeks.' : 'No events on this day.'}</p>
 				{/each}
-				{#if data.calendarFailed}<p class="p-empty p-small">The public MAIA calendar could not be loaded, so only portal events are shown.</p>{/if}
+				{#if data.calendarFailed}<p class="p-empty p-small">A MAIA calendar could not be loaded, so some events may be missing.</p>{/if}
 			</section>
-		</div>
-
-		<div class="p-stack">
 			<section class="p-card"><MonthCalendar events={schedule} bind:selected {going} compact /></section>
 
 			<section class="p-card">
-				<header><h2>Forecasts</h2><a class="p-link p-small" href="/portal/forecasts/">{open.length} open</a></header>
-				<div class="score">
-					<span class="p-num big">{myBrier === undefined ? '–' : myBrier.toFixed(3)}</span>
-					<span class="p-small p-muted">
-						{#if myBrier === undefined}Your Brier score appears after a question you forecast resolves.
-						{:else}Your Brier score over {record.length} resolved questions. Always saying 50% scores 0.250.{/if}
-					</span>
-				</div>
-				<ul class="p-list top">
-					{#each open.filter(q => myForecasts.has(q.id)).slice(0, 3) as question (question.id)}
-						<li class="p-row">
-							<a class="question" href="/portal/forecasts/#{question.id}">{question.title}</a>
-							<span class="p-num">{percent(myForecasts.get(question.id) ?? 0)}</span>
-						</li>
-					{/each}
-				</ul>
-			</section>
-
-			<section class="p-card">
-				<header><h2>In the forum</h2><a class="p-link p-small" href="/portal/forum/">Forum</a></header>
+				<header><h2>MAIA calendars</h2></header>
 				<ul class="p-list">
-					{#each activity as item}
-						<li>
-							<a href={item.href} class="activity">
-								<span class="p-small p-muted"><strong>{$peopleById.get(item.who)?.name ?? 'Someone'}</strong> {item.verb} {postTitle(item.href)} · {ago(item.at)}</span>
-								<span class="excerpt">{item.excerpt}</span>
-							</a>
+					{#each data.calendars as calendar (calendar.key)}
+						<li class="gcal">
+							<span><strong>{calendar.name}</strong><span class="p-small p-muted">{calendar.who}{calendar.shown ? '' : ', events not shown here yet'}</span></span>
+							<a title="Opens Google Calendar and asks to add this calendar to your own" class="p-btn small" href={calendar.addUrl} target="_blank" rel="noreferrer"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add to my calendar</a>
 						</li>
 					{/each}
 				</ul>
 			</section>
 		</div>
 	</div>
+
+	<h2 class="col around">Around MAIA</h2>
+	<div class="p-grid two even" data-tour="around">
+			<section class="p-card">
+				<header><h2>Project activity</h2><a class="p-link" href="/portal/projects/">All projects</a></header>
+				<ul class="p-list">
+					{#each updates as item (item.id)}
+						<li>
+							<a href="/portal/projects/{item.project.id}/" class="activity">
+								<span class="p-small p-muted"><strong>{$peopleById.get(item.authorId)?.name ?? 'Someone'}</strong> on {item.project.name}, {shortDay(item.date)}, {item.hours} h</span>
+								<span class="excerpt">{item.text}</span>
+							</a>
+						</li>
+					{:else}
+						<li class="p-muted">No activity logged yet.</li>
+					{/each}
+				</ul>
+			</section>
+
+			<section class="p-card">
+				<header><h2>Forum</h2><a class="p-link p-small" href="/portal/forum/">All posts</a></header>
+				<ul class="p-list">
+					{#each activity as item}
+						<li>
+							<a href={item.href} class="activity">
+								<span class="p-small p-muted"><strong>{$peopleById.get(item.who)?.name ?? 'Someone'}</strong> {item.verb} {postTitle(item.href)}, {ago(item.at)}</span>
+								<span class="excerpt">{item.excerpt}</span>
+							</a>
+						</li>
+					{/each}
+				</ul>
+			</section>
+	</div>
 </div>
 
 <style>
+	.applied { list-style: none; margin: 0; padding: 10px 16px 12px; display: flex; flex-direction: column; gap: 10px; font-size: 14.5px; }
+	.answers { padding-top: 4px; font-size: 14.5px; }
+	.answers summary { cursor: pointer; color: var(--maia-accent); width: fit-content; }
+	.answers h3 { margin: 12px 0 2px; font-size: 13.5px; font-weight: 600; }
+	.answers p { margin: 0; white-space: pre-wrap; color: color-mix(in srgb, var(--maia-ink) 78%, transparent); }
 	.role { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--maia-muted); }
 	.day { padding: 12px 16px 0; font-size: 13px; }
 	.day + :global(.p-list) { border-bottom: 1px solid var(--maia-border); }
@@ -182,4 +249,23 @@
 	.activity { display: block; }
 	.activity strong { font-weight: 600; color: var(--maia-ink); }
 	.excerpt { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; margin-top: 2px; }
+	.dates { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px 16px 0; }
+	.dates > * { min-width: 0; }
+	.total { display: flex; align-items: baseline; gap: 10px; margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--maia-border); }
+	.total strong { font-size: 24px; font-weight: 600; }
+	.group { padding: 10px 16px 0; font-size: 13px; font-weight: 600; color: var(--maia-muted); border-top: 1px solid var(--maia-border); }
+	/* The heading sits right on its first item. */
+	.group + :global(.p-list) > :global(li:first-child) { padding-top: 4px; }
+	.group:first-of-type { border-top: 0; }
+	.acts { display: inline-flex; gap: 4px; flex: none; }
+	.gcal { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+	.gcal > span { display: flex; flex-direction: column; min-width: 0; }
+	.gcal strong { font-weight: 600; }
+	.gcal .p-btn { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; }
+	.calnote { margin: 0; border-top: 1px solid var(--maia-border); }
+	/* What each column is for. */
+	.col { font-size: 13px; font-weight: 600; color: var(--maia-muted); margin: 0 0 -8px; }
+	.around { margin: 28px 0 8px; }
+	.p-grid.two.even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+	@media (max-width: 900px) { .p-grid.two.even { grid-template-columns: minmax(0, 1fr); } }
 </style>

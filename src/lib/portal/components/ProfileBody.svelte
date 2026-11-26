@@ -1,0 +1,50 @@
+<script lang="ts">
+	// What a profile card says about someone: who they are, what they do at MAIA, their bio.
+	// The same body is shown when a name is clicked (ProfileCard) and when it is hovered (HoverCard).
+	import { db, me } from '../store';
+	import { involvement } from '../history';
+	import { can, standing, type Person } from '../model';
+	import { MEETINGS_PER_MONTH, lastMonths, monthRecord } from '../meetings';
+	import Avatar from './Avatar.svelte';
+	import RoleTag from './RoleTag.svelte';
+
+	export let person: Person;
+	// Check-ins go to the person and to organizers, so the meeting count shows only to them.
+	$: counted = person.role === 'member' && standing(person) === 'active' && (person.id === $me?.id || can($me?.role, 'register'));
+	$: month = monthRecord($db, person.id, lastMonths(1)[0]);
+	$: leads = $db.projects.filter(p => p.status === 'active' && p.leadIds.includes(person.id));
+</script>
+
+<div class="head">
+	<Avatar name={person.name} />
+	<div>
+		<strong>{person.name}</strong>
+		{#if person.titles?.length}<div class="p-small">{person.titles.join(', ')}</div>{/if}
+		<div class="p-small p-muted">{[person.year, person.course].filter(Boolean).join(', ')}</div>
+	</div>
+	<RoleTag role={person.role} standing={standing(person)} />
+</div>
+{#if person.bio}<p class="bio">{person.bio}</p>{/if}
+{#if leads.length}
+	<p class="p-small"><span class="p-muted">Leads</span> {#each leads as project, i}{i ? ', ' : ''}<a class="p-link" href="/portal/projects/{project.id}/">{project.name}</a>{/each}</p>
+{/if}
+{#if counted}<p class="p-small"><span class="p-muted">Member meetings</span> <span class="p-{month.met ? 'ok' : month.behind ? 'warn' : 'muted'}">{month.attended} of {MEETINGS_PER_MONTH} this month</span></p>{/if}
+<ul class="p-small past">
+	{#each involvement($db, person) as item}<li>{item.what}{#if item.when}<span class="p-muted">, {item.when}</span>{/if}</li>{/each}
+</ul>
+<div class="foot">
+	{#if person.email}<a class="mail" href="mailto:{person.email}">{person.email}</a>{/if}
+	{#if can($me?.role, 'directory')}<a class="p-btn small" href={person.id === $me?.id ? '/portal/history/' : `/portal/history/?who=${person.id}`} title="Open their projects, sessions and logged activity">History</a>{/if}
+	{#if person.id === $me?.id}<a class="p-btn small" href="/portal/account/" title="Change your bio, year, course and contact details">Edit your profile</a>{/if}
+</div>
+
+<style>
+	.head { display: flex; align-items: flex-start; gap: 10px; }
+	.head > div { flex: 1; min-width: 0; }
+	.bio { margin: 10px 0 0; font-size: 14px; white-space: pre-line; }
+	p.p-small { margin: 10px 0 0; }
+	.past { list-style: none; margin: 10px 0 0; padding: 0; }
+	.foot { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+	.mail { flex: 1; min-width: 0; font-size: 12.5px; color: var(--maia-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.mail:hover { color: var(--maia-accent); }
+</style>

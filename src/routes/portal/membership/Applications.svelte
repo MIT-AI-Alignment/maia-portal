@@ -1,0 +1,366 @@
+<script lang="ts">
+	import Who from '$lib/portal/components/Who.svelte';
+	// Membership applications, synced from the application form. Exec sees all of them: each
+	// saves one decision with a comment and sees what the other reviewers said. A fellow's
+	// facilitators see the application and its status and say what they know of the fellow
+	// (a rating on a few axes and a note); they are not shown reviews and do not vote.
+	import Select from '$lib/portal/components/Select.svelte';
+	import Avatar from '$lib/portal/components/Avatar.svelte';
+	import { db, giveContext, me, peopleById, weighIn } from '$lib/portal/store';
+	import { CONTEXT_AXES, PERCENTILES, STANCES, TERM, can, currentWeek, type ContextAxis, type MembershipApplication, type RegisterStatus, type Stance } from '$lib/portal/model';
+	import { WEEKS, runsAisf } from '$lib/portal/aisf';
+	import { shortTerm } from '$lib/portal/history';
+	import { shortDay } from '$lib/portal/format';
+	import { answerHtml, richHtml } from '$lib/portal/rich';
+
+	const STATUS = { pending: 'Awaiting decision', approved: 'Accepted', declined: 'Not accepted' } as const;
+	const SCORE: Record<Stance, number | null> = {
+		'Strong accept': 3, Accept: 2, 'Weak accept': 1, Indifferent: 0, 'Weak reject': -1, Reject: -2, 'Strong reject': -3, Interview: null, 'Auto-AISF': null
+	};
+	// Pill colours from Airtable's select palette, one per option. Change them here to match the table.
+	const COLOR: Record<string, string> = {
+		'strong accept': '#93e088', accept: '#d1f7c4', 'weak accept': '#c2f5e9', indifferent: '#eeeeee', 'weak reject': '#ffeab6',
+		reject: '#ffdce5', 'strong reject': '#ff9eb7', interview: '#cfdfff', 'auto-aisf': '#ede2fe', 'do aisf': '#ede2fe', aisf: '#ede2fe', tbd: '#eeeeee'
+	};
+	const color = (option: string) => COLOR[option.toLowerCase()] ?? '#eeeeee';
+
+	$: person = $me!;
+	$: exec = can(person.role, 'approvals');
+	let filter = 'pending';
+	let query = '';
+	let open = '';
+
+	const AXES = Object.entries(CONTEXT_AXES) as [ContextAxis, string][];
+	const STANDINGS = Object.entries(PERCENTILES).map(([value, label]) => ({ value: Number(value), label }));
+	const standingOf = (value = 0) => STANDINGS.find(item => item.value === value)?.label ?? '';
+	$: mine = $db.membership.filter(m => m.personId !== person.id);
+	// The group a facilitator ranks against: their own fellows who came to at least one session.
+	$: theirs = new Set($db.cohorts.filter(c => c.facilitatorIds.includes(person.id)).map(c => c.id));
+	$: came = new Set([...$db.register.filter(r => r.status === 'present' || r.status === 'makeup').map(r => r.personId), ...$db.forms.map(f => f.personId)]);
+	$: fellows = $db.people.filter(p => p.cohortId && theirs.has(p.cohortId) && came.has(p.id)).length;
+	// What a facilitator has said about this fellow, and the form for saying it.
+	$: said = (m: MembershipApplication) => (m.context ?? []).find(c => c.by === person.id);
+	let about: { ratings: Partial<Record<ContextAxis, number>>; note: string } = { ratings: {}, note: '' };
+	const same = (m: MembershipApplication) => JSON.stringify(about.ratings) === JSON.stringify(said(m)?.ratings ?? {}) && about.note.trim() === (said(m)?.note ?? '');
+	const tell = (m: MembershipApplication) => giveContext(m.id, about.ratings as Record<string, number>, about.note);
+	// Year and course, from the roster or from their AISF application.
+	$: background = (m: MembershipApplication) => {
+		const p = $peopleById.get(m.personId ?? '');
+		const applied = $db.applications.find(a => a.email === m.email);
+		return [p?.year || applied?.year, p?.course || applied?.course].filter(Boolean).join(', ');
+	};
+	const fileUrl = (m: MembershipApplication, name: string) => `/portal/api/file/${m.id}/${encodeURIComponent(name)}`;
+	$: list = mine
+		.filter(m => filter === 'all' || (filter === 'todo' ? m.status === 'pending' && !own(m) : m.status === filter))
+		.filter(m => !query.trim() || m.name.toLowerCase().includes(query.trim().toLowerCase()))
+		.sort((a, b) => b.at.localeCompare(a.at));
+	// Exec filter one list. A facilitator's list is laid out by stage: what is waiting on them first,
+	// then what they have given feedback on, moving down as exec decide. An application exec decide
+	// before the facilitator gets to it goes straight to its outcome.
+	$: found = mine.filter(m => !query.trim() || m.name.toLowerCase().includes(query.trim().toLowerCase())).sort((a, b) => b.at.localeCompare(a.at));
+	$: groups = exec ? [{ label: '', items: list, empty: 'No applications match.' }] : [
+		{ label: 'Waiting for your feedback', items: found.filter(m => m.status === 'pending' && !said(m)), empty: 'Nothing is waiting on you.' },
+		{ label: 'Awaiting decision', items: found.filter(m => m.status === 'pending' && said(m)), empty: '' },
+		{ label: 'Accepted', items: found.filter(m => m.status === 'approved'), empty: '' },
+		{ label: 'Not accepted', items: found.filter(m => m.status === 'declined'), empty: '' }
+	].filter((group, index) => index === 0 || group.items.length);
+	$: count = (status: string) => mine.filter(m => m.status === status).length;
+	$: todo = mine.filter(m => m.status === 'pending' && !own(m)).length;
+	$: cohort = (m: MembershipApplication) => $peopleById.get(m.personId ?? '')?.cohortId;
+	$: reviewer = (id: string) => $peopleById.get(id)?.name ?? id;
+	$: own = (m: MembershipApplication) => (exec ? m.reviews.find(r => r.by === person.id) : said(m));
+	function lean(m: MembershipApplication) {
+		const scores = m.reviews.map(r => SCORE[r.stance]).filter((n): n is number => n !== null);
+		if (!scores.length) return '';
+		const mean = scores.reduce((sum, n) => sum + n, 0) / scores.length;
+		return `${mean > 0 ? '+' : ''}${mean.toFixed(1)}`;
+	}
+	const isLink = (text: string) => /^https?:\/\/\S+$/.test(text);
+	const percent = (n: number) => `${Math.round(n * 100)}%`;
+	// The stretches of one answer that Pangram flagged.
+	const flagged = (m: MembershipApplication, index: number) => (m.ai?.marks ?? []).filter(mark => mark.a === index);
+
+	// The review being written. Nothing is kept until Save.
+	let draft: { stance: Stance | ''; note: string } = { stance: '', note: '' };
+	function toggle(m: MembershipApplication) {
+		open = open === m.id ? '' : m.id;
+		draft = { stance: m.reviews.find(r => r.by === person.id)?.stance ?? '', note: m.reviews.find(r => r.by === person.id)?.note ?? '' };
+		about = { ratings: { ...(said(m)?.ratings ?? {}) }, note: said(m)?.note ?? '' };
+	}
+	const mineOn = (m: MembershipApplication) => m.reviews.find(r => r.by === person.id);
+	const unchanged = (m: MembershipApplication) => draft.stance === (mineOn(m)?.stance ?? '') && draft.note.trim() === (mineOn(m)?.note ?? '');
+	const save = (m: MembershipApplication) => draft.stance && weighIn(m.id, draft.stance, draft.note);
+
+	// What the fellowship knows about an applicant who is a fellow: the register, standouts and weekly forms.
+	const MARK: Record<RegisterStatus, string> = { present: '✓', makeup: '✓', excused: '○', absent: '–' };
+	const MARK_NAME: Record<RegisterStatus, string> = { present: 'Present', makeup: 'Make-up', excused: 'Excused', absent: 'Not marked' };
+	const weeks = WEEKS.filter(n => n <= currentWeek());
+	$: canFollow = !!$me && runsAisf($db, $me);
+	$: record = (m: MembershipApplication) => {
+		const id = m.personId;
+		const cohortId = id && $peopleById.get(id)?.cohortId;
+		if (!id || !cohortId) return null;
+		const marks = new Map($db.register.filter(r => r.personId === id).map(r => [r.week, r.status]));
+		return {
+			cohortId, marks,
+			came: weeks.filter(n => marks.get(n) === 'present' || marks.get(n) === 'makeup').length,
+			makeups: weeks.filter(n => marks.get(n) === 'makeup').length,
+			standouts: $db.standouts.filter(s => s.personId === id).sort((a, b) => a.week - b.week),
+			forms: $db.forms.filter(f => f.personId === id).length,
+			facilitators: new Set($db.cohorts.find(c => c.id === cohortId)?.facilitatorIds ?? [])
+		};
+	};
+</script>
+
+<section class="p-card">
+	<header>
+		<div class="filters">
+			<input class="p-input" type="search" bind:value={query} placeholder="Search applicants" aria-label="Search applicants" />
+			{#if exec}<Select bind:value={filter} label="Show" options={[
+				{ value: 'todo', label: `${exec ? 'Waiting for your review' : 'Waiting for your feedback'} (${todo})` },
+				{ value: 'pending', label: `Awaiting decision (${count('pending')})` }, { value: 'approved', label: `Accepted (${count('approved')})` },
+				{ value: 'declined', label: `Not accepted (${count('declined')})` }, { value: 'all', label: `All (${mine.length})` }
+			]} />{/if}
+		</div>
+		<span class="p-small p-muted">{exec ? 'All applicants' : 'Applicants from your cohorts'}</span>
+	</header>
+	{#each groups as group (group.label)}
+	{#if group.label}<h3 class="stage">{group.label}<span class="p-muted">{group.items.length}</span></h3>{/if}
+	<ul class="p-list">
+		{#each group.items as application (application.id)}
+			{@const expanded = open === application.id}
+			{@const yours = mineOn(application)}
+			<li>
+				<button title="Show or hide this application" type="button" class="row" aria-expanded={expanded} on:click={() => toggle(application)}>
+					<span class="who">
+						<strong>{application.name}</strong>
+						<span class="p-small p-muted">
+							{[cohort(application) && `Fellow in ${cohort(application)}`, background(application), `Applied ${shortDay(application.at)}`].filter(Boolean).join(', ')}
+						</span>
+					</span>
+					<span class="chips side">
+						{#if !exec}<span class="p-small p-muted">{said(application) ? 'Feedback given' : ''}</span>{/if}
+						{#if exec}{#each application.reviews as review}<span class="chip dot" style:background={color(review.stance)} title="{reviewer(review.by)}: {review.stance}"></span>{/each}
+						<span class="p-small p-muted">{#if application.reviews.length}{application.reviews.length} {application.reviews.length === 1 ? 'review' : 'reviews'}{#if lean(application)}, <span class="p-num">{lean(application)}</span>{/if}{:else}No reviews{/if}</span>{/if}
+					</span>
+					<span class="p-small status" class:p-ok={application.status === 'approved'} class:p-bad={application.status === 'declined'}>{STATUS[application.status]}</span>
+					<i class="fa-solid fa-chevron-{expanded ? 'up' : 'down'}" aria-hidden="true"></i>
+				</button>
+
+				{#if expanded}
+					{@const aisf = record(application)}
+					{@const others = application.reviews.filter(r => r.by !== person.id)}
+					<div class="detail">
+						<dl>
+							{#each application.answers as answer, index}
+								<dt>{answer.label}</dt>
+								<dd>{#if isLink(answer.text)}<a class="p-link" href={answer.text} target="_blank" rel="noreferrer">{answer.text}</a>{:else}<div class="answer p-answer">{@html answerHtml(answer.text, flagged(application, index))}</div>{/if}</dd>
+							{/each}
+						</dl>
+
+						<div class="aside">
+							{#if application.files?.length || background(application)}
+								<div class="box">
+									<h3>Applicant</h3>
+									{#if background(application)}<p class="p-small">{background(application)}</p>{/if}
+									{#each application.files ?? [] as file}<p class="p-small"><a class="p-link" href={fileUrl(application, file.name)} target="_blank" rel="noreferrer" title="Open this file">{file.name}</a></p>{/each}
+								</div>
+							{/if}
+							{#if !exec}
+								<form class="box" on:submit|preventDefault={() => tell(application)}>
+									<h3>About this fellow</h3>
+									<p class="p-small among">Where they stand among your {fellows} fellows who came to at least one session.</p>
+									{#each AXES as [axis, label]}
+										<div class="axis">
+											<span class="p-small">{label}</span>
+											<span class="five" role="radiogroup" aria-label="{label}, as a percentile of your fellows">
+												{#each STANDINGS as option}<button type="button" role="radio" aria-checked={about.ratings[axis] === option.value} class:on={about.ratings[axis] === option.value} title="{option.label} of your fellows who came to at least one session" on:click={() => (about.ratings = { ...about.ratings, [axis]: option.value })}>{option.label}</button>{/each}
+											</span>
+										</div>
+									{/each}
+									<textarea class="p-input" bind:value={about.note} maxlength="2000" aria-label="What you know of {application.name} from the fellowship"></textarea>
+									<div class="save">
+										<button title="Save what you know of this fellow. The exec board reads it beside the application." type="submit" class="p-btn primary" disabled={same(application) || (!Object.keys(about.ratings).length && !about.note.trim())}>{said(application) ? 'Save changes' : 'Save feedback'}</button>
+										{#if said(application) && same(application)}<span class="p-small p-ok"><i class="fa-solid fa-check" aria-hidden="true"></i> Saved</span>{/if}
+									</div>
+								</form>
+							{:else}
+							<form class="box" on:submit|preventDefault={() => save(application)}>
+								<h3>Your review</h3>
+								<div class="options" role="radiogroup" aria-label="Your stance on {application.name}">
+									{#each STANCES as option}
+										<button type="button" role="radio" class="chip" class:on={draft.stance === option} aria-checked={draft.stance === option} style:background={color(option)} on:click={() => (draft.stance = option)}>{option}</button>
+									{/each}
+								</div>
+								<textarea class="p-input" bind:value={draft.note} maxlength="2000" aria-label="Your comment on {application.name}"></textarea>
+								<div class="save">
+									<button title="Save your stance and comment. Other reviewers see them." type="submit" class="p-btn primary" disabled={!draft.stance || unchanged(application)}>{yours ? 'Save changes' : 'Save review'}</button>
+									{#if yours && unchanged(application)}<span class="p-small p-ok"><i class="fa-solid fa-check" aria-hidden="true"></i> Saved</span>{/if}
+								</div>
+							</form>
+
+							<div class="box">
+								<h3>Other reviews <span class="p-muted">{others.length}</span></h3>
+								{#each others as review}
+									<div class="review">
+										<Avatar name={reviewer(review.by)} small />
+										<div>
+											<p><strong><Who id={review.by} fallback={review.by} /></strong>{#if aisf?.facilitators.has(review.by)}<span class="p-small p-muted">their facilitator</span>{/if}<span class="chip" style:background={color(review.stance)}>{review.stance}</span></p>
+											{#if review.note}<div class="p-small p-answer">{@html answerHtml(review.note)}</div>{/if}
+										</div>
+									</div>
+								{:else}
+									<p class="p-small p-muted">Nobody else has reviewed this one yet.</p>
+								{/each}
+								{#if application.airtable?.notes}
+									<h4>Notes in Airtable</h4>
+									<div class="p-small p-rich">{@html richHtml(application.airtable.notes)}</div>
+								{/if}
+								{#if application.airtable?.interview}
+									<h4>Interview notes</h4>
+									<div class="p-small p-rich">{@html richHtml(application.airtable.interview)}</div>
+								{/if}
+								{#if application.airtable?.initial || application.airtable?.final}
+									<p class="p-small decisions">
+										{#if application.airtable.initial}<span>Initial decision <span class="chip" style:background={color(application.airtable.initial)}>{application.airtable.initial}</span></span>{/if}
+										{#if application.airtable.final}<span>Final decision <span class="chip" style:background={color(application.airtable.final)}>{application.airtable.final}</span></span>{/if}
+									</p>
+								{/if}
+							</div>
+
+							<div class="box">
+								<h3>From their facilitators <span class="p-muted">{(application.context ?? []).length}</span></h3>
+								{#if application.context?.length}<p class="p-small among">Standing among that facilitator’s own fellows who came to at least one session.</p>{/if}
+								{#each application.context ?? [] as entry}
+									<div class="review">
+										<Avatar name={reviewer(entry.by)} small />
+										<div>
+											<p><strong><Who id={entry.by} fallback={entry.by} /></strong></p>
+											<p class="p-small">{#each AXES.filter(([axis]) => entry.ratings[axis]) as [axis, label], i}{i ? ', ' : ''}{label} <strong>{standingOf(entry.ratings[axis]).toLowerCase()}</strong>{/each}</p>
+											{#if entry.note}<div class="p-small p-answer">{@html answerHtml(entry.note)}</div>{/if}
+										</div>
+									</div>
+								{:else}
+									<p class="p-small p-muted">No facilitator has written about them yet.</p>
+								{/each}
+							</div>
+							{/if}
+
+							<div class="box">
+								{#if aisf}
+									<h3>{#if canFollow}<a class="p-link" href="/portal/aisf/?view=cohorts&cohort={aisf.cohortId}" title="Follow this cohort through the term">AISF {shortTerm(TERM.label)}</a>{:else}AISF {shortTerm(TERM.label)}{/if}</h3>
+									<p class="p-small">{aisf.cohortId} with {#each [...aisf.facilitators] as id, i (id)}{i ? ', ' : ''}<Who {id} />{/each}</p>
+									<p class="p-small">Came to <strong>{aisf.came} of {weeks.length}</strong> sessions{#if aisf.makeups}, {aisf.makeups} as a make-up{/if}. Sent {aisf.forms} weekly {aisf.forms === 1 ? 'form' : 'forms'}.</p>
+									<ol class="weeks" aria-label="Attendance by week">
+										{#each weeks as n}
+											{@const value = aisf.marks.get(n)}
+											<li class={value ?? ''} title="Week {n}: {value ? MARK_NAME[value] : 'Not marked'}"><span class="p-muted">W{n}</span>{value ? MARK[value] : '–'}</li>
+										{/each}
+									</ol>
+									{#each aisf.standouts as standout}
+										<p class="p-small"><i class="fa-solid fa-star star" aria-hidden="true"></i><strong>Stood out in week {standout.week}</strong>{#if $peopleById.has(standout.by)}, marked by <Who id={standout.by} />{/if}{#if standout.note}: “{standout.note}”{/if}</p>
+									{:else}
+										<p class="p-small p-muted">No facilitator has marked them as standing out.</p>
+									{/each}
+								{:else}
+									<h3>AISF</h3>
+									<p class="p-small p-muted">Not in an AISF cohort this term.</p>
+								{/if}
+							</div>
+
+							<div class="box">
+								<h3>AI detection</h3>
+								{#if application.ai}
+									<p class="p-small"><strong>{percent(application.ai.ai)} AI-written</strong>{#if application.ai.assisted}, {percent(application.ai.assisted)} AI-assisted{/if}</p>
+									{#if application.ai.marks?.length}<p class="p-small"><mark class="ai">AI-written</mark> <mark class="assisted">AI-assisted</mark></p>{/if}
+									<p class="p-small p-muted">Pangram’s reading of the written answers: “{application.ai.label}”, checked {shortDay(application.ai.at)}.</p>
+								{:else}
+									<p class="p-small p-muted">Not checked by Pangram yet.</p>
+								{/if}
+							</div>
+						</div>
+					</div>
+				{/if}
+			</li>
+		{:else}
+			<li class="p-muted none">{group.empty}</li>
+		{/each}
+	</ul>
+	{/each}
+</section>
+
+<style>
+	.filters { display: flex; flex-wrap: wrap; gap: 8px; }
+	.filters input { width: 220px; }
+	li { padding: 0 !important; }
+	.none { padding: 14px 16px !important; }
+	.row { display: grid; grid-template-columns: minmax(0, 1fr) auto 130px 16px; align-items: center; gap: 16px; width: 100%; padding: 12px 16px; text-align: left; }
+	.row:hover { background: var(--p-hover); }
+	.row > i { font-size: 11px; color: var(--maia-muted); }
+	.who { display: flex; flex-direction: column; min-width: 0; }
+	strong { font-weight: 600; }
+	.status { text-align: right; }
+	.chips { display: flex; align-items: center; gap: 4px; }
+	.chips .p-small { margin-left: 6px; }
+	/* Airtable-style option pills: a light fill with dark text, the same in both themes. */
+	.chip { display: inline-block; padding: 1px 8px; border-radius: 9px; font-size: 13px; line-height: 20px; color: #1d1f25; white-space: nowrap; }
+	.chip.dot { width: 10px; height: 10px; padding: 0; border-radius: 50%; }
+	.detail { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 28px; padding: 6px 16px 20px; align-items: start; }
+	dl { margin: 0; }
+	dt { font-size: 13px; font-weight: 600; color: var(--maia-muted); margin-top: 12px; }
+	dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+	/* Paragraphs of an answer sit apart by the same gap, however many blank lines were typed. */
+	.answer :global(p) { margin: 0 0 10px; }
+	.answer :global(p:last-child) { margin-bottom: 0; }
+	mark, .answer :global(mark) { color: inherit; border-radius: 3px; padding: 1px 0; }
+	/* Orange for AI-written, a paler amber for AI-assisted. */
+	mark.ai, .answer :global(mark.ai) { background: color-mix(in srgb, #f97316 42%, transparent); }
+	mark.assisted, .answer :global(mark.assisted) { background: color-mix(in srgb, #f59e0b 22%, transparent); }
+	.box mark { padding: 1px 6px; }
+	.aside { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+	.box { border: 1px solid var(--maia-border); border-radius: 8px; padding: 12px 14px; }
+	h3 { margin: 0 0 10px; font-size: 14px; }
+	h3 span { font-weight: 400; margin-left: 4px; }
+	h4 { margin: 14px 0 4px; font-size: 13px; color: var(--maia-muted); font-weight: 600; }
+	.box p { margin: 0 0 6px; }
+	.box p:last-child { margin-bottom: 0; }
+	.stage { display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 14px 16px 6px; font-size: 13.5px; font-weight: 600; border-top: 1px solid var(--maia-border); }
+	.stage:first-of-type { border-top: 0; }
+	.stage span { font-weight: 400; margin: 0; }
+	.among { color: var(--maia-muted); margin-bottom: 10px !important; }
+	.axis { margin-bottom: 10px; }
+	.axis > .p-small { display: block; margin-bottom: 4px; }
+	.five { display: flex; flex-wrap: wrap; gap: 4px; }
+	.five button { padding: 0 8px; height: 26px; border: 1px solid var(--maia-border); border-radius: 6px; font-size: 13px; color: var(--maia-muted); transition: background 120ms ease, color 120ms ease, border-color 120ms ease; }
+	.five button:hover { border-color: var(--maia-accent); color: var(--maia-ink); }
+	.five button.on { background: var(--maia-accent); border-color: var(--maia-accent); color: #fff; }
+	.options { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+	.options .chip { opacity: 0.55; border: 2px solid transparent; line-height: 22px; transition: opacity 120ms ease, border-color 120ms ease; }
+	.options .chip:hover { opacity: 0.85; }
+	.options .chip.on { opacity: 1; border-color: var(--maia-ink); font-weight: 600; }
+	textarea { min-height: 72px; }
+	.save { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+	.review { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 8px 0; border-top: 1px solid var(--maia-border); }
+	.review:first-of-type { border-top: 0; padding-top: 0; }
+	.review p:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+	.said { white-space: pre-wrap; overflow-wrap: anywhere; }
+	.decisions { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px !important; color: var(--maia-muted); }
+	/* One box per week, sharing the full width. */
+	.weeks { list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin: 8px 0; padding: 0; }
+	.weeks li { display: flex; flex-direction: column; align-items: center; padding: 3px 0 !important; border: 1px solid var(--maia-border); border-radius: 6px; font-size: 13px; color: var(--maia-muted); }
+	.weeks span { font-size: 11px; }
+	.star { color: var(--p-warn); font-size: 11px; margin-right: 6px; }
+	.weeks .present { color: var(--p-ok); }
+	.weeks .makeup { color: var(--maia-accent); }
+	.weeks .excused { color: var(--p-warn); }
+	/* On a phone the four standings share one row. */
+	@media (max-width: 560px) {
+		.five { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+		.five button { padding: 0 2px; font-size: 12.5px; white-space: nowrap; }
+	}
+	@media (max-width: 900px) {
+		.row { grid-template-columns: minmax(0, 1fr) auto 16px; }
+		.side { display: none; }
+		.detail { grid-template-columns: 1fr; gap: 8px; }
+	}
+</style>

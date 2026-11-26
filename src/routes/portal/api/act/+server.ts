@@ -6,6 +6,7 @@ import type { Database } from '$lib/portal/model';
 import { configured, save, transact } from '$lib/server/portal/db';
 import { sessionPerson } from '$lib/server/portal/session';
 import { view } from '$lib/server/portal/view';
+import { grantAccess } from '$lib/server/portal/access';
 
 export async function POST({ request, cookies }) {
 	if (!configured()) error(404);
@@ -18,6 +19,7 @@ export async function POST({ request, cookies }) {
 	if (!Object.hasOwn(ACTIONS, name) || !Array.isArray(args) || !/^[a-z0-9]{8}$/.test(nonce ?? '')) error(400, 'Bad request');
 	const action = ACTIONS[name as keyof typeof ACTIONS] as (ctx: Ctx, ...args: unknown[]) => Database | string | void;
 
+	let grant: [Database, Database] | undefined;
 	const state = await transact(async (tx, d) => {
 		const me = d.people.find(p => p.id === personId);
 		if (!me) error(401, 'Sign in again');
@@ -30,7 +32,10 @@ export async function POST({ request, cookies }) {
 		if (typeof out === 'string') error(409, out);
 		if (!out) return view(d, me);
 		await save(tx, d, out);
+		grant = [d, out];
 		return view(out, out.people.find(p => p.id === personId) ?? me);
 	});
+	// Once the change is saved: anyone it added to a project gets that project's Slack channel and Drive folder.
+	if (grant) await grantAccess(...grant);
 	return json({ state });
 }

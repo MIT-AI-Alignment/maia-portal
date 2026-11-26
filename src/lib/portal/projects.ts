@@ -1,0 +1,80 @@
+// Who can see a project, who is on it, and who owes it an update.
+import { NUDGE_DAYS, VISIBILITY, can } from './model.ts';
+import type { LogEntry, Person, Project } from './model.ts';
+
+export const onProject = (project: Project, personId: string) =>
+	project.leadIds.includes(personId) || project.contributorIds.includes(personId);
+export const leadsProject = (project: Project, person: Person) => project.leadIds.includes(person.id) || can(person.role, 'approvals');
+
+/** Who to go to about a project: the lead named for it, otherwise the first lead. */
+export const contactOf = (project: Project) => (project.contactId && project.leadIds.includes(project.contactId) ? project.contactId : project.leadIds[0]);
+
+/** The pages of a project this person is shown: pages marked for leads go to its leads and to exec. */
+export const pagesFor = (project: Project, person: Person) =>
+	leadsProject(project, person) ? project.pages : project.pages.filter(page => !page.leadsOnly);
+
+/** Layers of access: exec sees everything, people on a project always see it, the rest by the project's setting. */
+export function canSeeProject(project: Project, person: Person): boolean {
+	if (can(person.role, 'approvals') || onProject(project, person.id)) return true;
+	if (project.status === 'proposed' || project.status === 'declined') return project.proposedBy === person.id;
+	if (project.visibility === 'exec') return false;
+	return project.visibility === 'organizers' ? can(person.role, 'register') : can(person.role, 'jobs');
+}
+
+/** Whether a project is listed for this person at all. A live project is named to everyone with Projects, unless it is for exec only. */
+export const listsProject = (project: Project, person: Person) =>
+	canSeeProject(project, person) || (project.status === 'active' && project.visibility !== 'exec' && can(person.role, 'jobs'));
+
+/** Who a project is for, in words. */
+export const audience = (project: Project) => VISIBILITY[project.visibility];
+
+const DAY = 864e5;
+/** Days since this person last wrote in the project's logbook (or since it started, if never). */
+export function daysQuiet(project: Project, personId: string, now = new Date(), entries: LogEntry[] = project.log): number {
+	const last = entries.filter(entry => entry.authorId === personId && !entry.status).map(entry => entry.date).sort().at(-1) ?? project.createdAt.slice(0, 10);
+	return Math.max(0, Math.floor((now.getTime() - new Date(last + 'T12:00:00Z').getTime()) / DAY));
+}
+
+/** People on an active project who have gone the reminder interval without an update. Inactive people are left alone. */
+export function overdue(project: Project, now = new Date(), entries: LogEntry[] = project.log): { personId: string; days: number }[] {
+	if (project.status !== 'active') return [];
+	return [...new Set([...project.leadIds, ...project.contributorIds])]
+		.filter(personId => !project.inactiveIds.includes(personId))
+		.map(personId => ({ personId, days: daysQuiet(project, personId, now, entries) }))
+		.filter(row => row.days >= NUDGE_DAYS);
+}
+
+// A project gets a symbol that suits it, picked from its name and description.
+const ICONS: [RegExp, string][] = [
+	[/dinner|lunch|food|snack/i, 'fa-solid fa-utensils'], [/speaker|talk|lecture|seminar/i, 'fa-solid fa-microphone-lines'],
+	[/curriculum|reading|syllabus/i, 'fa-solid fa-book-open'], [/facilitat|cohort|fellowship|aisf/i, 'fa-solid fa-comment-dots'],
+	[/application|admission|membership|recruit/i, 'fa-solid fa-user-check'], [/meeting|discussion/i, 'fa-solid fa-comments'],
+	[/retreat|trek|trip|travel/i, 'fa-solid fa-mountain-sun'], [/workshop|hackathon|sprint/i, 'fa-solid fa-screwdriver-wrench'],
+	[/website|portal|software|\bapp\b|code/i, 'fa-solid fa-code'], [/outreach|comms|newsletter|marketing|poster/i, 'fa-solid fa-bullhorn'],
+	[/research|paper|experiment/i, 'fa-solid fa-flask'], [/social|party|mixer/i, 'fa-solid fa-champagne-glasses'],
+	[/career|advis|mentor/i, 'fa-solid fa-compass'], [/cowork|office|space/i, 'fa-solid fa-mug-saucer'],
+	[/policy|governance/i, 'fa-solid fa-scale-balanced'], [/finance|budget|grant|fund/i, 'fa-solid fa-coins']
+];
+export const PROJECT_ICON = 'fa-solid fa-shapes';
+/** The symbols a lead can pick from in a project's settings. */
+/** The symbols offered first. */
+export const USUAL_ICONS = [...new Set([PROJECT_ICON, ...ICONS.map(([, icon]) => icon)])];
+/** Further symbols, to fill a picker six wide and twenty deep. */
+export const MORE_ICONS = [
+	'rocket', 'lightbulb', 'users', 'microphone', 'globe', 'brain', 'pen', 'calendar', 'handshake', 'chart-simple', 'shield-halved', 'robot',
+	'mountain', 'film', 'dice', 'seedling', 'puzzle-piece', 'gavel', 'tower-broadcast', 'trophy', 'flag', 'shirt', 'graduation-cap', 'chalkboard-user',
+	'school', 'building-columns', 'landmark', 'book', 'bookmark', 'newspaper', 'pen-nib', 'pencil', 'highlighter', 'clipboard-list', 'list-check', 'folder-open',
+	'file-lines', 'envelope', 'paper-plane', 'chart-line', 'chart-pie', 'chart-column', 'magnifying-glass', 'microscope', 'atom', 'dna', 'vial', 'satellite-dish',
+	'network-wired', 'server', 'database', 'microchip', 'laptop-code', 'terminal', 'bug', 'diagram-project', 'sitemap', 'gears', 'wrench', 'hammer',
+	'toolbox', 'camera', 'video', 'photo-film', 'music', 'headphones', 'palette', 'paintbrush', 'masks-theater', 'gamepad', 'chess', 'chess-knight',
+	'football', 'basketball', 'person-running', 'person-hiking', 'bicycle', 'dumbbell', 'pizza-slice', 'burger', 'ice-cream', 'cookie-bite', 'cake-candles', 'martini-glass-citrus',
+	'wine-glass', 'beer-mug-empty', 'apple-whole', 'carrot', 'house', 'building', 'city', 'map', 'location-dot', 'earth-americas', 'plane', 'car',
+	'bus', 'train-subway', 'ship', 'anchor', 'tent', 'campground', 'tree'
+].map(name => `fa-solid fa-${name}`).filter(icon => !USUAL_ICONS.includes(icon));
+/** Every symbol on offer, cut to a whole number of rows so the picker is a clean block. */
+export const ICON_COLUMNS = 6;
+const EVERY = [...USUAL_ICONS, ...MORE_ICONS];
+export const PROJECT_ICONS = EVERY.slice(0, Math.floor(EVERY.length / ICON_COLUMNS) * ICON_COLUMNS);
+/** The name decides first; the description only if the name gives nothing. */
+export const iconFor = (name: string, summary = '') =>
+	ICONS.find(([pattern]) => pattern.test(name))?.[1] ?? ICONS.find(([pattern]) => pattern.test(summary))?.[1] ?? PROJECT_ICON;
