@@ -100,6 +100,8 @@
 			<div class="examples">
 				<h2>Local sign-in</h2>
 				<p class="p-small p-muted">Only on this computer: open the portal as anyone on the roster, without proof.</p>
+				<!-- DEMO, to be removed: opens the portal as a stand-in exec that is nobody on the roster. -->
+				<button title="Open the portal as a stand-in exec account that belongs to nobody. Only works on this computer." type="button" class="p-btn demo" on:click={() => devSignIn('demo-exec')}>Sign in as exec (demo)</button>
 				<input class="p-input" type="search" bind:value={search} placeholder="Search {server.devPeople.length} people" aria-label="Search people" />
 				{#if error}<p class="p-error" role="alert">{error}</p>{/if}
 				<ul class="p-card p-list">
@@ -156,6 +158,7 @@
 </div>
 
 <style>
+	.demo { width: 100%; justify-content: center; margin-bottom: 8px; }
 	.login { max-width: 400px; margin: 0 auto; padding: 56px 16px; display: flex; flex-direction: column; gap: 24px; }
 	.logo img { height: 40px; width: auto; }
 	.examples { display: flex; flex-direction: column; gap: 8px; }

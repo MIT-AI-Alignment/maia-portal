@@ -1,0 +1,15 @@
+# What a Vercel deploy must never upload. This file is used in place of .gitignore, so it
+# repeats it: local data exports, secrets, real people's photos and local settings.
+.DS_Store
+node_modules
+/build
+/.vercel
+/.svelte-kit
+/package
+.env
+.env.*
+!.env.example
+.vscode
+tmp/
+static/portal-photos/
+.claude/
