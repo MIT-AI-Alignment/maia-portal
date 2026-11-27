@@ -5,7 +5,7 @@
 	import { onMount } from 'svelte';
 	import { cubicOut } from 'svelte/easing';
 	import { crossfade, fly, slide } from 'svelte/transition';
-	import { connect, db, live, me, refresh, resetDemo, signOut, syncError } from '$lib/portal/store';
+	import { connect, db, live, me, refresh, resetDemo, syncError } from '$lib/portal/store';
 	import { onProject, pagesFor } from '$lib/portal/projects';
 	import { seesMeetings } from '$lib/portal/meetings';
 	import { notices, prompts } from '$lib/portal/notices';
@@ -173,10 +173,6 @@
 	const current = (href: string, path: string) =>
 		href === '/portal/' || href === '/portal/projects/' ? path === href : path.startsWith(href) || (href === '/portal/events/' && path.startsWith('/portal/attendance/'));
 
-	async function leave() {
-		await signOut();
-		goto('/portal/login/');
-	}
 </script>
 
 <svelte:head>
@@ -260,11 +256,6 @@
 							<button title="Replace everything saved in this browser with the example data" type="button" on:click={resetDemo}>Reset</button>
 						</p>
 					{/if}
-					{#if guided}
-						<button title="Walk through this page, one part at a time" type="button" class="p-guide" data-tour="guide" on:click={() => tour.start()}>
-							<i class="fa-regular fa-circle-question" aria-hidden="true"></i><span>Guide</span>
-						</button>
-					{/if}
 					<a class="p-user" href="/portal/account/" title="Open your account">
 						<Avatar name={$me.name} />
 						<span class="who"><strong>{$me.name}</strong><span class="p-small p-muted">{ROLES[$me.role].label}, {$me.email}</span></span>
@@ -272,7 +263,11 @@
 					</a>
 					<div class="p-tools">
 						<ThemeSwitch />
-						<button title="Sign out of the portal on this browser" type="button" class="p-btn quiet signout" on:click={leave}>Sign out</button>
+						{#if guided}
+							<button title="Walk through this page, one part at a time" type="button" class="p-guide" data-tour="guide" on:click={() => tour.start()}>
+								<i class="fa-regular fa-circle-question" aria-hidden="true"></i><span>Guide</span>
+							</button>
+						{/if}
 					</div>
 				</div>
 			</aside>

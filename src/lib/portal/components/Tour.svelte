@@ -106,7 +106,7 @@
 			{/key}
 		</div>
 		<div class="foot">
-			<span class="dots" aria-label="Step {at + 1} of {steps.length}">{#each steps as _, index}<i class:on={index === at} class:done={index < at}></i>{/each}</span>
+			<span class="p-small p-muted p-num">{at + 1} of {steps.length}</span>
 			<span class="go">
 				<button type="button" class="p-btn small quiet" title="Close the guide. Press Guide in the sidebar to see it again." on:click={stop}>Close</button>
 				{#if at > 0}<button type="button" class="p-btn small" title="Go back one step" on:click={() => show(at - 1)}>Back</button>{/if}
@@ -118,24 +118,16 @@
 
 <style>
 	.veil { position: fixed; inset: 0; z-index: 80; }
-	/* The lit part glides from one place to the next; everything outside it is dimmed by its own shadow. */
+	/* The part being described gets a thin outline, and everything outside it is dimmed by its shadow. */
 	.light {
-		position: fixed; left: 0; top: 0; z-index: 81; pointer-events: none; border-radius: 12px; will-change: transform, width, height;
-		box-shadow:
-			0 0 0 1.5px color-mix(in srgb, var(--maia-accent) 80%, transparent),
-			0 0 28px 2px color-mix(in srgb, var(--maia-accent) 40%, transparent),
-			inset 0 0 22px color-mix(in srgb, var(--maia-accent) 10%, transparent),
-			0 0 0 9999px rgba(10, 8, 16, 0.58);
+		position: fixed; left: 0; top: 0; z-index: 81; pointer-events: none; border-radius: 10px; will-change: transform, width, height;
+		box-shadow: 0 0 0 1.5px var(--maia-accent), 0 0 0 9999px rgba(10, 8, 16, 0.5);
 	}
-	/* Tinted glass: the page shows through, blurred, under a wash of the accent colour. */
+	/* A plain card, like every other card in the portal. */
 	.card {
-		position: fixed; left: 0; top: 0; z-index: 82; padding: 16px 18px 14px; border-radius: 14px; will-change: transform;
-		border: 1px solid color-mix(in srgb, #fff 26%, transparent);
-		background:
-			linear-gradient(150deg, color-mix(in srgb, var(--maia-accent) 34%, transparent), color-mix(in srgb, var(--maia-accent) 10%, transparent) 55%, transparent),
-			color-mix(in srgb, var(--maia-card) 58%, transparent);
-		backdrop-filter: blur(22px) saturate(1.9); -webkit-backdrop-filter: blur(22px) saturate(1.9);
-		box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 34%, transparent), inset 0 -1px 0 color-mix(in srgb, #000 10%, transparent), 0 10px 34px rgba(0, 0, 0, 0.3);
+		position: fixed; left: 0; top: 0; z-index: 82; padding: 14px 16px 12px; border-radius: 10px; will-change: transform;
+		border: 1px solid var(--maia-border); background: var(--maia-card);
+		box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
 	}
 	.stack { display: grid; }
 	.stack > :global(*) { grid-area: 1 / 1; }
@@ -143,9 +135,4 @@
 	.card p { margin: 4px 0 14px; font-size: 14px; line-height: 1.5; }
 	.foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 	.go { display: inline-flex; gap: 6px; }
-	.dots { display: inline-flex; gap: 5px; }
-	.dots i { width: 6px; height: 6px; border-radius: 50%; background: color-mix(in srgb, var(--maia-ink) 22%, transparent); transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1), background-color 320ms ease; }
-	.dots i.done { background: color-mix(in srgb, var(--maia-accent) 55%, transparent); }
-	.dots i.on { width: 18px; border-radius: 3px; background: var(--maia-accent); }
-	@media (prefers-reduced-motion: reduce) { .dots i { transition: none; } }
 </style>

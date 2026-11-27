@@ -2,7 +2,6 @@
 	// One person's history as a timeline, newest term first: this term's fellowship,
 	// facilitating, member meetings and projects, then what the records hold from before.
 	// Each entry is a few lines; clicking one with more behind it opens it to show all of it.
-	// With ?who=<id> it is someone else's (members and up), cut to what the reader is sent.
 	import { slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { page } from '$app/stores';
@@ -32,7 +31,8 @@
 	};
 
 	$: reader = $me!;
-	$: other = can(reader.role, 'directory') ? $peopleById.get($page.url.searchParams.get('who') ?? '') : undefined;
+	// A person's history is their own: nobody opens someone else's.
+	const other = undefined as typeof reader | undefined;
 	$: person = other ?? reader;
 	$: self = person.id === reader.id;
 	// Attendance goes to the person themselves and to organizers; logbooks to everyone with Projects.

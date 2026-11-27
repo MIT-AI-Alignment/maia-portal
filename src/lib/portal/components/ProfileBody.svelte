@@ -1,7 +1,8 @@
 <script lang="ts">
 	// What a profile card says about someone: who they are, what they do at MAIA, their bio.
 	// The same body is shown when a name is clicked (ProfileCard) and when it is hovered (HoverCard).
-	import { db, me } from '../store';
+	import { goto } from '$app/navigation';
+	import { db, me, signOut } from '../store';
 	import { involvement } from '../history';
 	import { can, standing, type Person } from '../model';
 	import { MEETINGS_PER_MONTH, lastMonths, monthRecord } from '../meetings';
@@ -9,6 +10,7 @@
 	import RoleTag from './RoleTag.svelte';
 
 	export let person: Person;
+	const leave = () => { signOut(); goto('/portal/login/'); };
 	// Check-ins go to the person and to organizers, so the meeting count shows only to them.
 	$: counted = person.role === 'member' && standing(person) === 'active' && (person.id === $me?.id || can($me?.role, 'register'));
 	$: month = monthRecord($db, person.id, lastMonths(1)[0]);
@@ -34,8 +36,11 @@
 </ul>
 <div class="foot">
 	{#if person.email}<a class="mail" href="mailto:{person.email}">{person.email}</a>{/if}
-	{#if can($me?.role, 'directory')}<a class="p-btn small" href={person.id === $me?.id ? '/portal/history/' : `/portal/history/?who=${person.id}`} title="Open their projects, sessions and logged activity">History</a>{/if}
-	{#if person.id === $me?.id}<a class="p-btn small" href="/portal/account/" title="Change your bio, year, course and contact details">Edit your profile</a>{/if}
+	{#if person.id === $me?.id}
+		<a class="p-btn small" href="/portal/history/" title="Open your projects, sessions and logged activity">History</a>
+		<a class="p-btn small" href="/portal/account/" title="Change your bio, year, course and contact details">Edit profile</a>
+		<button type="button" class="p-btn small" title="Sign out of the portal on this browser" on:click={leave}>Sign out</button>
+	{/if}
 </div>
 
 <style>
