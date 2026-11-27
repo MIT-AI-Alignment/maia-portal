@@ -23,6 +23,8 @@
 	import HoverCard from '$lib/portal/components/HoverCard.svelte';
 	import ThemeSwitch from '$lib/portal/components/ThemeSwitch.svelte';
 	import DesignPanel from '$lib/portal/components/DesignPanel.svelte';
+	import DutyFlags from '$lib/portal/components/DutyFlags.svelte';
+	import { hasLocalData, loadLocalData } from '$lib/portal/localData';
 
 	export let data;
 	// With a portal database the server sends this person's data; without one the demo data stays.
@@ -33,21 +35,33 @@
 	// The highlight behind the current sidebar entry slides from the old entry to the new one.
 	const [send, receive] = crossfade({ duration: calm ? 0 : 260, easing: cubicOut });
 
+	// On your own machine, real MAIA data from Slack can replace the examples (lib/portal/localData.ts).
+	let slackData = false;
+	let slackBusy = false;
+	let slackNote = '';
+	async function useSlack() {
+		slackBusy = true;
+		slackNote = await loadLocalData();
+		slackBusy = false;
+	}
 	onMount(() => {
+		// The first time this browser opens the demo with the local Slack file present, the real
+		// data loads by itself. After that it is the button (Reset brings back the examples).
+		hasLocalData().then(found => {
+			slackData = found;
+			let seen = true;
+			try {
+				seen = localStorage.getItem('maia-portal:slack-loaded') === '1';
+				if (found && !seen) localStorage.setItem('maia-portal:slack-loaded', '1');
+			} catch {
+				// Without storage, leave it to the button.
+			}
+			if (found && !seen) useSlack();
+		});
 		// Pick up other people's changes when the tab is looked at again.
 		const check = () => document.visibilityState === 'visible' && refresh();
 		document.addEventListener('visibilitychange', check);
-		// A card's border lights up nearest the pointer (see .p-card::after in portal.css).
-		const light = (event: PointerEvent) => {
-			const card = (event.target as Element | null)?.closest?.<HTMLElement>('.portal .p-card');
-			if (!card) return;
-			const box = card.getBoundingClientRect();
-			card.style.setProperty('--mx', `${event.clientX - box.left}px`);
-			card.style.setProperty('--my', `${event.clientY - box.top}px`);
-		};
-		if (!calm) document.addEventListener('pointermove', light, { passive: true });
 		return () => {
-			document.removeEventListener('pointermove', light);
 			document.removeEventListener('visibilitychange', check);
 		};
 	});
@@ -59,6 +73,21 @@
 	// person is involved in, each opening to its pages. `phone` marks the entries that
 	// sit in the phone tab bar.
 	type Item = { href: string; label: string; short?: string; icon: string; phone?: boolean };
+	// What each page holds, shown beside a sidebar entry on hover.
+	const ABOUT: Record<string, string> = {
+		'/portal/': 'Your to-do list, what is coming up and your hours, all in one place.',
+		'/portal/events/': 'Everything on MAIA’s calendars: talks, socials and member meetings. RSVP or register here.',
+		'/portal/forum/': 'Articles members found interesting, with comments and highlights on the text.',
+		'/portal/forecasts/': 'Forecast questions about AI and MAIA, scored on a leaderboard.',
+		'/portal/projects/': 'Every MAIA project. Join one, propose one, and log the hours you put in.',
+		'/portal/meetings/': 'Upcoming member meetings, and how many you have been to this month.',
+		'/portal/people/': 'The member directory, and meetups: one-on-ones, weekly pairs and dinners.',
+		'/portal/meet/': 'One-on-ones with your facilitators and members, weekly pairs and group dinners.',
+		'/portal/checks/': 'Setup checks: what is connected and what still needs attention.',
+		'/portal/aisf/': 'Your AISF cohort: sessions, readings and attendance.',
+		'/portal/membership/': 'Membership applications waiting for review.'
+	};
+
 	$: jobs = can($me?.role, 'jobs');
 	$: person = $me;
 	// "Your projects": the ones this person is on. A project with a built-in workspace
@@ -100,19 +129,19 @@
 		{ href: '/portal/events/', label: 'Events', icon: 'fa-solid fa-calendar-days', phone: true },
 		{ href: '/portal/forum/', label: 'Forum', icon: 'fa-solid fa-comments', phone: true },
 		{ href: '/portal/forecasts/', label: 'Forecasting', icon: 'fa-solid fa-chart-line' },
-		...(jobs ? [{ href: '/portal/projects/', label: 'Projects', icon: 'fa-solid fa-shapes', phone: true }] : []),
 		...(seesMeetings($me) ? [{ href: '/portal/meetings/', label: 'Member meetings', short: 'Meetings', icon: 'fa-solid fa-people-group' }] : []),
-		{ href: '/portal/meet/', label: 'Meetups', icon: 'fa-solid fa-mug-hot', phone: true },
-		{ href: '/portal/history/', label: 'History', icon: 'fa-solid fa-clock-rotate-left' },
-		...(can($me?.role, 'directory') ? [{ href: '/portal/people/', label: 'People', icon: 'fa-solid fa-user-group' }] : []),
-		{ href: '/portal/handbook/', label: 'Handbook', icon: 'fa-solid fa-book' },
+		// People and Meetups are one entry, Community, with tabs on the pages (PeopleTabs). Fellows have Meetups only.
+		can($me?.role, 'directory')
+			? { href: '/portal/people/', label: 'Community', icon: 'fa-solid fa-user-group', phone: true }
+			: { href: '/portal/meet/', label: 'Meetups', icon: 'fa-solid fa-mug-hot', phone: true },
 		...(seesChecks($me ?? undefined) ? [{ href: '/portal/checks/', label: 'Checks', icon: 'fa-solid fa-list-check' }] : [])
 	] as Item[];
 	const toggleProject = (id: string) =>
 		setFold({ closed: fold.closed.includes(id) ? fold.closed.filter(item => item !== id) : [...fold.closed, id] });
-	// People without Projects (fellows) get their AISF entry straight under the shared pages, with no heading.
-	$: groups = [{ label: jobs ? 'Your projects' : '', items: projects }].filter(group => group.items.length);
-	$: nav = [...general, ...projects];
+	// The Projects section's first entry, the list of every project.
+	const allProjects: Item = { href: '/portal/projects/', label: 'All projects', short: 'Projects', icon: 'fa-solid fa-shapes', phone: true };
+	$: yoursShut = jobs && fold.closed.includes('projects') && !fold.rail;
+	$: nav = [...general, ...(jobs ? [allProjects] : []), ...projects];
 
 	// A count sits on an entry with something waiting.
 	$: waiting = person ? notices($db, person) : [];
@@ -120,6 +149,7 @@
 		// The same number as the dashboard's To do list: what is waiting plus its suggestions.
 		'/portal/': waiting.length + (person ? prompts($db, person).length : 0),
 		'/portal/meet/': waiting.filter(n => n.href === '/portal/meet/').length,
+		'/portal/people/': waiting.filter(n => n.href === '/portal/meet/').length,
 		'/portal/projects/': waiting.filter(n => n.href === '/portal/projects/').length,
 		'/portal/membership/': waiting.filter(n => n.href === '/portal/membership/').length,
 		...(membership ? { [`/portal/projects/${membership.id}/`]: waiting.filter(n => n.href === '/portal/membership/').length } : {}),
@@ -171,7 +201,7 @@
 	const viewOn = (entry: Entry, item: Entry['views'][number], url: URL) =>
 		item.href ? url.pathname + url.search === item.href : current(entry.base, url.pathname) && (url.searchParams.get(entry.param) ?? entry.home) === item.id;
 	const current = (href: string, path: string) =>
-		href === '/portal/' || href === '/portal/projects/' ? path === href : path.startsWith(href) || (href === '/portal/events/' && path.startsWith('/portal/attendance/'));
+		href === '/portal/' || href === '/portal/projects/' ? path === href : path.startsWith(href) || (href === '/portal/events/' && path.startsWith('/portal/attendance/')) || (href === '/portal/people/' && path.startsWith('/portal/meet/'));
 
 </script>
 
@@ -187,6 +217,7 @@
 		<ProfileCard />
 		<EventModal />
 		<HoverCard />
+		<DutyFlags />
 		<ConfirmModal />
 		<Tour bind:this={tour} bind:available={guided} />
 		<div class="p-shell" class:rail={fold.rail} class:dragging style:--p-side-w="{Math.max(WIDTH.min, Math.min(WIDTH.max, fold.width || WIDTH.start))}px">
@@ -205,21 +236,35 @@
 				</div>
 				<nav class="p-nav" class:more aria-label="Portal">
 					{#each general as item}
-						{@const on = current(item.href, $page.url.pathname)}
-						<a href={item.href} class:extra={!item.phone} aria-current={on ? 'page' : undefined} title={item.label}>
-							{#if on}<span class="p-pill" in:receive={{ key: 'nav' }} out:send={{ key: 'nav' }}></span>{/if}
+						<a href={item.href} class:extra={!item.phone} aria-current={current(item.href, $page.url.pathname) ? 'page' : undefined} title={ABOUT[item.href] ?? item.label} data-tip-label={item.label} data-tip-side="right">
+							{#if current(item.href, $page.url.pathname)}<span class="p-pill" in:receive={{ key: 'nav' }} out:send={{ key: 'nav' }}></span>{/if}
 							<i class={item.icon} aria-hidden="true"></i><span class="long">{item.label}</span><span class="short">{item.short ?? item.label}</span>
 							{#if counts[item.href]}<span class="p-count" title="{counts[item.href]} waiting">{counts[item.href]}</span>{/if}
 						</a>
 					{/each}
-					{#each groups as group (group.label)}
-						{#if group.label}<span class="p-nav-head">{group.label}</span>{/if}
-						{#each group.items as project (project.id)}
+					<!-- Projects: their own section. All projects is the full list; Your projects, the ones
+					     this person is on, folds away. Fellows (no Projects page) get their AISF entry here, untitled. -->
+					{#if jobs}
+						<span class="p-nav-head">Projects</span>
+						<a href={allProjects.href} class:extra={!allProjects.phone} aria-current={current(allProjects.href, $page.url.pathname) ? 'page' : undefined} title={ABOUT[allProjects.href] ?? allProjects.label} data-tip-label={allProjects.label} data-tip-side="right">
+							{#if current(allProjects.href, $page.url.pathname)}<span class="p-pill" in:receive={{ key: 'nav' }} out:send={{ key: 'nav' }}></span>{/if}
+							<i class={allProjects.icon} aria-hidden="true"></i><span class="long">{allProjects.label}</span><span class="short">{allProjects.short ?? allProjects.label}</span>
+							{#if counts[allProjects.href]}<span class="p-count" title="{counts[allProjects.href]} waiting">{counts[allProjects.href]}</span>{/if}
+						</a>
+						{#if projects.length}
+							<button type="button" class="p-nav-sub" title="Show or hide your projects" aria-expanded={!yoursShut} on:click={() => toggleProject('projects')}>
+								<span>Your projects</span><i class="fa-solid fa-chevron-down" class:shut={yoursShut} aria-hidden="true"></i>
+							</button>
+						{/if}
+					{/if}
+					{#if projects.length && !yoursShut}
+						<div class="p-sub" transition:slide={{ duration: calm ? 0 : 200, easing: cubicOut }}>
+						{#each projects as project (project.id)}
 							{@const here = current(project.href, $page.url.pathname) || (!!project.base && current(project.base, $page.url.pathname))}
 							{@const open = !fold.closed.includes(project.id)}
 							{@const nested = open && project.views.length > 0 && !fold.rail}
 							<div class="p-project">
-								<a href={project.href} class:extra={!project.phone} class:parent={nested} aria-current={here ? 'page' : undefined} title={project.label}>
+								<a href={project.href} class:extra={!project.phone} class:parent={nested} aria-current={here ? 'page' : undefined} title={$db.projects.find(p => p.id === project.id)?.summary || ABOUT[project.href] || ABOUT[project.base] || project.label} data-tip-label={project.label} data-tip-side="right">
 									{#if here && (!nested || !project.views.some(item => viewOn(project, item, $page.url)))}<span class="p-pill" in:receive={{ key: 'nav' }} out:send={{ key: 'nav' }}></span>{/if}
 									<i class={project.icon} aria-hidden="true"></i><span class="long">{project.label}</span><span class="short">{project.short}</span>
 									{#if counts[project.href]}<span class="p-count" title="{counts[project.href]} waiting">{counts[project.href]}</span>{/if}
@@ -244,7 +289,8 @@
 								{/if}
 							</div>
 						{/each}
-					{/each}
+						</div>
+					{/if}
 					<button title="Show the rest of the menu" type="button" class="more-toggle" aria-expanded={more} class:active={moreActive || more} on:click={() => (more = !more)}>
 						<i class="fa-solid fa-ellipsis" aria-hidden="true"></i><span>More</span>
 					</button>
@@ -254,6 +300,10 @@
 						<p class="p-demo">
 							Prototype with example data saved in this browser.
 							<button title="Replace everything saved in this browser with the example data" type="button" on:click={resetDemo}>Reset</button>
+							{#if slackData}
+								· <button title="Add MAIA's real members and photos, and use the real member meetings, events and shared articles from Slack. Kept in this browser only." type="button" disabled={slackBusy} on:click={useSlack}>{slackBusy ? 'Loading…' : 'Use Slack data'}</button>
+							{/if}
+							{#if slackNote}<span class="p-slack-note">{slackNote}</span>{/if}
 						</p>
 					{/if}
 					<a class="p-user" href="/portal/account/" title="Open your account">

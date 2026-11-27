@@ -13,13 +13,27 @@ export function tips(root: HTMLElement) {
 	function show(element: HTMLElement) {
 		const text = element.dataset.tip;
 		if (!text) return;
-		tip.textContent = text;
+		// Sidebar entries get a heading and the panel style of the rest of the portal.
+		const label = element.dataset.tipLabel;
+		tip.className = label ? 'p-tip side p-pop' : 'p-tip';
+		tip.replaceChildren();
+		if (label) {
+			const head = document.createElement('strong');
+			head.textContent = label;
+			const body = document.createElement('span');
+			body.textContent = text;
+			tip.append(head, body);
+		} else tip.textContent = text;
 		tip.classList.add('on');
 		const box = element.getBoundingClientRect();
 		const own = tip.getBoundingClientRect();
+		// data-tip-side="right" (the sidebar) puts it beside the control instead of above it.
+		const right = element.dataset.tipSide === 'right' && box.right + own.width + 18 < window.innerWidth;
 		const above = box.top - own.height - 8;
-		const top = above >= 8 ? above : box.bottom + 8;
-		const left = Math.max(8, Math.min(window.innerWidth - own.width - 8, box.left + box.width / 2 - own.width / 2));
+		const top = right
+			? Math.max(8, Math.min(window.innerHeight - own.height - 8, box.top + box.height / 2 - own.height / 2))
+			: above >= 8 ? above : box.bottom + 8;
+		const left = right ? box.right + 10 : Math.max(8, Math.min(window.innerWidth - own.width - 8, box.left + box.width / 2 - own.width / 2));
 		tip.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
 	}
 	function hide() {

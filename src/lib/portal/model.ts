@@ -144,6 +144,8 @@ export type PortalEvent = {
 	sections?: EventSection[];
 	/** Who registered for which section, in the order they did. */
 	signups?: { personId: string; sectionId: string; at: string }[];
+	/** A member meeting's reading list, in order. The title is the meeting's topic. */
+	readings?: { title: string; url?: string }[];
 };
 
 // Member meetings take registration here, by section. Speaker events and socials send

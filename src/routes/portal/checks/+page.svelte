@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import { page } from '$app/stores';
 	import { db, me } from '$lib/portal/store';
 	import { checks, seesChecks } from '$lib/portal/checks';
@@ -14,7 +15,7 @@
 <div class="p-page">
 	<div class="p-head">
 		<div>
-			<h1>Checks <span class="p-tag exec" title="Nobody below exec can open this page or see it in their sidebar">Exec only</span></h1>
+			<h1>Checks <span class="p-tag exec" title="Nobody below exec can open this page or see it in their sidebar">Exec only</span><PageHelp /></h1>
 			<p class="p-muted">{all.filter(item => item.state === 'bad').length} to fix, {all.filter(item => item.state === 'unknown').length} not checked, {all.filter(item => item.state === 'ok').length} fine</p>
 		</div>
 	</div>

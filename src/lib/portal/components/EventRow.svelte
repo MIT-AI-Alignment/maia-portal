@@ -43,6 +43,11 @@
 		</div>
 		<div class="p-small p-muted">{details.join(', ')}</div>
 		{#if event.description}<div class="p-small description">{event.description}</div>{/if}
+		{#if event.readings?.length}
+			<ol class="p-small readings" aria-label="Reading list">
+				{#each event.readings as item}<li>{#if item.url}<a class="p-link out" href={item.url} target="_blank" rel="noopener">{item.title}</a>{:else}{item.title}{/if}</li>{/each}
+			</ol>
+		{/if}
 	</div>
 	{#if event.source === 'portal'}
 		<div class="side">
@@ -95,6 +100,7 @@
 	.title { font-weight: 600; }
 	.title a:hover { color: var(--maia-accent); }
 	.description { margin-top: 2px; }
+	.readings { margin: 4px 0 0; padding-left: 18px; list-style: decimal; display: flex; flex-direction: column; gap: 2px; }
 	.state { white-space: nowrap; padding-top: 2px; }
 	.side { display: flex; align-items: center; gap: 8px; }
 	.pen { width: 26px; height: 26px; border-radius: 6px; font-size: 12px; color: var(--maia-muted); opacity: 0; transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease; }

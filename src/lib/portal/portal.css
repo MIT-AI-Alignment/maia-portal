@@ -48,9 +48,10 @@
 	display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 8px;
 	color: var(--maia-ink); font-weight: 500; transition: background-color 120ms ease;
 }
+.portal .p-nav a .long, .portal .p-tree a span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .portal .p-nav a i { width: 18px; text-align: center; font-size: 14px; color: var(--maia-muted); }
 .portal .p-nav a:hover { background: var(--p-hover); }
-.portal .p-nav a[aria-current='page'] { background: color-mix(in srgb, var(--maia-accent) 14%, transparent); font-weight: 600; }
+.portal .p-nav a[aria-current='page'] { background: color-mix(in srgb, var(--maia-accent) 14%, transparent); }
 .portal .p-nav a[aria-current='page'] i { color: var(--maia-accent); }
 /* Projects: a section that folds, then each project with its pages hanging off a guide line. */
 .portal .p-nav-head {
@@ -65,6 +66,17 @@
 .portal .p-project > a.parent[aria-current='page'] { background: transparent; }
 .portal .p-twist i.shut { transform: rotate(-90deg); }
 .portal .p-twist { position: absolute; top: 4px; right: 4px; }
+.portal .p-sub { display: flex; flex-direction: column; gap: inherit; }
+/* "Your projects": a smaller label under All projects that folds the list below it. */
+.portal .p-nav-sub {
+	display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 8px; padding: 4px 10px;
+	font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--maia-muted); text-align: left;
+	border-radius: 6px; transition: color 160ms ease;
+}
+.portal .p-nav-sub:hover { color: var(--maia-ink); }
+.portal .rail .p-nav-sub { display: none; }
+.portal .p-nav-sub i { font-size: 10px; transition: transform 180ms ease; }
+.portal .p-nav-sub i.shut { transform: rotate(-90deg); }
 .portal .p-tree { list-style: none; margin: 2px 0 4px 18px; padding: 0 0 0 10px; border-left: 1px solid var(--maia-border); }
 .portal .p-tree a { padding: 6px 10px; font-size: 14px; color: var(--maia-muted); }
 .portal .p-tree a:hover, .portal .p-tree a[aria-current='page'] { color: var(--maia-ink); }
@@ -111,6 +123,14 @@
 	text-decoration-color: color-mix(in srgb, var(--maia-accent) 35%, transparent); transition: text-decoration-color 140ms ease;
 }
 .portal a.p-link:hover { text-decoration-color: var(--maia-accent); }
+/* The way back from a page that sits under another (a forum post under the forum). */
+.portal .p-back {
+	display: inline-flex; align-items: center; gap: 8px; margin-bottom: 14px; padding: 5px 12px 5px 10px; border-radius: 999px;
+	border: 1px solid var(--maia-border); color: var(--maia-muted); font-size: 13px; font-weight: 600; text-decoration: none;
+	transition: color 160ms ease, border-color 160ms ease, background-color 160ms ease;
+}
+.portal .p-back i { font-size: 11px; }
+.portal .p-back:hover { color: var(--maia-ink); border-color: color-mix(in srgb, var(--maia-accent) 45%, var(--maia-border)); background: var(--p-hover); }
 /* A link is never set smaller than the text around it. */
 .portal a.p-link.p-small { font-size: inherit; }
 .portal a.p-link:is([target='_blank'], .out)::before {
@@ -170,12 +190,12 @@
 .portal .p-rich h3 { font-size: 1.15em; }
 .portal .p-rich code { font-family: 'IBM Plex Mono', monospace; font-size: 0.92em; background: var(--p-hover); padding: 1px 4px; border-radius: 4px; }
 .portal .p-tabs { display: flex; gap: 20px; border-bottom: 1px solid var(--maia-border); margin-bottom: 20px; overflow-x: auto; }
-.portal .p-tabs button {
+.portal .p-tabs :is(button, a) {
 	padding: 8px 0; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--maia-muted);
 	font-weight: 600; white-space: nowrap;
 }
-.portal .p-tabs button:hover { color: var(--maia-ink); }
-.portal .p-tabs button[aria-selected='true'] { color: var(--maia-ink); border-bottom-color: var(--maia-accent); }
+.portal .p-tabs :is(button, a):hover { color: var(--maia-ink); }
+.portal .p-tabs :is(button, a)[aria-selected='true'] { color: var(--maia-ink); border-bottom-color: var(--maia-accent); }
 
 /* Role and status labels: plain text with a hairline box, not pills. */
 .portal .p-tag {
@@ -203,7 +223,7 @@
 /* A dot on a sidebar entry that has something waiting. */
 .portal .p-count {
 	position: relative; flex: none; align-self: center; margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
-	display: inline-grid; place-items: center; background: var(--p-bad); color: #fff;
+	display: inline-grid; place-items: center; background: var(--p-count-bg, var(--p-bad)); color: var(--p-count-ink, #fff);
 	font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 18px;
 }
 
@@ -216,6 +236,7 @@
 
 .portal .p-demo { font-size: 12px; color: var(--maia-muted); padding: 0 8px; }
 .portal .p-demo button { text-decoration: underline; text-underline-offset: 2px; }
+.portal .p-slack-note { display: block; margin-top: 4px; color: var(--maia-ink); }
 
 .portal .p-sync { margin: 0; padding: 8px 32px; border-bottom: 1px solid var(--maia-border); color: var(--p-bad); font-size: 13px; }
 
@@ -254,7 +275,8 @@
 	.portal .p-shell.rail { display: block; }
 	.portal .p-top { padding: 0; margin: 0; border: 0; }
 	.portal .p-fold, .portal .p-nav-head, .portal .p-twist, .portal .p-tree { display: none; }
-	.portal .p-project { display: contents; }
+	.portal :is(.p-project, .p-sub) { display: contents; }
+	.portal .p-nav-sub { display: none; }
 	.portal .p-project.folded { display: contents; }
 	.portal .p-user .who, .portal .p-user > i, .portal .p-demo, .portal .signout { display: none; }
 	.portal .p-user { padding: 4px; border: 0; }
@@ -311,8 +333,8 @@
 
 /* --- Glass and motion ------------------------------------------------------------
    Surfaces are lightly translucent over a soft wash of the accent colour, and a few
-   things move: pages rise in, the sidebar highlight slides, card borders light up
-   under the pointer. Kept short (120–260ms) and small (a few pixels) so the
+   things move: pages rise in, the sidebar highlight slides. Hovering changes colour
+   only, never position, so nothing shifts under the pointer. Kept short (120–260ms) and small (a few pixels) so the
    portal feels alive without getting in the way. All of it stops under
    prefers-reduced-motion. */
 .portal { position: relative; isolation: isolate; }
@@ -333,21 +355,10 @@
 	-webkit-backdrop-filter: blur(14px) saturate(1.25); backdrop-filter: blur(14px) saturate(1.25);
 	box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 7%, transparent);
 }
-/* The one hover effect on a card: its border lights up where the pointer is and fades
-   along the edge, with a faint glow outside. The light is a ring drawn over the border
-   (a gradient masked down to one pixel), so nothing inside the card changes. */
+/* The one hover effect on a card: its border warms slightly towards the accent. */
 .portal .p-card { position: relative; }
-.portal .p-card::after {
-	content: ''; position: absolute; inset: -1px; padding: 1px; border-radius: inherit; pointer-events: none; opacity: 0;
-	background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 0px),
-		color-mix(in srgb, var(--maia-accent) 70%, #fff), color-mix(in srgb, var(--maia-accent) 45%, transparent) 40%, transparent 72%);
-	-webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
-	mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-	transition: opacity 220ms ease;
-}
-.portal .p-card:hover::after { opacity: 1; }
-.portal .p-card { transition: box-shadow 260ms ease; }
-.portal .p-card:hover { box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 7%, transparent), 0 0 22px -12px color-mix(in srgb, var(--maia-accent) 70%, transparent); }
+.portal .p-card { transition: border-color 200ms ease; }
+.portal .p-card:hover { border-color: color-mix(in srgb, var(--maia-accent) 22%, var(--maia-border)); }
 
 /* Cards arrive one after another, the first few only. */
 /* Starts from mostly visible, so nothing is ever hidden if a browser holds the animation back. */
@@ -364,13 +375,17 @@
 .portal .p-nav a > :not(.p-pill) { position: relative; }
 .portal .p-nav a[aria-current='page'] { background: transparent; }
 .portal .p-pill { position: absolute; inset: 0; border-radius: 8px; background: color-mix(in srgb, var(--maia-accent) 15%, transparent); }
-.portal .p-nav a i { transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1), color 120ms ease; }
-.portal .p-nav a:hover i { transform: translateX(2px); color: var(--maia-accent); }
+.portal .p-nav a { transition: background-color 160ms ease, color 160ms ease; }
+.portal .p-nav a i { transition: color 160ms ease; }
+.portal .p-nav a:hover i { color: var(--maia-accent); }
 .portal :is(.p-fold, .p-twist, .p-nav-head) i { transition: transform 180ms ease; }
 
 /* Controls answer the hand: a short press, a rising underline, a ring that eases in. */
-.portal .p-btn { transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, transform 120ms ease, filter 120ms ease; }
-.portal .p-btn:active:not(:disabled) { transform: scale(0.97); }
+.portal .p-btn { transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 200ms ease, filter 160ms ease; }
+.portal .p-btn:active:not(:disabled) { filter: brightness(0.92); }
+/* Something that cannot easily be undone: leaving or archiving a project. */
+.portal .p-btn.danger { color: var(--p-bad); border-color: color-mix(in srgb, var(--p-bad) 60%, transparent); background: color-mix(in srgb, var(--p-bad) 10%, transparent); }
+.portal .p-btn.danger:hover:not(:disabled) { color: #fff; background: var(--p-bad); border-color: var(--p-bad); box-shadow: 0 0 0 3px color-mix(in srgb, var(--p-bad) 22%, transparent); }
 .portal .p-input { transition: border-color 140ms ease, box-shadow 160ms ease; }
 .portal .p-input:focus { outline: none; border-color: var(--maia-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--maia-accent) 22%, transparent); }
 .portal .p-tabs button { transition: color 140ms ease, border-color 200ms ease; }
@@ -392,6 +407,22 @@
 	box-shadow: 0 6px 18px -8px rgb(0 0 0 / 0.5); opacity: 0; visibility: hidden; transition: opacity 140ms ease, visibility 0s 140ms;
 }
 .portal .p-tip.on { opacity: 1; visibility: visible; transition: opacity 180ms ease; }
+/* Floating panels that explain something (sidebar entries, a page's ?): the same surface as the
+   flags, so they follow the design (--fl-* and --d-* from the design panel when it is on). */
+.portal .p-pop {
+	background: var(--fl-bg, color-mix(in srgb, var(--maia-card) 94%, transparent)); color: var(--maia-ink);
+	border: 1px solid var(--d-rim, var(--maia-border)); border-radius: max(var(--p-radius, 8px), 6px);
+	-webkit-backdrop-filter: var(--fl-blur, blur(18px) saturate(1.4)); backdrop-filter: var(--fl-blur, blur(18px) saturate(1.4));
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), var(--d-shade, 0 12px 32px -14px rgb(0 0 0 / 0.45));
+}
+.portal .p-tip.side { max-width: 280px; padding: 10px 12px 10px 14px; font-size: 13px; }
+.portal .p-tip.side::before { content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--maia-accent); }
+.portal .p-tip.side strong { display: block; margin-bottom: 2px; font-size: 13px; font-weight: 650; color: var(--maia-ink); }
+.portal .p-tip.side span { color: var(--maia-muted); }
+
+/* No scrollbars anywhere in the portal: everything still scrolls, by wheel, trackpad or touch. */
+:root:has(.portal), .portal, .portal * { scrollbar-width: none; }
+:root:has(.portal)::-webkit-scrollbar, .portal ::-webkit-scrollbar { display: none; }
 
 /* Switching between light and dark fades the whole page across instead of snapping. */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 520ms; animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }

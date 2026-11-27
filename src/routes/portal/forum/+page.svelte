@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import { goto } from '$app/navigation';
 	import { addPost, db, me, peopleById } from '$lib/portal/store';
 	import { can } from '$lib/portal/model';
@@ -35,7 +36,9 @@
 			const page = await response.json();
 			if (!response.ok) throw new Error(page.message ?? 'That page could not be read.');
 			url = page.url;
-			if (!title.trim()) title = page.title;
+			// A post made from a link is a linkpost, and says so.
+			const name = title.trim() || page.title;
+			title = /^linkpost:/i.test(name) ? name : `Linkpost: ${name}`;
 			const byline = [page.author, page.site].filter(Boolean).join(', ');
 			const body = page.paragraphs.length ? page.paragraphs : page.description ? [page.description] : [];
 			if (!body.length) throw new Error('Found the page, but no article text on it.');
@@ -63,7 +66,8 @@
 <div class="p-page narrow">
 	<div class="p-head">
 		<div>
-			<h1>Forum</h1>
+			<h1>Forum<PageHelp /></h1>
+			<p class="p-muted intro">Post any article you find interesting: paste its link and the post fills itself in. Everyone can comment, highlight passages and react to what others marked.</p>
 		</div>
 		{#if canPost && !writing}<button title="Write a post for the forum" type="button" class="p-btn primary" on:click={() => (writing = true)}>New post</button>{/if}
 	</div>
@@ -110,6 +114,7 @@
 </div>
 
 <style>
+	.intro { max-width: 60ch; }
 	.paste { display: flex; gap: 8px; }
 	.paste .p-btn { height: auto; flex: none; }
 	.posts { margin-top: 20px; }

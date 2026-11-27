@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import { askQuestion, db, me, peopleById, placeForecast, removeQuestion, resolveQuestion } from '$lib/portal/store';
 	import Select from '$lib/portal/components/Select.svelte';
@@ -59,7 +60,7 @@
 <div class="p-page">
 	<div class="p-head">
 		<div>
-			<h1>Forecasting</h1>
+			<h1>Forecasting<PageHelp /></h1>
 		</div>
 		{#if canAsk && !asking}<button title="Write a yes-or-no question for everyone to forecast" type="button" class="p-btn primary" on:click={() => (asking = true)}>Ask a question</button>{/if}
 	</div>

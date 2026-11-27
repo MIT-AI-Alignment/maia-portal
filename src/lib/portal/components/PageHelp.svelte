@@ -1,0 +1,89 @@
+<script lang="ts">
+	// The small ? beside a page's title. It opens a panel saying what the page is for, taken
+	// where it can be from the handbook's "Using the portal" chapter (so it follows the Google
+	// Doc), with a link to read more there. The page is worked out from the route.
+	import { page } from '$app/stores';
+	import { fade } from 'svelte/transition';
+	import { HANDBOOK } from '$lib/portal/handbook';
+
+	type Help = { title: string; intro: string; notes?: string[]; sections?: string[] };
+	// Own words where the handbook has no section for a page; handbook headings otherwise.
+	const PAGES: Record<string, Help> = {
+		'/portal': { title: 'Dashboard', intro: 'Where to start: what is waiting on you, your hours, and what is coming up.', sections: ['The dashboard', 'Calendars'] },
+		'/portal/events': {
+			title: 'Events', intro: 'Everything on the MAIA calendars you can see: talks, socials, member meetings and AISF sessions.',
+			notes: ['Speaker events and socials link to their Luma or Partiful page to RSVP.', 'Member meetings take registration here: pick a section, in the office or on campus. Past the seats, you join the waiting list in order.', 'Check in when you arrive. Your attendance and your member meeting count come from check-ins.']
+		},
+		'/portal/attendance': { title: 'Attendance', intro: 'The register: who came to each session and event, from facilitators’ marks and check-ins.', sections: ['Taking attendance (facilitators)'] },
+		'/portal/forum': { title: 'Forum', intro: 'Articles and ideas members want to talk about, with discussion on the text itself.', sections: ['Reading and posting in the forum', 'Reactions, votes and karma'] },
+		'/portal/forum/[id]': { title: 'A forum post', intro: 'Read, select a passage to react or note on it, and join the comments below.', sections: ['Reading and posting in the forum', 'Reactions, votes and karma'] },
+		'/portal/forecasts': { title: 'Forecasting', intro: 'Questions about AI and MAIA. Give a probability and see how you do against everyone else.', sections: ['Forecasting'] },
+		'/portal/projects': { title: 'Projects', intro: 'What MAIA is working on. Join one, propose one, and see the hours everyone has logged.', sections: ['Starting and running a project'] },
+		'/portal/projects/[id]': { title: 'A project', intro: 'The project’s people, its activity log and its pages.', sections: ['Working on a project', 'Project pages'] },
+		'/portal/meetings': {
+			title: 'Member meetings', intro: 'Discussion meetings for members, and how many you have been to this month.',
+			notes: ['Active members aim for two a month. The count comes from check-ins.', 'Each meeting has a lead who is loosely in charge of the discussion. The Member meetings project says who leads and how readings are chosen.']
+		},
+		'/portal/people': { title: 'Community', intro: 'The directory: everyone in MAIA this term, their roles and titles, and who is active.', notes: ['Click a name anywhere in the portal to open their profile.'], sections: ['Meetups'] },
+		'/portal/meet': { title: 'Meetups', intro: 'Getting to know people: one-on-ones, weekly pairs, group dinners and Bigs and Littles.', sections: ['Meetups'] },
+		'/portal/meet/availability': { title: 'When you can meet', intro: 'Mark the times you are usually free. Pairings and dinners are scheduled from them.', sections: ['Meetups'] },
+		'/portal/aisf': { title: 'AI Safety Fundamentals', intro: 'The fellowship: cohorts, sessions, attendance and readings.', sections: ['Taking attendance (facilitators)', 'Missing a session (facilitators)'] },
+		'/portal/membership': { title: 'Member applications', intro: 'Applications to become a member, for exec to review.', sections: ['Reviewing member applications'] },
+		'/portal/applications': { title: 'Application review', intro: 'This term’s AISF applications, with each director’s stance, the AI reviews and scores.' },
+		'/portal/account': { title: 'Account', intro: 'Your status, role, notifications and profile. The History tab has your record by term.', sections: ['Your profile'] },
+		'/portal/checks': { title: 'Checks', intro: 'Whether everything the portal relies on is connected: handbook docs, Slack channels, calendars. Exec only.' },
+		'/portal/handbook': { title: 'Handbook', intro: 'MAIA’s member handbook. Its text is refreshed from the Google Doc.' }
+	};
+
+	const using = HANDBOOK.find(doc => doc.id === 'using');
+	const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+	$: help = PAGES[($page.route.id ?? '').replace(/\/$/, '')];
+	$: found = (help?.sections ?? []).map(heading => using?.sections.find(s => s.heading === heading)).filter(Boolean) as NonNullable<typeof using>['sections'];
+	$: points = [...(help?.notes ?? []), ...found.flatMap(s => s.items ?? s.text ?? [])].slice(0, 5);
+	$: more = found.length ? `/portal/handbook/#using/${slug(found[0].heading)}` : '/portal/handbook/#using';
+
+	let open = false;
+	let root: HTMLElement;
+	const outside = (event: MouseEvent) => open && !root.contains(event.target as Node) && (open = false);
+</script>
+
+<svelte:window on:click={outside} on:keydown={event => event.key === 'Escape' && (open = false)} />
+
+{#if help}
+	<span class="p-help" bind:this={root}>
+		<button type="button" class="q" aria-expanded={open} aria-label="What is this page?" on:click|stopPropagation={() => (open = !open)}>?</button>
+		{#if open}
+			<div class="p-pop panel" role="dialog" aria-label="About {help.title}" transition:fade={{ duration: 140 }}>
+				<strong>{help.title}</strong>
+				<p>{help.intro}</p>
+				{#if points.length}<ul>{#each points as point}<li>{point}</li>{/each}</ul>{/if}
+				<a href={more} on:click={() => (open = false)}>More in the handbook <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+			</div>
+		{/if}
+	</span>
+{/if}
+
+<style>
+	/* Sits inside an h1, so it sets its own type rather than inheriting the title's. */
+	.p-help {
+		position: relative; display: inline-flex; vertical-align: middle; margin-left: 10px;
+		font-family: var(--p-body-font, inherit); font-size: 13px; font-weight: 400; line-height: 1.45; letter-spacing: 0; text-transform: none;
+	}
+	.q {
+		width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 12px; font-weight: 650; line-height: 1;
+		color: var(--maia-muted); border: 1px solid color-mix(in srgb, var(--maia-muted) 70%, transparent); background: transparent;
+		transition: color 160ms ease, border-color 160ms ease, background-color 160ms ease;
+	}
+	.q:hover, .q[aria-expanded='true'] { color: var(--maia-accent); border-color: var(--maia-accent); background: color-mix(in srgb, var(--maia-accent) 10%, transparent); }
+	.panel {
+		position: absolute; z-index: 65; top: calc(100% + 8px); left: -10px; width: min(340px, calc(100vw - 32px)); padding: 14px 16px 12px;
+		color: var(--maia-ink); text-align: left; white-space: normal;
+	}
+	strong { display: block; font-size: 14px; font-weight: 650; margin-bottom: 4px; }
+	p { margin: 0 0 8px; color: var(--maia-ink); }
+	ul { margin: 0 0 10px; padding-left: 18px; list-style: disc; color: var(--maia-muted); }
+	li { margin-bottom: 4px; }
+	a { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--maia-accent); text-decoration: none; }
+	a i { font-size: 10px; }
+	a:hover { text-decoration: underline; text-underline-offset: 3px; }
+</style>

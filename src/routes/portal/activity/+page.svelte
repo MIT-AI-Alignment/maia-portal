@@ -3,5 +3,5 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { onMount } from 'svelte';
-	onMount(() => goto(`/portal/history/${$page.url.search}`, { replaceState: true }));
+	onMount(() => goto('/portal/account/?tab=history', { replaceState: true }));
 </script>

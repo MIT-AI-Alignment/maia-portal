@@ -1,6 +1,8 @@
 <script lang="ts">
 	// Adding an event, or changing one. A member meeting takes registration here, split into
 	// sections; anything else can carry a link to its Luma or Partiful page.
+	// Member meetings get a shorter form ('new-meeting', or editing one): a topic, when, the
+	// sections and a reading list. Its project and kind are filled in, and it has no RSVP link.
 	import { fade, scale, slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import Select from './Select.svelte';
@@ -15,7 +17,12 @@
 	type Section = { id?: string; name: string; place: string; room: string; capacity: number | null };
 	const section = (): Section => ({ name: '', place: 'office', room: '', capacity: null });
 
-	$: old = $editing && $editing !== 'new' ? $editing : null;
+	$: old = $editing && $editing !== 'new' && $editing !== 'new-meeting' ? $editing : null;
+	$: meetingForm = old ? old.kind === 'meeting' : $editing === 'new-meeting';
+	// The project a member meeting belongs to: Member meetings, if this person can add to it.
+	$: meetingProject = projects.find(p => kindFor(p) === 'meeting') ?? projects[0];
+	type Reading = { title: string; url: string };
+	let readings: Reading[] = [];
 	$: projects = $me ? eventProjects($db, $me) : [];
 	let draft = blank();
 	let problem = '';
@@ -35,8 +42,15 @@
 				location: old.location ?? '', description: old.description ?? '', audience: old.audience, url: old.url ?? '',
 				sections: (old.sections ?? []).map(item => ({ id: item.id, name: item.name, place: item.place, room: item.room ?? '', capacity: item.capacity ?? null }))
 			};
+			readings = (old.readings ?? []).map(item => ({ title: item.title, url: item.url ?? '' }));
+			if (meetingForm && !readings.length) readings = [{ title: '', url: '' }];
+		} else if ($editing === 'new-meeting') {
+			draft = { ...blank(), projectId: meetingProject?.id ?? '', kind: 'meeting', from: '19:00', to: '20:30', sections: [{ ...section(), name: 'Office' }] };
+			kindChosen = true;
+			readings = [{ title: '', url: '' }];
 		} else if ($editing) {
 			draft = { ...blank(), projectId: projects[0]?.id ?? '' };
+			readings = [];
 			fit();
 		}
 	}
@@ -52,14 +66,15 @@
 		problem = saveEvent({
 			id: old?.id, title: draft.title, projectId: draft.projectId, kind: draft.kind, start, end: draft.to ? easternIso(draft.day, draft.to) : undefined,
 			location: meeting ? '' : draft.location, description: draft.description, audience: draft.audience,
-			url: meeting ? '' : draft.url, sections: meeting ? draft.sections : []
+			url: meeting ? '' : draft.url, sections: meeting ? draft.sections : [],
+			readings: meeting ? readings.filter(item => item.title.trim()) : []
 		}).error ?? '';
 		if (!problem) close();
 	}
 	async function remove() {
 		if (!old) return;
 		const count = (old.signups ?? []).length + ($db.rsvps[old.id] ?? []).length;
-		if (await confirm({ title: `Delete “${old.title}”?`, text: `It comes off everyone’s schedule${count ? `, and the ${count} ${count === 1 ? 'person' : 'people'} registered are removed` : ''}. This cannot be undone.`, yes: 'Delete event', danger: true })) {
+		if (await confirm({ title: `Delete “${old.title}”?`, text: `It comes off everyone’s schedule${count ? `, and the ${count} ${count === 1 ? 'person' : 'people'} registered are removed` : ''}. This cannot be undone.`, yes: meetingForm ? 'Delete meeting' : 'Delete event', danger: true })) {
 			removeEvent(old.id);
 			close();
 		}
@@ -71,23 +86,27 @@
 {#if $editing}
 	<div class="veil" transition:fade={{ duration: 140 }} on:click={close} aria-hidden="true"></div>
 	<form class="modal" role="dialog" aria-modal="true" aria-labelledby="p-event-title" transition:scale={{ start: 0.97, duration: 200, easing: cubicOut }} on:submit|preventDefault={save}>
-		<h2 id="p-event-title">{old ? 'Edit event' : 'Add event'}</h2>
+		<h2 id="p-event-title">{meetingForm ? (old ? 'Edit member meeting' : 'Add member meeting') : old ? 'Edit event' : 'Add event'}</h2>
 		<div class="fields">
-			<label class="p-field wide"><span>Name</span><input class="p-input" bind:value={draft.title} required maxlength="120" /></label>
+			<label class="p-field wide"><span>{meetingForm ? 'Topic' : 'Name'}</span><input class="p-input" bind:value={draft.title} required maxlength="120" placeholder={meetingForm ? 'For example: scalable oversight' : ''} /></label>
+			{#if !meetingForm}
 			<div class="p-field"><span>Project</span>
 				<Select bind:value={draft.projectId} label="Project" options={projects.map(p => ({ value: p.id, label: p.name }))} on:change={fit} />
 			</div>
 			<div class="p-field"><span>Kind</span>
 				<Select bind:value={draft.kind} label="Kind" options={Object.entries(EVENT_KINDS).map(([value, label]) => ({ value, label }))} on:change={() => { kindChosen = true; fit(); }} />
 			</div>
+			{/if}
 			<div class="when wide">
 				<label class="p-field"><span>Date</span><input class="p-input" type="date" bind:value={draft.day} required /></label>
 				<label class="p-field"><span>Starts</span><input class="p-input" type="time" bind:value={draft.from} required /></label>
 				<label class="p-field"><span>Ends</span><input class="p-input" type="time" bind:value={draft.to} /></label>
 			</div>
+			{#if !meetingForm}
 			<div class="p-field"><span>Who can come</span>
 				<Select bind:value={draft.audience} label="Who can come" options={Object.entries(AUDIENCE_LABEL).map(([value, label]) => ({ value, label }))} />
 			</div>
+			{/if}
 			{#if draft.kind !== 'meeting'}
 				<label class="p-field"><span>Location</span><input class="p-input" bind:value={draft.location} maxlength="120" /></label>
 				<label class="p-field wide"><span>{draft.kind === 'speaker' ? 'Luma link' : 'Luma or Partiful link'}</span><input class="p-input" type="url" bind:value={draft.url} maxlength="500" required={draft.kind === 'speaker'} /></label>
@@ -109,14 +128,30 @@
 					<div><button type="button" class="p-btn small" title="Add another section, for example one on campus" on:click={() => (draft.sections = [...draft.sections, section()])}>Add section</button></div>
 				</div>
 			{/if}
-			<label class="p-field wide"><span>Description</span><textarea class="p-input" bind:value={draft.description} maxlength="2000"></textarea></label>
+			{#if meetingForm}
+				<div class="p-field wide">
+					<span>Reading list</span>
+					<ul class="readings">
+						{#each readings as item, index}
+							<li>
+								<input class="p-input" bind:value={item.title} aria-label="Reading title" placeholder="Title" maxlength="200" />
+								<input class="p-input" type="url" bind:value={item.url} aria-label="Reading link" placeholder="https://… (optional)" maxlength="500" />
+								<button type="button" class="drop" aria-label="Remove this reading" title="Remove this reading" disabled={readings.length === 1} on:click={() => (readings = readings.filter((_, at) => at !== index))}><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+							</li>
+						{/each}
+					</ul>
+					<div><button type="button" class="p-btn small" title="Add another reading" on:click={() => (readings = [...readings, { title: '', url: '' }])}>Add reading</button></div>
+				</div>
+			{:else}
+				<label class="p-field wide"><span>Description</span><textarea class="p-input" bind:value={draft.description} maxlength="2000"></textarea></label>
+			{/if}
 		</div>
 		{#if problem}<p class="p-error" role="alert">{problem}</p>{/if}
 		<div class="go">
-			{#if old}<button type="button" class="p-btn danger" title="Delete this event for everyone. You are asked to confirm." on:click={remove}>Delete event</button>{/if}
+			{#if old}<button type="button" class="p-btn danger" title="Delete this for everyone. You are asked to confirm." on:click={remove}>{meetingForm ? 'Delete meeting' : 'Delete event'}</button>{/if}
 			<span class="gap"></span>
 			<button type="button" class="p-btn" on:click={close}>Cancel</button>
-			<button type="submit" class="p-btn primary" title={old ? 'Save the changes for everyone' : 'Put the event on everyone’s schedule'} disabled={!draft.projectId}>{old ? 'Save changes' : 'Add event'}</button>
+			<button type="submit" class="p-btn primary" title={old ? 'Save the changes for everyone' : 'Put the event on everyone’s schedule'} disabled={!draft.projectId}>{old ? 'Save changes' : meetingForm ? 'Add member meeting' : 'Add event'}</button>
 		</div>
 	</form>
 {/if}
@@ -143,6 +178,9 @@
 	.drop:hover:not(:disabled) { background: var(--p-hover); color: var(--p-bad); }
 	.drop:disabled { opacity: 0.3; }
 	textarea.p-input { min-height: 70px; }
+	.readings { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+	.readings li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 28px; gap: 6px; align-items: center; }
+	.readings .p-input { min-height: 32px; padding: 4px 8px; }
 	.go { display: flex; align-items: center; gap: 8px; margin-top: 18px; }
 	.gap { flex: 1; }
 	.danger { color: var(--p-bad); border-color: color-mix(in srgb, var(--p-bad) 45%, transparent); }

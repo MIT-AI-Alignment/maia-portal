@@ -37,7 +37,7 @@
 <div class="foot">
 	{#if person.email}<a class="mail" href="mailto:{person.email}">{person.email}</a>{/if}
 	{#if person.id === $me?.id}
-		<a class="p-btn small" href="/portal/history/" title="Open your projects, sessions and logged activity">History</a>
+		<a class="p-btn small" href="/portal/account/?tab=history" title="Open your projects, sessions and logged activity">History</a>
 		<a class="p-btn small" href="/portal/account/" title="Change your bio, year, course and contact details">Edit profile</a>
 		<button type="button" class="p-btn small" title="Sign out of the portal on this browser" on:click={leave}>Sign out</button>
 	{/if}

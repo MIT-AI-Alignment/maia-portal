@@ -183,6 +183,7 @@ export const ACTIONS = {
 	saveEvent({ d, me, uid }: Ctx, draft: {
 		id?: string; title: string; projectId: string; kind?: string; start: string; end?: string; location?: string; description?: string;
 		audience?: string; url?: string; sections?: { id?: string; name: string; place?: string; room?: string; capacity?: number | null }[];
+		readings?: { title: string; url?: string }[];
 	}): Out {
 		const old = draft?.id ? d.events.find(event => event.id === draft.id) : undefined;
 		if (draft?.id ? !old || !canEditEvent(d, me, old) : !eventProjects(d, me).some(p => p.id === draft?.projectId)) return;
@@ -203,6 +204,11 @@ export const ACTIONS = {
 				capacity: capacity > 0 && capacity <= 500 ? capacity : undefined
 			}];
 		});
+		const readings = (Array.isArray(draft.readings) ? draft.readings : []).slice(0, 20).flatMap(item => {
+			const name = text(item?.title, 200);
+			const link = text(item?.url, 500);
+			return name ? [{ title: name, url: /^https?:\/\/\S+$/.test(link) ? link : undefined }] : [];
+		});
 		const event: PortalEvent = {
 			id: old?.id ?? uid(), title, start, end, source: 'portal',
 			location: text(draft.location, 120) || undefined, description: text(draft.description, 2000) || undefined,
@@ -212,7 +218,8 @@ export const ACTIONS = {
 			projectId: eventProjects(d, me).some(p => p.id === draft.projectId) ? draft.projectId : old?.projectId,
 			createdBy: old?.createdBy ?? me.id,
 			sections: sections.length ? sections : undefined,
-			signups: sections.length ? (old?.signups ?? []).filter(item => sections.some(section => section.id === item.sectionId)) : undefined
+			signups: sections.length ? (old?.signups ?? []).filter(item => sections.some(section => section.id === item.sectionId)) : undefined,
+			readings: readings.length ? readings : undefined
 		};
 		return { ...d, events: old ? d.events.map(item => (item.id === old.id ? event : item)) : [...d.events, event] };
 	},
