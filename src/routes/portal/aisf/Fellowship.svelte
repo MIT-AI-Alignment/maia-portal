@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SlackLink from '$lib/portal/components/SlackLink.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import Select from '$lib/portal/components/Select.svelte';
 	import { cancelMakeup, db, me, peopleById, requestMakeup, submitWeeklyForm } from '$lib/portal/store';
@@ -104,6 +105,7 @@
 			<ul class="p-list">
 				<li class="p-row"><span class="p-muted">Meets</span><span>{WEEKDAYS[cohort.day]}s, {clock(cohort.time)}</span></li>
 				<li class="p-row"><span class="p-muted">Room</span><span>{cohort.room}</span></li>
+				{#if cohort.channels?.cohort}<li class="p-row"><span class="p-muted">Slack</span><span><SlackLink {...cohort.channels.cohort} /></span></li>{/if}
 				<li class="p-row"><span class="p-muted">Facilitated by</span><span>{#each cohort.facilitatorIds as id, i}{i ? ', ' : ''}<Who {id} />{/each}</span></li>
 				<li><span class="p-muted">With</span> {mates.map(p => p.name).join(', ')}</li>
 			</ul>

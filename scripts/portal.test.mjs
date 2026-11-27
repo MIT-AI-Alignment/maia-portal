@@ -752,3 +752,24 @@ test('an AISF director gives their own stance on an application; a refresh keeps
 	assert.deepEqual(ACTIONS.rateApplication(ctx(director, rated), id, '').applications[0].detail.reviews, []);
 	assert.equal(view(rated, as('member')).applications.length, 0);
 });
+
+test('cohort Slack channels: facilitators get both, fellows only their own cohort\'s', () => {
+	const cohort = world.cohorts[0];
+	const d = { ...world, cohorts: world.cohorts.map(c => ({ ...c, channels: { cohort: { name: `aisf-${c.id}`, id: 'C0000000001' }, facilitators: { name: `fac-${c.id}`, id: 'C0000000002' } } })) };
+	const facilitator = d.people.find(p => cohort.facilitatorIds.includes(p.id));
+	const fellow = d.people.find(p => p.cohortId === cohort.id && p.role === 'fellow');
+	const other = d.cohorts.find(c => c.id !== cohort.id && !c.facilitatorIds.includes(facilitator.id));
+	assert.deepEqual(Object.keys(view(d, facilitator).cohorts.find(c => c.id === cohort.id).channels), ['cohort', 'facilitators']);
+	assert.deepEqual(view(d, fellow).cohorts.find(c => c.id === cohort.id).channels, { cohort: { name: `aisf-${cohort.id}`, id: 'C0000000001' } });
+	assert.equal(view(d, fellow).cohorts.find(c => c.id !== cohort.id).channels, undefined);
+	if (other && facilitator.role !== 'exec' && !facilitator.titles?.includes('Director of AISF')) assert.equal(view(d, facilitator).cohorts.find(c => c.id === other.id).channels, undefined);
+});
+
+test('a Slack channel link gives its id', async () => {
+	const { slackId, slackUrl } = await import('../src/lib/portal/model.ts');
+	assert.equal(slackId('https://maia.slack.com/archives/C0C5W762TLG'), 'C0C5W762TLG');
+	assert.equal(slackId('https://maia.slack.com/archives/C0C5W762TLG/p1700000000'), 'C0C5W762TLG');
+	assert.equal(slackId('C0C5W762TLG'), 'C0C5W762TLG');
+	assert.equal(slackId('aisf-facilitators'), '');
+	assert.equal(slackUrl('C0C5W762TLG'), 'https://slack.com/app_redirect?channel=C0C5W762TLG');
+});

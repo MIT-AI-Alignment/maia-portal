@@ -23,6 +23,11 @@ export function view(d: Database, me: Person): Database {
 
 	return {
 		...d,
+		// A cohort's Slack channels: its facilitators and whoever directs AISF get both, its fellows the cohort's own.
+		cohorts: d.cohorts.map(c => {
+			if (!c.channels || director || exec || c.facilitatorIds.includes(me.id)) return c;
+			return { ...c, channels: c.id === me.cohortId && c.channels.cohort ? { cohort: c.channels.cohort } : undefined };
+		}),
 		// Fellows see names, plus contact details for their own facilitators. Card status is for execs.
 		people: d.people.map(p => {
 			if (p.id === me.id || exec) return p;

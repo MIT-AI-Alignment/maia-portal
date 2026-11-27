@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SlackLink from '$lib/portal/components/SlackLink.svelte';
 	// One cohort across the term: who runs it, how it was rated week by week, who came,
 	// and what its facilitators wrote about fellows who stood out.
 	import Who from '$lib/portal/components/Who.svelte';
@@ -44,6 +45,8 @@
 			<div><dt>{cohort.facilitatorIds.length === 1 ? 'Facilitator' : 'Facilitators'}</dt><dd>{#each cohort.facilitatorIds as id, i (id)}{i ? ', ' : ''}<Who {id} />{/each}</dd></div>
 			<div><dt>Meets</dt><dd>{WEEKDAYS[cohort.day]} {clock(cohort.time)}</dd></div>
 			<div><dt>Room</dt><dd>{cohort.room}</dd></div>
+			{#if cohort.channels?.cohort}<div><dt>Slack</dt><dd><SlackLink {...cohort.channels.cohort} /></dd></div>{/if}
+			{#if cohort.channels?.facilitators}<div><dt>Facilitators’ Slack</dt><dd><SlackLink {...cohort.channels.facilitators} /></dd></div>{/if}
 			<div><dt>Fellows</dt><dd>{fellows.size}</dd></div>
 		</dl>
 	</section>

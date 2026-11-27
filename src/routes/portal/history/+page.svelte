@@ -59,7 +59,7 @@
 					`With ${names(cohort.facilitatorIds)}`,
 					next ? `Next: week ${next.week}${WEEK_TOPICS[next.week] ? `, ${WEEK_TOPICS[next.week]}` : ''}, ${shortDay(next.at)}` : `All ${weeks.length} weeks held`
 				],
-				href: p.id === reader.id ? '/portal/aisf/' : undefined, go: 'Open AISF', weeks
+				href: p.id === reader.id ? '/portal/aisf/' : undefined, go: 'Go to AISF page', weeks
 			});
 		}
 
@@ -70,7 +70,7 @@
 			list.push({
 				id: 'facilitator', term: now, icon: 'fa-solid fa-comment-dots', title: 'AISF facilitator', meta: `${sessions * SESSION_HOURS} h`,
 				lines: [`${own.length ? `Cohort${own.length > 1 ? 's' : ''} ${own.join(' and ')}` : 'Covering'}${own.length && cover.length ? `, covering ${cover.join(' and ')}` : !own.length ? ` ${cover.join(' and ')}` : ''}`, `${plural(sessions, 'session')} run so far`],
-				href: p.id === reader.id ? '/portal/aisf/?view=sessions' : undefined, go: 'Open AISF', cohorts: ran
+				href: p.id === reader.id ? '/portal/aisf/?view=sessions' : undefined, go: 'Go to AISF page', cohorts: ran
 			});
 		}
 
@@ -81,7 +81,7 @@
 			list.push({
 				id: 'meetings', term: now, icon: 'fa-solid fa-people-group', title: 'Member meetings', meta: `${current.attended} of ${MEETINGS_PER_MONTH} this month`,
 				lines: [`${plural(current.held, 'meeting')} held in ${monthName(current.month)} so far`, last ? `Last one attended ${shortDay(last.start)}` : 'None attended on record'],
-				href: p.id === reader.id && standing(p) === 'active' ? '/portal/meetings/' : undefined, go: 'Open member meetings', months
+				href: p.id === reader.id && standing(p) === 'active' ? '/portal/meetings/' : undefined, go: 'Go to Member meetings page', months
 			});
 		}
 
@@ -101,7 +101,7 @@
 						worked[0] ? `${shortDay(worked[0].date)}: ${worked[0].text}` : 'Nothing logged yet',
 						worked.length > 1 ? `${plural(worked.length, 'entry').replace('entrys', 'entries')}, the first ${shortDay(worked.at(-1)?.date ?? '')}` : ''
 					].filter(Boolean),
-					href: `/portal/projects/${project.id}/`, go: 'Open project', bars: live ? weekly(log, weeksBack) : undefined,
+					href: `/portal/projects/${project.id}/`, go: 'Go to project page', bars: live ? weekly(log, weeksBack) : undefined,
 					log: log.map(entry => ({ ...entry, project }))
 				});
 			}
@@ -164,6 +164,7 @@
 						{#each entries.filter(item => item.term === term) as item, i (item.id)}
 							{@const shown = open.includes(item.id)}
 							<li class="p-card entry" class:open={shown} style:--i={Math.min(i + t * 2, 12)}>
+								<div class="headrow" class:linked={!!item.href}>
 								{#if more(item)}
 									<button type="button" class="top" aria-expanded={shown} title={shown ? 'Close the full history' : 'Show the full history'} on:click={() => toggle(item.id)}>
 										<i class={item.icon} aria-hidden="true"></i>
@@ -182,7 +183,8 @@
 										</span>
 									</div>
 								{/if}
-								{#if item.href && shown}<div class="foot"><a class="p-btn small" href={item.href}>{item.go}</a></div>{/if}
+								{#if item.href}<a class="p-link to" href={item.href} title="Leaves this page and opens that one">{item.go}</a>{/if}
+								</div>
 								{#if shown}
 									<div class="detail" transition:slide={{ duration: calm ? 0 : 240, easing: cubicOut }}>
 										{#if item.weeks}
@@ -258,7 +260,10 @@
 	.meta { flex: none; font-size: 13.5px; color: var(--maia-ink); }
 	.line-of { display: block; margin: 2px 0 0; font-size: 14px; line-height: 1.45; color: color-mix(in srgb, var(--maia-ink) 68%, transparent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.open .line-of { white-space: normal; }
-	.foot { display: flex; gap: 8px; margin: -2px 14px 12px 56px; }
+	/* The link to the entry's own page sits at the bottom right of the card's top block, open or closed. */
+	.headrow { position: relative; }
+	.to { position: absolute; right: 14px; bottom: 10px; font-size: 13.5px; }
+	.linked .line-of:last-child { padding-right: 190px; }
 	.detail { margin: 0; border-top: 1px solid var(--maia-border); overflow-x: auto; }
 	.rows { list-style: none; margin: 0; padding: 8px 16px 10px; font-size: 14.5px; }
 	.rows li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 0; }
@@ -273,7 +278,8 @@
 	@keyframes glow { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--maia-accent) 6%, transparent); } }
 	@media (prefers-reduced-motion: reduce) { .entry, .line::before, .now .dot { animation: none; } }
 	@media (max-width: 640px) {
-		.foot { margin-left: 14px; }
+		.to { position: static; display: inline-block; margin: -4px 14px 12px 56px; }
+		.linked .line-of:last-child { padding-right: 0; }
 		/* The count drops under the name rather than squeezing it onto two lines. */
 		.head { flex-direction: column; gap: 0; }
 		.top :global(.spark) { display: none; }

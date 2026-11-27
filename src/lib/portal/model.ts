@@ -239,6 +239,8 @@ export type Cohort = {
 	track: 'Undergraduate' | 'Graduate';
 	facilitatorIds: string[];
 	capacity: number;
+	/** The cohort's Slack channel, and its facilitators' own. Fellows are sent only the first. */
+	channels?: { cohort?: SlackChannel; facilitators?: SlackChannel };
 	/** Facilitators who cannot make a week's session, and whoever said they would cover it. */
 	away?: { week: number; personId: string; coverId?: string }[];
 };
@@ -408,7 +410,14 @@ export const NUDGE_DAYS = 10;
 export const PROJECT_FACTS = { slack: 'Slack channel', drive: 'Google Drive folder' } as const;
 /** The id in a Drive folder's address, or empty when the address is not a folder's. */
 export const driveFolder = (value: string) => value.trim().match(/^https:\/\/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/([A-Za-z0-9_-]{10,})/)?.[1] ?? '';
-export type ProjectFacts = Partial<Record<keyof typeof PROJECT_FACTS, string>>;
+/** A project's channel and folder. `slackId` is the channel's id in Slack, taken from its link, which is what makes the name a link. */
+export type ProjectFacts = Partial<Record<keyof typeof PROJECT_FACTS, string>> & { slackId?: string };
+/** A Slack channel: its name, and its id when known. */
+export type SlackChannel = { name: string; id?: string };
+/** The channel id in a link copied from Slack ("…/archives/C0123ABCD"), or an id on its own. Empty when there is none. */
+export const slackId = (value: string) => value.trim().match(/(?:\/archives\/|^)([CG][A-Z0-9]{8,})(?:[/?#]|$)/)?.[1] ?? '';
+/** Where a channel opens: Slack sends the reader to it in their own workspace. */
+export const slackUrl = (id: string) => `https://slack.com/app_redirect?channel=${id}`;
 /** A Slack channel's name as Slack writes it: lower case, no spaces, no leading #. Empty when it cannot be one. */
 export const slackName = (value: string) => {
 	const name = value.trim().replace(/^#/, '').toLowerCase();

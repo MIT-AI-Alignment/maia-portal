@@ -4,7 +4,7 @@
 // one that counts, so each action checks the actor's permissions itself and
 // treats its arguments as untrusted.
 import { SCORE_FLOOR, scoreOf } from './karma.ts';
-import { driveFolder, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, MEASURES, NOTICES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, VISIBILITY, can, directsAisf } from './model.ts';
+import { driveFolder, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, MEASURES, NOTICES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, VISIBILITY, can, directsAisf } from './model.ts';
 import { canSeeProject, iconFor, leadsProject, onProject, PROJECT_ICONS } from './projects.ts';
 import { canEditEvent, eventProjects, isKind } from './events.ts';
 import { COURSES, YEARS } from './courses.ts';
@@ -602,10 +602,12 @@ export const ACTIONS = {
 	setProjectFacts(ctx: Ctx, id: string, facts: ProjectFacts): Out {
 		const channel = text(facts?.slack, 90);
 		if (channel && !slackName(channel)) return 'A Slack channel name has lower-case letters, numbers, hyphens and underscores, and no spaces.';
+		if (text(facts?.slackId, 300) && !slackId(text(facts?.slackId, 300))) return 'Paste the channel’s link from Slack: open the channel, then Copy link.';
 		const folder = text(facts?.drive, 300);
 		if (folder && !driveFolder(folder)) return 'Paste the address of a Google Drive folder, the one that starts with https://drive.google.com/drive/folders/';
 		return editProject(ctx, id, true, project => {
-			const kept = { slack: slackName(channel), drive: folder };
+			// The channel's link gives its id, which is what lets the name open the channel.
+			const kept = { slack: slackName(channel), slackId: slackName(channel) ? slackId(text(facts?.slackId, 300)) : '', drive: folder };
 			const filled = Object.fromEntries(Object.entries(kept).filter(([, value]) => value));
 			return { ...project, facts: Object.keys(filled).length ? filled : undefined };
 		});

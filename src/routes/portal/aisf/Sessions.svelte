@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SlackLink from '$lib/portal/components/SlackLink.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import Select from '$lib/portal/components/Select.svelte';
 	import Overview from './Overview.svelte';
@@ -36,12 +37,20 @@
 	// A visitor who turns up is a make-up; everyone else is present.
 	const choices = (row: { from: string }): RegisterStatus[] => [row.from ? 'makeup' : 'present', 'excused'];
 	const mark = (personId: string, value: RegisterStatus) => setRegister(personId, week, status(personId) === value ? null : value);
+	// The Slack channels of the cohort being looked at: its own, and its facilitators'.
+	$: channels = $db.cohorts.find(c => c.id === cohortId)?.channels;
 </script>
 
 <div class="p-stack">
 	<div class="pick">
 		<Select bind:value={cohortId} label="Cohort" options={$db.cohorts.map(c => ({ value: c.id, label: `${c.id}, ${WEEKDAYS[c.day]} ${clock(c.time)}${mine.includes(c) ? ', yours' : ''}` }))} />
 		<Select bind:value={week} label="Week" options={WEEKS.map(n => ({ value: n, label: weekLabel(n) }))} />
+		{#if channels?.cohort || channels?.facilitators}
+			<span class="p-small slack">
+				{#if channels.cohort}<span><span class="p-muted">Cohort</span> <SlackLink {...channels.cohort} /></span>{/if}
+				{#if channels.facilitators}<span><span class="p-muted">Facilitators</span> <SlackLink {...channels.facilitators} /></span>{/if}
+			</span>
+		{/if}
 	</div>
 
 	<section class="p-card">
@@ -115,6 +124,7 @@
 </div>
 
 <style>
+	.slack { display: inline-flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
 	.all { font-size: 15px; margin-bottom: 10px; }
 	.pick { display: flex; flex-wrap: wrap; gap: 8px; }
 	/* One card per fellow, three or four across. */

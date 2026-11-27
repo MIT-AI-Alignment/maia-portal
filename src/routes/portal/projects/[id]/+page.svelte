@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { rsvpHost } from '$lib/portal/events';
 	import { slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import Who from '$lib/portal/components/Who.svelte';
@@ -16,7 +17,7 @@
 	} from '$lib/portal/store';
 	import { confirm } from '$lib/portal/confirm';
 	import { runsAisf } from '$lib/portal/aisf';
-	import { PROJECT_FACTS, VISIBILITY, can, type Visibility } from '$lib/portal/model';
+	import { PROJECT_FACTS, VISIBILITY, can, slackUrl, type Visibility } from '$lib/portal/model';
 	import { SESSION_HOURS, activity, isAuto } from '$lib/portal/activity';
 	import { ICON_COLUMNS, PROJECT_ICONS, audience, canSeeProject, contactOf, leadsProject, listsProject, onProject, overdue, pagesFor } from '$lib/portal/projects';
 	import { dayKey, shortDay } from '$lib/portal/format';
@@ -74,9 +75,9 @@
 	let problem = '';
 	// Name and description, edited by leads under Settings.
 	$: contact = project ? contactOf(project) : undefined;
-	// The Slack channel (plain text, not a link) and the Drive folder, each shown only when a lead has filled it in.
+	// The Slack channel (a link once its id is known) and the Drive folder, each shown only when a lead has filled it in.
 	$: shownFacts = (Object.keys(PROJECT_FACTS) as (keyof typeof PROJECT_FACTS)[])
-		.map(key => ({ label: PROJECT_FACTS[key], value: project?.facts?.[key] ? (key === 'slack' ? '#' + project.facts[key] : 'Open folder') : '', href: key === 'drive' ? project?.facts?.drive : undefined }))
+		.map(key => ({ label: PROJECT_FACTS[key], value: project?.facts?.[key] ? (key === 'slack' ? '#' + project.facts[key] : 'Open folder') : '', href: key === 'drive' ? project?.facts?.drive : project?.facts?.slackId ? slackUrl(project.facts.slackId) : undefined }))
 		.filter(fact => fact.value);
 	// Bumped when a change is cancelled, so the dropdown goes back to what is stored.
 	let redo = 0;
@@ -104,17 +105,17 @@
 	let settings = false;
 	let picking = false;
 	// Name, description, Slack channel and Drive folder are edited together and saved with one button.
-	let about = { name: '', summary: '', slack: '', drive: '' };
+	let about = { name: '', summary: '', slack: '', slackId: '', drive: '' };
 	let factsProblem = '';
 	let aboutFor = '';
-	$: stored = project ? { name: project.name, summary: project.summary, slack: project.facts?.slack ?? '', drive: project.facts?.drive ?? '' } : { name: '', summary: '', slack: '', drive: '' };
+	$: stored = project ? { name: project.name, summary: project.summary, slack: project.facts?.slack ?? '', slackId: project.facts?.slackId ?? '', drive: project.facts?.drive ?? '' } : { name: '', summary: '', slack: '', slackId: '', drive: '' };
 	$: if (project && aboutFor !== project.id + JSON.stringify(stored)) {
 		aboutFor = project.id + JSON.stringify(stored);
 		about = { ...stored };
 	}
 	$: dirty = JSON.stringify(about) !== JSON.stringify(stored);
 	function saveSettings() {
-		factsProblem = setProjectFacts(project!.id, { slack: about.slack, drive: about.drive }) ?? '';
+		factsProblem = setProjectFacts(project!.id, { slack: about.slack, slackId: about.slackId, drive: about.drive }) ?? '';
 		if (!factsProblem) updateProject(project!.id, { name: about.name, summary: about.summary });
 	}
 	// Whether the portal can reach Slack and Drive to add people as they join.
@@ -143,8 +144,12 @@
 				<p class="p-muted">
 					{audience(project)}{project.open ? ', open to join' : ''}{project.status !== 'active' ? `, ${project.status === 'closed' ? 'archived' : project.status}` : ''}{stepped ? ', you are inactive' : ''}
 				</p>
-				{#if shownFacts.length}
-					<dl class="facts">{#each shownFacts as fact}<div><dt>{fact.label}</dt><dd>{#if fact.href}<a class="p-link" href={fact.href} target="_blank" rel="noopener">{fact.value}</a>{:else}{fact.value}{/if}</dd></div>{/each}</dl>
+				{#if shownFacts.length || project.links.length}
+					<dl class="facts">
+						{#each shownFacts as fact}<div><dt>{fact.label}</dt><dd>{#if fact.href}<a class="p-link" href={fact.href} target="_blank" rel="noopener">{fact.value}</a>{:else}{fact.value}{/if}</dd></div>{/each}
+						<!-- The project's own links, such as its Partiful or Luma page, named for where they go. -->
+						{#each project.links as link}<div><dt>{rsvpHost(link.url) || 'Link'}</dt><dd><a class="p-link" href={link.url} target="_blank" rel="noopener" title="Open {link.label} on {rsvpHost(link.url) || 'its site'}">{link.label}</a></dd></div>{/each}
+					</dl>
 				{/if}
 			</div>
 			<div class="buttons">
@@ -183,6 +188,7 @@
 							<label class="p-field"><span>Name</span><input class="p-input" bind:value={about.name} required maxlength="80" /></label>
 							<label class="p-field"><span>Description</span><textarea class="p-input" bind:value={about.summary} required></textarea></label>
 							<label class="p-field"><span>Slack channel</span><input class="p-input" bind:value={about.slack} maxlength="90" title="The channel this project talks in, for example aisf-facilitators. People added to the project are added to it." /></label>
+							<label class="p-field"><span>Slack channel link</span><input class="p-input" bind:value={about.slackId} maxlength="300" title="In Slack, open the channel and choose Copy link, then paste it here. It makes the channel’s name open the channel." /></label>
 							<label class="p-field"><span>Google Drive folder</span><input class="p-input" type="url" bind:value={about.drive} maxlength="300" title="The address of the project’s Drive folder. People added to the project are given access to it." /></label>
 							<div class="auto" title="When someone is added to the project they are added to the Slack channel and given the Drive folder. Leaving the project does not take either away.">
 								<span>Added automatically</span>
