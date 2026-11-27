@@ -401,11 +401,10 @@
 
 /* A person's name anywhere in the portal: click for their profile card. */
 .portal .p-who {
-	font: inherit; color: var(--maia-accent); text-align: left; border-radius: 3px;
-	text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px;
-	text-decoration-color: color-mix(in srgb, var(--maia-accent) 35%, transparent); transition: text-decoration-color 140ms ease;
+	font: inherit; color: var(--maia-accent); text-align: left; border-radius: 3px; text-decoration: none;
+	transition: color 140ms ease;
 }
-.portal .p-who:hover { text-decoration-color: var(--maia-accent); }
+.portal .p-who:hover { color: color-mix(in srgb, var(--maia-accent) 75%, var(--maia-ink)); }
 
 /* Text someone typed into a form, shown as they laid it out: paragraphs apart, bullets as a list. */
 .portal .p-answer { overflow-wrap: anywhere; }

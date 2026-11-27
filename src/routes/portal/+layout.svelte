@@ -22,6 +22,7 @@
 	import EventModal from '$lib/portal/components/EventModal.svelte';
 	import HoverCard from '$lib/portal/components/HoverCard.svelte';
 	import ThemeSwitch from '$lib/portal/components/ThemeSwitch.svelte';
+	import DesignPanel from '$lib/portal/components/DesignPanel.svelte';
 
 	export let data;
 	// With a portal database the server sends this person's data; without one the demo data stays.
@@ -183,6 +184,7 @@
 </svelte:head>
 
 <div class="portal" use:tips>
+	<DesignPanel />
 	{#if onLogin}
 		<slot />
 	{:else if $me}
