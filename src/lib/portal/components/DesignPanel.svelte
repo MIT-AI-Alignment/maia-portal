@@ -131,6 +131,10 @@
 		{ key: 'flagWidth', label: 'Width', min: 240, max: 460, step: 10, unit: 'px' },
 		{ key: 'flagGlow', label: 'Glow', min: 0, max: 100, unit: '%' }
 	];
+	const inputNums: Num<keyof Design>[] = [
+		{ key: 'hInput', label: 'Height', min: 26, max: 48, unit: 'px' },
+		{ key: 'sInput', label: 'Text size', min: 12, max: 18, step: 0.5, unit: 'px' }
+	];
 	const btnNums: Num<keyof Design>[] = [
 		{ key: 'rBtn', label: 'Corner radius', min: 0, max: 40, unit: 'px' },
 		{ key: 'hBtn', label: 'Height', min: 24, max: 52, unit: 'px' },
@@ -455,6 +459,13 @@
 						</label>
 					{/each}
 					<label class="check"><input type="checkbox" bind:checked={d.upperBtn} on:change={edit} /> Uppercase</label>
+					<h4>Text boxes</h4>
+					{#each inputNums as n}
+						<label class="range">
+							<span>{n.label}<b>{d[n.key]}{n.unit ?? ''}</b></span>
+							<input type="range" min={n.min} max={n.max} step={n.step ?? 1} value={d[n.key]} on:input={e => set(n.key, +e.currentTarget.value)} />
+						</label>
+					{/each}
 				{/if}
 			</div>
 

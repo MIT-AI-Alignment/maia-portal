@@ -21,6 +21,8 @@
 	/** Leads the project (or exec): may delete the page and choose who sees it. */
 	export let lead: boolean;
 	export let onRemoved: () => void;
+	/** Shown inside another card (the project's Overview): no title bar and no card of its own. */
+	export let bare = false;
 
 	const TYPES = Object.entries(COLUMN_TYPES).map(([value, label]) => ({ value, label }));
 	const AUDIENCE = [{ value: 'all', label: 'everyone who can see the project' }, { value: 'leads', label: 'leads and exec' }];
@@ -54,8 +56,8 @@
 		loaded = page.id + (page.body ?? '');
 		notes = page.body ?? '';
 	}
-	// A notes page reads like a document; Edit opens the text behind it.
-	let writing = false;
+	// A notes page reads like a document; Edit opens the text behind it. Bare, the card around it has the Edit button.
+	export let writing = false;
 	function saveNotes() {
 		updatePage(project.id, page.id, { body: notes });
 		writing = false;
@@ -165,6 +167,7 @@
 </script>
 
 <div class="p-stack">
+	{#if !bare}
 	<div class="bar">
 		{#if edit}
 			<input class="title" value={page.title} maxlength="60" aria-label="Page name" on:change={retitle} />
@@ -180,8 +183,10 @@
 		{/if}
 	</div>
 
+	{/if}
+
 	{#if page.kind === 'notes'}
-		<section class="p-card">
+		<section class:p-card={!bare} class:bare>
 			{#if writing}
 				<div class="p-pad p-stack">
 					<textarea class="p-input notes" bind:value={notes} aria-label={page.title} on:paste={paste}></textarea>
@@ -191,10 +196,10 @@
 					</div>
 				</div>
 			{:else}
-				{#if edit}<header><span class="p-small p-muted">{page.body ? '' : 'Nothing written yet.'}</span><button title="Open the text of this page to write or paste into it" type="button" class="p-btn small" on:click={() => (writing = true)}>{page.body ? 'Edit' : 'Write something'}</button></header>{/if}
+				{#if edit && !bare}<header><span class="p-small p-muted">{page.body ? '' : 'Nothing written yet.'}</span><button title="Open the text of this page to write or paste into it" type="button" class="p-btn small" on:click={() => (writing = true)}>{page.body ? 'Edit' : 'Write something'}</button></header>{/if}
 				{#if page.body}
 					<div class="p-pad p-rich">{@html richHtml(page.body)}</div>
-				{:else if !edit}
+				{:else if !edit || bare}
 					<p class="p-empty">Nothing written yet.</p>
 				{/if}
 			{/if}
@@ -450,6 +455,9 @@
 	input.title:focus { outline: none; border-color: var(--maia-accent); background: var(--maia-canvas); }
 	.danger { background: var(--p-bad); border-color: var(--p-bad); color: #fff; }
 	.notes { min-height: 280px; line-height: 1.6; }
+	/* Inside the project's Overview: the card around it gives the padding. */
+	.bare .p-pad { padding: 0; }
+	.bare .p-empty { padding: 0; text-align: left; }
 	.end { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; }
 
 	.done { background: var(--p-ok); border-color: var(--p-ok); opacity: 1; }

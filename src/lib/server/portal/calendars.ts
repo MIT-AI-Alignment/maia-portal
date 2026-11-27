@@ -17,7 +17,7 @@ const PUBLIC_ID = decodeURIComponent(CONFIG.events.calendarIcalLink.split('/ical
 const list = (): { key: string; name: string; who: string; audience: Audience; needs?: Capability; id?: string; ics?: string }[] => [
 	{ key: 'public', name: 'MAIA public', who: 'Open to everyone', audience: 'everyone', id: PUBLIC_ID, ics: CONFIG.events.calendarIcalLink },
 	{ key: 'members', name: 'MAIA members', who: 'Members', audience: 'members', needs: 'memberEvents', id: env.PORTAL_CALENDAR_MEMBERS_ID, ics: env.PORTAL_CALENDAR_MEMBERS_ICS },
-	{ key: 'organizers', name: 'MAIA organizers', who: 'Organizers and exec', audience: 'organizers', needs: 'organizerEvents', id: env.PORTAL_CALENDAR_ORGANIZERS_ID, ics: env.PORTAL_CALENDAR_ORGANIZERS_ICS },
+	{ key: 'organizers', name: 'MAIA organizers', who: 'Organizers', audience: 'organizers', needs: 'organizerEvents', id: env.PORTAL_CALENDAR_ORGANIZERS_ID, ics: env.PORTAL_CALENDAR_ORGANIZERS_ICS },
 	{ key: 'exec', name: 'MAIA exec', who: 'Exec only', audience: 'exec', needs: 'approvals', id: env.PORTAL_CALENDAR_EXEC_ID, ics: env.PORTAL_CALENDAR_EXEC_ICS }
 ];
 

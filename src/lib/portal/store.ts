@@ -12,7 +12,7 @@ import { ACTIONS, ids, isMitEmail, type ActionName, type Ctx } from './actions';
 import type {
 	Annotation, CardStatus, Cell, ChartSpec, ColumnType, Contact, Database, Decision, NoticeKind, PairingKind, Person, Project, ProjectFacts, RegisterStatus, Role,
 	ReactionKey, Stance, Visibility, WeeklyForm,
-	Standing
+	Standing, PageKind
 } from './model';
 
 export { canMeet, canSee, cohortSessions, cohortSize, isMitEmail, pairingPool } from './actions';
@@ -214,6 +214,7 @@ export const proposeProject = (draft: { name: string; summary: string; visibilit
 export const reviewProject = (id: string, approve: boolean) => void run('reviewProject', id, approve);
 export const updateProject = (id: string, patch: Partial<Pick<Project, 'name' | 'summary' | 'visibility' | 'open' | 'status' | 'icon'>>) => void run('updateProject', id, patch);
 export const setProjectActive = (id: string, active: boolean) => void run('setProjectActive', id, active);
+export const addPage = (id: string, page: { title: string; kind: PageKind; leadsOnly?: boolean }) => void run('addPage', id, page);
 export const updatePage = (id: string, pageId: string, patch: { title?: string; body?: string; open?: boolean; leadsOnly?: boolean; chart?: ChartSpec }) => void run('updatePage', id, pageId, patch);
 export const removePage = (id: string, pageId: string) => void run('removePage', id, pageId);
 /** Returns a message when the change is refused. */

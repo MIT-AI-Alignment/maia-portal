@@ -83,7 +83,7 @@
 	{/if}
 
 	{#if !allowed}
-		<p class="p-card p-empty">Only members, organizers and exec can see this page.</p>
+		<p class="p-card p-empty">Only members and organizers can see this page.</p>
 	{:else if view === 'activity'}
 		<Everyone />
 	{:else}

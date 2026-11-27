@@ -67,6 +67,8 @@
 .portal .p-twist i.shut { transform: rotate(-90deg); }
 .portal .p-twist { position: absolute; top: 4px; right: 4px; }
 .portal .p-sub { display: flex; flex-direction: column; gap: inherit; }
+/* The rule between the shared pages and what is this person's own: AISF, meetings, projects. */
+.portal .p-rule { border: 0; border-top: 1px solid var(--maia-border); margin: 8px 10px; }
 /* "Your projects": a smaller label under All projects that folds the list below it. */
 .portal .p-nav-sub {
 	display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 8px; padding: 4px 10px;
@@ -170,10 +172,10 @@
 .portal .p-field { display: flex; flex-direction: column; gap: 6px; }
 .portal .p-field > span, .portal label.p-label { font-size: 13px; font-weight: 600; }
 .portal .p-input {
-	width: 100%; min-height: 36px; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--maia-border);
+	width: 100%; min-height: 32px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--maia-border);
 	background: var(--maia-canvas); color: var(--maia-ink); font: inherit;
 }
-.portal textarea.p-input { min-height: 84px; resize: vertical; }
+.portal textarea.p-input { min-height: 64px; resize: vertical; }
 .portal select.p-input { padding-right: 28px; }
 .portal .p-input::placeholder { color: var(--maia-muted); }
 .portal .p-error { color: var(--p-bad); font-size: 13px; }
@@ -276,6 +278,7 @@
 	.portal .p-top { padding: 0; margin: 0; border: 0; }
 	.portal .p-fold, .portal .p-nav-head, .portal .p-twist, .portal .p-tree { display: none; }
 	.portal :is(.p-project, .p-sub) { display: contents; }
+	.portal .p-rule { display: none; }
 	.portal .p-nav-sub { display: none; }
 	.portal .p-project.folded { display: contents; }
 	.portal .p-user .who, .portal .p-user > i, .portal .p-demo, .portal .signout { display: none; }

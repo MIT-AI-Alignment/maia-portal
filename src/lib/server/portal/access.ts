@@ -26,7 +26,14 @@ async function slack(method: string, body: Record<string, string>) {
 		method: 'POST', headers: { authorization: `Bearer ${env.SLACK_BOT_TOKEN}`, 'content-type': 'application/x-www-form-urlencoded' },
 		body: new URLSearchParams(body), signal: AbortSignal.timeout(8000)
 	});
-	return (await response.json()) as { ok: boolean; error?: string; user?: { id: string }; channels?: { id: string; name: string }[]; response_metadata?: { next_cursor?: string } };
+	return (await response.json()) as { ok: boolean; error?: string; user?: { id: string }; channel?: { id: string; name: string }; channels?: { id: string; name: string }[]; response_metadata?: { next_cursor?: string } };
+}
+
+/** A channel's name from its id, when the portal can reach Slack. */
+export async function channelName(id: string): Promise<string> {
+	if (!env.SLACK_BOT_TOKEN) return '';
+	const info = await slack('conversations.info', { channel: id }).catch(() => ({ ok: false }) as { ok: boolean; channel?: { name: string } });
+	return info.ok ? info.channel?.name ?? '' : '';
 }
 
 async function toSlack(channel: string, email: string) {

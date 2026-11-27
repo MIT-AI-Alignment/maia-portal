@@ -21,6 +21,11 @@ export function canSeeProject(project: Project, person: Person): boolean {
 	return project.visibility === 'organizers' ? can(person.role, 'register') : can(person.role, 'jobs');
 }
 
+/** A project's Overview: its notes page called Overview, shown at the top of the project rather than as a page of its own. */
+export const overviewOf = (project: Project) => project.pages.find(page => page.kind === 'notes' && page.title === 'Overview');
+/** The pages this person is shown besides the Overview: what is listed under the project in the sidebar. */
+export const otherPages = (project: Project, person: Person) => pagesFor(project, person).filter(page => page !== overviewOf(project));
+
 /** Whether a project is listed for this person at all. A live project is named to everyone with Projects, unless it is for exec only. */
 export const listsProject = (project: Project, person: Person) =>
 	canSeeProject(project, person) || (project.status === 'active' && project.visibility !== 'exec' && can(person.role, 'jobs'));

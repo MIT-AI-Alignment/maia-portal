@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DateField from './DateField.svelte';
 	// Adding an event, or changing one. A member meeting takes registration here, split into
 	// sections; anything else can carry a link to its Luma or Partiful page.
 	// Member meetings get a shorter form ('new-meeting', or editing one): a topic, when, the
@@ -98,7 +99,7 @@
 			</div>
 			{/if}
 			<div class="when wide">
-				<label class="p-field"><span>Date</span><input class="p-input" type="date" bind:value={draft.day} required /></label>
+				<div class="p-field"><span>Date</span><DateField bind:value={draft.day} label="Date" /></div>
 				<label class="p-field"><span>Starts</span><input class="p-input" type="time" bind:value={draft.from} required /></label>
 				<label class="p-field"><span>Ends</span><input class="p-input" type="time" bind:value={draft.to} /></label>
 			</div>

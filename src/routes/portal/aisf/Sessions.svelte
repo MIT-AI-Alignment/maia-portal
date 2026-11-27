@@ -11,7 +11,7 @@
 	export let cohortId: string;
 	export let week: number;
 
-	// Someone is present, excused, or left unmarked: not coming without a word has no mark of its own.
+	// Someone is present or absent; clicking the same mark again clears it.
 	const LABELS: Record<RegisterStatus, string> = { present: 'Present', makeup: 'Make-up', absent: 'Absent', excused: 'Excused' };
 
 	$: mine = $db.cohorts.filter(c => c.facilitatorIds.includes($me!.id));
@@ -31,12 +31,13 @@
 	].sort((a, b) => Number(!!a.to) - Number(!!b.to) || name(a.id).localeCompare(name(b.id)));
 	$: expected = rows.filter(row => !row.to);
 	$: status = (personId: string) => $db.register.find(r => r.personId === personId && r.week === week)?.status ?? '';
-	$: marked = expected.filter(row => ['present', 'makeup', 'excused'].includes(status(row.id))).length;
+	$: marked = expected.filter(row => ['present', 'makeup', 'absent', 'excused'].includes(status(row.id))).length;
 	$: standout = (personId: string) => $db.standouts.find(s => s.personId === personId && s.week === week);
 	$: stoodOut = (personId: string) => !!standout(personId);
-	// A visitor who turns up is a make-up; everyone else is present.
-	const choices = (row: { from: string }): RegisterStatus[] => [row.from ? 'makeup' : 'present', 'excused'];
-	const mark = (personId: string, value: RegisterStatus) => setRegister(personId, week, status(personId) === value ? null : value);
+	// A visitor who turns up is a make-up; everyone else is present. Excused from before shows as absent.
+	const choices = (row: { from: string }): RegisterStatus[] => [row.from ? 'makeup' : 'present', 'absent'];
+	const shown = (value: string) => (value === 'excused' ? 'absent' : value);
+	const mark = (personId: string, value: RegisterStatus) => setRegister(personId, week, shown(status(personId)) === value ? null : value);
 	// The Slack channels of the cohort being looked at: its own, and its facilitators'.
 	$: channels = $db.cohorts.find(c => c.id === cohortId)?.channels;
 </script>
@@ -58,7 +59,7 @@
 		<ul class="people">
 			{#each rows as row (row.id)}
 				{@const value = status(row.id)}
-				<li class:away={!!row.to}>
+				<li class:away={!!row.to} class:starred={!row.to && stoodOut(row.id)}>
 					<div class="who">
 						<strong><Who id={row.id} /></strong>
 						{#if row.to}<span class="p-small">At {row.to} this week{value === 'makeup' ? ', marked there as a make-up' : ''}</span>
@@ -66,20 +67,19 @@
 					</div>
 					<!-- A fellow at another session this week is marked by that session's facilitators, not here. -->
 					{#if !row.to}
-						<div class="act">
-							<div class="marks" role="group" aria-label="Attendance for {name(row.id)}">
-								{#each choices(row) as choice}
-									<button title="Mark attendance. Click the same one again to clear it." type="button" class="{choice}" class:on={value === choice} aria-pressed={value === choice} on:click={() => mark(row.id, choice)}>{LABELS[choice]}</button>
-								{/each}
-							</div>
-							<button type="button" class="star" class:on={stoodOut(row.id)} aria-pressed={stoodOut(row.id)} title={stoodOut(row.id) ? 'Stood out this week. Click to undo.' : 'Mark as a standout this week'} on:click={() => toggleStandout(row.id, week)}>
-								<i class="{stoodOut(row.id) ? 'fa-solid' : 'fa-regular'} fa-star" aria-hidden="true"></i><span class="sr">Standout</span>
-							</button>
+						<button type="button" class="star" class:on={stoodOut(row.id)} aria-pressed={stoodOut(row.id)} title={stoodOut(row.id) ? 'Stood out this week. Click to undo.' : 'Mark as a standout this week'} on:click={() => toggleStandout(row.id, week)}>
+							<i class="{stoodOut(row.id) ? 'fa-solid' : 'fa-regular'} fa-star" aria-hidden="true"></i><span class="sr">Standout</span>
+						</button>
+						<div class="marks" role="group" aria-label="Attendance for {name(row.id)}">
+							{#each choices(row) as choice}
+								<button title="Mark attendance. Click the same one again to clear it." type="button" class="{choice}" class:on={shown(value) === choice} aria-pressed={shown(value) === choice} on:click={() => mark(row.id, choice)}>{LABELS[choice]}</button>
+							{/each}
 						</div>
+						<!-- A standout's note opens below the card while it is hovered or typed in. -->
 						{#if stoodOut(row.id)}
 							<label class="why"><span class="p-small p-muted">What stood out</span>
-								<input class="p-input" value={standout(row.id)?.note ?? ''} maxlength="1000" title="Reviewers of their member application see this"
-									on:change={event => noteStandout(row.id, week, event.currentTarget.value)} /></label>
+								<textarea class="p-input" rows="2" value={standout(row.id)?.note ?? ''} maxlength="1000" title="Reviewers of their member application see this"
+									on:change={event => noteStandout(row.id, week, event.currentTarget.value)}></textarea></label>
 						{/if}
 					{/if}
 				</li>
@@ -127,21 +127,27 @@
 	.slack { display: inline-flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
 	.all { font-size: 15px; margin-bottom: 10px; }
 	.pick { display: flex; flex-wrap: wrap; gap: 8px; }
-	/* One card per fellow, three or four across. */
-	.people { list-style: none; margin: 0; padding: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
-	.people li { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--maia-border); border-radius: 8px; }
-	.who { display: flex; flex-direction: column; min-width: 0; }
+	/* One small card per fellow, as many across as fit. */
+	.people { list-style: none; margin: 0; padding: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px; }
+	.people li { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid var(--maia-border); border-radius: 8px; background: var(--maia-canvas); }
+	.who { display: flex; flex-direction: column; min-width: 0; padding-right: 20px; }
 	.who strong { font-weight: 600; }
-	.act { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; }
-	.why { display: flex; flex-direction: column; gap: 2px; }
-	.why input { height: 30px; }
+	/* The note hangs below the card, over the row beneath, so the cards keep their size. */
+	.why {
+		display: none; position: absolute; z-index: 5; top: calc(100% - 1px); left: -1px; right: -1px; flex-direction: column; gap: 4px;
+		padding: 8px 10px 10px; border: 1px solid var(--maia-border); border-top: 0; border-radius: 0 0 8px 8px; background: var(--maia-canvas);
+	}
+	.why textarea { font-size: 13px; padding: 4px 8px; min-height: 0; resize: vertical; }
+	.starred:is(:hover, :focus-within) { z-index: 6; border-radius: 8px 8px 0 0; }
+	.starred:is(:hover, :focus-within) .why { display: flex; }
 	/* Away at another session: shown so nobody wonders where they are, with nothing to press. */
 	.away { color: var(--maia-muted); opacity: 0.6; border-style: dashed; }
 	.away .who strong { font-weight: 400; }
-	.star { color: var(--maia-muted); font-size: 13px; padding: 4px; border-radius: 4px; transition: color 120ms ease; }
+	.star { position: absolute; top: 4px; right: 4px; color: var(--maia-muted); font-size: 13px; padding: 4px; border-radius: 4px; transition: color 120ms ease; }
 	.star:hover, .star.on { color: var(--p-warn); }
 	.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-	.marks { display: flex; }
+	.marks { display: flex; margin-top: auto; }
+	.marks button { flex: 1; }
 	.marks button {
 		height: 28px; padding: 0 10px; font-size: 13px; color: var(--maia-muted); border: 1px solid var(--maia-border); margin-left: -1px;
 		transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
@@ -152,7 +158,7 @@
 	.marks button.on { position: relative; color: #fff; font-weight: 600; }
 	.marks .present.on { background: var(--p-ok); border-color: var(--p-ok); }
 	.marks .makeup.on { background: var(--maia-action); border-color: var(--maia-action); }
-	.marks .excused.on { background: var(--p-warn); border-color: var(--p-warn); }
+	.marks .absent.on { background: var(--p-bad); border-color: var(--p-bad); }
 	:global(.dark) .marks button.on { color: #14121a; }
 	.fac { display: flex; align-items: center; gap: 12px; }
 	.fac .grow { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }

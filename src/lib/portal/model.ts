@@ -73,7 +73,7 @@ export type Person = {
 	course: string;
 	cohortId?: string;
 	joined: string;
-	/** Office card access, organizers and execs only. Unset means never requested. */
+	/** Office card access, organizers only. Unset means never requested. */
 	card?: CardStatus;
 	/** False once someone has moved on: still listed, marked inactive. Unset counts as active. */
 	active?: boolean;
@@ -357,7 +357,7 @@ export type Standout = { personId: string; week: number; by: string; note?: stri
 
 // A project: a piece of MAIA's work with people on it. Leads run it; contributors
 // help. Everyone on it keeps the logbook, which is how the rest of MAIA sees progress.
-export const VISIBILITY = { members: 'Members', organizers: 'Organizers and exec', exec: 'Exec only' } as const;
+export const VISIBILITY = { members: 'Members', organizers: 'Organizers', exec: 'Exec only' } as const;
 export type Visibility = keyof typeof VISIBILITY;
 
 export type LogEntry = {
@@ -416,8 +416,8 @@ export const driveFolder = (value: string) => value.trim().match(/^https:\/\/dri
 export type ProjectFacts = Partial<Record<keyof typeof PROJECT_FACTS, string>> & { slackId?: string };
 /** A Slack channel: its name, and its id when known. */
 export type SlackChannel = { name: string; id?: string };
-/** The channel id in a link copied from Slack ("…/archives/C0123ABCD"), or an id on its own. Empty when there is none. */
-export const slackId = (value: string) => value.trim().match(/(?:\/archives\/|^)([CG][A-Z0-9]{8,})(?:[/?#]|$)/)?.[1] ?? '';
+/** The channel id in a link copied from Slack ("…/archives/C0123ABCD"), in the portal's own channel link, or an id on its own. Empty when there is none. */
+export const slackId = (value: string) => value.trim().match(/(?:\/archives\/|[?&]channel=|^)([CG][A-Z0-9]{8,})(?:[/?#&]|$)/)?.[1] ?? '';
 /** Where a channel opens: Slack sends the reader to it in their own workspace. */
 export const slackUrl = (id: string) => `https://slack.com/app_redirect?channel=${id}`;
 /** A Slack channel's name as Slack writes it: lower case, no spaces, no leading #. Empty when it cannot be one. */

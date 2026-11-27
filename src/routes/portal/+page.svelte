@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DateField from '$lib/portal/components/DateField.svelte';
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import { groupOf, notices, prompts } from '$lib/portal/notices';
 	import { activity as entriesOf, feed } from '$lib/portal/activity';
@@ -147,8 +148,8 @@
 					<header><h2>Your hours</h2><Select small bind:value={frame} label="Time frame" options={FRAMES} /></header>
 					{#if frame === 'custom'}
 						<div class="dates">
-							<label class="p-field"><span>From</span><input class="p-input" type="date" bind:value={from} max={to} /></label>
-							<label class="p-field"><span>To</span><input class="p-input" type="date" bind:value={to} min={from} max={today} /></label>
+							<div class="p-field"><span>From</span><DateField bind:value={from} max={to} label="From" /></div>
+							<div class="p-field"><span>To</span><DateField bind:value={to} min={from} max={today} label="To" /></div>
 						</div>
 					{/if}
 					<p class="total"><strong class="p-num">{totalHours} h</strong><span class="p-small p-muted">{range.from ? `${shortDay(range.from)} to ${shortDay(range.to)}` : 'since you started logging'}</span></p>

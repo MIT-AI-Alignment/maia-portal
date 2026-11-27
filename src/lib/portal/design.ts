@@ -95,6 +95,9 @@ export type Design = {
 	rCard: number;
 	rNav: number;
 	rInput: number;
+	// Text boxes: inputs, selects and text areas everywhere
+	hInput: number;
+	sInput: number;
 	// Type
 	fTitle: string;
 	wTitle: number;
@@ -206,11 +209,11 @@ export const CURRENT: Design = {
 		ink: '#120d1c', accent: '#6b43b8', btn2: '#1d9fd1', flag: '#ffffff', brandInk: '#120d1c', count: '#6b43b8'
 	},
 	backdrop: 'spotlight', lights: [{ x: 50, y: -12, size: 70, power: 1.2 }, { x: 100, y: 100, size: 40, power: 0.8 }, { x: 0, y: 80, size: 35, power: 0.6 }], fade: 70, drift: true, grid: true, blur: 24, saturate: 137,
-	sideBlur: 24, floatSide: false, rSide: 20, sideGap: 12, sideLines: true, navSize: 15, navPad: 8, navGap: 2, pill: 'fill', pillStrength: 15, icons: 'muted',
+	sideBlur: 24, floatSide: false, rSide: 20, sideGap: 12, sideLines: true, navSize: 13.5, navPad: 8, navGap: 2, pill: 'fill', pillStrength: 15, icons: 'muted',
 	brand: 'text', showMark: true, markSize: 30, brandText: 'MIT AI Alignment', fBrand: 'Chakra Petch', wBrand: 600, sBrand: 16, lsBrand: 0, upperBrand: false, gradBrand: false, brandColor: 'ink', sideAsSub: true, logoSize: 38,
 	countStyle: 'solid', countColor: 'red', countSize: 18, countRadius: 9, countWeight: 700,
 	flagAlpha: 78, flagBlur: 18, flagEdge: 'accent', flagRadius: 6, flagWidth: 340, flagSpot: 'top-right', flagIcon: 'circle', flagPole: true, flagGlow: 40,
-	rCard: 4, rNav: 2, rInput: 3,
+	rCard: 4, rNav: 2, rInput: 3, hInput: 32, sInput: 14,
 	fTitle: 'Chakra Petch', wTitle: 300, sTitle: 30, lsTitle: -20, gradTitle: false, fSub: 'Outfit', wSub: 300, upperSub: true, fBody: 'Chakra Petch', sBody: 15.5,
 	btn: 'glass', secondary: 'outline', rBtn: 1, hBtn: 34, pxBtn: 14, wBtn: 600, upperBtn: false, lsBtn: 0, nudgeBtn: 1.5, glowBtn: 48
 };
@@ -365,6 +368,9 @@ ${d.floatSide ? `@media (min-width: 861px) {
 }` : ''}
 .portal .p-nav { gap: ${d.navGap}px; }
 .portal .p-nav a { font-size: ${d.navSize}px; padding-top: ${d.navPad}px; padding-bottom: ${d.navPad}px; }
+.portal .p-tree a { font-size: ${d.navSize - 1}px; padding-top: ${Math.max(2, d.navPad - 2)}px; padding-bottom: ${Math.max(2, d.navPad - 2)}px; }
+.portal :is(.p-input, .p-select) { min-height: ${d.hInput}px; font-size: ${d.sInput}px; }
+.portal :is(input, select).p-input { height: ${d.hInput}px; }
 ${d.sideAsSub ? `@media (min-width: 861px) { .portal :is(.p-nav a, .p-tree a, .p-nav-head, .p-guide, .p-user strong) { font-family: ${font(d.fSub)}; font-weight: ${d.wSub};${d.upperSub ? ' text-transform: uppercase; letter-spacing: 0.06em;' : ''} } }` : ''}
 .portal .p-nav a i { color: ${iconColor}; }
 .portal .p-pill { ${pill[d.pill]} }

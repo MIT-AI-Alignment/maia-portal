@@ -69,7 +69,7 @@
 	<PeopleTabs />
 
 	{#if !allowed}
-		<p class="p-card p-empty">Only members, organizers and exec can see this page.</p>
+		<p class="p-card p-empty">Only members and organizers can see this page.</p>
 	{:else}
 		{#if problem}<p class="p-error" role="alert">{problem}</p>{/if}
 		<section class="p-card">

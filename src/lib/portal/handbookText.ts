@@ -890,7 +890,7 @@ export const HANDBOOK: HandbookDoc[] = [
 			{
 				"heading": "Who can see projects",
 				"items": [
-					"A project is visible to members and up, to organizers and exec, or to exec only. The Projects page shows which.",
+					"A project is visible to members and up, to organizers, or to exec only. The Projects page shows which.",
 					"A project’s people and activity are visible to everyone who can see the project.",
 					"A project’s pages follow the project’s setting. A page can also be limited to leads and exec."
 				]

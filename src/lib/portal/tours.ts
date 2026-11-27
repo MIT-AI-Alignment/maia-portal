@@ -24,7 +24,7 @@ export const TOURS: Tour[] = [
 		id: 'projects', on: (path, search) => path === '/portal/projects/' && !search.get('view'),
 		steps: [
 			{ at: '.p-main .cards li, .p-main ul li .card', title: 'Project card', text: 'Leads, contributors, hours logged and the last eight weeks. Click the name to open the project.' },
-			{ at: '.p-main .see', title: 'Visibility', text: 'Who can see the project: members, organizers and exec, or exec only.' },
+			{ at: '.p-main .see', title: 'Visibility', text: 'Who can see the project: members, organizers, or exec only.' },
 			{ at: '.p-head .p-btn.primary', title: 'Propose a project', text: 'Anyone can propose one. An exec approves it before it appears.' }
 		]
 	},
@@ -39,12 +39,13 @@ export const TOURS: Tour[] = [
 	{
 		id: 'project', on: (path, search) => /^\/portal\/projects\/[^/]+\/$/.test(path) && !search.get('page'),
 		steps: [
-			{ at: '.p-main .p-head', title: 'Project', text: 'Name, who can see it, and its Slack channel. Talk about the project in that channel.' },
+			{ at: '.p-main .p-head', title: 'Project', text: 'Its name and who can see it.' },
+			{ at: 'card:Overview', title: 'Overview', text: 'What the project is, its Slack channel and Drive folder, and its notes. Talk about the project in that channel.' },
 			{ at: 'card:People', title: 'People', text: 'Leads, then contributors, with hours logged. Click a name for their profile.' },
 			{ at: 'card:Log activity', title: 'Log activity', text: 'A few words, the hours and the date. “week 7 curriculum” is enough.' },
 			{ at: 'card:Activity', title: 'Activity', text: 'Everything logged on this project, newest first.' },
-			{ at: 'card:Pages', title: 'Pages', text: 'Overview describes the project. Leads can add notes, tables, forms and charts.' },
-			{ at: 'card:Settings', title: 'Settings', text: 'Leads set the name, symbol, Slack channel, visibility and who can join.' }
+			{ at: 'card:Pages', title: 'Pages', text: 'The project’s other pages. They are also under the project in the sidebar.' },
+			{ at: 'card:Settings', title: 'Settings', text: 'Leads set the name, symbol, Slack channel, visibility and who can join, choose who sees each page, and add pages.' }
 		]
 	},
 	{

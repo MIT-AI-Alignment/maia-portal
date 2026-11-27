@@ -6,11 +6,10 @@
 	import { cubicOut } from 'svelte/easing';
 	import { crossfade, fly, slide } from 'svelte/transition';
 	import { connect, db, live, me, refresh, resetDemo, syncError } from '$lib/portal/store';
-	import { onProject, pagesFor } from '$lib/portal/projects';
+	import { onProject, otherPages } from '$lib/portal/projects';
 	import { seesMeetings } from '$lib/portal/meetings';
 	import { notices, prompts } from '$lib/portal/notices';
-	import { aisfHome, aisfViews, inAisf } from '$lib/portal/aisf';
-	import { TERM } from '$lib/portal/model';
+	import { aisfHome, aisfViews, runsAisf } from '$lib/portal/aisf';
 	import { ROLES, can, directsAisf } from '$lib/portal/model';
 	import { theme } from '$lib/stores/theme';
 	import { tips } from '$lib/portal/tips';
@@ -90,33 +89,33 @@
 
 	$: jobs = can($me?.role, 'jobs');
 	$: person = $me;
-	// "Your projects": the ones this person is on. A project with a built-in workspace
-	// (AISF, member applications) lists that workspace's pages beneath it. Someone who
-	// uses a workspace without being on its project, a fellow for instance, gets it directly.
+	// Below Projects, after a rule: AISF (the fellowship, with its views beneath for those who
+	// run it), Member meetings, then the projects this person is on, each with its own pages.
 	// A view is one of the entry's own (?param=id on its base) or, with `href`, a page elsewhere.
 	type Entry = Item & { id: string; views: { id: string; label: string; href?: string }[]; home: string; base: string; param: string };
-	$: aisf = person && inAisf($db, person) ? { views: aisfViews($db, person), home: aisfHome($db, person) } : null;
+	// AISF is the fellow's entry, their cohort. Facilitators and directors get the fellowship's
+	// pages beneath the AISF facilitation project instead, whether or not they are on it.
+	$: fellow = !!person?.cohortId;
+	$: runs = !!person && runsAisf($db, person);
+	$: facilitation = $db.projects.find(p => p.tool === 'aisf' && p.status === 'active');
+	$: aisfPages = runs ? aisfViews($db, person!).filter(view => view.id !== 'mine').map(view => ({ ...view, href: `/portal/aisf/?view=${view.id}` })) : [];
 	// Member applications are the exec board's. Facilitators give context on their own fellows under AISF.
 	$: reviews = !!person && can(person.role, 'approvals');
-	$: mine = person ? $db.projects.filter(p => p.status === 'active' && onProject(p, person.id)).sort((a, b) => a.name.localeCompare(b.name)) : [];
-	$: aisfProject = $db.projects.find(p => p.tool === 'aisf' && p.status === 'active');
+	$: mine = person ? $db.projects.filter(p => p.status === 'active' && (onProject(p, person.id) || (runs && p === facilitation))).sort((a, b) => a.name.localeCompare(b.name)) : [];
 	$: membership = $db.projects.find(p => p.tool === 'membership' && p.status === 'active');
 	$: projects = [
+		...(fellow ? [{
+			id: 'aisf', href: '/portal/aisf/', label: 'AISF', icon: 'fa-solid fa-graduation-cap', phone: !jobs,
+			views: [], home: '', base: '', param: ''
+		} as Entry] : []),
+		...(seesMeetings($me) ? [{ id: 'meetings', href: '/portal/meetings/', label: 'Member meetings', short: 'Meetings', icon: 'fa-solid fa-calendar-check', phone: false, views: [], home: '', base: '', param: '' } as Entry] : []),
 		...mine.map((project): Entry => ({
 			id: project.id, href: `/portal/projects/${project.id}/`, label: project.name, icon: project.icon, phone: false,
-			// Beneath a project: its built-in workspace's pages (AISF), or its own pages, Overview first.
-			...(project.tool === 'aisf' && aisf
-				// The AISF project: its own pages (Overview) first, then the workspace's views.
-				? { views: [...pagesFor(project, person!).map(item => ({ id: item.id, label: item.title, href: `/portal/projects/${project.id}/?page=${item.id}` })), ...aisf.views], home: aisf.home, base: '/portal/aisf/', param: 'view' }
-				// The applications project lists its applications beneath it, after its own pages.
-				: { views: [...pagesFor(project, person!).map(item => ({ id: item.id, label: item.title })), ...(project.tool === 'membership' ? [{ id: 'applications', label: 'Applications', href: '/portal/membership/' }] : []), ...(project.tool === 'applications' && directsAisf(person!) ? [{ id: 'applications', label: 'Application review', href: '/portal/applications/' }] : [])], home: '', base: `/portal/projects/${project.id}/`, param: 'page' })
+			// Beneath a project: its own pages (the Overview is on the project's page), and for the
+			// applications projects, the applications.
+			views: [...(project === facilitation ? aisfPages : []), ...otherPages(project, person!).map(item => ({ id: item.id, label: item.title })), ...(project.tool === 'membership' ? [{ id: 'applications', label: 'Applications', href: '/portal/membership/' }] : []), ...(project.tool === 'applications' && directsAisf(person!) ? [{ id: 'applications', label: 'Application review', href: '/portal/applications/' }] : [])],
+			home: '', base: `/portal/projects/${project.id}/`, param: 'page'
 		})),
-		...(aisf && !mine.some(p => p.tool === 'aisf') ? [{
-			// Named after the project the workspace belongs to, so it reads the same everywhere.
-			id: 'aisf', href: aisfProject && jobs ? `/portal/projects/${aisfProject.id}/` : '/portal/aisf/', label: aisfProject?.name ?? `AISF ${TERM.label}`, short: 'AISF', icon: aisfProject?.icon ?? 'fa-solid fa-graduation-cap', phone: !jobs,
-			// A fellow has the one page, so the entry opens it with nothing beneath.
-			views: aisf.views.length > 1 ? aisf.views : [], home: aisf.home, base: '/portal/aisf/', param: 'view'
-		} as Entry] : []),
 		// Reviewers who are not on the applications project still get it: the project's page
 		// (its people and activity are open to everyone with Projects), with the applications beneath.
 		...(reviews && !mine.some(p => p.tool === 'membership') ? [{
@@ -129,7 +128,6 @@
 		{ href: '/portal/events/', label: 'Events', icon: 'fa-solid fa-calendar-days', phone: true },
 		{ href: '/portal/forum/', label: 'Forum', icon: 'fa-solid fa-comments', phone: true },
 		{ href: '/portal/forecasts/', label: 'Forecasting', icon: 'fa-solid fa-chart-line' },
-		...(seesMeetings($me) ? [{ href: '/portal/meetings/', label: 'Member meetings', short: 'Meetings', icon: 'fa-solid fa-people-group' }] : []),
 		// People and Meetups are one entry, Community, with tabs on the pages (PeopleTabs). Fellows have Meetups only.
 		can($me?.role, 'directory')
 			? { href: '/portal/people/', label: 'Community', icon: 'fa-solid fa-user-group', phone: true }
@@ -138,9 +136,8 @@
 	] as Item[];
 	const toggleProject = (id: string) =>
 		setFold({ closed: fold.closed.includes(id) ? fold.closed.filter(item => item !== id) : [...fold.closed, id] });
-	// The Projects section's first entry, the list of every project.
-	const allProjects: Item = { href: '/portal/projects/', label: 'All projects', short: 'Projects', icon: 'fa-solid fa-shapes', phone: true };
-	$: yoursShut = jobs && fold.closed.includes('projects') && !fold.rail;
+	// Projects: the list of every project, with this person's own projects straight beneath it.
+	const allProjects: Item = { href: '/portal/projects/', label: 'Projects', icon: 'fa-solid fa-shapes', phone: true };
 	$: nav = [...general, ...(jobs ? [allProjects] : []), ...projects];
 
 	// A count sits on an entry with something waiting.
@@ -153,7 +150,7 @@
 		'/portal/projects/': waiting.filter(n => n.href === '/portal/projects/').length,
 		'/portal/membership/': waiting.filter(n => n.href === '/portal/membership/').length,
 		...(membership ? { [`/portal/projects/${membership.id}/`]: waiting.filter(n => n.href === '/portal/membership/').length } : {}),
-		...Object.fromEntries(mine.map(p => [`/portal/projects/${p.id}/`, waiting.filter(n => n.href === `/portal/projects/${p.id}/` || (p.tool === 'membership' && n.href === '/portal/membership/')).length]))
+		...Object.fromEntries(mine.map(p => [`/portal/projects/${p.id}/`, waiting.filter(n => n.href === `/portal/projects/${p.id}/` || (p.tool === 'membership' && n.href === '/portal/membership/') || (p === facilitation && n.href.startsWith('/portal/aisf/?view='))).length]))
 	} as Record<string, number>;
 
 	// Remembered per browser: whether the sidebar is folded down to icons (`rail`), how
@@ -199,6 +196,7 @@
 	// Projects entry is the list only; a project's own page lights up its sidebar entry.
 	// Whether a view beneath a sidebar entry is the page on show.
 	const viewOn = (entry: Entry, item: Entry['views'][number], url: URL) =>
+		item.href?.startsWith('/portal/aisf/?view=') ? url.pathname === '/portal/aisf/' && (url.searchParams.get('view') ?? (person ? aisfHome($db, person) : '')) === item.id :
 		item.href ? url.pathname + url.search === item.href : current(entry.base, url.pathname) && (url.searchParams.get(entry.param) ?? entry.home) === item.id;
 	const current = (href: string, path: string) =>
 		href === '/portal/' || href === '/portal/projects/' ? path === href : path.startsWith(href) || (href === '/portal/events/' && path.startsWith('/portal/attendance/')) || (href === '/portal/people/' && path.startsWith('/portal/meet/'));
@@ -242,22 +240,17 @@
 							{#if counts[item.href]}<span class="p-count" title="{counts[item.href]} waiting">{counts[item.href]}</span>{/if}
 						</a>
 					{/each}
-					<!-- Projects: their own section. All projects is the full list; Your projects, the ones
-					     this person is on, folds away. Fellows (no Projects page) get their AISF entry here, untitled. -->
+					<!-- Projects: the full list. Below a rule, AISF and Member meetings, then the projects
+					     this person is on, each with its pages. Fellows (no Projects page) get AISF alone. -->
 					{#if jobs}
-						<span class="p-nav-head">Projects</span>
 						<a href={allProjects.href} class:extra={!allProjects.phone} aria-current={current(allProjects.href, $page.url.pathname) ? 'page' : undefined} title={ABOUT[allProjects.href] ?? allProjects.label} data-tip-label={allProjects.label} data-tip-side="right">
 							{#if current(allProjects.href, $page.url.pathname)}<span class="p-pill" in:receive={{ key: 'nav' }} out:send={{ key: 'nav' }}></span>{/if}
 							<i class={allProjects.icon} aria-hidden="true"></i><span class="long">{allProjects.label}</span><span class="short">{allProjects.short ?? allProjects.label}</span>
 							{#if counts[allProjects.href]}<span class="p-count" title="{counts[allProjects.href]} waiting">{counts[allProjects.href]}</span>{/if}
 						</a>
-						{#if projects.length}
-							<button type="button" class="p-nav-sub" title="Show or hide your projects" aria-expanded={!yoursShut} on:click={() => toggleProject('projects')}>
-								<span>Your projects</span><i class="fa-solid fa-chevron-down" class:shut={yoursShut} aria-hidden="true"></i>
-							</button>
-						{/if}
 					{/if}
-					{#if projects.length && !yoursShut}
+					{#if projects.length}
+						<hr class="p-rule" />
 						<div class="p-sub" transition:slide={{ duration: calm ? 0 : 200, easing: cubicOut }}>
 						{#each projects as project (project.id)}
 							{@const here = current(project.href, $page.url.pathname) || (!!project.base && current(project.base, $page.url.pathname))}
@@ -266,7 +259,7 @@
 							<div class="p-project">
 								<a href={project.href} class:extra={!project.phone} class:parent={nested} aria-current={here ? 'page' : undefined} title={$db.projects.find(p => p.id === project.id)?.summary || ABOUT[project.href] || ABOUT[project.base] || project.label} data-tip-label={project.label} data-tip-side="right">
 									{#if here && (!nested || !project.views.some(item => viewOn(project, item, $page.url)))}<span class="p-pill" in:receive={{ key: 'nav' }} out:send={{ key: 'nav' }}></span>{/if}
-									<i class={project.icon} aria-hidden="true"></i><span class="long">{project.label}</span><span class="short">{project.short}</span>
+									<i class={project.icon} aria-hidden="true"></i><span class="long">{project.label}</span><span class="short">{project.short ?? project.label}</span>
 									{#if counts[project.href]}<span class="p-count" title="{counts[project.href]} waiting">{counts[project.href]}</span>{/if}
 								</a>
 								{#if project.views.length > 0}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DateField from '$lib/portal/components/DateField.svelte';
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import { askQuestion, db, me, peopleById, placeForecast, removeQuestion, resolveQuestion } from '$lib/portal/store';
@@ -76,7 +77,7 @@
 					<textarea class="p-input" rows="3" bind:value={question.detail} required maxlength="1000"></textarea>
 				</label>
 				<div class="askrow">
-					<label class="p-field"><span>Forecasting closes</span><input class="p-input" type="date" min={tomorrow} bind:value={question.closes} required /></label>
+					<div class="p-field"><span>Forecasting closes</span><DateField min={tomorrow} bind:value={question.closes} label="Forecasting closes" /></div>
 					<div class="p-field"><span>About</span><Select value={question.topic} label="About" options={[{ value: 'AI', label: 'AI' }, { value: 'MAIA', label: 'MAIA' }]} on:change={event => pickTopic(event.detail)} /></div>
 				</div>
 				{#if problem}<p class="p-error" role="alert">{problem}</p>{/if}
