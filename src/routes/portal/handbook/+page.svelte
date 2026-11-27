@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import { tick } from 'svelte';
 	import { fade, slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
@@ -42,7 +43,7 @@
 <div class="p-page wide">
 	<div class="p-head">
 		<div>
-			<h1>Handbook</h1>
+			<h1>Handbook<PageHelp /></h1>
 		</div>
 	</div>
 

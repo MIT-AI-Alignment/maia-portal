@@ -3,6 +3,7 @@
 	import ThemeInitializer from '$lib/components/ThemeInitializer.svelte';
 	import SitePopup from '$lib/components/SitePopup.svelte';
 	import MotionOrchestrator from '../components/MotionOrchestrator.svelte';
+	import SitePreview from '$lib/portal/components/SitePreview.svelte';
 </script>
 
 <svelte:head>
@@ -17,5 +18,6 @@
 <ThemeInitializer />
 <SitePopup />
 <MotionOrchestrator />
+<SitePreview />
 
 <slot />

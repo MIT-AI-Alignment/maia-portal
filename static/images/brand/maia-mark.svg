@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The MAIA mark alone, cut from the size 5 horizontal lockup (same geometry). Drawn in black so it
+     can be used as a CSS mask and filled with any colour. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="38 46 284 188">
+  <defs><clipPath id="mark-clip" clipPathUnits="userSpaceOnUse">
+    <rect x="-520" y="52.57918552036199" width="1400" height="174.84162895927602"/>
+  </clipPath></defs>
+  <polyline points="245.0271,52.5792 180.0000,227.4208 114.9729,52.5792 112.1855,227.4208 245.0271,52.5792 44.3774,227.4208 114.9729,52.5792 315.6226,227.4208 245.0271,52.5792 247.8145,227.4208 114.9729,52.5792"
+    fill="none" stroke="#000" stroke-width="12.402" stroke-linecap="square"
+    stroke-linejoin="miter" stroke-miterlimit="8" clip-path="url(#mark-clip)"/>
+</svg>

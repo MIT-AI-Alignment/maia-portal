@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import { fly } from 'svelte/transition';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
@@ -36,7 +37,7 @@
 <div class="p-page">
 	<div class="p-head">
 		<div>
-			<h1>AI Safety Fundamentals</h1>
+			<h1>AI Safety Fundamentals<PageHelp /></h1>
 			<p class="p-muted">{TERM.label}, {$db.people.filter(p => p.cohortId).length} fellows in {$db.cohorts.length} cohorts</p>
 		</div>
 		<a class="p-link out p-small" href="/aisf/">Curriculum</a>

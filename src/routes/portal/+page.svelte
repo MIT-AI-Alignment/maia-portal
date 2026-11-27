@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import { groupOf, notices, prompts } from '$lib/portal/notices';
 	import { activity as entriesOf, feed } from '$lib/portal/activity';
 	import Select from '$lib/portal/components/Select.svelte';
@@ -92,7 +93,7 @@
 <div class="p-page">
 	<div class="p-head">
 		<div>
-			<h1>{longDay(now)}</h1>
+			<h1>{longDay(now)}<PageHelp /></h1>
 			<p class="p-muted">
 				{person.name}{#if !over && (person.cohortId || person.role !== 'member')}, AISF {TERM.label}, week {week} of {TERM.weeks}{/if}
 			</p>

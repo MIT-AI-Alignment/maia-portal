@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	// Reviewing AISF applications, for whoever directs AISF. It sits under the AISF logistics
 	// project. Each application opens to everything the form and its reviewers recorded:
 	// the answers, each director's stance, the AI reviews and scores, whether they applied
@@ -44,7 +45,7 @@
 <div class="p-page">
 	<div class="p-head">
 		<div>
-			<h1>Application review</h1>
+			<h1>Application review<PageHelp /></h1>
 			<p class="p-muted">{counts.map(([label, n]) => `${n} ${label.toLowerCase()}`).join(', ')}</p>
 		</div>
 		{#if project}<a title="Open this project’s people and logged activity" class="p-btn" href="/portal/projects/{project.id}/">AISF logistics</a>{/if}

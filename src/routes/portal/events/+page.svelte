@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import Select from '$lib/portal/components/Select.svelte';
 	import { db, me, canSee, toggleCheckin } from '$lib/portal/store';
@@ -53,7 +54,7 @@
 <div class="p-page">
 	<div class="p-head">
 		<div>
-			<h1>Events</h1>
+			<h1>Events<PageHelp /></h1>
 		</div>
 		<div class="top">
 			<a title="See which events you were checked in to" class="p-btn" href="/portal/attendance/">Your attendance</a>

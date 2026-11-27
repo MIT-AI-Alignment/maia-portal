@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import { db, me, canSee } from '$lib/portal/store';
 	import { TERM, currentWeek, weekRange } from '$lib/portal/model';
 	import { shortDay, when } from '$lib/portal/format';
@@ -31,7 +32,7 @@
 <div class="p-page narrow">
 	<div class="p-head">
 		<div>
-			<h1>Your attendance</h1>
+			<h1>Your attendance<PageHelp /></h1>
 			<p class="p-muted">
 				{attended.length} of {pastEvents.length} events{#if person.cohortId}, {sessionsAttended} of {sessionsHeld} AISF sessions{/if}.
 				Organizers record check-ins; ask one if something is missing.

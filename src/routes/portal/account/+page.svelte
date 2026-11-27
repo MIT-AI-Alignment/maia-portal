@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { MEETINGS_PER_MONTH, lastMonths, monthRecord } from '$lib/portal/meetings';
@@ -8,6 +9,7 @@
 	import Select from '$lib/portal/components/Select.svelte';
 	import { shortDay } from '$lib/portal/format';
 	import RoleTag from '$lib/portal/components/RoleTag.svelte';
+	import HistoryView from '$lib/portal/components/HistoryView.svelte';
 
 	const ROLE_KEYS = Object.keys(ROLES) as Role[];
 	const NOTICE_KINDS = Object.keys(NOTICES) as NoticeKind[];
@@ -112,19 +114,31 @@
 		...(person.cohortId ? [{ label: 'AISF', value: `Fellow in cohort ${person.cohortId}`, detail: '', tone: 'ok' }] : []),
 		...(facilitates.length ? [{ label: 'Facilitating', value: `Cohort ${facilitates.join(' and ')}`, detail: '', tone: 'ok' }] : [])
 	] as { label: string; value: string; detail: string; tone: Tone }[];
+	// ?tab=history opens the History tab (old /portal/history/ links land here).
+	$: tab = $page.url.searchParams.get('tab') === 'history' ? 'history' : 'account';
+	const show = (to: 'account' | 'history') => goto(to === 'history' ? '?tab=history' : '?', { replaceState: true, noScroll: true, keepFocus: true });
 </script>
 
-<svelte:head><title>Account | MAIA portal</title></svelte:head>
+<svelte:head><title>{tab === 'history' ? 'History' : 'Account'} | MAIA portal</title></svelte:head>
 
 <div class="p-page narrow">
 	<div class="p-head">
 		<div>
-			<h1>Account</h1>
+			<h1>Account<PageHelp /></h1>
 			<p class="p-muted">{person.email}{#if person.joined}, joined {shortDay(person.joined)}{/if}</p>
 		</div>
 		<button title="Sign out of the portal on this browser" type="button" class="p-btn" on:click={() => { signOut(); goto('/portal/login/'); }}>Sign out</button>
 	</div>
 
+	<!-- Settings, and the person's own history (what used to be the History page). -->
+	<div class="p-tabs" role="tablist">
+		<button role="tab" aria-selected={tab === 'account'} on:click={() => show('account')}>Account</button>
+		<button role="tab" aria-selected={tab === 'history'} on:click={() => show('history')}>History</button>
+	</div>
+
+	{#if tab === 'history'}
+		<HistoryView />
+	{:else}
 	<div class="p-stack">
 		<section class="p-card">
 			<header><h2 class="with-help">Your status <a class="help" href="/portal/handbook/" title="Open the handbook" aria-label="Open the handbook">?</a></h2></header>
@@ -143,6 +157,15 @@
 				{/each}
 			</ul>
 		</section>
+
+		<a class="p-card handbook" href="/portal/handbook/" title="Open the handbook">
+			<i class="fa-solid fa-book-open" aria-hidden="true"></i>
+			<span>
+				<strong>How MAIA works</strong>
+				<span class="p-small p-muted">The handbook: roles, programs, meetings, projects and who to ask.</span>
+			</span>
+			<i class="fa-solid fa-arrow-right go" aria-hidden="true"></i>
+		</a>
 
 		<section class="p-card">
 			<header><h2>Your role</h2><RoleTag role={person.role} /></header>
@@ -240,9 +263,15 @@
 			</form>
 		</section>
 	</div>
+	{/if}
 </div>
 
 <style>
+	.handbook { display: flex; align-items: center; gap: 14px; padding: 14px 16px; color: inherit; text-decoration: none; }
+	.handbook > i:first-child { font-size: 18px; color: var(--maia-accent); width: 22px; text-align: center; }
+	.handbook > span { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+	.handbook .go { color: var(--maia-muted); font-size: 13px; transition: color 160ms ease; }
+	.handbook:hover strong, .handbook:hover .go { color: var(--maia-accent); }
 	h3 { margin: 16px 0 6px; }
 	.perks + h3 { margin-top: 18px; }
 	.perks { margin: 0; padding-left: 18px; list-style: disc; }

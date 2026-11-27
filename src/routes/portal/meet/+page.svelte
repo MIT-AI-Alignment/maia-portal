@@ -1,7 +1,9 @@
 <script lang="ts">
+	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import Select from '$lib/portal/components/Select.svelte';
 	import { page } from '$app/stores';
+	import PeopleTabs from '$lib/portal/components/PeopleTabs.svelte';
 	import { assignBig, bookMeeting, canMeet, db, matchBigs, me, pairingPool, peopleById, proposeTime, respondMeeting, runPairing, setAvailability, setBigLittle, setPairUp } from '$lib/portal/store';
 	import { DAYS, DAY_NAMES, PLACES, tableLabel, week, type Place } from '$lib/portal/pairing';
 	import { PAIRINGS, can, type Meeting, type PairingKind } from '$lib/portal/model';
@@ -95,10 +97,12 @@
 <div class="p-page">
 	<div class="p-head">
 		<div>
-			<h1>Meetups</h1>
+			<h1>{can($me?.role, 'directory') ? 'Community' : 'Meetups'}<PageHelp /></h1>
 		</div>
 		{#if !booking && options.length}<button title="Ask someone to meet, with a time and place" type="button" class="p-btn primary" on:click={() => (booking = true)}>Book a one-on-one</button>{/if}
 	</div>
+
+	<PeopleTabs />
 
 	<section class="p-card when">
 		<header><h2>When you can meet</h2><a title="Mark when you are usually free, so pairings and dinners can be scheduled" class="p-btn small" class:primary={!slots.size} href="/portal/meet/availability/">{slots.size ? 'Edit' : 'Set your times'}</a></header>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import { tick } from 'svelte';
 	import { page } from '$app/stores';
@@ -122,12 +123,12 @@
 <svelte:document on:selectionchange={() => { if (!window.getSelection()?.toString()) { if (!noting) pending = null; } }} />
 
 <div class="p-page">
-	<p class="crumb"><a class="p-link" href="/portal/forum/">Forum</a></p>
+	<a class="p-back" href="/portal/forum/"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Back to the forum</a>
 	{#if !post}
 		<p class="p-card p-empty">This post does not exist.</p>
 	{:else}
 		<header class="post-head">
-			<h1>{post.title}</h1>
+			<h1>{post.title}<PageHelp /></h1>
 			<div class="byline">
 				{#if post.byline}
 					<strong>{post.byline}</strong>
@@ -235,7 +236,6 @@
 <style>
 	.post-head { margin: 12px 0 8px; max-width: 720px; }
 	.post-head h1 { font-size: 26px; line-height: 1.25; }
-	.crumb { margin: 0 0 6px; }
 	.toolbar .icon { width: 30px; text-align: center; }
 	.legend { position: relative; }
 	.legend summary { list-style: none; cursor: pointer; padding: 4px 8px; color: var(--maia-muted); border-radius: 4px; }

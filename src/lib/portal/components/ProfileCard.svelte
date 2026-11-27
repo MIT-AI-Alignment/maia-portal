@@ -26,5 +26,6 @@
 
 <style>
 	.veil { position: fixed; inset: 0; z-index: 60; }
-	.card { position: fixed; z-index: 61; padding: 14px 16px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14); max-height: calc(100vh - 16px); overflow-y: auto; }
+	.card { position: fixed; z-index: 61; padding: 14px 16px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14); max-height: calc(100vh - 16px); overflow-y: auto; scrollbar-width: none; }
+	.card::-webkit-scrollbar { display: none; }
 </style>

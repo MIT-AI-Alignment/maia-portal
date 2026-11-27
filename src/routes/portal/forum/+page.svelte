@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import { goto } from '$app/navigation';
 	import { addPost, db, me, peopleById } from '$lib/portal/store';
 	import { can } from '$lib/portal/model';
@@ -20,6 +21,40 @@
 		};
 	}).sort((a, b) => b.latest.localeCompare(a.latest));
 
+	// Pasting or typing a link fills in the title and the article's text; anything already
+	// typed in the summary is kept above it.
+	let reading = false;
+	let readError = '';
+	let lastRead = '';
+	async function readArticle(link = url.trim()) {
+		if (!/^https?:\/\/\S+\.\S+/.test(link) || link === lastRead) return;
+		lastRead = link;
+		reading = true;
+		readError = '';
+		try {
+			const response = await fetch(`/portal/api/article?url=${encodeURIComponent(link)}`);
+			const page = await response.json();
+			if (!response.ok) throw new Error(page.message ?? 'That page could not be read.');
+			url = page.url;
+			// A post made from a link is a linkpost, and says so.
+			const name = title.trim() || page.title;
+			title = /^linkpost:/i.test(name) ? name : `Linkpost: ${name}`;
+			const byline = [page.author, page.site].filter(Boolean).join(', ');
+			const body = page.paragraphs.length ? page.paragraphs : page.description ? [page.description] : [];
+			if (!body.length) throw new Error('Found the page, but no article text on it.');
+			text = [text.trim(), byline ? `From ${byline}.` : '', ...body].filter(Boolean).join('\n\n');
+		} catch (problem) {
+			readError = problem instanceof Error ? problem.message : 'That page could not be read.';
+			lastRead = '';
+		} finally {
+			reading = false;
+		}
+	}
+	function pasted(event: ClipboardEvent) {
+		const link = event.clipboardData?.getData('text')?.trim();
+		if (link && /^https?:\/\//.test(link)) setTimeout(() => readArticle(link));
+	}
+
 	function publish() {
 		const id = addPost(title, text, url.trim() || undefined);
 		if (id) goto(`/portal/forum/${id}/`);
@@ -31,17 +66,27 @@
 <div class="p-page narrow">
 	<div class="p-head">
 		<div>
-			<h1>Forum</h1>
+			<h1>Forum<PageHelp /></h1>
+			<p class="p-muted intro">Post any article you find interesting: paste its link and the post fills itself in. Everyone can comment, highlight passages and react to what others marked.</p>
 		</div>
 		{#if canPost && !writing}<button title="Write a post for the forum" type="button" class="p-btn primary" on:click={() => (writing = true)}>New post</button>{/if}
 	</div>
 
 	{#if writing}
 		<form class="p-card p-pad p-stack" on:submit|preventDefault={publish}>
-			<label class="p-field"><span>Title</span><input class="p-input" bind:value={title} required /></label>
-			<label class="p-field"><span>Link to the original (optional)</span><input class="p-input" type="url" bind:value={url} /></label>
 			<label class="p-field">
-				<span>Your summary or take</span>
+				<span>Link to the article</span>
+				<span class="paste">
+					<input class="p-input" type="url" placeholder="Paste a link and the title and text fill in" bind:value={url} on:paste={pasted} on:change={() => readArticle()} />
+					<button title="Read the article at this link into the post" type="button" class="p-btn" disabled={reading || !url.trim()} on:click={() => ((lastRead = ''), readArticle())}>
+						{#if reading}<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Reading{:else}<i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Fill in{/if}
+					</button>
+				</span>
+				{#if readError}<span class="p-error">{readError}</span>{/if}
+			</label>
+			<label class="p-field"><span>Title</span><input class="p-input" bind:value={title} required /></label>
+			<label class="p-field">
+				<span>Your take, then the article’s text</span>
 				<textarea class="p-input" rows="8" bind:value={text} required></textarea>
 			</label>
 			<div>
@@ -69,6 +114,9 @@
 </div>
 
 <style>
+	.intro { max-width: 60ch; }
+	.paste { display: flex; gap: 8px; }
+	.paste .p-btn { height: auto; flex: none; }
 	.posts { margin-top: 20px; }
 	.posts li { padding: 14px 16px; }
 	.title { display: block; font-weight: 650; font-size: 16px; }

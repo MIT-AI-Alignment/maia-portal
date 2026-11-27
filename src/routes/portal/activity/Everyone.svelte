@@ -111,7 +111,7 @@
 	}
 	.cell.deep { color: #fff; }
 	.cell.empty { background: color-mix(in srgb, var(--maia-ink) 5%, transparent); box-shadow: none; }
-	.cell:hover { filter: brightness(1.12); translate: 0 -1px; box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 22%, transparent), 0 3px 8px color-mix(in srgb, var(--maia-accent) 22%, transparent); }
+	.cell:hover { filter: brightness(1.12); box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 22%, transparent), 0 3px 8px color-mix(in srgb, var(--maia-accent) 22%, transparent); }
 	.cell.empty:hover { background: color-mix(in srgb, var(--maia-ink) 10%, transparent); box-shadow: none; }
 	.cell.on { box-shadow: 0 0 0 2px var(--maia-card), 0 0 0 4px var(--maia-accent); }
 	.bar { flex-wrap: wrap; gap: 10px; }

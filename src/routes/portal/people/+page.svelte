@@ -1,7 +1,9 @@
 <script lang="ts">
+	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import Select from '$lib/portal/components/Select.svelte';
 	import { db, me, setRole, setStanding, setTitles } from '$lib/portal/store';
+	import PeopleTabs from '$lib/portal/components/PeopleTabs.svelte';
 	import { ROLES, can, standing, type Role, type Standing } from '$lib/portal/model';
 	const ORDER: Standing[] = ['active', 'inactive', 'alum'];
 	const stand = (id: string, to: unknown) => setStanding(id, to as Standing);
@@ -47,12 +49,12 @@
 	const ROLE_OPTIONS = ROLE_KEYS.map(key => ({ value: key as string, label: ROLES[key].label }));
 </script>
 
-<svelte:head><title>People | MAIA portal</title></svelte:head>
+<svelte:head><title>Community | MAIA portal</title></svelte:head>
 
 <div class="p-page">
 	<div class="p-head">
 		<div>
-			<h1>People</h1>
+			<h1>Community<PageHelp /></h1>
 			<p class="p-muted">{ROLE_KEYS.map(key => `${$db.people.filter(p => p.role === key).length} ${key}s`).join(', ')}, {$db.people.filter(p => standing(p) === 'inactive').length} inactive, {$db.people.filter(p => p.alum).length} alums</p>
 		</div>
 		{#if canEdit}
@@ -63,6 +65,8 @@
 			{/if}
 		{/if}
 	</div>
+
+	<PeopleTabs />
 
 	{#if !allowed}
 		<p class="p-card p-empty">Only members, organizers and exec can see this page.</p>

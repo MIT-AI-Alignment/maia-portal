@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	// A normal week, in half-hours. Pick where you would meet, then drag across the
 	// times you are free; drag again over them to clear. It repeats every week and is
 	// what the weekly pairing and the dinner tables are built from.
@@ -77,7 +78,7 @@
 	<div class="p-head">
 		<div>
 			<p><a class="p-link" href="/portal/meet/">Meetups</a></p>
-			<h1>When you can meet</h1>
+			<h1>When you can meet<PageHelp /></h1>
 		</div>
 		<a title="Go back to Meetups. Your times are already saved." class="p-btn primary" href="/portal/meet/">Done</a>
 	</div>

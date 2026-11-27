@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import Spark from '$lib/portal/components/Spark.svelte';
 	import { activity, hours as total, lastWeeks, weekly } from '$lib/portal/activity';
@@ -70,7 +71,7 @@
 <div class="p-page">
 	<div class="p-head">
 		<div>
-			<h1>Projects</h1>
+			<h1>Projects<PageHelp /></h1>
 		</div>
 		{#if allowed && !proposing && !view}<button title="Suggest a new project. An exec approves it before it goes live." type="button" class="p-btn primary" on:click={() => (proposing = true)}>Propose a project</button>{/if}
 	</div>

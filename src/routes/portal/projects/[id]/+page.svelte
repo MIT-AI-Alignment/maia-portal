@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { rsvpHost } from '$lib/portal/events';
+	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import { slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import Who from '$lib/portal/components/Who.svelte';
@@ -140,7 +141,7 @@
 	{:else}
 		<div class="p-head">
 			<div>
-				<h1><i class="{project.icon} mark" aria-hidden="true"></i>{#if current}<a href="/portal/projects/{project.id}/" title="Open the project’s people and activity">{project.name}</a>{:else}{project.name}{/if}</h1>
+				<h1><i class="{project.icon} mark" aria-hidden="true"></i>{#if current}<a href="/portal/projects/{project.id}/" title="Open the project’s people and activity">{project.name}</a>{:else}{project.name}{/if}<PageHelp /></h1>
 				<p class="p-muted">
 					{audience(project)}{project.open ? ', open to join' : ''}{project.status !== 'active' ? `, ${project.status === 'closed' ? 'archived' : project.status}` : ''}{stepped ? ', you are inactive' : ''}
 				</p>
@@ -157,7 +158,7 @@
 					<button type="button" class="p-btn" title={stepped ? 'You get reminders again' : 'You stay on the project but get no reminders'} on:click={() => setProjectActive(project.id, stepped)}>
 						{stepped ? 'Mark myself active' : 'Mark myself inactive'}
 					</button>
-					<button title="Take yourself off this project. Your logged activity stays." type="button" class="p-btn leave" on:click={leave}>Leave</button>
+					<button title="Take yourself off this project. Your logged activity stays." type="button" class="p-btn danger" on:click={leave}><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>Leave project</button>
 				{:else if inside && project.status === 'active' && project.open}
 					{#if asked}
 						<button title="Take back your request to join" type="button" class="p-btn" aria-pressed="true" on:click={() => askToJoin(project.id)}>Withdraw request</button>
@@ -226,7 +227,7 @@
 							{#if project.status === 'closed'}
 								<button title="Make the project active again. It returns to people’s sidebars." type="button" class="p-btn" on:click={() => updateProject(project.id, { status: 'active' })}>Restore project</button>
 							{:else}
-								<button title="Archive the project for everyone. Its activity and pages are kept. You are asked to confirm." type="button" class="p-btn leave" on:click={archive}>Archive project</button>
+								<button title="Archive the project for everyone. Its activity and pages are kept. You are asked to confirm." type="button" class="p-btn danger" on:click={archive}><i class="fa-solid fa-box-archive" aria-hidden="true"></i>Archive project</button>
 							{/if}
 						</div>
 							</div>
@@ -327,7 +328,6 @@
 
 <style>
 	.buttons { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
-	.leave { color: var(--p-bad); border-color: color-mix(in srgb, var(--p-bad) 45%, transparent); }
 	h1 a { color: inherit; }
 	.mark { color: var(--maia-accent); font-size: 0.8em; margin-right: 10px; }
 	.icons { display: grid; gap: 4px; }

@@ -1,0 +1,75 @@
+// What someone has to be at soon: AISF sessions they run, cover or attend, events they said
+// they are going to or registered for, and confirmed one-on-ones. Shown as flags in the top
+// right of the portal when a page loads (components/DutyFlags.svelte).
+import { TERM, weekRange } from './model';
+import type { Database, Person, PortalEvent } from './model';
+import { cohortSessions } from './actions';
+import { sectionPlace, signupOf } from './events';
+
+export type Duty = {
+	id: string;
+	role: string; // "Facilitating", "Covering", "Fellow", "Going", "Registered", "One-on-one"
+	icon: string;
+	title: string;
+	start: string;
+	end?: string;
+	place?: string;
+	href: string;
+};
+
+export function duties(d: Database, person: Person, calendar: PortalEvent[] = [], now = new Date(), hours = 48): Duty[] {
+	const from = now.getTime();
+	const until = from + hours * 36e5;
+	// Still going, or starting within the window.
+	const soon = (start: string, end?: string) => Date.parse(end ?? start) >= from && Date.parse(start) <= until;
+	const list: Duty[] = [];
+
+	for (const cohort of d.cohorts) {
+		const runs = cohort.facilitatorIds.includes(person.id);
+		const attends = person.cohortId === cohort.id;
+		const covers = (cohort.away ?? []).some(a => a.coverId === person.id);
+		if (!runs && !attends && !covers) continue;
+		cohortSessions(d, cohort.id, TERM.weeks, week => weekRange(week).start).forEach((session, index) => {
+			if (!soon(session.start, session.end)) return;
+			const week = index + 1;
+			const away = (cohort.away ?? []).filter(a => a.week === week);
+			const covering = away.find(a => a.coverId === person.id);
+			const off = away.some(a => a.personId === person.id);
+			let role = '';
+			if (covering) role = 'Covering';
+			else if (runs && !off) role = 'Facilitating';
+			else if (attends) role = 'Fellow';
+			if (!role) return;
+			const awayName = covering ? d.people.find(p => p.id === covering.personId)?.name : '';
+			list.push({
+				id: session.id, role, icon: role === 'Fellow' ? 'fa-solid fa-graduation-cap' : 'fa-solid fa-chalkboard-user',
+				title: `AISF week ${week}, cohort ${cohort.id}${awayName ? ` (for ${awayName})` : ''}`,
+				start: session.start, end: session.end, place: cohort.room, href: '/portal/aisf/'
+			});
+		});
+	}
+
+	for (const event of [...d.events, ...calendar]) {
+		if (event.source === 'aisf' || !soon(event.start, event.end)) continue;
+		const signup = signupOf(event, person.id);
+		if (signup) {
+			list.push({
+				id: event.id, role: signup.waiting ? `Waiting list, #${signup.waiting}` : 'Registered', icon: 'fa-solid fa-user-check',
+				title: event.title, start: event.start, end: event.end, place: sectionPlace(signup.section), href: '/portal/events/'
+			});
+		} else if ((d.rsvps[event.id] ?? []).includes(person.id)) {
+			list.push({ id: event.id, role: 'Going', icon: 'fa-solid fa-calendar-check', title: event.title, start: event.start, end: event.end, place: event.location, href: '/portal/events/' });
+		}
+	}
+
+	for (const meeting of d.meetings) {
+		if (meeting.status !== 'confirmed' || !meeting.at || ![meeting.a, meeting.b].includes(person.id) || !soon(meeting.at)) continue;
+		const other = d.people.find(p => p.id === (meeting.a === person.id ? meeting.b : meeting.a));
+		list.push({
+			id: meeting.id, role: 'One-on-one', icon: 'fa-solid fa-mug-hot', title: `One-on-one with ${other?.name ?? 'someone'}`,
+			start: meeting.at, place: meeting.place, href: '/portal/meet/'
+		});
+	}
+
+	return list.sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+}

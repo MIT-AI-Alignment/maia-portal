@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	// Member meetings, for active members and up: the ones coming, your own count against
 	// two a month, and for organizers how every active member stands.
 	import { goto } from '$app/navigation';
@@ -38,10 +39,10 @@
 <div class="p-page">
 	<div class="p-head">
 		<div>
-			<h1>Member meetings</h1>
+			<h1>Member meetings<PageHelp /></h1>
 			<p class="p-muted">Active members come to {MEETINGS_PER_MONTH} a month</p>
 		</div>
-		{#if adds}<button type="button" class="p-btn primary" title="Put a member meeting on the schedule" on:click={() => editing.set('new')}>Add meeting</button>{/if}
+		{#if adds}<button type="button" class="p-btn primary" title="Put a member meeting on the schedule" on:click={() => editing.set('new-meeting')}>Add member meeting</button>{/if}
 	</div>
 
 	<div class="p-grid two">
