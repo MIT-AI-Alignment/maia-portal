@@ -214,7 +214,7 @@ export const CURRENT: Design = {
 	countStyle: 'solid', countColor: 'red', countSize: 18, countRadius: 9, countWeight: 700,
 	flagAlpha: 78, flagBlur: 18, flagEdge: 'accent', flagRadius: 6, flagWidth: 340, flagSpot: 'top-right', flagIcon: 'circle', flagPole: true, flagGlow: 40,
 	rCard: 4, rNav: 2, rInput: 3, hInput: 32, sInput: 14,
-	fTitle: 'Chakra Petch', wTitle: 300, sTitle: 30, lsTitle: -20, gradTitle: false, fSub: 'Outfit', wSub: 300, upperSub: true, fBody: 'Chakra Petch', sBody: 15.5,
+	fTitle: 'Chakra Petch', wTitle: 300, sTitle: 30, lsTitle: -20, gradTitle: false, fSub: 'Outfit', wSub: 350, upperSub: true, fBody: 'Chakra Petch', sBody: 15.5,
 	btn: 'glass', secondary: 'outline', rBtn: 1, hBtn: 34, pxBtn: 14, wBtn: 600, upperBtn: false, lsBtn: 0, nudgeBtn: 1.5, glowBtn: 48
 };
 

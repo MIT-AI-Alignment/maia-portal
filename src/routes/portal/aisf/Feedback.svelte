@@ -8,7 +8,7 @@
 
 	// Averages are shown only from three responses up, so no rating can be traced to one fellow.
 	const MINIMUM = 3;
-	const QUESTIONS = [['session', 'Session enjoyment'], ['readings', 'Readings'], ['facilitation', 'Discussion quality']] as const;
+	const QUESTIONS = [['readings', 'Content'], ['facilitation', 'Discussions'], ['session', 'Enjoyed overall']] as const;
 	const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
 
 	let week = currentWeek();
@@ -20,7 +20,8 @@
 				scores: forms.length >= MINIMUM ? QUESTIONS.map(([key, label]) => ({ label, value: average(forms.map(f => f[key])) })) : null,
 				// What fellows wrote, longest first, without their names.
 				updates: forms.map(f => f.takeaway.trim()).filter(Boolean).sort((a, b) => b.length - a.length),
-				other: forms.map(f => f.improve.trim()).filter(Boolean).sort((a, b) => b.length - a.length)
+				other: forms.map(f => f.improve.trim()).filter(Boolean).sort((a, b) => b.length - a.length),
+				vibes: forms.map(f => f.vibes?.trim() ?? '').filter(Boolean).sort((a, b) => b.length - a.length)
 			};
 		})
 		.sort((a, b) => a.start.localeCompare(b.start));
@@ -58,8 +59,12 @@
 					<ul class="said">{#each card.updates as text}<li class="p-answer">{@html answerHtml(text)}</li>{/each}</ul>
 				{/if}
 				{#if card.other.length}
-					<h4>Suggestions <span class="p-muted">{card.other.length}</span></h4>
+					<h4>Curriculum and facilitator feedback <span class="p-muted">{card.other.length}</span></h4>
 					<ul class="said">{#each card.other as text}<li class="p-answer">{@html answerHtml(text)}</li>{/each}</ul>
+				{/if}
+				{#if card.vibes.length}
+					<h4>Vibes box <span class="p-muted">{card.vibes.length}</span></h4>
+					<ul class="said">{#each card.vibes as text}<li class="p-answer">{@html answerHtml(text)}</li>{/each}</ul>
 				{/if}
 			</section>
 		{/each}

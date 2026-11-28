@@ -15,7 +15,7 @@ export const TOURS: Tour[] = [
 			{ at: '[data-tour="schedule"]', title: 'Schedule', text: 'Events and your sessions for the next two weeks. Click a day on the calendar to see that day.' },
 			{ at: 'card:MAIA calendars', title: 'MAIA calendars', text: '“Add to my calendar” subscribes your Google Calendar to that calendar.' },
 			{ at: '[data-tour="around"]', title: 'Around MAIA', text: 'Recent project activity and forum posts.' },
-			{ at: side('/portal/projects/'), title: 'Sidebar', text: 'Shared pages are at the top. Your projects are below, each with its pages.' },
+			{ at: side('/portal/projects/'), title: 'Sidebar', text: 'Shared pages are at the top. Below them, Activities (AISF and member meetings) and Projects, each opening a page that lists them all.' },
 			{ at: '.p-user', title: 'Account', text: 'Your bio, year, course and contact details. Sign out is here too.' },
 			{ at: '[data-tour="guide"]', title: 'Guide', text: 'Opens this walkthrough for the page you are on.' }
 		]
@@ -33,7 +33,7 @@ export const TOURS: Tour[] = [
 		steps: [
 			{ at: '[data-tour="hours"]', title: 'Hours by week', text: 'A row per project and a column per week. Darker means more hours. Click a cell to see its entries.' },
 			{ at: '[data-tour="log"]', title: 'All entries', text: 'Every entry from every project, newest first. Filter by project or person.' },
-			{ at: '.p-main .p-tabs', title: 'Tabs', text: 'Projects lists the projects. Activity is this page.' }
+			{ at: '.p-main .p-tabs', title: 'Tabs', text: 'Projects lists the projects. Summary is this page.' }
 		]
 	},
 	{

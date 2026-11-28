@@ -37,14 +37,14 @@ export function view(d: Database, me: Person): Database {
 			const rest = organizer || !kept.history ? kept : { ...kept, history: kept.history.map(({ status: _status, sessions: _sessions, weeks: _weeks, ...line }) => line) };
 			return member || facilitators.has(p.id) ? rest : { ...rest, email: '', year: '', course: '' };
 		}),
-		events: d.events.filter(event => canSee(event.audience, me.role)),
+		events: d.events.filter(event => canSee(event.kind === 'meeting' ? 'members' : event.audience, me.role)),
 		checkins: organizer ? d.checkins : Object.fromEntries(
 			Object.entries(d.checkins).filter(([, people]) => people.includes(me.id)).map(([id]) => [id, [me.id]])),
 		applications: director ? d.applications : [],
 		// Whoever directs AISF reads the forms in full: the ratings and what each fellow wrote.
 		// Facilitators and other organizers learn only that a form came in and for which session.
 		forms: director ? d.forms
-			: organizer ? d.forms.map(f => (f.personId === me.id ? f : { ...f, takeaway: '', improve: '', session: 0, readings: 0, facilitation: 0 })) : mine(d.forms),
+			: organizer ? d.forms.map(f => (f.personId === me.id ? f : { ...f, takeaway: '', improve: '', vibes: undefined, session: 0, readings: 0, facilitation: 0 })) : mine(d.forms),
 		register: organizer ? d.register : mine(d.register),
 		standouts: organizer ? d.standouts : [],
 		// Facilitators need to know who is visiting which session, but not why.

@@ -79,6 +79,7 @@
 		'/portal/forum/': 'Articles members found interesting, with comments and highlights on the text.',
 		'/portal/forecasts/': 'Forecast questions about AI and MAIA, scored on a leaderboard.',
 		'/portal/projects/': 'Every MAIA project. Join one, propose one, and log the hours you put in.',
+		'/portal/activities/': 'What MAIA runs that you take part in: the AISF fellowship and member meetings.',
 		'/portal/meetings/': 'Upcoming member meetings, and how many you have been to this month.',
 		'/portal/people/': 'The member directory, and meetups: one-on-ones, weekly pairs and dinners.',
 		'/portal/meet/': 'One-on-ones with your facilitators and members, weekly pairs and group dinners.',
@@ -89,8 +90,8 @@
 
 	$: jobs = can($me?.role, 'jobs');
 	$: person = $me;
-	// Below Projects, after a rule: AISF (the fellowship, with its views beneath for those who
-	// run it), Member meetings, then the projects this person is on, each with its own pages.
+	// Below the shared pages, two labelled sections: Activities (AISF for fellows, Member
+	// meetings for active members) and Projects (the ones this person is on, each with its pages).
 	// A view is one of the entry's own (?param=id on its base) or, with `href`, a page elsewhere.
 	type Entry = Item & { id: string; views: { id: string; label: string; href?: string }[]; home: string; base: string; param: string };
 	// AISF is the fellow's entry, their cohort. Facilitators and directors get the fellowship's
@@ -103,12 +104,14 @@
 	$: reviews = !!person && can(person.role, 'approvals');
 	$: mine = person ? $db.projects.filter(p => p.status === 'active' && (onProject(p, person.id) || (runs && p === facilitation))).sort((a, b) => a.name.localeCompare(b.name)) : [];
 	$: membership = $db.projects.find(p => p.tool === 'membership' && p.status === 'active');
-	$: projects = [
+	$: activities = [
 		...(fellow ? [{
 			id: 'aisf', href: '/portal/aisf/', label: 'AISF', icon: 'fa-solid fa-graduation-cap', phone: !jobs,
 			views: [], home: '', base: '', param: ''
 		} as Entry] : []),
-		...(seesMeetings($me) ? [{ id: 'meetings', href: '/portal/meetings/', label: 'Member meetings', short: 'Meetings', icon: 'fa-solid fa-calendar-check', phone: false, views: [], home: '', base: '', param: '' } as Entry] : []),
+		...(seesMeetings($me) ? [{ id: 'meetings', href: '/portal/meetings/', label: 'Member meetings', short: 'Meetings', icon: 'fa-solid fa-calendar-check', phone: false, views: [], home: '', base: '', param: '' } as Entry] : [])
+	];
+	$: projects = [
 		...mine.map((project): Entry => ({
 			id: project.id, href: `/portal/projects/${project.id}/`, label: project.name, icon: project.icon, phone: false,
 			// Beneath a project: its own pages (the Overview is on the project's page), and for the
@@ -136,9 +139,12 @@
 	] as Item[];
 	const toggleProject = (id: string) =>
 		setFold({ closed: fold.closed.includes(id) ? fold.closed.filter(item => item !== id) : [...fold.closed, id] });
-	// Projects: the list of every project, with this person's own projects straight beneath it.
-	const allProjects: Item = { href: '/portal/projects/', label: 'Projects', icon: 'fa-solid fa-shapes', phone: true };
-	$: nav = [...general, ...(jobs ? [allProjects] : []), ...projects];
+	// Each section's label opens a page listing all of them, so an empty section still leads somewhere.
+	$: sections = [
+		{ id: 'activities', href: '/portal/activities/', label: 'Activities', icon: 'fa-solid fa-person-chalkboard', phone: false, entries: activities },
+		...(jobs ? [{ id: 'projects', href: '/portal/projects/', label: 'Projects', icon: 'fa-solid fa-shapes', phone: true, entries: projects }] : [])
+	];
+	$: nav = [...general, ...sections, ...activities, ...projects];
 
 	// A count sits on an entry with something waiting.
 	$: waiting = person ? notices($db, person) : [];
@@ -240,50 +246,46 @@
 							{#if counts[item.href]}<span class="p-count" title="{counts[item.href]} waiting">{counts[item.href]}</span>{/if}
 						</a>
 					{/each}
-					<!-- Projects: the full list. Below a rule, AISF and Member meetings, then the projects
-					     this person is on, each with its pages. Fellows (no Projects page) get AISF alone. -->
-					{#if jobs}
-						<a href={allProjects.href} class:extra={!allProjects.phone} aria-current={current(allProjects.href, $page.url.pathname) ? 'page' : undefined} title={ABOUT[allProjects.href] ?? allProjects.label} data-tip-label={allProjects.label} data-tip-side="right">
-							{#if current(allProjects.href, $page.url.pathname)}<span class="p-pill" in:receive={{ key: 'nav' }} out:send={{ key: 'nav' }}></span>{/if}
-							<i class={allProjects.icon} aria-hidden="true"></i><span class="long">{allProjects.label}</span><span class="short">{allProjects.short ?? allProjects.label}</span>
-							{#if counts[allProjects.href]}<span class="p-count" title="{counts[allProjects.href]} waiting">{counts[allProjects.href]}</span>{/if}
+					<!-- Activities, then Projects: each a label that opens the full list, then this person's own. -->
+					{#each sections as section (section.id)}
+						<a href={section.href} class="p-nav-head" class:extra={!section.phone} aria-current={current(section.href, $page.url.pathname) ? 'page' : undefined} title={ABOUT[section.href] ?? section.label} data-tip-label={section.label} data-tip-side="right">
+							<i class={section.icon} aria-hidden="true"></i><span class="long">{section.label}</span><span class="short">{section.label}</span>
+							{#if counts[section.href]}<span class="p-count" title="{counts[section.href]} waiting">{counts[section.href]}</span>{/if}
 						</a>
-					{/if}
-					{#if projects.length}
-						<hr class="p-rule" />
-						<div class="p-sub" transition:slide={{ duration: calm ? 0 : 200, easing: cubicOut }}>
-						{#each projects as project (project.id)}
-							{@const here = current(project.href, $page.url.pathname) || (!!project.base && current(project.base, $page.url.pathname))}
-							{@const open = !fold.closed.includes(project.id)}
-							{@const nested = open && project.views.length > 0 && !fold.rail}
-							<div class="p-project">
-								<a href={project.href} class:extra={!project.phone} class:parent={nested} aria-current={here ? 'page' : undefined} title={$db.projects.find(p => p.id === project.id)?.summary || ABOUT[project.href] || ABOUT[project.base] || project.label} data-tip-label={project.label} data-tip-side="right">
-									{#if here && (!nested || !project.views.some(item => viewOn(project, item, $page.url)))}<span class="p-pill" in:receive={{ key: 'nav' }} out:send={{ key: 'nav' }}></span>{/if}
-									<i class={project.icon} aria-hidden="true"></i><span class="long">{project.label}</span><span class="short">{project.short ?? project.label}</span>
-									{#if counts[project.href]}<span class="p-count" title="{counts[project.href]} waiting">{counts[project.href]}</span>{/if}
-								</a>
-								{#if project.views.length > 0}
-									<button title="Show or hide this project’s pages" type="button" class="p-twist" aria-label="{open ? 'Hide' : 'Show'} {project.label} pages" aria-expanded={open} on:click={() => toggleProject(project.id)}>
-										<i class="fa-solid fa-chevron-down" class:shut={!open} aria-hidden="true"></i>
-									</button>
-								{/if}
-								{#if project.views.length > 0 && open}
-									<ul class="p-tree" transition:slide={{ duration: calm ? 0 : 200, easing: cubicOut }}>
-											{#each project.views as item (item.id)}
-												{@const on = viewOn(project, item, $page.url)}
-												<li>
-													<a href={item.href ?? (item.id ? `${project.base}?${project.param}=${item.id}` : project.base)} aria-current={on ? 'page' : undefined}>
-														{#if on && !fold.rail}<span class="p-pill" in:receive={{ key: 'nav' }} out:send={{ key: 'nav' }}></span>{/if}
-														<span>{item.label}</span>
-													</a>
-												</li>
-											{/each}
-									</ul>
-								{/if}
-							</div>
-						{/each}
+						<div class="p-sub">
+							{#each section.entries as project (project.id)}
+								{@const here = current(project.href, $page.url.pathname) || (!!project.base && current(project.base, $page.url.pathname))}
+								{@const open = !fold.closed.includes(project.id)}
+								{@const nested = open && project.views.length > 0 && !fold.rail}
+								<div class="p-project">
+									<a href={project.href} class:extra={!project.phone} class:parent={nested} aria-current={here ? 'page' : undefined} title={$db.projects.find(p => p.id === project.id)?.summary || ABOUT[project.href] || ABOUT[project.base] || project.label} data-tip-label={project.label} data-tip-side="right">
+										{#if here && (!nested || !project.views.some(item => viewOn(project, item, $page.url)))}<span class="p-pill" in:receive={{ key: 'nav' }} out:send={{ key: 'nav' }}></span>{/if}
+										<i class={project.icon} aria-hidden="true"></i><span class="long">{project.label}</span><span class="short">{project.short ?? project.label}</span>
+										{#if counts[project.href]}<span class="p-count" title="{counts[project.href]} waiting">{counts[project.href]}</span>{/if}
+									</a>
+									{#if project.views.length > 0}
+										<button title="Show or hide this project’s pages" type="button" class="p-twist" aria-label="{open ? 'Hide' : 'Show'} {project.label} pages" aria-expanded={open} on:click={() => toggleProject(project.id)}>
+											<i class="fa-solid fa-chevron-down" class:shut={!open} aria-hidden="true"></i>
+										</button>
+									{/if}
+									{#if project.views.length > 0 && open}
+										<ul class="p-tree" transition:slide={{ duration: calm ? 0 : 200, easing: cubicOut }}>
+												{#each project.views as item (item.id)}
+													{@const on = viewOn(project, item, $page.url)}
+													<li>
+														<a href={item.href ?? (item.id ? `${project.base}?${project.param}=${item.id}` : project.base)} aria-current={on ? 'page' : undefined}>
+															{#if on && !fold.rail}<span class="p-pill" in:receive={{ key: 'nav' }} out:send={{ key: 'nav' }}></span>{/if}
+															<span>{item.label}</span>
+														</a>
+													</li>
+												{/each}
+										</ul>
+									{/if}
+								</div>
+							{/each}
+							{#if !section.entries.length}<span class="p-nav-none">None</span>{/if}
 						</div>
-					{/if}
+					{/each}
 					<button title="Show the rest of the menu" type="button" class="more-toggle" aria-expanded={more} class:active={moreActive || more} on:click={() => (more = !more)}>
 						<i class="fa-solid fa-ellipsis" aria-hidden="true"></i><span>More</span>
 					</button>

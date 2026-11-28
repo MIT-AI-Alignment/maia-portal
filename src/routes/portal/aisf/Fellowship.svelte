@@ -7,10 +7,11 @@
 	import { WEEKDAYS, clock, shortDay } from '$lib/portal/format';
 
 	const SCALE = [1, 2, 3, 4, 5, 6, 7];
+	// The same questions, in the same order, as the Airtable form "AISF weekly attendance & feedback".
 	const QUESTIONS = [
-		['session', 'How valuable was the session overall?'],
-		['readings', 'How useful were the readings?'],
-		['facilitation', 'How well was the discussion facilitated?']
+		['readings', 'How informative/helpful was this week’s content?'],
+		['facilitation', 'How engaging/interesting were the discussions?'],
+		['session', 'How much did you enjoy the session overall?']
 	] as const;
 
 	$: person = $me!;
@@ -24,13 +25,13 @@
 	// Load the saved answers whenever the selected week changes.
 	$: if (loadedFor !== `${person.id}:${week}`) {
 		loadedFor = `${person.id}:${week}`;
-		form = existing ? { ...existing } : blank();
+		form = existing ? { ...blank(), ...existing, vibes: existing.vibes ?? '' } : blank();
 		saved = false;
 	}
 	let saved = false;
 
 	function blank() {
-		return { cohortId: '', session: 0, readings: 0, facilitation: 0, takeaway: '', improve: '' };
+		return { cohortId: '', session: 0, readings: 0, facilitation: 0, takeaway: '', improve: '', vibes: '' };
 	}
 	$: complete = form.session && form.readings && form.facilitation && form.takeaway.trim();
 	function submit() {
@@ -62,30 +63,36 @@
 			</header>
 			<form class="p-pad p-stack" on:submit|preventDefault={submit}>
 				<label class="p-field">
-					<span>Which session did you attend?</span>
+					<span>Session</span>
 					<Select bind:value={form.cohortId} label="Session attended" options={[{ value: '', label: `My cohort (${label(cohort.id)})` }, ...others.map(other => ({ value: other.id, label: `Make-up with ${label(other.id)}` }))]} />
+					<span class="p-small p-muted">If this is a make-up session, choose the session you attended, not your regular one.</span>
 				</label>
+				<p class="p-small p-muted">For ratings, 1 is the lowest, 4 average and 7 the best.</p>
 				{#each QUESTIONS as [key, question]}
 					<fieldset class="p-field">
 						<legend>{question}</legend>
 						<div class="scale">
-							<span class="p-small p-muted">Not at all</span>
+							<span class="p-small p-muted">Lowest</span>
 							{#each SCALE as n}
 								<label class:on={form[key] === n}>
 									<input type="radio" name={key} value={n} bind:group={form[key]} />{n}
 								</label>
 							{/each}
-							<span class="p-small p-muted">Extremely</span>
+							<span class="p-small p-muted">Best</span>
 						</div>
 					</fieldset>
 				{/each}
 				<label class="p-field">
-					<span>What idea from this week will stay with you?</span>
+					<span>What was your biggest update today (what did you learn or now see in a different way)?</span>
 					<textarea class="p-input" bind:value={form.takeaway}></textarea>
 				</label>
 				<label class="p-field">
-					<span>What would have made the session better? (optional)</span>
+					<span>Any feedback on the curriculum or for your facilitators? (optional)</span>
 					<textarea class="p-input" bind:value={form.improve}></textarea>
+				</label>
+				<label class="p-field">
+					<span>Vibes box (optional)</span>
+					<textarea class="p-input" bind:value={form.vibes}></textarea>
 				</label>
 				<div class="p-row">
 					<span class="p-small p-muted">

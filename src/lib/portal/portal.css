@@ -67,8 +67,14 @@
 .portal .p-twist i.shut { transform: rotate(-90deg); }
 .portal .p-twist { position: absolute; top: 4px; right: 4px; }
 .portal .p-sub { display: flex; flex-direction: column; gap: inherit; }
-/* The rule between the shared pages and what is this person's own: AISF, meetings, projects. */
-.portal .p-rule { border: 0; border-top: 1px solid var(--maia-border); margin: 8px 10px; }
+/* A section's label (Activities, Projects) opens the page listing them all. */
+.portal .p-nav a.p-nav-head {
+	margin-top: 8px; padding: 12px 10px 4px; border-radius: 0; font-size: 13px; color: var(--maia-muted);
+}
+.portal .p-nav a.p-nav-head i { display: none; }
+.portal .p-nav a.p-nav-head:hover { background: transparent; color: var(--maia-ink); }
+.portal .p-nav a.p-nav-head[aria-current='page'] { background: transparent; color: var(--maia-accent); }
+.portal .p-nav-none { padding: 4px 10px; font-size: 13px; color: var(--maia-muted); }
 /* "Your projects": a smaller label under All projects that folds the list below it. */
 .portal .p-nav-sub {
 	display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 8px; padding: 4px 10px;
@@ -251,13 +257,17 @@
 	.portal .rail .p-twist, .portal .rail .p-tree, .portal .rail .p-demo, .portal .rail .signout,
 	.portal .rail .p-user .who, .portal .rail .p-user > i { display: none; }
 	/* Folded: the count sits on the icon's top-right corner, small enough to leave the icon clear. */
-	.portal .rail .p-nav a > .p-count { position: absolute; top: -1px; right: -3px; min-width: 15px; height: 15px; padding: 0 4px; font-size: 9.5px; line-height: 15px; border: 2px solid var(--maia-card); box-sizing: content-box; }
+	.portal .rail .p-nav a > .p-count { position: absolute; top: 4px; left: calc(50% + 3px); right: auto; min-width: 14px; height: 14px; padding: 0 3px; font-size: 9px; line-height: 14px; border: 1.5px solid var(--maia-card); box-sizing: border-box; }
+	.portal .rail .p-nav a.p-nav-head > .p-count { display: none; }
+	/* The list scrolls, which would clip a count past the icon column, so it runs to the rail's edges. */
+	.portal .rail .p-nav { margin-inline: -10px; padding-inline: 10px; }
 	.portal .rail .p-top { justify-content: center; padding-left: 0; padding-right: 0; }
 	.portal .rail .p-nav a { justify-content: center; padding: 10px 0; }
 	.portal .rail .p-project > a { padding-right: 0; }
 	.portal .rail .p-project.folded { display: block; }
 	/* Folded: the section label becomes just its dividing line. */
-	.portal .rail .p-nav-head { padding: 0; margin-top: 8px; margin-bottom: 6px; font-size: 0; }
+	.portal .rail .p-nav a.p-nav-head { padding: 0; margin-top: 8px; margin-bottom: 6px; font-size: 0; }
+	.portal .rail .p-nav-none { display: none; }
 	.portal .rail .p-tools, .portal .rail .p-user { justify-content: center; padding-left: 0; padding-right: 0; }
 }
 
@@ -278,7 +288,10 @@
 	.portal .p-top { padding: 0; margin: 0; border: 0; }
 	.portal .p-fold, .portal .p-nav-head, .portal .p-twist, .portal .p-tree { display: none; }
 	.portal :is(.p-project, .p-sub) { display: contents; }
-	.portal .p-rule { display: none; }
+	.portal .p-nav-none { display: none; }
+	/* On a phone a section's label is a tab like any other. */
+	.portal .p-nav a.p-nav-head { margin: 0; border-top: 0; padding: 6px 0 4px; font-size: 10.5px; border-radius: 6px; }
+	.portal .p-nav a.p-nav-head i { display: inline; }
 	.portal .p-nav-sub { display: none; }
 	.portal .p-project.folded { display: contents; }
 	.portal .p-user .who, .portal .p-user > i, .portal .p-demo, .portal .signout { display: none; }

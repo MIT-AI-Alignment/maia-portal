@@ -292,7 +292,9 @@ export type WeeklyForm = {
 	readings: number;
 	facilitation: number;
 	takeaway: string;
+	/** Feedback on the curriculum or for the facilitators. */
 	improve: string;
+	vibes?: string;
 	at: string;
 };
 

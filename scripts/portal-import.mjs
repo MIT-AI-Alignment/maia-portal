@@ -227,7 +227,7 @@ for (const [key, record] of latest) {
 		id: record.id, personId, week, cohortId: attended, session: rating(f['Session enjoyment']),
 		readings: rating(f.Readings), facilitation: rating(f['Discussion quality']),
 		// What the fellow wrote: their biggest update from the week, and anything in the open box.
-		takeaway: String(f['Biggest update'] ?? '').trim(), improve: String(f['Vibes box'] ?? '').trim(), at: String(f['Submitted at'] ?? '').slice(0, 10)
+		takeaway: String(f['Biggest update'] ?? '').trim(), improve: String(f['Curriculum or facilitator feedback'] ?? '').trim(), vibes: String(f['Vibes box'] ?? '').trim() || undefined, at: String(f['Submitted at'] ?? '').slice(0, 10)
 	});
 	register.push({ personId, week, status: attended === fellow.cohortId ? 'present' : 'makeup', by: 'weekly-form' });
 }

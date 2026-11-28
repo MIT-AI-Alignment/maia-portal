@@ -209,11 +209,13 @@ export const ACTIONS = {
 			const link = text(item?.url, 500);
 			return name ? [{ title: name, url: /^https?:\/\/\S+$/.test(link) ? link : undefined }] : [];
 		});
+		const kind = isKind(draft.kind) ? draft.kind : old?.kind ?? 'other';
 		const event: PortalEvent = {
 			id: old?.id ?? uid(), title, start, end, source: 'portal',
 			location: text(draft.location, 120) || undefined, description: text(draft.description, 2000) || undefined,
-			audience: (['everyone', 'fellows', 'members', 'organizers', 'exec'] as const).find(value => value === draft.audience) ?? old?.audience ?? 'members',
-			url: url || undefined, kind: isKind(draft.kind) ? draft.kind : old?.kind ?? 'other',
+			// Member meetings are for members only, whatever the draft says.
+			audience: kind === 'meeting' ? 'members' : (['everyone', 'fellows', 'members', 'organizers', 'exec'] as const).find(value => value === draft.audience) ?? old?.audience ?? 'members',
+			url: url || undefined, kind,
 			// An event stays with a project its editor is on; otherwise it keeps the one it had.
 			projectId: eventProjects(d, me).some(p => p.id === draft.projectId) ? draft.projectId : old?.projectId,
 			createdBy: old?.createdBy ?? me.id,
@@ -234,7 +236,7 @@ export const ACTIONS = {
 	/** Register for one section of a meeting, move to another, or (with no section) drop out. A full section puts you on its waiting list. */
 	registerSection({ d, me, now }: Ctx, eventId: string, sectionId: string | null): Out {
 		const event = d.events.find(item => item.id === eventId);
-		if (!event?.sections?.length || !canSee(event.audience, me.role) || (event.end ?? event.start) < now()) return;
+		if (!event?.sections?.length || !canSee(event.kind === 'meeting' ? 'members' : event.audience, me.role) || (event.end ?? event.start) < now()) return;
 		if (sectionId !== null && !event.sections.some(section => section.id === sectionId)) return;
 		const others = (event.signups ?? []).filter(item => item.personId !== me.id);
 		const signups = sectionId === null ? others : [...others, { personId: me.id, sectionId, at: now() }];
@@ -364,7 +366,7 @@ export const ACTIONS = {
 		const mine: WeeklyForm = {
 			id: uid(), personId: me.id, week: form.week, cohortId: me.cohortId,
 			session: form.session, readings: form.readings, facilitation: form.facilitation,
-			takeaway: text(form.takeaway), improve: text(form.improve), at: now().slice(0, 10)
+			takeaway: text(form.takeaway), improve: text(form.improve), vibes: text(form.vibes) || undefined, at: now().slice(0, 10)
 		};
 		return { ...d, forms: [...d.forms.filter(f => !(f.personId === me.id && f.week === form.week)), mine] };
 	},
