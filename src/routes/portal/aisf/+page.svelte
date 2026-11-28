@@ -8,6 +8,7 @@
 	import { aisfHome, aisfViews } from '$lib/portal/aisf';
 	import Fellowship from './Fellowship.svelte';
 	import Sessions from './Sessions.svelte';
+	import Board from './Board.svelte';
 	import Roster from './Roster.svelte';
 	import Cohort from './Cohort.svelte';
 	import Feedback from './Feedback.svelte';
@@ -19,9 +20,21 @@
 	// The sidebar lists the same views; these tabs show where it does not (phones, collapsed sidebar).
 	$: person = $me!;
 	$: tabs = aisfViews($db, person);
-	$: wanted = $page.url.searchParams.get('view') ?? '';
+	// Cohorts used to be a view of its own; old links to it open the Cohorts tab under Sessions.
+	$: asked = $page.url.searchParams.get('view') ?? '';
+	$: wanted = asked === 'cohorts' ? 'sessions' : asked;
 	$: tab = tabs.some(item => item.id === wanted) ? wanted : aisfHome($db, person);
 	const show = (id: string) => goto(`?view=${id}`, { replaceState: true, noScroll: true, keepFocus: true });
+
+	// Sessions has three tabs: the board of every session in a week, one session's attendance, and one cohort across the term.
+	const PARTS = [{ id: 'board', label: 'Board' }, { id: 'attendance', label: 'Attendance' }, { id: 'cohorts', label: 'Cohorts' }];
+	$: part = asked === 'cohorts' ? 'cohorts' : PARTS.some(item => item.id === $page.url.searchParams.get('tab')) ? $page.url.searchParams.get('tab')! : $page.url.searchParams.get('cohort') ? 'attendance' : 'board';
+	const showPart = (id: string) => goto(`?view=sessions&tab=${id}`, { replaceState: true, noScroll: true, keepFocus: true });
+	function openSession(id: string, n: number) {
+		cohortId = id;
+		week = n;
+		goto(`?view=sessions&tab=attendance&cohort=${id}&week=${n}`, { replaceState: true, noScroll: true, keepFocus: true });
+	}
 
 	// The session the Sessions view shows.
 	// A notice about a session links straight to it with ?cohort= and ?week=.
@@ -54,8 +67,13 @@
 	{#key tab}
 		<div in:fly={{ y: 8, duration: 200 }}>
 			{#if tab === 'mine'}<Fellowship />
-			{:else if tab === 'sessions'}<Sessions bind:cohortId bind:week />
-			{:else if tab === 'cohorts'}<Cohort bind:cohortId />
+			{:else if tab === 'sessions'}
+				<div class="p-tabs" role="tablist" aria-label="Sessions">
+					{#each PARTS as item}<button role="tab" aria-selected={part === item.id} on:click={() => showPart(item.id)}>{item.label}</button>{/each}
+				</div>
+				{#if part === 'board'}<Board bind:week open={openSession} />
+				{:else if part === 'attendance'}<Sessions bind:cohortId bind:week board={() => showPart('board')} />
+				{:else}<Cohort bind:cohortId />{/if}
 			{:else if tab === 'people'}<Roster />
 			{:else if tab === 'feedback'}<Feedback />
 			{:else if tab === 'insights'}<Insights />

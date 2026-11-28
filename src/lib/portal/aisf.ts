@@ -51,7 +51,7 @@ export function aisfViews(d: Database, person: Person): { id: string; label: str
 	return [
 		...(person.cohortId ? [{ id: 'mine', label: 'My cohort' }] : []),
 		...(runsAisf(d, person) ? [
-			{ id: 'sessions', label: 'Sessions' }, { id: 'cohorts', label: 'Cohorts' }, { id: 'people', label: 'People' }
+			{ id: 'sessions', label: 'Sessions' }, { id: 'people', label: 'People' }
 		] : []),
 		// Facilitators read their own fellows' membership applications and say what they know of them.
 		...(d.cohorts.some(c => c.facilitatorIds.includes(person.id)) ? [{ id: 'membership', label: 'Membership' }] : []),

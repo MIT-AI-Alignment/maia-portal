@@ -506,6 +506,17 @@ export const ACTIONS = {
 		return { ...d, cohorts: d.cohorts.map(c => (c.id === cohortId ? { ...c, away: away ? [...rest, { week, personId: me.id }] : rest } : c)) };
 	},
 
+	/** A facilitator says whether they can run one of their cohort's sessions: yes, no, or (null) not answered. Saying yes again keeps nothing of a cover. */
+	answerSession({ d, me }: Ctx, cohortId: string, week: number, value: 'yes' | 'no' | null): Out {
+		const cohort = d.cohorts.find(c => c.id === cohortId);
+		if (!cohort?.facilitatorIds.includes(me.id) || !whole(week) || !['yes', 'no', null].includes(value)) return;
+		const mine = (item: { week: number; personId: string }) => item.week === week && item.personId === me.id;
+		const was = (cohort.away ?? []).find(mine);
+		const away = [...(cohort.away ?? []).filter(item => !mine(item)), ...(value === 'no' ? [was ?? { week, personId: me.id }] : [])];
+		const confirmed = [...(cohort.confirmed ?? []).filter(item => !mine(item)), ...(value === 'yes' ? [{ week, personId: me.id }] : [])];
+		return { ...d, cohorts: d.cohorts.map(c => (c.id === cohortId ? { ...c, away, confirmed } : c)) };
+	},
+
 	/** Another facilitator takes a session someone cannot make, or steps back from taking it. */
 	coverSession({ d, me }: Ctx, cohortId: string, week: number, personId: string, cover: boolean): Out {
 		const cohort = d.cohorts.find(c => c.id === cohortId);

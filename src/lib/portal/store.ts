@@ -198,7 +198,7 @@ export const weighIn = (id: string, stance: Stance, note?: string) => void run('
 export const giveContext = (id: string, ratings: Record<string, number>, note?: string) => void run('giveContext', id, ratings, note);
 export const rateApplication = (applicationId: string, stance: string) => void run('rateApplication', applicationId, stance);
 export const toggleStandout = (personId: string, week: number) => void run('toggleStandout', personId, week);
-export const setAway = (cohortId: string, week: number, away: boolean) => void run('setAway', cohortId, week, away);
+export const answerSession = (cohortId: string, week: number, value: 'yes' | 'no' | null) => void run('answerSession', cohortId, week, value);
 export const coverSession = (cohortId: string, week: number, personId: string, cover: boolean) => void run('coverSession', cohortId, week, personId, cover);
 export const noteStandout = (personId: string, week: number, note: string) => void run('noteStandout', personId, week, note);
 export const setBigLittle = (wants: { wantsBig?: boolean; canBig?: boolean }) => void run('setBigLittle', wants);

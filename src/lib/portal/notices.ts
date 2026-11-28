@@ -5,7 +5,7 @@ import { undecidedApplications } from './aisf.ts';
 import { shortDay, when } from './format.ts';
 import { NUDGE_DAYS, can, currentWeek, termOver } from './model.ts';
 import { activity } from './activity.ts';
-import { runsAisf } from './aisf.ts';
+import { WEEKS, sessionOf } from './aisf.ts';
 import { canSeeProject, daysQuiet, leadsProject, onProject } from './projects.ts';
 import type { Database, NoticeKind, Person } from './model.ts';
 
@@ -57,15 +57,20 @@ export function notices(d: Database, person: Person, now = new Date()): Notice[]
 			const marked = d.register.filter(r => r.week === week && fellows.some(f => f.id === r.personId)).length;
 			// Fellows who simply did not come stay unmarked, so the reminder goes once anyone is marked.
 			return !marked
-				? [{ kind: 'requests' as const, text: `Mark week ${week} attendance for cohort ${cohort.id}`, href: '/portal/aisf/?view=sessions', action: 'Open session' }] : [];
+				? [{ kind: 'requests' as const, text: `Mark week ${week} attendance for cohort ${cohort.id}`, href: '/portal/aisf/?view=sessions&tab=attendance', action: 'Open session' }] : [];
 		})),
-		// A facilitator who cannot make a session: the others are told once, and can put it away.
-		...(over || !runsAisf(d, person) ? [] : d.cohorts.flatMap(cohort => (cohort.away ?? [])
-			.filter(item => item.week >= week && !item.coverId && item.personId !== person.id)
-			.map(item => ({
-				kind: 'requests' as const, text: `${name(item.personId)} can’t facilitate ${cohort.id} in week ${item.week}`, note: 'Needs someone to cover',
-				href: `/portal/aisf/?view=sessions&cohort=${cohort.id}&week=${item.week}`, action: 'Open session', dismiss: `cover:${cohort.id}-${item.week}`
-			})))),
+		// A facilitator's own sessions in the coming week that they have not said they can or cannot run.
+		// Arranging cover happens on Slack; this is what a reminder bot would send.
+		...d.cohorts.filter(c => c.facilitatorIds.includes(person.id)).flatMap(cohort => WEEKS
+			.filter(w => {
+				const start = new Date(sessionOf(d, cohort.id, w).start).getTime();
+				const said = [...(cohort.confirmed ?? []), ...(cohort.away ?? [])].some(item => item.week === w && item.personId === person.id);
+				return !said && start > now.getTime() && start - now.getTime() < 7 * 864e5;
+			})
+			.map(w => ({
+				kind: 'requests' as const, text: `Say whether you can run ${cohort.id} on ${shortDay(sessionOf(d, cohort.id, w).start)}`,
+				href: `/portal/aisf/?view=sessions&week=${w}`, action: 'Answer'
+			}))),
 		...(applications ? [{ kind: 'requests' as const, text: can(person.role, 'approvals') ? `${applications} member ${applications === 1 ? 'application is' : 'applications are'} waiting for your review` : `${applications} of your fellows ${applications === 1 ? 'has' : 'have'} applied for membership`, href: can(person.role, 'approvals') ? '/portal/membership/' : '/portal/aisf/?view=membership', action: can(person.role, 'approvals') ? 'Review' : 'Give feedback' }] : []),
 		// One-on-ones
 		...d.meetings.filter(m => (m.a === person.id || m.b === person.id) && (m.status === 'open' || (m.status === 'proposed' && m.proposedBy !== person.id))).map(m => {

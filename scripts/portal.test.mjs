@@ -439,13 +439,22 @@ test('AISF facilitation counts three hours a session, and a covered session goes
 	assert.equal(ACTIONS.setAway(ctx(other), cohort.id, 2, true), undefined);
 	let d = ACTIONS.setAway(ctx(away), cohort.id, 2, true);
 	assert.equal(mine(d).length, before.length - 1);
-	assert.ok(notices(d, other, new Date('2026-09-20T12:00:00Z')).some(n => n.dismiss === `cover:${cohort.id}-2`));
 	assert.equal(ACTIONS.coverSession(ctx(away, d), cohort.id, 2, away.id, true), undefined);
 	d = ACTIONS.coverSession(ctx(other, d), cohort.id, 2, away.id, true);
 	assert.ok(activity(d, project, now).some(entry => entry.authorId === other.id && entry.text === `covered ${cohort.id} for ${away.name}, week 2`));
-	assert.ok(!notices(d, other, new Date('2026-09-20T12:00:00Z')).some(n => n.dismiss === `cover:${cohort.id}-2`));
 	d = ACTIONS.setAway(ctx(away, d), cohort.id, 2, false);
 	assert.equal(mine(d).length, before.length);
+
+	// Saying yes or no to a session: only its own facilitators, and the answer replaces the last one.
+	assert.equal(ACTIONS.answerSession(ctx(other), cohort.id, 3, 'yes'), undefined);
+	d = ACTIONS.answerSession(ctx(away, d), cohort.id, 3, 'yes');
+	assert.ok(d.cohorts.find(c => c.id === cohort.id).confirmed.some(item => item.week === 3 && item.personId === away.id));
+	d = ACTIONS.answerSession(ctx(away, d), cohort.id, 3, 'no');
+	const after = d.cohorts.find(c => c.id === cohort.id);
+	assert.ok(!after.confirmed.some(item => item.week === 3 && item.personId === away.id));
+	assert.ok(after.away.some(item => item.week === 3 && item.personId === away.id));
+	d = ACTIONS.answerSession(ctx(away, d), cohort.id, 3, null);
+	assert.ok(!d.cohorts.find(c => c.id === cohort.id).away.some(item => item.week === 3 && item.personId === away.id));
 });
 
 test('rich text renders formatting and links, and never passes markup through', async () => {

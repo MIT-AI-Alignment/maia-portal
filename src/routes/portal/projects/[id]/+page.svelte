@@ -10,6 +10,7 @@
 	// stream of it. Its other pages are listed under the project in the sidebar; ?page=<id> opens one.
 	import { goto } from '$app/navigation';
 	import PageView from './PageView.svelte';
+	import Board from '../../aisf/Board.svelte';
 	import { page } from '$app/stores';
 	import Select from '$lib/portal/components/Select.svelte';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
@@ -19,7 +20,7 @@
 	} from '$lib/portal/store';
 	import { confirm } from '$lib/portal/confirm';
 	import { runsAisf } from '$lib/portal/aisf';
-	import { PAGE_KINDS, PROJECT_FACTS, VISIBILITY, slackId, slackUrl, type PageKind, type Visibility } from '$lib/portal/model';
+	import { PAGE_KINDS, PROJECT_FACTS, VISIBILITY, currentWeek, slackId, slackUrl, type PageKind, type Visibility } from '$lib/portal/model';
 	import { SESSION_HOURS, activity, isAuto } from '$lib/portal/activity';
 	import { ICON_COLUMNS, PROJECT_ICONS, audience, canSeeProject, contactOf, leadsProject, listsProject, onProject, otherPages, overviewOf, pagesFor } from '$lib/portal/projects';
 	import { dayKey, shortDay } from '$lib/portal/format';
@@ -48,6 +49,7 @@
 	const PLACES = ['lead', 'contributor'];
 	const PLACE: Record<string, string> = { lead: 'Lead', contributor: 'Contributor' };
 	let all = false;
+	let boardWeek = currentWeek();
 	$: stream = all ? entries : entries.slice(0, 30);
 
 	// Every page this person may see, Overview included (the leads' settings list them all);
@@ -226,6 +228,13 @@
 				{/if}
 			</section>
 
+			<!-- AISF facilitation keeps no hand-logged activity: sessions count themselves. Its page shows the week's sessions instead. -->
+			{#if project.tool === 'aisf' && runsAisf($db, person)}
+				<section class="sessions">
+					<h2>Sessions</h2>
+					<Board bind:week={boardWeek} open={(id, n) => goto(`/portal/aisf/?view=sessions&tab=attendance&cohort=${id}&week=${n}`)} />
+				</section>
+			{/if}
 			<div class="activity">
 				<div class="p-stack">
 				<section class="p-card">
@@ -350,7 +359,7 @@
 				</div>
 
 				<div class="p-stack">
-					{#if mine && project.status === 'active'}
+					{#if mine && project.status === 'active' && project.tool !== 'aisf'}
 						<form class="p-card" on:submit|preventDefault={log}>
 							<header><h2>Log activity</h2></header>
 							<div class="p-pad p-stack">
@@ -395,6 +404,8 @@
 	.icons button { width: 34px; height: 34px; border: 1px solid var(--maia-border); border-radius: 6px; color: var(--maia-muted); transition: color 120ms ease, border-color 120ms ease, background-color 120ms ease; }
 	.icons button:hover { background: var(--p-hover); color: var(--maia-ink); }
 	.icons button.on { border-color: var(--maia-accent); color: var(--maia-accent); }
+	.sessions { margin-bottom: 20px; }
+	.sessions h2 { font-size: 15px; margin: 0 0 10px; }
 	.activity { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 	.member { display: flex; align-items: center; gap: 10px; }
 	.grow { flex: 1; min-width: 0; }

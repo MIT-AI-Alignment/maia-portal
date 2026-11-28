@@ -2,10 +2,9 @@
 	import SlackLink from '$lib/portal/components/SlackLink.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import Select from '$lib/portal/components/Select.svelte';
-	import Overview from './Overview.svelte';
-	import { coverSession, db, me, peopleById, noteStandout, setAway, setRegister, toggleStandout } from '$lib/portal/store';
+	import { db, me, peopleById, noteStandout, setRegister, toggleStandout } from '$lib/portal/store';
 	import { type RegisterStatus } from '$lib/portal/model';
-	import { WEEKS, movement, runsAisf, sessionOf, weekLabel } from '$lib/portal/aisf';
+	import { WEEKS, movement, sessionOf, weekLabel } from '$lib/portal/aisf';
 	import { WEEKDAYS, clock, longDay, time } from '$lib/portal/format';
 
 	export let cohortId: string;
@@ -19,9 +18,11 @@
 	$: cohort = $db.cohorts.find(c => c.id === cohortId)!;
 	$: session = sessionOf($db, cohortId, week);
 	$: moves = movement($db, cohortId, week);
-	// Who is running it: a facilitator can say they cannot make it, and another can take the session.
+	// Who is running it, as the facilitators answered on the board.
 	$: away = (personId: string) => cohort.away?.find(item => item.week === week && item.personId === personId);
-	$: canCover = runsAisf($db, $me!);
+	$: confirmed = (personId: string) => !!cohort.confirmed?.some(item => item.week === week && item.personId === personId);
+	/** Opens the board of every session for the week, where availability and cover are kept. */
+	export let board: () => void;
 	$: name = (id: string) => $peopleById.get(id)?.name ?? 'Someone';
 	// The cohort's own fellows, then visitors making up a session here. Fellows who are
 	// at another session this week stay on the list, greyed out.
@@ -34,6 +35,7 @@
 	$: marked = expected.filter(row => ['present', 'makeup', 'absent', 'excused'].includes(status(row.id))).length;
 	$: standout = (personId: string) => $db.standouts.find(s => s.personId === personId && s.week === week);
 	$: stoodOut = (personId: string) => !!standout(personId);
+	$: starred = rows.filter(row => !row.to && stoodOut(row.id));
 	// A visitor who turns up is a make-up; everyone else is present. Excused from before shows as absent.
 	const choices = (row: { from: string }): RegisterStatus[] => [row.from ? 'makeup' : 'present', 'absent'];
 	const shown = (value: string) => (value === 'excused' ? 'absent' : value);
@@ -75,36 +77,40 @@
 								<button title="Mark attendance. Click the same one again to clear it." type="button" class="{choice}" class:on={shown(value) === choice} aria-pressed={shown(value) === choice} on:click={() => mark(row.id, choice)}>{LABELS[choice]}</button>
 							{/each}
 						</div>
-						<!-- A standout's note opens below the card while it is hovered or typed in. -->
-						{#if stoodOut(row.id)}
-							<label class="why"><span class="p-small p-muted">What stood out</span>
-								<textarea class="p-input" rows="2" value={standout(row.id)?.note ?? ''} maxlength="1000" title="Reviewers of their member application see this"
-									on:change={event => noteStandout(row.id, week, event.currentTarget.value)}></textarea></label>
-						{/if}
 					{/if}
 				</li>
 			{/each}
 		</ul>
+		<!-- What stood out about each starred fellow, one line each below the cards, so a note never covers the cards. -->
+		{#if starred.length}
+			<div class="notes">
+				<h3>What stood out</h3>
+				<ul>
+					{#each starred as row (row.id)}
+						<li>
+							<label for="why-{row.id}"><Who id={row.id} /></label>
+							<textarea id="why-{row.id}" class="p-input" rows="1" value={standout(row.id)?.note ?? ''} maxlength="1000" title="Reviewers of their member application see this"
+								on:change={event => noteStandout(row.id, week, event.currentTarget.value)}></textarea>
+						</li>
+					{/each}
+				</ul>
+			</div>
+		{/if}
 	</section>
 
 	<section class="p-card">
-		<header><h2>{cohort.facilitatorIds.length === 1 ? 'Facilitator' : 'Facilitators'}</h2></header>
+		<header><h2>{cohort.facilitatorIds.length === 1 ? 'Facilitator' : 'Facilitators'}</h2><button type="button" class="p-btn small" title="Every session this week: who can make it and who is covering" on:click={board}>Availability and cover</button></header>
 		<ul class="p-list">
 			{#each cohort.facilitatorIds as id (id)}
 				{@const out = away(id)}
 				<li class="fac">
 					<span class="grow">
 						<strong><Who {id} /></strong>
-						{#if out?.coverId}<span class="p-small p-muted">Can’t make it. <Who id={out.coverId} /> is covering.</span>
-						{:else if out}<span class="p-small p-warn">Can’t make it. Needs someone to cover.</span>{/if}
+						{#if out?.coverId}<span class="p-small p-muted">Can’t make it, <Who id={out.coverId} /> is covering</span>
+						{:else if out}<span class="p-small p-warn">Can’t make it, no cover yet</span>
+						{:else if confirmed(id)}<span class="p-small p-ok">Can make it</span>
+						{:else}<span class="p-small p-muted">Not answered</span>{/if}
 					</span>
-					{#if id === $me?.id}
-						<button title={out ? 'Run this session yourself after all' : 'Tell the other facilitators you are away so someone can cover'} type="button" class="p-btn small" on:click={() => setAway(cohortId, week, !out)}>{out ? 'Take session back' : 'Ask for cover'}</button>
-					{:else if out && !out.coverId && canCover}
-						<button title="You run this session in their place and get the 3 hours for it" type="button" class="p-btn small primary" on:click={() => coverSession(cohortId, week, id, true)}>Cover this session</button>
-					{:else if out?.coverId === $me?.id}
-						<button title="You will no longer cover this session. It goes back to needing someone." type="button" class="p-btn small" on:click={() => coverSession(cohortId, week, id, false)}>Stop covering</button>
-					{/if}
 				</li>
 			{/each}
 		</ul>
@@ -115,31 +121,23 @@
 		<div><dt>Room</dt><dd>{cohort.room}</dd></div>
 		<div><dt>Materials</dt><dd><a class="p-link" href="/aisf/">Curriculum and facilitator guide</a></dd></div>
 	</dl>
-
-	<!-- Every cohort's session for a week; a row opens that session above. -->
-	<section>
-		<h2 class="all">All sessions</h2>
-		<Overview open={(id, n) => { cohortId = id; week = n; scrollTo({ top: 0, behavior: 'smooth' }); }} />
-	</section>
 </div>
 
 <style>
 	.slack { display: inline-flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
-	.all { font-size: 15px; margin-bottom: 10px; }
 	.pick { display: flex; flex-wrap: wrap; gap: 8px; }
 	/* One small card per fellow, as many across as fit. */
 	.people { list-style: none; margin: 0; padding: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px; }
 	.people li { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid var(--maia-border); border-radius: 8px; background: var(--maia-canvas); }
 	.who { display: flex; flex-direction: column; min-width: 0; padding-right: 20px; }
 	.who strong { font-weight: 600; }
-	/* The note hangs below the card, over the row beneath, so the cards keep their size. */
-	.why {
-		display: none; position: absolute; z-index: 5; top: calc(100% - 1px); left: -1px; right: -1px; flex-direction: column; gap: 4px;
-		padding: 8px 10px 10px; border: 1px solid var(--maia-border); border-top: 0; border-radius: 0 0 8px 8px; background: var(--maia-canvas);
-	}
-	.why textarea { font-size: 13px; padding: 4px 8px; min-height: 0; resize: vertical; }
-	.starred:is(:hover, :focus-within) { z-index: 6; border-radius: 8px 8px 0 0; }
-	.starred:is(:hover, :focus-within) .why { display: flex; }
+	.notes { padding: 4px 12px 14px; }
+	.notes h3 { font-size: 14px; margin: 0 0 8px; }
+	.notes ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+	.notes li { display: grid; grid-template-columns: 180px minmax(0, 1fr); align-items: start; gap: 12px; }
+	.notes label { padding-top: 6px; font-size: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.notes textarea { font-size: 13px; padding: 5px 8px; min-height: 32px; resize: vertical; field-sizing: content; }
+	@media (max-width: 640px) { .notes li { grid-template-columns: 1fr; gap: 2px; } .notes label { padding-top: 0; } }
 	/* Away at another session: shown so nobody wonders where they are, with nothing to press. */
 	.away { color: var(--maia-muted); opacity: 0.6; border-style: dashed; }
 	.away .who strong { font-weight: 400; }

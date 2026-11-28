@@ -245,6 +245,8 @@ export type Cohort = {
 	channels?: { cohort?: SlackChannel; facilitators?: SlackChannel };
 	/** Facilitators who cannot make a week's session, and whoever said they would cover it. */
 	away?: { week: number; personId: string; coverId?: string }[];
+	/** Facilitators who have said they can run a week's session. Someone in neither list has not answered. */
+	confirmed?: { week: number; personId: string }[];
 };
 
 // The decisions AISF admissions record in Airtable.

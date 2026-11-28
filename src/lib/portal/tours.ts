@@ -49,17 +49,25 @@ export const TOURS: Tour[] = [
 		]
 	},
 	{
-		id: 'sessions', on: (path, search) => path === '/portal/aisf/' && (search.get('view') ?? 'sessions') === 'sessions',
+		id: 'board', on: (path, search) => path === '/portal/aisf/' && (search.get('view') ?? 'sessions') === 'sessions' && !search.get('cohort') && (search.get('tab') ?? 'board') === 'board',
 		steps: [
-			{ at: '.p-main .pick', title: 'Cohort and week', text: 'Choose the cohort and the week. It opens on the current week.' },
-			{ at: 'card:Attendance', title: 'Attendance', text: 'Press Present or Excused for each fellow. Leave them unmarked if they did not come. Press again to undo.' },
-			{ at: '.p-main .star', title: 'Standouts', text: 'Star a fellow who stood out and say why. Reviewers read this when the fellow applies for membership.' },
-			{ at: '.p-main .away', title: 'Away', text: 'Grayed cards are fellows at another cohort this week. That cohort’s facilitators mark them.' },
-			{ at: 'card:Facilitator', title: 'Cover', text: 'If you cannot run the session, press Ask for cover so another facilitator can take it.' }
+			{ at: '.p-main .p-tabs', title: 'Tabs', text: 'Board is every session in a week. Attendance is one session. Cohorts follows one cohort through the term.' },
+			{ at: '.p-main .board', title: 'Sessions this week', text: 'Each card is a session: its facilitators, whether each has said they can make it, and who is covering for anyone who cannot.' },
+			{ at: '.p-main .answer', title: 'Your answer', text: 'On your own sessions, say whether you can make it. If you cannot, arrange cover on Slack; whoever covers presses Cover on the card.' }
 		]
 	},
 	{
-		id: 'cohorts', on: (path, search) => path === '/portal/aisf/' && search.get('view') === 'cohorts',
+		id: 'sessions', on: (path, search) => path === '/portal/aisf/' && (search.get('view') ?? 'sessions') === 'sessions' && (search.get('tab') === 'attendance' || (!search.get('tab') && !!search.get('cohort'))),
+		steps: [
+			{ at: '.p-main .pick', title: 'Cohort and week', text: 'Choose the cohort and the week. It opens on the current week.' },
+			{ at: 'card:Attendance', title: 'Attendance', text: 'Press Present or Excused for each fellow. Leave them unmarked if they did not come. Press again to undo.' },
+			{ at: '.p-main .star', title: 'Standouts', text: 'Star a fellow who stood out. Say why in the list under the cards. Reviewers read this when the fellow applies for membership.' },
+			{ at: '.p-main .away', title: 'Away', text: 'Grayed cards are fellows at another cohort this week. That cohort’s facilitators mark them.' },
+			{ at: 'card:Facilitator', title: 'Availability', text: 'Whether each facilitator can make it. Availability and cover opens the board.' }
+		]
+	},
+	{
+		id: 'cohorts', on: (path, search) => path === '/portal/aisf/' && (search.get('view') === 'cohorts' || search.get('tab') === 'cohorts'),
 		steps: [
 			{ at: '.p-main .pick', title: 'Cohort', text: 'Pick a cohort to see it week by week.' },
 			{ at: 'card:Ratings by week', title: 'Ratings by week', text: 'Content is the readings rating. Facilitation is discussion and enjoyment together. Only AISF directors see this.' },
