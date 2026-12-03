@@ -102,8 +102,6 @@ export type Person = {
 	free?: string[];
 	dinners?: boolean;
 	phone?: string;
-	/** The phone number they confirmed with a texted code. It counts only while it equals `phone`. */
-	phoneVerified?: string;
 	/** How this person prefers to be reached. */
 	contact?: Contact;
 	/** Kinds of notice switched off. */
@@ -483,7 +481,7 @@ export const NOTICES = {
 	requests: 'Something is waiting for your decision'
 } as const;
 export type NoticeKind = keyof typeof NOTICES;
-export const CONTACT = { email: 'Email', slack: 'Slack', phone: 'Text message' } as const;
+export const CONTACT = { email: 'Email', slack: 'Slack' } as const;
 export type Contact = keyof typeof CONTACT;
 
 export const PAIRINGS = {

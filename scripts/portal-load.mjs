@@ -31,7 +31,7 @@ const rows = name => (TABLES[name].byEvent
 
 const sql = postgres(url, { onnotice: () => {} });
 await sql.begin(async tx => {
-	await tx.unsafe(`truncate ${[...NAMES, 'sessions', 'login_links', 'phone_codes'].map(name => `portal."${name}"`).join(', ')} restart identity`);
+	await tx.unsafe(`truncate ${[...NAMES, 'sessions', 'login_links'].map(name => `portal."${name}"`).join(', ')} restart identity`);
 	const found = await tx`
 		select table_name, column_name from information_schema.columns
 		where table_schema = 'portal' and column_name <> '_seq' order by ordinal_position`;

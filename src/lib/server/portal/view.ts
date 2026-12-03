@@ -35,7 +35,7 @@ export function view(all: Database, me: Person): Database {
 		people: d.people.map(p => {
 			if (p.id === me.id || exec) return p;
 			// Phone numbers and notice settings are for the person and exec.
-			const { card: _card, phone: _phone, phoneVerified: _verified, contact: _contact, muted: _muted, dismissed: _dismissed, ...kept } = p;
+			const { card: _card, phone: _phone, contact: _contact, muted: _muted, dismissed: _dismissed, ...kept } = p;
 			// How someone attended in earlier terms goes, like the register, to them and to organizers.
 			const rest = organizer || !kept.history ? kept : { ...kept, history: kept.history.map(({ status: _status, sessions: _sessions, weeks: _weeks, ...line }) => line) };
 			return member || facilitators.has(p.id) ? rest : { ...rest, email: '', year: '', course: '' };

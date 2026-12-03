@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { MEETINGS_PER_MONTH, lastMonths, monthRecord } from '$lib/portal/meetings';
-	import { applyForMembership, db, live, me, refresh, requestCard, setNotice, signOut, updateProfile } from '$lib/portal/store';
+	import { applyForMembership, db, me, requestCard, setNotice, signOut, updateProfile } from '$lib/portal/store';
 	import { WHY_ATLAS } from '$lib/portal/atlas';
 	import { AISF_DIRECTOR, CARD, CONTACT, NOTICES, ROLES, can, standing, type Contact, type NoticeKind, type PortalEvent, type Role } from '$lib/portal/model';
 	import { COURSES, COURSE_OPTIONS, YEARS } from '$lib/portal/courses';
@@ -33,34 +33,9 @@
 	}
 	function typePhone(event: Event) {
 		profile.phone = phoneFormat((event.currentTarget as HTMLInputElement).value);
-		// With no number there is nothing to text.
-		if (!profile.phone && profile.contact === 'phone') profile.contact = 'email';
 		saved = false;
 	}
 	const WHY_PHONE = 'Optional, but recommended. It is only used if MAIA needs to reach you quickly, and only exec can see it.';
-	// A number is confirmed by typing back a code texted to it.
-	$: onFile = person.phone ?? '';
-	$: verified = !!onFile && person.phoneVerified === onFile;
-	let step: 'idle' | 'sending' | 'sent' | 'checking' = 'idle';
-	let code = '';
-	let phoneProblem = '';
-	async function phoneCall(body: { step: 'send' | 'check'; code?: string }) {
-		const response = await fetch('/portal/api/phone', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => undefined);
-		if (response?.ok) return '';
-		return (await response?.json().catch(() => undefined))?.message ?? 'That did not work. Try again.';
-	}
-	async function sendCode() {
-		step = 'sending';
-		phoneProblem = await phoneCall({ step: 'send' });
-		step = phoneProblem ? 'idle' : 'sent';
-		code = '';
-	}
-	async function checkCode() {
-		step = 'checking';
-		phoneProblem = await phoneCall({ step: 'check', code });
-		if (!phoneProblem) await refresh();
-		step = phoneProblem ? 'sent' : 'idle';
-	}
 	let courses: string[] = [];
 	let loaded = '';
 	$: if (loaded !== person.id) {
@@ -263,26 +238,10 @@
 				</div>
 				<div class="pair">
 					<label class="p-field" title={WHY_PHONE}><span>Phone number <span class="p-muted">(optional, recommended)</span></span><input class="p-input" type="tel" inputmode="tel" value={profile.phone} on:input={typePhone} autocomplete="tel" pattern={'(\\(\\d{3}\\) \\d{3}-\\d{4}|\\+[0-9 ]{8,19})'} /></label>
-					<div class="p-field" title={profile.phone ? 'How MAIA reaches you when something needs your attention' : 'Text message is available once you add a phone number'}><span>Preferred method of contact</span>
-						<Select bind:value={profile.contact} label="Preferred method of contact" options={Object.entries(CONTACT).map(([value, label]) => ({ value, label, disabled: value === 'phone' && !profile.phone }))} on:change={() => (saved = false)} />
+					<div class="p-field" title="How MAIA reaches you when something needs your attention"><span>Preferred method of contact</span>
+						<Select bind:value={profile.contact} label="Preferred method of contact" options={Object.entries(CONTACT).map(([value, label]) => ({ value, label }))} on:change={() => (saved = false)} />
 					</div>
 				</div>
-				{#if $live && onFile && profile.phone === phoneFormat(onFile)}
-					<div class="verify">
-						{#if verified}
-							<span class="p-small p-ok"><i class="fa-solid fa-check" aria-hidden="true"></i> {phoneFormat(onFile)} is confirmed</span>
-						{:else if step === 'sent' || step === 'checking'}
-							<label class="p-small" for="phone-code">Code texted to {phoneFormat(onFile)}</label>
-							<input id="phone-code" class="p-input code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" bind:value={code} />
-							<button type="button" class="p-btn small primary" title="Check the code and confirm this number" disabled={code.trim().length !== 6 || step === 'checking'} on:click={checkCode}>Confirm</button>
-							<button type="button" class="p-btn small" title="Text a new code. The old one stops working." on:click={sendCode}>Send again</button>
-						{:else}
-							<span class="p-small p-muted">{phoneFormat(onFile)} is not confirmed</span>
-							<button type="button" class="p-btn small" title="Text a six-digit code to this number to confirm it is yours" disabled={step === 'sending'} on:click={sendCode}>Confirm number</button>
-						{/if}
-						{#if phoneProblem}<span class="p-error" role="alert">{phoneProblem}</span>{/if}
-					</div>
-				{/if}
 				<label class="p-field"><span>Bio</span><textarea class="p-input" bind:value={profile.bio} on:input={() => (saved = false)} maxlength="500"></textarea></label>
 				{#if courses.length}<p class="p-small p-muted chosen">{courses.map(code => (COURSES[code] === code ? code : `${code} ${COURSES[code]}`)).join(', ')}</p>{/if}
 				<div class="save">
@@ -322,8 +281,6 @@
 	.chosen { margin: -8px 0 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 	.pair > * { min-width: 0; }
 	.save { display: flex; justify-content: flex-end; }
-	.verify { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: -6px; }
-	.code { width: 96px; min-height: 30px; padding: 3px 8px; letter-spacing: 0.12em; font-variant-numeric: tabular-nums; }
 	.save .p-btn { min-width: 132px; transition: background-color 200ms ease, border-color 200ms ease, opacity 200ms ease; }
 	.save .p-btn.done { background: var(--p-ok); border-color: var(--p-ok); opacity: 1; }
 	.status { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 12px; align-items: center; }

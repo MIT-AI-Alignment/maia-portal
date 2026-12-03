@@ -737,19 +737,16 @@ test('history: the same involvement in several terms is one line', async () => {
 	assert.equal(lines.filter(line => line.what === 'AISF facilitator').length, 1);
 });
 
-test('profile: a phone number is optional, texting needs one, and a changed number is unconfirmed', () => {
-	const member = { ...as('member'), phone: '(617) 555-0100', phoneVerified: '(617) 555-0100', contact: 'phone' };
+test('profile: a phone number is optional, and contact is email or Slack', () => {
+	const member = { ...as('member'), phone: '(617) 555-0100', contact: 'slack' };
 	const d = { ...world, people: world.people.map(p => (p.id === member.id ? member : p)) };
 	const mine = db => db.people.find(p => p.id === member.id);
 	const patch = { name: member.name, year: member.year, course: member.course };
-	// Saving without touching the number keeps it confirmed.
-	assert.equal(mine(ACTIONS.updateProfile(ctx(member, d), { ...patch, phone: member.phone, contact: 'phone' })).phoneVerified, member.phone);
-	const changed = mine(ACTIONS.updateProfile(ctx(member, d), { ...patch, phone: '(617) 555-0199', contact: 'phone' }));
-	assert.equal(changed.phoneVerified, undefined);
-	assert.equal(changed.contact, 'phone');
-	const cleared = mine(ACTIONS.updateProfile(ctx(member, d), { ...patch, phone: '', contact: 'phone' }));
+	const cleared = mine(ACTIONS.updateProfile(ctx(member, d), { ...patch, phone: '', contact: 'email' }));
 	assert.equal(cleared.phone, undefined);
 	assert.equal(cleared.contact, 'email');
+	// Text message is no longer a way to be reached: asking for it changes nothing.
+	assert.equal(mine(ACTIONS.updateProfile(ctx(member, d), { ...patch, contact: 'phone' })).contact, 'slack');
 });
 
 test('projects: marking yourself inactive is noted in the activity, and settings take a Drive folder', async () => {

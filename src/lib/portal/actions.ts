@@ -176,10 +176,7 @@ export const ACTIONS = {
 			contact: has(CONTACT, patch.contact) ? patch.contact : me.contact,
 			bio: patch.bio === undefined ? me.bio : text(patch.bio, 500) || undefined
 		};
-		// The phone number is optional. Without one there is nothing to text, and a changed number has to be confirmed again.
-		if (!next.phone && next.contact === 'phone') next.contact = 'email';
-		const phoneVerified = me.phoneVerified && me.phoneVerified === next.phone ? me.phoneVerified : undefined;
-		return { ...d, people: d.people.map(p => (p.id === me.id ? { ...p, ...next, phoneVerified } : p)) };
+		return { ...d, people: d.people.map(p => (p.id === me.id ? { ...p, ...next } : p)) };
 	},
 
 	toggleRsvp({ d, me }: Ctx, eventId: string): Out {
