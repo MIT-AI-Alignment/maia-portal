@@ -11,7 +11,6 @@
 	import type { PortalEvent } from '$lib/portal/model';
 	import { scheduleFor } from '$lib/portal/schedule';
 	import { ago, dayKey, longDay, percent, relativeDay, shortDay, when } from '$lib/portal/format';
-	import { mean, scored } from '$lib/portal/brier';
 	import MonthCalendar from '$lib/portal/components/MonthCalendar.svelte';
 	import EventRow from '$lib/portal/components/EventRow.svelte';
 	import RoleTag from '$lib/portal/components/RoleTag.svelte';
@@ -44,8 +43,6 @@
 
 	$: open = $db.questions.filter(q => q.outcome === undefined && q.closes > nowIso).sort((a, b) => a.closes.localeCompare(b.closes));
 	$: myForecasts = new Map($db.forecasts.filter(f => f.personId === person.id).map(f => [f.questionId, f.p]));
-	$: record = scored(person.id, $db.questions, $db.forecasts);
-	$: myBrier = mean(record.map(item => item.score));
 
 	// What this person should do next, derived from their role.
 	// Everything waiting on this person, under the project it belongs to.

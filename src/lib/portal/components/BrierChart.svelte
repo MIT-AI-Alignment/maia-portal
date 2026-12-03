@@ -19,7 +19,7 @@
 	$: path = running.map((point, index) => `${index ? 'L' : 'M'}${x(index).toFixed(1)},${y(point.value).toFixed(1)}`).join(' ');
 </script>
 
-<svg viewBox="0 0 {width} {height}" role="img" aria-label="Brier score for each resolved question and your running mean; lower is better">
+<svg viewBox="0 0 {width} {height}" role="img" aria-label="Brier score for each resolved question and your running mean. Lower is better.">
 	{#each ticks as tick}
 		<line x1={pad.left} x2={width - pad.right} y1={y(tick)} y2={y(tick)} class:chance={tick === 0.25} />
 		<text x={pad.left - 6} y={y(tick) + 4} text-anchor="end">{tick.toFixed(2)}</text>

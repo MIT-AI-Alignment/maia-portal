@@ -42,7 +42,7 @@
 					<p>{item.about}</p>
 					<p class="p-small {item.yours ? '' : 'p-muted'}">{item.yours || 'You are not taking part this term.'}</p>
 				</div>
-				{#if item.href}<a class="p-btn small" href={item.href}>{item.go}</a>{/if}
+				{#if item.href}<a class="p-btn small" href={item.href} target={item.href.startsWith('/portal/') ? undefined : '_blank'} rel="noopener">{item.go}</a>{/if}
 			</li>
 		{/each}
 	</ul>

@@ -35,7 +35,7 @@
 			<h1>Your attendance<PageHelp /></h1>
 			<p class="p-muted">
 				{attended.length} of {pastEvents.length} events{#if person.cohortId}, {sessionsAttended} of {sessionsHeld} AISF sessions{/if}.
-				Organizers record check-ins; ask one if something is missing.
+				Organizers record check-ins. Ask one if something is missing.
 			</p>
 		</div>
 	</div>

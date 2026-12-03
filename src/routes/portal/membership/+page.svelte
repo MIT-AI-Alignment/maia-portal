@@ -12,12 +12,12 @@
 	$: project = $db.projects.find(p => p.tool === 'membership' && onProject(p, person.id));
 </script>
 
-<svelte:head><title>Member apps | MAIA portal</title></svelte:head>
+<svelte:head><title>Member applications | MAIA portal</title></svelte:head>
 
 <div class="p-page">
 	<div class="p-head">
 		<div>
-			<h1>Member apps<PageHelp /></h1>
+			<h1>Member applications<PageHelp /></h1>
 		</div>
 		{#if project}<a title="Open this project’s people and logged activity" class="p-btn" href="/portal/projects/{project.id}/">Project page</a>{/if}
 	</div>

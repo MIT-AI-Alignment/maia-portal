@@ -24,7 +24,7 @@ export function checks(d: Database, channels: string[] | null): Check[] {
 				!channel
 					? { state: 'bad', what: `${project.name} has no Slack channel`, detail: 'A lead can set it under Settings on the project page.', href }
 					: !channels
-						? { state: 'unknown', what: `${project.name} uses #${channel}`, detail: 'Not checked against Slack: the portal has no Slack connection yet.', href }
+						? { state: 'unknown', what: `${project.name} uses #${channel}`, detail: 'Not checked against Slack. The MAIA portal has no Slack connection yet.', href }
 						: channels.includes(channel)
 							? { state: 'ok', what: `${project.name} uses #${channel}`, detail: 'The channel exists in Slack.', href }
 							: { state: 'bad', what: `#${channel} is not a channel in Slack`, detail: `Set for ${project.name}. It may be misspelled, private, or archived.`, href }

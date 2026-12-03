@@ -10,7 +10,7 @@
 	import { ROLES, TERM, runsOperations, weekRange, type Person, type PortalEvent } from '$lib/portal/model';
 	import { cohortSessions } from '$lib/portal/actions';
 	import { FORMS } from '$lib/portal/forms';
-	import { CHAPTERS, HANDBOOK } from '$lib/portal/handbook';
+	import { BOOKS, HANDBOOK, chaptersOf } from '$lib/portal/handbook';
 	import { WEEKDAYS, clock } from '$lib/portal/format';
 
 	const TABS = [
@@ -45,8 +45,6 @@
 	$: coming = all.filter(event => (event.end ?? event.start) >= now);
 	$: held = all.filter(event => (event.end ?? event.start) < now).reverse().slice(0, 12);
 
-	const groups = [...new Set(CHAPTERS.map(chapter => chapter.group))];
-	const chaptersIn = (group: string) => CHAPTERS.filter(chapter => chapter.group === group).map(chapter => HANDBOOK.find(doc => doc.id === chapter.id)).filter(doc => !!doc);
 </script>
 
 <svelte:head><title>Operations | MAIA portal</title></svelte:head>
@@ -130,11 +128,11 @@
 		</section>
 	{:else}
 		<div class="chapters">
-			{#each groups as group (group)}
+			{#each BOOKS as book (book.id)}
 				<section class="p-card">
-					<header><h2>{group}</h2></header>
+					<header><h2>{book.title}</h2></header>
 					<ul class="p-list">
-						{#each chaptersIn(group) as doc (doc.id)}
+						{#each chaptersOf(HANDBOOK, book.id) as doc (doc.id)}
 							<li class="form">
 								<a class="p-link" href="/portal/handbook/#{doc.id}">{doc.title}</a>
 								<span class="p-small p-muted">{doc.summary}</span>

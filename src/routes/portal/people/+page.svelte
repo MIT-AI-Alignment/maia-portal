@@ -57,7 +57,7 @@
 	<div class="p-head">
 		<div>
 			<h1>Community<PageHelp /></h1>
-			<p class="p-muted">{ROLE_KEYS.map(key => `${counted.filter(p => p.role === key).length} ${key}s`).join(', ')}, {counted.filter(p => standing(p) === 'inactive').length} inactive, {counted.filter(p => p.alum).length} alums</p>
+			<p class="p-muted">{ROLE_KEYS.map(key => `${counted.filter(p => p.role === key).length} ${ROLES[key].label.toLowerCase()}s`).join(', ')}, {counted.filter(p => standing(p) === 'inactive').length} inactive, {counted.filter(p => p.alum).length} alums</p>
 		</div>
 		{#if canEdit}
 			{#if editing}

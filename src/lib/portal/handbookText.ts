@@ -4,26 +4,40 @@ import type { HandbookDoc } from './handbook.ts';
 export const HANDBOOK: HandbookDoc[] = [
 	{
 		"id": "welcome",
-		"doc": "1rEVxAhOZRNafTNkDnXmcBQ2TiuQQMFoxSarZ-O6Zpqw",
+		"book": "community",
+		"doc": "1C9Uv5kOBPROB2vWx2kQ_mFQOglADRJ8bU1v7yxO7vbs",
 		"tab": "t.0",
-		"group": "MAIA",
 		"title": "MAIA Member Handbook",
-		"summary": "Welcome (back) to MAIA! This document is meant to clarify the expectations and benefits concerning MAIA membership. Last updated: November 2026",
+		"summary": "Welcome (back) to MAIA! This document is meant to clarify the expectations and benefits concerning MAIA membership. Last updated: December 2026",
 		"sections": [
 			{
 				"heading": "What is in here",
 				"text": [
-					"Each chapter is a tab on the left."
-				],
+					"The handbook is three documents: Community health, Roles and expectations, and Operations. Each chapter is a tab on the left of its document."
+				]
+			},
+			{
+				"heading": "Community health",
 				"items": [
 					"Mission: what MAIA is for and who supports it.",
+					"Community health: how we treat each other and who to go to.",
+					"Miscellaneous: Slack, facilitating, referrals, and how MAIA relates to MIT, CBAI and AISST."
+				]
+			},
+			{
+				"heading": "Roles and expectations",
+				"items": [
 					"Membership: what membership entails, how to become a member, and what we look for.",
 					"Leadership: the exec board, program directors and leads, CBAI staff, and how to join leadership. Its sub-tabs cover being an organizer and holding a title.",
-					"Programming: member meetings, AI Safety Fundamentals, workshops, talks, socials and the rest. Its sub-tab is for AISF facilitators.",
+					"Facilitating AISF: what a facilitator does during the term."
+				]
+			},
+			{
+				"heading": "Operations",
+				"items": [
+					"Programming: member meetings, AI Safety Fundamentals, workshops, talks, socials and the rest.",
 					"Office policy: using the office, guests, reimbursements and travel. Its sub-tab covers card access.",
 					"Research: how MAIA supports student research.",
-					"Community health: how we treat each other and who to go to.",
-					"Miscellaneous: Slack, facilitating, referrals, and how MAIA relates to MIT, CBAI and AISST.",
 					"The portal: how to use the MAIA portal and the rules built into it."
 				]
 			},
@@ -37,9 +51,9 @@ export const HANDBOOK: HandbookDoc[] = [
 	},
 	{
 		"id": "mission",
-		"doc": "1rEVxAhOZRNafTNkDnXmcBQ2TiuQQMFoxSarZ-O6Zpqw",
+		"book": "community",
+		"doc": "1C9Uv5kOBPROB2vWx2kQ_mFQOglADRJ8bU1v7yxO7vbs",
 		"tab": "t.z9fvsdzd5nna",
-		"group": "MAIA",
 		"title": "Mission",
 		"summary": "The mission of MIT AI Alignment (MAIA) is to reduce catastrophic risks from advanced AI. We support students through AI safety education, research, and career development.",
 		"sections": [
@@ -67,9 +81,9 @@ export const HANDBOOK: HandbookDoc[] = [
 	},
 	{
 		"id": "community",
-		"doc": "1rEVxAhOZRNafTNkDnXmcBQ2TiuQQMFoxSarZ-O6Zpqw",
+		"book": "community",
+		"doc": "1C9Uv5kOBPROB2vWx2kQ_mFQOglADRJ8bU1v7yxO7vbs",
 		"tab": "t.8uua4mucna5y",
-		"group": "MAIA",
 		"title": "Community health",
 		"summary": "We want MAIA to be a welcoming, inclusive community for all of our members. Our expectations for MAIA members include: - Treating each other with respect and contributing to a welcoming environment, in the office, in Slack and in the forum. - Being thoughtful about conducting conversations on serious topics without making others (including other members) feel like our community is too intense or overwhelming. - Sharing knowledge and resources to support one another's growth and learning, and taking care not to make others feel less welcome if they're unfamiliar with a given topic. - When you disagree, saying what you think is wrong with the argument and leaving the person out of it.",
 		"sections": [
@@ -89,9 +103,9 @@ export const HANDBOOK: HandbookDoc[] = [
 	},
 	{
 		"id": "misc",
-		"doc": "1rEVxAhOZRNafTNkDnXmcBQ2TiuQQMFoxSarZ-O6Zpqw",
+		"book": "community",
+		"doc": "1C9Uv5kOBPROB2vWx2kQ_mFQOglADRJ8bU1v7yxO7vbs",
 		"tab": "t.nf38vy33r0vs",
-		"group": "MAIA",
 		"title": "Miscellaneous",
 		"summary": "",
 		"sections": [
@@ -129,7 +143,7 @@ export const HANDBOOK: HandbookDoc[] = [
 			{
 				"heading": "What is the relationship between MAIA and CBAI?",
 				"text": [
-					"The Cambridge Boston Alignment Initiative (CBAI) is a non-profit which supports research and developmental programming relevant to reducing risks from advanced AI. CBAI is the parent organization of both MAIA and AISST, and employs the operations staff listed in the Leadership tab."
+					"The Cambridge Boston Alignment Initiative (CBAI) is a non-profit which supports research and developmental programming relevant to reducing risks from advanced AI. CBAI is the parent organization of both MAIA and AISST, and employs the operations staff listed in the Leadership chapter of Roles and expectations."
 				]
 			},
 			{
@@ -149,9 +163,9 @@ export const HANDBOOK: HandbookDoc[] = [
 	},
 	{
 		"id": "membership",
-		"doc": "1rEVxAhOZRNafTNkDnXmcBQ2TiuQQMFoxSarZ-O6Zpqw",
+		"book": "roles",
+		"doc": "1pruB8B8ZGNoKz4Xr1zjOJBQKNJ1uD3KW_4VK9aybqRQ",
 		"tab": "t.93o6ab4maocs",
-		"group": "Membership",
 		"title": "Membership",
 		"summary": "",
 		"sections": [
@@ -163,7 +177,7 @@ export const HANDBOOK: HandbookDoc[] = [
 					"There are other, less tangible benefits, like proximity to alignment and governance research orgs (which regularly send people to our workshops or to talks and Q&As, and recruit) and increased interaction with our community of talented students and researchers interested in reducing risks from advanced AI."
 				],
 				"items": [
-					"Use of the MAIA office. See the Office policy tab.",
+					"Use of the MAIA office. See Office policy in Operations.",
 					"Attending member meetings.",
 					"Invitations to:",
 					"MAIA upskilling workshops.",
@@ -260,9 +274,9 @@ export const HANDBOOK: HandbookDoc[] = [
 	},
 	{
 		"id": "leadership",
-		"doc": "1rEVxAhOZRNafTNkDnXmcBQ2TiuQQMFoxSarZ-O6Zpqw",
+		"book": "roles",
+		"doc": "1pruB8B8ZGNoKz4Xr1zjOJBQKNJ1uD3KW_4VK9aybqRQ",
 		"tab": "t.x7u8xmevd096",
-		"group": "Leadership",
 		"title": "Leadership",
 		"summary": "",
 		"sections": [
@@ -323,9 +337,10 @@ export const HANDBOOK: HandbookDoc[] = [
 	},
 	{
 		"id": "organizer",
-		"doc": "1rEVxAhOZRNafTNkDnXmcBQ2TiuQQMFoxSarZ-O6Zpqw",
+		"book": "roles",
+		"doc": "1pruB8B8ZGNoKz4Xr1zjOJBQKNJ1uD3KW_4VK9aybqRQ",
 		"tab": "t.12xcixukn87t",
-		"group": "Leadership",
+		"under": "leadership",
 		"title": "Being an organizer",
 		"summary": "What organizers are responsible for and what comes with the role.",
 		"sections": [
@@ -382,9 +397,10 @@ export const HANDBOOK: HandbookDoc[] = [
 	},
 	{
 		"id": "titles",
-		"doc": "1rEVxAhOZRNafTNkDnXmcBQ2TiuQQMFoxSarZ-O6Zpqw",
+		"book": "roles",
+		"doc": "1pruB8B8ZGNoKz4Xr1zjOJBQKNJ1uD3KW_4VK9aybqRQ",
 		"tab": "t.zf1i682dxeby",
-		"group": "Leadership",
+		"under": "leadership",
 		"title": "Directors and leads",
 		"summary": "Titles for organizers who are responsible for a program or a project. To be confirmed by exec.",
 		"sections": [
@@ -454,10 +470,68 @@ export const HANDBOOK: HandbookDoc[] = [
 		]
 	},
 	{
+		"id": "facilitator",
+		"book": "roles",
+		"doc": "1pruB8B8ZGNoKz4Xr1zjOJBQKNJ1uD3KW_4VK9aybqRQ",
+		"tab": "t.l9ufdlmiljgh",
+		"title": "Facilitating AISF",
+		"summary": "What a facilitator does during the term.",
+		"sections": [
+			{
+				"heading": "Each week",
+				"text": [
+					"Run your cohort’s session every week of the term. Do the readings beforehand."
+				]
+			},
+			{
+				"heading": "Time commitment",
+				"text": [
+					"About three hours a week. The portal counts three hours for every session you run, which covers the session and preparing for it. One-on-ones with your fellows are on top of that."
+				]
+			},
+			{
+				"heading": "Attendance",
+				"text": [
+					"Take attendance at the start of the session. Mark each fellow Present or Excused. Leave a fellow unmarked if they did not come and did not tell you."
+				]
+			},
+			{
+				"heading": "Standouts",
+				"text": [
+					"Star any fellow who stood out that week and write a few words about why. Reviewers read these notes when the fellow applies for membership."
+				]
+			},
+			{
+				"heading": "One-on-ones",
+				"text": [
+					"Meet each of your fellows one-on-one during the term. The facilitator pairing rounds set these up for you."
+				]
+			},
+			{
+				"heading": "If you cannot make a session",
+				"text": [
+					"Say so on the session page so another facilitator can cover it, and tell your fellows before the session."
+				]
+			},
+			{
+				"heading": "Make-ups",
+				"text": [
+					"A fellow who cannot attend their own session can go to another cohort’s that week. They pick it themselves and do not need approval. Mark a visiting fellow as Make-up."
+				]
+			},
+			{
+				"heading": "What fellows write on the weekly form",
+				"text": [
+					"Fellows’ ratings and comments go to their own cohort’s facilitators and to the directors of AISF."
+				]
+			}
+		]
+	},
+	{
 		"id": "programming",
-		"doc": "1rEVxAhOZRNafTNkDnXmcBQ2TiuQQMFoxSarZ-O6Zpqw",
+		"book": "operations",
+		"doc": "1xFtMuExXQS3avu-pbN8P0WtRY2TarltCpvQGhxCVFRc",
 		"tab": "t.87acgbw1olq8",
-		"group": "Programs",
 		"title": "Programming",
 		"summary": "Each program below is a project in the portal. Its page says who leads it and names its Slack channel, and you can ask to join from the Projects page.",
 		"sections": [
@@ -472,7 +546,7 @@ export const HANDBOOK: HandbookDoc[] = [
 				"heading": "AI Safety Fundamentals",
 				"text": [
 					"AISF is MAIA's flagship introductory fellowship, covering the fundamentals of AI safety. It runs three times a year (fall, spring and summer). Fellows meet once a week in a cohort with one or two facilitators and work through the same curriculum. Most members joined MAIA through it. Expect it to be competitive.",
-					"The curriculum is public at mitaialignment.org/aisf. Run by the Directors of AISF (April Sun, Daniel Wu and David Zhang). The Facilitating AISF sub-tab is for facilitators."
+					"The curriculum is public at mitaialignment.org/aisf. Run by the Directors of AISF (April Sun, Daniel Wu and David Zhang). Facilitating AISF, in Roles and expectations, is for facilitators."
 				]
 			},
 			{
@@ -533,107 +607,10 @@ export const HANDBOOK: HandbookDoc[] = [
 		]
 	},
 	{
-		"id": "facilitator",
-		"doc": "1rEVxAhOZRNafTNkDnXmcBQ2TiuQQMFoxSarZ-O6Zpqw",
-		"tab": "t.wleeeny7sh84",
-		"group": "Programs",
-		"title": "Facilitating AISF",
-		"summary": "What a facilitator does during the term.",
-		"sections": [
-			{
-				"heading": "Each week",
-				"text": [
-					"Run your cohort’s session every week of the term. Do the readings beforehand."
-				]
-			},
-			{
-				"heading": "Time commitment",
-				"text": [
-					"About three hours a week. The portal counts three hours for every session you run, which covers the session and preparing for it. One-on-ones with your fellows are on top of that."
-				]
-			},
-			{
-				"heading": "Attendance",
-				"text": [
-					"Take attendance at the start of the session. Mark each fellow Present or Excused. Leave a fellow unmarked if they did not come and did not tell you."
-				]
-			},
-			{
-				"heading": "Standouts",
-				"text": [
-					"Star any fellow who stood out that week and write a few words about why. Reviewers read these notes when the fellow applies for membership."
-				]
-			},
-			{
-				"heading": "One-on-ones",
-				"text": [
-					"Meet each of your fellows one-on-one during the term. The facilitator pairing rounds set these up for you."
-				]
-			},
-			{
-				"heading": "If you cannot make a session",
-				"text": [
-					"Say so on the session page so another facilitator can cover it, and tell your fellows before the session."
-				]
-			},
-			{
-				"heading": "Make-ups",
-				"text": [
-					"A fellow who cannot attend their own session can go to another cohort’s that week. They pick it themselves and do not need approval. Mark a visiting fellow as Make-up."
-				]
-			},
-			{
-				"heading": "What fellows write on the weekly form",
-				"text": [
-					"Fellows’ ratings and comments go only to the directors of AISF. As a facilitator you can see that a fellow submitted the form, and nothing else."
-				]
-			}
-		]
-	},
-	{
-		"id": "research",
-		"doc": "1rEVxAhOZRNafTNkDnXmcBQ2TiuQQMFoxSarZ-O6Zpqw",
-		"tab": "t.jg5g80fablk4",
-		"group": "Programs",
-		"title": "Research",
-		"summary": "Supporting student research in AI safety is one of MAIA's core purposes. Many of our members conduct term-time research with MIT faculty, external mentors, or other members.",
-		"sections": [
-			{
-				"heading": "How MAIA supports research",
-				"items": [
-					"Connecting members to professors and grad students. We do not have a formal internal mentor-pairing program, but many senior members can advise on who to reach out to.",
-					"Skilling up. Member meetings, workshops, and upskilling programs such as ARENA.",
-					"Research fellowship applications. Career advising helps members apply to SPAR, MATS, Astra, and similar programs.",
-					"A physical space to do the work.",
-					"Get the necessary skills and knowledge to do research.",
-					"Reach out to grad students and professors you want to work with.",
-					"Do research in classes.",
-					"Do research with other members.",
-					"When possible, submit your research to a conference or workshop."
-				],
-				"text": [
-					"The path we encourage for members who want to do research:"
-				]
-			},
-			{
-				"heading": "SPAR",
-				"text": [
-					"The Supervised Program for Alignment Research (SPAR) matches advisors (typically grad students or professionals) with mentees (typically undergrads) to work on alignment-relevant research projects. We encourage MAIA members interested in technical research to participate."
-				]
-			},
-			{
-				"heading": "Compute",
-				"text": [
-					"If you are doing safety-related ML research and need compute, ask an exec."
-				]
-			}
-		]
-	},
-	{
 		"id": "office",
-		"doc": "1rEVxAhOZRNafTNkDnXmcBQ2TiuQQMFoxSarZ-O6Zpqw",
+		"book": "operations",
+		"doc": "1xFtMuExXQS3avu-pbN8P0WtRY2TarltCpvQGhxCVFRc",
 		"tab": "t.tnkjf1q3chaa",
-		"group": "The office",
 		"title": "Office policy",
 		"summary": "Organizers have card access to the MAIA office. Members and fellows can use the office when an organizer is there, for example at dinners, reading groups and member meetings. The Card access sub-tab says how card access works. In the office you're always welcome to work at a desk, use a monitor, keyboard and mouse, and help yourself to snacks and drinks. You are welcome to work on whatever you want in the office (for example, problem sets for non-AI classes). We might have to change this policy if office space starts to become an issue. Leave the office clean. Please be mindful of the noise level so that others can work.",
 		"sections": [
@@ -668,9 +645,10 @@ export const HANDBOOK: HandbookDoc[] = [
 	},
 	{
 		"id": "card",
-		"doc": "1rEVxAhOZRNafTNkDnXmcBQ2TiuQQMFoxSarZ-O6Zpqw",
+		"book": "operations",
+		"doc": "1xFtMuExXQS3avu-pbN8P0WtRY2TarltCpvQGhxCVFRc",
 		"tab": "t.y3ec68zf10nd",
-		"group": "The office",
+		"under": "office",
 		"title": "Card access",
 		"summary": "Who gets card access to the MAIA office and how to get it.",
 		"sections": [
@@ -709,19 +687,59 @@ export const HANDBOOK: HandbookDoc[] = [
 		]
 	},
 	{
+		"id": "research",
+		"book": "operations",
+		"doc": "1xFtMuExXQS3avu-pbN8P0WtRY2TarltCpvQGhxCVFRc",
+		"tab": "t.jg5g80fablk4",
+		"title": "Research",
+		"summary": "Supporting student research in AI safety is one of MAIA's core purposes. Many of our members conduct term-time research with MIT faculty, external mentors, or other members.",
+		"sections": [
+			{
+				"heading": "How MAIA supports research",
+				"items": [
+					"Connecting members to professors and grad students. We do not have a formal internal mentor-pairing program, but many senior members can advise on who to reach out to.",
+					"Skilling up. Member meetings, workshops, and upskilling programs such as ARENA.",
+					"Research fellowship applications. Career advising helps members apply to SPAR, MATS, Astra, and similar programs.",
+					"A physical space to do the work.",
+					"Get the necessary skills and knowledge to do research.",
+					"Reach out to grad students and professors you want to work with.",
+					"Do research in classes.",
+					"Do research with other members.",
+					"When possible, submit your research to a conference or workshop."
+				],
+				"text": [
+					"The path we encourage for members who want to do research:"
+				]
+			},
+			{
+				"heading": "SPAR",
+				"text": [
+					"The Supervised Program for Alignment Research (SPAR) matches advisors (typically grad students or professionals) with mentees (typically undergrads) to work on alignment-relevant research projects. We encourage MAIA members interested in technical research to participate."
+				]
+			},
+			{
+				"heading": "Compute",
+				"text": [
+					"If you are doing safety-related ML research and need compute, ask an exec."
+				]
+			}
+		]
+	},
+	{
 		"id": "portal",
-		"doc": "1rEVxAhOZRNafTNkDnXmcBQ2TiuQQMFoxSarZ-O6Zpqw",
+		"book": "operations",
+		"doc": "1xFtMuExXQS3avu-pbN8P0WtRY2TarltCpvQGhxCVFRc",
 		"tab": "t.9h5dqu9oilal",
-		"group": "The portal",
 		"title": "The portal",
 		"summary": "The MAIA portal is at mitaialignment.org/portal. It keeps MAIA's records: who is on which project, what was done, attendance, applications and decisions. - Using the portal: where things are and how to do the common tasks. - How the portal is run: the rules built into the portal, and what is supposed to match it.",
 		"sections": []
 	},
 	{
 		"id": "using",
-		"doc": "1rEVxAhOZRNafTNkDnXmcBQ2TiuQQMFoxSarZ-O6Zpqw",
+		"book": "operations",
+		"doc": "1xFtMuExXQS3avu-pbN8P0WtRY2TarltCpvQGhxCVFRc",
 		"tab": "t.t2ocekidhaki",
-		"group": "The portal",
+		"under": "portal",
 		"title": "Using the portal",
 		"summary": "Where things are and how to do the common tasks.",
 		"sections": [
@@ -751,7 +769,7 @@ export const HANDBOOK: HandbookDoc[] = [
 			{
 				"heading": "Your profile",
 				"text": [
-					"Your account page has your bio, year, course and contact details. Write a short bio: it is what people see when they click your name."
+					"The Profile tab of your Account page has your bio, year, course and contact details. The other tabs have your notifications, links to the handbook and forms, appreciation and your history. Write a short bio: it is what people see when they click your name."
 				]
 			},
 			{
@@ -843,9 +861,10 @@ export const HANDBOOK: HandbookDoc[] = [
 	},
 	{
 		"id": "decisions",
-		"doc": "1rEVxAhOZRNafTNkDnXmcBQ2TiuQQMFoxSarZ-O6Zpqw",
+		"book": "operations",
+		"doc": "1xFtMuExXQS3avu-pbN8P0WtRY2TarltCpvQGhxCVFRc",
 		"tab": "t.gf4vssq90srx",
-		"group": "The portal",
+		"under": "portal",
 		"title": "How the portal is run",
 		"summary": "The rules built into the portal, and what is supposed to match it.",
 		"sections": [
@@ -884,7 +903,7 @@ export const HANDBOOK: HandbookDoc[] = [
 			{
 				"heading": "The handbook",
 				"text": [
-					"The handbook is one Google Doc with a tab for each chapter. The text shown in the portal is copied from it, so edit the doc and ask for the handbook to be refreshed."
+					"The handbook is three Google Docs, each with a tab for each chapter. The text shown in the portal is copied from them, so edit the doc and ask for the handbook to be refreshed."
 				]
 			},
 			{

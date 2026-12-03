@@ -161,7 +161,7 @@
 							</div>
 						</div>
 					{/if}
-					<button title="We send a 6-digit code that signs you in. No password." class="p-btn primary" type="submit">Send sign-in code</button>
+					<button title="We send a 6-digit code that signs you in. You do not need a password." class="p-btn primary" type="submit">Send sign-in code</button>
 				</form>
 				{#if server.google}
 					<a title="Sign in with your mit.edu Google account" class="p-btn" href="/portal/auth/google" data-sveltekit-reload>
@@ -177,7 +177,7 @@
 				<p class="p-small p-muted">Accounts that belong to nobody and see only example records. On this computer they open without a password.</p>
 				<div class="as">
 					{#each EXAMPLE_ACCOUNTS as account (account.id)}
-						<button title="Open the portal as an example {account.role}" type="button" class="p-btn small" on:click={() => { exampleId = account.id; exampleSignIn(); }}>{account.label}</button>
+						<button title="Open the MAIA portal as an example {account.role}" type="button" class="p-btn small" on:click={() => { exampleId = account.id; exampleSignIn(); }}>{account.label}</button>
 					{/each}
 				</div>
 				{#if exampleError}<p class="p-error" role="alert">{exampleError}</p>{/if}
@@ -195,14 +195,14 @@
 					<input class="p-input" type="password" bind:value={password} autocomplete="current-password" required />
 				</label>
 				{#if exampleError}<p class="p-error" role="alert">{exampleError}</p>{/if}
-				<button title="Open the portal as this example account" class="p-btn" type="submit">Open example account</button>
+				<button title="Open the MAIA portal as this example account" class="p-btn" type="submit">Open example account</button>
 			</form>
 		{/if}
 
 		{#if server.devPeople}
 			<div class="examples">
 				<h2>Local sign-in</h2>
-				<p class="p-small p-muted">Only on this computer: open the portal as anyone on the roster, without proof.</p>
+				<p class="p-small p-muted">Only on this computer. Opens the MAIA portal as anyone on the roster without a sign-in code.</p>
 				<input class="p-input" type="search" bind:value={search} aria-label="Search people by name" autocomplete="off" on:keydown={event => event.key === 'Enter' && found[0] && devSignIn(found[0].id)} />
 				{#if error}<p class="p-error" role="alert">{error}</p>{/if}
 				{#if query}
@@ -210,7 +210,7 @@
 					{#each found as person (person.id)}
 						<li class="p-row">
 							<span class="who"><strong>{person.name}</strong><RoleTag role={person.role} /></span>
-							<button title="Open the portal as this person. Only works on this computer." type="button" class="p-btn small" on:click={() => devSignIn(person.id)} aria-label="Sign in as {person.name}">Sign in</button>
+							<button title="Open the MAIA portal as this person. Only works on this computer." type="button" class="p-btn small" on:click={() => devSignIn(person.id)} aria-label="Sign in as {person.name}">Sign in</button>
 						</li>
 					{:else}
 						<li class="p-muted">Nobody by that name.</li>

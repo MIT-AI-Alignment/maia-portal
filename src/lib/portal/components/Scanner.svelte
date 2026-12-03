@@ -161,7 +161,7 @@
 								</div>
 							{:else}
 								<strong>Not a MAIA check-in code</strong>
-								<span>Ask them to open the code on their account page</span>
+								<span>Ask them to open the code on their Account page</span>
 							{/if}
 						</div>
 					{/key}

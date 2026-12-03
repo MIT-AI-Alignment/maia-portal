@@ -14,7 +14,7 @@
 	import { ago, dayKey } from '$lib/portal/format';
 
 	$: person = $me!;
-	// Three views of the same work: the projects themselves, what is being logged on them, and your own record.
+	// Two views of the same work: the projects themselves and what is being logged on them.
 	const VIEWS = [{ id: '', label: 'Projects' }, { id: 'activity', label: 'Summary' }];
 	$: view = VIEWS.find(item => item.id === $page.url.searchParams.get('view'))?.id ?? '';
 	const show = (id: string) => goto(id ? `?view=${id}` : '/portal/projects/', { noScroll: true, keepFocus: true });

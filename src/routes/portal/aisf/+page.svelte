@@ -100,7 +100,7 @@
 			{:else if tab === 'membership'}<MemberApps />
 			{:else}
 				<div class="p-card p-pad">
-					<p>You are not in a cohort this term. The <a class="p-link" href="/aisf/">curriculum</a> is public, and the next AISF runs in SP'27.</p>
+					<p>You are not in a cohort this term. The <a class="p-link" href="/aisf/">curriculum</a> is public.</p>
 				</div>
 			{/if}
 		</div>

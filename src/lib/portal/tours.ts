@@ -51,13 +51,13 @@ export const TOURS: Tour[] = [
 		id: 'board', on: (path, search) => path === '/portal/aisf/' && search.get('view') === 'attendance' && search.get('tab') === 'facilitators',
 		steps: [
 			{ at: '.p-main .board', title: 'Sessions this week', text: 'Each card is a session: its facilitators, whether each has said they can make it, and who is covering the session.' },
-			{ at: '.p-main .request', title: 'Your sessions', text: 'On your own cards, say Can make it or Can’t make it beside your name. If the session needs someone else, press Request cover at the foot. On anyone else’s, Offer cover; once a facilitator asks for cover, whoever offered is covering. Arrange the details on Slack.' }
+			{ at: '.p-main .request', title: 'Your sessions', text: 'On your own cards, say Can make it or Can’t make it beside your name. If the session needs someone else, press Request cover at the foot. On anyone else’s, press Offer cover. Once a facilitator asks for cover, whoever offered is covering. Arrange the details on Slack.' }
 		]
 	},
 	{
 		id: 'sessions', on: (path, search) => path === '/portal/aisf/' && (search.get('view') ?? 'attendance') === 'attendance' && (search.get('tab') ?? 'fellows') === 'fellows',
 		steps: [
-			{ at: '.p-main .p-tabs', title: 'Tabs', text: 'Fellows is one session to mark, with its cohort’s whole term below. Facilitators is who can make each session and who is covering. Exec and AISF leads also get Everyone, every fellow across cohorts. Overview is every session’s numbers for a week.' },
+			{ at: '.p-main .p-tabs[aria-label="Attendance"]', title: 'Tabs', text: 'Fellows is one session to mark, with its cohort’s whole term below. Facilitators is who can make each session and who is covering. Exec and AISF leads also get Everyone, every fellow across cohorts. Overview is every session’s numbers for a week.' },
 			{ at: '.p-main .pick', title: 'Cohort and week', text: 'Choose the cohort and the week. It opens on the current week.' },
 			{ at: 'card:Attendance', title: 'Attendance', text: 'Press Present or Excused for each fellow. Leave them unmarked if they did not come. Press again to undo.' },
 			{ at: '.p-main .star', title: 'Standouts', text: 'Star a fellow who stood out. Say why in the list under the cards. Reviewers read this when the fellow applies for membership.' },
@@ -83,7 +83,7 @@ export const TOURS: Tour[] = [
 	{
 		id: 'insights', on: (path, search) => path === '/portal/aisf/' && search.get('view') === 'insights',
 		steps: [
-			{ at: '.p-main .facts', title: 'Totals', text: 'Fellows, how many came to most sessions, and how many have stopped coming.' },
+			{ at: '.p-main .facts', title: 'Totals', text: 'Fellows, how many came to most sessions, how many missed the last two and how many never came.' },
 			{ at: '.p-main .switch', title: 'Content or facilitation', text: 'Switches the ratings shown between the readings and the sessions.' },
 			{ at: '.p-main .heat', title: 'Cohort by week', text: 'Darker is a higher rating. Click a cohort in the table above to open it.' }
 		]
@@ -106,7 +106,7 @@ export const TOURS: Tour[] = [
 	{
 		id: 'forum', on: path => path === '/portal/forum/',
 		steps: [
-			{ at: '.p-main .posts', title: 'Posts', text: 'For longer writing. Quick conversation goes in Slack.' },
+			{ at: '.p-main .posts', title: 'Posts', text: 'Articles people posted. Open one to comment, highlight passages and react.' },
 			{ at: '.p-head .p-btn', title: 'New post', text: 'Members can post. In a post, select text to react to it or add a margin note.' }
 		]
 	},
@@ -129,7 +129,7 @@ export const TOURS: Tour[] = [
 		]
 	},
 	{
-		id: 'history', on: path => path === '/portal/history/',
+		id: 'history', on: (path, search) => path === '/portal/account/' && search.get('tab') === 'history',
 		steps: [
 			{ at: '.p-main .term', title: 'Terms', text: 'Newest first. The current term is marked “now”.' },
 			{ at: '.p-main .entry', title: 'Entries', text: 'One for each project, role or term of AISF. Click one to see its details and a button that opens its page.' }
@@ -151,9 +151,10 @@ export const TOURS: Tour[] = [
 	{
 		id: 'handbook', on: path => path === '/portal/handbook/',
 		steps: [
-			{ at: '.p-main nav', title: 'Contents', text: 'Chapters by group. Click a group to hide it. The open chapter lists its sections.' },
+			{ at: '.p-main .p-tabs', title: 'Documents', text: 'The handbook is three documents: Community health, Roles and expectations, and Operations.' },
+			{ at: '.p-main nav', title: 'Chapters', text: 'The chapters of the open document. The open chapter lists its sections.' },
 			{ at: '.p-main article', title: 'Chapter', text: 'Lines marked “To be confirmed by exec” are not settled yet.' },
-			{ at: '.p-main .top .p-btn', title: 'Open in Google Docs', text: 'The handbook is a Google Doc. Edits made there are copied here when the handbook is refreshed.' }
+			{ at: '.p-main .top .p-btn', title: 'Open in Google Docs', text: 'Each document is a Google Doc. Edits made there are copied here when the handbook is refreshed.' }
 		]
 	},
 	{

@@ -118,7 +118,7 @@
 		<div class="filters">
 			<input class="p-input" type="search" bind:value={query} placeholder="Search applicants" aria-label="Search applicants" />
 			{#if exec}<Select bind:value={filter} label="Show" options={[
-				{ value: 'todo', label: `${exec ? 'Waiting for your review' : 'Waiting for your feedback'} (${todo})` },
+				{ value: 'todo', label: `Waiting for your review (${todo})` },
 				{ value: 'pending', label: `Awaiting decision (${count('pending')})` }, { value: 'approved', label: `Accepted (${count('approved')})` },
 				{ value: 'declined', label: `Not accepted (${count('declined')})` }, { value: 'all', label: `All (${mine.length})` }
 			]} />{/if}

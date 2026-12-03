@@ -74,16 +74,15 @@
 	type Item = { href: string; label: string; short?: string; icon: string; phone?: boolean };
 	// What each page holds, shown beside a sidebar entry on hover.
 	const ABOUT: Record<string, string> = {
-		'/portal/': 'Your to-do list, what is coming up and your hours, all in one place.',
+		'/portal/': 'Your to-do list, what is coming up and your hours.',
 		'/portal/events/': 'Everything on MAIA’s calendars: talks, socials and member meetings. RSVP or register here.',
 		'/portal/forum/': 'Articles members found interesting, with comments and highlights on the text.',
-		'/portal/forecasts/': 'Forecast questions about AI and MAIA, scored on a leaderboard.',
+		'/portal/forecasts/': 'Forecasting questions about AI and MAIA, scored on a leaderboard, and polls.',
 		'/portal/projects/': 'Every MAIA project. Join one, propose one, and log the hours you put in.',
-		'/portal/activities/': 'What MAIA runs that you take part in: the AISF fellowship and member meetings.',
+		'/portal/activities/': 'The AISF fellowship and member meetings.',
 		'/portal/meetings/': 'Upcoming member meetings, and how many you have been to this month.',
 		'/portal/people/': 'The member directory, and meetups: one-on-ones, weekly pairs and dinners.',
 		'/portal/meet/': 'One-on-ones with your facilitators and members, weekly pairs and group dinners.',
-		'/portal/handbook/': 'How MAIA works: roles, programs, meetings, projects and who to ask.',
 		'/portal/operations/': 'Dietary restrictions, every event coming up, the forms and the handbook.',
 		'/portal/checks/': 'Setup checks: what is connected and what still needs attention.',
 		'/portal/aisf/': 'Your AISF cohort: sessions, readings and attendance.',
@@ -137,7 +136,6 @@
 		can($me?.role, 'directory')
 			? { href: '/portal/people/', label: 'Community', icon: 'fa-solid fa-user-group', phone: true }
 			: { href: '/portal/meet/', label: 'Meetups', icon: 'fa-solid fa-mug-hot', phone: true },
-		{ href: '/portal/handbook/', label: 'Handbook', icon: 'fa-solid fa-book-open' },
 		...(runsOperations($me ?? undefined) ? [{ href: '/portal/operations/', label: 'Operations', icon: 'fa-solid fa-utensils' }] : []),
 		...(seesChecks($me ?? undefined) ? [{ href: '/portal/checks/', label: 'Checks', icon: 'fa-solid fa-list-check' }] : [])
 	] as Item[];
@@ -242,7 +240,7 @@
 						<i class="fa-solid {fold.rail ? 'fa-angles-right' : 'fa-angles-left'}" aria-hidden="true"></i>
 					</button>
 				</div>
-				<nav class="p-nav" class:more aria-label="Portal">
+				<nav class="p-nav" class:more aria-label="MAIA portal">
 					{#each general as item}
 						<a href={item.href} class:extra={!item.phone} aria-current={current(item.href, $page.url.pathname) ? 'page' : undefined} title={ABOUT[item.href] ?? item.label} data-tip-label={item.label} data-tip-side="right">
 							{#if current(item.href, $page.url.pathname)}<span class="p-pill" in:receive={{ key: 'nav' }} out:send={{ key: 'nav' }}></span>{/if}
@@ -300,7 +298,7 @@
 							Prototype with example data saved in this browser.
 							<button title="Replace everything saved in this browser with the example data" type="button" on:click={resetDemo}>Reset</button>
 							{#if slackData}
-								· <button title="Add MAIA's real members and photos, and use the real member meetings, events and shared articles from Slack. Kept in this browser only." type="button" disabled={slackBusy} on:click={useSlack}>{slackBusy ? 'Loading…' : 'Use Slack data'}</button>
+								<button title="Add MAIA's real members and photos, and use the real member meetings, events and shared articles from Slack. Kept in this browser only." type="button" disabled={slackBusy} on:click={useSlack}>{slackBusy ? 'Loading…' : 'Use Slack data'}</button>
 							{/if}
 							{#if slackNote}<span class="p-slack-note">{slackNote}</span>{/if}
 						</p>

@@ -64,7 +64,7 @@
 		</table>
 	</div>
 	<p class="p-pad p-small p-muted note">
-		Joining and Elsewhere are make-up requests for the week. Attended counts fellows marked present plus weekly forms naming the session.
+		Joining and Elsewhere are make-ups arranged for the week. Attended counts fellows marked present plus weekly forms naming the session.
 	</p>
 </section>
 

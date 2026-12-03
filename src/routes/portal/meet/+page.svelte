@@ -108,15 +108,12 @@
 		<header><h2>When you can meet</h2><a title="Mark when you are usually free, so pairings and dinners can be scheduled" class="p-btn small" class:primary={!slots.size} href="/portal/meet/availability/">{slots.size ? 'Edit' : 'Set your times'}</a></header>
 		{#if slots.size}
 		<div class="p-pad p-stack">
-			{#if slots.size}
 				<div class="days">
 					{#each perDay as row}
 						<div class:none={!row.hours}><span>{DAY_NAMES[row.day]}</span><strong class="p-num">{row.hours || ''}</strong></div>
 					{/each}
 				</div>
 				<p class="p-small p-muted">{slots.size / 2} hours a week: {perPlace.map(row => `${row.hours} h ${PLACES[row.place].toLowerCase()}`).join(', ')}.</p>
-			{:else}
-			{/if}
 		</div>
 		{/if}
 	</section>
@@ -322,7 +319,7 @@
 						{/each}
 					</ul>
 					<p class="p-pad p-small p-muted note">
-						The weekly pairing and the dinner tables run by themselves once a week, on the first visit of the week; an exec can also run one now. The weekly round pairs everyone who opted in by shared free time and place, and its pairs are public. A dinner round seats everyone interested at tables on an evening they share. Organizer and member rounds pair people at random and avoid pairs from earlier rounds. With an odd number, one person sits out. Facilitator rounds give every fellow a one-on-one with a facilitator of their cohort.
+						The weekly pairing and the dinner tables run by themselves once a week, on the first visit of the week. An exec can also run one now. The weekly round pairs everyone who opted in by shared free time and place, and its pairs are public. A dinner round seats everyone interested at tables on an evening they share. Organizer and member rounds pair people at random and avoid pairs from earlier rounds. With an odd number, one person sits out. Facilitator rounds give every fellow a one-on-one with a facilitator of their cohort.
 					</p>
 				</section>
 

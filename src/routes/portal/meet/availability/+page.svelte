@@ -20,7 +20,7 @@
 	const span = (from: string, to: string) => {
 		const [a, b] = [clock(from), clock(after(to))];
 		// "2 – 4:30 pm" rather than "2 pm – 4:30 pm" when both are on the same side of noon.
-		return a.slice(-2) === b.slice(-2) ? `${a.slice(0, -3)} – ${b}` : `${a} – ${b}`;
+		return a.slice(-2) === b.slice(-2) ? `${a.slice(0, -3)} to ${b}` : `${a} to ${b}`;
 	};
 
 	$: person = $me!;

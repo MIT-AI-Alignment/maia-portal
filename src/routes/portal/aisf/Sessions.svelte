@@ -138,7 +138,7 @@
 	<dl class="facts">
 		<div><dt>When</dt><dd>{longDay(session.start)}, {time(session.start)} – {time(session.end ?? session.start)}</dd></div>
 		<div><dt>Room</dt><dd>{cohort.room}</dd></div>
-		<div><dt>Materials</dt><dd><a class="p-link" href="/aisf/">Curriculum and facilitator guide</a></dd></div>
+		<div><dt>Materials</dt><dd><a class="p-link" href="/aisf/">Curriculum</a></dd></div>
 	</dl>
 {#if scanning}
 	<Scanner

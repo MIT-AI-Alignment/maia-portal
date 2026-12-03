@@ -227,7 +227,7 @@ export const LAYOUTS: Record<Backdrop, Light[]> = {
 
 export const PRESETS: { name: string; note: string; design: Design | null }[] = [
 	{ name: 'Current version', note: 'Saved Nov 26: grid, green and cyan light, Chakra Petch', design: CURRENT },
-	{ name: 'Site default', note: 'The portal as it ships, no overrides', design: null }
+	{ name: 'Site default', note: 'The MAIA portal as it ships', design: null }
 ];
 export const DEFAULT = CURRENT;
 export const clone = (d: Design): Design => JSON.parse(JSON.stringify(d));

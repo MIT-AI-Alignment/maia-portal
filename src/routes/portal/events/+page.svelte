@@ -111,9 +111,11 @@
 		<ul class="p-card p-list">
 			{#each past as event (event.id)}<li><EventRow {event} /></li>{:else}<li class="p-muted">No past events.</li>{/each}
 		</ul>
-	{:else if sheet}
+	{:else if !sheet}
+		<p class="p-card p-pad p-muted">No events to check people in to.</p>
+	{:else}
 		<section class="p-card">
-			<header>
+			<header class="sheet">
 				<label class="p-row picker">
 					<span class="p-label">Event</span>
 					<Select bind:value={checkinEvent} label="Event" options={portalEvents.map(event => ({ value: event.id, label: `${shortDay(event.start)}, ${event.title}` }))} />
@@ -155,6 +157,8 @@
 </div>
 
 <style>
+	.sheet { flex-wrap: wrap; row-gap: 8px; }
+	.sheet .picker { min-width: 0; }
 	.month { margin-bottom: 8px; }
 	.top { display: flex; gap: 8px; }
 	.day { border-top: 1px solid var(--maia-border); }

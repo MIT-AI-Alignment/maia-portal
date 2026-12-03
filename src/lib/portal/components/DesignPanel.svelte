@@ -254,7 +254,7 @@
 						{/each}
 					{:else}
 						<label class="check"><input type="checkbox" bind:checked={d.sideAsSub} on:change={edit} /> Title and items use the subtitle style</label>
-						<p class="hint">Font, weight and case come from Fonts → Subtitles.</p>
+						<p class="hint">Font, weight and case come from Subtitles in the Fonts tab.</p>
 						<h4>Title</h4>
 						<div class="seg">
 							<button type="button" class:sel={d.brand === 'logo'} on:click={() => set('brand', 'logo')}>MAIA logo</button>

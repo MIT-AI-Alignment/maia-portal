@@ -39,7 +39,7 @@
 		if (leadsOnly === !!page.leadsOnly) return;
 		const ok = await confirm(leadsOnly
 			? { title: `Limit “${page.title}” to leads and exec?`, text: 'Contributors and everyone else who can see the project will no longer be able to open this page.', yes: 'Limit page', danger: true }
-			: { title: `Show “${page.title}” to everyone on the project?`, text: 'Everyone who can see the project will be able to open this page and read what is on it.', yes: 'Show page' });
+			: { title: `Show “${page.title}” to everyone who can see the project?`, text: 'Everyone who can see the project will be able to open this page and read what is on it.', yes: 'Show page' });
 		if (ok) updatePage(project.id, page.id, { leadsOnly });
 		else redo += 1;
 	}

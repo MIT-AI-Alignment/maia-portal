@@ -106,9 +106,11 @@
 				</a>
 				<div class="meta p-small p-muted">
 					{#if item.post.byline}{item.post.byline},{:else}<Avatar name={author?.name ?? '?'} small /> {author?.name},{/if}
-					{item.comments} comments, {item.marks} highlights, active {ago(item.latest)}
+					{item.comments} {item.comments === 1 ? 'comment' : 'comments'}, {item.marks} {item.marks === 1 ? 'highlight' : 'highlights'}, active {ago(item.latest)}
 				</div>
 			</li>
+		{:else}
+			<li class="p-muted">No posts yet.</li>
 		{/each}
 	</ul>
 </div>

@@ -9,30 +9,30 @@
 	type Help = { title: string; intro: string; notes?: string[]; sections?: string[] };
 	// Own words where the handbook has no section for a page; handbook headings otherwise.
 	const PAGES: Record<string, Help> = {
-		'/portal': { title: 'Dashboard', intro: 'Where to start: what is waiting on you, your hours, and what is coming up.', sections: ['The dashboard', 'Calendars'] },
+		'/portal': { title: 'Dashboard', intro: 'What is waiting on you, your hours and what is coming up.', sections: ['The dashboard', 'Calendars'] },
 		'/portal/events': {
 			title: 'Events', intro: 'Everything on the MAIA calendars you can see: talks, socials, member meetings and AISF sessions.',
 			notes: ['Speaker events and socials link to their Luma or Partiful page to RSVP.', 'Member meetings take registration here: pick a section, in the office or on campus. Past the seats, you join the waiting list in order.', 'Check in when you arrive. Your attendance and your member meeting count come from check-ins.']
 		},
-		'/portal/attendance': { title: 'Attendance', intro: 'The register: who came to each session and event, from facilitators’ marks and check-ins.', sections: ['Taking attendance (facilitators)'] },
+		'/portal/attendance': { title: 'Your attendance', intro: 'The events and AISF sessions you were checked in to.' },
 		'/portal/forum': { title: 'Forum', intro: 'Articles and ideas members want to talk about, with discussion on the text itself.', sections: ['Reading and posting in the forum', 'Reactions, votes and karma'] },
-		'/portal/forum/[id]': { title: 'A forum post', intro: 'Read, select a passage to react or note on it, and join the comments below.', sections: ['Reading and posting in the forum', 'Reactions, votes and karma'] },
+		'/portal/forum/[id]': { title: 'A forum post', intro: 'Select a passage to react to it or add a margin note. Comments are below the post.', sections: ['Reading and posting in the forum', 'Reactions, votes and karma'] },
 		'/portal/forecasts': { title: 'Questions', intro: 'Forecasting: yes-or-no questions about AI and MAIA. Give a probability and see how you do against everyone else. Pulse: polls anyone can ask, each open to a role and up.', sections: ['Forecasting'] },
-		'/portal/projects': { title: 'Projects', intro: 'What MAIA is working on. Join one, propose one, and see the hours everyone has logged. You log your own hours on each project, except AISF facilitation, which the portal counts for you.', sections: ['Starting and running a project'] },
-		'/portal/projects/[id]': { title: 'A project', intro: 'The project’s people, its activity log and its pages. People on it log what they did and the hours it took. AISF facilitation is the exception: the portal adds three hours for every session run.', sections: ['Working on a project', 'Project pages'] },
+		'/portal/projects': { title: 'Projects', intro: 'What MAIA is working on. Join one, propose one, and see the hours everyone has logged. You log your own hours on each project, except AISF facilitation, which the MAIA portal counts for you.', sections: ['Starting and running a project'] },
+		'/portal/projects/[id]': { title: 'A project', intro: 'The project’s people, its activity log and its pages. People on it log what they did and the hours it took. For AISF facilitation, the MAIA portal adds three hours for every session run.', sections: ['Working on a project', 'Project pages'] },
 		'/portal/meetings': {
 			title: 'Member meetings', intro: 'Discussion meetings for members, and how many you have been to this month.',
 			notes: ['Active members aim for two a month. The count comes from check-ins.', 'Each meeting has a lead who is loosely in charge of the discussion. The Member meetings project says who leads and how readings are chosen.']
 		},
-		'/portal/people': { title: 'Community', intro: 'The directory: everyone in MAIA this term, their roles and titles, and who is active.', notes: ['Click a name anywhere in the portal to open their profile.'], sections: ['Meetups'] },
+		'/portal/people': { title: 'Community', intro: 'The directory: everyone in MAIA this term, their roles and titles, and who is active.', notes: ['Click a name anywhere in the MAIA portal to open their profile.'], sections: ['Meetups'] },
 		'/portal/meet': { title: 'Meetups', intro: 'Getting to know people: one-on-ones, weekly pairs, group dinners and Bigs and Littles.', sections: ['Meetups'] },
 		'/portal/meet/availability': { title: 'When you can meet', intro: 'Mark the times you are usually free. Pairings and dinners are scheduled from them.', sections: ['Meetups'] },
 		'/portal/aisf': { title: 'AI Safety Fundamentals', intro: 'The fellowship: cohorts, sessions, attendance and readings.', sections: ['Taking attendance (facilitators)', 'Missing a session (facilitators)'] },
 		'/portal/membership': { title: 'Member applications', intro: 'Applications to become a member, for exec to review.', sections: ['Reviewing member applications'] },
 		'/portal/applications': { title: 'Application review', intro: 'This term’s AISF applications, with each director’s stance, the AI reviews and scores.' },
-		'/portal/account': { title: 'Account', intro: 'Your status, role and details. The other tabs have your notifications, forms, appreciation and your record by term.', sections: ['Your profile'] },
-		'/portal/checks': { title: 'Checks', intro: 'Whether everything the portal relies on is connected: handbook docs, Slack channels, calendars. Exec only.' },
-		'/portal/handbook': { title: 'Handbook', intro: 'MAIA’s member handbook. Its text is refreshed from the Google Doc.' }
+		'/portal/account': { title: 'Account', intro: 'Your status, role and details. The other tabs have your notifications, links to the handbook and forms, appreciation and your record by term.', sections: ['Your profile'] },
+		'/portal/checks': { title: 'Checks', intro: 'Whether everything the MAIA portal relies on is connected: handbook docs and Slack channels. Exec only.' },
+		'/portal/handbook': { title: 'Handbook', intro: 'MAIA’s member handbook, in three documents. Its text is refreshed from their Google Docs.' }
 	};
 
 	const using = HANDBOOK.find(doc => doc.id === 'using');

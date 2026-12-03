@@ -90,14 +90,14 @@
 		.filter(fact => fact.value);
 	// Bumped when a change is cancelled, so the dropdown goes back to what is stored.
 	let redo = 0;
-	const SEEN_BY = [{ value: 'all', label: 'Everyone on the project' }, { value: 'leads', label: 'Leads and exec only' }];
+	const SEEN_BY = [{ value: 'all', label: 'Everyone who can see the project' }, { value: 'leads', label: 'Leads and exec only' }];
 	// Changing who can read a page takes effect for everyone at once, so it is confirmed first.
 	async function seenBy(item: { id: string; title: string; leadsOnly?: boolean }, to: unknown) {
 		const leadsOnly = to === 'leads';
 		if (leadsOnly === !!item.leadsOnly) return;
 		const ok = await confirm(leadsOnly
 			? { title: `Limit “${item.title}” to leads and exec?`, text: 'Contributors and everyone else who can see the project will no longer be able to open this page.', yes: 'Limit page', danger: true }
-			: { title: `Show “${item.title}” to everyone on the project?`, text: 'Everyone who can see the project will be able to open this page and read what is on it.', yes: 'Show page' });
+			: { title: `Show “${item.title}” to everyone who can see the project?`, text: 'Everyone who can see the project will be able to open this page and read what is on it.', yes: 'Show page' });
 		if (ok) updatePage(project!.id, item.id, { leadsOnly });
 		else redo += 1;
 	}
@@ -251,7 +251,7 @@
 			<div class="activity">
 				<div class="p-stack">
 				<section class="p-card">
-					<header><h2>People</h2><span class="p-muted">{project.leadIds.length + project.contributorIds.length}</span></header>
+					<header><h2>People</h2><span class="p-muted">{members.length}</span></header>
 					<ul class="p-list plain">
 						{#each members as member (member.id)}
 							<li class="member" class:off={member.inactive}>
@@ -417,7 +417,7 @@
 								<li class="p-muted">No activity logged yet.</li>
 							{/each}
 						</ul>
-						{#if entries.length > stream.length}<div class="p-pad more"><button title="Show every entry, not just the latest 30" type="button" class="p-btn small" on:click={() => (all = true)}>Show all {entries.length}</button></div>{/if}
+						{#if entries.length > stream.length}<div class="p-pad more"><button title="Show every entry. Only the latest 30 are listed now." type="button" class="p-btn small" on:click={() => (all = true)}>Show all {entries.length}</button></div>{/if}
 					</section>
 				</div>
 			</div>

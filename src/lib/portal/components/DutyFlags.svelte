@@ -60,10 +60,10 @@
 					<span class="role">{item.role}</span>
 					<strong>{item.title}</strong>
 					<span class="when">
-						{started(item) ? 'Happening now' : `${relativeDay(dayKey(item.start), now)}, ${time(item.start)}${item.end ? '–' + time(item.end) : ''}`}{#if item.place}<span class="place"> · {item.place}</span>{/if}
+						{started(item) ? 'Happening now' : `${relativeDay(dayKey(item.start), now)}, ${time(item.start)}${item.end ? '–' + time(item.end) : ''}`}{#if item.place}<span class="place">, {item.place}</span>{/if}
 					</span>
 				</a>
-				<button type="button" class="x" title="Hide this until you next open the portal" aria-label="Hide {item.title}" on:click={() => close(item)}>
+				<button type="button" class="x" title="Hide this until you next open the MAIA portal" aria-label="Hide {item.title}" on:click={() => close(item)}>
 					<i class="fa-solid fa-xmark" aria-hidden="true"></i>
 				</button>
 			</div>

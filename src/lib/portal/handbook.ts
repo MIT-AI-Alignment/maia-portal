@@ -1,14 +1,16 @@
-// Handbook text shown at /portal/handbook/. The handbook is one Google Doc with a tab per
-// chapter: edit the doc, save each changed tab as Markdown to tmp/handbook/<chapter id>.md,
-// then run scripts/portal-handbook.mjs to refresh the text in handbookText.ts.
+// Handbook text shown at /portal/handbook/. The handbook is three Google Docs (BOOKS), each
+// with a tab per chapter: edit a doc, save each changed tab as Markdown to
+// tmp/handbook/<chapter id>.md, then run scripts/portal-handbook.mjs to refresh handbookText.ts.
 
 export type HandbookDoc = {
 	id: string;
+	/** Which of the three documents it is in, and that document's Google Doc. */
+	book: string;
 	doc?: string;
 	/** The chapter's tab in that doc. */
 	tab?: string;
-	/** The heading it sits under in the contents, and its folder in Drive. */
-	group: string;
+	/** The chapter whose sub-tab it is, if any. */
+	under?: string;
 	title: string;
 	summary: string;
 	sections: { heading: string; text?: string[]; items?: string[] }[];
@@ -18,26 +20,35 @@ export { HANDBOOK } from './handbookText.ts';
 
 export const docUrl = (id: string, tab?: string) => `https://docs.google.com/document/d/${id}/edit${tab ? `?tab=${tab}` : ''}`;
 
-/** The handbook's Google Doc, and its chapters in order: each one's tab and the heading it sits under in the contents. */
-export const HANDBOOK_DOC = '1rEVxAhOZRNafTNkDnXmcBQ2TiuQQMFoxSarZ-O6Zpqw';
-export const CHAPTERS: { id: string; tab: string; group: string }[] = [
-	{ id: 'welcome', tab: 't.0', group: 'MAIA' },
-	{ id: 'mission', tab: 't.z9fvsdzd5nna', group: 'MAIA' },
-	{ id: 'community', tab: 't.8uua4mucna5y', group: 'MAIA' },
-	{ id: 'misc', tab: 't.nf38vy33r0vs', group: 'MAIA' },
-	{ id: 'membership', tab: 't.93o6ab4maocs', group: 'Membership' },
-	{ id: 'leadership', tab: 't.x7u8xmevd096', group: 'Leadership' },
-	{ id: 'organizer', tab: 't.12xcixukn87t', group: 'Leadership' },
-	{ id: 'titles', tab: 't.zf1i682dxeby', group: 'Leadership' },
-	{ id: 'programming', tab: 't.87acgbw1olq8', group: 'Programs' },
-	{ id: 'facilitator', tab: 't.wleeeny7sh84', group: 'Programs' },
-	{ id: 'research', tab: 't.jg5g80fablk4', group: 'Programs' },
-	{ id: 'office', tab: 't.tnkjf1q3chaa', group: 'The office' },
-	{ id: 'card', tab: 't.y3ec68zf10nd', group: 'The office' },
-	{ id: 'portal', tab: 't.9h5dqu9oilal', group: 'The portal' },
-	{ id: 'using', tab: 't.t2ocekidhaki', group: 'The portal' },
-	{ id: 'decisions', tab: 't.gf4vssq90srx', group: 'The portal' }
+/** The handbook's three documents, each a Google Doc. */
+export const BOOKS: { id: string; title: string; about: string; doc: string }[] = [
+	{ id: 'community', title: 'Community health', about: 'What MAIA is for and how we treat each other', doc: '1C9Uv5kOBPROB2vWx2kQ_mFQOglADRJ8bU1v7yxO7vbs' },
+	{ id: 'roles', title: 'Roles and expectations', about: 'What members, organizers, facilitators and leadership take on', doc: '1pruB8B8ZGNoKz4Xr1zjOJBQKNJ1uD3KW_4VK9aybqRQ' },
+	{ id: 'operations', title: 'Operations', about: 'Programs, the office, research and the MAIA portal', doc: '1xFtMuExXQS3avu-pbN8P0WtRY2TarltCpvQGhxCVFRc' }
 ];
+
+/** Every chapter in order: its document, its tab there, and the chapter it is a sub-tab of. */
+export const CHAPTERS: { id: string; book: string; tab: string; under?: string }[] = [
+	{ id: 'welcome', book: 'community', tab: 't.0' },
+	{ id: 'mission', book: 'community', tab: 't.z9fvsdzd5nna' },
+	{ id: 'community', book: 'community', tab: 't.8uua4mucna5y' },
+	{ id: 'misc', book: 'community', tab: 't.nf38vy33r0vs' },
+	{ id: 'membership', book: 'roles', tab: 't.93o6ab4maocs' },
+	{ id: 'leadership', book: 'roles', tab: 't.x7u8xmevd096' },
+	{ id: 'organizer', book: 'roles', tab: 't.12xcixukn87t', under: 'leadership' },
+	{ id: 'titles', book: 'roles', tab: 't.zf1i682dxeby', under: 'leadership' },
+	{ id: 'facilitator', book: 'roles', tab: 't.l9ufdlmiljgh' },
+	{ id: 'programming', book: 'operations', tab: 't.87acgbw1olq8' },
+	{ id: 'office', book: 'operations', tab: 't.tnkjf1q3chaa' },
+	{ id: 'card', book: 'operations', tab: 't.y3ec68zf10nd', under: 'office' },
+	{ id: 'research', book: 'operations', tab: 't.jg5g80fablk4' },
+	{ id: 'portal', book: 'operations', tab: 't.9h5dqu9oilal' },
+	{ id: 'using', book: 'operations', tab: 't.t2ocekidhaki', under: 'portal' },
+	{ id: 'decisions', book: 'operations', tab: 't.gf4vssq90srx', under: 'portal' }
+];
+
+/** A book's chapters, in order. */
+export const chaptersOf = <T extends { book: string }>(chapters: T[], book: string) => chapters.filter(chapter => chapter.book === book);
 
 // A chapter as Markdown, the shape its Google Doc has: a title, a line of summary,
 // then a heading per section with its paragraphs and bullets.

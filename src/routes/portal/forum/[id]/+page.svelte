@@ -184,7 +184,7 @@
 
 		<section class="discussion">
 			<div class="p-row">
-				<h2>{comments.length} comments</h2>
+				<h2>{comments.length} {comments.length === 1 ? 'comment' : 'comments'}</h2>
 				<div class="sort">
 					<button title="Most upvoted comments first" type="button" class:on={sort === 'top'} on:click={() => (sort = 'top')}>Top</button>
 					<button title="Newest comments first" type="button" class:on={sort === 'new'} on:click={() => (sort = 'new')}>New</button>

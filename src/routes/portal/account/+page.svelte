@@ -9,6 +9,7 @@
 	import { AISF_DIRECTOR, OPERATIONS, CARD, CONTACT, NOTICES, NOTICE_NAMES, ROLES, can, standing, type Contact, type NoticeKind, type PortalEvent, type Role } from '$lib/portal/model';
 	import { COURSES, COURSE_OPTIONS, YEARS } from '$lib/portal/courses';
 	import { formsFor } from '$lib/portal/forms';
+	import { BOOKS, HANDBOOK, chaptersOf } from '$lib/portal/handbook';
 	import Select from '$lib/portal/components/Select.svelte';
 	import { shortDay } from '$lib/portal/format';
 	import RoleTag from '$lib/portal/components/RoleTag.svelte';
@@ -114,10 +115,10 @@
 	] as { label: string; value: string; detail: string; tone: Tone; links?: { label: string; href: string }[] }[];
 	// ?tab=history opens the History tab (old /portal/history/ links land here). Links sent before the
 	// tabs were renamed (?tab=thanks) still open the right one.
-	const TAB_NAMES = { profile: 'Profile', notifications: 'Notifications', forms: 'Forms', appreciation: 'Appreciation', history: 'History' } as const;
+	const TAB_NAMES = { profile: 'Profile', notifications: 'Notifications', links: 'Links', appreciation: 'Appreciation', history: 'History' } as const;
 	type Tab = keyof typeof TAB_NAMES;
 	const TABS = Object.keys(TAB_NAMES) as Tab[];
-	const OLD: Record<string, Tab> = { thanks: 'appreciation', account: 'profile' };
+	const OLD: Record<string, Tab> = { thanks: 'appreciation', account: 'profile', forms: 'links' };
 	$: asked = $page.url.searchParams.get('tab') ?? '';
 	$: tab = (Object.hasOwn(TAB_NAMES, asked) ? asked : OLD[asked] ?? 'profile') as Tab;
 	const show = (to: Tab) => goto(to === 'profile' ? '?' : `?tab=${to}`, { replaceState: true, noScroll: true, keepFocus: true });
@@ -135,7 +136,7 @@
 		<MyCode />
 	</div>
 
-	<!-- The person's details, their reminders, their own history, appreciation and the forms kept outside the portal. -->
+	<!-- The person's details, their reminders, their own history, the handbook and forms, and appreciation. -->
 	<div class="p-tabs" role="tablist">
 		{#each TABS as id}
 			<button role="tab" aria-selected={tab === id} on:click={() => show(id)}>{TAB_NAMES[id]}</button>
@@ -146,11 +147,22 @@
 		<HistoryView />
 	{:else if tab === 'appreciation'}
 		<ThanksView />
-	{:else if tab === 'forms'}
+	{:else if tab === 'links'}
+		<h2 class="set">Handbook</h2>
+		<div class="forms">
+			{#each BOOKS as book (book.id)}
+				<section class="p-card p-pad formcard">
+					<h3>{book.title}</h3>
+					<p class="p-small p-muted">{book.about}</p>
+					<a class="p-btn small" href="/portal/handbook/#{chaptersOf(HANDBOOK, book.id)[0].id}" title="Read {book.title} in the handbook">Read</a>
+				</section>
+			{/each}
+		</div>
+		<h2 class="set">Forms</h2>
 		<div class="forms">
 			{#each formsFor(person.role) as form (form.url)}
 				<section class="p-card p-pad formcard">
-					<h2>{form.label}</h2>
+					<h3>{form.label}</h3>
 					<p class="p-small p-muted">{form.about}</p>
 					<a class="p-btn small" href={form.url} target="_blank" rel="noopener" title="Open the {form.label.toLowerCase()} form in a new tab">Open form</a>
 				</section>
@@ -293,6 +305,9 @@
 <style>
 	.out { display: flex; justify-content: flex-end; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--maia-border); }
 	.forms { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+	.set { font-size: 15px; margin: 0 0 10px; }
+	.forms + .set { margin-top: 28px; }
+	.formcard h3 { font-size: 16px; margin: 0; }
 	.formcard { display: flex; flex-direction: column; gap: 8px; }
 	.formcard p { margin: 0; flex: 1; }
 	.formcard .p-btn { align-self: flex-start; }

@@ -31,11 +31,11 @@
 	let saved = false;
 
 	function blank() {
-		return { cohortId: '', session: 0, readings: 0, facilitation: 0, takeaway: '', improve: '', vibes: '' };
+		return { session: 0, readings: 0, facilitation: 0, takeaway: '', improve: '', vibes: '' };
 	}
 	$: complete = form.session && form.readings && form.facilitation && form.takeaway.trim();
 	function submit() {
-		submitWeeklyForm({ ...form, week, cohortId: form.cohortId || cohort.id });
+		submitWeeklyForm({ ...form, week, cohortId: cohort.id });
 		saved = true;
 	}
 
@@ -62,11 +62,6 @@
 				<Select bind:value={week} label="Week" options={Array.from({ length: TERM.weeks }, (_, i) => ({ value: i + 1, label: `Week ${i + 1} (${shortDay(weekRange(i + 1).start)}–${shortDay(weekRange(i + 1).end)})` }))} />
 			</header>
 			<form class="p-pad p-stack" on:submit|preventDefault={submit}>
-				<label class="p-field">
-					<span>Session</span>
-					<Select bind:value={form.cohortId} label="Session attended" options={[{ value: '', label: `My cohort (${label(cohort.id)})` }, ...others.map(other => ({ value: other.id, label: `Make-up with ${label(other.id)}` }))]} />
-					<span class="p-small p-muted">If this is a make-up session, choose the session you attended, not your regular one.</span>
-				</label>
 				<p class="p-small p-muted">For ratings, 1 is the lowest, 4 average and 7 the best.</p>
 				{#each QUESTIONS as [key, question]}
 					<fieldset class="p-field">
@@ -98,7 +93,7 @@
 					<span class="p-small p-muted">
 						{#if saved}<span class="p-ok">Saved.</span>
 						{:else if existing}Submitted {shortDay(existing.at)}. You can edit it.
-						{:else}Facilitators see ratings only in aggregate, never your written answers by name.{/if}
+						{:else}Facilitators see average ratings. They see what you wrote without your name.{/if}
 					</span>
 					<button title="Send your attendance and feedback for the week. You can edit it afterwards." class="p-btn primary" type="submit" disabled={!complete}>{existing ? 'Update' : 'Submit'}</button>
 				</div>

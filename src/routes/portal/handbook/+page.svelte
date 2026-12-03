@@ -8,17 +8,16 @@
 	import { db, me } from '$lib/portal/store';
 	import Who from '$lib/portal/components/Who.svelte';
 	import { ROLES, type Role } from '$lib/portal/model';
-	import { HANDBOOK, docUrl } from '$lib/portal/handbook';
+	import { BOOKS, HANDBOOK, chaptersOf, docUrl } from '$lib/portal/handbook';
 	import RoleTag from '$lib/portal/components/RoleTag.svelte';
 
 	const ROLE_KEYS = Object.keys(ROLES) as Role[];
 	// Two pages are worked out from the portal's own records instead of written: the roles
-	// table, and who holds each job this term. Each is listed under a group like a chapter.
-	const LIVE: Record<string, { title: string; group: string }> = {
-		leads: { title: 'Who runs what this term', group: 'Leadership' },
-		roles: { title: 'Roles at a glance', group: 'Leadership' }
+	// table, and who holds each job this term. Each is listed under Leadership like a sub-tab.
+	const LIVE: Record<string, { title: string; book: string; under: string }> = {
+		leads: { title: 'Who runs what this term', book: 'roles', under: 'leadership' },
+		roles: { title: 'Roles at a glance', book: 'roles', under: 'leadership' }
 	};
-	const GROUPS = [...new Set(HANDBOOK.map(item => item.group))];
 	const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 	// The address names a chapter, and optionally a section of it: #member/what-you-get
@@ -26,12 +25,13 @@
 	$: id = hash.split('/')[0];
 	$: doc = HANDBOOK.find(item => item.id === id) ?? HANDBOOK[0];
 	$: live = LIVE[id];
-	$: group = live?.group ?? doc.group;
+	// The three documents are tabs; the contents list the open one's chapters, sub-tabs under their chapter.
+	$: book = live?.book ?? doc.book;
+	$: tops = chaptersOf(HANDBOOK, book).filter(item => !item.under);
+	$: subs = (parent: string) => [...HANDBOOK.filter(item => item.under === parent), ...Object.entries(LIVE).filter(([, item]) => item.under === parent).map(([key, item]) => ({ id: key, title: item.title, sections: [] }))];
 	$: execs = $db.people.filter(p => p.role === 'exec').sort((a, b) => a.name.localeCompare(b.name));
 	$: titled = $db.people.filter(p => p.titles?.length).flatMap(p => p.titles!.map(title => ({ title, id: p.id }))).sort((a, b) => a.title.localeCompare(b.title));
 	$: running = $db.projects.filter(p => p.status === 'active').sort((a, b) => a.name.localeCompare(b.name));
-	let shut: Record<string, boolean> = {};
-	$: shut[group] = false;
 	// Changing chapter or section glides there; nothing snaps.
 	const calm = browser && matchMedia('(prefers-reduced-motion: reduce)').matches;
 	const glide = { duration: calm ? 0 : 240, easing: cubicOut };
@@ -47,32 +47,42 @@
 		</div>
 	</div>
 
+	<div class="p-tabs" role="tablist">
+		{#each BOOKS as item (item.id)}<a role="tab" aria-selected={book === item.id} href="#{chaptersOf(HANDBOOK, item.id)[0].id}" title={item.about}>{item.title}</a>{/each}
+	</div>
+
 	<div class="layout">
-		<nav aria-label="Handbook contents">
-			{#each GROUPS as name (name)}
-				<button type="button" class="group" aria-expanded={!shut[name]} title={shut[name] ? 'Show these chapters' : 'Hide these chapters'} on:click={() => (shut[name] = !shut[name])}>
-					<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5" /></svg>{name}
-				</button>
-				{#if !shut[name]}
-					<ul class="tree" transition:slide={glide}>
-						{#each HANDBOOK.filter(item => item.group === name) as item (item.id)}
-							<li>
-								<a href="#{item.id}" aria-current={!live && item.id === doc.id ? 'page' : undefined}>{item.title}</a>
-								{#if !live && item.id === doc.id}
-									<ul class="tree" transition:slide={glide}>
-										{#each item.sections as section}
-											<li><a class="sub" href="#{item.id}/{slug(section.heading)}">{section.heading}</a></li>
-										{/each}
-									</ul>
-								{/if}
-							</li>
-						{/each}
-						{#each Object.entries(LIVE).filter(([, item]) => item.group === name) as [key, item] (key)}
-							<li><a href="#{key}" aria-current={id === key ? 'page' : undefined}>{item.title}</a></li>
-						{/each}
-					</ul>
-				{/if}
-			{/each}
+		<nav aria-label="Chapters">
+			<ul>
+				{#each tops as item (item.id)}
+					<li>
+						<a href="#{item.id}" aria-current={id === item.id || (!HANDBOOK.some(other => other.id === id) && !live && item.id === doc.id) ? 'page' : undefined}>{item.title}</a>
+						{#if !live && item.id === doc.id && item.sections.length}
+							<ul class="tree" transition:slide={glide}>
+								{#each item.sections as section}
+									<li><a class="sub" href="#{item.id}/{slug(section.heading)}">{section.heading}</a></li>
+								{/each}
+							</ul>
+						{/if}
+						{#if subs(item.id).length}
+							<ul class="tree">
+								{#each subs(item.id) as child (child.id)}
+									<li>
+										<a href="#{child.id}" aria-current={id === child.id ? 'page' : undefined}>{child.title}</a>
+										{#if id === child.id && child.sections.length}
+											<ul class="tree" transition:slide={glide}>
+												{#each child.sections as section}
+													<li><a class="sub" href="#{child.id}/{slug(section.heading)}">{section.heading}</a></li>
+												{/each}
+											</ul>
+										{/if}
+									</li>
+								{/each}
+							</ul>
+						{/if}
+					</li>
+				{/each}
+			</ul>
 		</nav>
 
 		{#key id}
@@ -123,7 +133,7 @@
 			<article class="p-card">
 				<div class="top">
 					<h2>{doc.title}</h2>
-					{#if doc.doc}<a class="p-btn small" href={docUrl(doc.doc, doc.tab)} target="_blank" rel="noopener" title="Open this chapter in Google Docs to edit it">Open in Google Docs</a>{/if}
+					{#if doc.doc}<a class="p-btn small" href={docUrl(doc.doc, doc.tab)} target="_blank" rel="noopener" title="Open this chapter in Google Docs">Open in Google Docs</a>{/if}
 				</div>
 				<p class="p-muted lede">{doc.summary}</p>
 				{#each doc.sections as section}
@@ -142,14 +152,8 @@
 	.layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 28px; align-items: start; max-width: 1240px; }
 	nav { position: sticky; top: 24px; max-height: calc(100vh - 48px); overflow-y: auto; font-size: 15px; }
 	nav ul { list-style: none; margin: 0; padding: 0; }
-	/* Each level hangs off a thin rule that lines up under the arrow above it. */
-	nav .tree { margin: 2px 0 2px 13.5px; padding-left: 10px; border-left: 1px solid var(--maia-border); }
-	nav > .tree { margin-bottom: 12px; }
-	.group { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 8px; border-radius: 6px; font-weight: 600; text-align: left; color: var(--maia-ink); }
-	.group:hover { background: var(--p-hover); }
-	/* Drawn in the middle of its own square, so it turns about its centre. */
-	.group svg { width: 12px; height: 12px; flex: none; fill: none; stroke: var(--maia-muted); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform 120ms ease; }
-	.group[aria-expanded='true'] svg { transform: rotate(90deg); }
+	/* Each level hangs off a thin rule. */
+	nav .tree { margin: 2px 0 2px 8px; padding-left: 10px; border-left: 1px solid var(--maia-border); }
 	nav a { display: block; padding: 4px 8px; border-radius: 6px; color: var(--maia-muted); }
 	nav a:hover { color: var(--maia-ink); background: var(--p-hover); }
 	nav a[aria-current='page'] { color: var(--maia-ink); font-weight: 600; }
