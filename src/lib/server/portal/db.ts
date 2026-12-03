@@ -14,7 +14,10 @@ export const configured = () => !!env.PORTAL_DATABASE_URL;
 let client: postgres.Sql | undefined;
 export function sql(): postgres.Sql {
 	// `prepare: false` keeps this working through Supabase's connection pooler.
-	client ??= postgres(env.PORTAL_DATABASE_URL!, { max: 5, idle_timeout: 20, prepare: false, onnotice: () => {} });
+	// Anywhere but this computer the connection has to be encrypted, whatever the address asks for.
+	const host = new URL(env.PORTAL_DATABASE_URL!).hostname;
+	const ssl = ['127.0.0.1', 'localhost', '::1'].includes(host) ? undefined : 'require';
+	client ??= postgres(env.PORTAL_DATABASE_URL!, { max: 5, idle_timeout: 20, prepare: false, onnotice: () => {}, ...(ssl ? { ssl } : {}) });
 	return client;
 }
 
