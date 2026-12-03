@@ -20,8 +20,8 @@
 	import { confirm } from '$lib/portal/confirm';
 	import { runsAisf } from '$lib/portal/aisf';
 	import { PAGE_KINDS, PROJECT_FACTS, VISIBILITY, slackId, slackUrl, type LogEntry, type PageKind, type Visibility } from '$lib/portal/model';
-	import { SESSION_HOURS, activity, isAuto } from '$lib/portal/activity';
-	import { ICON_COLUMNS, PROJECT_ICONS, audience, automatic, canSeeProject, contactOf, editsEntry, leadsProject, listsProject, onProject, otherPages, overviewOf, pagesFor, viewersOf } from '$lib/portal/projects';
+	import { SESSION_HOURS, activity } from '$lib/portal/activity';
+	import { ICON_COLUMNS, PROJECT_ICONS, audience, automatic, canSeeProject, contactOf, editsEntry, leadsProject, listsProject, onProject, otherPages, overviewOf, pagesFor, takesViewers, viewersOf } from '$lib/portal/projects';
 	import { dayKey, shortDay } from '$lib/portal/format';
 
 	const today = dayKey(new Date());
@@ -115,7 +115,7 @@
 	async function removeEntry(item: LogEntry) {
 		if (!project) return;
 		const theirs = item.authorId !== person.id;
-		if (theirs && !(await confirm({ title: 'Delete this entry?', text: `${name(item.authorId)}’s entry and its ${item.hours} h leave the project’s activity.`, yes: 'Delete entry', danger: true }))) return;
+		if (theirs && !(await confirm({ title: 'Delete this entry?', text: item.status ? `This note about ${name(item.authorId)} leaves the project’s activity.` : `${name(item.authorId)}’s entry and its ${item.hours} h leave the project’s activity.`, yes: 'Delete entry', danger: true }))) return;
 		removeLogEntry(project.id, item.id);
 	}
 	async function leave() {
@@ -204,8 +204,8 @@
 						{stepped ? 'Mark myself active' : 'Mark myself inactive'}
 					</button>
 					<button title="Take yourself off this project. Your logged activity stays." type="button" class="p-btn danger" on:click={leave}><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>Leave project</button>
-				{:else if inside && project.status === 'active'}
-					<button type="button" class="p-btn" aria-pressed={viewing} title={viewing ? 'Take yourself off the project’s people list' : 'You are listed on the project as a viewer and added to its Slack channel'} on:click={() => viewProject(project.id)}>
+				{:else if inside && project.status === 'active' && (viewing || takesViewers(project))}
+					<button type="button" class="p-btn" aria-pressed={viewing} title={viewing ? 'Take yourself off the project’s people list' : 'You are listed on the project as a viewer, added to its Slack channel and can comment in its Drive folder'} on:click={() => viewProject(project.id)}>
 						{viewing ? 'Stop viewing' : 'Add myself as viewer'}
 					</button>
 				{/if}
@@ -331,6 +331,7 @@
 								<div class="p-field"><span>Joining</span>
 									<Select value={project.open ? 'open' : 'closed'} label="Joining" options={[{ value: 'open', label: 'Anyone who can see it can ask to join' }, { value: 'closed', label: 'Only leads add people' }]} on:change={event => updateProject(project.id, { open: event.detail === 'open' })} />
 								</div>
+								<label class="tick" title="Anyone who can see the project can add themselves as a viewer: listed on it, added to its Slack channel, and able to comment in its Drive folder"><input type="checkbox" checked={takesViewers(project)} on:change={event => updateProject(project.id, { viewers: event.currentTarget.checked })} /> Allow viewers</label>
 								<div class="p-field"><span>Pages</span>
 									<ul class="pagelist">
 										{#each pages as item (item.id)}
@@ -408,7 +409,7 @@
 											</div>
 										</form>
 									{:else}
-										<span class="what"><Who id={item.authorId} /> {#each words(item.text) as part}{#if part.cohort}<a class="p-link" href="/portal/aisf/?view=attendance&cohort={part.text}" title="This cohort’s attendance">{part.text}</a>{:else}{part.text}{/if}{/each}{#if !isAuto(item) && editsEntry(project, person, item)}<button title="Change this entry’s description, hours or date" type="button" class="p-link p-small undo" on:click={() => startEdit(item)}>Edit</button><button title="Delete this entry" type="button" class="p-link p-small undo" on:click={() => removeEntry(item)}>Delete</button>{/if}</span>
+										<span class="what"><Who id={item.authorId} /> {#each words(item.text) as part}{#if part.cohort}<a class="p-link" href="/portal/aisf/?view=attendance&cohort={part.text}" title="This cohort’s attendance">{part.text}</a>{:else}{part.text}{/if}{/each}{#if editsEntry(project, person, item)}<span class="acts"><button title="Change this entry’s description, hours or date" type="button" class="p-link p-small undo" on:click={() => startEdit(item)}>Edit</button><button title="Delete this entry" type="button" class="p-link p-small undo" on:click={() => removeEntry(item)}>Delete</button></span>{/if}</span>
 										<span class="hours" title="Hours logged">{item.status ? '' : `${item.hours} h`}</span>
 									{/if}
 								</li>
@@ -455,6 +456,9 @@
 	.stream .undo { margin-left: 10px; }
 	.stream .edit { gap: 10px; }
 	.stream .note .what { color: var(--maia-muted); }
+	.stream .acts { white-space: nowrap; }
+	.tick { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+	.tick input { accent-color: var(--maia-accent); width: 16px; height: 16px; }
 	.stream li.p-muted { display: block; }
 	.more { border-top: 1px solid var(--maia-border); }
 	@media (max-width: 900px) {

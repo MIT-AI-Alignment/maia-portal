@@ -1,5 +1,5 @@
 // When someone is added to a project they are added to its Slack channel and given its
-// Google Drive folder. Someone who adds themselves as a viewer gets the Slack channel only. Nothing is taken away when they leave. Slack needs SLACK_BOT_TOKEN
+// Google Drive folder. Someone who adds themselves as a viewer gets the Slack channel and may comment in the folder, not edit it. Nothing is taken away when they leave. Slack needs SLACK_BOT_TOKEN
 // (a bot with channels:read, groups:read, channels:join, channels:manage, groups:write and
 // users:read.email); Drive needs GOOGLE_SERVICE_ACCOUNT_EMAIL and GOOGLE_SERVICE_ACCOUNT_KEY
 // for an account that can share the folder. Without them this does nothing.
@@ -11,7 +11,7 @@ export const connected = () => ({ slack: !!env.SLACK_BOT_TOKEN, drive: !!(env.GO
 
 const on = (project: Project) => (project.status === 'active' ? [...project.leadIds, ...project.contributorIds] : []);
 const watching = (project: Project) => (project.status === 'active' ? project.viewerIds ?? [] : []);
-/** Everyone a change put on a live project, or made a viewer of it, who was neither before. A viewer gets the Slack channel, not the folder. */
+/** Everyone a change put on a live project, or made a viewer of it, who was neither before. A viewer gets the Slack channel and comment access to the folder. */
 export function added(before: Database, after: Database): { project: Project; person: Person; viewer: boolean }[] {
 	return after.projects.flatMap(project => {
 		const earlier = before.projects.find(p => p.id === project.id) ?? { ...project, status: 'closed' as const };
@@ -70,12 +70,12 @@ async function driveToken(): Promise<string> {
 	return ((await response.json()) as { access_token?: string }).access_token ?? '';
 }
 
-async function toDrive(folderId: string, email: string) {
+async function toDrive(folderId: string, email: string, role: 'writer' | 'commenter') {
 	const token = await driveToken();
 	if (!token) return console.error('Portal Drive: could not sign in as the service account');
 	const response = await fetch(`https://www.googleapis.com/drive/v3/files/${folderId}/permissions?supportsAllDrives=true&sendNotificationEmail=false`, {
 		method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-		body: JSON.stringify({ type: 'user', role: 'writer', emailAddress: email }), signal: AbortSignal.timeout(8000)
+		body: JSON.stringify({ type: 'user', role, emailAddress: email }), signal: AbortSignal.timeout(8000)
 	});
 	if (!response.ok) console.error('Portal Drive: could not share the folder with', email, response.status);
 }
@@ -88,7 +88,7 @@ export async function grantAccess(before: Database, after: Database) {
 		const folder = driveFolder(project.facts?.drive ?? '');
 		await Promise.all([
 			hasSlack && project.facts?.slack ? toSlack(project.facts.slack, person.email).catch(error => console.error('Portal Slack failed', error)) : undefined,
-			hasDrive && folder && !viewer ? toDrive(folder, person.email).catch(error => console.error('Portal Drive failed', error)) : undefined
+			hasDrive && folder ? toDrive(folder, person.email, viewer ? 'commenter' : 'writer').catch(error => console.error('Portal Drive failed', error)) : undefined
 		]);
 	}
 }

@@ -5,7 +5,8 @@
 // treats its arguments as untrusted.
 import { SCORE_FLOOR, scoreOf } from './karma.ts';
 import { AUDIENCES, mayAnswer, pollOpen, driveFolder, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, MEASURES, NOTICES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, VISIBILITY, can, directsAisf } from './model.ts';
-import { automatic, canSeeProject, editsEntry, iconFor, leadsProject, onProject, PROJECT_ICONS, viewersOf } from './projects.ts';
+import { automatic, canSeeProject, editsEntry, iconFor, leadsProject, onProject, PROJECT_ICONS, takesViewers, viewersOf } from './projects.ts';
+import { activity } from './activity.ts';
 import { canEditEvent, eventProjects, isKind } from './events.ts';
 import { COURSES, YEARS } from './courses.ts';
 import { dinnerGroups, encode, matchByAvailability, pairFellows, pairUp, sharedSlots, stretches, week } from './pairing.ts';
@@ -96,6 +97,12 @@ function logged(entry: { date: string; hours: number; text: string }, now: strin
 	if (!text(entry?.text) || Number.isNaN(hours) || !/^\d{4}-\d{2}-\d{2}$/.test(entry.date ?? '') || entry.date > now.slice(0, 10)) return;
 	return { date: entry.date, hours, text: text(entry.text) };
 }
+/** A note in a project's activity about someone's place on it: no hours, written as "<name> <words>". */
+const placed = ({ uid, now }: Ctx, personId: string, status: NonNullable<LogEntry['status']>, words: string): LogEntry =>
+	({ id: uid(), authorId: personId, date: now().slice(0, 10), hours: 0, text: words, at: now(), status });
+/** An entry in a project's activity by id: one in its logbook, or one the portal counts on its own. */
+const entryOf = ({ d, now }: Ctx, project: Project, entryId: string) =>
+	project.log.find(entry => entry.id === entryId && !entry.hidden) ?? (entryId.startsWith('auto:') && !project.log.some(entry => entry.id === entryId) ? activity(d, project, new Date(now())).find(entry => entry.id === entryId) : undefined);
 /** Applies a change to one project if the actor is on it (or, with `leadOnly`, leads it or is exec). */
 function editProject({ d, me }: Ctx, id: string, leadOnly: boolean, change: (project: Project) => Project): Database | void {
 	const project = d.projects.find(p => p.id === id);
@@ -678,7 +685,7 @@ export const ACTIONS = {
 	},
 
 	/** Leads (and exec) edit a project's name, description and access, or mark it finished. */
-	updateProject(ctx: Ctx, id: string, patch: Partial<Pick<Project, 'name' | 'summary' | 'visibility' | 'open' | 'status' | 'icon'>>): Out {
+	updateProject(ctx: Ctx, id: string, patch: Partial<Pick<Project, 'name' | 'summary' | 'visibility' | 'open' | 'status' | 'icon' | 'viewers'>>): Out {
 		return editProject(ctx, id, true, project => {
 			const name = text(patch?.name, 80) || project.name;
 			const summary = text(patch.summary, 2000) || project.summary;
@@ -688,6 +695,8 @@ export const ACTIONS = {
 				icon: PROJECT_ICONS.includes(patch.icon ?? '') ? patch.icon! : project.icon === iconFor(project.name, project.summary) ? iconFor(name, summary) : project.icon,
 				visibility: has(VISIBILITY, patch.visibility) ? patch.visibility! : project.visibility,
 				open: typeof patch.open === 'boolean' ? patch.open : project.open,
+				// Switching viewers off takes nobody off: those already viewing stay until they stop.
+				viewers: typeof patch.viewers === 'boolean' ? patch.viewers : project.viewers,
 				status: project.status !== 'proposed' && (patch.status === 'active' || patch.status === 'closed') ? patch.status : project.status
 			};
 		});
@@ -739,10 +748,12 @@ export const ACTIONS = {
 	},
 
 	/** Add yourself to a project you can see as a viewer, or take yourself off again. A viewer is listed on the
-	 * project and added to its Slack channel; nothing is asked of them and they are not reminded. */
+	 * project, added to its Slack channel and given comment access to its Drive folder; nothing is asked of them
+	 * and they are not reminded. Leads can switch viewers off, which stops anyone new adding themselves. */
 	viewProject({ d, me }: Ctx, id: string): Out {
 		const project = d.projects.find(p => p.id === id);
 		if (!project || project.status !== 'active' || !canSeeProject(project, me) || onProject(project, me.id)) return;
+		if (!takesViewers(project) && !viewersOf(project).includes(me.id)) return;
 		return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, viewerIds: toggle(viewersOf(p), me.id) } : p)) };
 	},
 
@@ -753,7 +764,8 @@ export const ACTIONS = {
 			contributorIds: accept ? [...project.contributorIds, personId] : project.contributorIds,
 			viewerIds: accept ? viewersOf(project).filter(item => item !== personId) : project.viewerIds,
 			// Someone who asked to join as inactive stays marked so once they are on; turned down, the mark goes.
-			inactiveIds: accept ? project.inactiveIds : project.inactiveIds.filter(item => item !== personId)
+			inactiveIds: accept ? project.inactiveIds : project.inactiveIds.filter(item => item !== personId),
+			log: accept ? [placed(ctx, personId, 'joined', 'joined as a contributor'), ...project.log] : project.log
 		}));
 	},
 
@@ -762,21 +774,30 @@ export const ACTIONS = {
 		if (!ctx.d.people.some(p => p.id === personId) || (role !== 'lead' && role !== 'contributor' && role !== null)) return;
 		const project = ctx.d.projects.find(p => p.id === id);
 		if (project && role !== 'lead' && project.leadIds.length === 1 && project.leadIds[0] === personId) return 'A project needs at least one lead. Name another lead first.';
-		return editProject(ctx, id, true, p => ({
-			...p, requestIds: p.requestIds.filter(item => item !== personId),
+		return editProject(ctx, id, true, p => {
+			// The change is noted in the project's activity; setting the place someone already has notes nothing.
+			const was = p.leadIds.includes(personId) ? 'lead' : p.contributorIds.includes(personId) ? 'contributor' : null;
+			const note = was === role ? undefined
+				: !role ? placed(ctx, personId, 'left', 'was taken off the project')
+				: !was ? placed(ctx, personId, 'joined', `joined as a ${role}`)
+				: placed(ctx, personId, role, `became a ${role}`);
+			return {
+			...p, requestIds: p.requestIds.filter(item => item !== personId), log: note ? [note, ...p.log] : p.log,
 			// Given a place or taken off, they are no longer just a viewer.
 			viewerIds: viewersOf(p).filter(item => item !== personId),
 			inactiveIds: role ? p.inactiveIds : p.inactiveIds.filter(item => item !== personId),
 			leadIds: role === 'lead' ? [...new Set([...p.leadIds, personId])] : p.leadIds.filter(item => item !== personId),
 			contributorIds: role === 'contributor' ? [...new Set([...p.contributorIds, personId])] : p.contributorIds.filter(item => item !== personId)
-		}));
+			};
+		});
 	},
 
-	leaveProject({ d, me }: Ctx, id: string): Out {
+	leaveProject(ctx: Ctx, id: string): Out {
+		const { d, me } = ctx;
 		const project = d.projects.find(p => p.id === id);
 		if (!project || !onProject(project, me.id)) return;
 		if (project.leadIds.length === 1 && project.leadIds[0] === me.id) return 'You are the only lead. Name another lead before leaving.';
-		return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, leadIds: p.leadIds.filter(i => i !== me.id), contributorIds: p.contributorIds.filter(i => i !== me.id), inactiveIds: p.inactiveIds.filter(i => i !== me.id) } : p)) };
+		return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, leadIds: p.leadIds.filter(i => i !== me.id), contributorIds: p.contributorIds.filter(i => i !== me.id), inactiveIds: p.inactiveIds.filter(i => i !== me.id), log: [placed(ctx, me.id, 'left', 'left the project'), ...p.log] } : p)) };
 	},
 
 	/** The logbook: what you did, when, and how many hours it took. Anyone on the project writes in it, unless
@@ -790,18 +811,28 @@ export const ACTIONS = {
 		}));
 	},
 
-	/** Change an entry's description, hours or date: your own, or anyone's on a project you lead (exec, any project). */
+	/** Change an entry's description, hours or date: your own logged work, or any entry on a project you lead
+	 * (exec, any project). An automatic entry that is changed is kept in the logbook under its own id. */
 	editLogEntry(ctx: Ctx, id: string, entryId: string, entry: { date: string; hours: number; text: string }): Out {
 		const kept = logged(entry, ctx.now());
 		if (!kept) return;
-		return editProject(ctx, id, false, project => ({
-			...project, log: project.log.map(item => (item.id === entryId && editsEntry(project, ctx.me, item) ? { ...item, ...kept } : item))
-		}));
+		return editProject(ctx, id, false, project => {
+			const found = entryOf(ctx, project, entryId);
+			if (!found || !editsEntry(project, ctx.me, found)) return project;
+			const next = { ...found, ...kept };
+			return { ...project, log: project.log.includes(found) ? project.log.map(item => (item === found ? next : item)) : [next, ...project.log] };
+		});
 	},
 
-	/** Delete an entry: your own, or anyone's on a project you lead (exec, any project). */
+	/** Delete an entry: your own logged work, or any entry on a project you lead (exec, any project). An
+	 * automatic entry is kept hidden rather than dropped, so the portal does not count it again. */
 	removeLogEntry(ctx: Ctx, id: string, entryId: string): Out {
-		return editProject(ctx, id, false, project => ({ ...project, log: project.log.filter(entry => entry.id !== entryId || !editsEntry(project, ctx.me, entry)) }));
+		return editProject(ctx, id, false, project => {
+			const found = entryOf(ctx, project, entryId);
+			if (!found || !editsEntry(project, ctx.me, found)) return project;
+			const rest = project.log.filter(item => item !== found);
+			return { ...project, log: entryId.startsWith('auto:') ? [{ ...found, hours: 0, text: '', hidden: true as const }, ...rest] : rest };
+		});
 	},
 
 	// --- Project pages: notes, tables and forms ------------------------------------

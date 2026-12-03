@@ -8,9 +8,12 @@ export const onProject = (project: Project, personId: string) =>
 export const viewersOf = (project: Project) => project.viewerIds ?? [];
 export const leadsProject = (project: Project, person: Person) => project.leadIds.includes(person.id) || can(person.role, 'approvals');
 
-/** Who can change or delete a logbook entry: whoever wrote it, the project's leads and exec. Notes of going inactive or active are not work and stay. */
+/** Who can change or delete an entry in a project's activity. Its leads and exec: every entry, the notes (joined,
+ * became a lead, went inactive) and the automatic ones included. Whoever wrote an entry: their own logged work. */
 export const editsEntry = (project: Project, person: Person, entry: LogEntry) =>
-	!entry.status && (entry.authorId === person.id || leadsProject(project, person));
+	leadsProject(project, person) || (!entry.status && !entry.id.startsWith('auto:') && entry.authorId === person.id);
+/** Whether a project takes viewers: on unless its leads switched it off. */
+export const takesViewers = (project: Project) => project.viewers !== false;
 
 /** Who to go to about a project: the lead named for it, otherwise the first lead. */
 export const contactOf = (project: Project) => (project.contactId && project.leadIds.includes(project.contactId) ? project.contactId : project.leadIds[0]);
@@ -42,7 +45,7 @@ export const audience = (project: Project) => VISIBILITY[project.visibility];
 const DAY = 864e5;
 /** Days since this person last wrote in the project's logbook (or since it started, if never). */
 export function daysQuiet(project: Project, personId: string, now = new Date(), entries: LogEntry[] = project.log): number {
-	const last = entries.filter(entry => entry.authorId === personId && !entry.status).map(entry => entry.date).sort().at(-1) ?? project.createdAt.slice(0, 10);
+	const last = entries.filter(entry => entry.authorId === personId && !entry.status && !entry.hidden).map(entry => entry.date).sort().at(-1) ?? project.createdAt.slice(0, 10);
 	return Math.max(0, Math.floor((now.getTime() - new Date(last + 'T12:00:00Z').getTime()) / DAY));
 }
 

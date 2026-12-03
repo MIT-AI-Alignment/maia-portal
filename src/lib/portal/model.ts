@@ -406,8 +406,11 @@ export type Visibility = keyof typeof VISIBILITY;
 
 export type LogEntry = {
 	id: string; authorId: string; date: string; hours: number; text: string; at: string;
-	/** Set on a note that is not work: the person marked themselves inactive on the project, or active again. */
-	status?: 'active' | 'inactive';
+	/** Set on a note that is not work, about the entry's author: they marked themselves inactive or active again,
+	 * joined, became a lead or a contributor, or left. */
+	status?: 'active' | 'inactive' | 'joined' | 'lead' | 'contributor' | 'left';
+	/** An automatic entry (id "auto:…") a lead deleted: kept so the portal does not count it again, and never shown. */
+	hidden?: true;
 };
 
 // A project can grow pages of its own: notes, a table, or a form whose answers land in a table.
@@ -491,6 +494,8 @@ export type Project = {
 	inactiveIds: string[];
 	/** People who added themselves as viewers: listed on the project and in its Slack channel, with nothing asked of them. */
 	viewerIds?: string[];
+	/** False once its leads switched viewers off. Unset, anyone who can see the project can add themselves as one. */
+	viewers?: boolean;
 	links: { label: string; url: string }[];
 	/** Standing facts shown on the project page. An empty one is not shown. */
 	facts?: ProjectFacts;

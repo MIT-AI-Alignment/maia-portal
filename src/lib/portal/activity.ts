@@ -14,7 +14,9 @@ export function running(cohort: Cohort, week: number): string[] {
 	])];
 }
 
-/** Logbook entries and automatic ones, newest first. Automatic entries have ids starting "auto:". */
+/** Logbook entries and automatic ones, newest first. Automatic entries have ids starting "auto:". One a lead
+ * changed is kept in the logbook under the same id and stands in for the counted one; one a lead deleted is kept
+ * there hidden, so it is not counted again. */
 export function activity(d: Database, project: Project, now = new Date()): LogEntry[] {
 	// The example cohort's sessions count no hours.
 	const auto = project.tool !== 'aisf' ? [] : d.cohorts.flatMap(cohort => WEEKS.flatMap(week => {
@@ -25,7 +27,8 @@ export function activity(d: Database, project: Project, now = new Date()): LogEn
 			text: cohort.facilitatorIds.includes(authorId) ? `facilitated ${cohort.id}, week ${week}` : `covered ${cohort.id}, week ${week}`, at: session.start
 		}));
 	}));
-	return [...project.log, ...auto].sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at));
+	const kept = new Set(project.log.map(entry => entry.id));
+	return [...project.log.filter(entry => !entry.hidden), ...auto.filter(entry => !kept.has(entry.id))].sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at));
 }
 
 export const isAuto = (entry: LogEntry) => entry.id.startsWith('auto:');

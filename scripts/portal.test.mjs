@@ -249,6 +249,12 @@ test('projects: proposals need an exec, access follows the project, and the logb
 	assert.equal(ACTIONS.reviewJoin(ctx(other, d), id, other.id, true), undefined);
 	d = ACTIONS.reviewJoin(ctx(member, d), id, other.id, true);
 	assert.deepEqual(d.projects[0].contributorIds, [other.id]);
+	// Joining is noted in the project's activity, about the person who joined, with no hours.
+	assert.deepEqual([d.projects[0].log[0].authorId, d.projects[0].log[0].status, d.projects[0].log[0].text, d.projects[0].log[0].hours], [other.id, 'joined', 'joined as a contributor', 0]);
+	// A contributor cannot delete a note, their own included; a lead can.
+	const joined = d.projects[0].log[0].id;
+	assert.equal(ACTIONS.removeLogEntry(ctx(other, d), id, joined).projects[0].log.length, 1);
+	assert.equal(ACTIONS.removeLogEntry(ctx(member, d), id, joined).projects[0].log.length, 0);
 
 	d = ACTIONS.logUpdate(ctx(other, d), id, { date: '2026-11-24', hours: 2.3, text: 'Read two papers' });
 	assert.equal(d.projects[0].log[0].hours, 2.25);
@@ -264,7 +270,7 @@ test('projects: proposals need an exec, access follows the project, and the logb
 	const leads = ACTIONS.logUpdate(ctx(member, d), id, { date: '2026-11-24', hours: 1, text: 'Planning' });
 	const lead = leads.projects[0].log[0].id;
 	assert.equal(ACTIONS.editLogEntry(ctx(other, leads), id, lead, { date: '2026-11-24', hours: 9, text: 'Planning' }).projects[0].log[0].hours, 1);
-	assert.equal(ACTIONS.removeLogEntry(ctx(other, leads), id, lead).projects[0].log.length, 2);
+	assert.equal(ACTIONS.removeLogEntry(ctx(other, leads), id, lead).projects[0].log.length, 3);
 	assert.equal(entry(ACTIONS.removeLogEntry(ctx(exec, d), id, theirs)), undefined);
 	assert.equal(ACTIONS.logUpdate(ctx(other, d), id, { date: '2099-01-01', hours: 1, text: 'From the future' }), undefined);
 	assert.equal(typeof ACTIONS.leaveProject(ctx(member, d), id), 'string');
@@ -280,6 +286,23 @@ test('projects: proposals need an exec, access follows the project, and the logb
 	// A viewer who is given a place stops being a viewer.
 	assert.deepEqual(ACTIONS.setProjectRole(ctx(member, watched), id, third.id, 'contributor').projects[0].viewerIds, []);
 	assert.deepEqual(ACTIONS.viewProject(ctx(third, watched), id).projects[0].viewerIds, []);
+	// Leads can switch viewers off: nobody new adds themselves, and whoever is viewing can still stop.
+	assert.equal(ACTIONS.updateProject(ctx(other, d), id, { viewers: false }), undefined);
+	const shut = ACTIONS.updateProject(ctx(member, watched), id, { viewers: false });
+	assert.deepEqual(ACTIONS.viewProject(ctx(third, shut), id).projects[0].viewerIds, []);
+	assert.equal(ACTIONS.viewProject(ctx(third, ACTIONS.updateProject(ctx(member, d), id, { viewers: false })), id), undefined);
+	// Changes of place are noted: a viewer made a contributor joined, a contributor made a lead became one, and so on.
+	const top = db => db.projects[0].log[0];
+	let moved = ACTIONS.setProjectRole(ctx(member, watched), id, third.id, 'contributor');
+	assert.deepEqual([top(moved).authorId, top(moved).status, top(moved).text], [third.id, 'joined', 'joined as a contributor']);
+	const count = moved.projects[0].log.length;
+	assert.equal(ACTIONS.setProjectRole(ctx(member, moved), id, third.id, 'contributor').projects[0].log.length, count);
+	moved = ACTIONS.setProjectRole(ctx(member, moved), id, third.id, 'lead');
+	assert.deepEqual([top(moved).status, top(moved).text], ['lead', 'became a lead']);
+	moved = ACTIONS.setProjectRole(ctx(member, moved), id, third.id, 'contributor');
+	assert.deepEqual([top(moved).status, top(moved).text], ['contributor', 'became a contributor']);
+	assert.deepEqual([top(ACTIONS.setProjectRole(ctx(member, moved), id, third.id, null)).status, top(ACTIONS.setProjectRole(ctx(member, moved), id, third.id, null)).text], ['left', 'was taken off the project']);
+	assert.deepEqual([top(ACTIONS.leaveProject(ctx(third, moved), id)).authorId, top(ACTIONS.leaveProject(ctx(third, moved), id)).text], [third.id, 'left the project']);
 
 	// Ten days after their last entry both are reminded, unless they have stepped back.
 	const later = new Date('2026-12-05T12:00:00Z');
@@ -803,9 +826,9 @@ test('projects: marking yourself inactive is noted in the activity, and settings
 	d = ACTIONS.setProjectActive(ctx(exec, d), id, false);
 	const [note] = project(d).log;
 	assert.deepEqual([note.status, note.hours, note.text], ['inactive', 0, 'marked themselves inactive']);
-	// Saying the same thing twice adds nothing; the note is not work, cannot be removed, and does not count as an update.
+	// Saying the same thing twice adds nothing; the note is not work, only a lead or exec can remove it, and it does not count as an update.
 	assert.equal(ACTIONS.setProjectActive(ctx(exec, d), id, false), undefined);
-	assert.equal(project(ACTIONS.removeLogEntry(ctx(exec, d), id, note.id)).log.length, 2);
+	assert.equal(project(ACTIONS.removeLogEntry(ctx(exec, d), id, note.id)).log.length, 1);
 	assert.equal(daysQuiet(project(d), exec.id, new Date('2026-11-24T12:00:00Z')), 14);
 	// Active again the same day: the inactive note is taken back and nothing is added.
 	const sameDay = project(ACTIONS.setProjectActive(ctx(exec, d), id, true));
@@ -1219,4 +1242,27 @@ test('a membership application from the newer base shows each answer once, under
 		['Risks of AI', 'Loss of control'], ['Past experience with AI safety', 'Took AISF']
 	]);
 	assert.equal(new Set(application.answers.map(a => a.text)).size, application.answers.length);
+});
+
+test('projects: leads change or delete the hours the portal counts on its own', async () => {
+	const { activity, hours } = await import('../src/lib/portal/activity.ts');
+	const project = db => db.projects.find(p => p.tool === 'aisf');
+	const now = new Date('2026-11-24T12:00:00.000Z');
+	const before = activity(world, project(world), now);
+	const auto = before.find(entry => entry.id.startsWith('auto:'));
+	assert.ok(auto);
+	const lead = world.people.find(p => p.id === project(world).leadIds[0]);
+	const other = world.people.find(p => onProject(project(world), p.id) && !project(world).leadIds.includes(p.id) && p.role !== 'exec');
+	// Someone on the project who does not lead it can do neither.
+	assert.deepEqual(project(ACTIONS.removeLogEntry(ctx(other), project(world).id, auto.id)).log, project(world).log);
+	// Changed: kept in the logbook under the same id, standing in for the counted one.
+	let d = ACTIONS.editLogEntry(ctx(lead), project(world).id, auto.id, { date: auto.date, hours: 1.5, text: 'ran half the session' });
+	const after = activity(d, project(d), now);
+	assert.equal(after.length, before.length);
+	assert.deepEqual([after.find(entry => entry.id === auto.id).hours, after.find(entry => entry.id === auto.id).authorId], [1.5, auto.authorId]);
+	// Deleted: gone from the activity and not counted again.
+	d = ACTIONS.removeLogEntry(ctx(lead, d), project(d).id, auto.id);
+	assert.equal(activity(d, project(d), now).some(entry => entry.id === auto.id), false);
+	assert.equal(hours(activity(d, project(d), now)), hours(before) - auto.hours);
+	assert.equal(ACTIONS.editLogEntry(ctx(lead, d), project(d).id, auto.id, { date: auto.date, hours: 3, text: 'back' }).projects.find(p => p.tool === 'aisf').log.filter(entry => !entry.hidden).length, project(world).log.length);
 });
