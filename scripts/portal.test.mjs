@@ -1205,3 +1205,18 @@ test('thanks reach the person thanked without a name unless the sender adds thei
 	const muted = { ...after, people: after.people.map(p => (p.id === 'hsato' ? { ...p, muted: ['thanks'] } : p)) };
 	assert.equal(reminders(muted, new Date('2026-12-03T12:00:00.000Z')).filter(r => r.key === 'thanks:new').length, 0);
 });
+
+test('a membership application from the newer base shows each answer once, under the question it answers', async () => {
+	const { opsApplication } = await import('../src/lib/portal/memberApps.ts');
+	// The base repeats two answers in lookups named for the fellowship form's questions.
+	const application = opsApplication({ id: 'rec1', createdTime: '2026-11-01T00:00:00.000Z', fields: {
+		Application: 'Ada Example (ada@mit.edu) | Membership | Fall 2026', 'Applicant Email': ['ada@mit.edu'], 'Application Type': ['Membership'],
+		'What They Want From MAIA': ['A research group'], 'Approaches to AI Risk': ['Interpretability'], Achievements: ['Interpretability'],
+		'AI Risk Concerns': ['Loss of control'], 'AI Safety Experience': ['Took AISF'], 'Concerns About AI Risks': ['Took AISF'], 'Career Plans': ['PhD']
+	} }, []);
+	assert.deepEqual(application.answers.map(a => [a.label, a.text]), [
+		['Why MAIA', 'A research group'], ['Approaches to AI risk', 'Interpretability'], ['Career plans', 'PhD'],
+		['Risks of AI', 'Loss of control'], ['Past experience with AI safety', 'Took AISF']
+	]);
+	assert.equal(new Set(application.answers.map(a => a.text)).size, application.answers.length);
+});

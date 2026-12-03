@@ -64,11 +64,15 @@ export function memberApplication(record: AirtableRecord, people: Person[]): Mem
 }
 
 // The Applications table of the newer base the membership form now writes to. Its answers
-// are lookups (lists), reviewers have "<First name> Membership Rating" columns, and
+// are lookups (lists). The membership form reuses three of the fellowship form's fields under its own
+// questions, so the same answer also appears in a lookup named for the fellowship question:
+// "Achievements" repeats Approaches to AI Risk, and "Concerns About AI Risks" repeats AI Safety
+// Experience. Only the lookups named for the membership questions are read, each labelled as that
+// question. Reviewers have "<First name> Membership Rating" columns, and
 // fellowship applications share the table, so those are left out.
 const OPS_QUESTIONS = [
-	['What They Want From MAIA', 'Why MAIA'], ['Approaches to AI Risk', 'Interests in AI'], ['Career Plans', 'Career plans'],
-	['AI Risk Concerns', 'Risks of AI'], ['Concerns About AI Risks', 'Concerns about AI risks'], ['Achievements', 'Achievements'],
+	['What They Want From MAIA', 'Why MAIA'], ['Approaches to AI Risk', 'Approaches to AI risk'], ['Career Plans', 'Career plans'],
+	['AI Risk Concerns', 'Risks of AI'],
 	['AI Safety Experience', 'Past experience with AI safety'], ['LinkedIn', 'LinkedIn'], ['GitHub', 'GitHub'], ['Anything Else', 'Anything else']
 ];
 const flat = (value: unknown) => (Array.isArray(value) ? value : [value]).filter(Boolean).map(String).join('\n').trim();

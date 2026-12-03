@@ -77,7 +77,7 @@
 									{#each needs as p (p.id)}<li><Who id={p.id} /><span>{p.dietary}</span></li>{/each}
 								</ul>
 							{:else}
-								<p class="p-small p-muted">No restrictions recorded</p>
+								<p class="p-small p-muted">Nothing recorded</p>
 							{/if}
 						</li>
 					{:else}
@@ -87,16 +87,16 @@
 			</section>
 
 			<section class="p-card">
-				<header><h2>Everyone</h2><span class="p-muted">{recorded} with a restriction</span></header>
+				<header><h2>Everyone</h2><span class="p-muted">{recorded} with a need recorded</span></header>
 				<div class="find"><input class="p-input" type="search" bind:value={search} aria-label="Find a person" placeholder="Find a person" /></div>
 				<div class="p-table-wrap scroll">
 					<table class="p-table">
-						<thead><tr><th>Person</th><th>Role</th><th>Cannot eat</th></tr></thead>
+						<thead><tr><th>Person</th><th>Role</th><th>Dietary or access needs</th></tr></thead>
 						<tbody>
 							{#each everyone as p (p.id)}
 								<tr><td><Who id={p.id} /></td><td class="p-muted">{ROLES[p.role].label}</td><td>{p.dietary}</td></tr>
 							{:else}
-								<tr><td colspan="3" class="p-muted">{recorded ? 'Nobody by that name has one recorded.' : 'No restrictions recorded yet.'}</td></tr>
+								<tr><td colspan="3" class="p-muted">{recorded ? 'Nobody by that name has one recorded.' : 'Nothing recorded yet.'}</td></tr>
 							{/each}
 						</tbody>
 					</table>
