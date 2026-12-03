@@ -8,7 +8,7 @@ import { error, json, redirect } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
 import { configured, sql } from '$lib/server/portal/db';
 import { hash, local, randomToken, startSession } from '$lib/server/portal/session';
-import { canMessage, directMessage } from '$lib/server/portal/atlas';
+import { canMessage, codeBlocks, directMessage } from '$lib/server/portal/atlas';
 import { isExample } from '$lib/portal/model';
 
 const MINUTES = 15;
@@ -33,14 +33,14 @@ export async function POST({ request, url }) {
 	if (isExample(person.id)) return json({ ok: true });
 	const mail = !!env.RESEND_API_KEY && !!env.PORTAL_MAIL_FROM;
 	const slack = by !== 'email' || !mail;
-	const messaged = slack && canMessage() && (await directMessage({ id: person.id, email: address }, `Your MAIA portal sign-in code is ${code}. It works for ${MINUTES} minutes.`));
+	const messaged = slack && canMessage() && (await directMessage({ id: person.id, email: address }, `${code} is your MAIA portal sign-in code. It works for ${MINUTES} minutes.`, codeBlocks(code, link, MINUTES)));
 	if (mail && !messaged) {
 		const sent = await fetch('https://api.resend.com/emails', {
 			method: 'POST',
 			headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
 			body: JSON.stringify({
 				from: env.PORTAL_MAIL_FROM, to: address, subject: `${code} is your MAIA portal sign-in code`,
-				text: `Hi ${person.name.split(' ')[0]},\n\nYour sign-in code for the MAIA member portal is ${code}.\n\nOr open this link:\n\n${link}\n\nBoth work for ${MINUTES} minutes. You will stay signed in on that browser for six months.\nIf you did not ask for this, ignore this email.`
+				text: `Hi ${person.name.split(' ')[0]},\n\nYour sign-in code for the MAIA portal is ${code}.\n\nOr open this link:\n\n${link}\n\nBoth work for ${MINUTES} minutes. You will stay signed in on that browser for six months.\nIf you did not ask for this, ignore this email.`
 			})
 		});
 		if (!sent.ok) console.error('Portal sign-in email failed', sent.status);

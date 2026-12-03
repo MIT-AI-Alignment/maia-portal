@@ -5,6 +5,7 @@
 	import { MEETINGS_PER_MONTH, lastMonths, monthRecord } from '$lib/portal/meetings';
 	import { applyForMembership, db, me, requestCard, setNotice, signOut, updateProfile } from '$lib/portal/store';
 	import { WHY_ATLAS } from '$lib/portal/atlas';
+	import { ENOUGH, explained, responsiveness, span } from '$lib/portal/responsiveness';
 	import { AISF_DIRECTOR, OPERATIONS, CARD, CONTACT, NOTICES, NOTICE_NAMES, ROLES, can, standing, type Contact, type NoticeKind, type PortalEvent, type Role } from '$lib/portal/model';
 	import { COURSES, COURSE_OPTIONS, YEARS } from '$lib/portal/courses';
 	import { formsFor } from '$lib/portal/forms';
@@ -21,6 +22,9 @@
 	// Slack is where reminders go unless someone picks email, which is how Atlas reads an unset choice too.
 	$: contact = person.contact ?? 'slack';
 	$: reminders = !!($page.data.portal as import('../+layout.server').PortalServer | null)?.reminders;
+	// How soon they do what Atlas asks: theirs alone to see.
+	$: asks = ($page.data.portal as import('../+layout.server').PortalServer | null)?.asks ?? [];
+	$: responsive = responsiveness(asks);
 	const reach = (value: Contact) => updateProfile({ name: person.name, year: person.year, course: person.course, contact: value });
 	// Everything this person's role gives them, including what the roles below it give.
 	$: perks = [
@@ -231,6 +235,19 @@
 					{/each}
 				</div>
 			</div>
+			{#if asks.length}
+				<div class="p-row reach" title={responsive.score === null ? `A score needs ${ENOUGH} things Atlas has asked of you.` : explained(responsive)}>
+					<span>
+						<strong>Responsiveness</strong>
+						<span class="p-small p-muted">
+							{#if responsive.score === null}Not enough yet
+							{:else if responsive.median !== null}Median response {span(responsive.median)}
+							{:else}Nothing answered yet{/if}
+						</span>
+					</span>
+					{#if responsive.score !== null}<span class="standing" class:p-bad={responsive.standing === 'Slow'}><strong>{responsive.standing}</strong> {responsive.score.toFixed(2)}</span>{/if}
+				</div>
+			{/if}
 			<ul class="p-list">
 				{#each NOTICE_KINDS as kind}
 					{@const on = !person.muted?.includes(kind)}
@@ -307,6 +324,7 @@
 	.switch[aria-checked='true'] { background: var(--maia-accent); border-color: var(--maia-accent); }
 	.switch[aria-checked='true'] span { left: 18px; background: #fff; }
 	.switch:focus-visible { outline: 2px solid var(--maia-accent); outline-offset: 2px; }
+	.standing { font-variant-numeric: tabular-nums; white-space: nowrap; }
 	.why { border-top: 1px solid var(--maia-border); }
 	.why summary { cursor: pointer; }
 	.why p { margin: 8px 0 0; max-width: 62ch; }

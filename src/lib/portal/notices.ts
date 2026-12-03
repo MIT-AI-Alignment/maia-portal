@@ -3,7 +3,7 @@
 // would send. Kinds a person has switched off are left out.
 import { undecidedApplications } from './aisf.ts';
 import { shortDay, when } from './format.ts';
-import { NUDGE_DAYS, can, currentWeek, termOver } from './model.ts';
+import { NUDGE_DAYS, can, currentWeek, termOver, weekRange } from './model.ts';
 import { activity } from './activity.ts';
 import { WEEKS, sessionOf } from './aisf.ts';
 import { automatic, canSeeProject, daysQuiet, leadsProject, onProject } from './projects.ts';
@@ -11,6 +11,14 @@ import type { Database, NoticeKind, Person } from './model.ts';
 
 export type Notice = {
 	kind: NoticeKind; text: string; note?: string; href: string; action: string;
+	/** How a message words it, where the list's short line would read oddly on its own. */
+	say?: string;
+	/** Where a message offers two answers instead of the one action: what each button says and opens. */
+	choices?: { action: string; href: string }[];
+	/** Set where the person is asked to do something: what it is, the same for as long as it stays open. The
+	 * record of how soon they did it (responsiveness.ts) goes by this. `until` is when the chance runs out. */
+	ask?: string;
+	until?: string;
 	/** Set on notices that are only for your information: they can be put away. */
 	dismiss?: string;
 };
@@ -37,27 +45,29 @@ export function notices(d: Database, person: Person, now = new Date()): Notice[]
 		...d.projects.filter(p => p.status === 'active' && !automatic(p) && onProject(p, person.id) && !p.inactiveIds.includes(person.id)).flatMap(project => {
 			const quiet = daysQuiet(project, person.id, now, activity(d, project, now));
 			return quiet >= NUDGE_DAYS
-				? [{ kind: 'projectUpdate' as const, text: `${project.name}: log your activity`, note: `Last entry ${quiet} days ago`, href: `/portal/projects/${project.id}/`, action: 'Log activity' }] : [];
+				? [{ kind: 'projectUpdate' as const, text: `${project.name}: log your activity`, note: `Last entry ${quiet} days ago`, href: `/portal/projects/${project.id}/`, action: 'Log activity', ask: `log:${project.id}`,
+					say: `You have not logged activity on ${project.name} for ${quiet} days. Log your activity, or mark yourself inactive on the project.`,
+					choices: [{ action: 'Log activity', href: `/portal/projects/${project.id}/` }, { action: 'Mark myself inactive', href: `/portal/projects/${project.id}/` }] }] : [];
 		}),
 		...d.projects.filter(p => p.status === 'active' && p.requestIds.length && leadsProject(p, person)).map(project => ({
 			kind: 'requests' as const, text: `${project.requestIds.length === 1 ? name(project.requestIds[0]) + ' asks' : project.requestIds.length + ' people ask'} to join ${project.name}`,
-			href: `/portal/projects/${project.id}/`, action: 'Review'
+			href: `/portal/projects/${project.id}/`, action: 'Review', ask: `join:${project.id}`
 		})),
 		...(can(person.role, 'approvals') ? d.projects.filter(p => p.status === 'proposed').map(project => ({
-			kind: 'requests' as const, text: `${name(project.proposedBy)} proposed a project: ${project.name}`, href: '/portal/projects/', action: 'Review'
+			kind: 'requests' as const, text: `${name(project.proposedBy)} proposed a project: ${project.name}`, href: '/portal/projects/', action: 'Review', ask: `proposal:${project.id}`
 		})) : []),
 		...d.projects.filter(p => p.status === 'active' && p.createdAt > recent && !onProject(p, person.id) && canSeeProject(p, person)).map(project => ({
 			kind: 'newProject' as const, text: `New project: ${project.name}`, note: project.open ? 'Open to join' : '', href: `/portal/projects/${project.id}/`, action: 'Open', dismiss: `project:${project.id}`
 		})),
 		// AISF
 		...(person.cohortId && !over && !d.forms.some(f => f.personId === person.id && f.week === week)
-			? [{ kind: 'attendanceForm' as const, text: `Send your week ${week} attendance and feedback form`, href: '/portal/aisf/', action: 'Fill in' }] : []),
+			? [{ kind: 'attendanceForm' as const, text: `Send your week ${week} attendance and feedback form`, href: '/portal/aisf/', action: 'Fill in', ask: `form:${week}`, until: weekRange(week).end.toISOString() }] : []),
 		...(over ? [] : d.cohorts.filter(c => c.facilitatorIds.includes(person.id)).flatMap(cohort => {
 			const fellows = d.people.filter(p => p.cohortId === cohort.id);
 			const marked = d.register.filter(r => r.week === week && fellows.some(f => f.id === r.personId)).length;
 			// Fellows who simply did not come stay unmarked, so the reminder goes once anyone is marked.
 			return !marked
-				? [{ kind: 'requests' as const, text: `Mark week ${week} attendance for cohort ${cohort.id}`, href: '/portal/aisf/?view=attendance', action: 'Open session' }] : [];
+				? [{ kind: 'requests' as const, text: `Mark week ${week} attendance for cohort ${cohort.id}`, href: '/portal/aisf/?view=attendance', action: 'Open session', ask: `mark:${cohort.id}:${week}`, until: weekRange(week).end.toISOString() }] : [];
 		})),
 		// A facilitator's own sessions in the coming week that they have not said they can or cannot run.
 		// Arranging cover happens on Slack; this is what a reminder bot would send.
@@ -69,15 +79,19 @@ export function notices(d: Database, person: Person, now = new Date()): Notice[]
 			})
 			.map(w => ({
 				kind: 'requests' as const, text: `Say whether you can run ${cohort.id} on ${shortDay(sessionOf(d, cohort.id, w).start)}`,
-				href: `/portal/aisf/?view=attendance&tab=facilitators&week=${w}`, action: 'Answer'
+				href: `/portal/aisf/?view=attendance&tab=facilitators&week=${w}`, action: 'Answer', ask: `run:${cohort.id}:${w}`, until: sessionOf(d, cohort.id, w).start,
+				say: `Can you run cohort ${cohort.id} on ${shortDay(sessionOf(d, cohort.id, w).start)}? It is week ${w}${cohort.room ? `, in ${cohort.room}` : ''}.`,
+				choices: ['I can run it', 'I can’t make it'].map(action => ({ action, href: `/portal/aisf/?view=attendance&tab=facilitators&week=${w}` }))
 			}))),
 		...(applications ? [{ kind: 'requests' as const, text: can(person.role, 'approvals') ? `${applications} member ${applications === 1 ? 'application is' : 'applications are'} waiting for your review` : `${applications} of your fellows ${applications === 1 ? 'has' : 'have'} applied for membership`, href: can(person.role, 'approvals') ? '/portal/membership/' : '/portal/aisf/?view=membership', action: can(person.role, 'approvals') ? 'Review' : 'Give feedback' }] : []),
 		// One-on-ones
 		...d.meetings.filter(m => (m.a === person.id || m.b === person.id) && (m.status === 'open' || (m.status === 'proposed' && m.proposedBy !== person.id))).map(m => {
 			const other = name(m.a === person.id ? m.b : m.a);
 			return m.status === 'open'
-				? { kind: 'chat' as const, text: `Find a time to meet ${other}`, href: '/portal/meet/', action: 'Propose' }
-				: { kind: 'chat' as const, text: `${other} proposed a one-on-one`, note: m.at ? when(m.at) : '', href: '/portal/meet/', action: 'Reply' };
+				? { kind: 'chat' as const, text: `Find a time to meet ${other}`, href: '/portal/meet/', action: 'Propose', ask: `meet:${m.id}` }
+				: { kind: 'chat' as const, text: `${other} proposed a one-on-one`, note: m.at ? when(m.at) : '', href: '/portal/meet/', action: 'Reply', ask: `reply:${m.id}`,
+					say: `${other} proposed a one-on-one${m.at ? `: ${when(m.at)}` : ''}.`,
+					choices: ['Accept', 'Suggest another time'].map(action => ({ action, href: '/portal/meet/' })) };
 		})
 	];
 	return all.filter(notice => !person.muted?.includes(notice.kind) && !(notice.dismiss && person.dismissed?.includes(notice.dismiss)));

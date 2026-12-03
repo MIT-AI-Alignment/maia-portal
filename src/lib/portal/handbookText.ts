@@ -24,7 +24,7 @@ export const HANDBOOK: HandbookDoc[] = [
 					"Research: how MAIA supports student research.",
 					"Community health: how we treat each other and who to go to.",
 					"Miscellaneous: Slack, facilitating, referrals, and how MAIA relates to MIT, CBAI and AISST.",
-					"The portal: how to use the member portal and the rules built into it."
+					"The portal: how to use the MAIA portal and the rules built into it."
 				]
 			},
 			{
@@ -714,7 +714,7 @@ export const HANDBOOK: HandbookDoc[] = [
 		"tab": "t.9h5dqu9oilal",
 		"group": "The portal",
 		"title": "The portal",
-		"summary": "The member portal is at mitaialignment.org/portal. It keeps MAIA's records: who is on which project, what was done, attendance, applications and decisions. - Using the portal: where things are and how to do the common tasks. - How the portal is run: the rules built into the portal, and what is supposed to match it.",
+		"summary": "The MAIA portal is at mitaialignment.org/portal. It keeps MAIA's records: who is on which project, what was done, attendance, applications and decisions. - Using the portal: where things are and how to do the common tasks. - How the portal is run: the rules built into the portal, and what is supposed to match it.",
 		"sections": []
 	},
 	{

@@ -130,7 +130,7 @@
 	{#if server}
 		<div class="p-card p-pad p-stack">
 			<div>
-				<h1>Member portal</h1>
+				<h1>MAIA portal</h1>
 				<p class="p-muted">We send you a 6-digit code{server.codeBy && !choice ? ` by ${server.codeBy}` : ''} once. After that you stay signed in on this browser.</p>
 			</div>
 			{#if problem}<p class="p-error" role="alert">{problem}</p>{/if}
@@ -222,7 +222,7 @@
 	{:else}
 		<form class="p-card p-pad p-stack" on:submit|preventDefault={submit}>
 			<div>
-				<h1>Member portal</h1>
+				<h1>MAIA portal</h1>
 				<p class="p-muted">Sign in with your MIT email.</p>
 			</div>
 			<label class="p-field">
