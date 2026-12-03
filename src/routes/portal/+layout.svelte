@@ -10,7 +10,7 @@
 	import { seesMeetings } from '$lib/portal/meetings';
 	import { notices, prompts } from '$lib/portal/notices';
 	import { aisfHome, aisfViews, runsAisf } from '$lib/portal/aisf';
-	import { ROLES, can, directsAisf } from '$lib/portal/model';
+	import { ROLES, can, directsAisf, runsOperations } from '$lib/portal/model';
 	import { theme } from '$lib/stores/theme';
 	import { tips } from '$lib/portal/tips';
 	import { seesChecks } from '$lib/portal/checks';
@@ -83,6 +83,7 @@
 		'/portal/meetings/': 'Upcoming member meetings, and how many you have been to this month.',
 		'/portal/people/': 'The member directory, and meetups: one-on-ones, weekly pairs and dinners.',
 		'/portal/meet/': 'One-on-ones with your facilitators and members, weekly pairs and group dinners.',
+		'/portal/operations/': 'Dietary restrictions, every event coming up, the forms and the handbook.',
 		'/portal/checks/': 'Setup checks: what is connected and what still needs attention.',
 		'/portal/aisf/': 'Your AISF cohort: sessions, readings and attendance.',
 		'/portal/membership/': 'Membership applications waiting for review.'
@@ -135,6 +136,7 @@
 		can($me?.role, 'directory')
 			? { href: '/portal/people/', label: 'Community', icon: 'fa-solid fa-user-group', phone: true }
 			: { href: '/portal/meet/', label: 'Meetups', icon: 'fa-solid fa-mug-hot', phone: true },
+		...(runsOperations($me ?? undefined) ? [{ href: '/portal/operations/', label: 'Operations', icon: 'fa-solid fa-utensils' }] : []),
 		...(seesChecks($me ?? undefined) ? [{ href: '/portal/checks/', label: 'Checks', icon: 'fa-solid fa-list-check' }] : [])
 	] as Item[];
 	const toggleProject = (id: string) =>

@@ -1,6 +1,6 @@
 // What one signed-in person is sent. The browser holds a copy of the database, so
 // anything they may not see has to be removed here rather than hidden by a page.
-import { can, directsAisf, isExample, mayAnswer } from '../../portal/model.ts';
+import { can, directsAisf, isExample, mayAnswer, runsOperations } from '../../portal/model.ts';
 import { world } from './worlds.ts';
 import { canSee } from '../../portal/actions.ts';
 import { canSeeProject, listsProject, pagesFor } from '../../portal/projects.ts';
@@ -19,6 +19,7 @@ export function view(all: Database, me: Person): Database {
 	const organizer = can(me.role, 'register');
 	const exec = can(me.role, 'approvals');
 	const director = directsAisf(me);
+	const operations = runsOperations(me);
 	const myCohorts = new Set(d.cohorts.filter(c => c.facilitatorIds.includes(me.id)).map(c => c.id));
 	const cohortOf = new Map(d.people.map(p => [p.id, p.cohortId]));
 	const facilitators = new Set(d.cohorts.find(c => c.id === me.cohortId)?.facilitatorIds ?? []);
@@ -39,13 +40,15 @@ export function view(all: Database, me: Person): Database {
 		// Fellows see names, plus contact details for their own facilitators. Card status is for execs.
 		people: d.people.map(p => {
 			if (p.id === me.id || exec) return p;
-			// Phone numbers and notice settings are for the person and exec.
-			const { card: _card, phone: _phone, contact: _contact, muted: _muted, dismissed: _dismissed, ...kept } = p;
+			// Phone numbers and notice settings are for the person and exec; what someone cannot eat, for Operations too.
+			const { card: _card, phone: _phone, contact: _contact, muted: _muted, dismissed: _dismissed, dietary, ...open } = p;
+			const kept = operations && dietary ? { ...open, dietary } : open;
 			// How someone attended in earlier terms goes, like the register, to them and to organizers.
 			const rest = organizer || !kept.history ? kept : { ...kept, history: kept.history.map(({ status: _status, sessions: _sessions, weeks: _weeks, ...line }) => line) };
 			return member || facilitators.has(p.id) ? rest : { ...rest, email: '', year: '', course: '' };
 		}),
-		events: d.events.filter(event => canSee(event.kind === 'meeting' ? 'members' : event.audience, me.role)),
+		// Operations sets up every event, so is sent every one.
+		events: d.events.filter(event => operations || canSee(event.kind === 'meeting' ? 'members' : event.audience, me.role)),
 		checkins: organizer ? d.checkins : Object.fromEntries(
 			Object.entries(d.checkins).filter(([, people]) => people.includes(me.id)).map(([id]) => [id, [me.id]])),
 		applications: director ? d.applications : [],

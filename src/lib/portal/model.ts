@@ -102,6 +102,8 @@ export type Person = {
 	free?: string[];
 	dinners?: boolean;
 	phone?: string;
+	/** What they cannot eat, for whoever orders food. Sent to them, Operations and exec. */
+	dietary?: string;
 	/** How this person prefers to be reached. */
 	contact?: Contact;
 	/** Kinds of notice switched off. */
@@ -111,8 +113,12 @@ export type Person = {
 // Named responsibilities that carry permissions or a project of their own.
 export const AISF_DIRECTOR = 'Director of AISF';
 export const SPEAKER_LEAD = 'Speaker events lead';
+export const OPERATIONS = 'Operations';
 /** AISF directors run the fellowship: applications, cohort switches and every cohort's records. */
 export const directsAisf = (person: Person | undefined) => !!person && (can(person.role, 'applications') || !!person.titles?.includes(AISF_DIRECTOR));
+
+/** Operations orders the food and sets up the rooms: sees dietary restrictions, every event, form and handbook. Exec see the same. */
+export const runsOperations = (person: Person | undefined) => !!person && (can(person.role, 'approvals') || !!person.titles?.includes(OPERATIONS));
 
 export const CARD = {
 	requested: 'Requested, waiting for an exec to approve',

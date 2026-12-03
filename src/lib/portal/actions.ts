@@ -164,7 +164,7 @@ export const ACTIONS = {
 		return { ...d, people: d.people.map(p => (p.id === personId && can(p.role, 'card') ? { ...p, card } : p)) };
 	},
 
-	updateProfile({ d, me }: Ctx, patch: Pick<Person, 'name' | 'year' | 'course'> & { phone?: string; contact?: Contact; bio?: string }): Out {
+	updateProfile({ d, me }: Ctx, patch: Pick<Person, 'name' | 'year' | 'course'> & { phone?: string; contact?: Contact; bio?: string; dietary?: string }): Out {
 		const name = text(patch?.name, 80);
 		if (!name) return;
 		// Year and course come from fixed lists; anything else is ignored and the old value kept.
@@ -174,7 +174,8 @@ export const ACTIONS = {
 			course: patch.course === me.course ? me.course : courses.join(', '),
 			phone: patch.phone === undefined ? me.phone : text(patch.phone, 24).replace(/[^0-9+() -]/g, '') || undefined,
 			contact: has(CONTACT, patch.contact) ? patch.contact : me.contact,
-			bio: patch.bio === undefined ? me.bio : text(patch.bio, 500) || undefined
+			bio: patch.bio === undefined ? me.bio : text(patch.bio, 500) || undefined,
+			dietary: patch.dietary === undefined ? me.dietary : text(patch.dietary, 200) || undefined
 		};
 		return { ...d, people: d.people.map(p => (p.id === me.id ? { ...p, ...next } : p)) };
 	},

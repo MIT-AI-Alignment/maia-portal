@@ -1038,3 +1038,26 @@ test('Atlas never reminds example accounts', () => {
 	const session = sessionOf(d, example.cohortId, 2);
 	assert.ok(!reminders(d, new Date(new Date(session.start).getTime() - 3600 * 1000)).some(r => r.personId === 'example-fellow'));
 });
+
+test('dietary restrictions go to the person, Operations and exec, and Operations is sent every event', async () => {
+	const { OPERATIONS, runsOperations } = await import('../src/lib/portal/model.ts');
+	const d = seed();
+	const who = id => d.people.find(p => p.id === id);
+	const seen = (me, id) => view(d, who(me)).people.find(p => p.id === id).dietary;
+	assert.ok(who('kmensah').titles.includes(OPERATIONS) && runsOperations(who('kmensah')) && runsOperations(who('mokafor')));
+	assert.ok(!runsOperations(who('tlindq')));
+	// An organizer without the title, a member and a fellow never learn what someone else cannot eat.
+	for (const me of ['tlindq', 'praman', 'emarch']) assert.equal(seen(me, 'swhit'), undefined);
+	for (const me of ['kmensah', 'mokafor', 'swhit']) assert.equal(seen(me, 'swhit'), 'Peanut allergy');
+	// Operations sets up exec-only events too; another organizer is not sent them.
+	const exec = { ...d.events[0], id: 'exec-only', audience: 'exec' };
+	const withExec = { ...d, events: [...d.events, exec] };
+	assert.ok(view(withExec, who('kmensah')).events.some(e => e.id === 'exec-only'));
+	assert.ok(!view(withExec, who('tlindq')).events.some(e => e.id === 'exec-only'));
+	// Anyone sets their own, and clears it.
+	const act = me => ({ d, me: who(me), uid: () => 'x', now: () => '2026-12-03T12:00:00.000Z' });
+	const set = ACTIONS.updateProfile(act('emarch'), { name: 'Elena Marchetti', year: 'Sophomore', course: '6-3', dietary: '  Vegan  ' });
+	assert.equal(set.people.find(p => p.id === 'emarch').dietary, 'Vegan');
+	const cleared = ACTIONS.updateProfile({ ...act('emarch'), d: set, me: set.people.find(p => p.id === 'emarch') }, { name: 'Elena Marchetti', year: 'Sophomore', course: '6-3', dietary: '' });
+	assert.equal(cleared.people.find(p => p.id === 'emarch').dietary, undefined);
+});

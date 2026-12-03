@@ -5,7 +5,7 @@
 	import { MEETINGS_PER_MONTH, lastMonths, monthRecord } from '$lib/portal/meetings';
 	import { applyForMembership, db, me, requestCard, setNotice, signOut, updateProfile } from '$lib/portal/store';
 	import { WHY_ATLAS } from '$lib/portal/atlas';
-	import { AISF_DIRECTOR, CARD, CONTACT, NOTICES, NOTICE_NAMES, ROLES, can, standing, type Contact, type NoticeKind, type PortalEvent, type Role } from '$lib/portal/model';
+	import { AISF_DIRECTOR, OPERATIONS, CARD, CONTACT, NOTICES, NOTICE_NAMES, ROLES, can, standing, type Contact, type NoticeKind, type PortalEvent, type Role } from '$lib/portal/model';
 	import { COURSES, COURSE_OPTIONS, YEARS } from '$lib/portal/courses';
 	import { formsFor } from '$lib/portal/forms';
 	import Select from '$lib/portal/components/Select.svelte';
@@ -24,10 +24,11 @@
 	// Everything this person's role gives them, including what the roles below it give.
 	$: perks = [
 		...ROLE_KEYS.filter(key => ROLES[key].rank <= ROLES[person.role].rank).flatMap(key => ROLES[key].grants),
-		...(person.titles?.includes(AISF_DIRECTOR) && !can(person.role, 'applications') ? ['AISF applications and every cohort’s records'] : [])
+		...(person.titles?.includes(AISF_DIRECTOR) && !can(person.role, 'applications') ? ['AISF applications and every cohort’s records'] : []),
+		...(person.titles?.includes(OPERATIONS) && !can(person.role, 'approvals') ? ['Dietary restrictions and every event, for ordering food and setting up rooms'] : [])
 	];
 	$: person = $me!;
-	let profile = { name: '', year: '', phone: '', bio: '' };
+	let profile = { name: '', year: '', phone: '', bio: '', dietary: '' };
 	// Typed digits fall into (617) 555-0100 as you go. A number starting with + is left as typed.
 	function phoneFormat(value: string) {
 		if (value.trim().startsWith('+')) return value.replace(/[^0-9+ ]/g, '').slice(0, 20);
@@ -46,13 +47,13 @@
 	$: if (loaded !== person.id) {
 		loaded = person.id;
 		// Only values from the lists are editable; anything older stays on file until replaced.
-		profile = { name: person.name, year: YEARS.includes(person.year) ? person.year : '', phone: phoneFormat(person.phone ?? ''), bio: person.bio ?? '' };
+		profile = { name: person.name, year: YEARS.includes(person.year) ? person.year : '', phone: phoneFormat(person.phone ?? ''), bio: person.bio ?? '', dietary: person.dietary ?? '' };
 		courses = person.course.split(', ').filter(code => Object.hasOwn(COURSES, code));
 	}
 	let saved = false;
 	let timer: ReturnType<typeof setTimeout>;
 	function save() {
-		updateProfile({ name: profile.name.trim() || person.name, year: profile.year || person.year, course: courses.length ? courses.join(', ') : person.course, phone: profile.phone, bio: profile.bio });
+		updateProfile({ name: profile.name.trim() || person.name, year: profile.year || person.year, course: courses.length ? courses.join(', ') : person.course, phone: profile.phone, bio: profile.bio, dietary: profile.dietary });
 		// The button itself confirms: it settles into "Saved" for two seconds, then comes back.
 		saved = true;
 		clearTimeout(timer);
@@ -256,6 +257,7 @@
 				</div>
 				<div class="pair">
 					<label class="p-field" title={WHY_PHONE}><span>Phone number <span class="p-muted">(optional, recommended)</span></span><input class="p-input" type="tel" inputmode="tel" value={profile.phone} on:input={typePhone} autocomplete="tel" pattern={'(\\(\\d{3}\\) \\d{3}-\\d{4}|\\+[0-9 ]{8,19})'} /></label>
+					<label class="p-field" title="Seen by whoever orders food for MAIA"><span>Dietary restrictions <span class="p-muted">(optional)</span></span><input class="p-input" type="text" bind:value={profile.dietary} on:input={() => (saved = false)} maxlength="200" /></label>
 				</div>
 				<label class="p-field"><span>Bio</span><textarea class="p-input" bind:value={profile.bio} on:input={() => (saved = false)} maxlength="500"></textarea></label>
 				{#if courses.length}<p class="p-small p-muted chosen">{courses.map(code => (COURSES[code] === code ? code : `${code} ${COURSES[code]}`)).join(', ')}</p>{/if}

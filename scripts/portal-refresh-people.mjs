@@ -128,7 +128,7 @@ const membershipOf = new Map(memberships.map(row => [row.Member?.[0], row]));
 
 const sql = postgres(url, { onnotice: () => {} });
 await sql.begin(async tx => {
-	const people = await tx`select id, name, email, role, joined, history, active, year, course from portal.people`;
+	const people = await tx`select id, name, email, role, joined, history, active, year, course, titles from portal.people`;
 	const facilitators = new Set((await tx`select unnest("facilitatorIds") as id from portal.cohorts`).map(row => row.id));
 	const stillOrganizers = new Set();
 	const changed = [];
@@ -273,9 +273,10 @@ await sql.begin(async tx => {
 		}
 		if (noAddress.length) console.log(`In the ground-truth base with no email address, left out: ${noAddress.join(', ')}.`);
 	}
-	// An organizer the People table no longer lists goes back to member, unless they facilitate this term.
+	// An organizer the People table no longer lists goes back to member, unless they facilitate this term
+	// or hold the Operations title, which is given by hand to someone the base does not list as an organizer.
 	for (const p of people) {
-		if (p.role !== 'organizer' || stillOrganizers.has(p.id) || facilitators.has(p.id)) continue;
+		if (p.role !== 'organizer' || stillOrganizers.has(p.id) || facilitators.has(p.id) || p.titles?.includes('Operations')) continue;
 		changed.push(`${p.name} is no longer an organizer`);
 		if (write) await tx`update portal.people set role = 'member', titles = null, card = null where id = ${p.id}`;
 	}

@@ -12,6 +12,8 @@
 	export let event: PortalEvent;
 	/** Left column: the date (lists spanning days) or the start time (lists already grouped by day). */
 	export let lead: 'date' | 'time' = 'date';
+	/** False where the list holds sessions that are not the reader's own, as on the Operations page. */
+	export let own = true;
 
 	$: past = (event.end ?? event.start) < new Date().toISOString();
 	$: going = !!$me && ($db.rsvps[event.id] ?? []).includes($me.id);
@@ -66,7 +68,7 @@
 			</button>
 		{/if}
 		</div>
-	{:else if event.source === 'aisf'}
+	{:else if event.source === 'aisf' && own}
 		<span class="p-small p-muted state">Your cohort</span>
 	{/if}
 	{#if sections.length && open && !past}

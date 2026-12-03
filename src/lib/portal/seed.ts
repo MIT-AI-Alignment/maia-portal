@@ -5,7 +5,7 @@ import type {
 	Annotation, Application, CardStatus, Cohort, Comment, Database, Forecast, Project, Meeting, PairingRound,
 	Person, Poll, PortalEvent, Post, Question, ReactionKey, RegisterEntry, Role, WeeklyForm
 } from './model.ts';
-import { ROLES, weekRange } from './model.ts';
+import { OPERATIONS, ROLES, weekRange } from './model.ts';
 import { pairFellows } from './pairing.ts';
 import { iconFor } from './projects.ts';
 
@@ -50,6 +50,10 @@ const people: Person[] = [
 // Organizers hold office card access; two are still part-way through the process.
 const cards: Record<string, CardStatus> = { mokafor: 'active', dreyes: 'active', tlindq: 'active', hsato: 'active', kmensah: 'approved', ivarga: 'requested' };
 for (const p of people) if (cards[p.id]) p.card = cards[p.id];
+// What a few of them cannot eat, for the Operations page, and the organizer who orders the food.
+const dietary: Record<string, string> = { hsato: 'Vegetarian', praman: 'Vegetarian, no eggs', swhit: 'Peanut allergy', aosei: 'Halal', tadeyem: 'Gluten-free', gsingh: 'Vegetarian', azhou: 'Shellfish allergy' };
+for (const p of people) if (dietary[p.id]) p.dietary = dietary[p.id];
+people.find(p => p.id === 'kmensah')!.titles = [OPERATIONS];
 
 const cohorts: Cohort[] = [
 	{ id: 'U01', day: 1, time: '19:00', room: '26-142', track: 'Undergraduate', facilitatorIds: ['tlindq'], capacity: 6 },
