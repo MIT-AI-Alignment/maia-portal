@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Thanks, on the Account page: what people thanked you for, what you thanked others for, and
+	// Appreciation, a tab of the Profile page: what people thanked you for, what you thanked others for, and
 	// the form to thank someone. A thank-you carries no name unless its sender adds theirs.
 	// ?to=<id> opens the form on that person, ?new=1 opens it empty.
 	import { page } from '$app/stores';
@@ -57,7 +57,7 @@
 		<label class="check" title="Without this, they are not told who it is from"><input type="checkbox" bind:checked={named} /><span>Add my name</span></label>
 		{#if error}<p class="p-error" role="alert">{error}</p>{/if}
 		<div class="buttons">
-			<button class="p-btn primary" type="submit" title={named ? 'Send it with your name' : 'Send it without your name'}>Send thanks</button>
+			<button class="p-btn primary" type="submit" title={named ? 'Send it with your name' : 'Send it without your name'}>Send</button>
 			<button class="p-btn" type="button" title="Close without sending" on:click={() => { open = false; error = ''; }}>Cancel</button>
 		</div>
 	</form>
@@ -65,7 +65,7 @@
 
 <div class="p-grid two">
 	<section class="p-card">
-		<header><h2>Thanks to you</h2><span class="p-muted">{received.length}</span></header>
+		<header><h2>Appreciation for you</h2><span class="p-muted">{received.length}</span></header>
 		<ul class="p-list">
 			{#each received as item (item.id)}
 				<li class="item">
@@ -78,7 +78,7 @@
 		</ul>
 	</section>
 	<section class="p-card">
-		<header><h2>Thanks you sent</h2><span class="p-muted">{sent.length}</span></header>
+		<header><h2>Appreciation you sent</h2><span class="p-muted">{sent.length}</span></header>
 		<ul class="p-list">
 			{#each sent as item (item.id)}
 				<li class="item">

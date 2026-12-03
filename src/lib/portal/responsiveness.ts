@@ -1,7 +1,7 @@
 // How quickly someone does what the portal asks of them, as one number from 0 to 1 and a word for it.
 // It works like a credit score: answering soon builds it, leaving things open wears it down, and letting
 // a project go quiet counts against you even once you log. Worked out from what Atlas asked and when the
-// thing was done (portal.atlas_asks); shown to the person on their Account page. Nothing acts on it.
+// thing was done (portal.atlas_asks); shown to the person on their Profile page. Nothing acts on it.
 
 export type Ask = { ask: string; askedAt: string; answeredAt?: string; lapsedAt?: string };
 

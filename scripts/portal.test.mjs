@@ -1006,7 +1006,7 @@ test('real accounts are sent no example record, and example accounts nothing rea
 
 const { codeFor, personKey, readCode, STEP_MS } = await import('../src/lib/portal/qr.ts');
 
-test('a check-in code names its person, changes every 30 seconds and cannot be forged', async () => {
+test('a check-in code names its person, changes every two minutes and cannot be forged', async () => {
 	const secret = 'test-secret';
 	const now = Date.UTC(2026, 10, 30, 18);
 	const code = await codeFor(await personKey(secret, 'abc'), 'abc', now);
@@ -1224,7 +1224,7 @@ test('thanks reach the person thanked without a name unless the sender adds thei
 	assert.equal(told.length, 1);
 	assert.equal(told[0].personId, 'hsato');
 	assert.match(told[0].text, /^Someone thanked you: “Thanks for covering my session.”$/);
-	assert.equal(told[0].href, '/portal/account/?tab=thanks');
+	assert.equal(told[0].href, '/portal/account/?tab=appreciation');
 	const muted = { ...after, people: after.people.map(p => (p.id === 'hsato' ? { ...p, muted: ['thanks'] } : p)) };
 	assert.equal(reminders(muted, new Date('2026-12-03T12:00:00.000Z')).filter(r => r.key === 'thanks:new').length, 0);
 });

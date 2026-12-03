@@ -112,11 +112,15 @@
 		...(person.role === 'member' ? [{ label: 'Member meetings', value: `${month.attended} of ${MEETINGS_PER_MONTH} this month`, detail: `${month.held} held so far`, tone: month.met ? 'ok' : month.behind ? 'warn' : 'muted' }] : []),
 		...(person.cohortId ? [{ label: 'AISF', value: `Fellow in cohort ${person.cohortId}`, detail: '', tone: 'ok' }] : []),
 	] as { label: string; value: string; detail: string; tone: Tone; links?: { label: string; href: string }[] }[];
-	// ?tab=history opens the History tab (old /portal/history/ links land here).
-	const TAB_NAMES = { account: 'Account', history: 'History', thanks: 'Thanks' } as const;
+	// ?tab=history opens the History tab (old /portal/history/ links land here). Links sent before the
+	// tabs were renamed (?tab=thanks) still open the right one.
+	const TAB_NAMES = { profile: 'Profile', notifications: 'Notifications', history: 'History', appreciation: 'Appreciation', forms: 'Forms' } as const;
 	type Tab = keyof typeof TAB_NAMES;
-	$: tab = (Object.hasOwn(TAB_NAMES, $page.url.searchParams.get('tab') ?? '') ? $page.url.searchParams.get('tab') : 'account') as Tab;
-	const show = (to: Tab) => goto(to === 'account' ? '?' : `?tab=${to}`, { replaceState: true, noScroll: true, keepFocus: true });
+	const TABS = Object.keys(TAB_NAMES) as Tab[];
+	const OLD: Record<string, Tab> = { thanks: 'appreciation', account: 'profile' };
+	$: asked = $page.url.searchParams.get('tab') ?? '';
+	$: tab = (Object.hasOwn(TAB_NAMES, asked) ? asked : OLD[asked] ?? 'profile') as Tab;
+	const show = (to: Tab) => goto(to === 'profile' ? '?' : `?tab=${to}`, { replaceState: true, noScroll: true, keepFocus: true });
 </script>
 
 <svelte:head><title>{TAB_NAMES[tab]} | MAIA portal</title></svelte:head>
@@ -124,100 +128,35 @@
 <div class="p-page narrow">
 	<div class="p-head">
 		<div>
-			<h1>Account<PageHelp /></h1>
+			<h1>Profile<PageHelp /></h1>
 			<p class="p-muted">{person.email}{#if person.joined}, joined {shortDay(person.joined)}{/if}</p>
 		</div>
 		<!-- Your check-in code, for AISF sessions and member meetings. -->
 		<MyCode />
 	</div>
 
-	<!-- Settings, and the person's own history (what used to be the History page). -->
+	<!-- The person's details, their reminders, their own history, appreciation and the forms kept outside the portal. -->
 	<div class="p-tabs" role="tablist">
-		<button role="tab" aria-selected={tab === 'account'} on:click={() => show('account')}>Account</button>
-		<button role="tab" aria-selected={tab === 'history'} on:click={() => show('history')}>History</button>
-		<button role="tab" aria-selected={tab === 'thanks'} on:click={() => show('thanks')}>Thanks</button>
+		{#each TABS as id}
+			<button role="tab" aria-selected={tab === id} on:click={() => show(id)}>{TAB_NAMES[id]}</button>
+		{/each}
 	</div>
 
 	{#if tab === 'history'}
 		<HistoryView />
-	{:else if tab === 'thanks'}
+	{:else if tab === 'appreciation'}
 		<ThanksView />
-	{:else}
-	<div class="p-stack">
-		<section class="p-card">
-			<header><h2 class="with-help">Your status <a class="help" href="/portal/handbook/" title="Open the handbook" aria-label="Open the handbook">?</a></h2></header>
-			<ul class="p-list">
-				{#each status as row}
-					<li class="status">
-						<span class="p-muted p-small">{row.label}</span>
-						<span>
-							{#if row.links?.length}{#each row.links as link, i (link.href)}{i ? ', ' : ''}<a class="p-link" href={link.href}>{link.label}</a>{/each}{:else}<span class="p-{row.tone}">{row.value}</span>{/if}{#if row.detail}<span class="p-small p-muted">, {row.detail}</span>{/if}
-						</span>
-						{#if row.label === 'Card access' && can(person.role, 'card') && !person.card}
-							<button title="Ask exec for card access to the MAIA office" type="button" class="p-btn small" on:click={requestCard}>Request access</button>
-						{/if}
-					</li>
-				{/each}
-			</ul>
-		</section>
-
-		<a class="p-card handbook" href="/portal/handbook/" title="Open the handbook">
-			<i class="fa-solid fa-book-open" aria-hidden="true"></i>
-			<span>
-				<strong>How MAIA works</strong>
-				<span class="p-small p-muted">The handbook: roles, programs, meetings, projects and who to ask.</span>
-			</span>
-			<i class="fa-solid fa-arrow-right go" aria-hidden="true"></i>
-		</a>
-
-		{#if formsFor(person.role).length}
-			<section class="p-card" id="forms">
-				<header><h2>Forms</h2></header>
-				<ul class="p-list">
-					{#each formsFor(person.role) as form (form.url)}
-						<li class="form">
-							<a class="p-link" href={form.url} target="_blank" rel="noopener" title="Open the {form.label.toLowerCase()} form in a new tab">{form.label}</a>
-							<span class="p-small p-muted">{form.about}</span>
-						</li>
-					{/each}
-				</ul>
-			</section>
-		{/if}
-
-		<section class="p-card">
-			<header><h2>Your role</h2><RoleTag role={person.role} /></header>
-			<div class="p-pad">
-				<ul class="perks">
-					<li>{ROLES[person.role].summary}</li>
-					{#each person.titles ?? [] as title}<li>{title}</li>{/each}
-					{#if person.cohortId}<li>Fellow in AISF cohort {person.cohortId}</li>{/if}
-					{#if facilitates.length}<li>Facilitator of {facilitates.join(' and ')}</li>{/if}
-				</ul>
-				<h3>What you can do</h3>
-				<ul class="perks">{#each perks as perk}<li>{perk}</li>{/each}</ul>
-			</div>
-		</section>
-
-		{#if person.role === 'fellow'}
-			<section class="p-card">
-				<header><h2>Membership application</h2></header>
-				{#if application}
-					<p class="p-pad">
-						Submitted on {shortDay(application.at)}.
-						{#if application.status !== 'pending'}<span class:p-ok={application.status === 'approved'} class:p-bad={application.status === 'declined'}>{application.status === 'approved' ? 'Accepted.' : 'Not accepted this round. You remain a fellow, with fellow-only socials, education events and meetings.'}</span>{/if}
-					</p>
-				{:else}
-					<form class="p-pad p-stack" on:submit|preventDefault={() => applyForMembership(why)}>
-						<label class="p-field">
-							<span>What do you want to work on or learn as a member?</span>
-							<textarea class="p-input" bind:value={why} required></textarea>
-						</label>
-						<div><button title="Send your application to become a MAIA member" class="p-btn primary" type="submit" disabled={!why.trim()}>Submit application</button></div>
-					</form>
-				{/if}
-			</section>
-		{/if}
-
+	{:else if tab === 'forms'}
+		<div class="forms">
+			{#each formsFor(person.role) as form (form.url)}
+				<section class="p-card p-pad formcard">
+					<h2>{form.label}</h2>
+					<p class="p-small p-muted">{form.about}</p>
+					<a class="p-btn small" href={form.url} target="_blank" rel="noopener" title="Open the {form.label.toLowerCase()} form in a new tab">Open form</a>
+				</section>
+			{/each}
+		</div>
+	{:else if tab === 'notifications'}
 		<section class="p-card" id="notifications">
 			<header><h2>Notifications</h2></header>
 			<div class="p-row reach">
@@ -265,9 +204,61 @@
 				<p class="p-muted">{WHY_ATLAS}</p>
 			</details>
 		</section>
+	{:else}
+	<div class="p-stack">
+		<section class="p-card">
+			<header><h2 class="with-help">Your status <a class="help" href="/portal/handbook/" title="Open the handbook" aria-label="Open the handbook">?</a></h2></header>
+			<ul class="p-list">
+				{#each status as row}
+					<li class="status">
+						<span class="p-muted p-small">{row.label}</span>
+						<span>
+							{#if row.links?.length}{#each row.links as link, i (link.href)}{i ? ', ' : ''}<a class="p-link" href={link.href}>{link.label}</a>{/each}{:else}<span class="p-{row.tone}">{row.value}</span>{/if}{#if row.detail}<span class="p-small p-muted">, {row.detail}</span>{/if}
+						</span>
+						{#if row.label === 'Card access' && can(person.role, 'card') && !person.card}
+							<button title="Ask exec for card access to the MAIA office" type="button" class="p-btn small" on:click={requestCard}>Request access</button>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		</section>
 
 		<section class="p-card">
-			<header><h2>Profile</h2></header>
+			<header><h2>Your role</h2><RoleTag role={person.role} /></header>
+			<div class="p-pad">
+				<ul class="perks">
+					<li>{ROLES[person.role].summary}</li>
+					{#each person.titles ?? [] as title}<li>{title}</li>{/each}
+					{#if person.cohortId}<li>Fellow in AISF cohort {person.cohortId}</li>{/if}
+					{#if facilitates.length}<li>Facilitator of {facilitates.join(' and ')}</li>{/if}
+				</ul>
+				<h3>What you can do</h3>
+				<ul class="perks">{#each perks as perk}<li>{perk}</li>{/each}</ul>
+			</div>
+		</section>
+
+		{#if person.role === 'fellow'}
+			<section class="p-card">
+				<header><h2>Membership application</h2></header>
+				{#if application}
+					<p class="p-pad">
+						Submitted on {shortDay(application.at)}.
+						{#if application.status !== 'pending'}<span class:p-ok={application.status === 'approved'} class:p-bad={application.status === 'declined'}>{application.status === 'approved' ? 'Accepted.' : 'Not accepted this round. You remain a fellow, with fellow-only socials, education events and meetings.'}</span>{/if}
+					</p>
+				{:else}
+					<form class="p-pad p-stack" on:submit|preventDefault={() => applyForMembership(why)}>
+						<label class="p-field">
+							<span>What do you want to work on or learn as a member?</span>
+							<textarea class="p-input" bind:value={why} required></textarea>
+						</label>
+						<div><button title="Send your application to become a MAIA member" class="p-btn primary" type="submit" disabled={!why.trim()}>Submit application</button></div>
+					</form>
+				{/if}
+			</section>
+		{/if}
+
+		<section class="p-card">
+			<header><h2>About you</h2></header>
 			<form class="p-pad p-stack" on:submit|preventDefault={save}>
 				<label class="p-field"><span>Name</span><input class="p-input" bind:value={profile.name} on:input={() => (saved = false)} required /></label>
 				<div class="pair">
@@ -301,13 +292,10 @@
 
 <style>
 	.out { display: flex; justify-content: flex-end; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--maia-border); }
-	.form { display: flex; align-items: baseline; gap: 6px 16px; flex-wrap: wrap; }
-	.form a { min-width: 130px; }
-	.handbook { display: flex; align-items: center; gap: 14px; padding: 14px 16px; color: inherit; text-decoration: none; }
-	.handbook > i:first-child { font-size: 18px; color: var(--maia-accent); width: 22px; text-align: center; }
-	.handbook > span { display: flex; flex-direction: column; flex: 1; min-width: 0; }
-	.handbook .go { color: var(--maia-muted); font-size: 13px; transition: color 160ms ease; }
-	.handbook:hover strong, .handbook:hover .go { color: var(--maia-accent); }
+	.forms { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+	.formcard { display: flex; flex-direction: column; gap: 8px; }
+	.formcard p { margin: 0; flex: 1; }
+	.formcard .p-btn { align-self: flex-start; }
 	h3 { margin: 16px 0 6px; }
 	.perks + h3 { margin-top: 18px; }
 	.perks { margin: 0; padding-left: 18px; list-style: disc; }

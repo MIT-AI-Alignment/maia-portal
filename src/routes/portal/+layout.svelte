@@ -83,6 +83,7 @@
 		'/portal/meetings/': 'Upcoming member meetings, and how many you have been to this month.',
 		'/portal/people/': 'The member directory, and meetups: one-on-ones, weekly pairs and dinners.',
 		'/portal/meet/': 'One-on-ones with your facilitators and members, weekly pairs and group dinners.',
+		'/portal/handbook/': 'How MAIA works: roles, programs, meetings, projects and who to ask.',
 		'/portal/operations/': 'Dietary restrictions, every event coming up, the forms and the handbook.',
 		'/portal/checks/': 'Setup checks: what is connected and what still needs attention.',
 		'/portal/aisf/': 'Your AISF cohort: sessions, readings and attendance.',
@@ -136,6 +137,7 @@
 		can($me?.role, 'directory')
 			? { href: '/portal/people/', label: 'Community', icon: 'fa-solid fa-user-group', phone: true }
 			: { href: '/portal/meet/', label: 'Meetups', icon: 'fa-solid fa-mug-hot', phone: true },
+		{ href: '/portal/handbook/', label: 'Handbook', icon: 'fa-solid fa-book-open' },
 		...(runsOperations($me ?? undefined) ? [{ href: '/portal/operations/', label: 'Operations', icon: 'fa-solid fa-utensils' }] : []),
 		...(seesChecks($me ?? undefined) ? [{ href: '/portal/checks/', label: 'Checks', icon: 'fa-solid fa-list-check' }] : [])
 	] as Item[];
@@ -303,7 +305,7 @@
 							{#if slackNote}<span class="p-slack-note">{slackNote}</span>{/if}
 						</p>
 					{/if}
-					<a class="p-user" href="/portal/account/" title="Open your account">
+					<a class="p-user" href="/portal/account/" title="Open your profile">
 						<Avatar name={$me.name} />
 						<span class="who"><strong>{$me.name}</strong><span class="p-small p-muted">{ROLES[$me.role].label}, {$me.email}</span></span>
 						<i class="fa-solid fa-chevron-right" aria-hidden="true"></i>

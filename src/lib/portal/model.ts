@@ -520,7 +520,7 @@ export const NOTICES = {
 /** Each kind's short name for the settings list; NOTICES says when it comes. */
 export const NOTICE_NAMES: Record<keyof typeof NOTICES, string> = {
 	sessions: 'Sessions and meetings', projectUpdate: 'Project logbook', attendanceForm: 'Weekly AISF form',
-	newProject: 'New projects', chat: 'One-on-ones', requests: 'Decisions', thanks: 'Thanks'
+	newProject: 'New projects', chat: 'One-on-ones', requests: 'Decisions', thanks: 'Appreciation'
 };
 export type NoticeKind = keyof typeof NOTICES;
 /** A thank-you from one person to another. It carries no name unless the sender adds theirs (`named`): the

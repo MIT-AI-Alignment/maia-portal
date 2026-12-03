@@ -1,5 +1,5 @@
-// Personal check-in codes. Each person's QR code changes every 30 seconds, like a sign-in app's
-// six-digit code, so a screenshot passed to a friend stops working within a minute or two.
+// Personal check-in codes. Each person's QR code changes every two minutes, like a sign-in app's
+// six-digit code, so a screenshot passed to a friend stops working within a few minutes.
 //
 // The server keeps one secret (PORTAL_QR_SECRET). Each person is sent only their own key,
 // derived from it, which is enough to draw their code but not anyone else's; a phone app can
@@ -7,9 +7,9 @@
 //
 // A code reads MAIA1:<person id>:<time step>:<signature>.
 
-export const STEP_MS = 30_000;
+export const STEP_MS = 120_000;
 /** Steps either side of now that still count, for a phone clock that is a little off. */
-const SLACK = 2;
+const SLACK = 1;
 const PREFIX = 'MAIA1';
 
 const hex = (bytes: ArrayBuffer) => Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');

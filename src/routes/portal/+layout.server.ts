@@ -31,7 +31,7 @@ export type PortalServer = {
 	slack: string[] | null;
 	/** Whether the portal can add people to a project's Slack channel and Drive folder. */
 	connected: { slack: boolean; drive: boolean };
-	/** What Atlas asked this person and when they did it, for the responsiveness on their Account page. */
+	/** What Atlas asked this person and when they did it, for the responsiveness on their Profile page. */
 	asks: Ask[];
 	/** This person's check-in key, for drawing their QR code (qr.ts); null when QR check-in is not set up. */
 	qrKey: string | null;
