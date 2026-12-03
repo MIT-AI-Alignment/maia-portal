@@ -125,6 +125,43 @@
 			save();
 		}
 	}
+	// Importing a calendar: its regular commitments are found on this device, then taken out of the
+	// times marked free, or everything around them is marked free.
+	let importing = false;
+	let address = '';
+	let busy: Set<string> | null = null;
+	let importError = '';
+	let reading = false;
+	async function read(calendar: Promise<string>) {
+		importError = '';
+		busy = null;
+		reading = true;
+		try {
+			const { busySlots } = await import('$lib/portal/busy');
+			busy = busySlots(await calendar);
+		} catch (problem) {
+			importError = (problem as { shown?: string })?.shown || 'That could not be read as a calendar.';
+		}
+		reading = false;
+	}
+	const fromFile = (event: Event) => {
+		const file = (event.currentTarget as HTMLInputElement).files?.[0];
+		if (file) read(file.text());
+	};
+	const fromAddress = () => read(fetch('/portal/api/calendar/', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address }) })
+		.then(async response => {
+			if (!response.ok) throw { shown: (await response.json().catch(() => null))?.message };
+			return response.text();
+		}));
+	$: clash = busy ? cells.filter((place, i) => place && busy!.has(slotOf(i))).length / 2 : 0;
+	function apply(fill: boolean) {
+		cells = cells.map((place, i) => (busy!.has(slotOf(i)) ? null : fill ? (place ?? brush) : place));
+		save();
+		importing = false;
+		busy = null;
+		address = '';
+	}
+
 	async function clear() {
 		if (!(await confirm({ title: 'Clear every time?', text: 'This removes all the times you marked as free.', yes: 'Clear all', danger: true }))) return;
 		cells = Array(D * T).fill(null);
@@ -180,8 +217,45 @@
 			{/each}
 		</div>
 		<span class="p-small p-muted">{hours ? `${hours} ${hours === 1 ? 'hour' : 'hours'} a week marked` : 'Drag across the times you are free'}</span>
-		<button title="Remove every time you marked as free" type="button" class="p-btn quiet" disabled={!hours} on:click={clear}>Clear all</button>
+		<span class="tools">
+			<button title="Fill in your times around what is on your own calendar" type="button" class="p-btn" aria-expanded={importing} on:click={() => (importing = !importing)}>Import a calendar</button>
+			<button title="Remove every time you marked as free" type="button" class="p-btn quiet" disabled={!hours} on:click={clear}>Clear all</button>
+		</span>
 	</div>
+
+	{#if importing}
+		<section class="p-card import">
+			<header><h2>Import a calendar</h2><button title="Close without changing your times" type="button" class="p-btn small quiet" on:click={() => ((importing = false), (busy = null))}>Cancel</button></header>
+			<div class="p-pad p-stack">
+				<p class="p-small p-muted">Only what repeats over the next four weeks counts as busy. Your calendar is read to find those times and is not saved.</p>
+				<div class="ways">
+					<form class="p-field" on:submit|preventDefault={fromAddress}>
+						<span>iCal address of a Google, Outlook or iCloud calendar</span>
+						<div class="line">
+							<input class="p-input" type="url" bind:value={address} required aria-label="iCal address" />
+							<button title="Read this calendar" type="submit" class="p-btn" disabled={reading}>Read</button>
+						</div>
+					</form>
+					<label class="p-field">
+						<span>Or a calendar file (.ics)</span>
+						<input class="p-input file" type="file" accept=".ics,text/calendar" on:change={fromFile} />
+					</label>
+				</div>
+				{#if importError}<p class="p-error" role="alert">{importError}</p>{/if}
+				{#if busy}
+					<div class="found">
+						<p>{busy.size ? `${busy.size / 2} busy hours a week found${clash ? `, ${clash} of them in times you marked free` : ''}.` : 'Nothing that repeats between 8 am and 10 pm was found.'}</p>
+						{#if busy.size}
+							<div class="line">
+								<button title="Mark every time you are not busy as free, at the place picked above, and clear the busy times" type="button" class="p-btn primary" on:click={() => apply(true)}>Mark the rest free</button>
+								<button title="Keep the times you marked, minus the ones your calendar has taken" type="button" class="p-btn" disabled={!clash} on:click={() => apply(false)}>Only clear busy times</button>
+							</div>
+						{/if}
+					</div>
+				{/if}
+			</div>
+		</section>
+	{/if}
 
 	<div class="p-card frame">
 		<div class="days" aria-hidden="true">
@@ -213,6 +287,16 @@
 </div>
 
 <style>
+	.tools { display: inline-flex; gap: 8px; }
+	.import { margin-bottom: 16px; max-width: 760px; }
+	.import p { margin: 0; }
+	.ways { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; align-items: end; }
+	.line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+	.line .p-input { flex: 1; min-width: 0; }
+	.file { padding: 3px 6px; }
+	.found { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid var(--maia-border); }
+	@media (max-width: 700px) { .ways { grid-template-columns: minmax(0, 1fr); } }
+
 	.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 	.brushes { display: flex; flex-wrap: wrap; gap: 8px; }
 	.brush {

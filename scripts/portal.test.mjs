@@ -382,6 +382,21 @@ test('forecasting: members ask questions, forecasts lock at the close, and the b
 	assert.deepEqual(standings(['easy'], questions, forecasts, 5), []);
 });
 
+test('importing a calendar: what repeats is busy, one-offs, all-day and free-time events are not', async () => {
+	const { busySlots } = await import('../src/lib/portal/busy.ts');
+	const event = (lines) => ['BEGIN:VEVENT', ...lines, 'END:VEVENT'].join('\r\n');
+	const calendar = ['BEGIN:VCALENDAR', 'VERSION:2.0',
+		// A class every Tuesday 10 to 11:30 Boston time (15:00 UTC in winter), a one-off on a Wednesday,
+		// an all-day event every day, and a weekly block marked as free time.
+		event(['UID:class', 'DTSTART:20261124T150000Z', 'DTEND:20261124T163000Z', 'RRULE:FREQ=WEEKLY', 'SUMMARY:Class']),
+		event(['UID:once', 'DTSTART:20261125T180000Z', 'DTEND:20261125T190000Z', 'SUMMARY:Dentist']),
+		event(['UID:allday', 'DTSTART;VALUE=DATE:20261124', 'DTEND;VALUE=DATE:20261125', 'RRULE:FREQ=DAILY', 'SUMMARY:Term']),
+		event(['UID:free', 'DTSTART:20261126T150000Z', 'DTEND:20261126T160000Z', 'RRULE:FREQ=WEEKLY', 'TRANSP:TRANSPARENT', 'SUMMARY:Maybe']),
+		'END:VCALENDAR'].join('\r\n');
+	assert.deepEqual([...busySlots(calendar, new Date('2026-11-24T12:00:00Z'))].sort(), ['tue-1000', 'tue-1030', 'tue-1100']);
+	assert.throws(() => busySlots('not a calendar'));
+});
+
 test('polls: anyone asks, only the roles it is for can answer or see it, and answers go out without names', async () => {
 	const { view } = await import('../src/lib/server/portal/view.ts');
 	const { tally } = await import('../src/lib/portal/model.ts');
