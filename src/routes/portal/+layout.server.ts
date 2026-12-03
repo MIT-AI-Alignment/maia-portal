@@ -24,6 +24,8 @@ export type PortalServer = {
 	google: boolean;
 	/** Where a sign-in code is sent: 'email', 'Slack', 'email and Slack', or '' when neither is set up. */
 	codeBy: string;
+	/** Whether Atlas is sending reminders on Slack. */
+	reminders: boolean;
 	/** Channel names in MAIA's Slack for the Checks page; null when the portal has no Slack connection. */
 	slack: string[] | null;
 	/** Whether the portal can add people to a project's Slack channel and Drive folder. */
@@ -54,6 +56,7 @@ async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): P
 		meId: person?.id ?? null,
 		google: googleConfigured(),
 		codeBy: [env.RESEND_API_KEY && env.PORTAL_MAIL_FROM ? 'email' : '', canMessage() ? 'Slack' : ''].filter(Boolean).join(' and '),
+		reminders: env.ATLAS_SEND === 'true' && canMessage(),
 		// MAIA's real Slack channels are not for example accounts.
 		slack: seesChecks(person) && !isExample(person?.id) ? await slackChannels() : null,
 		connected: connected(),

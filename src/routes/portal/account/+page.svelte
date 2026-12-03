@@ -5,7 +5,7 @@
 	import { MEETINGS_PER_MONTH, lastMonths, monthRecord } from '$lib/portal/meetings';
 	import { applyForMembership, db, me, requestCard, setNotice, signOut, updateProfile } from '$lib/portal/store';
 	import { WHY_ATLAS } from '$lib/portal/atlas';
-	import { AISF_DIRECTOR, CARD, CONTACT, NOTICES, ROLES, can, standing, type Contact, type NoticeKind, type PortalEvent, type Role } from '$lib/portal/model';
+	import { AISF_DIRECTOR, CARD, CONTACT, NOTICES, NOTICE_NAMES, ROLES, can, standing, type Contact, type NoticeKind, type PortalEvent, type Role } from '$lib/portal/model';
 	import { COURSES, COURSE_OPTIONS, YEARS } from '$lib/portal/courses';
 	import { formsFor } from '$lib/portal/forms';
 	import Select from '$lib/portal/components/Select.svelte';
@@ -16,13 +16,18 @@
 
 	const ROLE_KEYS = Object.keys(ROLES) as Role[];
 	const NOTICE_KINDS = Object.keys(NOTICES) as NoticeKind[];
+	const CONTACTS = Object.entries(CONTACT) as [Contact, string][];
+	// Slack is where reminders go unless someone picks email, which is how Atlas reads an unset choice too.
+	$: contact = person.contact ?? 'slack';
+	$: reminders = !!($page.data.portal as import('../+layout.server').PortalServer | null)?.reminders;
+	const reach = (value: Contact) => updateProfile({ name: person.name, year: person.year, course: person.course, contact: value });
 	// Everything this person's role gives them, including what the roles below it give.
 	$: perks = [
 		...ROLE_KEYS.filter(key => ROLES[key].rank <= ROLES[person.role].rank).flatMap(key => ROLES[key].grants),
 		...(person.titles?.includes(AISF_DIRECTOR) && !can(person.role, 'applications') ? ['AISF applications and every cohort’s records'] : [])
 	];
 	$: person = $me!;
-	let profile = { name: '', year: '', phone: '', contact: 'email' as Contact, bio: '' };
+	let profile = { name: '', year: '', phone: '', bio: '' };
 	// Typed digits fall into (617) 555-0100 as you go. A number starting with + is left as typed.
 	function phoneFormat(value: string) {
 		if (value.trim().startsWith('+')) return value.replace(/[^0-9+ ]/g, '').slice(0, 20);
@@ -41,13 +46,13 @@
 	$: if (loaded !== person.id) {
 		loaded = person.id;
 		// Only values from the lists are editable; anything older stays on file until replaced.
-		profile = { name: person.name, year: YEARS.includes(person.year) ? person.year : '', phone: phoneFormat(person.phone ?? ''), contact: person.contact ?? 'email', bio: person.bio ?? '' };
+		profile = { name: person.name, year: YEARS.includes(person.year) ? person.year : '', phone: phoneFormat(person.phone ?? ''), bio: person.bio ?? '' };
 		courses = person.course.split(', ').filter(code => Object.hasOwn(COURSES, code));
 	}
 	let saved = false;
 	let timer: ReturnType<typeof setTimeout>;
 	function save() {
-		updateProfile({ name: profile.name.trim() || person.name, year: profile.year || person.year, course: courses.length ? courses.join(', ') : person.course, phone: profile.phone, contact: profile.contact, bio: profile.bio });
+		updateProfile({ name: profile.name.trim() || person.name, year: profile.year || person.year, course: courses.length ? courses.join(', ') : person.course, phone: profile.phone, bio: profile.bio });
 		// The button itself confirms: it settles into "Saved" for two seconds, then comes back.
 		saved = true;
 		clearTimeout(timer);
@@ -203,21 +208,34 @@
 		{/if}
 
 		<section class="p-card" id="notifications">
-			<header><h2>Notifications</h2><span class="p-small p-muted">Reaching you by {CONTACT[person.contact ?? 'email'].toLowerCase()}</span></header>
+			<header><h2>Notifications</h2></header>
+			<div class="p-row reach">
+				<span>
+					<strong>Reach me by</strong>
+					<span class="p-small p-muted">
+						{#if contact === 'email'}Email reminders are not set up yet, so for now these show only on your dashboard.
+						{:else if reminders}Atlas, MAIA’s reminder bot, sends these to you on Slack.
+						{:else}Slack reminders from Atlas are not switched on yet, so for now these show only on your dashboard.{/if}
+					</span>
+				</span>
+				<div class="choice" role="radiogroup" aria-label="Reach me by">
+					{#each CONTACTS as [value, label]}
+						<button type="button" role="radio" aria-checked={contact === value} title="Send reminders by {label}" on:click={() => reach(value)}>{label}</button>
+					{/each}
+				</div>
+			</div>
 			<ul class="p-list">
 				{#each NOTICE_KINDS as kind}
 					{@const on = !person.muted?.includes(kind)}
-					<li>
-						<label class="notice">
-							<input type="checkbox" checked={on} on:change={() => setNotice(kind, !on)} />
-							<span>{NOTICES[kind]}</span>
-						</label>
+					<li class="p-row">
+						<span id="notice-{kind}">
+							<strong>{NOTICE_NAMES[kind]}</strong>
+							<span class="p-small p-muted">{NOTICES[kind]}</span>
+						</span>
+						<button type="button" class="switch" role="switch" aria-checked={on} aria-labelledby="notice-{kind}" title={on ? 'On. Turn these reminders off.' : 'Off. Turn these reminders on.'} on:click={() => setNotice(kind, !on)}><span></span></button>
 					</li>
 				{/each}
 			</ul>
-			<p class="p-pad p-small p-muted foot">
-				Shown on your dashboard. Nothing is sent by email, Slack or text yet. Slack reminders will come from Atlas, MAIA’s reminder bot.
-			</p>
 			<details class="p-pad p-small why">
 				<summary>Why is it called Atlas?</summary>
 				<p class="p-muted">{WHY_ATLAS}</p>
@@ -238,9 +256,6 @@
 				</div>
 				<div class="pair">
 					<label class="p-field" title={WHY_PHONE}><span>Phone number <span class="p-muted">(optional, recommended)</span></span><input class="p-input" type="tel" inputmode="tel" value={profile.phone} on:input={typePhone} autocomplete="tel" pattern={'(\\(\\d{3}\\) \\d{3}-\\d{4}|\\+[0-9 ]{8,19})'} /></label>
-					<div class="p-field" title="How MAIA reaches you when something needs your attention"><span>Preferred method of contact</span>
-						<Select bind:value={profile.contact} label="Preferred method of contact" options={Object.entries(CONTACT).map(([value, label]) => ({ value, label }))} on:change={() => (saved = false)} />
-					</div>
 				</div>
 				<label class="p-field"><span>Bio</span><textarea class="p-input" bind:value={profile.bio} on:input={() => (saved = false)} maxlength="500"></textarea></label>
 				{#if courses.length}<p class="p-small p-muted chosen">{courses.map(code => (COURSES[code] === code ? code : `${code} ${COURSES[code]}`)).join(', ')}</p>{/if}
@@ -272,9 +287,18 @@
 	.perks + h3 { margin-top: 18px; }
 	.perks { margin: 0; padding-left: 18px; list-style: disc; }
 	.perks li { margin-bottom: 4px; }
-	.notice { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
-	.notice input { margin-top: 4px; accent-color: var(--maia-accent); }
-	.foot { margin: 0; border-top: 1px solid var(--maia-border); }
+	.reach { border-bottom: 1px solid var(--maia-border); padding: 12px 16px; }
+	.reach > span, #notifications li > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+	#notifications strong { font-size: 14.5px; font-weight: 600; }
+	.choice { display: inline-flex; flex: none; border: 1px solid var(--maia-border); border-radius: 6px; overflow: hidden; }
+	.choice button { min-width: 64px; padding: 5px 12px; font: inherit; font-size: 13px; font-weight: 600; color: var(--maia-muted); background: none; border: 0; cursor: pointer; }
+	.choice button + button { border-left: 1px solid var(--maia-border); }
+	.choice button[aria-checked='true'] { color: var(--maia-ink); background: var(--p-mark); }
+	.switch { flex: none; position: relative; width: 36px; height: 20px; padding: 0; border: 1px solid var(--maia-border); border-radius: 10px; background: var(--maia-canvas); cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease; }
+	.switch span { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--maia-muted); transition: left 140ms ease, background-color 140ms ease; }
+	.switch[aria-checked='true'] { background: var(--maia-accent); border-color: var(--maia-accent); }
+	.switch[aria-checked='true'] span { left: 18px; background: #fff; }
+	.switch:focus-visible { outline: 2px solid var(--maia-accent); outline-offset: 2px; }
 	.why { border-top: 1px solid var(--maia-border); }
 	.why summary { cursor: pointer; }
 	.why p { margin: 8px 0 0; max-width: 62ch; }

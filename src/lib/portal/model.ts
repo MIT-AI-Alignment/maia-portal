@@ -231,6 +231,31 @@ export type Question = {
 
 export type Forecast = { questionId: string; personId: string; p: number; at: string };
 
+/** A question with a few answers to pick from and no right one. `audience` is the lowest role that may respond. */
+export type Poll = {
+	id: string;
+	title: string;
+	detail?: string;
+	options: string[];
+	audience: Role;
+	authorId: string;
+	at: string;
+	/** When it stops taking answers, if a day was set. */
+	closes?: string;
+	/** Set when whoever asked it, or exec, closed it by hand. */
+	closedAt?: string;
+	/** Each person's answer: the option's place in the list. People are sent their own answer by name and everyone else's without one. */
+	votes: Record<string, number>;
+};
+export const AUDIENCES: { value: Role; label: string }[] = [
+	{ value: 'fellow', label: 'Fellows and up' }, { value: 'member', label: 'Members and up' },
+	{ value: 'organizer', label: 'Organizers and up' }, { value: 'exec', label: 'Exec only' }
+];
+export const mayAnswer = (poll: Poll, role: Role) => ROLES[role].rank >= ROLES[poll.audience].rank;
+export const pollOpen = (poll: Poll, now: string) => !poll.closedAt && (!poll.closes || Date.parse(poll.closes) > Date.parse(now));
+/** How many picked each option, in the order of the options. */
+export const tally = (poll: Poll) => poll.options.map((_, index) => Object.values(poll.votes).filter(vote => vote === index).length);
+
 export type Cohort = {
 	id: string;
 	day: number; // 0 = Sunday
@@ -480,6 +505,11 @@ export const NOTICES = {
 	chat: 'Someone asks you for a one-on-one, or you are paired',
 	requests: 'Something is waiting for your decision'
 } as const;
+/** Each kind's short name for the settings list; NOTICES says when it comes. */
+export const NOTICE_NAMES: Record<keyof typeof NOTICES, string> = {
+	sessions: 'Sessions and meetings', projectUpdate: 'Project logbook', attendanceForm: 'Weekly AISF form',
+	newProject: 'New projects', chat: 'One-on-ones', requests: 'Decisions'
+};
 export type NoticeKind = keyof typeof NOTICES;
 export const CONTACT = { email: 'Email', slack: 'Slack' } as const;
 export type Contact = keyof typeof CONTACT;
@@ -524,6 +554,7 @@ export type Database = {
 	comments: Comment[];
 	questions: Question[];
 	forecasts: Forecast[];
+	polls: Poll[];
 	cohorts: Cohort[];
 	applications: Application[];
 	forms: WeeklyForm[];

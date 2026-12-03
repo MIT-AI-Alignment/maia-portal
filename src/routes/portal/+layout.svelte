@@ -130,7 +130,7 @@
 		{ href: '/portal/', label: 'Dashboard', short: 'Home', icon: 'fa-solid fa-house', phone: true },
 		{ href: '/portal/events/', label: 'Events', icon: 'fa-solid fa-calendar-days', phone: true },
 		{ href: '/portal/forum/', label: 'Forum', icon: 'fa-solid fa-comments', phone: true },
-		{ href: '/portal/forecasts/', label: 'Forecasting', icon: 'fa-solid fa-chart-line' },
+		{ href: '/portal/forecasts/', label: 'Questions', icon: 'fa-solid fa-chart-line' },
 		// People and Meetups are one entry, Community, with tabs on the pages (PeopleTabs). Fellows have Meetups only.
 		can($me?.role, 'directory')
 			? { href: '/portal/people/', label: 'Community', icon: 'fa-solid fa-user-group', phone: true }

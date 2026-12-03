@@ -8,7 +8,7 @@ export const TABLES: Record<keyof Database, Table> = {
 	people: { key: ['id'] }, events: { key: ['id'] },
 	rsvps: { key: ['id'], byEvent: true }, checkins: { key: ['id'], byEvent: true },
 	posts: { key: ['id'], newestFirst: true }, annotations: { key: ['id'] }, comments: { key: ['id'] },
-	questions: { key: ['id'] }, forecasts: { key: ['questionId', 'personId'] }, cohorts: { key: ['id'] },
+	questions: { key: ['id'] }, forecasts: { key: ['questionId', 'personId'] }, polls: { key: ['id'], newestFirst: true }, cohorts: { key: ['id'] },
 	applications: { key: ['id'] }, forms: { key: ['id'] }, register: { key: ['personId', 'week'] }, standouts: { key: ['personId', 'week'] }, reflections: { key: ['id'] },
 	switches: { key: ['id'], newestFirst: true }, membership: { key: ['id'], newestFirst: true },
 	projects: { key: ['id'], newestFirst: true }, rounds: { key: ['id'], newestFirst: true },

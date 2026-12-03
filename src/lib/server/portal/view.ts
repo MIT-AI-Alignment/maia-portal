@@ -1,6 +1,6 @@
 // What one signed-in person is sent. The browser holds a copy of the database, so
 // anything they may not see has to be removed here rather than hidden by a page.
-import { can, directsAisf, isExample } from '../../portal/model.ts';
+import { can, directsAisf, isExample, mayAnswer } from '../../portal/model.ts';
 import { world } from './worlds.ts';
 import { canSee } from '../../portal/actions.ts';
 import { canSeeProject, listsProject, pagesFor } from '../../portal/projects.ts';
@@ -8,7 +8,7 @@ import type { Database, Person } from '../../portal/model.ts';
 
 export const EMPTY: Database = {
 	people: [], events: [], rsvps: {}, checkins: {}, posts: [], annotations: [], comments: [], questions: [],
-	forecasts: [], cohorts: [], applications: [], forms: [], register: [], standouts: [], reflections: [], switches: [], membership: [],
+	forecasts: [], polls: [], cohorts: [], applications: [], forms: [], register: [], standouts: [], reflections: [], switches: [], membership: [],
 	projects: [], rounds: [], meetings: []
 };
 
@@ -26,6 +26,11 @@ export function view(all: Database, me: Person): Database {
 
 	return {
 		...d,
+		// A poll goes to the people it is for, whoever asked it and exec. Everyone's answers but your own are sent without names.
+		polls: d.polls.filter(p => mayAnswer(p, me.role) || p.authorId === me.id || exec).map(p => ({
+			...p,
+			votes: Object.fromEntries(Object.entries(p.votes).map(([id, option], index) => [id === me.id ? id : `answer-${index}`, option]))
+		})),
 		// A cohort's Slack channels: its facilitators and whoever directs AISF get both, its fellows the cohort's own.
 		cohorts: d.cohorts.map(c => {
 			if (!c.channels || director || exec || c.facilitatorIds.includes(me.id)) return c;

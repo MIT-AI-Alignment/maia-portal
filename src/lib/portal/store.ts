@@ -184,6 +184,11 @@ export const placeForecast = (questionId: string, p: number) => run('placeForeca
 /** Returns a message when the question is refused. */
 export const askQuestion = (question: { title: string; detail: string; closes: string; topic: 'AI' | 'MAIA' }) => run('askQuestion', question).error;
 export const removeQuestion = (questionId: string) => void run('removeQuestion', questionId);
+/** Returns a message when the poll is refused. */
+export const askPoll = (poll: { title: string; detail?: string; options: string[]; audience: Role; closes?: string }) => run('askPoll', poll).error;
+export const votePoll = (pollId: string, option: number) => void run('votePoll', pollId, option);
+export const closePoll = (pollId: string) => void run('closePoll', pollId);
+export const removePoll = (pollId: string) => void run('removePoll', pollId);
 export const resolveQuestion = (questionId: string, outcome: boolean) => void run('resolveQuestion', questionId, outcome);
 
 export const submitWeeklyForm = (form: Omit<WeeklyForm, 'id' | 'personId' | 'at'>) => void run('submitWeeklyForm', form);

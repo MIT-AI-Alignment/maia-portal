@@ -17,7 +17,7 @@
 		'/portal/attendance': { title: 'Attendance', intro: 'The register: who came to each session and event, from facilitators’ marks and check-ins.', sections: ['Taking attendance (facilitators)'] },
 		'/portal/forum': { title: 'Forum', intro: 'Articles and ideas members want to talk about, with discussion on the text itself.', sections: ['Reading and posting in the forum', 'Reactions, votes and karma'] },
 		'/portal/forum/[id]': { title: 'A forum post', intro: 'Read, select a passage to react or note on it, and join the comments below.', sections: ['Reading and posting in the forum', 'Reactions, votes and karma'] },
-		'/portal/forecasts': { title: 'Forecasting', intro: 'Questions about AI and MAIA. Give a probability and see how you do against everyone else.', sections: ['Forecasting'] },
+		'/portal/forecasts': { title: 'Questions', intro: 'Forecasting: yes-or-no questions about AI and MAIA. Give a probability and see how you do against everyone else. Pulse: polls anyone can ask, each open to a role and up.', sections: ['Forecasting'] },
 		'/portal/projects': { title: 'Projects', intro: 'What MAIA is working on. Join one, propose one, and see the hours everyone has logged. You log your own hours on each project, except AISF facilitation, which the portal counts for you.', sections: ['Starting and running a project'] },
 		'/portal/projects/[id]': { title: 'A project', intro: 'The project’s people, its activity log and its pages. People on it log what they did and the hours it took. AISF facilitation is the exception: the portal adds three hours for every session run.', sections: ['Working on a project', 'Project pages'] },
 		'/portal/meetings': {

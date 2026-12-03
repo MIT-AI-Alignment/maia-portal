@@ -382,6 +382,34 @@ test('forecasting: members ask questions, forecasts lock at the close, and the b
 	assert.deepEqual(standings(['easy'], questions, forecasts, 5), []);
 });
 
+test('polls: anyone asks, only the roles it is for can answer or see it, and answers go out without names', async () => {
+	const { view } = await import('../src/lib/server/portal/view.ts');
+	const { tally } = await import('../src/lib/portal/model.ts');
+	const fellow = as('fellow'), member = as('member'), exec = as('exec');
+	const ask = { title: 'Which day suits a study hall?', options: ['Monday', 'Friday'], audience: 'member' };
+	assert.equal(typeof ACTIONS.askPoll(ctx(member), { ...ask, options: ['Monday', 'Monday '] }), 'string');
+	assert.equal(typeof ACTIONS.askPoll(ctx(fellow), ask), 'string', 'nobody polls a role above their own');
+	assert.equal(typeof ACTIONS.askPoll(ctx(member), { ...ask, closes: '2026-11-01' }), 'string');
+	let d = ACTIONS.askPoll(ctx(member), ask);
+	const asked = d.polls[0];
+	assert.equal(ACTIONS.votePoll(ctx(fellow, d), asked.id, 0), undefined);
+	assert.equal(ACTIONS.votePoll(ctx(member, d), asked.id, 2), undefined);
+	d = ACTIONS.votePoll(ctx(member, d), asked.id, 0);
+	d = ACTIONS.votePoll(ctx(exec, d), asked.id, 1);
+	d = ACTIONS.votePoll(ctx(exec, d), asked.id, 0);
+	assert.deepEqual(tally(d.polls[0]), [2, 0]);
+	// A fellow is not sent it; a member sees their own answer by name and the other without one.
+	assert.ok(!view(d, fellow).polls.some(p => p.id === asked.id));
+	assert.deepEqual(Object.keys(view(d, member).polls.find(p => p.id === asked.id).votes).filter(id => id === exec.id), []);
+	assert.equal(view(d, member).polls.find(p => p.id === asked.id).votes[member.id], 0);
+	// Someone else answered, so only exec can remove it; closing stops answers.
+	assert.equal(ACTIONS.removePoll(ctx(member, d), asked.id), undefined);
+	assert.equal(ACTIONS.closePoll(ctx(fellow, d), asked.id), undefined);
+	d = ACTIONS.closePoll(ctx(member, d), asked.id);
+	assert.equal(typeof ACTIONS.votePoll(ctx(member, d), asked.id, 1), 'string');
+	assert.ok(!ACTIONS.removePoll(ctx(exec, d), asked.id).polls.some(p => p.id === asked.id));
+});
+
 test('a make-up is recorded without anyone approving it, and replaces an earlier one for that week', () => {
 	const fellow = as('fellow');
 	const target = world.cohorts.find(c => c.id !== fellow.cohortId);

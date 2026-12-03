@@ -3,9 +3,9 @@
 // this repository is public.
 import type {
 	Annotation, Application, CardStatus, Cohort, Comment, Database, Forecast, Project, Meeting, PairingRound,
-	Person, PortalEvent, Post, Question, ReactionKey, RegisterEntry, WeeklyForm
+	Person, Poll, PortalEvent, Post, Question, ReactionKey, RegisterEntry, Role, WeeklyForm
 } from './model.ts';
-import { weekRange } from './model.ts';
+import { ROLES, weekRange } from './model.ts';
 import { pairFellows } from './pairing.ts';
 import { iconFor } from './projects.ts';
 
@@ -339,11 +339,23 @@ function toUtc<T>(value: T): T {
 	return value;
 }
 
+// Each example person answers most polls they are allowed to.
+const poll = (id: string, authorId: string, at: string, audience: Role, title: string, options: string[], more: Partial<Poll> = {}): Poll => ({
+	id, authorId, at, audience, title, options, ...more,
+	votes: Object.fromEntries(people.filter(p => ROLES[p.role].rank >= ROLES[audience].rank && unit('poll' + id + p.id) < 0.7)
+		.map(p => [p.id, Math.floor(unit('pick' + id + p.id) ** 1.6 * options.length)]))
+});
+const polls: Poll[] = [
+	poll('poll-night', 'dreyes', '2026-11-22T10:00:00-05:00', 'fellow', 'Which evening works best for a weekly reading group?', ['Monday', 'Tuesday', 'Wednesday', 'Thursday']),
+	poll('poll-retreat', 'mokafor', '2026-11-20T15:00:00-05:00', 'member', 'Where should the spring retreat be?', ['Cape Cod', 'Western Massachusetts', 'New Hampshire', 'Stay in Cambridge'], { detail: 'One night, the first weekend of March.', closes: '2026-12-15T23:59:00-05:00' }),
+	poll('poll-snacks', 'tlindq', '2026-11-05T12:00:00-05:00', 'fellow', 'What should the office stock more of?', ['Fruit', 'Seltzer', 'Instant noodles'], { closedAt: '2026-11-15T12:00:00-05:00' })
+];
+
 export function seed(): Database {
 	return toUtc({
 		people, events, rsvps, checkins,
 		posts: [post], annotations, comments,
-		questions, forecasts,
+		questions, forecasts, polls,
 		cohorts, applications, forms, register, standouts: [], reflections: [],
 		switches: [
 			{ id: 's1', personId: 'rgupta', kind: 'makeup', week: 8, from: 'U01', to: 'U03', reason: 'Problem set due Monday night; Wednesday works this week.', status: 'pending', at: '2026-11-21' },

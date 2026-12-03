@@ -11,10 +11,9 @@ export const TOURS: Tour[] = [
 		id: 'dashboard', on: path => path === '/portal/',
 		steps: [
 			{ at: 'card:To do', title: 'To do', text: 'What is waiting on you. The button on each line takes you to it. Dismiss removes the line.' },
-			{ at: '[data-tour="calendars"]', title: 'MAIA calendars', text: 'Open it to add a MAIA calendar to your own Google Calendar.' },
-			{ at: '[data-tour="schedule"]', title: 'Schedule', text: 'Events and your sessions for the next two weeks. Click a day on the calendar to see that day.' },
-			{ at: 'card:Your hours', title: 'Your hours', text: 'Hours you have logged on your projects. Three hours are added for each AISF session you run.' },
+			{ at: 'card:Polls and forecasts', title: 'Polls and forecasts', text: 'Open polls and forecasting questions. The arrow at the end of a card’s heading collapses it.' },
 			{ at: 'card:Project activity', title: 'Activity', text: 'Recent project activity, with forum posts below. Each list scrolls, and Show all opens it in full.' },
+			{ at: '[data-tour="schedule"]', title: 'Calendar and events', text: 'What is coming up, with your sessions. Click a day on the calendar to see that day. MAIA calendars adds a calendar to your own.' },
 			{ at: side('/portal/projects/'), title: 'Sidebar', text: 'Shared pages are at the top. Below them, Activities (AISF and member meetings) and Projects, each opening a page that lists them all.' },
 			{ at: '.p-user', title: 'Account', text: 'Your bio, year, course and contact details, your check-in QR code, and Sign out at the bottom.' },
 			{ at: '[data-tour="guide"]', title: 'Guide', text: 'Opens this walkthrough for the page you are on.' }
@@ -115,6 +114,7 @@ export const TOURS: Tour[] = [
 		id: 'forecasts', on: path => path === '/portal/forecasts/',
 		steps: [
 			{ at: '.p-main .track', title: 'Your forecast', text: 'Set a probability for each open question. You can change it until the question closes.' },
+			{ at: '.bar', title: 'Forecasting, Pulse and Closed', text: 'Forecasting has yes-or-no questions. Pulse has polls: pick one answer. Ask a question adds either.' },
 			{ at: 'card:Your record', title: 'Your record', text: 'How your forecasts did on resolved questions.' },
 			{ at: 'card:Leaderboard', title: 'Leaderboard', text: 'Compares forecasters on the same questions. You are ranked after five of yours resolve.' }
 		]

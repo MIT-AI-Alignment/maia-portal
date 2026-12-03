@@ -6,6 +6,7 @@ import { env } from '$env/dynamic/private';
 import { configured, sql } from '$lib/server/portal/db';
 import { sessionPerson } from '$lib/server/portal/session';
 import { runAtlas } from '$lib/server/portal/atlas';
+import { syncPhotos } from '$lib/server/portal/photos';
 import { can, isExample, type Role } from '$lib/portal/model';
 
 // A message a second to a long list takes minutes; runAtlas stops itself before this runs out.
@@ -22,6 +23,8 @@ export async function GET({ request, cookies }) {
 		const preview = await runAtlas({ send: false });
 		return json(preview, { headers: { 'cache-control': 'no-store' } });
 	}
+	// The hourly job also brings profile photos in from Slack, so that does not wait for a visit.
+	await syncPhotos();
 	const run = await runAtlas({ send: true });
 	// The scheduler's log gets counts, not names or messages.
 	return json({ ...run, preview: [] }, { headers: { 'cache-control': 'no-store' } });

@@ -1,11 +1,13 @@
 <script lang="ts">
+	import { browser } from '$app/environment';
+	import Fold from '$lib/portal/components/Fold.svelte';
 	import DateField from '$lib/portal/components/DateField.svelte';
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import { groupOf, notices, prompts } from '$lib/portal/notices';
 	import { activity as entriesOf, feed } from '$lib/portal/activity';
 	import Select from '$lib/portal/components/Select.svelte';
 	import { db, dismissNotice, me, peopleById } from '$lib/portal/store';
-	import { ROLES, TERM, can, currentWeek, termOver } from '$lib/portal/model';
+	import { ROLES, TERM, can, currentWeek, pollOpen, termOver } from '$lib/portal/model';
 	import type { PortalEvent } from '$lib/portal/model';
 	import { scheduleFor } from '$lib/portal/schedule';
 	import { ago, dayKey, longDay, percent, relativeDay, shortDay, when } from '$lib/portal/format';
@@ -27,11 +29,10 @@
 	$: schedule = scheduleFor($db, person, data.calendar);
 	$: going = new Set(schedule.filter(event => ($db.rsvps[event.id] ?? []).includes(person.id) || event.source === 'aisf').map(event => event.id));
 
-	// Agenda: the next two weeks grouped by day, or the day picked on the calendar.
-	$: horizon = dayKey(new Date(now.getTime() + 14 * 864e5));
+	// Agenda: everything coming up grouped by day, or the day picked on the calendar.
 	$: agenda = schedule.filter(event =>
 		selected === today
-			? (event.end ?? event.start) >= nowIso && dayKey(event.start) <= horizon
+			? (event.end ?? event.start) >= nowIso
 			: dayKey(event.start) === selected);
 	$: days = agenda.reduce((groups, event) => {
 		const key = dayKey(event.start);
@@ -48,7 +49,8 @@
 
 	// What this person should do next, derived from their role.
 	// Everything waiting on this person, under the project it belongs to.
-	$: todo = [...notices($db, person), ...prompts($db, person)];
+	// Open forecasting questions have their own card below, so they are not repeated here.
+	$: todo = [...notices($db, person), ...prompts($db, person)].filter(item => !item.href.startsWith('/portal/forecasts/'));
 	$: todoGroups = todo.reduce((groups, item) => {
 		const title = groupOf($db, item);
 		const group = groups.find(g => g.title === title);
@@ -75,6 +77,13 @@
 	$: totalHours = myHours.reduce((sum, row) => sum + row.hours, 0);
 	// Both lists scroll inside their card until someone asks for the whole list.
 	let allUpdates = false;
+	// Which cards are collapsed, kept on this browser.
+	let folded: Record<string, boolean> = JSON.parse((browser && localStorage.getItem('maia-portal-folded')) || '{}');
+	function toggle(key: string) {
+		folded = { ...folded, [key]: !folded[key] };
+		localStorage.setItem('maia-portal-folded', JSON.stringify(folded));
+	}
+	$: openPolls = $db.polls.filter(p => pollOpen(p, nowIso));
 	let allForum = false;
 	$: updates = feed($db).slice(0, 40);
 
@@ -124,126 +133,170 @@
 					</ul>
 				</section>
 			{/if}
-			{#if myProjects.length}
-				<section class="p-card">
-					<header><h2>Your hours</h2><Select small bind:value={frame} label="Time frame" options={FRAMES} /></header>
-					{#if frame === 'custom'}
-						<div class="dates">
-							<div class="p-field"><span>From</span><DateField bind:value={from} max={to} label="From" /></div>
-							<div class="p-field"><span>To</span><DateField bind:value={to} min={from} max={today} label="To" /></div>
-						</div>
-					{/if}
-					<p class="total"><strong class="p-num">{totalHours} h</strong><span class="p-small p-muted">{range.from ? `${shortDay(range.from)} to ${shortDay(range.to)}` : 'since you started logging'}</span></p>
-					<ul class="p-list">
-						{#each myHours as row (row.project.id)}
-							<li class="p-row">
-								<a class="p-link" href="/portal/projects/{row.project.id}/">{row.project.name}</a>
-								<span class="p-small p-muted">{row.hours} h{row.updates ? `, ${row.updates} ${row.updates === 1 ? 'entry' : 'entries'}` : ', nothing logged'}</span>
-							</li>
+			{#if todo.length}
+				<section class="p-card" class:folded={folded.todo}>
+					<header>
+						<h2>To do</h2>
+						<span class="more"><span class="p-count">{todo.length}</span><Fold open={!folded.todo} what="to-dos" on:click={() => toggle('todo')} /></span>
+					</header>
+					{#if !folded.todo}
+						{#each todoGroups as group (group.title)}
+							<h3 class="group">{group.title}</h3>
+							<ul class="p-list">
+								{#each group.items as item}
+									<li class="p-row">
+										<span>{item.text}{#if item.note}<span class="p-muted">, {item.note}</span>{/if}</span>
+										<span class="acts">
+											<a class="p-btn small" href={item.href}>{item.action}</a>
+											{#if 'dismiss' in item && item.dismiss}
+												<button title="Hide this notice. Nothing else changes." type="button" class="p-btn small quiet" on:click={() => dismissNotice(item.dismiss ?? '')}>Dismiss</button>
+											{/if}
+										</span>
+									</li>
+								{/each}
+							</ul>
 						{/each}
-					</ul>
+					{/if}
 				</section>
 			{/if}
-			<section class="p-card">
+			<section class="p-card" class:folded={folded.questions}>
+				<header>
+					<h2>Polls and forecasts</h2>
+					<span class="more"><a class="p-link p-small" href="/portal/forecasts/">All questions</a><Fold open={!folded.questions} what="polls and forecasts" on:click={() => toggle('questions')} /></span>
+				</header>
+				{#if !folded.questions}
+					<div class="scroll">
+						<ul class="p-list">
+							{#each openPolls as item (item.id)}
+								{@const answers = Object.keys(item.votes).length}
+								<li class="p-row">
+									<span>{item.title}<span class="p-small p-muted">, poll, {answers} {answers === 1 ? 'answer' : 'answers'}</span></span>
+									<a class="p-btn small" href="/portal/forecasts/?tab=pulse#{item.id}">{item.votes[person.id] === undefined ? 'Answer' : 'View'}</a>
+								</li>
+							{/each}
+							{#each open as question (question.id)}
+								<li class="p-row">
+									<span>{question.title}<span class="p-small p-muted">, closes {shortDay(question.closes)}{#if myForecasts.has(question.id)}, you said {percent(myForecasts.get(question.id) ?? 0)}{/if}</span></span>
+									<a class="p-btn small" href="/portal/forecasts/#{question.id}">{myForecasts.has(question.id) ? 'Update' : 'Forecast'}</a>
+								</li>
+							{/each}
+							{#if !openPolls.length && !open.length}<li class="p-muted">No open polls or questions.</li>{/if}
+						</ul>
+					</div>
+				{/if}
+			</section>
+			<section class="p-card" class:folded={folded.projects}>
 				<header>
 					<h2>Project activity</h2>
 					<span class="more">
-						{#if updates.length > 4}<button title={allUpdates ? 'Go back to a short list that scrolls' : 'Show the whole list on the page'} type="button" class="p-btn small quiet" on:click={() => (allUpdates = !allUpdates)}>{allUpdates ? 'Show less' : 'Show all'}</button>{/if}
+						{#if updates.length > 4 && !folded.projects}<button title={allUpdates ? 'Go back to a short list that scrolls' : 'Show the whole list on the page'} type="button" class="p-btn small quiet" on:click={() => (allUpdates = !allUpdates)}>{allUpdates ? 'Show less' : 'Show all'}</button>{/if}
 						<a class="p-link p-small" href="/portal/projects/">All projects</a>
+						<Fold open={!folded.projects} what="project activity" on:click={() => toggle('projects')} />
 					</span>
 				</header>
-				<div class="scroll" class:all={allUpdates}>
-					<ul class="p-list">
-						{#each updates as item (item.id)}
-							<li>
-								<a href="/portal/projects/{item.project.id}/" class="activity">
-									<span class="p-small p-muted"><strong>{$peopleById.get(item.authorId)?.name ?? 'Someone'}</strong> on {item.project.name}, {shortDay(item.date)}, {item.hours} h</span>
-									<span class="excerpt">{item.text}</span>
-								</a>
-							</li>
-						{:else}
-							<li class="p-muted">No activity logged yet.</li>
-						{/each}
-					</ul>
-				</div>
+				{#if !folded.projects}
+					<div class="scroll" class:all={allUpdates}>
+						<ul class="p-list">
+							{#each updates as item (item.id)}
+								<li>
+									<a href="/portal/projects/{item.project.id}/" class="activity">
+										<span class="p-small p-muted"><strong>{$peopleById.get(item.authorId)?.name ?? 'Someone'}</strong> on {item.project.name}, {shortDay(item.date)}, {item.hours} h</span>
+										<span class="excerpt">{item.text}</span>
+									</a>
+								</li>
+							{:else}
+								<li class="p-muted">No activity logged yet.</li>
+							{/each}
+						</ul>
+					</div>
+				{/if}
 			</section>
-			<section class="p-card">
+			<section class="p-card" class:folded={folded.forum}>
 				<header>
 					<h2>Forum</h2>
 					<span class="more">
-						{#if activity.length > 4}<button title={allForum ? 'Go back to a short list that scrolls' : 'Show the whole list on the page'} type="button" class="p-btn small quiet" on:click={() => (allForum = !allForum)}>{allForum ? 'Show less' : 'Show all'}</button>{/if}
+						{#if activity.length > 4 && !folded.forum}<button title={allForum ? 'Go back to a short list that scrolls' : 'Show the whole list on the page'} type="button" class="p-btn small quiet" on:click={() => (allForum = !allForum)}>{allForum ? 'Show less' : 'Show all'}</button>{/if}
 						<a class="p-link p-small" href="/portal/forum/">All posts</a>
+						<Fold open={!folded.forum} what="forum activity" on:click={() => toggle('forum')} />
 					</span>
 				</header>
-				<div class="scroll" class:all={allForum}>
-					<ul class="p-list">
-						{#each activity as item}
-							<li>
-								<a href={item.href} class="activity">
-									<span class="p-small p-muted"><strong>{$peopleById.get(item.who)?.name ?? 'Someone'}</strong> {item.verb} {postTitle(item.href)}, {ago(item.at)}</span>
-									<span class="excerpt">{item.excerpt}</span>
-								</a>
-							</li>
-						{:else}
-							<li class="p-muted">Nothing posted yet.</li>
-						{/each}
-					</ul>
-				</div>
-			</section>
-		</div>
-		<div class="p-stack side">
-			{#if todo.length}
-				<section class="p-card">
-					<header><h2>To do</h2><span class="p-count">{todo.length}</span></header>
-					{#each todoGroups as group (group.title)}
-						<h3 class="group">{group.title}</h3>
+				{#if !folded.forum}
+					<div class="scroll" class:all={allForum}>
 						<ul class="p-list">
-							{#each group.items as item}
+							{#each activity as item}
+								<li>
+									<a href={item.href} class="activity">
+										<span class="p-small p-muted"><strong>{$peopleById.get(item.who)?.name ?? 'Someone'}</strong> {item.verb} {postTitle(item.href)}, {ago(item.at)}</span>
+										<span class="excerpt">{item.excerpt}</span>
+									</a>
+								</li>
+							{:else}
+								<li class="p-muted">Nothing posted yet.</li>
+							{/each}
+						</ul>
+					</div>
+				{/if}
+			</section>
+			{#if myProjects.length}
+				<section class="p-card" class:folded={folded.hours}>
+					<header>
+						<h2>Your hours</h2>
+						<span class="more">{#if !folded.hours}<Select small bind:value={frame} label="Time frame" options={FRAMES} />{/if}<Fold open={!folded.hours} what="your hours" on:click={() => toggle('hours')} /></span>
+					</header>
+					{#if !folded.hours}
+						{#if frame === 'custom'}
+							<div class="dates">
+								<div class="p-field"><span>From</span><DateField bind:value={from} max={to} label="From" /></div>
+								<div class="p-field"><span>To</span><DateField bind:value={to} min={from} max={today} label="To" /></div>
+							</div>
+						{/if}
+						<p class="total"><strong class="p-num">{totalHours} h</strong><span class="p-small p-muted">{range.from ? `${shortDay(range.from)} to ${shortDay(range.to)}` : 'since you started logging'}</span></p>
+						<ul class="p-list">
+							{#each myHours as row (row.project.id)}
 								<li class="p-row">
-									<span>{item.text}{#if item.note}<span class="p-muted">, {item.note}</span>{/if}</span>
-									<span class="acts">
-										<a class="p-btn small" href={item.href}>{item.action}</a>
-										{#if 'dismiss' in item && item.dismiss}
-											<button title="Hide this notice. Nothing else changes." type="button" class="p-btn small quiet" on:click={() => dismissNotice(item.dismiss ?? '')}>Dismiss</button>
-										{/if}
-									</span>
+									<a class="p-link" href="/portal/projects/{row.project.id}/">{row.project.name}</a>
+									<span class="p-small p-muted">{row.hours} h{row.updates ? `, ${row.updates} ${row.updates === 1 ? 'entry' : 'entries'}` : ', nothing logged'}</span>
 								</li>
 							{/each}
 						</ul>
-					{/each}
+					{/if}
 				</section>
 			{/if}
-			<section class="p-card">
+		</div>
+		<div class="side" data-tour="schedule">
+			<section class="p-card cal">
 				<MonthCalendar events={schedule} bind:selected {going} compact />
 				{#if data.calendars.length}
-					<details class="cals" data-tour="calendars">
+					<details class="cals">
 						<summary title="Add a MAIA calendar to your own Google Calendar">MAIA calendars</summary>
 						<ul class="p-list">
-					{#each data.calendars as calendar (calendar.key)}
-						<li class="gcal">
-							<span><strong>{calendar.name}</strong><span class="p-small p-muted">{calendar.who}{calendar.shown ? '' : ', events not shown here yet'}</span></span>
-							<a title="Opens Google Calendar and asks to add this calendar to your own" class="p-btn small" href={calendar.addUrl} target="_blank" rel="noreferrer"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add to my calendar</a>
-						</li>
-					{/each}
+							{#each data.calendars as calendar (calendar.key)}
+								<li class="gcal">
+									<span><strong>{calendar.name}</strong><span class="p-small p-muted">{calendar.who}{calendar.shown ? '' : ', events not shown here yet'}</span></span>
+									<a title="Opens Google Calendar and asks to add this calendar to your own" class="p-btn small" href={calendar.addUrl} target="_blank" rel="noreferrer"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add to my calendar</a>
+								</li>
+							{/each}
 						</ul>
 					</details>
 				{/if}
 			</section>
-			<section class="p-card" data-tour="schedule">
+			<section class="p-card events">
 				<header>
-					<h2>{selected === today ? 'Next two weeks' : relativeDay(selected)}</h2>
+					<h2>{selected === today ? 'Upcoming' : relativeDay(selected)}</h2>
 					{#if selected === today}<a class="p-link p-small" href="/portal/events/">All events</a>
-					{:else}<button title="Go back to the next two weeks" type="button" class="p-link p-small" on:click={() => (selected = today)}>Next two weeks</button>{/if}
+					{:else}<button title="Go back to everything coming up" type="button" class="p-btn small quiet" on:click={() => (selected = today)}>Show upcoming</button>{/if}
 				</header>
-				{#each days as group (group.key)}
-					{#if selected === today}<h3 class="day">{relativeDay(group.key)}{#if group.key === today || relativeDay(group.key) === 'Tomorrow'}<span class="p-muted">, {shortDay(group.key)}</span>{/if}</h3>{/if}
-					<ul class="p-list">
-						{#each group.events as event (event.id)}<li><EventRow {event} lead="time" /></li>{/each}
-					</ul>
-				{:else}
-					<p class="p-empty">{selected === today ? 'Nothing scheduled in the next two weeks.' : 'No events on this day.'}</p>
-				{/each}
-				{#if data.calendarFailed}<p class="p-empty p-small">A MAIA calendar could not be loaded, so some events may be missing.</p>{/if}
+				<div class="list">
+					{#each days as group (group.key)}
+						{#if selected === today}<h3 class="day">{relativeDay(group.key)}{#if group.key === today || relativeDay(group.key) === 'Tomorrow'}<span class="p-muted">, {shortDay(group.key)}</span>{/if}</h3>{/if}
+						<ul class="p-list">
+							{#each group.events as event (event.id)}<li><EventRow {event} lead="time" /></li>{/each}
+						</ul>
+					{:else}
+						<p class="p-empty">{selected === today ? 'Nothing coming up.' : 'No events on this day.'}</p>
+					{/each}
+					{#if data.calendarFailed}<p class="p-empty p-small">A MAIA calendar could not be loaded, so some events may be missing.</p>{/if}
+				</div>
 			</section>
 		</div>
 	</div>
@@ -287,6 +340,14 @@
 	.scroll { max-height: 340px; overflow-y: auto; }
 	.scroll.all { max-height: none; }
 	.more { display: inline-flex; align-items: center; gap: 10px; flex: none; }
-	/* On a narrow screen what is waiting and the calendar come first. */
-	@media (max-width: 900px) { .side { order: -1; } }
+	.folded > header { border-bottom: 0; }
+	/* The calendar and the events under it stay in view while the left column scrolls; the events scroll in their card. */
+	.side { position: sticky; top: 20px; display: flex; flex-direction: column; gap: 20px; max-height: calc(100vh - 40px); min-width: 0; }
+	.cal { flex: none; }
+	.events { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 160px; overflow: hidden; }
+	.events .list { overflow-y: auto; min-height: 0; }
+	@media (max-width: 900px) {
+		.side { position: static; max-height: none; }
+		.events .list { max-height: 420px; }
+	}
 </style>

@@ -4,7 +4,7 @@
 // one that counts, so each action checks the actor's permissions itself and
 // treats its arguments as untrusted.
 import { SCORE_FLOOR, scoreOf } from './karma.ts';
-import { driveFolder, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, MEASURES, NOTICES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, VISIBILITY, can, directsAisf } from './model.ts';
+import { AUDIENCES, mayAnswer, pollOpen, driveFolder, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, MEASURES, NOTICES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, VISIBILITY, can, directsAisf } from './model.ts';
 import { automatic, canSeeProject, editsEntry, iconFor, leadsProject, onProject, PROJECT_ICONS, viewersOf } from './projects.ts';
 import { canEditEvent, eventProjects, isKind } from './events.ts';
 import { COURSES, YEARS } from './courses.ts';
@@ -375,6 +375,47 @@ export const ACTIONS = {
 			...d,
 			questions: d.questions.map(q => (q.id === questionId ? { ...q, outcome, resolvedAt: now().slice(0, 10) } : q))
 		};
+	},
+
+	/** Anyone poses a poll, for their own role and up or a lower one: a question, two to six answers, and optionally the day it closes. */
+	askPoll({ d, me, uid, now }: Ctx, poll: { title: string; detail?: string; options: string[]; audience: Role; closes?: string }): Out {
+		const title = text(poll?.title, 200), detail = text(poll?.detail, 1000);
+		if (title.length < 10) return 'Write the question out in full.';
+		const options = [...new Set((Array.isArray(poll.options) ? poll.options : []).map(option => text(option, 80)).filter(Boolean))];
+		if (options.length < 2) return 'Give at least two different answers to pick from.';
+		if (options.length > 6) return 'Six answers at most.';
+		if (!AUDIENCES.some(a => a.value === poll.audience) || ROLES[poll.audience].rank > ROLES[me.role].rank) return 'Pick who can respond.';
+		let closes: string | undefined;
+		if (poll.closes) {
+			if (typeof poll.closes !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(poll.closes)) return 'Pick the day it closes.';
+			closes = `${poll.closes}T23:59:00-05:00`;
+			if (Date.parse(closes) < Date.parse(now())) return 'The closing day has to be in the future.';
+		}
+		return { ...d, polls: [{ id: uid(), title, detail: detail || undefined, options, audience: poll.audience, authorId: me.id, at: now(), closes, votes: {} }, ...d.polls] };
+	},
+
+	/** One answer each, changeable while the poll is open. */
+	votePoll({ d, me, now }: Ctx, pollId: string, option: number): Out {
+		const poll = d.polls.find(p => p.id === pollId);
+		if (!poll || !mayAnswer(poll, me.role) || !Number.isInteger(option) || option < 0 || option >= poll.options.length) return;
+		if (!pollOpen(poll, now())) return 'This poll has closed.';
+		return { ...d, polls: d.polls.map(p => (p.id === pollId ? { ...p, votes: { ...p.votes, [me.id]: option } } : p)) };
+	},
+
+	/** Whoever asked it, or exec, closes a poll. */
+	closePoll({ d, me, now }: Ctx, pollId: string): Out {
+		const poll = d.polls.find(p => p.id === pollId);
+		if (!poll || poll.closedAt || (poll.authorId !== me.id && !can(me.role, 'resolve'))) return;
+		return { ...d, polls: d.polls.map(p => (p.id === pollId ? { ...p, closedAt: now() } : p)) };
+	},
+
+	/** Whoever asked a poll can take it back until someone else has answered; exec can remove any. */
+	removePoll({ d, me }: Ctx, pollId: string): Out {
+		const poll = d.polls.find(p => p.id === pollId);
+		if (!poll) return;
+		const others = Object.keys(poll.votes).some(id => id !== me.id);
+		if (!can(me.role, 'resolve') && (poll.authorId !== me.id || others)) return;
+		return { ...d, polls: d.polls.filter(p => p.id !== pollId) };
 	},
 
 	submitWeeklyForm({ d, me, uid, now }: Ctx, form: Omit<WeeklyForm, 'id' | 'personId' | 'at'>): Out {

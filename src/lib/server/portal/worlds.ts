@@ -18,6 +18,7 @@ const OWNED: { [K in keyof Database]: Database[K] extends unknown[] ? (row: Data
 	comments: c => ex(c.authorId),
 	questions: q => ex(q.authorId),
 	forecasts: f => ex(f.personId),
+	polls: p => ex(p.authorId),
 	cohorts: c => ex(c.id),
 	applications: a => ex(a.id, a.cohortId),
 	forms: f => ex(f.personId, f.cohortId),
