@@ -1,4 +1,4 @@
-// Forms people fill in outside the portal, listed on the Profile page. Each still lives where it was made.
+// Forms people fill in outside the portal, listed on the Account page. Each still lives where it was made.
 import { can, type Role } from './model.ts';
 
 export type FormLink = { label: string; about: string; url: string; members?: boolean };

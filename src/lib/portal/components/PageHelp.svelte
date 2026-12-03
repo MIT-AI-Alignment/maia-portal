@@ -30,7 +30,7 @@
 		'/portal/aisf': { title: 'AI Safety Fundamentals', intro: 'The fellowship: cohorts, sessions, attendance and readings.', sections: ['Taking attendance (facilitators)', 'Missing a session (facilitators)'] },
 		'/portal/membership': { title: 'Member applications', intro: 'Applications to become a member, for exec to review.', sections: ['Reviewing member applications'] },
 		'/portal/applications': { title: 'Application review', intro: 'This term’s AISF applications, with each director’s stance, the AI reviews and scores.' },
-		'/portal/account': { title: 'Profile', intro: 'Your status, role and details. The other tabs have your notifications, your record by term, appreciation and forms.', sections: ['Your profile'] },
+		'/portal/account': { title: 'Account', intro: 'Your status, role and details. The other tabs have your notifications, forms, appreciation and your record by term.', sections: ['Your profile'] },
 		'/portal/checks': { title: 'Checks', intro: 'Whether everything the portal relies on is connected: handbook docs, Slack channels, calendars. Exec only.' },
 		'/portal/handbook': { title: 'Handbook', intro: 'MAIA’s member handbook. Its text is refreshed from the Google Doc.' }
 	};

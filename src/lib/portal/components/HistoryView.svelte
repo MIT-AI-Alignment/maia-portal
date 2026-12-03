@@ -2,7 +2,7 @@
 	// One person's history as a timeline, newest term first: this term's fellowship,
 	// facilitating, member meetings and projects, then what the records hold from before.
 	// Each entry is a few lines; clicking one with more behind it opens it to show all of it.
-	// Shown as the History tab of the Profile page.
+	// Shown as the History tab of the Account page.
 	import { slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { page } from '$app/stores';

@@ -114,7 +114,7 @@
 	] as { label: string; value: string; detail: string; tone: Tone; links?: { label: string; href: string }[] }[];
 	// ?tab=history opens the History tab (old /portal/history/ links land here). Links sent before the
 	// tabs were renamed (?tab=thanks) still open the right one.
-	const TAB_NAMES = { profile: 'Profile', notifications: 'Notifications', history: 'History', appreciation: 'Appreciation', forms: 'Forms' } as const;
+	const TAB_NAMES = { profile: 'Profile', notifications: 'Notifications', forms: 'Forms', appreciation: 'Appreciation', history: 'History' } as const;
 	type Tab = keyof typeof TAB_NAMES;
 	const TABS = Object.keys(TAB_NAMES) as Tab[];
 	const OLD: Record<string, Tab> = { thanks: 'appreciation', account: 'profile' };
@@ -128,7 +128,7 @@
 <div class="p-page narrow">
 	<div class="p-head">
 		<div>
-			<h1>Profile<PageHelp /></h1>
+			<h1>Account<PageHelp /></h1>
 			<p class="p-muted">{person.email}{#if person.joined}, joined {shortDay(person.joined)}{/if}</p>
 		</div>
 		<!-- Your check-in code, for AISF sessions and member meetings. -->

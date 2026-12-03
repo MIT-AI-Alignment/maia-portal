@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Appreciation, a tab of the Profile page: what people thanked you for, what you thanked others for, and
+	// Appreciation, a tab of the Account page: what people thanked you for, what you thanked others for, and
 	// the form to thank someone. A thank-you carries no name unless its sender adds theirs.
 	// ?to=<id> opens the form on that person, ?new=1 opens it empty.
 	import { page } from '$app/stores';
