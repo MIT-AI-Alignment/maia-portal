@@ -11,7 +11,7 @@
 		google: 'Google sign-in did not finish. Try again.',
 		mit: 'Use your MIT Google account (kerberos@mit.edu).',
 		roster: 'That MIT account is not on the MAIA roster yet. Ask an exec to add you.',
-		link: 'That sign-in link has expired. Ask for a new one.'
+		link: 'That sign-in link has expired. Ask for a new code.'
 	};
 
 	let email = '';
@@ -20,6 +20,8 @@
 	let error = '';
 	let search = '';
 	let sent = false;
+	let code = '';
+	let codeError = '';
 
 	// Set when the site has a portal database; otherwise this page is the browser-only demo.
 	$: server = $page.data.portal as import('../+layout.server').PortalServer | null;
@@ -64,6 +66,17 @@
 			method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email })
 		});
 		sent = true;
+		code = '';
+		codeError = '';
+	}
+
+	async function useCode() {
+		codeError = '';
+		const response = await fetch('/portal/auth/code', {
+			method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, code })
+		});
+		if (response.ok) location.assign('/portal/');
+		else codeError = 'That code is not right, or it has expired.';
 	}
 
 	async function exampleSignIn() {
@@ -98,11 +111,19 @@
 		<div class="p-card p-pad p-stack">
 			<div>
 				<h1>Member portal</h1>
-				<p class="p-muted">We email you a sign-in link once. After that you stay signed in on this browser.</p>
+				<p class="p-muted">We send you a 6-digit code{server.codeBy ? ` by ${server.codeBy}` : ''} once. After that you stay signed in on this browser.</p>
 			</div>
 			{#if problem}<p class="p-error" role="alert">{problem}</p>{/if}
 			{#if sent}
-				<p role="status">If {email.trim()} is on the MAIA roster, a link is on its way. It works for 15 minutes.</p>
+				<p role="status">If {email.trim()} is on the MAIA roster, a code is on its way. It works for 15 minutes.</p>
+				<form class="p-stack" on:submit|preventDefault={useCode}>
+					<label class="p-field">
+						<span>6-digit code</span>
+						<input class="p-input" bind:value={code} inputmode="numeric" autocomplete="one-time-code" maxlength="6" required />
+					</label>
+					{#if codeError}<p class="p-error" role="alert">{codeError}</p>{/if}
+					<button title="Sign in with the code we sent you" class="p-btn primary" type="submit">Sign in</button>
+				</form>
 				<button title="Go back and type a different email address" type="button" class="p-btn" on:click={() => (sent = false)}>Use another address</button>
 			{:else}
 				<form class="p-stack" on:submit|preventDefault={sendLink}>
@@ -110,7 +131,7 @@
 						<span>Email MAIA has for you</span>
 						<input class="p-input" type="email" bind:value={email} autocomplete="email" required />
 					</label>
-					<button title="We email a link that signs you in. No password." class="p-btn primary" type="submit">Send sign-in link</button>
+					<button title="We send a 6-digit code that signs you in. No password." class="p-btn primary" type="submit">Send sign-in code</button>
 				</form>
 				{#if server.google}
 					<a title="Sign in with your mit.edu Google account" class="p-btn" href="/portal/auth/google" data-sveltekit-reload>

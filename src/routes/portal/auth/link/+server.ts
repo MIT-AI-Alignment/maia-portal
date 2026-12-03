@@ -1,11 +1,14 @@
-// Sign-in by emailed link: proves the person reads the address MAIA has for them,
-// whatever kind of address it is. One email per browser, since the session that
-// follows lasts six months. Sending needs RESEND_API_KEY and PORTAL_MAIL_FROM; on
-// localhost without them the link is printed to the server log instead.
+// Sign-in by a 6-digit code and a link, sent together: by email (RESEND_API_KEY and
+// PORTAL_MAIL_FROM) and by a Slack DM from Atlas (ATLAS_SLACK_TOKEN), whichever are set up.
+// Either proves the person reads what MAIA has for them. Once per browser, since the
+// session that follows lasts six months. On localhost with neither set up, the code and
+// link are printed to the server log instead. The code is typed in at auth/code.
 import { error, json, redirect } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
 import { configured, sql } from '$lib/server/portal/db';
 import { hash, local, randomToken, startSession } from '$lib/server/portal/session';
+import { canMessage, directMessage } from '$lib/server/portal/atlas';
+import { isExample } from '$lib/portal/model';
 
 const MINUTES = 15;
 
@@ -20,22 +23,27 @@ export async function POST({ request, url }) {
 	if (recent) return json({ ok: true });
 
 	const token = randomToken();
+	const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, '0');
 	await sql()`
-		insert into portal.login_links (token_hash, person_id, expires_at)
-		values (${await hash(token)}, ${person.id}, now() + make_interval(mins => ${MINUTES}))`;
+		insert into portal.login_links (token_hash, person_id, expires_at, code_hash)
+		values (${await hash(token)}, ${person.id}, now() + make_interval(mins => ${MINUTES}), ${await hash(`${person.id}:${code}`)})`;
 	const link = `${url.origin}/portal/auth/link?token=${token}`;
-	if (env.RESEND_API_KEY && env.PORTAL_MAIL_FROM) {
+	// Example accounts belong to nobody: nothing is sent for them.
+	if (isExample(person.id)) return json({ ok: true });
+	const mail = !!env.RESEND_API_KEY && !!env.PORTAL_MAIL_FROM;
+	const messaged = canMessage() && (await directMessage({ id: person.id, email: address }, `Your MAIA portal sign-in code is ${code}. It works for ${MINUTES} minutes.`));
+	if (mail) {
 		const sent = await fetch('https://api.resend.com/emails', {
 			method: 'POST',
 			headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
 			body: JSON.stringify({
-				from: env.PORTAL_MAIL_FROM, to: address, subject: 'Your MAIA portal sign-in link',
-				text: `Hi ${person.name.split(' ')[0]},\n\nOpen this link to sign in to the MAIA member portal:\n\n${link}\n\nIt works for ${MINUTES} minutes. You will stay signed in on that browser for six months.\nIf you did not ask for this, ignore this email.`
+				from: env.PORTAL_MAIL_FROM, to: address, subject: `${code} is your MAIA portal sign-in code`,
+				text: `Hi ${person.name.split(' ')[0]},\n\nYour sign-in code for the MAIA member portal is ${code}.\n\nOr open this link:\n\n${link}\n\nBoth work for ${MINUTES} minutes. You will stay signed in on that browser for six months.\nIf you did not ask for this, ignore this email.`
 			})
 		});
 		if (!sent.ok) console.error('Portal sign-in email failed', sent.status);
-	} else if (local(url)) {
-		console.log(`Portal sign-in link for ${address}: ${link}`);
+	} else if (!messaged && local(url)) {
+		console.log(`Portal sign-in for ${address}: code ${code}, or ${link}`);
 	}
 	return json({ ok: true });
 }

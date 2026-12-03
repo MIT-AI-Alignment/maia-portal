@@ -15,11 +15,14 @@ import { personKey } from '$lib/portal/qr';
 import { env } from '$env/dynamic/private';
 import { examplesOpen } from '$lib/server/portal/session';
 import { waitUntil } from '$lib/server/portal/later';
+import { canMessage } from '$lib/server/portal/atlas';
 
 export type PortalServer = {
 	state: Database;
 	meId: string | null;
 	google: boolean;
+	/** Where a sign-in code is sent: 'email', 'Slack', 'email and Slack', or '' when neither is set up. */
+	codeBy: string;
 	/** Channel names in MAIA's Slack for the Checks page; null when the portal has no Slack connection. */
 	slack: string[] | null;
 	/** Whether the portal can add people to a project's Slack channel and Drive folder. */
@@ -48,6 +51,7 @@ async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): P
 		state: person ? view(d, person) : EMPTY,
 		meId: person?.id ?? null,
 		google: googleConfigured(),
+		codeBy: [env.RESEND_API_KEY && env.PORTAL_MAIL_FROM ? 'email' : '', canMessage() ? 'Slack' : ''].filter(Boolean).join(' and '),
 		// MAIA's real Slack channels are not for example accounts.
 		slack: seesChecks(person) && !isExample(person?.id) ? await slackChannels() : null,
 		connected: connected(),

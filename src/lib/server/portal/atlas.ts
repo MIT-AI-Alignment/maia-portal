@@ -42,6 +42,18 @@ const message = (person: Person, list: Reminder[]) => {
 	return list.length === 1 ? `Hi ${first}. ${line(list[0])}` : `Hi ${first}. A few things from MAIA:\n${list.map(item => `• ${line(item)}`).join('\n')}`;
 };
 
+/** Whether Atlas can send Slack DMs at all. */
+export const canMessage = () => !!token();
+
+/** One Slack DM from Atlas to this person, found in MAIA's Slack by email. False when it was not sent, which includes anyone ATLAS_ONLY holds back. */
+export async function directMessage(person: { id: string; email: string }, text: string): Promise<boolean> {
+	if (!token() || (only().length && !only().includes(person.id))) return false;
+	const found = await slack('users.lookupByEmail', { email: person.email }).catch(() => ({ ok: false }) as { ok: boolean; user?: { id: string } });
+	if (!found.ok || !found.user?.id) return false;
+	const posted = await slack('chat.postMessage', { channel: found.user.id, text }).catch(() => ({ ok: false }));
+	return !!posted.ok;
+}
+
 /** How long one run keeps sending, in milliseconds: inside the five minutes its address is allowed (api/atlas). */
 const BUDGET = 240_000;
 
