@@ -73,7 +73,10 @@
 		return { project, hours: mine.reduce((sum, entry) => sum + entry.hours, 0), updates: mine.length };
 	});
 	$: totalHours = myHours.reduce((sum, row) => sum + row.hours, 0);
-	$: updates = feed($db).slice(0, 6);
+	// Both lists scroll inside their card until someone asks for the whole list.
+	let allUpdates = false;
+	let allForum = false;
+	$: updates = feed($db).slice(0, 40);
 
 	$: activity = [
 		...$db.comments.map(c => ({
@@ -83,7 +86,7 @@
 		...$db.annotations.filter(a => a.note).map(a => ({
 			at: a.createdAt, who: a.authorId, href: `/portal/forum/${a.postId}/`, verb: 'left a margin note on', excerpt: a.note ?? ''
 		}))
-	].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 5);
+	].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 40);
 	$: postTitle = (href: string) => $db.posts.find(p => href.includes(`/${p.id}/`))?.title.replace(/^Linkpost: /, '') ?? 'a post';
 	// Someone waiting on a membership decision sees that their application was submitted.
 	$: applied = $db.membership.filter(m => m.personId === person.id && m.status === 'pending').sort((a, b) => b.at.localeCompare(a.at));
@@ -102,8 +105,7 @@
 	</div>
 
 	<div class="p-grid two">
-		<div class="p-stack" data-tour="yours">
-			<h2 class="col">Yours</h2>
+		<div class="p-stack">
 			{#if applied.length}
 				<section class="p-card">
 					<header><h2>Applications</h2></header>
@@ -120,27 +122,6 @@
 							</li>
 						{/each}
 					</ul>
-				</section>
-			{/if}
-			{#if todo.length}
-				<section class="p-card">
-					<header><h2>To do</h2><span class="p-count">{todo.length}</span></header>
-					{#each todoGroups as group (group.title)}
-						<h3 class="group">{group.title}</h3>
-						<ul class="p-list">
-							{#each group.items as item}
-								<li class="p-row">
-									<span>{item.text}{#if item.note}<span class="p-muted">, {item.note}</span>{/if}</span>
-									<span class="acts">
-										<a class="p-btn small" href={item.href}>{item.action}</a>
-										{#if 'dismiss' in item && item.dismiss}
-											<button title="Hide this notice. Nothing else changes." type="button" class="p-btn small quiet" on:click={() => dismissNotice(item.dismiss ?? '')}>Dismiss</button>
-										{/if}
-									</span>
-								</li>
-							{/each}
-						</ul>
-					{/each}
 				</section>
 			{/if}
 			{#if myProjects.length}
@@ -163,10 +144,92 @@
 					</ul>
 				</section>
 			{/if}
-		</div>
-		<div class="p-stack" data-tour="schedule">
-			<h2 class="col">Schedule</h2>
 			<section class="p-card">
+				<header>
+					<h2>Project activity</h2>
+					<span class="more">
+						{#if updates.length > 4}<button title={allUpdates ? 'Go back to a short list that scrolls' : 'Show the whole list on the page'} type="button" class="p-btn small quiet" on:click={() => (allUpdates = !allUpdates)}>{allUpdates ? 'Show less' : 'Show all'}</button>{/if}
+						<a class="p-link p-small" href="/portal/projects/">All projects</a>
+					</span>
+				</header>
+				<div class="scroll" class:all={allUpdates}>
+					<ul class="p-list">
+						{#each updates as item (item.id)}
+							<li>
+								<a href="/portal/projects/{item.project.id}/" class="activity">
+									<span class="p-small p-muted"><strong>{$peopleById.get(item.authorId)?.name ?? 'Someone'}</strong> on {item.project.name}, {shortDay(item.date)}, {item.hours} h</span>
+									<span class="excerpt">{item.text}</span>
+								</a>
+							</li>
+						{:else}
+							<li class="p-muted">No activity logged yet.</li>
+						{/each}
+					</ul>
+				</div>
+			</section>
+			<section class="p-card">
+				<header>
+					<h2>Forum</h2>
+					<span class="more">
+						{#if activity.length > 4}<button title={allForum ? 'Go back to a short list that scrolls' : 'Show the whole list on the page'} type="button" class="p-btn small quiet" on:click={() => (allForum = !allForum)}>{allForum ? 'Show less' : 'Show all'}</button>{/if}
+						<a class="p-link p-small" href="/portal/forum/">All posts</a>
+					</span>
+				</header>
+				<div class="scroll" class:all={allForum}>
+					<ul class="p-list">
+						{#each activity as item}
+							<li>
+								<a href={item.href} class="activity">
+									<span class="p-small p-muted"><strong>{$peopleById.get(item.who)?.name ?? 'Someone'}</strong> {item.verb} {postTitle(item.href)}, {ago(item.at)}</span>
+									<span class="excerpt">{item.excerpt}</span>
+								</a>
+							</li>
+						{:else}
+							<li class="p-muted">Nothing posted yet.</li>
+						{/each}
+					</ul>
+				</div>
+			</section>
+		</div>
+		<div class="p-stack side">
+			{#if todo.length}
+				<section class="p-card">
+					<header><h2>To do</h2><span class="p-count">{todo.length}</span></header>
+					{#each todoGroups as group (group.title)}
+						<h3 class="group">{group.title}</h3>
+						<ul class="p-list">
+							{#each group.items as item}
+								<li class="p-row">
+									<span>{item.text}{#if item.note}<span class="p-muted">, {item.note}</span>{/if}</span>
+									<span class="acts">
+										<a class="p-btn small" href={item.href}>{item.action}</a>
+										{#if 'dismiss' in item && item.dismiss}
+											<button title="Hide this notice. Nothing else changes." type="button" class="p-btn small quiet" on:click={() => dismissNotice(item.dismiss ?? '')}>Dismiss</button>
+										{/if}
+									</span>
+								</li>
+							{/each}
+						</ul>
+					{/each}
+				</section>
+			{/if}
+			<section class="p-card">
+				<MonthCalendar events={schedule} bind:selected {going} compact />
+				{#if data.calendars.length}
+					<details class="cals" data-tour="calendars">
+						<summary title="Add a MAIA calendar to your own Google Calendar">MAIA calendars</summary>
+						<ul class="p-list">
+					{#each data.calendars as calendar (calendar.key)}
+						<li class="gcal">
+							<span><strong>{calendar.name}</strong><span class="p-small p-muted">{calendar.who}{calendar.shown ? '' : ', events not shown here yet'}</span></span>
+							<a title="Opens Google Calendar and asks to add this calendar to your own" class="p-btn small" href={calendar.addUrl} target="_blank" rel="noreferrer"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add to my calendar</a>
+						</li>
+					{/each}
+						</ul>
+					</details>
+				{/if}
+			</section>
+			<section class="p-card" data-tour="schedule">
 				<header>
 					<h2>{selected === today ? 'Next two weeks' : relativeDay(selected)}</h2>
 					{#if selected === today}<a class="p-link p-small" href="/portal/events/">All events</a>
@@ -182,53 +245,7 @@
 				{/each}
 				{#if data.calendarFailed}<p class="p-empty p-small">A MAIA calendar could not be loaded, so some events may be missing.</p>{/if}
 			</section>
-			<section class="p-card"><MonthCalendar events={schedule} bind:selected {going} compact /></section>
-
-			<section class="p-card">
-				<header><h2>MAIA calendars</h2></header>
-				<ul class="p-list">
-					{#each data.calendars as calendar (calendar.key)}
-						<li class="gcal">
-							<span><strong>{calendar.name}</strong><span class="p-small p-muted">{calendar.who}{calendar.shown ? '' : ', events not shown here yet'}</span></span>
-							<a title="Opens Google Calendar and asks to add this calendar to your own" class="p-btn small" href={calendar.addUrl} target="_blank" rel="noreferrer"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add to my calendar</a>
-						</li>
-					{/each}
-				</ul>
-			</section>
 		</div>
-	</div>
-
-	<h2 class="col around">Around MAIA</h2>
-	<div class="p-grid two even" data-tour="around">
-			<section class="p-card">
-				<header><h2>Project activity</h2><a class="p-link" href="/portal/projects/">All projects</a></header>
-				<ul class="p-list">
-					{#each updates as item (item.id)}
-						<li>
-							<a href="/portal/projects/{item.project.id}/" class="activity">
-								<span class="p-small p-muted"><strong>{$peopleById.get(item.authorId)?.name ?? 'Someone'}</strong> on {item.project.name}, {shortDay(item.date)}, {item.hours} h</span>
-								<span class="excerpt">{item.text}</span>
-							</a>
-						</li>
-					{:else}
-						<li class="p-muted">No activity logged yet.</li>
-					{/each}
-				</ul>
-			</section>
-
-			<section class="p-card">
-				<header><h2>Forum</h2><a class="p-link p-small" href="/portal/forum/">All posts</a></header>
-				<ul class="p-list">
-					{#each activity as item}
-						<li>
-							<a href={item.href} class="activity">
-								<span class="p-small p-muted"><strong>{$peopleById.get(item.who)?.name ?? 'Someone'}</strong> {item.verb} {postTitle(item.href)}, {ago(item.at)}</span>
-								<span class="excerpt">{item.excerpt}</span>
-							</a>
-						</li>
-					{/each}
-				</ul>
-			</section>
 	</div>
 </div>
 
@@ -264,10 +281,12 @@
 	.gcal > span { display: flex; flex-direction: column; min-width: 0; }
 	.gcal strong { font-weight: 600; }
 	.gcal .p-btn { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; }
-	.calnote { margin: 0; border-top: 1px solid var(--maia-border); }
-	/* What each column is for. */
-	.col { font-size: 13px; font-weight: 600; color: var(--maia-muted); margin: 0 0 -8px; }
-	.around { margin: 28px 0 8px; }
-	.p-grid.two.even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
-	@media (max-width: 900px) { .p-grid.two.even { grid-template-columns: minmax(0, 1fr); } }
+	.cals { border-top: 1px solid var(--maia-border); }
+	.cals summary { cursor: pointer; padding: 10px 16px; font-size: 14px; font-weight: 600; }
+	.cals[open] summary { border-bottom: 1px solid var(--maia-border); }
+	.scroll { max-height: 340px; overflow-y: auto; }
+	.scroll.all { max-height: none; }
+	.more { display: inline-flex; align-items: center; gap: 10px; flex: none; }
+	/* On a narrow screen what is waiting and the calendar come first. */
+	@media (max-width: 900px) { .side { order: -1; } }
 </style>

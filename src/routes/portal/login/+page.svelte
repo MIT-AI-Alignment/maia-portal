@@ -6,6 +6,7 @@
 	import { ROLES, type Role } from '$lib/portal/model';
 	import { theme } from '$lib/stores/theme';
 	import RoleTag from '$lib/portal/components/RoleTag.svelte';
+	import CodeBoxes from '$lib/portal/components/CodeBoxes.svelte';
 
 	const PROBLEMS: Record<string, string> = {
 		google: 'Google sign-in did not finish. Try again.',
@@ -70,13 +71,20 @@
 		codeError = '';
 	}
 
+	let checking = false;
 	async function useCode() {
+		if (checking || code.length !== 6) return;
+		checking = true;
 		codeError = '';
 		const response = await fetch('/portal/auth/code', {
 			method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, code })
 		});
 		if (response.ok) location.assign('/portal/');
-		else codeError = 'That code is not right, or it has expired.';
+		else {
+			codeError = 'That code is not right, or it has expired.';
+			code = '';
+			checking = false;
+		}
 	}
 
 	async function exampleSignIn() {
@@ -117,12 +125,12 @@
 			{#if sent}
 				<p role="status">If {email.trim()} is on the MAIA roster, a code is on its way. It works for 15 minutes.</p>
 				<form class="p-stack" on:submit|preventDefault={useCode}>
-					<label class="p-field">
+					<div class="p-field">
 						<span>6-digit code</span>
-						<input class="p-input" bind:value={code} inputmode="numeric" autocomplete="one-time-code" maxlength="6" required />
-					</label>
+						<CodeBoxes bind:value={code} on:complete={useCode} />
+					</div>
 					{#if codeError}<p class="p-error" role="alert">{codeError}</p>{/if}
-					<button title="Sign in with the code we sent you" class="p-btn primary" type="submit">Sign in</button>
+					<button title="Sign in with the code we sent you" class="p-btn primary" type="submit" disabled={code.length !== 6 || checking}>Sign in</button>
 				</form>
 				<button title="Go back and type a different email address" type="button" class="p-btn" on:click={() => (sent = false)}>Use another address</button>
 			{:else}

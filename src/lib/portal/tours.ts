@@ -11,10 +11,10 @@ export const TOURS: Tour[] = [
 		id: 'dashboard', on: path => path === '/portal/',
 		steps: [
 			{ at: 'card:To do', title: 'To do', text: 'What is waiting on you. The button on each line takes you to it. Dismiss removes the line.' },
-			{ at: 'card:Your hours', title: 'Your hours', text: 'Hours you have logged on your projects. Three hours are added for each AISF session you run.' },
+			{ at: '[data-tour="calendars"]', title: 'MAIA calendars', text: 'Open it to add a MAIA calendar to your own Google Calendar.' },
 			{ at: '[data-tour="schedule"]', title: 'Schedule', text: 'Events and your sessions for the next two weeks. Click a day on the calendar to see that day.' },
-			{ at: 'card:MAIA calendars', title: 'MAIA calendars', text: '“Add to my calendar” subscribes your Google Calendar to that calendar.' },
-			{ at: '[data-tour="around"]', title: 'Around MAIA', text: 'Recent project activity and forum posts.' },
+			{ at: 'card:Your hours', title: 'Your hours', text: 'Hours you have logged on your projects. Three hours are added for each AISF session you run.' },
+			{ at: 'card:Project activity', title: 'Activity', text: 'Recent project activity, with forum posts below. Each list scrolls, and Show all opens it in full.' },
 			{ at: side('/portal/projects/'), title: 'Sidebar', text: 'Shared pages are at the top. Below them, Activities (AISF and member meetings) and Projects, each opening a page that lists them all.' },
 			{ at: '.p-user', title: 'Account', text: 'Your bio, year, course and contact details, your check-in QR code, and Sign out at the bottom.' },
 			{ at: '[data-tour="guide"]', title: 'Guide', text: 'Opens this walkthrough for the page you are on.' }

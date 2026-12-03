@@ -5,6 +5,7 @@ import { devLogin, sessionPerson } from '$lib/server/portal/session';
 import { runDueRounds } from '$lib/server/portal/rounds';
 import { syncMemberApplications } from '$lib/server/portal/sync';
 import { checkApplications } from '$lib/server/portal/pangram';
+import { syncPhotos } from '$lib/server/portal/photos';
 import { EMPTY, view } from '$lib/server/portal/view';
 import { calendarsFor } from '$lib/server/portal/calendars';
 import { slackChannels } from '$lib/server/portal/slack';
@@ -43,6 +44,7 @@ async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): P
 	// waitUntil keeps the function alive on Vercel until the sync is done; elsewhere it changes nothing.
 	waitUntil(syncMemberApplications() ?? Promise.resolve());
 	checkApplications();
+	waitUntil(syncPhotos() ?? Promise.resolve());
 	await runDueRounds();
 	const d = await loadDatabase(sql());
 	const id = await sessionPerson(cookies);
