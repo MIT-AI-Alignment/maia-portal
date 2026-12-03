@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Select from '$lib/portal/components/Select.svelte';
+	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { db, isMitEmail, me, signIn } from '$lib/portal/store';
@@ -23,9 +24,20 @@
 	let sent = false;
 	let code = '';
 	let codeError = '';
+	// How the code is sent, where both email and Slack are set up. The last choice is kept on this browser.
+	const WAYS = [['slack', 'Slack'], ['email', 'Email']] as const;
+	let by: 'slack' | 'email' = 'slack';
+	onMount(() => {
+		if (localStorage.getItem('maia-portal-code-by') === 'email') by = 'email';
+	});
+	function choose(way: 'slack' | 'email') {
+		by = way;
+		localStorage.setItem('maia-portal-code-by', way);
+	}
 
 	// Set when the site has a portal database; otherwise this page is the browser-only demo.
 	$: server = $page.data.portal as import('../+layout.server').PortalServer | null;
+	$: choice = !!server?.codeBy.includes(' and ');
 	$: problem = PROBLEMS[$page.url.searchParams.get('problem') ?? ''] ?? '';
 	$: if ($me) goto('/portal/', { replaceState: true });
 	$: address = email.trim().toLowerCase();
@@ -64,7 +76,7 @@
 
 	async function sendLink() {
 		await fetch('/portal/auth/link', {
-			method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email })
+			method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, ...(choice ? { by } : {}) })
 		});
 		sent = true;
 		code = '';
@@ -119,11 +131,11 @@
 		<div class="p-card p-pad p-stack">
 			<div>
 				<h1>Member portal</h1>
-				<p class="p-muted">We send you a 6-digit code{server.codeBy ? ` by ${server.codeBy}` : ''} once. After that you stay signed in on this browser.</p>
+				<p class="p-muted">We send you a 6-digit code{server.codeBy && !choice ? ` by ${server.codeBy}` : ''} once. After that you stay signed in on this browser.</p>
 			</div>
 			{#if problem}<p class="p-error" role="alert">{problem}</p>{/if}
 			{#if sent}
-				<p role="status">If {email.trim()} is on the MAIA roster, a code is on its way. It works for 15 minutes.</p>
+				<p role="status">If {email.trim()} is on the MAIA roster, a code is on its way{choice ? ` by ${by === 'slack' ? 'Slack' : 'email'}` : ''}. It works for 15 minutes.</p>
 				<form class="p-stack" on:submit|preventDefault={useCode}>
 					<div class="p-field">
 						<span>6-digit code</span>
@@ -139,6 +151,16 @@
 						<span>Email MAIA has for you</span>
 						<input class="p-input" type="email" bind:value={email} autocomplete="email" required />
 					</label>
+					{#if choice}
+						<div class="p-field">
+							<span id="code-by">Send the code by</span>
+							<div class="choice" role="radiogroup" aria-labelledby="code-by">
+								{#each WAYS as [way, label]}
+									<button type="button" role="radio" aria-checked={by === way} on:click={() => choose(way)}>{label}</button>
+								{/each}
+							</div>
+						</div>
+					{/if}
 					<button title="We send a 6-digit code that signs you in. No password." class="p-btn primary" type="submit">Send sign-in code</button>
 				</form>
 				{#if server.google}
@@ -240,6 +262,10 @@
 
 <style>
 	.as { display: flex; flex-wrap: wrap; gap: 6px; }
+	.choice { display: flex; border: 1px solid var(--maia-border); border-radius: 6px; overflow: hidden; }
+	.choice button { flex: 1; padding: 8px 12px; font: inherit; font-size: 14px; font-weight: 600; color: var(--maia-muted); background: none; border: 0; cursor: pointer; }
+	.choice button + button { border-left: 1px solid var(--maia-border); }
+	.choice button[aria-checked='true'] { color: var(--maia-ink); background: var(--p-mark); }
 	.login { max-width: 400px; margin: 0 auto; padding: 56px 16px; display: flex; flex-direction: column; gap: 24px; }
 	.logo img { height: 40px; width: auto; }
 	.examples { display: flex; flex-direction: column; gap: 8px; }

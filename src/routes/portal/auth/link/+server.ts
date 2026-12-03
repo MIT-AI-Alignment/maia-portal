@@ -1,5 +1,6 @@
 // Sign-in by a 6-digit code and a link, sent together: by email (RESEND_API_KEY and
-// PORTAL_MAIL_FROM) and by a Slack DM from Atlas (ATLAS_SLACK_TOKEN), whichever are set up.
+// PORTAL_MAIL_FROM) or by a Slack DM from Atlas (ATLAS_SLACK_TOKEN). With both set up the person
+// chooses on the sign-in page (`by`); a Slack message that cannot be delivered goes by email instead.
 // Either proves the person reads what MAIA has for them. Once per browser, since the
 // session that follows lasts six months. On localhost with neither set up, the code and
 // link are printed to the server log instead. The code is typed in at auth/code.
@@ -14,7 +15,7 @@ const MINUTES = 15;
 
 export async function POST({ request, url }) {
 	if (!configured()) error(404);
-	const { email } = (await request.json()) as { email?: string };
+	const { email, by } = (await request.json()) as { email?: string; by?: string };
 	const address = String(email ?? '').trim().toLowerCase();
 	const [person] = await sql()<{ id: string; name: string }[]>`select id, name from portal.people where lower(email) = ${address}`;
 	// The answer is the same whether or not the address is on the roster.
@@ -31,8 +32,9 @@ export async function POST({ request, url }) {
 	// Example accounts belong to nobody: nothing is sent for them.
 	if (isExample(person.id)) return json({ ok: true });
 	const mail = !!env.RESEND_API_KEY && !!env.PORTAL_MAIL_FROM;
-	const messaged = canMessage() && (await directMessage({ id: person.id, email: address }, `Your MAIA portal sign-in code is ${code}. It works for ${MINUTES} minutes.`));
-	if (mail) {
+	const slack = by !== 'email' || !mail;
+	const messaged = slack && canMessage() && (await directMessage({ id: person.id, email: address }, `Your MAIA portal sign-in code is ${code}. It works for ${MINUTES} minutes.`));
+	if (mail && !messaged) {
 		const sent = await fetch('https://api.resend.com/emails', {
 			method: 'POST',
 			headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
