@@ -506,7 +506,7 @@ export const HANDBOOK: HandbookDoc[] = [
 				]
 			},
 			{
-				"heading": "Games and team bonding",
+				"heading": "Team building",
 				"text": [
 					"Games nights and other events for members and organizers to get to know each other."
 				]

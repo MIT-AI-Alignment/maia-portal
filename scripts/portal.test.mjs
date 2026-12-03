@@ -135,11 +135,12 @@ test('a fellow is not sent what only organizers and execs may see', () => {
 	assert.ok(seen.people.every(p => p.id === fellow.id || facilitators.includes(p.id) || p.email === ''));
 });
 
-test('organizers get ratings but not what fellows wrote; execs get everything', () => {
+test('organizers read forms only from the cohorts they facilitate; execs get everything', () => {
 	const organizer = world.people.find(p => p.role === 'organizer');
+	const theirs = new Set(world.cohorts.filter(c => c.facilitatorIds.includes(organizer.id)).map(c => c.id));
 	const seen = view(world, organizer);
 	assert.equal(seen.forms.length, world.forms.length);
-	assert.ok(seen.forms.every(f => f.personId === organizer.id || (f.takeaway === '' && f.improve === '')));
+	assert.ok(seen.forms.every(f => f.personId === organizer.id || theirs.has(f.cohortId) || (f.takeaway === '' && f.improve === '')));
 	assert.equal(seen.applications.length, 0);
 	assert.ok(seen.people.every(p => p.id === organizer.id || p.card === undefined));
 	assert.ok(seen.switches.every(s => s.personId === organizer.id || (s.kind === 'makeup' && s.status === 'approved' && s.reason === '')));
@@ -171,10 +172,10 @@ test('membership applications: exec review, facilitators give context on their o
 	assert.equal(ACTIONS.weighIn(ctx(exec, d), application.id, 'Maybe'), undefined);
 	const reviewed = ACTIONS.weighIn(ctx(exec, d), application.id, 'Weak accept', 'Engaged all term');
 	assert.deepEqual(reviewed.membership[0].reviews.map(r => [r.by, r.stance]), [[exec.id, 'Weak accept']]);
-	assert.equal(ACTIONS.giveContext(ctx(other, reviewed), application.id, { engagement: 10 }, 'x'), undefined, 'only their own facilitators');
-	assert.equal(ACTIONS.giveContext(ctx(organizer, reviewed), application.id, { engagement: 4 }, ''), undefined, 'a standing is one of the percentiles on offer');
-	const after = ACTIONS.giveContext(ctx(organizer, reviewed), application.id, { engagement: 10, made_up: 5 }, 'Always prepared');
-	assert.deepEqual(after.membership[0].context.map(c => [c.by, c.ratings, c.note]), [[organizer.id, { engagement: 10 }, 'Always prepared']]);
+	assert.equal(ACTIONS.giveContext(ctx(other, reviewed), application.id, { understanding: 10 }, 'x'), undefined, 'only their own facilitators');
+	assert.equal(ACTIONS.giveContext(ctx(organizer, reviewed), application.id, { understanding: 4 }, ''), undefined, 'a standing is one of the percentiles on offer');
+	const after = ACTIONS.giveContext(ctx(organizer, reviewed), application.id, { understanding: 10, made_up: 5 }, 'Always prepared');
+	assert.deepEqual(after.membership[0].context.map(c => [c.by, c.ratings, c.note]), [[organizer.id, { understanding: 10 }, 'Always prepared']]);
 	const seen = view(after, organizer).membership;
 	assert.equal(seen.length, 1);
 	assert.deepEqual(seen[0].reviews, [], 'no exec reviews, and not who said what');
@@ -251,8 +252,34 @@ test('projects: proposals need an exec, access follows the project, and the logb
 
 	d = ACTIONS.logUpdate(ctx(other, d), id, { date: '2026-11-24', hours: 2.3, text: 'Read two papers' });
 	assert.equal(d.projects[0].log[0].hours, 2.25);
+	// Entries can be changed or deleted by whoever wrote them, the project's leads and exec; not by other contributors.
+	const theirs = d.projects[0].log[0].id;
+	const entry = db => db.projects[0].log.find(item => item.id === theirs);
+	d = ACTIONS.editLogEntry(ctx(other, d), id, theirs, { date: '2026-11-23', hours: 3, text: 'Read three papers' });
+	assert.deepEqual([entry(d).date, entry(d).hours, entry(d).text, entry(d).authorId], ['2026-11-23', 3, 'Read three papers', other.id]);
+	assert.equal(entry(ACTIONS.editLogEntry(ctx(other, d), id, theirs, { date: '2099-01-01', hours: 1, text: 'x' }) ?? d).date, '2026-11-23');
+	d = ACTIONS.editLogEntry(ctx(member, d), id, theirs, { date: '2026-11-23', hours: 2, text: 'Read two papers' });
+	assert.equal(entry(d).hours, 2);
+	assert.equal(entry(ACTIONS.editLogEntry(ctx(exec, d), id, theirs, { date: '2026-11-23', hours: 1, text: 'Read a paper' })).hours, 1);
+	const leads = ACTIONS.logUpdate(ctx(member, d), id, { date: '2026-11-24', hours: 1, text: 'Planning' });
+	const lead = leads.projects[0].log[0].id;
+	assert.equal(ACTIONS.editLogEntry(ctx(other, leads), id, lead, { date: '2026-11-24', hours: 9, text: 'Planning' }).projects[0].log[0].hours, 1);
+	assert.equal(ACTIONS.removeLogEntry(ctx(other, leads), id, lead).projects[0].log.length, 2);
+	assert.equal(entry(ACTIONS.removeLogEntry(ctx(exec, d), id, theirs)), undefined);
 	assert.equal(ACTIONS.logUpdate(ctx(other, d), id, { date: '2099-01-01', hours: 1, text: 'From the future' }), undefined);
 	assert.equal(typeof ACTIONS.leaveProject(ctx(member, d), id), 'string');
+
+	// Anyone who can see a project adds themselves as a viewer: listed on it, never on it, and off again the same way.
+	const third = world.people.find(p => p.role === 'member' && p.id !== member.id && p.id !== other.id);
+	let watched = ACTIONS.viewProject(ctx(third, d), id);
+	assert.deepEqual(watched.projects[0].viewerIds, [third.id]);
+	assert.equal(onProject(watched.projects[0], third.id), false);
+	assert.equal(ACTIONS.logUpdate(ctx(third, watched), id, { date: '2026-11-24', hours: 1, text: 'Just watching' }), undefined);
+	assert.equal(ACTIONS.viewProject(ctx(other, watched), id), undefined);
+	assert.equal(ACTIONS.viewProject(ctx(as('fellow'), watched), id), undefined);
+	// A viewer who is given a place stops being a viewer.
+	assert.deepEqual(ACTIONS.setProjectRole(ctx(member, watched), id, third.id, 'contributor').projects[0].viewerIds, []);
+	assert.deepEqual(ACTIONS.viewProject(ctx(third, watched), id).projects[0].viewerIds, []);
 
 	// Ten days after their last entry both are reminded, unless they have stepped back.
 	const later = new Date('2026-12-05T12:00:00Z');
@@ -435,13 +462,24 @@ test('AISF facilitation counts three hours a session, and a covered session goes
 	assert.ok(before.length > 0 && before.every(entry => entry.hours === 3));
 	assert.equal(hours(before), before.length * 3);
 
+	// It logs automatically: nobody can write an entry, and nobody is reminded to, however long ago the last session was.
+	const { automatic, overdue } = await import('../src/lib/portal/projects.ts');
+	const muchLater = new Date('2027-03-01T12:00:00Z');
+	assert.ok(automatic(project) && !automatic(world.projects.find(p => !p.tool)));
+	assert.equal(ACTIONS.logUpdate(ctx(away), project.id, { date: '2026-11-20', hours: 1, text: 'By hand' }), undefined);
+	assert.deepEqual(overdue(project, muchLater), []);
+	assert.ok(!notices(world, away, muchLater).some(n => n.kind === 'projectUpdate' && n.href.includes(project.id)));
+
 	// Only the cohort's own facilitator can say they are away; someone else then covers.
 	assert.equal(ACTIONS.setAway(ctx(other), cohort.id, 2, true), undefined);
 	let d = ACTIONS.setAway(ctx(away), cohort.id, 2, true);
 	assert.equal(mine(d).length, before.length - 1);
-	assert.equal(ACTIONS.coverSession(ctx(away, d), cohort.id, 2, away.id, true), undefined);
-	d = ACTIONS.coverSession(ctx(other, d), cohort.id, 2, away.id, true);
-	assert.ok(activity(d, project, now).some(entry => entry.authorId === other.id && entry.text === `covered ${cohort.id} for ${away.name}, week 2`));
+	// Cover is for the session: its own facilitators cannot cover it, anyone else running AISF can.
+	assert.equal(ACTIONS.coverSession(ctx(away, d), cohort.id, 2, true), undefined);
+	d = ACTIONS.coverSession(ctx(other, d), cohort.id, 2, true);
+	assert.ok(activity(d, project, now).some(entry => entry.authorId === other.id && entry.text === `covered ${cohort.id}, week 2`));
+	d = ACTIONS.coverSession(ctx(other, d), cohort.id, 2, false);
+	assert.ok(!activity(d, project, now).some(entry => entry.authorId === other.id && entry.text === `covered ${cohort.id}, week 2`));
 	d = ACTIONS.setAway(ctx(away, d), cohort.id, 2, false);
 	assert.equal(mine(d).length, before.length);
 
@@ -453,6 +491,14 @@ test('AISF facilitation counts three hours a session, and a covered session goes
 	const after = d.cohorts.find(c => c.id === cohort.id);
 	assert.ok(!after.confirmed.some(item => item.week === 3 && item.personId === away.id));
 	assert.ok(after.away.some(item => item.week === 3 && item.personId === away.id));
+	// Asking for cover marks the request; taking it back leaves them away. Saying no again keeps the request.
+	assert.equal(ACTIONS.requestCover(ctx(other, d), cohort.id, 3, true), undefined);
+	d = ACTIONS.requestCover(ctx(away, d), cohort.id, 3, true);
+	assert.ok(d.cohorts.find(c => c.id === cohort.id).away.some(item => item.week === 3 && item.personId === away.id && item.cover));
+	d = ACTIONS.answerSession(ctx(away, d), cohort.id, 3, 'no');
+	assert.ok(d.cohorts.find(c => c.id === cohort.id).away.some(item => item.week === 3 && item.personId === away.id && item.cover));
+	d = ACTIONS.requestCover(ctx(away, d), cohort.id, 3, false);
+	assert.ok(d.cohorts.find(c => c.id === cohort.id).away.some(item => item.week === 3 && item.personId === away.id && !item.cover));
 	d = ACTIONS.answerSession(ctx(away, d), cohort.id, 3, null);
 	assert.ok(!d.cohorts.find(c => c.id === cohort.id).away.some(item => item.week === 3 && item.personId === away.id));
 });
@@ -565,7 +611,7 @@ test('a project keeps a valid Slack channel, and the checks say whether it exist
 	assert.equal(about(['other']), 'bad');
 });
 
-import { contactOf } from '../src/lib/portal/projects.ts';
+import { contactOf, onProject } from '../src/lib/portal/projects.ts';
 
 test('a project has one point of contact, who must be one of its leads', () => {
 	const d = seed();
@@ -583,14 +629,17 @@ test('a project has one point of contact, who must be one of its leads', () => {
 	assert.equal(contactOf({ ...named, leadIds: [lead.id] }), lead.id);
 });
 
-test('what fellows wrote on the weekly form reaches AISF directors and nobody else', () => {
+test('what fellows wrote on the weekly form reaches their facilitators and AISF directors, nobody else', () => {
 	const world = seed();
 	const fellow = world.people.find(p => p.cohortId);
 	const wrote = { ...world, forms: [{ id: 'f1', personId: fellow.id, week: 1, cohortId: fellow.cohortId, session: 6, readings: 5, facilitation: 6, takeaway: 'an idea', improve: 'more time', at: '2026-10-01' }] };
-	const organizer = wrote.people.find(p => p.role === 'organizer' && !p.titles?.length);
+	const facilitates = new Set(wrote.cohorts.find(c => c.id === fellow.cohortId).facilitatorIds);
+	const organizer = wrote.people.find(p => p.role === 'organizer' && !p.titles?.length && !facilitates.has(p.id));
+	const facilitator = wrote.people.find(p => facilitates.has(p.id) && p.role === 'organizer');
 	const director = { ...organizer, titles: ['Director of AISF'] };
 	const withDirector = { ...wrote, people: wrote.people.map(p => (p.id === director.id ? director : p)) };
 	assert.equal(view(withDirector, director).forms[0].takeaway, 'an idea');
+	if (facilitator) assert.equal(view(wrote, facilitator).forms[0].takeaway, 'an idea');
 	assert.equal(view(wrote, organizer).forms[0].takeaway, '');
 	assert.equal(view(wrote, organizer).forms[0].session, 0);
 });
@@ -718,7 +767,12 @@ test('projects: marking yourself inactive is noted in the activity, and settings
 	assert.equal(ACTIONS.setProjectActive(ctx(exec, d), id, false), undefined);
 	assert.equal(project(ACTIONS.removeLogEntry(ctx(exec, d), id, note.id)).log.length, 2);
 	assert.equal(daysQuiet(project(d), exec.id, new Date('2026-11-24T12:00:00Z')), 14);
-	assert.equal(project(ACTIONS.setProjectActive(ctx(exec, d), id, true)).log[0].status, 'active');
+	// Active again the same day: the inactive note is taken back and nothing is added.
+	const sameDay = project(ACTIONS.setProjectActive(ctx(exec, d), id, true));
+	assert.deepEqual([sameDay.inactiveIds.includes(exec.id), sameDay.log.length, sameDay.log.some(entry => entry.status)], [false, 1, false]);
+	// On a later day it is noted.
+	const later = project(ACTIONS.setProjectActive({ ...ctx(exec, d), now: () => '2026-11-25T12:00:00.000Z' }, id, true));
+	assert.deepEqual([later.log[0].status, later.log.length], ['active', 3]);
 
 	assert.equal(driveFolder('https://drive.google.com/drive/folders/1tJ_o7dHHuXQ96USZI9oz_XV4dyd9PVzl?usp=sharing'), '1tJ_o7dHHuXQ96USZI9oz_XV4dyd9PVzl');
 	assert.equal(typeof ACTIONS.setProjectFacts(ctx(exec, d), id, { slack: 'banner', drive: 'https://example.com/folder' }), 'string');
@@ -781,4 +835,166 @@ test('a Slack channel link gives its id', async () => {
 	assert.equal(slackId('C0C5W762TLG'), 'C0C5W762TLG');
 	assert.equal(slackId('aisf-facilitators'), '');
 	assert.equal(slackUrl('C0C5W762TLG'), 'https://slack.com/app_redirect?channel=C0C5W762TLG');
+});
+
+test('button labels sit centred: no button gets different padding above and below its label', async () => {
+	// The label is centred by the box alone. Uneven padding nudged it off centre more than once, so it is not allowed.
+	const { readFileSync, readdirSync, statSync } = await import('node:fs');
+	const { join } = await import('node:path');
+	const files = [];
+	const walk = dir => { for (const name of readdirSync(dir)) { const path = join(dir, name); statSync(path).isDirectory() ? walk(path) : /\.(svelte|css)$/.test(path) && files.push(path); } };
+	walk('src/routes/portal');
+	walk('src/lib/portal');
+	const uneven = [];
+	for (const file of files) {
+		const text = readFileSync(file, 'utf8');
+		const styles = file.endsWith('.css') ? text : (text.match(/<style[^>]*>([\s\S]*?)<\/style>/)?.[1] ?? '');
+		for (const [, selector, body] of styles.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+			if (!/button|p-btn/.test(selector)) continue;
+			for (const [, value] of body.matchAll(/(?:^|;)\s*padding\s*:\s*([^;]+)/g)) {
+				const parts = value.trim().split(/\s+/);
+				if ((parts.length === 3 || parts.length === 4) && parts[0] !== parts[2]) uneven.push(`${file}: ${selector.trim()} { padding: ${value.trim()} }`);
+			}
+			if (/padding-(top|bottom)\s*:/.test(body)) uneven.push(`${file}: ${selector.trim()} sets padding-top or padding-bottom`);
+		}
+	}
+	const { css, CURRENT } = await import('../src/lib/portal/design.ts');
+	for (const rule of css(CURRENT).match(/\.portal \.p-btn(\.small)? \{[^}]*\}/g) ?? []) {
+		const value = rule.match(/padding:\s*([^;]+)/)?.[1].trim().split(/\s+/) ?? [];
+		if ((value.length === 3 || value.length === 4) && value[0] !== value[2]) uneven.push(`design.ts: ${rule}`);
+	}
+	assert.deepEqual(uneven, []);
+});
+
+test('facilitator reflections reach that cohort’s facilitators, AISF directors and exec, nobody else', () => {
+	const world = seed();
+	const cohort = world.cohorts[0];
+	const reflection = { id: 'r1', by: cohort.facilitatorIds[0], cohortId: cohort.id, week: 1, discussion: 6, pacing: 5, engagement: 6, notes: 'went well', at: '2026-10-01' };
+	const wrote = { ...world, reflections: [reflection] };
+	const own = wrote.people.find(p => cohort.facilitatorIds.includes(p.id));
+	const other = wrote.people.find(p => p.role === 'organizer' && !p.titles?.length && !cohort.facilitatorIds.includes(p.id));
+	const fellow = wrote.people.find(p => p.cohortId === cohort.id);
+	assert.equal(view(wrote, own).reflections.length, 1);
+	assert.equal(view(wrote, other).reflections.length, 0);
+	assert.equal(view(wrote, fellow).reflections.length, 0);
+	assert.equal(view(wrote, wrote.people.find(p => p.role === 'exec')).reflections.length, 1);
+});
+
+// --- Example accounts and real accounts never meet ---------------------------------
+
+const { world: side, merge } = await import('../src/lib/server/portal/worlds.ts');
+
+test('real accounts are sent no example record, and example accounts nothing real', () => {
+	const exec = as('exec');
+	const project = world.projects[0];
+	const examples = [
+		{ ...exec, id: 'example-exec', name: 'Example exec', email: 'example-exec@example.org', cohortId: undefined },
+		{ ...as('fellow'), id: 'example-fellow', name: 'Example fellow 1', email: 'example-fellow@example.org', cohortId: 'Example' }
+	];
+	const d = {
+		...world,
+		people: [...world.people, ...examples],
+		cohorts: [...world.cohorts, { ...world.cohorts[0], id: 'Example', facilitatorIds: ['example-exec'] }],
+		forms: [...world.forms, { ...(world.forms[0] ?? {}), id: 'example-form', personId: 'example-fellow', cohortId: 'Example', week: 1 }],
+		projects: world.projects.map(p => (p.id === project.id ? { ...p, contributorIds: [...p.contributorIds, 'example-fellow'], log: [{ id: 'x1', authorId: 'example-fellow', date: '2026-11-01', hours: 1, text: 'Example work', at: '2026-11-01T12:00:00Z' }, ...p.log] } : p))
+	};
+	// A made-up entry under a real person's name is shown to nobody, and kept.
+	d.projects = d.projects.map(p => (p.id === project.id ? { ...p, log: [{ id: 'example-made-up', authorId: exec.id, date: '2026-11-02', hours: 1, text: 'Made up', at: '2026-11-02T12:00:00Z' }, ...p.log] } : p));
+	const real = JSON.stringify(view(d, exec));
+	assert.doesNotMatch(real, /example-|"Example"/);
+	const sandbox = view(d, examples[0]);
+	assert.deepEqual(sandbox.people.map(p => p.id).sort(), ['example-exec', 'example-fellow']);
+	const text = JSON.stringify(sandbox);
+	for (const person of world.people) assert.ok(!text.includes(person.email), `${person.name} is not sent to an example account`);
+	assert.deepEqual(sandbox.cohorts.map(c => c.id), ['Example']);
+	assert.deepEqual(sandbox.projects.map(p => [p.id, p.contributorIds, p.links, p.log.length]), [[project.id, ['example-fellow'], [], 1]]);
+
+	// An example account's change reaches example records only.
+	const changed = side(d, true);
+	const tried = {
+		...changed,
+		people: [...changed.people.map(p => (p.id === 'example-fellow' ? { ...p, name: 'Renamed' } : p)), { ...exec, id: 'intruder' }],
+		projects: changed.projects.map(p => ({ ...p, name: 'Hijacked', contributorIds: [] })),
+		cohorts: []
+	};
+	const after = merge(d, tried, true);
+	assert.equal(after.people.find(p => p.id === 'example-fellow').name, 'Renamed');
+	assert.equal(after.people.find(p => p.id === 'intruder'), undefined);
+	assert.equal(after.people.length, d.people.length);
+	const kept = after.projects.find(p => p.id === project.id);
+	assert.equal(kept.name, project.name);
+	assert.deepEqual(kept.contributorIds, project.contributorIds, 'the example left; the real people stay');
+	assert.deepEqual(after.cohorts.map(c => c.id), world.cohorts.map(c => c.id), 'real cohorts stay; the example cohort went');
+
+	// A real account's change to a project keeps the example people it was never sent.
+	const mine = side(d, false);
+	const renamed = merge(d, { ...mine, projects: mine.projects.map(p => (p.id === project.id ? { ...p, name: 'New name' } : p)) }, false);
+	const both = renamed.projects.find(p => p.id === project.id);
+	assert.equal(both.name, 'New name');
+	assert.ok(both.contributorIds.includes('example-fellow'));
+	assert.equal(both.log.filter(entry => entry.authorId === 'example-fellow').length, 1);
+	assert.ok(both.log.some(entry => entry.id === 'example-made-up'));
+	assert.ok(!JSON.stringify(sandbox).includes('Made up'));
+	assert.ok(renamed.people.some(p => p.id === 'example-fellow'));
+	assert.deepEqual(merge(d, mine, false).projects, d.projects, 'nothing changed, nothing rewritten');
+});
+
+// --- Personal check-in codes and checking in --------------------------------------
+
+const { codeFor, personKey, readCode, STEP_MS } = await import('../src/lib/portal/qr.ts');
+
+test('a check-in code names its person, changes every 30 seconds and cannot be forged', async () => {
+	const secret = 'test-secret';
+	const now = Date.UTC(2026, 10, 30, 18);
+	const code = await codeFor(await personKey(secret, 'abc'), 'abc', now);
+	assert.equal(await readCode(secret, code, now), 'abc');
+	assert.equal(await readCode(secret, code, now + STEP_MS), 'abc', 'a little clock difference is fine');
+	assert.equal(await readCode(secret, code, now + 5 * STEP_MS), null, 'an old screenshot stops working');
+	assert.notEqual(await codeFor(await personKey(secret, 'abc'), 'abc', now + STEP_MS), code);
+	assert.equal(await readCode('other-secret', code, now), null);
+	// Someone's own key draws only their code: swapping the name breaks the signature.
+	assert.equal(await readCode(secret, code.replace(':abc:', ':xyz:'), now), null);
+	const forged = await codeFor(await personKey(secret, 'abc'), 'xyz', now);
+	assert.equal(await readCode(secret, forged, now), null);
+	assert.equal(await readCode(secret, 'https://example.com', now), null);
+});
+
+test('checking in twice changes nothing, and only organizers or the event’s project check people in', () => {
+	const organizer = as('organizer') ?? as('exec');
+	const fellow = as('fellow');
+	const once = ACTIONS.checkIn(ctx(organizer), 'event-x', fellow.id);
+	assert.deepEqual(once.checkins['event-x'], [fellow.id]);
+	assert.equal(ACTIONS.checkIn(ctx(organizer, once), 'event-x', fellow.id), undefined);
+	assert.equal(ACTIONS.checkIn(ctx(fellow), 'event-x', fellow.id), undefined);
+	assert.equal(ACTIONS.checkIn(ctx(organizer), 'event-x', 'nobody'), undefined);
+});
+
+// --- Atlas, the reminder bot ----------------------------------------------------------
+
+const { reminders } = await import('../src/lib/portal/atlas.ts');
+const { sessionOf } = await import('../src/lib/portal/aisf.ts');
+
+test('Atlas reminds facilitators and fellows the day before a session, and respects muted reminders', () => {
+	const cohort = world.cohorts.find(c => c.facilitatorIds.length && world.people.some(p => p.cohortId === c.id));
+	const session = sessionOf(world, cohort.id, 3);
+	const before = new Date(new Date(session.start).getTime() - 20 * 3600 * 1000);
+	const list = reminders(world, before).filter(r => r.kind === 'sessions' && r.key.startsWith(`session:${cohort.id}:3:`));
+	const fellows = world.people.filter(p => p.cohortId === cohort.id).map(p => p.id);
+	for (const id of [...cohort.facilitatorIds, ...fellows]) assert.ok(list.some(r => r.personId === id), `${id} is reminded`);
+	assert.match(list.find(r => r.personId === cohort.facilitatorIds[0]).text, /^Tomorrow you are facilitating/);
+	// Two days before, nothing yet; once it has started, nothing.
+	assert.equal(reminders(world, new Date(new Date(session.start).getTime() - 48 * 3600 * 1000)).filter(r => r.key.startsWith(`session:${cohort.id}:3:`)).length, 0);
+	assert.equal(reminders(world, new Date(new Date(session.start).getTime() + 60000)).filter(r => r.key.startsWith(`session:${cohort.id}:3:`)).length, 0);
+	// Someone who switched session reminders off is left out.
+	const muted = { ...world, people: world.people.map(p => (p.id === fellows[0] ? { ...p, muted: ['sessions'] } : p)) };
+	assert.ok(!reminders(muted, before).some(r => r.personId === fellows[0] && r.kind === 'sessions'));
+	// Keys are stable, so the server sends each once.
+	assert.deepEqual(reminders(world, before).map(r => r.key), reminders(world, new Date(before.getTime() + 3600 * 1000)).map(r => r.key).filter(key => reminders(world, before).some(r => r.key === key)));
+});
+
+test('Atlas never reminds example accounts', () => {
+	const example = { ...as('fellow'), id: 'example-fellow', cohortId: world.cohorts[0].id };
+	const d = { ...world, people: [...world.people, example] };
+	const session = sessionOf(d, example.cohortId, 2);
+	assert.ok(!reminders(d, new Date(new Date(session.start).getTime() - 3600 * 1000)).some(r => r.personId === 'example-fellow'));
 });

@@ -23,7 +23,8 @@
 	$: name = (id: string) => $peopleById.get(id)?.name ?? 'Someone';
 	// By first name, so a list reads the same every time.
 	$: sorted = (ids: string[]) => [...ids].sort((a, b) => name(a).localeCompare(name(b)));
-	$: active = $db.projects.filter(p => p.status === 'active').sort((a, b) => Number(onProject(b, person.id)) - Number(onProject(a, person.id)) || a.name.localeCompare(b.name));
+	// Alphabetical, whether or not you are on them; the Joined mark shows which are yours.
+	$: active = $db.projects.filter(p => p.status === 'active').sort((a, b) => a.name.localeCompare(b.name));
 	$: proposed = $db.projects.filter(p => p.status === 'proposed');
 	$: closed = $db.projects.filter(p => p.status === 'closed');
 	// Logged hours plus the ones counted automatically (facilitated sessions).
@@ -138,7 +139,7 @@
 				<li class="p-card p-pad card">
 					<div class="p-row top">
 						<h3><i class={project.icon} aria-hidden="true"></i><a class="title" href="/portal/projects/{project.id}/">{project.name}</a><span class="p-tag see" title="Who can see this project">{audience(project)}</span></h3>
-						{#if mine}<span class="p-tag organizer">{project.inactiveIds.includes(person.id) ? 'Joined, inactive' : 'Joined'}</span>{/if}
+						{#if mine}<span class="p-tag organizer">{project.inactiveIds.includes(person.id) ? 'Joined, inactive' : 'Joined'}</span>{:else if project.viewerIds?.includes(person.id)}<span class="p-tag">Viewer</span>{/if}
 					</div>
 					<p>{project.summary}</p>
 					{#if project.leadIds.length}

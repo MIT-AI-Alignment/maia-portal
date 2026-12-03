@@ -9,6 +9,7 @@ import { env } from '$env/dynamic/private';
 import { essay, essayParts } from '$lib/portal/memberApps';
 import type { MembershipApplication } from '$lib/portal/model';
 import { load, save, sql, transact } from './db';
+import { waitUntil } from './later';
 
 const API = 'https://text.external-api.pangram.com';
 const EVERY = 10 * 60 * 1000;
@@ -68,7 +69,8 @@ export function checkApplications(): void {
 	if (!env.PANGRAM_API_KEY || !left || running || Date.now() - last < EVERY) return;
 	last = Date.now();
 	running = true;
-	(async () => {
+	// Carries on after the page is sent; waitUntil keeps the function alive for it on Vercel.
+	waitUntil((async () => {
 		try {
 			const d = await load(sql());
 			// Only applications still to be decided: each check costs money, and a decided one no longer needs it.
@@ -88,5 +90,5 @@ export function checkApplications(): void {
 		} finally {
 			running = false;
 		}
-	})();
+	})());
 }

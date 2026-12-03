@@ -22,7 +22,7 @@
 </script>
 
 {#if isVisible}
-	<div class="bg-maia-800 dark:bg-maia-600 min-h-11 py-2 flex items-center justify-center w-full relative">
+	<div class="site-banner bg-maia-800 dark:bg-maia-600 min-h-11 py-2 flex items-center justify-center w-full relative">
 		<div class="flex flex-col items-center pl-8 pr-14">
 			<p class="text-white text-center">
 				{CONFIG.banner.text}

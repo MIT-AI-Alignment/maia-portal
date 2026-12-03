@@ -2,10 +2,11 @@
 // and send back their view of the result.
 import { error, json } from '@sveltejs/kit';
 import { ACTIONS, ids, type Ctx } from '$lib/portal/actions';
-import type { Database } from '$lib/portal/model';
+import { isExample, type Database } from '$lib/portal/model';
 import { configured, save, transact } from '$lib/server/portal/db';
 import { sessionPerson } from '$lib/server/portal/session';
 import { view } from '$lib/server/portal/view';
+import { merge, world } from '$lib/server/portal/worlds';
 import { grantAccess } from '$lib/server/portal/access';
 
 export async function POST({ request, cookies }) {
@@ -23,17 +24,21 @@ export async function POST({ request, cookies }) {
 	const state = await transact(async (tx, d) => {
 		const me = d.people.find(p => p.id === personId);
 		if (!me) error(401, 'Sign in again');
+		// The action runs on this person's side of the database only, and can change nothing else (worlds.ts).
+		const examples = isExample(me.id);
 		let out: Database | string | void;
 		try {
-			out = action({ d, me, uid: ids(nonce), now: () => new Date().toISOString() }, ...args);
+			out = action({ d: world(d, examples), me, uid: ids(nonce), now: () => new Date().toISOString() }, ...args);
 		} catch {
 			error(400, 'Bad request');
 		}
 		if (typeof out === 'string') error(409, out);
 		if (!out) return view(d, me);
-		await save(tx, d, out);
-		grant = [d, out];
-		return view(out, out.people.find(p => p.id === personId) ?? me);
+		const next = merge(d, out, examples);
+		await save(tx, d, next);
+		// Example people are never added to MAIA's real Slack channels or Drive folders.
+		if (!examples) grant = [d, next];
+		return view(next, next.people.find(p => p.id === personId) ?? me);
 	});
 	// Once the change is saved: anyone it added to a project gets that project's Slack channel and Drive folder.
 	if (grant) await grantAccess(...grant);

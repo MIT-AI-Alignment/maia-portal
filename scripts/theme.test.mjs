@@ -73,36 +73,39 @@ function browserFixture({ dark = false, saved = null, denyStorage = false } = {}
 }
 
 for (const dark of [false, true]) {
-  test(`first paint follows the ${dark ? 'dark' : 'light'} system preference`, () => {
+  test(`first paint is dark whatever the device prefers (${dark ? 'dark' : 'light'} device)`, () => {
     const fixture = browserFixture({ dark });
-    assert.equal(fixture.root.classList.contains('dark'), dark);
-    assert.equal(fixture.root.style.colorScheme, dark ? 'dark' : 'light');
-    assert.equal(get(fixture.theme), dark ? 'dark' : 'light');
+    assert.equal(fixture.root.classList.contains('dark'), true);
+    assert.equal(fixture.root.style.colorScheme, 'dark');
+    assert.equal(get(fixture.theme), 'dark');
   });
 }
 
-test('system changes update the theme until a manual selection', () => {
-  const fixture = browserFixture();
+test('the device is followed only after choosing Auto', () => {
+  const fixture = browserFixture({ dark: false });
   const cleanup = fixture.initializeTheme();
-  fixture.changeSystem(true);
-  assert.equal(get(fixture.theme), 'dark');
   fixture.changeSystem(false);
-  assert.equal(get(fixture.theme), 'light');
+  assert.equal(get(fixture.theme), 'dark');
   assert.deepEqual(fixture.storageWrites, []);
 
-  fixture.toggleTheme();
-  assert.equal(get(fixture.theme), 'dark');
+  fixture.setThemeChoice('system');
+  assert.equal(get(fixture.theme), 'light');
+  assert.equal(get(fixture.themeChoice), 'system');
   fixture.changeSystem(true);
-  fixture.changeSystem(false);
   assert.equal(get(fixture.theme), 'dark');
-  assert.deepEqual(fixture.storageWrites, [['theme', 'dark']]);
+  fixture.toggleTheme();
+  assert.equal(get(fixture.theme), 'light');
+  fixture.changeSystem(false);
+  fixture.changeSystem(true);
+  assert.equal(get(fixture.theme), 'light');
+  assert.deepEqual(fixture.storageWrites, [['theme', 'system'], ['theme', 'light']]);
 
   cleanup();
   assert.equal(fixture.mediaListeners.size, 0);
   assert.equal(fixture.storageListeners.size, 0);
 });
 
-test('saved explicit preferences take priority before paint and after system changes', () => {
+test('saved choices take priority before paint and after device changes', () => {
   for (const saved of ['light', 'dark']) {
     const fixture = browserFixture({ saved, dark: saved === 'light' });
     assert.equal(get(fixture.theme), saved);
@@ -111,40 +114,40 @@ test('saved explicit preferences take priority before paint and after system cha
     fixture.changeSystem(saved !== 'light');
     assert.equal(get(fixture.theme), saved);
   }
+  const auto = browserFixture({ saved: 'system', dark: false });
+  assert.equal(get(auto.theme), 'light', 'Auto follows a light device from the first paint');
 });
 
-test('invalid saved preferences fall back to the device', () => {
-  const fixture = browserFixture({ saved: 'invalid', dark: true });
+test('invalid saved choices fall back to dark', () => {
+  const fixture = browserFixture({ saved: 'invalid', dark: false });
   assert.equal(get(fixture.theme), 'dark');
   fixture.initializeTheme();
   fixture.changeSystem(false);
-  assert.equal(get(fixture.theme), 'light');
+  assert.equal(get(fixture.theme), 'dark');
 });
 
-test('denied storage preserves device tracking and manual choice for the visit', () => {
-  const fixture = browserFixture({ dark: true, denyStorage: true });
+test('denied storage keeps dark, and a choice holds for the visit', () => {
+  const fixture = browserFixture({ dark: false, denyStorage: true });
   const cleanup = fixture.initializeTheme();
   assert.equal(get(fixture.theme), 'dark');
-  fixture.changeSystem(false);
-  assert.equal(get(fixture.theme), 'light');
-  assert.doesNotThrow(() => fixture.setTheme('dark'));
+  assert.doesNotThrow(() => fixture.setTheme('light'));
   fixture.changeSystem(true);
-  fixture.changeSystem(false);
-  assert.equal(get(fixture.theme), 'dark');
+  assert.equal(get(fixture.theme), 'light');
   cleanup();
   fixture.initializeTheme();
-  assert.equal(get(fixture.theme), 'dark');
+  assert.equal(get(fixture.theme), 'light');
 });
 
-test('another tab can change or clear the saved override', () => {
+test('another tab can change or clear the saved choice', () => {
   const fixture = browserFixture({ dark: false });
   fixture.initializeTheme();
-  fixture.changeStorage('dark');
-  assert.equal(get(fixture.theme), 'dark');
-  fixture.changeSystem(false);
-  assert.equal(get(fixture.theme), 'dark');
-  fixture.changeStorage(null);
+  fixture.changeStorage('light');
+  assert.equal(get(fixture.theme), 'light');
+  fixture.changeStorage('system');
   assert.equal(get(fixture.theme), 'light');
   fixture.changeSystem(true);
+  assert.equal(get(fixture.theme), 'dark');
+  fixture.changeStorage(null);
+  fixture.changeSystem(false);
   assert.equal(get(fixture.theme), 'dark');
 });

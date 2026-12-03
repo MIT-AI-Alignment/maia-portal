@@ -27,23 +27,21 @@ export function duties(d: Database, person: Person, calendar: PortalEvent[] = []
 	for (const cohort of d.cohorts) {
 		const runs = cohort.facilitatorIds.includes(person.id);
 		const attends = person.cohortId === cohort.id;
-		const covers = (cohort.away ?? []).some(a => a.coverId === person.id);
+		const covers = (cohort.covers ?? []).some(a => a.personId === person.id);
 		if (!runs && !attends && !covers) continue;
 		cohortSessions(d, cohort.id, TERM.weeks, week => weekRange(week).start).forEach((session, index) => {
 			if (!soon(session.start, session.end)) return;
 			const week = index + 1;
-			const away = (cohort.away ?? []).filter(a => a.week === week);
-			const covering = away.find(a => a.coverId === person.id);
-			const off = away.some(a => a.personId === person.id);
+			const covering = (cohort.covers ?? []).some(a => a.week === week && a.personId === person.id);
+			const off = (cohort.away ?? []).some(a => a.week === week && a.personId === person.id);
 			let role = '';
 			if (covering) role = 'Covering';
 			else if (runs && !off) role = 'Facilitating';
 			else if (attends) role = 'Fellow';
 			if (!role) return;
-			const awayName = covering ? d.people.find(p => p.id === covering.personId)?.name : '';
 			list.push({
 				id: session.id, role, icon: role === 'Fellow' ? 'fa-solid fa-graduation-cap' : 'fa-solid fa-chalkboard-user',
-				title: `AISF week ${week}, cohort ${cohort.id}${awayName ? ` (for ${awayName})` : ''}`,
+				title: `AISF week ${week}, cohort ${cohort.id}`,
 				start: session.start, end: session.end, place: cohort.room, href: '/portal/aisf/'
 			});
 		});

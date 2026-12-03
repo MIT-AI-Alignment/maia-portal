@@ -5,29 +5,25 @@ import type { Cohort, Database, LogEntry, Project } from './model.ts';
 
 export const SESSION_HOURS = 3;
 
-/** Who runs a cohort's session in a week: its facilitators, without anyone away, with whoever covers for them. */
+/** Who runs a cohort's session in a week: its facilitators, without anyone away, and whoever covers it. */
 export function running(cohort: Cohort, week: number): string[] {
 	const away = (cohort.away ?? []).filter(item => item.week === week);
 	return [...new Set([
 		...cohort.facilitatorIds.filter(id => !away.some(item => item.personId === id)),
-		...away.flatMap(item => (item.coverId ? [item.coverId] : []))
+		...(cohort.covers ?? []).filter(item => item.week === week).map(item => item.personId)
 	])];
 }
 
 /** Logbook entries and automatic ones, newest first. Automatic entries have ids starting "auto:". */
 export function activity(d: Database, project: Project, now = new Date()): LogEntry[] {
+	// The example cohort's sessions count no hours.
 	const auto = project.tool !== 'aisf' ? [] : d.cohorts.flatMap(cohort => WEEKS.flatMap(week => {
 		const session = sessionOf(d, cohort.id, week);
 		if (!session || (session.end ?? session.start) > now.toISOString()) return [];
-		const name = (id: string) => d.people.find(p => p.id === id)?.name ?? 'someone';
-		return running(cohort, week).map((authorId): LogEntry => {
-			// Someone standing in is logged as covering, with whose session it was.
-			const stoodInFor = (cohort.away ?? []).filter(item => item.week === week && item.coverId === authorId).map(item => name(item.personId));
-			return {
-				id: `auto:${cohort.id}:${week}:${authorId}`, authorId, date: session.start.slice(0, 10), hours: SESSION_HOURS,
-				text: stoodInFor.length && !cohort.facilitatorIds.includes(authorId) ? `covered ${cohort.id} for ${stoodInFor.join(' and ')}, week ${week}` : `facilitated ${cohort.id}, week ${week}`, at: session.start
-			};
-		});
+		return running(cohort, week).map((authorId): LogEntry => ({
+			id: `auto:${cohort.id}:${week}:${authorId}`, authorId, date: session.start.slice(0, 10), hours: SESSION_HOURS,
+			text: cohort.facilitatorIds.includes(authorId) ? `facilitated ${cohort.id}, week ${week}` : `covered ${cohort.id}, week ${week}`, at: session.start
+		}));
 	}));
 	return [...project.log, ...auto].sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at));
 }

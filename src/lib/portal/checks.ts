@@ -30,7 +30,7 @@ export function checks(d: Database, channels: string[] | null): Check[] {
 							: { state: 'bad', what: `#${channel} is not a channel in Slack`, detail: `Set for ${project.name}. It may be misspelled, private, or archived.`, href }
 			];
 		}),
-		...d.cohorts.filter(c => !c.facilitatorIds.some(id => people.has(id))).map((c): Check => ({ state: 'bad', what: `Cohort ${c.id} has no facilitator`, detail: 'Nobody can take its attendance.', href: `/portal/aisf/?view=cohorts&cohort=${c.id}` })),
+		...d.cohorts.filter(c => !c.facilitatorIds.some(id => people.has(id))).map((c): Check => ({ state: 'bad', what: `Cohort ${c.id} has no facilitator`, detail: 'Nobody can take its attendance.', href: `/portal/aisf/?view=attendance&cohort=${c.id}` })),
 		...d.people.filter(p => p.titles?.length && !can(p.role, 'card')).map((p): Check => ({ state: 'bad', what: `${p.name} has a title without being an organizer`, detail: p.titles!.join(', '), href: '/portal/people/' })),
 		...HANDBOOK.map((chapter): Check => chapter.doc
 			? { state: 'ok', what: `Handbook: “${chapter.title}” has a Google Doc`, detail: 'The text here is refreshed from it.', href: `/portal/handbook/#${chapter.id}` }

@@ -5,15 +5,15 @@
 	// Colours are kept per theme: the panel edits whichever theme is showing.
 	import { onMount } from 'svelte';
 	import { setTheme, theme } from '$lib/stores/theme';
-	import { ACCENTS, CURRENT, FONT_GROUPS, LAYOUTS, PRESETS, clone, css, flagPreview, fontsOf, loadFont, shuffleGlows, type Backdrop, type Design, type Palette } from '$lib/portal/design';
+	import { ACCENTS, CURRENT, FONT_GROUPS, LAYOUTS, PRESETS, changesFrom, clone, css, flagPreview, fontsOf, loadFont, shuffleGlows, type Backdrop, type Design, type Palette } from '$lib/portal/design';
 
-	const KEY = 'maia-portal:design-v2';
+	const KEY = 'maia-portal:design-v4';
 	type Tab = 'presets' | 'colors' | 'sidebar' | 'shape' | 'type' | 'buttons' | 'flags';
 	const tabs: [Tab, string][] = [['presets', 'Presets'], ['colors', 'Colors'], ['sidebar', 'Sidebar'], ['shape', 'Corners'], ['type', 'Fonts'], ['buttons', 'Buttons'], ['flags', 'Flags']];
 	const fontGroups = Object.entries(FONT_GROUPS).map(([group, list]) => [group, Object.keys(list)] as const);
 
 	let shown = false;
-	let open = true;
+	let open = false; // closed until someone opens it with the round button
 	let on = true; // false: the site's own look
 	let tab: Tab = 'presets';
 	let d: Design = clone(CURRENT);
@@ -59,7 +59,8 @@
 	}
 	$: if (shown) {
 		try {
-			localStorage.setItem(KEY, JSON.stringify({ on, open, tab, preset, d, site }));
+			// Only what differs from the current version is remembered, so new defaults still apply.
+			localStorage.setItem(KEY, JSON.stringify({ on, open, tab, preset, d: changesFrom(d), site }));
 		} catch {
 			// Not remembered this time.
 		}
@@ -141,7 +142,6 @@
 		{ key: 'pxBtn', label: 'Side padding', min: 6, max: 32, unit: 'px' },
 		{ key: 'wBtn', label: 'Weight', min: 300, max: 900, step: 100 },
 		{ key: 'lsBtn', label: 'Letter spacing', min: -40, max: 200, step: 10 },
-		{ key: 'nudgeBtn', label: 'Text position (down)', min: -3, max: 4, step: 0.5, unit: 'px' },
 		{ key: 'glowBtn', label: 'Glow', min: 0, max: 100, unit: '%' }
 	];
 	const colors: { key: keyof Palette; label: string }[] = [
@@ -517,7 +517,7 @@
 	.switch { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; }
 	.switch input { accent-color: #9a70d6; }
 	nav { display: grid; grid-template-columns: repeat(4, 1fr); padding: 0 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
-	nav button { flex: 1; padding: 7px 0 8px; font-size: 11.5px; color: rgba(236, 234, 244, 0.6); border-bottom: 2px solid transparent; }
+	nav button { flex: 1; padding: 7px 0; font-size: 11.5px; color: rgba(236, 234, 244, 0.6); border-bottom: 2px solid transparent; }
 	nav button.sel { color: #fff; border-bottom-color: #b69cff; }
 	.body { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
 	h4 { margin: 8px 0 -2px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: rgba(236, 234, 244, 0.5); }

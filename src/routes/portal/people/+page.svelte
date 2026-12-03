@@ -2,7 +2,7 @@
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import Select from '$lib/portal/components/Select.svelte';
-	import { db, me, setRole, setStanding, setTitles } from '$lib/portal/store';
+	import { db, me, setRole, setStanding } from '$lib/portal/store';
 	import PeopleTabs from '$lib/portal/components/PeopleTabs.svelte';
 	import { ROLES, can, standing, type Role, type Standing } from '$lib/portal/model';
 	const ORDER: Standing[] = ['active', 'inactive', 'alum'];
@@ -47,6 +47,8 @@
 	// A refused change leaves the stored role as it was, and the dropdown shows the stored role.
 	const change = (id: string, role: unknown) => (problem = setRole(id, role as Role) ?? '');
 	const ROLE_OPTIONS = ROLE_KEYS.map(key => ({ value: key as string, label: ROLES[key].label }));
+	// The counts leave out example people.
+	$: counted = $db.people;
 </script>
 
 <svelte:head><title>Community | MAIA portal</title></svelte:head>
@@ -55,13 +57,13 @@
 	<div class="p-head">
 		<div>
 			<h1>Community<PageHelp /></h1>
-			<p class="p-muted">{ROLE_KEYS.map(key => `${$db.people.filter(p => p.role === key).length} ${key}s`).join(', ')}, {$db.people.filter(p => standing(p) === 'inactive').length} inactive, {$db.people.filter(p => p.alum).length} alums</p>
+			<p class="p-muted">{ROLE_KEYS.map(key => `${counted.filter(p => p.role === key).length} ${key}s`).join(', ')}, {counted.filter(p => standing(p) === 'inactive').length} inactive, {counted.filter(p => p.alum).length} alums</p>
 		</div>
 		{#if canEdit}
 			{#if editing}
-				<button type="button" class="p-btn" title="Lock roles and titles again" on:click={() => (editing = false)}>Done editing</button>
+				<button type="button" class="p-btn" title="Lock roles again" on:click={() => (editing = false)}>Done editing</button>
 			{:else}
-				<button type="button" class="p-btn unlock" title="Unlock everyone’s role and titles for editing. Changes save as you make them." on:click={() => (editing = true)}>Edit roles</button>
+				<button type="button" class="p-btn unlock" title="Unlock everyone’s role for editing. Changes save as you make them." on:click={() => (editing = true)}>Edit roles</button>
 			{/if}
 		{/if}
 	</div>
@@ -88,8 +90,8 @@
 						{#each rows.slice(0, shown) as p (p.id)}
 							<tr class:off={standing(p) !== 'active'}>
 								<td>
-									<span class="who"><Avatar name={p.name} small /><span class="name"><Who id={p.id} />{p.id === person.id ? ' (you)' : ''}{#if p.titles?.length && !editing}<span class="p-small p-muted titles" title={p.titles.join(', ')}>{p.titles.join(', ')}</span>{/if}</span></span>
-									{#if editing && canEdit && can(p.role, 'card')}<label class="p-small give"><span class="p-muted">Titles</span><input class="p-input" value={(p.titles ?? []).join(', ')} title="Separate titles with commas, for example Director of AISF" on:change={event => setTitles(p.id, event.currentTarget.value.split(','))} /></label>{/if}
+									<span class="who"><Avatar name={p.name} small /><span class="name"><Who id={p.id} />{p.id === person.id ? ' (you)' : ''}</span></span>
+									<!-- Titles (Director of AISF, leads and so on) are hidden here for now; they are still kept on each person. -->
 								</td>
 								<td class="cut" title={p.year}>{p.year}</td>
 								<td class="cut" title={p.course}>{p.course}</td>
@@ -128,9 +130,6 @@
 	.cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.who { display: flex; align-items: center; gap: 8px; min-width: 0; }
 	.name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.titles { margin-left: 8px; }
-	.give { display: flex; align-items: center; gap: 8px; margin: 4px 0 0 32px; }
-	.give input { height: 28px; flex: 1; min-width: 0; }
 	/* Inactive people are greyed back; the role tag carries the colour. */
 	tr.off td { color: var(--maia-muted); }
 	tr.off :global(.p-avatar) { opacity: 0.5; filter: grayscale(1); }

@@ -10,19 +10,18 @@
 	// stream of it. Its other pages are listed under the project in the sidebar; ?page=<id> opens one.
 	import { goto } from '$app/navigation';
 	import PageView from './PageView.svelte';
-	import Board from '../../aisf/Board.svelte';
 	import { page } from '$app/stores';
 	import Select from '$lib/portal/components/Select.svelte';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import {
-		addPage, askToJoin, db, leaveProject, logUpdate, me, peopleById, removeLogEntry,
+		addPage, askToJoin, db, editLogEntry, leaveProject, logUpdate, me, peopleById, removeLogEntry, viewProject,
 		reviewJoin, setProjectActive, setProjectContact, setProjectFacts, setProjectRole, updatePage, updateProject
 	} from '$lib/portal/store';
 	import { confirm } from '$lib/portal/confirm';
 	import { runsAisf } from '$lib/portal/aisf';
-	import { PAGE_KINDS, PROJECT_FACTS, VISIBILITY, currentWeek, slackId, slackUrl, type PageKind, type Visibility } from '$lib/portal/model';
+	import { PAGE_KINDS, PROJECT_FACTS, VISIBILITY, slackId, slackUrl, type LogEntry, type PageKind, type Visibility } from '$lib/portal/model';
 	import { SESSION_HOURS, activity, isAuto } from '$lib/portal/activity';
-	import { ICON_COLUMNS, PROJECT_ICONS, audience, canSeeProject, contactOf, leadsProject, listsProject, onProject, otherPages, overviewOf, pagesFor } from '$lib/portal/projects';
+	import { ICON_COLUMNS, PROJECT_ICONS, audience, automatic, canSeeProject, contactOf, editsEntry, leadsProject, listsProject, onProject, otherPages, overviewOf, pagesFor, viewersOf } from '$lib/portal/projects';
 	import { dayKey, shortDay } from '$lib/portal/format';
 
 	const today = dayKey(new Date());
@@ -37,19 +36,20 @@
 	$: lead = !!project && leadsProject(project, person);
 	$: name = (id: string) => $peopleById.get(id)?.name ?? 'Someone';
 	$: asked = !!project?.requestIds.includes(person.id);
+	$: viewing = !!project && viewersOf(project).includes(person.id);
 	// Logged entries plus the ones the portal counts itself (a facilitated session).
 	$: entries = project ? activity($db, project) : [];
 	$: byPerson = entries.reduce((sums, item) => sums.set(item.authorId, (sums.get(item.authorId) ?? 0) + item.hours), new Map<string, number>());
 	// Leads, then contributors, then anyone else with hours on it; by name within each.
 	$: members = project ? [
-		...project.leadIds.map(id => ({ id, place: 'lead' })), ...project.contributorIds.map(id => ({ id, place: 'contributor' }))
-	// Active people first, leads before contributors; inactive people at the bottom.
+		...project.leadIds.map(id => ({ id, place: 'lead' })), ...project.contributorIds.map(id => ({ id, place: 'contributor' })),
+		...viewersOf(project).filter(id => !onProject(project!, id)).map(id => ({ id, place: 'viewer' }))
+	// Active people first, leads before contributors, then viewers; inactive people at the bottom.
 	].map(member => ({ ...member, inactive: project!.inactiveIds.includes(member.id) }))
 		.sort((a, b) => Number(a.inactive) - Number(b.inactive) || PLACES.indexOf(a.place) - PLACES.indexOf(b.place) || name(a.id).localeCompare(name(b.id))) : [];
-	const PLACES = ['lead', 'contributor'];
-	const PLACE: Record<string, string> = { lead: 'Lead', contributor: 'Contributor' };
+	const PLACES = ['lead', 'contributor', 'viewer'];
+	const PLACE: Record<string, string> = { lead: 'Lead', contributor: 'Contributor', viewer: 'Viewer' };
 	let all = false;
-	let boardWeek = currentWeek();
 	$: stream = all ? entries : entries.slice(0, 30);
 
 	// Every page this person may see, Overview included (the leads' settings list them all);
@@ -63,7 +63,7 @@
 	$: candidates = $db.people.filter(p => p.role !== 'fellow' && project && !onProject(project, p.id)).sort((a, b) => a.name.localeCompare(b.name));
 
 	// The hours box starts at a usual amount: a session's three hours for AISF facilitation, one elsewhere.
-	$: usual = project?.tool === 'aisf' ? SESSION_HOURS : 1;
+	$: usual = project && automatic(project) ? SESSION_HOURS : 1;
 	let entry = { date: today, hours: 1, text: '' };
 	let usualFor = '';
 	$: if (project && usualFor !== project.id) {
@@ -103,6 +103,20 @@
 	}
 	async function archive() {
 		if (await confirm({ title: 'Archive this project for everyone?', text: `${project!.name} leaves everyone’s sidebar and its reminders stop. Its activity and pages are kept, and a lead or an exec can restore it.`, yes: 'Archive project', danger: true })) updateProject(project!.id, { status: 'closed' });
+	}
+	// Changing a logbook entry in place: yours, or anyone's if you lead the project or are exec.
+	let editing: { id: string; date: string; hours: number; text: string } | null = null;
+	const startEdit = (item: LogEntry) => (editing = { id: item.id, date: item.date, hours: item.hours, text: item.text });
+	function saveEdit() {
+		if (!project || !editing) return;
+		editLogEntry(project.id, editing.id, { date: editing.date, hours: editing.hours, text: editing.text });
+		editing = null;
+	}
+	async function removeEntry(item: LogEntry) {
+		if (!project) return;
+		const theirs = item.authorId !== person.id;
+		if (theirs && !(await confirm({ title: 'Delete this entry?', text: `${name(item.authorId)}’s entry and its ${item.hours} h leave the project’s activity.`, yes: 'Delete entry', danger: true }))) return;
+		removeLogEntry(project.id, item.id);
 	}
 	async function leave() {
 		if (await confirm({ title: 'Leave this project?', text: `You are removed from ${project!.name}. Your logged activity stays. To return, ask to join again.`, yes: 'Leave project', danger: true })) problem = leaveProject(project!.id) ?? '';
@@ -163,11 +177,12 @@
 		if (value === 'contact') {
 			setProjectContact(project!.id, id);
 			redo += 1; // the dropdown goes back to showing Lead
-		} else problem = setProjectRole(project!.id, id, value === 'remove' ? null : (value as 'lead' | 'contributor')) ?? '';
+		} else if (value !== 'viewer') problem = setProjectRole(project!.id, id, value === 'remove' ? null : (value as 'lead' | 'contributor')) ?? '';
 	}
 	const see = (value: unknown) => updateProject(project!.id, { visibility: value as Visibility });
 	const ROLES = [{ value: 'lead', label: 'Lead' }, { value: 'contributor', label: 'Contributor' }, { value: 'remove', label: 'Remove from project' }];
 	const CONTACT = { value: 'contact', label: 'Make point of contact' };
+	const VIEWER = { value: 'viewer', label: 'Viewer' };
 </script>
 
 <svelte:head><title>{project?.name ?? 'Project'} | MAIA portal</title></svelte:head>
@@ -189,7 +204,12 @@
 						{stepped ? 'Mark myself active' : 'Mark myself inactive'}
 					</button>
 					<button title="Take yourself off this project. Your logged activity stays." type="button" class="p-btn danger" on:click={leave}><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>Leave project</button>
-				{:else if inside && project.status === 'active' && project.open}
+				{:else if inside && project.status === 'active'}
+					<button type="button" class="p-btn" aria-pressed={viewing} title={viewing ? 'Take yourself off the project’s people list' : 'You are listed on the project as a viewer and added to its Slack channel'} on:click={() => viewProject(project.id)}>
+						{viewing ? 'Stop viewing' : 'Add myself as viewer'}
+					</button>
+				{/if}
+				{#if !mine && inside && project.status === 'active' && project.open}
 					{#if asked}
 						<button title="Take back your request to join" type="button" class="p-btn" aria-pressed="true" on:click={() => askToJoin(project.id)}>Withdraw request</button>
 					{:else}
@@ -228,13 +248,6 @@
 				{/if}
 			</section>
 
-			<!-- AISF facilitation keeps no hand-logged activity: sessions count themselves. Its page shows the week's sessions instead. -->
-			{#if project.tool === 'aisf' && runsAisf($db, person)}
-				<section class="sessions">
-					<h2>Sessions</h2>
-					<Board bind:week={boardWeek} open={(id, n) => goto(`/portal/aisf/?view=sessions&tab=attendance&cohort=${id}&week=${n}`)} />
-				</section>
-			{/if}
 			<div class="activity">
 				<div class="p-stack">
 				<section class="p-card">
@@ -245,9 +258,9 @@
 								<Avatar name={name(member.id)} small />
 								<span class="grow">{#if member.id === contact}<span class="contact" title="Point of contact"><Who id={member.id} /></span>{:else}<Who id={member.id} />{/if}</span>
 								<span class="state p-muted">{member.inactive ? 'Inactive' : ''}</span>
-								<span class="p-num sum">{byPerson.get(member.id) ?? 0} h</span>
+								<span class="p-num sum">{member.place === 'viewer' ? '' : `${byPerson.get(member.id) ?? 0} h`}</span>
 								{#if lead}
-									{#key redo}<Select small value={member.place} options={member.place === 'lead' && member.id !== contact ? [ROLES[0], CONTACT, ...ROLES.slice(1)] : ROLES} label="Place of {name(member.id)} on the project" on:change={event => role(member.id, event.detail)} />{/key}
+									{#key redo}<Select small value={member.place} options={member.place === 'viewer' ? [VIEWER, ...ROLES] : member.place === 'lead' && member.id !== contact ? [ROLES[0], CONTACT, ...ROLES.slice(1)] : ROLES} label="Place of {name(member.id)} on the project" on:change={event => role(member.id, event.detail)} />{/key}
 								{:else}
 									<span class="p-muted place">{PLACE[member.place]}</span>
 								{/if}
@@ -359,7 +372,7 @@
 				</div>
 
 				<div class="p-stack">
-					{#if mine && project.status === 'active' && project.tool !== 'aisf'}
+					{#if mine && project.status === 'active' && !automatic(project)}
 						<form class="p-card" on:submit|preventDefault={log}>
 							<header><h2>Log activity</h2></header>
 							<div class="p-pad p-stack">
@@ -377,12 +390,27 @@
 
 					<section class="p-card stream">
 						<header><h2>Activity</h2></header>
+						{#if automatic(project)}<p class="p-pad p-small p-muted auto">Hours here are counted automatically: {SESSION_HOURS} for every session run. There is nothing to log.</p>{/if}
 						<ul>
 							{#each stream as item (item.id)}
 								<li class:note={!!item.status}>
 									<span class="when">{shortDay(item.date)}</span>
-									<span class="what"><Who id={item.authorId} /> {#each words(item.text) as part}{#if part.cohort}<a class="p-link" href="/portal/aisf/?view=cohorts&cohort={part.text}" title="Follow this cohort through the term">{part.text}</a>{:else}{part.text}{/if}{/each}{#if !isAuto(item) && !item.status && item.authorId === person.id}<button title="Delete this entry of yours" type="button" class="p-link p-small undo" on:click={() => removeLogEntry(project.id, item.id)}>Delete</button>{/if}</span>
-									<span class="hours" title="Hours logged">{item.status ? '' : `${item.hours} h`}</span>
+									{#if editing?.id === item.id}
+										<form class="what p-stack edit" on:submit|preventDefault={saveEdit}>
+											<label class="p-field"><span>Short description</span><input class="p-input" bind:value={editing.text} required maxlength="2000" /></label>
+											<div class="logrow">
+												<label class="p-field"><span>Hours</span><input class="p-input" type="number" min="0" max="100" step="0.25" bind:value={editing.hours} required /></label>
+												<div class="p-field"><span>Date</span><DateField max={today} bind:value={editing.date} label="Date" /></div>
+											</div>
+											<div class="buttons">
+												<button title="Keep the entry as it was" type="button" class="p-btn small" on:click={() => (editing = null)}>Cancel</button>
+												<button title="Save the changes to this entry" type="submit" class="p-btn small primary" disabled={!editing.text.trim()}>Save</button>
+											</div>
+										</form>
+									{:else}
+										<span class="what"><Who id={item.authorId} /> {#each words(item.text) as part}{#if part.cohort}<a class="p-link" href="/portal/aisf/?view=attendance&cohort={part.text}" title="This cohort’s attendance">{part.text}</a>{:else}{part.text}{/if}{/each}{#if !isAuto(item) && editsEntry(project, person, item)}<button title="Change this entry’s description, hours or date" type="button" class="p-link p-small undo" on:click={() => startEdit(item)}>Edit</button><button title="Delete this entry" type="button" class="p-link p-small undo" on:click={() => removeEntry(item)}>Delete</button>{/if}</span>
+										<span class="hours" title="Hours logged">{item.status ? '' : `${item.hours} h`}</span>
+									{/if}
 								</li>
 							{:else}
 								<li class="p-muted">No activity logged yet.</li>
@@ -404,8 +432,6 @@
 	.icons button { width: 34px; height: 34px; border: 1px solid var(--maia-border); border-radius: 6px; color: var(--maia-muted); transition: color 120ms ease, border-color 120ms ease, background-color 120ms ease; }
 	.icons button:hover { background: var(--p-hover); color: var(--maia-ink); }
 	.icons button.on { border-color: var(--maia-accent); color: var(--maia-accent); }
-	.sessions { margin-bottom: 20px; }
-	.sessions h2 { font-size: 15px; margin: 0 0 10px; }
 	.activity { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 	.member { display: flex; align-items: center; gap: 10px; }
 	.grow { flex: 1; min-width: 0; }
@@ -427,6 +453,7 @@
 	.stream .what { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 	.stream .hours { flex: none; min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; color: var(--maia-ink); white-space: nowrap; }
 	.stream .undo { margin-left: 10px; }
+	.stream .edit { gap: 10px; }
 	.stream .note .what { color: var(--maia-muted); }
 	.stream li.p-muted { display: block; }
 	.more { border-top: 1px solid var(--maia-border); }

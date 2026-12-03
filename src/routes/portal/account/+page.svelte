@@ -4,12 +4,15 @@
 	import { page } from '$app/stores';
 	import { MEETINGS_PER_MONTH, lastMonths, monthRecord } from '$lib/portal/meetings';
 	import { applyForMembership, db, live, me, refresh, requestCard, setNotice, signOut, updateProfile } from '$lib/portal/store';
+	import { WHY_ATLAS } from '$lib/portal/atlas';
 	import { AISF_DIRECTOR, CARD, CONTACT, NOTICES, ROLES, can, standing, type Contact, type NoticeKind, type PortalEvent, type Role } from '$lib/portal/model';
 	import { COURSES, COURSE_OPTIONS, YEARS } from '$lib/portal/courses';
+	import { formsFor } from '$lib/portal/forms';
 	import Select from '$lib/portal/components/Select.svelte';
 	import { shortDay } from '$lib/portal/format';
 	import RoleTag from '$lib/portal/components/RoleTag.svelte';
 	import HistoryView from '$lib/portal/components/HistoryView.svelte';
+	import MyCode from '$lib/portal/components/MyCode.svelte';
 
 	const ROLE_KEYS = Object.keys(ROLES) as Role[];
 	const NOTICE_KINDS = Object.keys(NOTICES) as NoticeKind[];
@@ -89,21 +92,27 @@
 	} as const;
 	type Tone = 'ok' | 'warn' | 'bad' | 'muted';
 	$: month = monthRecord($db, person.id, lastMonths(1)[0], [...$db.events, ...(($page.data.calendar ?? []) as PortalEvent[])]);
-	// Where this person stands on everything MAIA tracks about them.
+	// The projects this person leads, and those they help with; each links to its page.
+	$: active = $db.projects.filter(p => p.status === 'active');
+	$: leading = active.filter(p => p.leadIds.includes(person.id));
+	$: contributing = active.filter(p => p.contributorIds.includes(person.id) && !p.leadIds.includes(person.id));
+	const linksTo = (list: { id: string; name: string }[]) => list.map(p => ({ label: p.name, href: `/portal/projects/${p.id}/` }));
+	$: where = standing(person);
+	// Where this person stands on everything MAIA tracks about them: status, membership, card access,
+	// then the projects they lead and contribute to.
 	$: status = [
+		{
+			label: 'Status',
+			value: where === 'alum' ? 'Alum' : `${where === 'active' ? 'Active' : 'Inactive'} ${ROLES[person.role].label.toLowerCase()}`,
+			detail: person.role === 'member' ? `active members come to ${MEETINGS_PER_MONTH} member meetings a month` : '',
+			tone: where === 'active' ? 'ok' : 'muted'
+		},
 		{
 			label: 'Membership',
 			value: person.role !== 'fellow' ? (since ? `${ROLES[person.role].label} since ${shortDay(since)}` : ROLES[person.role].label) : application ? (application.status === 'pending' ? `Submitted on ${shortDay(application.at)}` : MEMBERSHIP[application.status]) : 'Not applied',
 			detail: application && person.role === 'fellow' && application.status !== 'pending' ? `Applied ${shortDay(application.at)}` : '',
 			tone: person.role !== 'fellow' ? 'ok' : !application ? 'muted' : application.status === 'pending' ? 'warn' : application.status === 'approved' ? 'ok' : 'bad'
 		},
-		// A fellow is active or inactive by whether they said at the start of the semester that they want to stay involved.
-		...(person.role === 'fellow' ? [{ label: 'Standing', value: standing(person) === 'active' ? 'Active fellow' : standing(person) === 'alum' ? 'Alum' : 'Inactive fellow', detail: '', tone: standing(person) === 'active' ? 'ok' : 'muted' }] : []),
-		// A member's standing, and how they are doing against two member meetings a month.
-		...(person.role === 'member' ? [
-			{ label: 'Standing', value: standing(person) === 'active' ? 'Active member' : standing(person) === 'alum' ? 'Alum' : 'Inactive member', detail: `active members come to ${MEETINGS_PER_MONTH} member meetings a month`, tone: standing(person) === 'active' ? 'ok' : 'muted' },
-			{ label: 'Member meetings', value: `${month.attended} of ${MEETINGS_PER_MONTH} this month`, detail: `${month.held} held so far`, tone: month.met ? 'ok' : month.behind ? 'warn' : 'muted' }
-		] : []),
 		// Card access is listed only for people who can have it.
 		...(can(person.role, 'card') ? [{
 			label: 'Card access',
@@ -111,9 +120,12 @@
 			detail: 'MAIA office, by MIT ID',
 			tone: person.card === 'active' ? 'ok' : person.card ? 'warn' : 'muted'
 		}] : []),
+		{ label: 'Leading', value: leading.length ? '' : 'No projects', links: linksTo(leading), detail: '', tone: 'muted' },
+		{ label: 'Contributing', value: contributing.length ? '' : 'No projects', links: linksTo(contributing), detail: '', tone: 'muted' },
+		// How a member is doing against two member meetings a month.
+		...(person.role === 'member' ? [{ label: 'Member meetings', value: `${month.attended} of ${MEETINGS_PER_MONTH} this month`, detail: `${month.held} held so far`, tone: month.met ? 'ok' : month.behind ? 'warn' : 'muted' }] : []),
 		...(person.cohortId ? [{ label: 'AISF', value: `Fellow in cohort ${person.cohortId}`, detail: '', tone: 'ok' }] : []),
-		...(facilitates.length ? [{ label: 'Facilitating', value: `Cohort ${facilitates.join(' and ')}`, detail: '', tone: 'ok' }] : [])
-	] as { label: string; value: string; detail: string; tone: Tone }[];
+	] as { label: string; value: string; detail: string; tone: Tone; links?: { label: string; href: string }[] }[];
 	// ?tab=history opens the History tab (old /portal/history/ links land here).
 	$: tab = $page.url.searchParams.get('tab') === 'history' ? 'history' : 'account';
 	const show = (to: 'account' | 'history') => goto(to === 'history' ? '?tab=history' : '?', { replaceState: true, noScroll: true, keepFocus: true });
@@ -127,7 +139,8 @@
 			<h1>Account<PageHelp /></h1>
 			<p class="p-muted">{person.email}{#if person.joined}, joined {shortDay(person.joined)}{/if}</p>
 		</div>
-		<button title="Sign out of the portal on this browser" type="button" class="p-btn" on:click={() => { signOut(); goto('/portal/login/'); }}>Sign out</button>
+		<!-- Your check-in code, for AISF sessions and member meetings. -->
+		<MyCode />
 	</div>
 
 	<!-- Settings, and the person's own history (what used to be the History page). -->
@@ -147,8 +160,7 @@
 					<li class="status">
 						<span class="p-muted p-small">{row.label}</span>
 						<span>
-							<span class="p-{row.tone}">{row.value}</span>
-							{#if row.detail}<span class="p-small p-muted">, {row.detail}</span>{/if}
+							{#if row.links?.length}{#each row.links as link, i (link.href)}{i ? ', ' : ''}<a class="p-link" href={link.href}>{link.label}</a>{/each}{:else}<span class="p-{row.tone}">{row.value}</span>{/if}{#if row.detail}<span class="p-small p-muted">, {row.detail}</span>{/if}
 						</span>
 						{#if row.label === 'Card access' && can(person.role, 'card') && !person.card}
 							<button title="Ask exec for card access to the MAIA office" type="button" class="p-btn small" on:click={requestCard}>Request access</button>
@@ -166,6 +178,20 @@
 			</span>
 			<i class="fa-solid fa-arrow-right go" aria-hidden="true"></i>
 		</a>
+
+		{#if formsFor(person.role).length}
+			<section class="p-card" id="forms">
+				<header><h2>Forms</h2></header>
+				<ul class="p-list">
+					{#each formsFor(person.role) as form (form.url)}
+						<li class="form">
+							<a class="p-link" href={form.url} target="_blank" rel="noopener" title="Open the {form.label.toLowerCase()} form in a new tab">{form.label}</a>
+							<span class="p-small p-muted">{form.about}</span>
+						</li>
+					{/each}
+				</ul>
+			</section>
+		{/if}
 
 		<section class="p-card">
 			<header><h2>Your role</h2><RoleTag role={person.role} /></header>
@@ -215,8 +241,12 @@
 				{/each}
 			</ul>
 			<p class="p-pad p-small p-muted foot">
-				Shown on your dashboard. Nothing is sent by email, Slack or text yet.
+				Shown on your dashboard. Nothing is sent by email, Slack or text yet. Slack reminders will come from Atlas, MAIA’s reminder bot.
 			</p>
+			<details class="p-pad p-small why">
+				<summary>Why is it called Atlas?</summary>
+				<p class="p-muted">{WHY_ATLAS}</p>
+			</details>
 		</section>
 
 		<section class="p-card">
@@ -264,9 +294,16 @@
 		</section>
 	</div>
 	{/if}
+
+	<div class="out">
+		<button title="Sign out of the portal on this browser" type="button" class="p-btn" on:click={() => { signOut(); goto('/portal/login/'); }}>Sign out</button>
+	</div>
 </div>
 
 <style>
+	.out { display: flex; justify-content: flex-end; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--maia-border); }
+	.form { display: flex; align-items: baseline; gap: 6px 16px; flex-wrap: wrap; }
+	.form a { min-width: 130px; }
 	.handbook { display: flex; align-items: center; gap: 14px; padding: 14px 16px; color: inherit; text-decoration: none; }
 	.handbook > i:first-child { font-size: 18px; color: var(--maia-accent); width: 22px; text-align: center; }
 	.handbook > span { display: flex; flex-direction: column; flex: 1; min-width: 0; }
@@ -279,6 +316,9 @@
 	.notice { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
 	.notice input { margin-top: 4px; accent-color: var(--maia-accent); }
 	.foot { margin: 0; border-top: 1px solid var(--maia-border); }
+	.why { border-top: 1px solid var(--maia-border); }
+	.why summary { cursor: pointer; }
+	.why p { margin: 8px 0 0; max-width: 62ch; }
 	.chosen { margin: -8px 0 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 	.pair > * { min-width: 0; }
 	.save { display: flex; justify-content: flex-end; }

@@ -1,0 +1,29 @@
+{
+  "display_information": {
+    "name": "Atlas",
+    "description": "MAIA's reminders: sessions tomorrow, forms due, and what the member portal is waiting on you for.",
+    "long_description": "Atlas sends MAIA's reminders as direct messages: the day before an AISF session or a member meeting, and when the member portal is waiting on you for something. It only sends messages. It cannot read channels or anything you write. Choose what it sends on your account page in the portal. Why Atlas? In Greek mythology, Maia is the daughter of Atlas, the Titan who holds up the sky.",
+    "background_color": "#1b1726"
+  },
+  "features": {
+    "app_home": {
+      "home_tab_enabled": false,
+      "messages_tab_enabled": true,
+      "messages_tab_read_only_enabled": true
+    },
+    "bot_user": {
+      "display_name": "Atlas",
+      "always_online": true
+    }
+  },
+  "oauth_config": {
+    "scopes": {
+      "bot": ["chat:write", "users:read", "users:read.email"]
+    }
+  },
+  "settings": {
+    "org_deploy_enabled": false,
+    "socket_mode_enabled": false,
+    "token_rotation_enabled": false
+  }
+}

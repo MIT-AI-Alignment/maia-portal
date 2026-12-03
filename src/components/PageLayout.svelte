@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { browser } from '$app/environment';
 	import PageMetadata from './PageMetadata.svelte';
+	import SpotIcon from '$lib/components/SpotIcon.svelte';
 	import Footer from '../routes/components/footer.svelte';
 	import Navbar from '../routes/components/navbar.svelte';
 	import { updatePageNavItems, clearPageNavItems, type DropdownItem } from '$lib/stores/navigation';
@@ -19,6 +20,14 @@
 	export let allowStickyContent = false;
 
 	let mounted = false;
+	// Page icons drawn in MAIA's own line style where one fits; the rest stay as Font Awesome.
+	const SPOT: Record<string, 'aisf' | 'research' | 'members' | 'events'> = {
+		'fa-graduation-cap': 'aisf', 'fa-user-graduate': 'aisf', 'fa-book': 'aisf',
+		'fa-flask': 'research', 'fa-magnifying-glass-chart': 'research', 'fa-chart-line': 'research', 'fa-brain': 'research', 'fa-newspaper': 'research',
+		'fa-hands-helping': 'members', 'fa-hand-holding-heart': 'members', 'fa-users-gear': 'members',
+		'fa-chalkboard-teacher': 'events'
+	};
+	$: spot = SPOT[heroIcon.split(' ').find(name => name in SPOT) ?? ''];
 
 	// Update the navigation store with page-specific items
 	$: if (pageNavItems.length > 0) {
@@ -54,7 +63,9 @@
 					? 'text-center'
 					: ''}"
 			>
-				{#if heroIcon}
+				{#if spot}
+					<span class="hero-spot"><SpotIcon name={spot} size={52} /></span>
+				{:else if heroIcon}
 					<i class="{heroIcon} mr-3 text-maia-800 dark:text-maia-500"></i>
 				{/if}
 				{@html heroTitle}
@@ -91,6 +102,7 @@
 		}
 	}
 	@media(max-width: 640px) { .painted-hero::before { background-position: 60% center; opacity: .65; } }
+	.hero-spot { display: inline-flex; vertical-align: -0.2em; margin-right: 0.6rem; }
 	:global(.prose) {
 		@apply text-maia-950 dark:text-maia-100;
 	}

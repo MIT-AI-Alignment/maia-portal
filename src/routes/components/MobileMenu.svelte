@@ -1,6 +1,7 @@
 <script lang="ts">
   import { theme } from '$lib/stores/theme';
   import NavItem from './NavItem.svelte';
+  import ThemePicker from '$lib/components/ThemePicker.svelte';
   import type { NavItem as NavItemType } from '$lib/stores/navigation';
   
   export let isOpen = false;
@@ -14,7 +15,7 @@
 
 {#if isOpen}
   <div 
-    class="fixed inset-x-0 top-[var(--header-height,var(--navbar-height))] h-[calc(100vh-var(--header-height,var(--navbar-height)))] supports-[height:100dvh]:h-[calc(100dvh-var(--header-height,var(--navbar-height)))] z-50 
+    class="site-mobile-menu fixed inset-x-0 top-[var(--header-height,var(--navbar-height))] h-[calc(100vh-var(--header-height,var(--navbar-height)))] supports-[height:100dvh]:h-[calc(100dvh-var(--header-height,var(--navbar-height)))] z-50 
            {$theme === 'dark' ? 'bg-surface-dark border-border-dark' : 'bg-surface-light-elevated border-border-light'}
            backdrop-blur-sm border-t overflow-y-auto pb-20"
   >
@@ -27,7 +28,7 @@
           {setActiveDropdown} 
         />
       {/each}
-      
     </nav>
+    <div class="px-4 pt-2 sm:hidden"><ThemePicker labels /></div>
   </div>
 {/if}

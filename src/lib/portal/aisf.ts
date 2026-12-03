@@ -1,6 +1,6 @@
 // What the AISF views work out about one cohort's session in one week.
 import { cohortSessions } from './actions.ts';
-import { TERM, directsAisf, weekRange } from './model.ts';
+import { TERM, can, directsAisf, weekRange } from './model.ts';
 import type { Database, Person, SwitchRequest } from './model.ts';
 
 export const WEEKS = Array.from({ length: TERM.weeks }, (_, index) => index + 1);
@@ -36,9 +36,11 @@ export function movement(d: Database, cohortId: string, week: number): { joining
 	return { joining: list.filter(s => s.to === cohortId), elsewhere: list.filter(s => s.from === cohortId) };
 }
 
-/** Who was at a cohort's session: its fellows marked present, plus anyone whose weekly form names this session. */
+/** Who was at a cohort's session: everyone whose weekly form names it, and (unless this term counts forms only)
+ * its fellows marked present. */
 export function attended(d: Database, cohortId: string, week: number): Set<string> {
 	const here = new Set(d.forms.filter(f => f.week === week && f.cohortId === cohortId).map(f => f.personId));
+	if (TERM.attendance === 'forms') return here;
 	const fellows = new Set(d.people.filter(p => p.cohortId === cohortId).map(p => p.id));
 	for (const entry of d.register) {
 		if (entry.week === week && entry.status === 'present' && fellows.has(entry.personId)) here.add(entry.personId);
@@ -50,13 +52,14 @@ export function attended(d: Database, cohortId: string, week: number): Set<strin
 export function aisfViews(d: Database, person: Person): { id: string; label: string }[] {
 	return [
 		...(person.cohortId ? [{ id: 'mine', label: 'My cohort' }] : []),
-		...(runsAisf(d, person) ? [
-			{ id: 'sessions', label: 'Sessions' }, { id: 'people', label: 'People' }
-		] : []),
+		// Attendance holds the fellows' attendance, the facilitators' board, and for leads everyone across cohorts.
+		...(runsAisf(d, person) ? [{ id: 'attendance', label: 'Attendance' }] : []),
+		// Feedback: facilitators see their own cohorts', directors and exec everyone's.
+		// Insights, the term's numbers and charts, is for whoever directs the fellowship. Reviewing AISF applications is under AISF logistics.
+		...(runsAisf(d, person) || can(person.role, 'approvals') ? [{ id: 'feedback', label: 'Feedback' }] : []),
 		// Facilitators read their own fellows' membership applications and say what they know of them.
 		...(d.cohorts.some(c => c.facilitatorIds.includes(person.id)) ? [{ id: 'membership', label: 'Membership' }] : []),
-		// Ratings and the term's numbers are for whoever directs the fellowship. Reviewing AISF applications is under AISF logistics.
-		...(directsAisf(person) ? [{ id: 'feedback', label: 'Feedback' }, { id: 'insights', label: 'Insights' }] : [])
+		...(directsAisf(person) ? [{ id: 'insights', label: 'Insights' }] : [])
 	];
 }
 
@@ -64,6 +67,9 @@ export function aisfViews(d: Database, person: Person): { id: string; label: str
 export const undecidedApplications = (d: Database, person: Person) =>
 	d.membership.filter(m => m.status === 'pending' && m.personId !== person.id && !m.reviews.some(r => r.by === person.id) && !(m.context ?? []).some(c => c.by === person.id)).length;
 
+/** Exec and whoever directs AISF: they see every fellow across cohorts and the term's charts. */
+export const leadsAisf = (person: Person) => directsAisf(person) || can(person.role, 'approvals');
+
 /** Where the AISF link lands: facilitators on their session, fellows on their cohort. */
 export const aisfHome = (d: Database, person: Person) =>
-	(runsAisf(d, person) ? 'sessions' : aisfViews(d, person)[0]?.id) ?? '';
+	(runsAisf(d, person) ? 'attendance' : aisfViews(d, person)[0]?.id) ?? '';

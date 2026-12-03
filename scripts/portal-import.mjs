@@ -394,6 +394,26 @@ for (const record of raw.reflections ?? []) {
 	}
 }
 
+// Facilitators' reflections on their sessions: the three 1–7 ratings and what they wrote.
+const reflections = (raw.reflections ?? []).flatMap(record => {
+	const f = record.fields;
+	const [cohortId, week] = [COHORT_IDS[f.Cohort?.[0]], weekOf(f.Week)];
+	if (!cohortId || !week) return [];
+	const text = value => String(value ?? '').trim() || undefined;
+	const rating = value => Math.min(7, Math.max(1, Math.round(Number(value) || 4)));
+	return [{
+		// The full name, or else one of that cohort's facilitators who shares a first or last name ("Ionel", "Daniel W").
+		id: record.id, by: byName.get(nameKey(f['Facilitator name']))?.id
+			?? cohorts.find(c => c.id === cohortId)?.facilitatorIds.find(id => {
+				const words = nameKey(f['Facilitator name']).split(' ').filter(w => w.length > 1);
+				return nameKey(everyone().find(p => p.id === id)?.name).split(' ').some(w => words.includes(w));
+			}) ?? 'reflection', cohortId, week,
+		discussion: rating(f['Discussion quality']), pacing: rating(f['Timing and pacing']), engagement: rating(f['Overall engagement']),
+		notes: text(f['Facilitator reflection notes']), curriculum: text(f['Curriculum comments']), logistics: text(f['In-person logistics feedback']),
+		vibes: text(f['Vibes box']), at: String(f['Submitted at'] ?? '').slice(0, 10)
+	}];
+});
+
 // Membership applications (tmp/airtable-member-apps.json), with each reviewer's recorded stance.
 let membership = [];
 try {
@@ -442,7 +462,7 @@ const projects = [
 const list = everyone().sort((a, b) => RANK[b.role] - RANK[a.role] || a.name.localeCompare(b.name));
 writeFileSync('tmp/portal-data.json', JSON.stringify({
 	people: list, events, rsvps: {}, checkins: {}, posts, annotations: [], comments: [], questions, forecasts: [],
-	cohorts, applications, forms, register, standouts, switches, membership, projects, rounds: [], meetings: []
+	cohorts, applications, forms, register, standouts, reflections, switches, membership, projects, rounds: [], meetings: []
 }));
 
 const count = role => list.filter(p => p.role === role).length;

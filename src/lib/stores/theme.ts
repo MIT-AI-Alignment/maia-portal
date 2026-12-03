@@ -2,19 +2,24 @@ import { get, writable } from 'svelte/store';
 import { browser } from '$app/environment';
 
 export type Theme = 'light' | 'dark';
+/** What someone picked: a theme, or 'system' to follow their device. Nobody picking means dark. */
+export type ThemeChoice = Theme | 'system';
 
-// app.html applies the initial preference before paint.
+// app.html applies the initial theme before paint.
 export const theme = writable<Theme>(
-  browser && document.documentElement.classList.contains('dark') ? 'dark' : 'light'
+  browser && !document.documentElement.classList.contains('dark') ? 'light' : 'dark'
 );
+export const themeChoice = writable<ThemeChoice>('dark');
 
-let manualPreference: Theme | null = null;
+let choice: ThemeChoice | null = null;
 let preferenceInitialized = false;
 
-function savedTheme(): Theme | null {
+const valid = (value: unknown): value is ThemeChoice => value === 'light' || value === 'dark' || value === 'system';
+
+function savedChoice(): ThemeChoice | null {
   try {
     const saved = localStorage.getItem('theme');
-    return saved === 'light' || saved === 'dark' ? saved : null;
+    return valid(saved) ? saved : null;
   } catch {
     return null;
   }
@@ -26,44 +31,53 @@ function applyTheme(newTheme: Theme): void {
   document.documentElement.style.colorScheme = newTheme;
 }
 
+function resolve(systemDark: boolean): Theme {
+  const picked = choice ?? 'dark';
+  themeChoice.set(picked);
+  return picked === 'system' ? (systemDark ? 'dark' : 'light') : picked;
+}
+
 export function initializeTheme(): () => void {
   if (!browser) return () => {};
 
   if (!preferenceInitialized) {
-    manualPreference = savedTheme();
+    choice = savedChoice();
     preferenceInitialized = true;
   }
 
   const systemPreference = window.matchMedia('(prefers-color-scheme: dark)');
-  const updateFromSystem = () => {
-    applyTheme(manualPreference ?? (systemPreference.matches ? 'dark' : 'light'));
-  };
+  const update = () => applyTheme(resolve(systemPreference.matches));
   const updateFromStorage = (event: StorageEvent) => {
     if (event.key !== 'theme' && event.key !== null) return;
-    manualPreference = event.newValue === 'light' || event.newValue === 'dark' ? event.newValue : null;
-    updateFromSystem();
+    choice = valid(event.newValue) ? event.newValue : null;
+    update();
   };
 
-  updateFromSystem();
-  systemPreference.addEventListener('change', updateFromSystem);
+  update();
+  systemPreference.addEventListener('change', update);
   window.addEventListener('storage', updateFromStorage);
 
   return () => {
-    systemPreference.removeEventListener('change', updateFromSystem);
+    systemPreference.removeEventListener('change', update);
     window.removeEventListener('storage', updateFromStorage);
   };
 }
 
-export function setTheme(newTheme: Theme): void {
+/** Pick dark, light, or follow the device. Remembered in this browser. */
+export function setThemeChoice(next: ThemeChoice): void {
   if (!browser) return;
-  manualPreference = newTheme;
+  choice = next;
   preferenceInitialized = true;
-  applyTheme(newTheme);
+  applyTheme(resolve(window.matchMedia('(prefers-color-scheme: dark)').matches));
   try {
-    localStorage.setItem('theme', newTheme);
+    localStorage.setItem('theme', next);
   } catch {
-    // Keep the user's choice for this visit when storage is unavailable.
+    // Keep the choice for this visit when storage is unavailable.
   }
+}
+
+export function setTheme(newTheme: Theme): void {
+  setThemeChoice(newTheme);
 }
 
 export function toggleTheme(): void {

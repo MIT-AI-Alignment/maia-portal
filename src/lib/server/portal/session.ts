@@ -11,6 +11,9 @@ export const randomToken = (bytes = 32) => hex(crypto.getRandomValues(new Uint8A
 export const hash = async (token: string) => hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))));
 export const local = (url: URL) => ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
 
+/** Whether the example accounts can be opened, with the shared password in PORTAL_EXAMPLE_PASSWORD. */
+export const examplesOpen = () => (env.PORTAL_EXAMPLE_PASSWORD ?? '').length >= 8;
+
 /** Sign-in without verification, for trying the portal on your own machine only. */
 export const devLogin = (url: URL) => env.PORTAL_DEV_LOGIN === 'true' && local(url);
 

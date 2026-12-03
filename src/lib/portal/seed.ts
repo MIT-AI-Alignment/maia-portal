@@ -344,7 +344,7 @@ export function seed(): Database {
 		people, events, rsvps, checkins,
 		posts: [post], annotations, comments,
 		questions, forecasts,
-		cohorts, applications, forms, register, standouts: [],
+		cohorts, applications, forms, register, standouts: [], reflections: [],
 		switches: [
 			{ id: 's1', personId: 'rgupta', kind: 'makeup', week: 8, from: 'U01', to: 'U03', reason: 'Problem set due Monday night; Wednesday works this week.', status: 'pending', at: '2026-11-21' },
 			{ id: 's2', personId: 'mbauer', kind: 'permanent', from: 'U02', to: 'U01', reason: 'Lab section moved to Tuesday afternoons.', status: 'pending', at: '2026-11-20' },

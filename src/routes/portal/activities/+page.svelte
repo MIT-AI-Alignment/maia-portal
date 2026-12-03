@@ -13,8 +13,8 @@
 			id: 'aisf', label: 'AISF', icon: 'fa-solid fa-graduation-cap',
 			about: 'The AI Safety Fundamentals fellowship: eight weeks of weekly cohort sessions on the curriculum, each led by a facilitator.',
 			yours: cohort ? `You are in cohort ${cohort.id}.` : runs ? 'You run sessions. The fellowship’s pages are under AISF facilitation in Projects.' : '',
-			href: cohort ? '/portal/aisf/' : runs ? '/portal/aisf/?view=sessions' : '/aisf/',
-			go: cohort ? 'Open your cohort' : runs ? 'Open sessions' : 'Read about AISF'
+			href: cohort ? '/portal/aisf/' : runs ? '/portal/aisf/?view=attendance' : '/aisf/',
+			go: cohort ? 'Open your cohort' : runs ? 'Open attendance' : 'Read about AISF'
 		},
 		{
 			id: 'meetings', label: 'Member meetings', icon: 'fa-solid fa-calendar-check',

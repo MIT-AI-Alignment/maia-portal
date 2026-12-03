@@ -6,7 +6,8 @@ import { error } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
 import { configured, load, sql } from '$lib/server/portal/db';
 import { sessionPerson } from '$lib/server/portal/session';
-import { can, directsAisf } from '$lib/portal/model';
+import { can, directsAisf, isExample } from '$lib/portal/model';
+import { world } from '$lib/server/portal/worlds';
 
 const TYPES: Record<string, string> = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', txt: 'text/plain; charset=utf-8' };
 
@@ -14,9 +15,11 @@ export async function GET({ params, cookies }) {
 	if (!configured()) error(404);
 	const personId = await sessionPerson(cookies);
 	if (!personId) error(401, 'Sign in again');
-	const d = await sql().begin(tx => load(tx));
-	const me = d.people.find(p => p.id === personId);
+	const all = await sql().begin(tx => load(tx));
+	const me = all.people.find(p => p.id === personId);
 	if (!me) error(401, 'Sign in again');
+	// Only files from this person's side: example accounts reach example applications alone (worlds.ts).
+	const d = world(all, isExample(me.id));
 
 	const aisf = d.applications.find(a => a.id === params.id);
 	const member = d.membership.find(m => m.id === params.id);

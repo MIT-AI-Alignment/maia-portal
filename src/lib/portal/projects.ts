@@ -4,7 +4,13 @@ import type { LogEntry, Person, Project } from './model.ts';
 
 export const onProject = (project: Project, personId: string) =>
 	project.leadIds.includes(personId) || project.contributorIds.includes(personId);
+/** People who added themselves to follow the project without being on it. */
+export const viewersOf = (project: Project) => project.viewerIds ?? [];
 export const leadsProject = (project: Project, person: Person) => project.leadIds.includes(person.id) || can(person.role, 'approvals');
+
+/** Who can change or delete a logbook entry: whoever wrote it, the project's leads and exec. Notes of going inactive or active are not work and stay. */
+export const editsEntry = (project: Project, person: Person, entry: LogEntry) =>
+	!entry.status && (entry.authorId === person.id || leadsProject(project, person));
 
 /** Who to go to about a project: the lead named for it, otherwise the first lead. */
 export const contactOf = (project: Project) => (project.contactId && project.leadIds.includes(project.contactId) ? project.contactId : project.leadIds[0]);
@@ -40,9 +46,15 @@ export function daysQuiet(project: Project, personId: string, now = new Date(), 
 	return Math.max(0, Math.floor((now.getTime() - new Date(last + 'T12:00:00Z').getTime()) / DAY));
 }
 
-/** People on an active project who have gone the reminder interval without an update. Inactive people are left alone. */
+/** A project logs one of two ways. Most are manual: people on it write entries with the hours they took, and
+ * are reminded when they go quiet. A few are automatic: the portal counts the hours itself (activity.ts), so
+ * nobody logs anything and nobody is reminded to. AISF facilitation is automatic: three hours a session run. */
+export const automatic = (project: Project) => project.tool === 'aisf';
+
+/** People on an active project who have gone the reminder interval without an update. Inactive people are left alone,
+ * and so is everyone on a project that logs automatically. */
 export function overdue(project: Project, now = new Date(), entries: LogEntry[] = project.log): { personId: string; days: number }[] {
-	if (project.status !== 'active') return [];
+	if (project.status !== 'active' || automatic(project)) return [];
 	return [...new Set([...project.leadIds, ...project.contributorIds])]
 		.filter(personId => !project.inactiveIds.includes(personId))
 		.map(personId => ({ personId, days: daysQuiet(project, personId, now, entries) }))

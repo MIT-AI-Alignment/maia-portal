@@ -6,7 +6,7 @@
 	import { page } from '$app/stores';
 	import { CURRENT, fontsOf, loadFont, siteCss, type Design } from '$lib/portal/design';
 
-	const KEY = 'maia-portal:design-v2';
+	const KEY = 'maia-portal:design-v4';
 	let state: { on?: boolean; site?: boolean; d?: Design; preset?: string } | null = null;
 	let style: HTMLStyleElement | null = null;
 	let local = false;

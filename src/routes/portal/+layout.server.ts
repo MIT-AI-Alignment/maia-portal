@@ -10,6 +10,11 @@ import { calendarsFor } from '$lib/server/portal/calendars';
 import { slackChannels } from '$lib/server/portal/slack';
 import { connected } from '$lib/server/portal/access';
 import { seesChecks } from '$lib/portal/checks';
+import { isExample } from '$lib/portal/model';
+import { personKey } from '$lib/portal/qr';
+import { env } from '$env/dynamic/private';
+import { examplesOpen } from '$lib/server/portal/session';
+import { waitUntil } from '$lib/server/portal/later';
 
 export type PortalServer = {
 	state: Database;
@@ -19,6 +24,10 @@ export type PortalServer = {
 	slack: string[] | null;
 	/** Whether the portal can add people to a project's Slack channel and Drive folder. */
 	connected: { slack: boolean; drive: boolean };
+	/** This person's check-in key, for drawing their QR code (qr.ts); null when QR check-in is not set up. */
+	qrKey: string | null;
+	/** How the example accounts open: with the example password, with one click (localhost), or not at all. */
+	examples: 'password' | 'open' | null;
 	/** On localhost with PORTAL_DEV_LOGIN: everyone on the roster, to sign in as. */
 	devPeople?: { id: string; name: string; role: Role }[];
 };
@@ -28,7 +37,8 @@ async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): P
 	if (!configured()) return null;
 	// New applications from the form are pulled in alongside, never in the way of the page:
 	// a visit shows what the portal has, and the next one shows what the sync brought.
-	void syncMemberApplications();
+	// waitUntil keeps the function alive on Vercel until the sync is done; elsewhere it changes nothing.
+	waitUntil(syncMemberApplications() ?? Promise.resolve());
 	checkApplications();
 	await runDueRounds();
 	const d = await loadDatabase(sql());
@@ -38,9 +48,12 @@ async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): P
 		state: person ? view(d, person) : EMPTY,
 		meId: person?.id ?? null,
 		google: googleConfigured(),
-		slack: seesChecks(person) ? await slackChannels() : null,
+		// MAIA's real Slack channels are not for example accounts.
+		slack: seesChecks(person) && !isExample(person?.id) ? await slackChannels() : null,
 		connected: connected(),
-		devPeople: !person && devLogin(url) ? d.people.map(({ id, name, role }) => ({ id, name, role })) : undefined
+		qrKey: person && env.PORTAL_QR_SECRET ? await personKey(env.PORTAL_QR_SECRET, person.id) : null,
+		examples: person ? null : devLogin(url) ? 'open' : examplesOpen() ? 'password' : null,
+		devPeople: !person && devLogin(url) ? d.people.filter(p => !isExample(p.id)).map(({ id, name, role }) => ({ id, name, role })) : undefined
 	};
 }
 
@@ -50,6 +63,7 @@ export async function load({ fetch, cookies, request }) {
 	const server = await portal(cookies, new URL(request.url));
 	// MAIA's Google Calendars this person may see. Unlike /events, the portal carries on
 	// with its own events when a calendar cannot be reached.
-	const role = server?.state.people.find(p => p.id === server.meId)?.role ?? null;
+	// Example accounts get the public calendar only: the private ones hold real plans.
+	const role = isExample(server?.meId ?? undefined) ? null : server?.state.people.find(p => p.id === server.meId)?.role ?? null;
 	return { ...(await calendarsFor(fetch, role)), portal: server };
 }

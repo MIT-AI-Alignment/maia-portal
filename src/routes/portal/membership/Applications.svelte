@@ -64,6 +64,7 @@
 		{ label: 'Accepted', items: found.filter(m => m.status === 'approved'), empty: '' },
 		{ label: 'Not accepted', items: found.filter(m => m.status === 'declined'), empty: '' }
 	].filter((group, index) => index === 0 || group.items.length);
+	// Counts leave out the example application.
 	$: count = (status: string) => mine.filter(m => m.status === status).length;
 	$: todo = mine.filter(m => m.status === 'pending' && !own(m)).length;
 	$: cohort = (m: MembershipApplication) => $peopleById.get(m.personId ?? '')?.cohortId;
@@ -168,7 +169,7 @@
 							{/if}
 							{#if !exec}
 								<form class="box" on:submit|preventDefault={() => tell(application)}>
-									<h3>About this fellow</h3>
+									<h3>Facilitator feedback</h3>
 									<p class="p-small among">Where they stand among your {fellows} fellows who came to at least one session.</p>
 									{#each AXES as [axis, label]}
 										<div class="axis">
@@ -178,7 +179,7 @@
 											</span>
 										</div>
 									{/each}
-									<textarea class="p-input" bind:value={about.note} maxlength="2000" aria-label="What you know of {application.name} from the fellowship"></textarea>
+									<textarea class="p-input note" rows="2" bind:value={about.note} maxlength="2000" aria-label="What you know of {application.name} from the fellowship"></textarea>
 									<div class="save">
 										<button title="Save what you know of this fellow. The exec board reads it beside the application." type="submit" class="p-btn primary" disabled={same(application) || (!Object.keys(about.ratings).length && !about.note.trim())}>{said(application) ? 'Save changes' : 'Save feedback'}</button>
 										{#if said(application) && same(application)}<span class="p-small p-ok"><i class="fa-solid fa-check" aria-hidden="true"></i> Saved</span>{/if}
@@ -229,7 +230,7 @@
 							</div>
 
 							<div class="box">
-								<h3>From their facilitators <span class="p-muted">{(application.context ?? []).length}</span></h3>
+								<h3>Facilitator feedback <span class="p-muted">{(application.context ?? []).length}</span></h3>
 								{#if application.context?.length}<p class="p-small among">Standing among that facilitator’s own fellows who came to at least one session.</p>{/if}
 								{#each application.context ?? [] as entry}
 									<div class="review">
@@ -248,7 +249,7 @@
 
 							<div class="box">
 								{#if aisf}
-									<h3>{#if canFollow}<a class="p-link" href="/portal/aisf/?view=cohorts&cohort={aisf.cohortId}" title="Follow this cohort through the term">AISF {shortTerm(TERM.label)}</a>{:else}AISF {shortTerm(TERM.label)}{/if}</h3>
+									<h3>{#if canFollow}<a class="p-link" href="/portal/aisf/?view=attendance&cohort={aisf.cohortId}" title="This cohort’s attendance">AISF {shortTerm(TERM.label)}</a>{:else}AISF {shortTerm(TERM.label)}{/if}</h3>
 									<p class="p-small">{aisf.cohortId} with {#each [...aisf.facilitators] as id, i (id)}{i ? ', ' : ''}<Who {id} />{/each}</p>
 									<p class="p-small">Came to <strong>{aisf.came} of {weeks.length}</strong> sessions{#if aisf.makeups}, {aisf.makeups} as a make-up{/if}. Sent {aisf.forms} weekly {aisf.forms === 1 ? 'form' : 'forms'}.</p>
 									<ol class="weeks" aria-label="Attendance by week">
@@ -339,6 +340,9 @@
 	.options .chip:hover { opacity: 0.85; }
 	.options .chip.on { opacity: 1; border-color: var(--maia-ink); font-weight: 600; }
 	textarea { min-height: 72px; }
+	/* The facilitator's note: the same 13px as the labels beside it, whatever the design's input size,
+	   two lines tall to start, growing as they write. */
+	.box textarea.note { font-size: 13px; line-height: 1.45; padding: 6px 10px; min-height: calc(2 * 1.45em + 14px); max-height: 240px; field-sizing: content; }
 	.save { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
 	.review { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 8px 0; border-top: 1px solid var(--maia-border); }
 	.review:first-of-type { border-top: 0; padding-top: 0; }

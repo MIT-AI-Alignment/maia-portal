@@ -7,6 +7,7 @@
 	import { RESEARCH_PAPERS } from '$lib/researchShowcase';
 	import Orgs from './components/orgs.svelte';
 	import MetricCounter from '../components/MetricCounter.svelte';
+	import SpotIcon from '$lib/components/SpotIcon.svelte';
 
 	const hermesBenefits = [
 		'Mentored research in teams of 2–3',
@@ -96,6 +97,7 @@
 	</div>
 	<div id="programs" class="participation" bind:this={programTrack} on:scroll={updateProgramPosition}>
 		<section id="membership" aria-labelledby="membership-title" data-motion="rise">
+			<SpotIcon name="members" />
 			<h2 id="membership-title" class="font-heading">MAIA membership</h2>
 			<p>
 				Members get 24/7 office access, free compute, and access to research discussions and MAIA
@@ -117,6 +119,7 @@
 			</div>
 		</section>
 		<section id="aisf" aria-labelledby="aisf-title" data-motion="rise" style="--motion-delay: 100ms">
+			<SpotIcon name="aisf" />
 			<h2 id="aisf-title" class="font-heading">AISF</h2>
 			<p>
 				AI Safety Fundamentals is MAIA's eight-week introductory fellowship on AI safety.
@@ -134,6 +137,7 @@
 			</div>
 		</section>
 		<section id="hermes" aria-labelledby="hermes-title" data-motion="rise">
+			<SpotIcon name="hermes" />
 			<h2 id="hermes-title" class="font-heading">Hermes Fellowship</h2>
 			<p>
 				The Hermes Fellowship is MAIA's eight-week research program in technical AI safety. Work
@@ -160,8 +164,8 @@
 	<section id="chat-with-us" class="home-section scroll-mt-24">
 		<div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-6" data-motion="quiet">
 			<div>
-				<h2 class="text-3xl md:text-4xl font-heading font-[550] mb-3 leading-tight">
-					<i class="fa-solid fa-mug-hot mr-2 text-maia-800 dark:text-maia-400"></i>
+				<h2 class="spot-title text-3xl md:text-4xl font-heading font-[550] mb-3 leading-tight">
+					<SpotIcon name="chat" size={44} />
 					Want to talk with us?
 				</h2>
 				<p class="text-lg text-maia-950/80 dark:text-maia-100/80 max-w-2xl leading-relaxed">
@@ -208,9 +212,9 @@
 	<section class="home-section" aria-labelledby="organizations-title" data-motion="quiet">
 		<h2
 			id="organizations-title"
-			class="text-3xl md:text-4xl font-heading font-[550] mb-3 leading-tight"
+			class="spot-title text-3xl md:text-4xl font-heading font-[550] mb-3 leading-tight"
 		>
-			<i class="fa-solid fa-building-columns mr-2 text-maia-800 dark:text-maia-400"></i>
+			<SpotIcon name="orgs" size={44} />
 			Organizations MAIA Works With
 		</h2>
 		<Orgs />
@@ -260,10 +264,15 @@
 		min-width: 0;
 		padding: 1.5rem;
 		border: 1px solid var(--maia-border);
-		border-radius: 0.75rem;
-		background: var(--maia-card);
+		border-radius: 6px;
+		background: var(--site-glass, var(--maia-card));
+		box-shadow: inset 0 1px 0 var(--site-rim, transparent);
+		backdrop-filter: blur(10px);
+		-webkit-backdrop-filter: blur(10px);
 		scroll-margin-top: calc(var(--header-height, 4rem) + 1rem);
 	}
+	.participation section > :global(.spot) { margin-bottom: 0.9rem; }
+	.spot-title { display: flex; align-items: center; gap: 0.75rem; }
 	.participation h2 {
 		font-size: clamp(1.5rem, 2.5vw, 2rem);
 		line-height: 1.25;

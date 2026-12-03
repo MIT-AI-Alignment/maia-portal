@@ -5,7 +5,7 @@
 // treats its arguments as untrusted.
 import { SCORE_FLOOR, scoreOf } from './karma.ts';
 import { driveFolder, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, MEASURES, NOTICES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, VISIBILITY, can, directsAisf } from './model.ts';
-import { canSeeProject, iconFor, leadsProject, onProject, PROJECT_ICONS } from './projects.ts';
+import { automatic, canSeeProject, editsEntry, iconFor, leadsProject, onProject, PROJECT_ICONS, viewersOf } from './projects.ts';
 import { canEditEvent, eventProjects, isKind } from './events.ts';
 import { COURSES, YEARS } from './courses.ts';
 import { dinnerGroups, encode, matchByAvailability, pairFellows, pairUp, sharedSlots, stretches, week } from './pairing.ts';
@@ -14,6 +14,12 @@ import type {
 	Annotation, Audience, CardStatus, Cell, ChartSpec, Column, ColumnType, Comment, Contact, Database, Decision, LogEntry, Meeting, NoticeKind, PageKind, PairingKind, Person,
 	PortalEvent, Post, Project, ProjectFacts, ProjectPage, Question, ReactionKey, RegisterStatus, Role, Row, Stance, Visibility, WeeklyForm
 } from './model.ts';
+
+/** Who may check people in to an event: organizers, and the people on the event's own project. */
+export function runsCheckin(d: Database, me: Person, eventId: string): boolean {
+	const project = d.projects.find(p => p.id === d.events.find(e => e.id === eventId)?.projectId);
+	return can(me.role, 'checkin') || (!!project && onProject(project, me.id));
+}
 
 export type Ctx = { d: Database; me: Person; uid: () => string; now: () => string };
 /** The next database, a message when the change is refused, or nothing when it does not apply. */
@@ -84,6 +90,12 @@ export function pairingPool(d: Database, kind: PairingKind): string[] {
 
 const editMeeting = ({ d, me }: Ctx, id: string, change: (meeting: Meeting) => Meeting): Database =>
 	({ ...d, meetings: d.meetings.map(m => (m.id === id && (m.a === me.id || m.b === me.id) ? change(m) : m)) });
+/** A logbook entry as it is kept: a description, hours to the quarter (at most 100) and a date no later than today. */
+function logged(entry: { date: string; hours: number; text: string }, now: string) {
+	const hours = typeof entry?.hours === 'number' && entry.hours >= 0 ? Math.min(100, Math.round(entry.hours * 4) / 4) : NaN;
+	if (!text(entry?.text) || Number.isNaN(hours) || !/^\d{4}-\d{2}-\d{2}$/.test(entry.date ?? '') || entry.date > now.slice(0, 10)) return;
+	return { date: entry.date, hours, text: text(entry.text) };
+}
 /** Applies a change to one project if the actor is on it (or, with `leadOnly`, leads it or is exec). */
 function editProject({ d, me }: Ctx, id: string, leadOnly: boolean, change: (project: Project) => Project): Database | void {
 	const project = d.projects.find(p => p.id === id);
@@ -243,8 +255,16 @@ export const ACTIONS = {
 		return { ...d, events: d.events.map(item => (item.id === eventId ? { ...item, signups } : item)) };
 	},
 
+	/** Check someone in to an event, by their QR code or their name. Doing it twice changes nothing. Organizers check
+	 * people in to any event; people on an event's project to that event. */
+	checkIn({ d, me }: Ctx, eventId: string, personId: string): Out {
+		if (!text(eventId, 200) || !d.people.some(p => p.id === personId) || !runsCheckin(d, me, eventId)) return;
+		if ((d.checkins[eventId] ?? []).includes(personId)) return;
+		return { ...d, checkins: { ...d.checkins, [eventId]: [...(d.checkins[eventId] ?? []), personId] } };
+	},
+
 	toggleCheckin({ d, me }: Ctx, eventId: string, personId: string): Out {
-		if (!can(me.role, 'checkin') || !text(eventId, 200) || !d.people.some(p => p.id === personId)) return;
+		if (!runsCheckin(d, me, eventId) || !text(eventId, 200) || !d.people.some(p => p.id === personId)) return;
 		return { ...d, checkins: { ...d.checkins, [eventId]: toggle(d.checkins[eventId], personId) } };
 	},
 
@@ -506,24 +526,36 @@ export const ACTIONS = {
 		return { ...d, cohorts: d.cohorts.map(c => (c.id === cohortId ? { ...c, away: away ? [...rest, { week, personId: me.id }] : rest } : c)) };
 	},
 
-	/** A facilitator says whether they can run one of their cohort's sessions: yes, no, or (null) not answered. Saying yes again keeps nothing of a cover. */
+	/** A facilitator says whether they can run one of their cohort's sessions: yes, no, or (null) not answered. */
 	answerSession({ d, me }: Ctx, cohortId: string, week: number, value: 'yes' | 'no' | null): Out {
 		const cohort = d.cohorts.find(c => c.id === cohortId);
 		if (!cohort?.facilitatorIds.includes(me.id) || !whole(week) || !['yes', 'no', null].includes(value)) return;
 		const mine = (item: { week: number; personId: string }) => item.week === week && item.personId === me.id;
+		// Saying no again keeps a request for cover already made.
 		const was = (cohort.away ?? []).find(mine);
-		const away = [...(cohort.away ?? []).filter(item => !mine(item)), ...(value === 'no' ? [was ?? { week, personId: me.id }] : [])];
+		const away = [...(cohort.away ?? []).filter(item => !mine(item)), ...(value === 'no' ? [{ week, personId: me.id, ...(was?.cover ? { cover: true } : {}) }] : [])];
 		const confirmed = [...(cohort.confirmed ?? []).filter(item => !mine(item)), ...(value === 'yes' ? [{ week, personId: me.id }] : [])];
 		return { ...d, cohorts: d.cohorts.map(c => (c.id === cohortId ? { ...c, away, confirmed } : c)) };
 	},
 
-	/** Another facilitator takes a session someone cannot make, or steps back from taking it. */
-	coverSession({ d, me }: Ctx, cohortId: string, week: number, personId: string, cover: boolean): Out {
+	/** A facilitator asks for someone to cover their session, which also says they can't make it; or takes the request back
+	 * (they stay marked as not making it). */
+	requestCover({ d, me }: Ctx, cohortId: string, week: number, on: boolean): Out {
 		const cohort = d.cohorts.find(c => c.id === cohortId);
-		const item = cohort?.away?.find(entry => entry.week === week && entry.personId === personId);
+		if (!cohort?.facilitatorIds.includes(me.id) || !whole(week) || typeof on !== 'boolean') return;
+		const mine = (item: { week: number; personId: string }) => item.week === week && item.personId === me.id;
+		const away = [...(cohort.away ?? []).filter(item => !mine(item)), { week, personId: me.id, ...(on ? { cover: true } : {}) }];
+		const confirmed = (cohort.confirmed ?? []).filter(item => !mine(item));
+		return { ...d, cohorts: d.cohorts.map(c => (c.id === cohortId ? { ...c, away, confirmed } : c)) };
+	},
+
+	/** A facilitator from another cohort joins a week's session to cover it, or steps back. */
+	coverSession({ d, me }: Ctx, cohortId: string, week: number, cover: boolean): Out {
+		const cohort = d.cohorts.find(c => c.id === cohortId);
 		const facilitates = directsAisf(me) || d.cohorts.some(c => c.facilitatorIds.includes(me.id));
-		if (!cohort || !item || !facilitates || personId === me.id || (cover ? !!item.coverId : item.coverId !== me.id)) return;
-		return { ...d, cohorts: d.cohorts.map(c => (c.id === cohortId ? { ...c, away: c.away!.map(entry => (entry === item ? { week, personId, ...(cover ? { coverId: me.id } : {}) } : entry)) } : c)) };
+		if (!cohort || !facilitates || cohort.facilitatorIds.includes(me.id) || !whole(week)) return;
+		const rest = (cohort.covers ?? []).filter(item => !(item.week === week && item.personId === me.id));
+		return { ...d, cohorts: d.cohorts.map(c => (c.id === cohortId ? { ...c, covers: cover ? [...rest, { week, personId: me.id }] : rest } : c)) };
 	},
 
 	/** What the facilitator wants to say about a fellow they marked as standing out. */
@@ -640,7 +672,12 @@ export const ACTIONS = {
 		const inactiveIds = project.inactiveIds.filter(item => item !== me.id);
 		// The change is noted in the project's activity, with no hours.
 		const status = active === false ? 'inactive' as const : 'active' as const;
-		const note: LogEntry = { id: uid(), authorId: me.id, date: now().slice(0, 10), hours: 0, text: `marked themselves ${status}`, at: now(), status };
+		const today = now().slice(0, 10);
+		// Back to active the same day they went inactive: the two cancel out, so the inactive note goes and nothing is added.
+		const last = project.log.find(entry => entry.authorId === me.id && entry.status);
+		if (status === 'active' && last?.status === 'inactive' && last.date === today)
+			return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, inactiveIds, log: p.log.filter(entry => entry.id !== last.id) } : p)) };
+		const note: LogEntry = { id: uid(), authorId: me.id, date: today, hours: 0, text: `marked themselves ${status}`, at: now(), status };
 		return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, inactiveIds: active === false ? [...inactiveIds, me.id] : inactiveIds, log: [note, ...p.log] } : p)) };
 	},
 
@@ -653,11 +690,20 @@ export const ACTIONS = {
 		return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, requestIds: toggle(p.requestIds, me.id), inactiveIds: asking && inactive === true ? [...others, me.id] : others } : p)) };
 	},
 
+	/** Add yourself to a project you can see as a viewer, or take yourself off again. A viewer is listed on the
+	 * project and added to its Slack channel; nothing is asked of them and they are not reminded. */
+	viewProject({ d, me }: Ctx, id: string): Out {
+		const project = d.projects.find(p => p.id === id);
+		if (!project || project.status !== 'active' || !canSeeProject(project, me) || onProject(project, me.id)) return;
+		return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, viewerIds: toggle(viewersOf(p), me.id) } : p)) };
+	},
+
 	/** A lead lets someone who asked onto the project, or turns them down. */
 	reviewJoin(ctx: Ctx, id: string, personId: string, accept: boolean): Out {
 		return editProject(ctx, id, true, project => (!project.requestIds.includes(personId) ? project : {
 			...project, requestIds: project.requestIds.filter(item => item !== personId),
 			contributorIds: accept ? [...project.contributorIds, personId] : project.contributorIds,
+			viewerIds: accept ? viewersOf(project).filter(item => item !== personId) : project.viewerIds,
 			// Someone who asked to join as inactive stays marked so once they are on; turned down, the mark goes.
 			inactiveIds: accept ? project.inactiveIds : project.inactiveIds.filter(item => item !== personId)
 		}));
@@ -670,6 +716,8 @@ export const ACTIONS = {
 		if (project && role !== 'lead' && project.leadIds.length === 1 && project.leadIds[0] === personId) return 'A project needs at least one lead. Name another lead first.';
 		return editProject(ctx, id, true, p => ({
 			...p, requestIds: p.requestIds.filter(item => item !== personId),
+			// Given a place or taken off, they are no longer just a viewer.
+			viewerIds: viewersOf(p).filter(item => item !== personId),
 			inactiveIds: role ? p.inactiveIds : p.inactiveIds.filter(item => item !== personId),
 			leadIds: role === 'lead' ? [...new Set([...p.leadIds, personId])] : p.leadIds.filter(item => item !== personId),
 			contributorIds: role === 'contributor' ? [...new Set([...p.contributorIds, personId])] : p.contributorIds.filter(item => item !== personId)
@@ -683,18 +731,29 @@ export const ACTIONS = {
 		return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, leadIds: p.leadIds.filter(i => i !== me.id), contributorIds: p.contributorIds.filter(i => i !== me.id), inactiveIds: p.inactiveIds.filter(i => i !== me.id) } : p)) };
 	},
 
-	/** The logbook: what you did, when, and how many hours it took. Anyone on the project writes in it. */
+	/** The logbook: what you did, when, and how many hours it took. Anyone on the project writes in it, unless
+	 * the project logs automatically. */
 	logUpdate(ctx: Ctx, id: string, entry: { date: string; hours: number; text: string }): Out {
 		const { me, uid, now } = ctx;
-		const hours = typeof entry?.hours === 'number' && entry.hours >= 0 ? Math.min(100, Math.round(entry.hours * 4) / 4) : NaN;
-		if (!text(entry.text) || Number.isNaN(hours) || !/^\d{4}-\d{2}-\d{2}$/.test(entry.date ?? '') || entry.date > now().slice(0, 10)) return;
+		const kept = logged(entry, now());
+		if (!kept || ctx.d.projects.some(project => project.id === id && automatic(project))) return;
 		return editProject(ctx, id, false, project => (project.status !== 'active' ? project : {
-			...project, log: [{ id: uid(), authorId: me.id, date: entry.date, hours, text: text(entry.text), at: now() }, ...project.log]
+			...project, log: [{ id: uid(), authorId: me.id, ...kept, at: now() }, ...project.log]
 		}));
 	},
 
+	/** Change an entry's description, hours or date: your own, or anyone's on a project you lead (exec, any project). */
+	editLogEntry(ctx: Ctx, id: string, entryId: string, entry: { date: string; hours: number; text: string }): Out {
+		const kept = logged(entry, ctx.now());
+		if (!kept) return;
+		return editProject(ctx, id, false, project => ({
+			...project, log: project.log.map(item => (item.id === entryId && editsEntry(project, ctx.me, item) ? { ...item, ...kept } : item))
+		}));
+	},
+
+	/** Delete an entry: your own, or anyone's on a project you lead (exec, any project). */
 	removeLogEntry(ctx: Ctx, id: string, entryId: string): Out {
-		return editProject(ctx, id, false, project => ({ ...project, log: project.log.filter(entry => entry.id !== entryId || entry.authorId !== ctx.me.id || !!entry.status) }));
+		return editProject(ctx, id, false, project => ({ ...project, log: project.log.filter(entry => entry.id !== entryId || !editsEntry(project, ctx.me, entry)) }));
 	},
 
 	// --- Project pages: notes, tables and forms ------------------------------------

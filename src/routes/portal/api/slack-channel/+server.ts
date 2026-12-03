@@ -4,11 +4,14 @@ import { error, json } from '@sveltejs/kit';
 import { configured } from '$lib/server/portal/db';
 import { sessionPerson } from '$lib/server/portal/session';
 import { channelName } from '$lib/server/portal/access';
-import { slackId } from '$lib/portal/model';
+import { isExample, slackId } from '$lib/portal/model';
 
 export async function GET({ url, cookies }) {
 	if (!configured()) return json({ name: '' });
-	if (!(await sessionPerson(cookies))) error(401, 'Sign in again');
+	const personId = await sessionPerson(cookies);
+	if (!personId) error(401, 'Sign in again');
+	// MAIA's real Slack is not for example accounts.
+	if (isExample(personId)) return json({ name: '' });
 	const id = slackId(url.searchParams.get('id') ?? '');
 	return json({ name: id ? await channelName(id) : '' });
 }

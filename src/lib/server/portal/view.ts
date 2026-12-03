@@ -1,17 +1,20 @@
 // What one signed-in person is sent. The browser holds a copy of the database, so
 // anything they may not see has to be removed here rather than hidden by a page.
-import { can, directsAisf } from '../../portal/model.ts';
+import { can, directsAisf, isExample } from '../../portal/model.ts';
+import { world } from './worlds.ts';
 import { canSee } from '../../portal/actions.ts';
 import { canSeeProject, listsProject, pagesFor } from '../../portal/projects.ts';
 import type { Database, Person } from '../../portal/model.ts';
 
 export const EMPTY: Database = {
 	people: [], events: [], rsvps: {}, checkins: {}, posts: [], annotations: [], comments: [], questions: [],
-	forecasts: [], cohorts: [], applications: [], forms: [], register: [], standouts: [], switches: [], membership: [],
+	forecasts: [], cohorts: [], applications: [], forms: [], register: [], standouts: [], reflections: [], switches: [], membership: [],
 	projects: [], rounds: [], meetings: []
 };
 
-export function view(d: Database, me: Person): Database {
+export function view(all: Database, me: Person): Database {
+	// Real accounts and example accounts never see each other's records (worlds.ts).
+	const d = world(all, isExample(me.id));
 	const member = can(me.role, 'directory');
 	const organizer = can(me.role, 'register');
 	const exec = can(me.role, 'approvals');
@@ -41,12 +44,14 @@ export function view(d: Database, me: Person): Database {
 		checkins: organizer ? d.checkins : Object.fromEntries(
 			Object.entries(d.checkins).filter(([, people]) => people.includes(me.id)).map(([id]) => [id, [me.id]])),
 		applications: director ? d.applications : [],
-		// Whoever directs AISF reads the forms in full: the ratings and what each fellow wrote.
-		// Facilitators and other organizers learn only that a form came in and for which session.
-		forms: director ? d.forms
-			: organizer ? d.forms.map(f => (f.personId === me.id ? f : { ...f, takeaway: '', improve: '', vibes: undefined, session: 0, readings: 0, facilitation: 0 })) : mine(d.forms),
+		// Whoever directs AISF, and exec, read every form in full. A facilitator reads the forms from their own
+		// cohorts' sessions; other organizers learn only that a form came in and for which session.
+		forms: director || exec ? d.forms
+			: organizer ? d.forms.map(f => (f.personId === me.id || myCohorts.has(f.cohortId) ? f : { ...f, takeaway: '', improve: '', vibes: undefined, session: 0, readings: 0, facilitation: 0 })) : mine(d.forms),
 		register: organizer ? d.register : mine(d.register),
 		standouts: organizer ? d.standouts : [],
+		// Facilitators' reflections: to that cohort's facilitators, and every one to AISF directors and exec.
+		reflections: director || exec ? d.reflections : organizer ? d.reflections.filter(r => r.by === me.id || myCohorts.has(r.cohortId)) : [],
 		// Facilitators need to know who is visiting which session, but not why.
 		switches: director ? d.switches : d.switches.flatMap(s => {
 			if (s.personId === me.id) return [s];

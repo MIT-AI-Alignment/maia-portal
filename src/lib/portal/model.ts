@@ -243,8 +243,11 @@ export type Cohort = {
 	capacity: number;
 	/** The cohort's Slack channel, and its facilitators' own. Fellows are sent only the first. */
 	channels?: { cohort?: SlackChannel; facilitators?: SlackChannel };
-	/** Facilitators who cannot make a week's session, and whoever said they would cover it. */
-	away?: { week: number; personId: string; coverId?: string }[];
+	/** Facilitators who cannot make a week's session; `cover` when they asked for someone to cover it
+	 * (with two facilitators, the other may run it alone). */
+	away?: { week: number; personId: string; cover?: boolean }[];
+	/** Facilitators from other cohorts who join a week's session to cover it. Cover is for the session, not for one person. */
+	covers?: { week: number; personId: string }[];
 	/** Facilitators who have said they can run a week's session. Someone in neither list has not answered. */
 	confirmed?: { week: number; personId: string }[];
 };
@@ -323,7 +326,7 @@ export type Stance = (typeof STANCES)[number];
 /** What a facilitator is asked about a fellow who has applied for membership: where the fellow stands on each
  * axis among the facilitator's own fellows who came to at least one session. */
 export const CONTEXT_AXES = {
-	engagement: 'Engagement in sessions', understanding: 'Understanding of the material', contribution: 'Contribution to discussion', reliability: 'Preparation'
+	understanding: 'Understanding of the material', participation: 'Contribution to discussions', interest: 'Interest in AI safety'
 } as const;
 export type ContextAxis = keyof typeof CONTEXT_AXES;
 /** The standings on offer, stored as the share of fellows at or above them: 10 is the top 10%, 100 the bottom half. */
@@ -358,6 +361,14 @@ export type MembershipApplication = {
 
 /** A fellow a facilitator singled out for a week's session. */
 export type Standout = { personId: string; week: number; by: string; note?: string };
+
+/** A facilitator's reflection on one of their sessions, from the facilitator reflection form.
+ * Ratings are 1 to 7. Read by the cohort's facilitators, AISF directors and exec. */
+export type Reflection = {
+	id: string; by: string; cohortId: string; week: number;
+	discussion: number; pacing: number; engagement: number;
+	notes?: string; curriculum?: string; logistics?: string; vibes?: string; at: string;
+};
 
 // A project: a piece of MAIA's work with people on it. Leads run it; contributors
 // help. Everyone on it keeps the logbook, which is how the rest of MAIA sees progress.
@@ -449,6 +460,8 @@ export type Project = {
 	requestIds: string[];
 	/** People on the project who are marked inactive: no reminders. */
 	inactiveIds: string[];
+	/** People who added themselves as viewers: listed on the project and in its Slack channel, with nothing asked of them. */
+	viewerIds?: string[];
 	links: { label: string; url: string }[];
 	/** Standing facts shown on the project page. An empty one is not shown. */
 	facts?: ProjectFacts;
@@ -462,6 +475,7 @@ export type Project = {
 
 // What someone can be told about, and how. Everything is on unless switched off.
 export const NOTICES = {
+	sessions: 'An AISF session or member meeting you are in is tomorrow',
 	projectUpdate: 'You have not logged activity on a project recently',
 	attendanceForm: 'Your weekly AISF form is due',
 	newProject: 'A new project is posted',
@@ -517,6 +531,7 @@ export type Database = {
 	forms: WeeklyForm[];
 	register: RegisterEntry[];
 	standouts: Standout[];
+	reflections: Reflection[];
 	switches: SwitchRequest[];
 	membership: MembershipApplication[];
 	projects: Project[];
@@ -524,8 +539,14 @@ export type Database = {
 	meetings: Meeting[];
 };
 
+/** Example records for trying the portal: people whose id starts "example-" and the cohort "Example".
+ * Only example accounts are sent them, and example accounts are sent nothing else (server/portal/worlds.ts). */
+export const isExample = (id: string | undefined) => !!id && /^example(-|$)/i.test(id);
+
 // Fall 2026 fellowship weeks, Wednesday to Tuesday.
-export const TERM = { label: 'Fall 2026', start: '2026-09-30', weeks: 8 };
+// `attendance` says what decides who came: 'forms' (this term: a fellow came to a session exactly when they sent
+// the weekly attendance form naming it) or 'register' (facilitators' marks, with forms as a fallback).
+export const TERM: { label: string; start: string; weeks: number; attendance: 'forms' | 'register' } = { label: 'Fall 2026', start: '2026-09-30', weeks: 8, attendance: 'forms' };
 
 // Dates are held at noon UTC so they stay on the same Eastern calendar day across the clock change.
 export function weekRange(week: number): { start: Date; end: Date } {

@@ -5,35 +5,47 @@
 	import { page } from '$app/stores';
 	import { db, me } from '$lib/portal/store';
 	import { TERM, currentWeek } from '$lib/portal/model';
-	import { aisfHome, aisfViews } from '$lib/portal/aisf';
+	import { aisfHome, aisfViews, leadsAisf } from '$lib/portal/aisf';
 	import Fellowship from './Fellowship.svelte';
 	import Sessions from './Sessions.svelte';
 	import Board from './Board.svelte';
+	import Overview from './Overview.svelte';
 	import Roster from './Roster.svelte';
-	import Cohort from './Cohort.svelte';
+	import Term from './Term.svelte';
 	import Feedback from './Feedback.svelte';
 	import MemberApps from '../membership/Applications.svelte';
 	import Insights from './Insights.svelte';
 
-	// Fellows see their own cohort. Facilitators and exec see the whole fellowship,
-	// laid out like the facilitator app: Sessions, People, Feedback.
+	// Fellows see their own cohort. Facilitators and exec see the whole fellowship: Attendance,
+	// Membership and Feedback, each with tabs.
 	// The sidebar lists the same views; these tabs show where it does not (phones, collapsed sidebar).
 	$: person = $me!;
+	// Totals leave out the example cohort and its people.
 	$: tabs = aisfViews($db, person);
-	// Cohorts used to be a view of its own; old links to it open the Cohorts tab under Sessions.
+	// Cohorts, People and Sessions used to be views of their own; old links to them open the matching tab under Attendance.
 	$: asked = $page.url.searchParams.get('view') ?? '';
-	$: wanted = asked === 'cohorts' ? 'sessions' : asked;
+	$: askedTab = $page.url.searchParams.get('tab') ?? '';
+	$: wanted = ['cohorts', 'people', 'sessions'].includes(asked) ? 'attendance' : asked;
+	$: lead = leadsAisf(person);
 	$: tab = tabs.some(item => item.id === wanted) ? wanted : aisfHome($db, person);
 	const show = (id: string) => goto(`?view=${id}`, { replaceState: true, noScroll: true, keepFocus: true });
 
-	// Sessions has three tabs: the board of every session in a week, one session's attendance, and one cohort across the term.
-	const PARTS = [{ id: 'board', label: 'Board' }, { id: 'attendance', label: 'Attendance' }, { id: 'cohorts', label: 'Cohorts' }];
-	$: part = asked === 'cohorts' ? 'cohorts' : PARTS.some(item => item.id === $page.url.searchParams.get('tab')) ? $page.url.searchParams.get('tab')! : $page.url.searchParams.get('cohort') ? 'attendance' : 'board';
-	const showPart = (id: string) => goto(`?view=sessions&tab=${id}`, { replaceState: true, noScroll: true, keepFocus: true });
+	// Attendance: Fellows (one session to mark, with its cohort's term below), Facilitators (who can make each
+	// session and who is covering), and for exec and AISF leads, Everyone (every fellow across cohorts).
+	// Overview, last, is every session's numbers for a week.
+	$: PARTS = [{ id: 'fellows', label: 'Fellows' }, { id: 'facilitators', label: 'Facilitators' }, ...(lead ? [{ id: 'everyone', label: 'Everyone' }] : []), { id: 'overview', label: 'Overview' }];
+	$: askedPart = asked === 'people' ? 'everyone' : asked === 'sessions' && !$page.url.searchParams.get('cohort') && askedTab !== 'attendance' ? 'facilitators' : askedTab;
+	$: part = PARTS.some(item => item.id === askedPart) ? askedPart : 'fellows';
+	const showPart = (id: string) => goto(`?view=attendance&tab=${id}`, { replaceState: true, noScroll: true, keepFocus: true });
+	// Feedback: Sessions (each session's feedback, closed until opened) and Summary (one cohort across the term).
+	// Old links to the Term tab open Summary.
+	const FEEDBACK = [{ id: 'sessions', label: 'Sessions' }, { id: 'summary', label: 'Summary' }];
+	$: feedbackPart = askedTab === 'summary' || askedTab === 'term' ? 'summary' : 'sessions';
+	const showFeedback = (id: string) => goto(`?view=feedback&tab=${id}`, { replaceState: true, noScroll: true, keepFocus: true });
 	function openSession(id: string, n: number) {
 		cohortId = id;
 		week = n;
-		goto(`?view=sessions&tab=attendance&cohort=${id}&week=${n}`, { replaceState: true, noScroll: true, keepFocus: true });
+		goto(`?view=attendance&tab=fellows&cohort=${id}&week=${n}`, { replaceState: true, noScroll: true, keepFocus: true });
 	}
 
 	// The session the Sessions view shows.
@@ -67,15 +79,23 @@
 	{#key tab}
 		<div in:fly={{ y: 8, duration: 200 }}>
 			{#if tab === 'mine'}<Fellowship />
-			{:else if tab === 'sessions'}
-				<div class="p-tabs" role="tablist" aria-label="Sessions">
+			{:else if tab === 'attendance'}
+				<div class="p-tabs" role="tablist" aria-label="Attendance">
 					{#each PARTS as item}<button role="tab" aria-selected={part === item.id} on:click={() => showPart(item.id)}>{item.label}</button>{/each}
 				</div>
-				{#if part === 'board'}<Board bind:week open={openSession} />
-				{:else if part === 'attendance'}<Sessions bind:cohortId bind:week board={() => showPart('board')} />
-				{:else}<Cohort bind:cohortId />{/if}
-			{:else if tab === 'people'}<Roster />
-			{:else if tab === 'feedback'}<Feedback />
+				{#if part === 'fellows'}
+					<div class="p-stack">
+						<Sessions bind:cohortId bind:week board={() => showPart('facilitators')} />
+						<Roster cohort={cohortId} {week} pick={n => (week = n)} />
+					</div>
+				{:else if part === 'facilitators'}<Board bind:week open={openSession} />
+				{:else if part === 'overview'}<!-- Every cohort's session for a week: who is joining, away and expected. A row opens that session. --><Overview open={openSession} />
+				{:else}<Roster />{/if}
+			{:else if tab === 'feedback'}
+				<div class="p-tabs" role="tablist" aria-label="Feedback">
+					{#each FEEDBACK as item}<button role="tab" aria-selected={feedbackPart === item.id} on:click={() => showFeedback(item.id)}>{item.label}</button>{/each}
+				</div>
+				{#if feedbackPart === 'sessions'}<Feedback />{:else}<Term bind:cohortId />{/if}
 			{:else if tab === 'insights'}<Insights />
 			{:else if tab === 'membership'}<MemberApps />
 			{:else}
@@ -86,3 +106,4 @@
 		</div>
 	{/key}
 </div>
+

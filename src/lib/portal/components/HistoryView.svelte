@@ -71,7 +71,7 @@
 			list.push({
 				id: 'facilitator', term: now, icon: 'fa-solid fa-comment-dots', title: 'AISF facilitator', meta: `${sessions * SESSION_HOURS} h`,
 				lines: [`${own.length ? `Cohort${own.length > 1 ? 's' : ''} ${own.join(' and ')}` : 'Covering'}${own.length && cover.length ? `, covering ${cover.join(' and ')}` : !own.length ? ` ${cover.join(' and ')}` : ''}`, `${plural(sessions, 'session')} run so far`],
-				href: p.id === reader.id ? '/portal/aisf/?view=sessions' : undefined, go: 'Go to AISF page', cohorts: ran
+				href: p.id === reader.id ? '/portal/aisf/?view=attendance' : undefined, go: 'Go to AISF page', cohorts: ran
 			});
 		}
 

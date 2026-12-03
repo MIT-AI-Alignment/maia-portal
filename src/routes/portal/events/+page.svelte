@@ -2,7 +2,11 @@
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import Select from '$lib/portal/components/Select.svelte';
-	import { db, me, canSee, toggleCheckin } from '$lib/portal/store';
+	import { db, me, canSee, checkIn, toggleCheckin } from '$lib/portal/store';
+	import Scanner from '$lib/portal/components/Scanner.svelte';
+	import { isMeeting } from '$lib/portal/meetings';
+	import { runsCheckin } from '$lib/portal/actions';
+	import { page } from '$app/stores';
 	import { can } from '$lib/portal/model';
 	import { scheduleFor } from '$lib/portal/schedule';
 	import { dayKey, shortDay, when } from '$lib/portal/format';
@@ -26,8 +30,21 @@
 	$: going = new Set(schedule.filter(event => ($db.rsvps[event.id] ?? []).includes(person.id) || event.source === 'aisf').map(event => event.id));
 	$: onSelected = schedule.filter(event => dayKey(event.start) === selected);
 
-	$: canCheckIn = can(person.role, 'checkin');
-	$: portalEvents = $db.events.filter(event => canSee(event.audience, person.role));
+	// Organizers check people in to any event; people on an event's project to that event. Member meetings
+	// from MAIA's calendar are here too, since they count towards members' meetings.
+	$: portalEvents = [
+		...$db.events.filter(event => canSee(event.audience, person.role)),
+		...(data.calendar ?? []).filter(event => isMeeting(event) && !$db.events.some(item => item.id === event.id))
+	].filter(event => runsCheckin($db, person, event.id)).sort((a, b) => a.start.localeCompare(b.start));
+	$: canCheckIn = can(person.role, 'checkin') || portalEvents.length > 0;
+	// ?tab=checkin&event=<id> opens the sheet for one event, e.g. from the Member meetings page.
+	$: if ($page.url.searchParams.get('tab') === 'checkin' && tab !== 'checkin' && !opened) {
+		opened = true;
+		tab = 'checkin';
+		checkinEvent = $page.url.searchParams.get('event') ?? '';
+	}
+	let opened = false;
+	let scanning = false;
 	$: if (!checkinEvent && portalEvents.length) {
 		checkinEvent = (portalEvents.find(event => dayKey(event.start) >= dayKey(new Date())) ?? portalEvents[portalEvents.length - 1]).id;
 	}
@@ -102,6 +119,7 @@
 					<Select bind:value={checkinEvent} label="Event" options={portalEvents.map(event => ({ value: event.id, label: `${shortDay(event.start)}, ${event.title}` }))} />
 				</label>
 				<span class="p-small p-muted p-num">{present.size} checked in, {rsvped.size} RSVPs</span>
+				<button type="button" class="p-btn small" title="Check people in by scanning their QR codes, or by name" on:click={() => (scanning = true)}><i class="fa-solid fa-qrcode" aria-hidden="true"></i>Check in</button>
 			</header>
 			<p class="p-pad p-small p-muted">{when(sheet.start, sheet.end)}{#if sheet.location}, {sheet.location}{/if}</p>
 			<div class="p-table-wrap">
@@ -122,6 +140,17 @@
 				</table>
 			</div>
 		</section>
+		{#if scanning}
+			<!-- Expected: who registered or RSVP'd, or with nobody signed up, everyone the event is for. -->
+			<Scanner
+				title="{shortDay(sheet.start)}, {sheet.title}"
+				expected={(rsvped.size ? invited.filter(p => rsvped.has(p.id)) : invited).map(p => ({ id: p.id, name: p.name }))}
+				everyone={$db.people.map(p => ({ id: p.id, name: p.name }))}
+				{present}
+				checkIn={id => sheet && checkIn(sheet.id, id)}
+				on:close={() => (scanning = false)}
+			/>
+		{/if}
 	{/if}
 </div>
 

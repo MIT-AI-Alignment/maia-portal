@@ -50,6 +50,8 @@
 		"@fortawesome/fontawesome-free": "^6.7.2",
 		"@splidejs/svelte-splide": "^0.2.9",
 		"ical.js": "2.2.1",
-		"postgres": "^4.1.1"
+		"jsqr": "1.4.0",
+		"postgres": "^4.1.1",
+		"qrcode": "1.5.4"
 	}
 }

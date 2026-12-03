@@ -1,6 +1,7 @@
 // Confirming the phone number on someone's profile: text them a six-digit code, then
 // check what they type back. Sending needs TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and
 // TWILIO_FROM; on localhost without them the code is printed to the server log instead.
+import { isExample } from '$lib/portal/model';
 import { error, json } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
 import { configured, sql } from '$lib/server/portal/db';
@@ -15,6 +16,8 @@ export async function POST({ request, cookies, url }) {
 	if (!configured()) error(404);
 	const personId = await sessionPerson(cookies);
 	if (!personId) error(401, 'Sign in again');
+	// Example accounts never send real text messages.
+	if (isExample(personId)) error(403, 'Not for example accounts.');
 	const { step, code } = (await request.json()) as { step?: string; code?: string };
 	const [person] = await sql()<{ phone: string | null }[]>`select phone from portal.people where id = ${personId}`;
 	const phone = person?.phone ?? '';

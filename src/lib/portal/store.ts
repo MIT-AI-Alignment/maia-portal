@@ -168,6 +168,7 @@ export const saveEvent = (draft: Parameters<typeof ACTIONS.saveEvent>[1]) => run
 export const removeEvent = (eventId: string) => void run('removeEvent', eventId);
 export const registerSection = (eventId: string, sectionId: string | null) => void run('registerSection', eventId, sectionId);
 export const toggleCheckin = (eventId: string, personId: string) => void run('toggleCheckin', eventId, personId);
+export const checkIn = (eventId: string, personId: string) => void run('checkIn', eventId, personId);
 
 export const addComment = (postId: string, body: string, extra: { parentId?: string; quote?: string } = {}) =>
 	void run('addComment', postId, body, extra);
@@ -199,7 +200,8 @@ export const giveContext = (id: string, ratings: Record<string, number>, note?: 
 export const rateApplication = (applicationId: string, stance: string) => void run('rateApplication', applicationId, stance);
 export const toggleStandout = (personId: string, week: number) => void run('toggleStandout', personId, week);
 export const answerSession = (cohortId: string, week: number, value: 'yes' | 'no' | null) => void run('answerSession', cohortId, week, value);
-export const coverSession = (cohortId: string, week: number, personId: string, cover: boolean) => void run('coverSession', cohortId, week, personId, cover);
+export const requestCover = (cohortId: string, week: number, on: boolean) => void run('requestCover', cohortId, week, on);
+export const coverSession = (cohortId: string, week: number, cover: boolean) => void run('coverSession', cohortId, week, cover);
 export const noteStandout = (personId: string, week: number, note: string) => void run('noteStandout', personId, week, note);
 export const setBigLittle = (wants: { wantsBig?: boolean; canBig?: boolean }) => void run('setBigLittle', wants);
 /** Returns a message when the change is refused. */
@@ -226,6 +228,7 @@ export const setCell = (id: string, pageId: string, rowId: string, columnId: str
 export const removeRow = (id: string, pageId: string, rowId: string) => void run('removeRow', id, pageId, rowId);
 /** Returns a message when the answer is refused. */
 export const submitForm = (id: string, pageId: string, answers: Record<string, Cell>) => run('submitForm', id, pageId, answers).error;
+export const viewProject = (id: string) => void run('viewProject', id);
 export const askToJoin = (id: string, inactive = false) => void run('askToJoin', id, inactive);
 export const reviewJoin = (id: string, personId: string, accept: boolean) => void run('reviewJoin', id, personId, accept);
 /** Returns a message when the change is refused. */
@@ -233,6 +236,7 @@ export const setProjectRole = (id: string, personId: string, role: 'lead' | 'con
 /** Returns a message when the change is refused. */
 export const leaveProject = (id: string) => run('leaveProject', id).error;
 export const logUpdate = (id: string, entry: { date: string; hours: number; text: string }) => void run('logUpdate', id, entry);
+export const editLogEntry = (id: string, entryId: string, entry: { date: string; hours: number; text: string }) => void run('editLogEntry', id, entryId, entry);
 export const removeLogEntry = (id: string, entryId: string) => void run('removeLogEntry', id, entryId);
 /** Returns a message when the change is refused. */
 export const dismissNotice = (key: string) => void run('dismissNotice', key);

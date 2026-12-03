@@ -30,10 +30,25 @@
 	$: isNew = isMitEmail(address) && !known;
 	// One example account per role, so each view can be previewed.
 	$: examples = (Object.keys(ROLES) as Role[]).map(key => $db.people.find(p => p.role === key)!).filter(Boolean);
-	$: found = (server?.devPeople ?? [])
-		.filter(p => p.name.toLowerCase().includes(search.trim().toLowerCase()))
-		.sort((a, b) => ROLES[b.role].rank - ROLES[a.role].rank || a.name.localeCompare(b.name))
-		.slice(0, search.trim() ? 12 : 6);
+	const EXAMPLE_ACCOUNTS = [
+		{ id: 'example-fellow', label: 'Example fellow', role: 'fellow' },
+		{ id: 'example-member', label: 'Example member', role: 'member' },
+		{ id: 'example-facilitator', label: 'Example facilitator', role: 'facilitator' },
+		{ id: 'example-exec', label: 'Example exec', role: 'exec' }
+	];
+	let exampleId = EXAMPLE_ACCOUNTS[0].id;
+	let password = '';
+	let exampleError = '';
+	// The roster to search: real people only (the server leaves the example accounts out), and nobody is listed
+	// until something is typed. Names with a word starting with what was typed come first.
+	$: query = search.trim().toLowerCase();
+	$: starts = (name: string) => name.toLowerCase().split(/\s+/).some(word => word.startsWith(query));
+	$: found = query
+		? (server?.devPeople ?? [])
+			.filter(p => p.name.toLowerCase().includes(query))
+			.sort((a, b) => Number(starts(b.name)) - Number(starts(a.name)) || a.name.localeCompare(b.name))
+			.slice(0, 8)
+		: [];
 
 	function submit() {
 		error = '';
@@ -49,6 +64,15 @@
 			method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email })
 		});
 		sent = true;
+	}
+
+	async function exampleSignIn() {
+		exampleError = '';
+		const response = await fetch('/portal/auth/example', {
+			method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: exampleId, password })
+		});
+		if (response.ok) location.assign('/portal/');
+		else exampleError = response.status === 401 ? 'That password is not right.' : 'Could not sign in.';
 	}
 
 	async function devSignIn(id: string) {
@@ -96,14 +120,41 @@
 			{/if}
 		</div>
 
+		{#if server.examples === 'open'}
+			<div class="examples">
+				<h2>Example accounts</h2>
+				<p class="p-small p-muted">Accounts that belong to nobody and see only example records. On this computer they open without a password.</p>
+				<div class="as">
+					{#each EXAMPLE_ACCOUNTS as account (account.id)}
+						<button title="Open the portal as an example {account.role}" type="button" class="p-btn small" on:click={() => { exampleId = account.id; exampleSignIn(); }}>{account.label}</button>
+					{/each}
+				</div>
+				{#if exampleError}<p class="p-error" role="alert">{exampleError}</p>{/if}
+			</div>
+		{:else if server.examples === 'password'}
+			<form class="examples" on:submit|preventDefault={exampleSignIn}>
+				<h2>Example accounts</h2>
+				<p class="p-small p-muted">Accounts that belong to nobody and see only example records. They open with the example password.</p>
+				<div class="p-field">
+					<span>Account</span>
+					<Select bind:value={exampleId} label="Account" options={EXAMPLE_ACCOUNTS.map(account => ({ value: account.id, label: account.label }))} />
+				</div>
+				<label class="p-field">
+					<span>Example password</span>
+					<input class="p-input" type="password" bind:value={password} autocomplete="current-password" required />
+				</label>
+				{#if exampleError}<p class="p-error" role="alert">{exampleError}</p>{/if}
+				<button title="Open the portal as this example account" class="p-btn" type="submit">Open example account</button>
+			</form>
+		{/if}
+
 		{#if server.devPeople}
 			<div class="examples">
 				<h2>Local sign-in</h2>
 				<p class="p-small p-muted">Only on this computer: open the portal as anyone on the roster, without proof.</p>
-				<!-- DEMO, to be removed: opens the portal as a stand-in exec that is nobody on the roster. -->
-				<button title="Open the portal as a stand-in exec account that belongs to nobody. Only works on this computer." type="button" class="p-btn demo" on:click={() => devSignIn('demo-exec')}>Sign in as exec (demo)</button>
-				<input class="p-input" type="search" bind:value={search} placeholder="Search {server.devPeople.length} people" aria-label="Search people" />
+				<input class="p-input" type="search" bind:value={search} aria-label="Search people by name" autocomplete="off" on:keydown={event => event.key === 'Enter' && found[0] && devSignIn(found[0].id)} />
 				{#if error}<p class="p-error" role="alert">{error}</p>{/if}
+				{#if query}
 				<ul class="p-card p-list">
 					{#each found as person (person.id)}
 						<li class="p-row">
@@ -114,6 +165,7 @@
 						<li class="p-muted">Nobody by that name.</li>
 					{/each}
 				</ul>
+				{/if}
 			</div>
 		{/if}
 	{:else}
@@ -158,7 +210,7 @@
 </div>
 
 <style>
-	.demo { width: 100%; justify-content: center; margin-bottom: 8px; }
+	.as { display: flex; flex-wrap: wrap; gap: 6px; }
 	.login { max-width: 400px; margin: 0 auto; padding: 56px 16px; display: flex; flex-direction: column; gap: 24px; }
 	.logo img { height: 40px; width: auto; }
 	.examples { display: flex; flex-direction: column; gap: 8px; }

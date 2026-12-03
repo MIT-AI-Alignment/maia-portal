@@ -1,0 +1,28 @@
+// Runs Atlas, the reminder bot (server/portal/atlas.ts). Called hourly by a scheduled job with
+// `Authorization: Bearer $CRON_SECRET`, which is the only caller that can make it send. An exec
+// signed in to the portal can open it to see what the next run would send, without sending.
+import { error, json } from '@sveltejs/kit';
+import { env } from '$env/dynamic/private';
+import { configured, sql } from '$lib/server/portal/db';
+import { sessionPerson } from '$lib/server/portal/session';
+import { runAtlas } from '$lib/server/portal/atlas';
+import { can, isExample, type Role } from '$lib/portal/model';
+
+// A message a second to a long list takes minutes; runAtlas stops itself before this runs out.
+export const config = { maxDuration: 300 };
+
+export async function GET({ request, cookies }) {
+	if (!configured()) error(404);
+	const scheduled = !!env.CRON_SECRET && request.headers.get('authorization') === `Bearer ${env.CRON_SECRET}`;
+	if (!scheduled) {
+		const id = await sessionPerson(cookies);
+		const [person] = id && !isExample(id) ? await sql()<{ role: Role }[]>`select role from portal.people where id = ${id}` : [];
+		if (!person || !can(person.role, 'approvals')) error(404);
+		// A look from the portal never sends.
+		const preview = await runAtlas({ send: false });
+		return json(preview, { headers: { 'cache-control': 'no-store' } });
+	}
+	const run = await runAtlas({ send: true });
+	// The scheduler's log gets counts, not names or messages.
+	return json({ ...run, preview: [] }, { headers: { 'cache-control': 'no-store' } });
+}

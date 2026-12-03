@@ -22,7 +22,7 @@
 			cells[at].people.add(entry.authorId);
 		}
 		return { project, cells, total: cells.reduce((sum, cell) => sum + cell.hours, 0) };
-	}).sort((a, b) => b.total - a.total || a.project.name.localeCompare(b.project.name));
+	}).sort((a, b) => a.project.name.localeCompare(b.project.name));
 	$: totals = weeks.map((_, index) => rows.reduce((sum, row) => sum + row.cells[index].hours, 0));
 	// Shade against a high-but-typical week so one very large cell does not wash out the rest;
 	// the shade follows the square root, so a few hours still read beside dozens.

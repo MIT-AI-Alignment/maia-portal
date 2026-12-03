@@ -1,5 +1,5 @@
 // When someone is added to a project they are added to its Slack channel and given its
-// Google Drive folder. Nothing is taken away when they leave. Slack needs SLACK_BOT_TOKEN
+// Google Drive folder. Someone who adds themselves as a viewer gets the Slack channel only. Nothing is taken away when they leave. Slack needs SLACK_BOT_TOKEN
 // (a bot with channels:read, groups:read, channels:join, channels:manage, groups:write and
 // users:read.email); Drive needs GOOGLE_SERVICE_ACCOUNT_EMAIL and GOOGLE_SERVICE_ACCOUNT_KEY
 // for an account that can share the folder. Without them this does nothing.
@@ -10,13 +10,17 @@ import type { Database, Person, Project } from '$lib/portal/model';
 export const connected = () => ({ slack: !!env.SLACK_BOT_TOKEN, drive: !!(env.GOOGLE_SERVICE_ACCOUNT_EMAIL && env.GOOGLE_SERVICE_ACCOUNT_KEY) });
 
 const on = (project: Project) => (project.status === 'active' ? [...project.leadIds, ...project.contributorIds] : []);
-/** Everyone a change put on a live project who was not on it before. */
-export function added(before: Database, after: Database): { project: Project; person: Person }[] {
+const watching = (project: Project) => (project.status === 'active' ? project.viewerIds ?? [] : []);
+/** Everyone a change put on a live project, or made a viewer of it, who was neither before. A viewer gets the Slack channel, not the folder. */
+export function added(before: Database, after: Database): { project: Project; person: Person; viewer: boolean }[] {
 	return after.projects.flatMap(project => {
-		const was = new Set(on(before.projects.find(p => p.id === project.id) ?? { ...project, status: 'closed' }));
-		return on(project).filter(id => !was.has(id)).flatMap(id => {
+		const earlier = before.projects.find(p => p.id === project.id) ?? { ...project, status: 'closed' as const };
+		const was = new Set(on(earlier));
+		const had = new Set([...was, ...watching(earlier)]);
+		const fresh = [...on(project).filter(id => !was.has(id)).map(id => ({ id, viewer: false })), ...watching(project).filter(id => !had.has(id)).map(id => ({ id, viewer: true }))];
+		return fresh.flatMap(({ id, viewer }) => {
 			const person = after.people.find(p => p.id === id);
-			return person?.email ? [{ project, person }] : [];
+			return person?.email ? [{ project, person, viewer }] : [];
 		});
 	});
 }
@@ -80,11 +84,11 @@ async function toDrive(folderId: string, email: string) {
 export async function grantAccess(before: Database, after: Database) {
 	const { slack: hasSlack, drive: hasDrive } = connected();
 	if (!hasSlack && !hasDrive) return;
-	for (const { project, person } of added(before, after)) {
+	for (const { project, person, viewer } of added(before, after)) {
 		const folder = driveFolder(project.facts?.drive ?? '');
 		await Promise.all([
 			hasSlack && project.facts?.slack ? toSlack(project.facts.slack, person.email).catch(error => console.error('Portal Slack failed', error)) : undefined,
-			hasDrive && folder ? toDrive(folder, person.email).catch(error => console.error('Portal Drive failed', error)) : undefined
+			hasDrive && folder && !viewer ? toDrive(folder, person.email).catch(error => console.error('Portal Drive failed', error)) : undefined
 		]);
 	}
 }

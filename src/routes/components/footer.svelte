@@ -1,4 +1,4 @@
-<div class="w-full bg-surface-light-alt dark:bg-maia-950 text-sm text-maia-950/70 dark:text-maia-200">
+<div class="site-footer w-full bg-surface-light-alt dark:bg-maia-950 text-sm text-maia-950/70 dark:text-maia-200">
 	<div class="px-8 md:px-24 py-8">
 		<p>In partnership with <a href="https://aisst.ai" class="underline">AIST</a></p>
 

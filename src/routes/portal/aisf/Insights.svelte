@@ -4,6 +4,7 @@
 	// register and the weekly forms.
 	import { onMount } from 'svelte';
 	import { db, peopleById } from '$lib/portal/store';
+	import { TERM } from '$lib/portal/model';
 	import Select from '$lib/portal/components/Select.svelte';
 	import LineChart from '$lib/portal/components/LineChart.svelte';
 	import { WEEKDAYS } from '$lib/portal/format';
@@ -17,13 +18,21 @@
 	// Ratings are averaged over the people who gave one: each response counts once, however big its session was.
 	const rating = (forms: { session: number; readings: number; facilitation: number }[], key: 'session' | 'readings' | 'facilitation') => average(forms.map(f => f[key]).filter(Boolean));
 
-	$: fellows = $db.people.filter(p => p.cohortId);
-	$: attended = new Map(WEEKS.map(week => [week, new Set($db.register.filter(r => r.week === week && came.has(r.status)).map(r => r.personId))]));
+	// The example cohort and its people are left out of every number here.
+	$: d = $db;
+	$: fellows = d.people.filter(p => p.cohortId);
+	// Who came each week. This term the weekly attendance form is the record: a fellow came when they sent it.
+	$: attended = new Map(WEEKS.map(week => [week, TERM.attendance === 'forms'
+		? new Set(d.forms.filter(f => f.week === week).map(f => f.personId))
+		: new Set(d.register.filter(r => r.week === week && came.has(r.status)).map(r => r.personId))]));
 	$: weeks = WEEKS.map(week => {
-		const forms = $db.forms.filter(f => f.week === week);
+		const forms = d.forms.filter(f => f.week === week);
 		return {
 			week, count: attended.get(week)!.size, share: fellows.length ? attended.get(week)!.size / fellows.length : 0,
-			makeups: $db.register.filter(r => r.week === week && r.status === 'makeup').length,
+			// A make-up is a form from a session other than the fellow's own cohort.
+			makeups: TERM.attendance === 'forms'
+				? d.forms.filter(f => f.week === week && f.cohortId !== fellows.find(p => p.id === f.personId)?.cohortId).length
+				: d.register.filter(r => r.week === week && r.status === 'makeup').length,
 			session: rating(forms, 'session'), readings: rating(forms, 'readings'), discussion: rating(forms, 'facilitation'),
 			content: scored(forms, 'content') || null, run: scored(forms, 'facilitation') || null,
 			forms: forms.length
@@ -73,27 +82,31 @@
 		const [hour, minute] = time.split(':').map(Number);
 		return `${hour % 12 || 12}${minute ? ':' + String(minute).padStart(2, '0') : ''} ${hour < 12 ? 'am' : 'pm'}`;
 	};
-	$: cohorts = $db.cohorts.map(cohort => {
+	$: cohorts = d.cohorts.map(cohort => {
 		const own = fellows.filter(f => f.cohortId === cohort.id);
 		const span = pick === 'all' ? held.map(row => row.week) : [Number(pick)];
-		const forms = $db.forms.filter(f => f.cohortId === cohort.id && span.includes(f.week));
+		const forms = d.forms.filter(f => f.cohortId === cohort.id && span.includes(f.week));
 		const byWeek = WEEKS.map(week => {
-			return value($db.forms.filter(f => f.cohortId === cohort.id && f.week === week), measure);
+			return value(d.forms.filter(f => f.cohortId === cohort.id && f.week === week), measure);
 		});
 		// The term figure weighs every response equally, so a week three people rated counts
 		// for a tenth of a week thirty rated, rather than the two weeks being averaged as equals.
-		const termRated = $db.forms.filter(f => f.cohortId === cohort.id);
+		const termRated = d.forms.filter(f => f.cohortId === cohort.id);
 		// A session that ended two days ago with no forms is not going to get any; one that is
 		// still to come, or only just over, may yet.
 		const closed = WEEKS.map(week => {
 			const session = sessionOf($db, cohort.id, week);
-			return !!session && Date.parse(session.end ?? session.start) + GRACE < Date.now() && !$db.forms.some(f => f.cohortId === cohort.id && f.week === week);
+			return !!session && Date.parse(session.end ?? session.start) + GRACE < Date.now() && !d.forms.some(f => f.cohortId === cohort.id && f.week === week);
 		});
 		return {
 			closed,
 			id: cohort.id, when: `${WEEKDAYS[cohort.day]} ${clock(cohort.time)}`, size: own.length,
 			facilitators: cohort.facilitatorIds.map(id => $peopleById.get(id)?.name ?? '').filter(Boolean),
-			came: own.length ? average(span.map(week => own.filter(f => attended.get(week)!.has(f.id)).length)) : 0,
+			// Who came to this cohort's sessions: by the forms naming them this term (visitors making up here included),
+			// by the register otherwise (the cohort's own fellows).
+			came: TERM.attendance === 'forms'
+				? average(span.map(week => forms.filter(f => f.week === week).length))
+				: own.length ? average(span.map(week => own.filter(f => attended.get(week)!.has(f.id)).length)) : 0,
 			forms: forms.length,
 			session: rating(forms, 'session'), readings: rating(forms, 'readings'), discussion: rating(forms, 'facilitation'),
 			byWeek, term: value(termRated, measure), responses: termRated.length
@@ -170,16 +183,16 @@
 		</header>
 		<div class="p-table-wrap">
 			<table class="p-table">
-				<thead><tr><th>Cohort</th><th class="l">Meets</th><th class="l wide">Facilitators</th><th>Fellows</th><th>{pick === 'all' ? 'Came, average' : 'Came'}</th><th>Forms</th><th>Session</th><th>Readings</th><th>Discussion</th></tr></thead>
+				<thead><tr><th>Cohort</th><th class="l">Meets</th><th class="l wide">Facilitators</th><th>Fellows</th><th title={TERM.attendance === 'forms' ? 'Fellows who sent the weekly attendance form for this cohort’s session. This term the form is the record of who came.' : 'The cohort’s fellows marked present or as a make-up'}>{pick === 'all' ? 'Came, per session' : 'Came'}</th>{#if TERM.attendance !== 'forms'}<th title="Weekly forms sent for this cohort’s sessions">Forms</th>{/if}<th>Session</th><th>Readings</th><th>Discussion</th></tr></thead>
 				<tbody>
 					{#each ranked as row (row.id)}
 						<tr>
-							<td><a class="p-link" href="?view=cohorts&cohort={row.id}" title="Follow this cohort through the term">{row.id}</a></td>
+							<td><a class="p-link" href="?view=feedback&tab=summary&cohort={row.id}" title="This cohort’s ratings and standouts across the term">{row.id}</a></td>
 							<td class="l nowrap">{row.when}</td>
 							<td class="l">{row.facilitators.join(', ')}</td>
 							<td class="p-num">{row.size}</td>
 							<td class="p-num">{pick === 'all' ? row.came.toFixed(1) : row.came}</td>
-							<td class="p-num">{row.forms}</td>
+							{#if TERM.attendance !== 'forms'}<td class="p-num">{row.forms}</td>{/if}
 							<td class="p-num">{one(row.session)}</td>
 							<td class="p-num">{one(row.readings)}</td>
 							<td class="p-num">{one(row.discussion)}</td>
@@ -205,7 +218,7 @@
 				<tbody>
 					{#each matrix as row (row.id)}
 						<tr>
-							<td><a class="p-link" href="?view=cohorts&cohort={row.id}" title="Follow this cohort through the term">{row.id}</a></td>
+							<td><a class="p-link" href="?view=feedback&tab=summary&cohort={row.id}" title="This cohort’s ratings and standouts across the term">{row.id}</a></td>
 							<td class="l">{row.facilitators.join(', ')}</td>
 							{#each held as week}<td class="p-num" class:none={row.closed[week.week - 1]} style={shade(row.byWeek[week.week - 1])} title={row.closed[week.week - 1] ? 'The session is over and no forms came in' : undefined}>{show(row.byWeek[week.week - 1])}</td>{/each}
 							<td class="p-num term" title="From {row.responses} weekly forms, each counted once">{show(row.term)}</td>
@@ -216,8 +229,8 @@
 					<tr>
 						<td>All</td>
 						<td class="l p-muted">Weighted average, by number of responses</td>
-						{#each held as week}<td class="p-num">{show(value($db.forms.filter(f => f.week === week.week), measure))}</td>{/each}
-						<td class="p-num term">{show(value($db.forms.filter(f => f.week <= sessionsHeld), measure))}</td>
+						{#each held as week}<td class="p-num">{show(value(d.forms.filter(f => f.week === week.week), measure))}</td>{/each}
+						<td class="p-num term">{show(value(d.forms.filter(f => f.week <= sessionsHeld), measure))}</td>
 					</tr>
 				</tfoot>
 			</table>

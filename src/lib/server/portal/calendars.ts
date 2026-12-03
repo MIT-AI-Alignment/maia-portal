@@ -10,6 +10,7 @@ import { env } from '$env/dynamic/private';
 import { CONFIG } from '$lib/config';
 import { can, type Audience, type Capability, type PortalEvent, type Role } from '$lib/portal/model';
 import { readCalendarEvents } from '$lib/server/calendar';
+import { waitUntil } from './later';
 
 export type CalendarLink = { key: string; name: string; who: string; addUrl: string; shown: boolean };
 
@@ -34,7 +35,7 @@ async function events(fetch: typeof globalThis.fetch, key: string, ics: string, 
 	if (held) {
 		if (!fetching.has(key)) {
 			fetching.add(key);
-			void events(globalThis.fetch, key, ics, audience, true).finally(() => fetching.delete(key));
+			waitUntil(events(globalThis.fetch, key, ics, audience, true).finally(() => fetching.delete(key)));
 		}
 		if (!now) return { events: held.events, failed: false };
 	}

@@ -2,6 +2,7 @@
 	import SlackLink from '$lib/portal/components/SlackLink.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import Select from '$lib/portal/components/Select.svelte';
+	import Scanner from '$lib/portal/components/Scanner.svelte';
 	import { db, me, peopleById, noteStandout, setRegister, toggleStandout } from '$lib/portal/store';
 	import { type RegisterStatus } from '$lib/portal/model';
 	import { WEEKS, movement, sessionOf, weekLabel } from '$lib/portal/aisf';
@@ -21,6 +22,7 @@
 	// Who is running it, as the facilitators answered on the board.
 	$: away = (personId: string) => cohort.away?.find(item => item.week === week && item.personId === personId);
 	$: confirmed = (personId: string) => !!cohort.confirmed?.some(item => item.week === week && item.personId === personId);
+	$: covers = (cohort.covers ?? []).filter(item => item.week === week).map(item => item.personId);
 	/** Opens the board of every session for the week, where availability and cover are kept. */
 	export let board: () => void;
 	$: name = (id: string) => $peopleById.get(id)?.name ?? 'Someone';
@@ -29,7 +31,7 @@
 	$: rows = [
 		...$db.people.filter(p => p.cohortId === cohortId).map(p => ({ id: p.id, from: '', to: moves.elsewhere.find(s => s.personId === p.id)?.to ?? '' })),
 		...moves.joining.map(s => ({ id: s.personId, from: s.from, to: '' }))
-	].sort((a, b) => Number(!!a.to) - Number(!!b.to) || name(a.id).localeCompare(name(b.id)));
+	].sort((a, b) => Number(!!a.to) - Number(!!b.to) || name(a.id).localeCompare(name(b.id), undefined, { numeric: true }));
 	$: expected = rows.filter(row => !row.to);
 	$: status = (personId: string) => $db.register.find(r => r.personId === personId && r.week === week)?.status ?? '';
 	$: marked = expected.filter(row => ['present', 'makeup', 'absent', 'excused'].includes(status(row.id))).length;
@@ -40,6 +42,17 @@
 	const choices = (row: { from: string }): RegisterStatus[] => [row.from ? 'makeup' : 'present', 'absent'];
 	const shown = (value: string) => (value === 'excused' ? 'absent' : value);
 	const mark = (personId: string, value: RegisterStatus) => setRegister(personId, week, shown(status(personId)) === value ? null : value);
+	// Checking in with the camera or by name: present for the cohort's own fellows and expected visitors,
+	// a make-up for anyone else let in.
+	let scanning = false;
+	// Register marks say who and which week, not where, so people let in from outside the list are remembered here.
+	let joined: string[] = [];
+	$: present = new Set([...rows.map(row => row.id), ...joined].filter(id => ['present', 'makeup'].includes(status(id))));
+	function scanIn(personId: string, belongs: boolean) {
+		const row = rows.find(item => item.id === personId);
+		if (!row) joined = [...joined, personId];
+		setRegister(personId, week, belongs && row && !row.from ? 'present' : 'makeup');
+	}
 	// The Slack channels of the cohort being looked at: its own, and its facilitators'.
 	$: channels = $db.cohorts.find(c => c.id === cohortId)?.channels;
 </script>
@@ -57,7 +70,11 @@
 	</div>
 
 	<section class="p-card">
-		<header><h2>Attendance</h2><span class="p-small p-muted">{marked} of {expected.length} marked</span></header>
+		<header>
+			<h2>Attendance</h2>
+			<span class="p-small p-muted count">{marked} of {expected.length} marked</span>
+			<button type="button" class="p-btn small scan" title="Check fellows in by scanning their QR codes, or by name" on:click={() => (scanning = true)}><i class="fa-solid fa-qrcode" aria-hidden="true"></i>Check in</button>
+		</header>
 		<ul class="people">
 			{#each rows as row (row.id)}
 				{@const value = status(row.id)}
@@ -106,12 +123,14 @@
 				<li class="fac">
 					<span class="grow">
 						<strong><Who {id} /></strong>
-						{#if out?.coverId}<span class="p-small p-muted">Can’t make it, <Who id={out.coverId} /> is covering</span>
-						{:else if out}<span class="p-small p-warn">Can’t make it, no cover yet</span>
+						{#if out}<span class="p-small p-bad">Can’t make it{out.cover ? ', asked for cover' : ''}</span>
 						{:else if confirmed(id)}<span class="p-small p-ok">Can make it</span>
 						{:else}<span class="p-small p-muted">Not answered</span>{/if}
 					</span>
 				</li>
+			{/each}
+			{#each covers as id (id)}
+				<li class="fac"><span class="grow"><strong><Who {id} /></strong><span class="p-small p-muted">Covering this session</span></span></li>
 			{/each}
 		</ul>
 	</section>
@@ -121,9 +140,20 @@
 		<div><dt>Room</dt><dd>{cohort.room}</dd></div>
 		<div><dt>Materials</dt><dd><a class="p-link" href="/aisf/">Curriculum and facilitator guide</a></dd></div>
 	</dl>
+{#if scanning}
+	<Scanner
+		title="{cohortId}, {weekLabel(week)}"
+		expected={expected.map(row => ({ id: row.id, name: name(row.id) }))}
+		everyone={$db.people.filter(p => p.cohortId).map(p => ({ id: p.id, name: p.name }))}
+		{present}
+		checkIn={scanIn}
+		on:close={() => ((scanning = false), (joined = []))}
+	/>
+{/if}
 </div>
 
 <style>
+	.count { margin-left: auto; }
 	.slack { display: inline-flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
 	.pick { display: flex; flex-wrap: wrap; gap: 8px; }
 	/* One small card per fellow, as many across as fit. */

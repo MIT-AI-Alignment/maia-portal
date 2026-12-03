@@ -118,7 +118,6 @@ export type Design = {
 	wBtn: number;
 	upperBtn: boolean;
 	lsBtn: number;
-	nudgeBtn: number; // px the label moves down, for fonts that sit high
 	glowBtn: number;
 };
 
@@ -211,11 +210,11 @@ export const CURRENT: Design = {
 	backdrop: 'spotlight', lights: [{ x: 50, y: -12, size: 70, power: 1.2 }, { x: 100, y: 100, size: 40, power: 0.8 }, { x: 0, y: 80, size: 35, power: 0.6 }], fade: 70, drift: true, grid: true, blur: 24, saturate: 137,
 	sideBlur: 24, floatSide: false, rSide: 20, sideGap: 12, sideLines: true, navSize: 13.5, navPad: 8, navGap: 2, pill: 'fill', pillStrength: 15, icons: 'muted',
 	brand: 'text', showMark: true, markSize: 30, brandText: 'MIT AI Alignment', fBrand: 'Chakra Petch', wBrand: 600, sBrand: 16, lsBrand: 0, upperBrand: false, gradBrand: false, brandColor: 'ink', sideAsSub: true, logoSize: 38,
-	countStyle: 'solid', countColor: 'red', countSize: 18, countRadius: 9, countWeight: 700,
+	countStyle: 'soft', countColor: 'red', countSize: 18, countRadius: 9, countWeight: 700,
 	flagAlpha: 78, flagBlur: 18, flagEdge: 'accent', flagRadius: 6, flagWidth: 340, flagSpot: 'top-right', flagIcon: 'circle', flagPole: true, flagGlow: 40,
 	rCard: 4, rNav: 2, rInput: 3, hInput: 32, sInput: 14,
 	fTitle: 'Chakra Petch', wTitle: 300, sTitle: 30, lsTitle: -20, gradTitle: false, fSub: 'Outfit', wSub: 350, upperSub: true, fBody: 'Chakra Petch', sBody: 15.5,
-	btn: 'glass', secondary: 'outline', rBtn: 1, hBtn: 34, pxBtn: 14, wBtn: 600, upperBtn: false, lsBtn: 0, nudgeBtn: 1.5, glowBtn: 48
+	btn: 'glass', secondary: 'outline', rBtn: 1, hBtn: 34, pxBtn: 14, wBtn: 600, upperBtn: false, lsBtn: 0, glowBtn: 48
 };
 
 /** Where the three lights sit for each kind of backdrop; picking one moves them there. */
@@ -232,6 +231,19 @@ export const PRESETS: { name: string; note: string; design: Design | null }[] = 
 ];
 export const DEFAULT = CURRENT;
 export const clone = (d: Design): Design => JSON.parse(JSON.stringify(d));
+/** Only the settings that differ from the current version. This is what a browser remembers, so a later change
+ * to a default reaches everyone who did not change that setting themselves. */
+export function changesFrom(d: Design): Partial<Design> {
+	const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+	const out: Record<string, unknown> = {};
+	for (const key of Object.keys(d) as (keyof Design)[]) {
+		if (key === 'light' || key === 'dark') {
+			const palette = Object.fromEntries(Object.entries(d[key]).filter(([k, v]) => !same(v, (CURRENT[key] as Record<string, unknown>)[k])));
+			if (Object.keys(palette).length) out[key] = palette;
+		} else if (!same(d[key], CURRENT[key])) out[key] = d[key];
+	}
+	return out as Partial<Design>;
+}
 
 // ---------- the stylesheet ----------
 const quote = (s: string) => '"' + s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, ' ') + '"';
@@ -411,11 +423,11 @@ ${counts}
 
 /* Buttons */
 .portal .p-btn {
-	height: ${d.hBtn}px; padding: ${d.nudgeBtn * 2}px ${d.pxBtn}px 0; line-height: 1; border-radius: ${d.rBtn}px; font-weight: ${d.wBtn};
+	height: ${d.hBtn}px; padding: 0 ${d.pxBtn}px; line-height: 1; border-radius: ${d.rBtn}px; font-weight: ${d.wBtn};
 	letter-spacing: ${d.lsBtn / 1000}em;${d.upperBtn ? ' text-transform: uppercase;' : ''}
 	transition: box-shadow 200ms ease, filter 160ms ease, background-color 160ms ease, border-color 160ms ease, color 160ms ease;
 }
-.portal .p-btn.small { height: ${Math.max(22, d.hBtn - 8)}px; padding: ${d.nudgeBtn * 2}px ${Math.max(6, d.pxBtn - 4)}px 0; }
+.portal .p-btn.small { height: ${Math.max(22, d.hBtn - 8)}px; padding: 0 ${Math.max(6, d.pxBtn - 4)}px; }
 .portal .p-btn:not(.primary):not(.quiet):not(.on):not(.danger) {
 	background: var(--d-btn2-bg); border-color: var(--d-btn2-border); box-shadow: var(--d-btn2-shadow);${d.secondary === 'glass' ? ` -webkit-backdrop-filter: ${filter}; backdrop-filter: ${filter};` : ''}
 }

@@ -16,7 +16,7 @@ export const TOURS: Tour[] = [
 			{ at: 'card:MAIA calendars', title: 'MAIA calendars', text: '“Add to my calendar” subscribes your Google Calendar to that calendar.' },
 			{ at: '[data-tour="around"]', title: 'Around MAIA', text: 'Recent project activity and forum posts.' },
 			{ at: side('/portal/projects/'), title: 'Sidebar', text: 'Shared pages are at the top. Below them, Activities (AISF and member meetings) and Projects, each opening a page that lists them all.' },
-			{ at: '.p-user', title: 'Account', text: 'Your bio, year, course and contact details. Sign out is here too.' },
+			{ at: '.p-user', title: 'Account', text: 'Your bio, year, course and contact details, your check-in QR code, and Sign out at the bottom.' },
 			{ at: '[data-tour="guide"]', title: 'Guide', text: 'Opens this walkthrough for the page you are on.' }
 		]
 	},
@@ -42,36 +42,42 @@ export const TOURS: Tour[] = [
 			{ at: '.p-main .p-head', title: 'Project', text: 'Its name and who can see it.' },
 			{ at: 'card:Overview', title: 'Overview', text: 'What the project is, its Slack channel and Drive folder, and its notes. Talk about the project in that channel.' },
 			{ at: 'card:People', title: 'People', text: 'Leads, then contributors, with hours logged. Click a name for their profile.' },
-			{ at: 'card:Log activity', title: 'Log activity', text: 'A few words, the hours and the date. “week 7 curriculum” is enough.' },
+			{ at: 'card:Log activity', title: 'Log activity', text: 'A few words, the hours and the date. “week 7 curriculum” is enough. AISF facilitation has no form: its hours are counted automatically.' },
 			{ at: 'card:Activity', title: 'Activity', text: 'Everything logged on this project, newest first.' },
 			{ at: 'card:Pages', title: 'Pages', text: 'The project’s other pages. They are also under the project in the sidebar.' },
 			{ at: 'card:Settings', title: 'Settings', text: 'Leads set the name, symbol, Slack channel, visibility and who can join, choose who sees each page, and add pages.' }
 		]
 	},
 	{
-		id: 'board', on: (path, search) => path === '/portal/aisf/' && (search.get('view') ?? 'sessions') === 'sessions' && !search.get('cohort') && (search.get('tab') ?? 'board') === 'board',
+		id: 'board', on: (path, search) => path === '/portal/aisf/' && search.get('view') === 'attendance' && search.get('tab') === 'facilitators',
 		steps: [
-			{ at: '.p-main .p-tabs', title: 'Tabs', text: 'Board is every session in a week. Attendance is one session. Cohorts follows one cohort through the term.' },
-			{ at: '.p-main .board', title: 'Sessions this week', text: 'Each card is a session: its facilitators, whether each has said they can make it, and who is covering for anyone who cannot.' },
-			{ at: '.p-main .answer', title: 'Your answer', text: 'On your own sessions, say whether you can make it. If you cannot, arrange cover on Slack; whoever covers presses Cover on the card.' }
+			{ at: '.p-main .board', title: 'Sessions this week', text: 'Each card is a session: its facilitators, whether each has said they can make it, and who is covering the session.' },
+			{ at: '.p-main .request', title: 'Your sessions', text: 'On your own cards, say Can make it or Can’t make it beside your name. If the session needs someone else, press Request cover at the foot. On anyone else’s, Offer cover; once a facilitator asks for cover, whoever offered is covering. Arrange the details on Slack.' }
 		]
 	},
 	{
-		id: 'sessions', on: (path, search) => path === '/portal/aisf/' && (search.get('view') ?? 'sessions') === 'sessions' && (search.get('tab') === 'attendance' || (!search.get('tab') && !!search.get('cohort'))),
+		id: 'sessions', on: (path, search) => path === '/portal/aisf/' && (search.get('view') ?? 'attendance') === 'attendance' && (search.get('tab') ?? 'fellows') === 'fellows',
 		steps: [
+			{ at: '.p-main .p-tabs', title: 'Tabs', text: 'Fellows is one session to mark, with its cohort’s whole term below. Facilitators is who can make each session and who is covering. Exec and AISF leads also get Everyone, every fellow across cohorts. Overview is every session’s numbers for a week.' },
 			{ at: '.p-main .pick', title: 'Cohort and week', text: 'Choose the cohort and the week. It opens on the current week.' },
 			{ at: 'card:Attendance', title: 'Attendance', text: 'Press Present or Excused for each fellow. Leave them unmarked if they did not come. Press again to undo.' },
 			{ at: '.p-main .star', title: 'Standouts', text: 'Star a fellow who stood out. Say why in the list under the cards. Reviewers read this when the fellow applies for membership.' },
 			{ at: '.p-main .away', title: 'Away', text: 'Grayed cards are fellows at another cohort this week. That cohort’s facilitators mark them.' },
-			{ at: 'card:Facilitator', title: 'Availability', text: 'Whether each facilitator can make it. Availability and cover opens the board.' }
+			{ at: 'card:Facilitator', title: 'Availability', text: 'Whether each facilitator can make it, and who is covering. Availability and cover opens the Facilitators tab.' }
 		]
 	},
 	{
-		id: 'cohorts', on: (path, search) => path === '/portal/aisf/' && (search.get('view') === 'cohorts' || search.get('tab') === 'cohorts'),
+		id: 'feedback', on: (path, search) => path === '/portal/aisf/' && search.get('view') === 'feedback' && !['summary', 'term'].includes(search.get('tab') ?? ''),
 		steps: [
-			{ at: '.p-main .pick', title: 'Cohort', text: 'Pick a cohort to see it week by week.' },
-			{ at: 'card:Ratings by week', title: 'Ratings by week', text: 'Content is the readings rating. Facilitation is discussion and enjoyment together. Only AISF directors see this.' },
-			{ at: '.p-main .p-table', title: 'Attendance', text: 'Each fellow by week: attended, make-up, excused or standout.' },
+			{ at: '.p-main .bar', title: 'Filters', text: 'Every session you can see, newest first. Narrow it to one week or one cohort if you like.' },
+			{ at: '.p-main .cards', title: 'Sessions', text: 'Each card is a session: how many fellows answered and the average ratings. Click a card to read what they wrote.' }
+		]
+	},
+	{
+		id: 'term', on: (path, search) => path === '/portal/aisf/' && search.get('view') === 'feedback' && ['summary', 'term'].includes(search.get('tab') ?? ''),
+		steps: [
+			{ at: '.p-main .pick', title: 'Cohort', text: 'Pick a cohort to see its feedback week by week. Facilitators see their own cohorts; AISF directors and exec see all.' },
+			{ at: 'card:Ratings by week', title: 'Ratings by week', text: 'Content is the readings rating. Facilitation is discussion and enjoyment together.' },
 			{ at: 'card:Standouts', title: 'Standouts', text: 'What facilitators wrote about fellows who stood out.' }
 		]
 	},

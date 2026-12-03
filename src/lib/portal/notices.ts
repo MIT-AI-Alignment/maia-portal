@@ -6,7 +6,7 @@ import { shortDay, when } from './format.ts';
 import { NUDGE_DAYS, can, currentWeek, termOver } from './model.ts';
 import { activity } from './activity.ts';
 import { WEEKS, sessionOf } from './aisf.ts';
-import { canSeeProject, daysQuiet, leadsProject, onProject } from './projects.ts';
+import { automatic, canSeeProject, daysQuiet, leadsProject, onProject } from './projects.ts';
 import type { Database, NoticeKind, Person } from './model.ts';
 
 export type Notice = {
@@ -34,7 +34,7 @@ export function notices(d: Database, person: Person, now = new Date()): Notice[]
 	const recent = new Date(now.getTime() - 7 * 864e5).toISOString();
 	const all: Notice[] = [
 		// Projects: your own update is due, people want to join, proposals want a decision, new ones appeared.
-		...d.projects.filter(p => p.status === 'active' && onProject(p, person.id) && !p.inactiveIds.includes(person.id)).flatMap(project => {
+		...d.projects.filter(p => p.status === 'active' && !automatic(p) && onProject(p, person.id) && !p.inactiveIds.includes(person.id)).flatMap(project => {
 			const quiet = daysQuiet(project, person.id, now, activity(d, project, now));
 			return quiet >= NUDGE_DAYS
 				? [{ kind: 'projectUpdate' as const, text: `${project.name}: log your activity`, note: `Last entry ${quiet} days ago`, href: `/portal/projects/${project.id}/`, action: 'Log activity' }] : [];
@@ -57,7 +57,7 @@ export function notices(d: Database, person: Person, now = new Date()): Notice[]
 			const marked = d.register.filter(r => r.week === week && fellows.some(f => f.id === r.personId)).length;
 			// Fellows who simply did not come stay unmarked, so the reminder goes once anyone is marked.
 			return !marked
-				? [{ kind: 'requests' as const, text: `Mark week ${week} attendance for cohort ${cohort.id}`, href: '/portal/aisf/?view=sessions&tab=attendance', action: 'Open session' }] : [];
+				? [{ kind: 'requests' as const, text: `Mark week ${week} attendance for cohort ${cohort.id}`, href: '/portal/aisf/?view=attendance', action: 'Open session' }] : [];
 		})),
 		// A facilitator's own sessions in the coming week that they have not said they can or cannot run.
 		// Arranging cover happens on Slack; this is what a reminder bot would send.
@@ -69,7 +69,7 @@ export function notices(d: Database, person: Person, now = new Date()): Notice[]
 			})
 			.map(w => ({
 				kind: 'requests' as const, text: `Say whether you can run ${cohort.id} on ${shortDay(sessionOf(d, cohort.id, w).start)}`,
-				href: `/portal/aisf/?view=sessions&week=${w}`, action: 'Answer'
+				href: `/portal/aisf/?view=attendance&tab=facilitators&week=${w}`, action: 'Answer'
 			}))),
 		...(applications ? [{ kind: 'requests' as const, text: can(person.role, 'approvals') ? `${applications} member ${applications === 1 ? 'application is' : 'applications are'} waiting for your review` : `${applications} of your fellows ${applications === 1 ? 'has' : 'have'} applied for membership`, href: can(person.role, 'approvals') ? '/portal/membership/' : '/portal/aisf/?view=membership', action: can(person.role, 'approvals') ? 'Review' : 'Give feedback' }] : []),
 		// One-on-ones

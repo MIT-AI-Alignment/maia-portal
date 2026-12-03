@@ -231,8 +231,10 @@
 /* A dot on a sidebar entry that has something waiting. */
 .portal .p-count {
 	position: relative; flex: none; align-self: center; margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
-	display: inline-grid; place-items: center; background: var(--p-count-bg, var(--p-bad)); color: var(--p-count-ink, #fff);
+	display: inline-grid; place-items: center; background: var(--p-count-bg, color-mix(in srgb, var(--p-bad) 20%, transparent)); color: var(--p-count-ink, var(--p-bad));
 	font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 18px;
+	/* Not the sidebar's spaced capitals: letter spacing adds space after the last digit and pushes the number off centre. */
+	letter-spacing: 0; text-transform: none;
 }
 
 .portal .p-avatar {
