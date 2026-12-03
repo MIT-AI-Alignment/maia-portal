@@ -34,6 +34,7 @@
 </ul>
 <div class="foot">
 	{#if person.email}<a class="mail" href="mailto:{person.email}">{person.email}</a>{/if}
+	{#if $me && person.id !== $me.id}<a class="p-btn small" href="/portal/account/?tab=thanks&to={person.id}" title="Thank {person.name.split(' ')[0]} for their work">Thank</a>{/if}
 	{#if person.id === $me?.id}
 		<a class="p-btn small" href="/portal/account/?tab=history" title="Open your projects, sessions and logged activity">History</a>
 		<a class="p-btn small" href="/portal/account/" title="Change your bio, year, course and contact details">Edit profile</a>

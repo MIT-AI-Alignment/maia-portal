@@ -1061,3 +1061,30 @@ test('dietary restrictions go to the person, Operations and exec, and Operations
 	const cleared = ACTIONS.updateProfile({ ...act('emarch'), d: set, me: set.people.find(p => p.id === 'emarch') }, { name: 'Elena Marchetti', year: 'Sophomore', course: '6-3', dietary: '' });
 	assert.equal(cleared.people.find(p => p.id === 'emarch').dietary, undefined);
 });
+
+test('thanks reach the person thanked without a name unless the sender adds theirs, and Atlas passes them on', async () => {
+	const { reminders } = await import('../src/lib/portal/atlas.ts');
+	const d = seed();
+	const who = id => d.people.find(p => p.id === id);
+	const act = me => ({ d, me: who(me), uid: () => 'new', now: () => '2026-12-03T12:00:00.000Z' });
+	// Words are required, and nobody thanks themselves.
+	assert.equal(typeof ACTIONS.thank(act('emarch'), 'tlindq', ' '), 'string');
+	assert.equal(typeof ACTIONS.thank(act('emarch'), 'emarch', 'Well done me'), 'string');
+	const after = ACTIONS.thank(act('emarch'), 'hsato', 'Thanks for covering my session.');
+	assert.deepEqual(after.thanks[0], { id: 'new', toId: 'hsato', fromId: 'emarch', text: 'Thanks for covering my session.', named: undefined, at: '2026-12-03T12:00:00.000Z' });
+	// The person thanked is not told who; the sender keeps the record; nobody else is sent it, exec included.
+	const seen = me => view(after, after.people.find(p => p.id === me)).thanks.filter(t => t.id === 'new');
+	assert.equal(seen('hsato')[0].fromId, '');
+	assert.equal(seen('emarch')[0].fromId, 'emarch');
+	assert.equal(seen('mokafor').length, 0);
+	// With a name added, the person thanked is told.
+	assert.equal(view(d, who('kmensah')).thanks.find(t => t.id === 't2').fromId, 'praman');
+	// Atlas tells the person, with the words and no name, and not when they switched thanks off.
+	const told = reminders(after, new Date('2026-12-03T12:00:00.000Z')).filter(r => r.key === 'thanks:new');
+	assert.equal(told.length, 1);
+	assert.equal(told[0].personId, 'hsato');
+	assert.match(told[0].text, /^Someone thanked you: “Thanks for covering my session.”$/);
+	assert.equal(told[0].href, '/portal/account/?tab=thanks');
+	const muted = { ...after, people: after.people.map(p => (p.id === 'hsato' ? { ...p, muted: ['thanks'] } : p)) };
+	assert.equal(reminders(muted, new Date('2026-12-03T12:00:00.000Z')).filter(r => r.key === 'thanks:new').length, 0);
+});

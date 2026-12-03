@@ -509,14 +509,19 @@ export const NOTICES = {
 	attendanceForm: 'Your weekly AISF form is due',
 	newProject: 'A new project is posted',
 	chat: 'Someone asks you for a one-on-one, or you are paired',
-	requests: 'Something is waiting for your decision'
+	requests: 'Something is waiting for your decision',
+	thanks: 'Someone thanks you'
 } as const;
 /** Each kind's short name for the settings list; NOTICES says when it comes. */
 export const NOTICE_NAMES: Record<keyof typeof NOTICES, string> = {
 	sessions: 'Sessions and meetings', projectUpdate: 'Project logbook', attendanceForm: 'Weekly AISF form',
-	newProject: 'New projects', chat: 'One-on-ones', requests: 'Decisions'
+	newProject: 'New projects', chat: 'One-on-ones', requests: 'Decisions', thanks: 'Thanks'
 };
 export type NoticeKind = keyof typeof NOTICES;
+/** A thank-you from one person to another. It carries no name unless the sender adds theirs (`named`): the
+ * person thanked is sent `fromId` only then, and nobody else is sent it at all. */
+export type Thanks = { id: string; toId: string; fromId: string; text: string; named?: boolean; at: string };
+
 export const CONTACT = { email: 'Email', slack: 'Slack' } as const;
 export type Contact = keyof typeof CONTACT;
 
@@ -561,6 +566,7 @@ export type Database = {
 	questions: Question[];
 	forecasts: Forecast[];
 	polls: Poll[];
+	thanks: Thanks[];
 	cohorts: Cohort[];
 	applications: Application[];
 	forms: WeeklyForm[];

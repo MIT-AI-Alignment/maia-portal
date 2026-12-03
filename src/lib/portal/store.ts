@@ -186,6 +186,7 @@ export const askQuestion = (question: { title: string; detail: string; closes: s
 export const removeQuestion = (questionId: string) => void run('removeQuestion', questionId);
 /** Returns a message when the poll is refused. */
 export const askPoll = (poll: { title: string; detail?: string; options: string[]; audience: Role; closes?: string }) => run('askPoll', poll).error;
+export const thank = (toId: string, words: string, named: boolean) => run('thank', toId, words, named).error;
 export const votePoll = (pollId: string, option: number) => void run('votePoll', pollId, option);
 export const closePoll = (pollId: string) => void run('closePoll', pollId);
 export const removePoll = (pollId: string) => void run('removePoll', pollId);

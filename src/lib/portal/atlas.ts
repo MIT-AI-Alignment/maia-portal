@@ -64,6 +64,14 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 		}
 	}
 
+	// Thanks someone left for you: the words, and who from when they added their name.
+	for (const thanks of d.thanks) {
+		add(people.get(thanks.toId), {
+			key: `thanks:${thanks.id}`, kind: 'thanks', href: '/portal/account/?tab=thanks',
+			text: `${thanks.named && people.has(thanks.fromId) ? people.get(thanks.fromId)!.name : 'Someone'} thanked you: “${thanks.text}”`
+		});
+	}
+
 	// Member meetings in the next 24 hours.
 	for (const event of d.events) {
 		if (!isMeeting(event) || !soon(event.start)) continue;

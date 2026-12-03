@@ -12,6 +12,7 @@
 	import { shortDay } from '$lib/portal/format';
 	import RoleTag from '$lib/portal/components/RoleTag.svelte';
 	import HistoryView from '$lib/portal/components/HistoryView.svelte';
+	import ThanksView from '$lib/portal/components/ThanksView.svelte';
 	import MyCode from '$lib/portal/components/MyCode.svelte';
 
 	const ROLE_KEYS = Object.keys(ROLES) as Role[];
@@ -108,11 +109,13 @@
 		...(person.cohortId ? [{ label: 'AISF', value: `Fellow in cohort ${person.cohortId}`, detail: '', tone: 'ok' }] : []),
 	] as { label: string; value: string; detail: string; tone: Tone; links?: { label: string; href: string }[] }[];
 	// ?tab=history opens the History tab (old /portal/history/ links land here).
-	$: tab = $page.url.searchParams.get('tab') === 'history' ? 'history' : 'account';
-	const show = (to: 'account' | 'history') => goto(to === 'history' ? '?tab=history' : '?', { replaceState: true, noScroll: true, keepFocus: true });
+	const TAB_NAMES = { account: 'Account', history: 'History', thanks: 'Thanks' } as const;
+	type Tab = keyof typeof TAB_NAMES;
+	$: tab = (Object.hasOwn(TAB_NAMES, $page.url.searchParams.get('tab') ?? '') ? $page.url.searchParams.get('tab') : 'account') as Tab;
+	const show = (to: Tab) => goto(to === 'account' ? '?' : `?tab=${to}`, { replaceState: true, noScroll: true, keepFocus: true });
 </script>
 
-<svelte:head><title>{tab === 'history' ? 'History' : 'Account'} | MAIA portal</title></svelte:head>
+<svelte:head><title>{TAB_NAMES[tab]} | MAIA portal</title></svelte:head>
 
 <div class="p-page narrow">
 	<div class="p-head">
@@ -128,10 +131,13 @@
 	<div class="p-tabs" role="tablist">
 		<button role="tab" aria-selected={tab === 'account'} on:click={() => show('account')}>Account</button>
 		<button role="tab" aria-selected={tab === 'history'} on:click={() => show('history')}>History</button>
+		<button role="tab" aria-selected={tab === 'thanks'} on:click={() => show('thanks')}>Thanks</button>
 	</div>
 
 	{#if tab === 'history'}
 		<HistoryView />
+	{:else if tab === 'thanks'}
+		<ThanksView />
 	{:else}
 	<div class="p-stack">
 		<section class="p-card">

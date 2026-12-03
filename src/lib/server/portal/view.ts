@@ -8,7 +8,7 @@ import type { Database, Person } from '../../portal/model.ts';
 
 export const EMPTY: Database = {
 	people: [], events: [], rsvps: {}, checkins: {}, posts: [], annotations: [], comments: [], questions: [],
-	forecasts: [], polls: [], cohorts: [], applications: [], forms: [], register: [], standouts: [], reflections: [], switches: [], membership: [],
+	forecasts: [], polls: [], thanks: [], cohorts: [], applications: [], forms: [], register: [], standouts: [], reflections: [], switches: [], membership: [],
 	projects: [], rounds: [], meetings: []
 };
 
@@ -32,6 +32,8 @@ export function view(all: Database, me: Person): Database {
 			...p,
 			votes: Object.fromEntries(Object.entries(p.votes).map(([id, option], index) => [id === me.id ? id : `answer-${index}`, option]))
 		})),
+		// Thanks go to whoever they are for, without the sender's name unless the sender added it, and to whoever sent them.
+		thanks: d.thanks.filter(t => t.toId === me.id || t.fromId === me.id).map(t => (t.fromId === me.id || t.named ? t : { ...t, fromId: '' })),
 		// A cohort's Slack channels: its facilitators and whoever directs AISF get both, its fellows the cohort's own.
 		cohorts: d.cohorts.map(c => {
 			if (!c.channels || director || exec || c.facilitatorIds.includes(me.id)) return c;

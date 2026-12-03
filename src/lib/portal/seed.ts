@@ -360,6 +360,11 @@ export function seed(): Database {
 		people, events, rsvps, checkins,
 		posts: [post], annotations, comments,
 		questions, forecasts, polls,
+		thanks: [
+			{ id: 't1', toId: 'tlindq', fromId: 'emarch', text: 'Thank you for staying late to go through the reward hacking reading with me.', at: '2026-11-18T23:10:00.000Z' },
+			{ id: 't2', toId: 'kmensah', fromId: 'praman', text: 'The speaker dinner ran without a hitch. Thanks for sorting the room and the food.', named: true, at: '2026-11-20T02:30:00.000Z' },
+			{ id: 't3', toId: 'praman', fromId: 'hsato', text: 'Your notes from the member meeting saved me an hour.', at: '2026-11-21T16:00:00.000Z' }
+		],
 		cohorts, applications, forms, register, standouts: [], reflections: [],
 		switches: [
 			{ id: 's1', personId: 'rgupta', kind: 'makeup', week: 8, from: 'U01', to: 'U03', reason: 'Problem set due Monday night; Wednesday works this week.', status: 'pending', at: '2026-11-21' },
