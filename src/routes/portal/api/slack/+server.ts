@@ -1,5 +1,5 @@
 // Where Slack tells the portal that someone pressed a button in a message from Atlas, or on its Home tab (the
-// Request URL under Interactivity in the Slack app's settings). Every call is checked against the app's signing
+// Request URL under Interactivity in the Slack app's settings; no final slash on the hosted portal). Every call is checked against the app's signing
 // secret, ATLAS_SIGNING_SECRET; without the secret this address does not exist. Slack wants an answer within
 // three seconds, so the answer goes at once and the work carries on after it (server/portal/atlas.ts, `pressed`).
 import { error } from '@sveltejs/kit';

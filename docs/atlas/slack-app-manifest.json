@@ -24,7 +24,7 @@
   "settings": {
     "interactivity": {
       "is_enabled": true,
-      "request_url": "https://PORTAL_HOST/portal/api/slack/"
+      "request_url": "https://PORTAL_HOST/portal/api/slack"
     },
     "org_deploy_enabled": false,
     "socket_mode_enabled": false,
