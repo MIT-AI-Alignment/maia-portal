@@ -8,7 +8,7 @@
 	import { ENOUGH, explained, responsiveness, span } from '$lib/portal/responsiveness';
 	import { AISF_DIRECTOR, OPERATIONS, CARD, CONTACT, NOTICES, NOTICE_NAMES, ROLES, can, standing, type Contact, type NoticeKind, type PortalEvent, type Role } from '$lib/portal/model';
 	import { COURSES, COURSE_OPTIONS, YEARS } from '$lib/portal/courses';
-	import { formsFor } from '$lib/portal/forms';
+	import { execLinksFor, formsFor } from '$lib/portal/forms';
 	import { BOOKS, HANDBOOK, chaptersOf } from '$lib/portal/handbook';
 	import Select from '$lib/portal/components/Select.svelte';
 	import { shortDay } from '$lib/portal/format';
@@ -168,6 +168,18 @@
 				</section>
 			{/each}
 		</div>
+		{#if execLinksFor(person).length}
+			<h2 class="set">Exec</h2>
+			<div class="forms">
+				{#each execLinksFor(person) as link (link.url)}
+					<section class="p-card p-pad formcard">
+						<h3>{link.label}</h3>
+						<p class="p-small p-muted">{link.about}</p>
+						<a class="p-btn small" href={link.url} target="_blank" rel="noopener" title="Open {link.label} in a new tab">Open</a>
+					</section>
+				{/each}
+			</div>
+		{/if}
 	{:else if tab === 'notifications'}
 		<section class="p-card" id="notifications">
 			<header><h2>Notifications</h2></header>
