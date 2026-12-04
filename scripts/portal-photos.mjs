@@ -18,7 +18,7 @@ for (const row of rows) {
 	if (!response?.ok) { failed += 1; continue; }
 	const name = `${row.id}.${(response.headers.get('content-type') ?? 'image/jpeg').split('/')[1].split(';')[0].replace('jpeg', 'jpg')}`;
 	writeFileSync(`static/portal-photos/${name}`, Buffer.from(await response.arrayBuffer()));
-	photos[email] = `/portal-photos/${name}`;
+	photos[email] = `/portal/api/photo/${name}`;
 }
 writeFileSync('tmp/photos.json', JSON.stringify(photos));
 console.log(`${Object.keys(photos).length} photos saved, ${failed} could not be fetched`);
@@ -40,7 +40,7 @@ for (const block of readFileSync('src/lib/people.ts', 'utf8').replace(/^\s*\/\/.
 	if (!response?.ok || !response.headers.get('content-type')?.startsWith('image/')) continue;
 	const file = `site-${id}.${response.headers.get('content-type').split('/')[1].split(';')[0].replace('jpeg', 'jpg')}`;
 	writeFileSync(`static/portal-photos/${file}`, Buffer.from(await response.arrayBuffer()));
-	byName[name] = `/portal-photos/${file}`;
+	byName[name] = `/portal/api/photo/${file}`;
 }
 writeFileSync('tmp/photos-by-name.json', JSON.stringify(byName));
 console.log(`${Object.keys(byName).length} more from the site's organizer profiles`);
