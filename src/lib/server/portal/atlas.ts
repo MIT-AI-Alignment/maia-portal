@@ -223,6 +223,8 @@ export async function pressed(press: Press) {
 	const email = info.user?.profile?.email;
 	const [me] = email ? await sql()<{ id: string }[]>`select id from portal.people where lower(email) = lower(${email})` : [];
 	if (!me || isExample(me.id)) return say('Atlas could not find you in the MAIA portal.');
+	// While Atlas is limited to a few people for testing, so is what its buttons do.
+	if (only().length && !only().includes(me.id)) return say('Atlas is not switched on for you yet.');
 	let words = deed.d;
 	try {
 		const { changed } = await perform(me.id, deed.n, deed.a, randomToken(4));
