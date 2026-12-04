@@ -9,10 +9,10 @@
     { "path": "/portal/api/atlas", "schedule": "5 * * * *" }
   ],
   "redirects": [
-    { "source": "/", "has": [{ "type": "host", "value": "maia-portal.*\\.vercel\\.app" }], "destination": "/portal/", "permanent": false },
+    { "source": "/", "has": [{ "type": "host", "value": "(maia-portal.*\\.vercel\\.app|portal\\.mitaialignment\\.org)" }], "destination": "/portal/", "permanent": false },
     {
       "source": "/:path((?!portal|_app|images|fonts|audio|merch)[^.]+)",
-      "has": [{ "type": "host", "value": "maia-portal.*\\.vercel\\.app" }],
+      "has": [{ "type": "host", "value": "(maia-portal.*\\.vercel\\.app|portal\\.mitaialignment\\.org)" }],
       "destination": "https://mitaialignment.org/:path",
       "permanent": false
     }
