@@ -4,6 +4,14 @@ import { error, json } from '@sveltejs/kit';
 import { configured } from '$lib/server/portal/db';
 import { sessionPerson } from '$lib/server/portal/session';
 import { Refused, perform } from '$lib/server/portal/act';
+import { runAtlas } from '$lib/server/portal/atlas';
+import { waitUntil } from '$lib/server/portal/later';
+import { isExample } from '$lib/portal/model';
+
+// Changes that can make something due for someone else: Atlas runs straight after them, so a request for cover
+// or a seat that opened reaches people in seconds, not at the next scheduled run.
+const PROMPT = new Set(['requestCover', 'coverSession', 'answerSession', 'setAway', 'registerSection', 'requestMakeup', 'cancelMakeup', 'reviewSwitch', 'setRegister',
+	'reviewMembership', 'askToJoin', 'reviewJoin', 'setProjectRole', 'proposeProject', 'reviewProject', 'thank', 'bookMeeting', 'proposeTime', 'respondMeeting', 'runPairing']);
 
 export async function POST({ request, cookies }) {
 	if (!configured()) error(404);
@@ -13,9 +21,10 @@ export async function POST({ request, cookies }) {
 	const raw = await request.text();
 	if (raw.length > 100_000) error(413, 'Too long');
 	const { name, args, nonce } = JSON.parse(raw) as { name: string; args: unknown[]; nonce: string };
-	const { state } = await perform(personId, name, args, nonce).catch((problem: unknown) => {
+	const { state, changed } = await perform(personId, name, args, nonce).catch((problem: unknown) => {
 		if (problem instanceof Refused) error(problem.status, problem.message);
 		throw problem;
 	});
+	if (changed && PROMPT.has(name) && !isExample(personId)) waitUntil(runAtlas({ send: true }).catch(problem => console.error('Atlas run after a change failed', problem)));
 	return json({ state });
 }

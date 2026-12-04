@@ -792,7 +792,7 @@ export const HANDBOOK: HandbookDoc[] = [
 				"heading": "Working on a project",
 				"items": [
 					"A project’s page shows who is on it, leads first, and the hours each person has logged.",
-					"To log activity, write a short description and enter the hours and date. A few words is enough: “week 7 curriculum”.",
+					"To log activity, write a short description and enter the hours and date. A few words is enough: “week 7 curriculum”. AISF facilitation is logged automatically.",
 					"Mark yourself inactive if you want to stay on the project without getting reminders."
 				]
 			},
@@ -938,7 +938,7 @@ export const HANDBOOK: HandbookDoc[] = [
 				"heading": "Hours",
 				"items": [
 					"Each facilitator who runs an AISF session gets three hours for it. If someone covers the session, they get the hours.",
-					"People on a project are reminded to log activity after ten days. Inactive people are not reminded."
+					"People on a project are reminded to log activity after ten days. Anyone who has logged nothing ten days after the reminder is marked inactive. Inactive people are not reminded."
 				]
 			},
 			{

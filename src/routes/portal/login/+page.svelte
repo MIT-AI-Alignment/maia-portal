@@ -39,7 +39,10 @@
 	$: server = $page.data.portal as import('../+layout.server').PortalServer | null;
 	$: choice = !!server?.codeBy.includes(' and ');
 	$: problem = PROBLEMS[$page.url.searchParams.get('problem') ?? ''] ?? '';
-	$: if ($me) goto('/portal/', { replaceState: true });
+	// The page they were on their way to, when it is one of the portal's own; the dashboard otherwise.
+	$: wanted = $page.url.searchParams.get('next') ?? '';
+	$: next = /^\/portal\/[^\\]*$/.test(wanted) && !wanted.startsWith('/portal/login') ? wanted : '/portal/';
+	$: if ($me) goto(next, { replaceState: true });
 	$: address = email.trim().toLowerCase();
 	$: known = $db.people.find(p => p.email === address);
 	$: isNew = isMitEmail(address) && !known;
@@ -91,7 +94,7 @@
 		const response = await fetch('/portal/auth/code', {
 			method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, code })
 		});
-		if (response.ok) location.assign('/portal/');
+		if (response.ok) location.assign(next);
 		else {
 			codeError = 'That code is not right, or it has expired.';
 			code = '';
@@ -104,7 +107,7 @@
 		const response = await fetch('/portal/auth/example', {
 			method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: exampleId, password })
 		});
-		if (response.ok) location.assign('/portal/');
+		if (response.ok) location.assign(next);
 		else exampleError = response.status === 401 ? 'That password is not right.' : 'Could not sign in.';
 	}
 
@@ -112,7 +115,7 @@
 		const response = await fetch('/portal/auth/dev', {
 			method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id })
 		});
-		if (response.ok) location.assign('/portal/');
+		if (response.ok) location.assign(next);
 		else error = 'Could not sign in.';
 	}
 </script>

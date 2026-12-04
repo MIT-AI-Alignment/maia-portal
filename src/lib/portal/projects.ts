@@ -44,8 +44,12 @@ export const audience = (project: Project) => VISIBILITY[project.visibility];
 
 const DAY = 864e5;
 /** Days since this person last wrote in the project's logbook (or since it started, if never). */
+/** Days someone has, after being reminded to log activity, before they are marked inactive on the project. */
+export const GRACE_DAYS = 10;
+
 export function daysQuiet(project: Project, personId: string, now = new Date(), entries: LogEntry[] = project.log): number {
-	const last = entries.filter(entry => entry.authorId === personId && !entry.status && !entry.hidden).map(entry => entry.date).sort().at(-1) ?? project.createdAt.slice(0, 10);
+	// Coming back to active starts the count again.
+	const last = entries.filter(entry => entry.authorId === personId && (!entry.status || entry.status === 'active') && !entry.hidden).map(entry => entry.date).sort().at(-1) ?? project.createdAt.slice(0, 10);
 	return Math.max(0, Math.floor((now.getTime() - new Date(last + 'T12:00:00Z').getTime()) / DAY));
 }
 

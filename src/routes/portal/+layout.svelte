@@ -66,7 +66,8 @@
 	});
 
 	$: onLogin = $page.route.id === '/portal/login';
-	$: if (!$me && !onLogin) goto('/portal/login/', { replaceState: true });
+	// Signed out on some page (a button in a Slack message opened it): sign-in brings them back to it.
+	$: if (!$me && !onLogin) goto($page.url.pathname === '/portal/' ? '/portal/login/' : `/portal/login/?next=${encodeURIComponent($page.url.pathname + $page.url.search)}`, { replaceState: true });
 
 	// The sidebar has two parts: what everyone uses, then one entry per project the
 	// person is involved in, each opening to its pages. `phone` marks the entries that

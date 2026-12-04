@@ -283,6 +283,20 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 		}
 	}
 
+	// Marked inactive on a project after being reminded and logging nothing: told once, with the way back.
+	for (const project of d.projects) {
+		if (project.status !== 'active' || isExample(project.id)) continue;
+		for (const entry of project.log) {
+			if (!entry.id.startsWith('quiet-') || !project.inactiveIds.includes(entry.authorId)) continue;
+			add(people.get(entry.authorId), {
+				key: `quiet:${entry.id}`, news: true, kind: 'projectUpdate', href: `/portal/projects/${project.id}/`, action: 'Mark myself active',
+				do: { name: 'setProjectActive', args: [project.id, true], done: `You are active on ${project.name} again.` },
+				also: { action: 'Open project', href: `/portal/projects/${project.id}/` },
+				text: `You were marked inactive on ${project.name}: no activity logged for ${entry.text.match(/\d+/)?.[0] ?? 'many'} days.`
+			});
+		}
+	}
+
 	// Thanks someone left for you: the words, who from when they added their name, and where to thank someone in turn.
 	for (const thanks of d.thanks) {
 		add(people.get(thanks.toId), {

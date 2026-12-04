@@ -4,8 +4,8 @@
 // one that counts, so each action checks the actor's permissions itself and
 // treats its arguments as untrusted.
 import { SCORE_FLOOR, scoreOf } from './karma.ts';
-import { AUDIENCES, mayAnswer, pollOpen, driveFolder, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, MEASURES, NOTICES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, VISIBILITY, can, directsAisf } from './model.ts';
-import { automatic, canSeeProject, editsEntry, iconFor, leadsProject, onProject, PROJECT_ICONS, takesViewers, viewersOf } from './projects.ts';
+import { AUDIENCES, NUDGE_DAYS, mayAnswer, pollOpen, driveFolder, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, MEASURES, NOTICES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, VISIBILITY, can, directsAisf } from './model.ts';
+import { GRACE_DAYS, automatic, canSeeProject, daysQuiet, editsEntry, iconFor, leadsProject, onProject, PROJECT_ICONS, takesViewers, viewersOf } from './projects.ts';
 import { activity } from './activity.ts';
 import { canEditEvent, eventProjects, isKind } from './events.ts';
 import { COURSES, YEARS } from './courses.ts';
@@ -610,6 +610,10 @@ export const ACTIONS = {
 		const facilitates = directsAisf(me) || d.cohorts.some(c => c.facilitatorIds.includes(me.id));
 		if (!cohort || !facilitates || cohort.facilitatorIds.includes(me.id) || !whole(week)) return;
 		const rest = (cohort.covers ?? []).filter(item => !(item.week === week && item.personId === me.id));
+		// Cover that was asked for is taken once: a second offer is told who has it.
+		const asked = (cohort.away ?? []).filter(item => item.week === week && item.cover).length;
+		const taken = rest.filter(item => item.week === week);
+		if (cover && asked && taken.length >= asked) return `${d.people.find(p => p.id === taken[0].personId)?.name ?? 'Someone'} is already covering this session.`;
 		return { ...d, cohorts: d.cohorts.map(c => (c.id === cohortId ? { ...c, covers: cover ? [...rest, { week, personId: me.id }] : rest } : c)) };
 	},
 
@@ -732,7 +736,7 @@ export const ACTIONS = {
 		const today = now().slice(0, 10);
 		// Back to active the same day they went inactive: the two cancel out, so the inactive note goes and nothing is added.
 		const last = project.log.find(entry => entry.authorId === me.id && entry.status);
-		if (status === 'active' && last?.status === 'inactive' && last.date === today)
+		if (status === 'active' && last?.status === 'inactive' && last.date === today && !last.id.startsWith('quiet-'))
 			return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, inactiveIds, log: p.log.filter(entry => entry.id !== last.id) } : p)) };
 		const note: LogEntry = { id: uid(), authorId: me.id, date: today, hours: 0, text: `marked themselves ${status}`, at: now(), status };
 		return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, inactiveIds: active === false ? [...inactiveIds, me.id] : inactiveIds, log: [note, ...p.log] } : p)) };
@@ -1033,6 +1037,23 @@ const monday = (date: Date) => {
  * and the dinner tables (three or more interested), if that week has not had one yet.
  * Returns nothing when there is nothing to do. The server calls this; no person does.
  */
+/** People reminded to log activity on a project who have still logged nothing once the grace has passed are
+ * marked inactive on it, with a note in its activity (its id starts `quiet-`, which is how Atlas knows to tell
+ * them). `reminded` holds "person project" for each reminder old enough: only someone who was told is marked. */
+export function autoInactive(d: Database, uid: () => string, reminded: ReadonlySet<string>, now = new Date()): Database | undefined {
+	let changed = false;
+	const projects = d.projects.map(project => {
+		if (project.status !== 'active' || automatic(project)) return project;
+		const entries = activity(d, project, now);
+		const quiet = [...project.leadIds, ...project.contributorIds].filter(id => !project.inactiveIds.includes(id) && reminded.has(`${id} ${project.id}`) && daysQuiet(project, id, now, entries) >= NUDGE_DAYS + GRACE_DAYS);
+		if (!quiet.length) return project;
+		changed = true;
+		const notes: LogEntry[] = quiet.map(id => ({ id: `quiet-${uid()}`, authorId: id, date: now.toISOString().slice(0, 10), hours: 0, text: `was marked inactive after ${daysQuiet(project, id, now, entries)} days without activity`, at: now.toISOString(), status: 'inactive' }));
+		return { ...project, inactiveIds: [...project.inactiveIds, ...quiet], log: [...notes, ...project.log] };
+	});
+	return changed ? { ...d, projects } : undefined;
+}
+
 export function autoRounds(d: Database, uid: () => string, now = new Date()): Database | undefined {
 	let next = d;
 	for (const [kind, least] of [['weekly', 2], ['dinners', 3]] as const) {

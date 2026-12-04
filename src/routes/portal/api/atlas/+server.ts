@@ -1,11 +1,11 @@
-// Runs Atlas, the reminder bot (server/portal/atlas.ts). Called hourly by a scheduled job with
+// Runs Atlas, the reminder bot (server/portal/atlas.ts). Called every ten minutes by a scheduled job with
 // `Authorization: Bearer $CRON_SECRET`, which is the only caller that can make it send. An exec
 // signed in to the portal can open it to see what the next run would send, without sending.
 import { error, json } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
 import { configured, sql } from '$lib/server/portal/db';
 import { sessionPerson } from '$lib/server/portal/session';
-import { alert, runAtlas } from '$lib/server/portal/atlas';
+import { alert, markQuiet, runAtlas } from '$lib/server/portal/atlas';
 import { syncPhotos } from '$lib/server/portal/photos';
 import { can, isExample, type Role } from '$lib/portal/model';
 
@@ -23,10 +23,11 @@ export async function GET({ request, cookies }) {
 		const preview = await runAtlas({ send: false });
 		return json(preview, { headers: { 'cache-control': 'no-store' } });
 	}
-	// The hourly job also brings profile photos in from Slack, so that does not wait for a visit.
+	// The job also brings profile photos in from Slack, so that does not wait for a visit.
 	await syncPhotos();
+	await markQuiet().catch(problem => console.error('Marking quiet people inactive failed', problem));
 	const run = await runAtlas({ send: true }).catch(async (problem: unknown) => {
-		await alert(`Atlas’s hourly run failed: ${problem instanceof Error ? problem.message : 'unknown error'}.`).catch(() => {});
+		await alert(`A run of Atlas failed: ${problem instanceof Error ? problem.message : 'unknown error'}.`).catch(() => {});
 		throw problem;
 	});
 	if (run.skipped.failed) await alert(`Atlas could not deliver ${run.skipped.failed} ${run.skipped.failed === 1 ? 'message' : 'messages'} this hour. They stay due and will be tried again.`).catch(() => {});

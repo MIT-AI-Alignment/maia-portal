@@ -1104,6 +1104,9 @@ test('Atlas follows a cover request through, confirms make-ups, and tells an abs
 	const covered = at(20).find(r => r.key.startsWith('covered:'));
 	assert.equal(covered.personId, away.id);
 	assert.ok(covered.text.startsWith(`@[${other.id}] is covering cohort ${cohort.id} for you`));
+	// Cover that was asked for is taken once: a second facilitator is told who has it.
+	const third = world.people.find(p => p.id !== other.id && !cohort.facilitatorIds.includes(p.id) && world.cohorts.some(c => c.facilitatorIds.includes(p.id)));
+	if (third) assert.equal(ACTIONS.coverSession(ctx(third, d), cohort.id, 3, true), `${other.name} is already covering this session.`);
 
 	// A make-up, until its session starts.
 	const fellow = world.people.find(p => p.cohortId && p.cohortId !== cohort.id);
@@ -1144,7 +1147,7 @@ test('Atlas marks news and seats so the sender can tell old from new, and offers
 	// A quiet project: log, or step back.
 	const nudge = reminders(world).find(r => r.kind === 'projectUpdate');
 	if (nudge) {
-		assert.match(nudge.text, /^You have not logged activity on .* for \d+ days\. Log your activity, or mark yourself inactive on the project\.$/);
+		assert.match(nudge.text, /^You have not logged activity on .* for \d+ days\. Log your activity, or mark yourself inactive on the project\. You will be marked inactive after 10 more days\.$/);
 		assert.deepEqual([nudge.action, nudge.also.action], ['Log activity', 'Mark myself inactive']);
 	}
 });
@@ -1349,4 +1352,35 @@ test('exec links are shown to real exec only', async () => {
 	assert.equal(execLinksFor({ id: 'p1', role: 'exec' }).length, 1);
 	assert.equal(execLinksFor({ id: 'p1', role: 'organizer' }).length, 0);
 	assert.equal(execLinksFor({ id: 'example-exec', role: 'exec' }).length, 0);
+});
+
+test('someone reminded about a quiet project and still silent is marked inactive, told, and can undo it', async () => {
+	const { autoInactive } = await import('../src/lib/portal/actions.ts');
+	const { GRACE_DAYS, daysQuiet, automatic } = await import('../src/lib/portal/projects.ts');
+	const { NUDGE_DAYS } = await import('../src/lib/portal/model.ts');
+	const project = world.projects.find(p => p.status === 'active' && !automatic(p) && [...p.leadIds, ...p.contributorIds].some(id => !p.inactiveIds.includes(id)));
+	const person = world.people.find(p => [...project.leadIds, ...project.contributorIds].includes(p.id) && !project.inactiveIds.includes(p.id));
+	const late = new Date('2028-01-01T12:00:00Z');
+	const key = `${person.id} ${project.id}`;
+	// Nobody is marked who was not reminded, however quiet.
+	assert.equal(autoInactive(world, ids('q'), new Set(), late), undefined);
+	const d = autoInactive(world, ids('q'), new Set([key]), late);
+	const after = d.projects.find(p => p.id === project.id);
+	assert.ok(after.inactiveIds.includes(person.id));
+	assert.equal(after.inactiveIds.length, project.inactiveIds.length + 1);
+	assert.match(after.log[0].text, /^was marked inactive after \d+ days without activity$/);
+	assert.equal(autoInactive(d, ids('q'), new Set([key]), late), undefined);
+	// Not before the reminder has had its days.
+	const soon = new Date(late.getTime() - (daysQuiet(project, person.id, late) - NUDGE_DAYS - GRACE_DAYS + 1) * 24 * 3600 * 1000);
+	assert.equal(autoInactive(world, ids('q'), new Set([key]), soon), undefined);
+	// They are told once, with a way back; taking it starts the clock again.
+	const told = reminders(d, late).find(r => r.key === `quiet:${after.log[0].id}`);
+	assert.equal(told.personId, person.id);
+	assert.equal(told.news, true);
+	assert.deepEqual([told.action, told.do.name, told.do.args], ['Mark myself active', 'setProjectActive', [project.id, true]]);
+	const back = ACTIONS.setProjectActive({ ...ctx(person, d), now: () => late.toISOString() }, project.id, true);
+	const again = back.projects.find(p => p.id === project.id);
+	assert.ok(!again.inactiveIds.includes(person.id));
+	assert.equal(daysQuiet(again, person.id, late), 0);
+	assert.equal(autoInactive(back, ids('q'), new Set([key]), late), undefined);
 });

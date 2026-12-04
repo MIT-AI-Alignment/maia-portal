@@ -6,7 +6,7 @@ import { shortDay, when } from './format.ts';
 import { NUDGE_DAYS, can, currentWeek, termOver, weekRange } from './model.ts';
 import { activity } from './activity.ts';
 import { WEEKS, sessionOf } from './aisf.ts';
-import { automatic, canSeeProject, daysQuiet, leadsProject, onProject } from './projects.ts';
+import { GRACE_DAYS, automatic, canSeeProject, daysQuiet, leadsProject, onProject } from './projects.ts';
 import type { Database, NoticeKind, Person } from './model.ts';
 
 /** What a button in a message does without opening the portal: one of the portal's own changes, made as the
@@ -55,7 +55,7 @@ export function notices(d: Database, person: Person, now = new Date()): Notice[]
 			const quiet = daysQuiet(project, person.id, now, activity(d, project, now));
 			return quiet >= NUDGE_DAYS
 				? [{ kind: 'projectUpdate' as const, text: `${project.name}: log your activity`, note: `Last entry ${quiet} days ago`, href: `/portal/projects/${project.id}/`, action: 'Log activity', ask: `log:${project.id}`,
-					say: `You have not logged activity on ${project.name} for ${quiet} days. Log your activity, or mark yourself inactive on the project.`,
+					say: `You have not logged activity on ${project.name} for ${quiet} days. Log your activity, or mark yourself inactive on the project. You will be marked inactive after ${GRACE_DAYS} more days.`,
 					choices: [{ action: 'Log activity', href: `/portal/projects/${project.id}/` },
 						{ action: 'Mark myself inactive', href: `/portal/projects/${project.id}/`, do: { name: 'setProjectActive' as const, args: [project.id, false], done: `You are marked inactive on ${project.name}.` } }] }] : [];
 		}),
