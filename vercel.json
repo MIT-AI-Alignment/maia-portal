@@ -7,5 +7,14 @@
     { "path": "/events", "schedule": "17 10 * * *" },
     { "path": "/events/semester", "schedule": "23 10 * * *" },
     { "path": "/portal/api/atlas", "schedule": "5 * * * *" }
+  ],
+  "redirects": [
+    { "source": "/", "has": [{ "type": "host", "value": "maia-portal.*\\.vercel\\.app" }], "destination": "/portal/", "permanent": false },
+    {
+      "source": "/:path((?!portal|_app|images|fonts|audio|merch)[^.]+)",
+      "has": [{ "type": "host", "value": "maia-portal.*\\.vercel\\.app" }],
+      "destination": "https://mitaialignment.org/:path",
+      "permanent": false
+    }
   ]
 }
