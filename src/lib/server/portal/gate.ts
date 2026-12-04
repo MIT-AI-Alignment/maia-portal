@@ -1,0 +1,13 @@
+// Who the hosted portal is open to while it is being tried out. Both are comma-separated lists of people's ids.
+// PORTAL_ONLY: with it set, only these people are sent anything (Atlas's reminders, sign-in codes by Slack or
+// email), can sign in, or can press a button in Slack. Empty opens the portal to everyone on the roster.
+// PORTAL_SIGNIN: people PORTAL_ONLY holds back who may still sign in, and are sent nothing but their sign-in code.
+import { env } from '$env/dynamic/private';
+
+const list = (value: string | undefined) => (value || '').split(',').map(id => id.trim()).filter(Boolean);
+
+/** May be sent reminders and act from Slack. */
+export const reached = (id: string) => !list(env.PORTAL_ONLY).length || list(env.PORTAL_ONLY).includes(id);
+
+/** May be sent a sign-in code, by Slack or email, and sign in with Google. */
+export const maySignIn = (id: string) => reached(id) || list(env.PORTAL_SIGNIN).includes(id);

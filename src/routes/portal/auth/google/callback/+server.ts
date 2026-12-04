@@ -2,6 +2,7 @@ import { error, redirect } from '@sveltejs/kit';
 import { configured, sql } from '$lib/server/portal/db';
 import { googleConfigured, mitEmail } from '$lib/server/portal/google';
 import { startSession } from '$lib/server/portal/session';
+import { maySignIn } from '$lib/server/portal/gate';
 
 export async function GET({ cookies, url }) {
 	if (!configured() || !googleConfigured()) error(404);
@@ -13,7 +14,7 @@ export async function GET({ cookies, url }) {
 	const email = await mitEmail(url, code);
 	if (!email) redirect(302, '/portal/login/?problem=mit');
 	const [person] = await sql()<{ id: string }[]>`select id from portal.people where lower(email) = ${email}`;
-	if (!person) redirect(302, '/portal/login/?problem=roster');
+	if (!person || !maySignIn(person.id)) redirect(302, '/portal/login/?problem=roster');
 	await startSession(cookies, url, person.id);
 	redirect(302, '/portal/');
 }

@@ -12,7 +12,7 @@
 // can settle (I can run it, I'll cover it) does it in Slack: `pressed` makes the change as that person, through the
 // same rules as the portal, and puts what happened in the buttons' place. Without it every button opens the portal.
 // ATLAS_ALERT, people's ids, are told (once a day) when a run fails.
-// ATLAS_ONLY, a comma-separated list of people's ids, limits sending to them for testing. Everyone else's
+// PORTAL_ONLY (gate.ts), a comma-separated list of people's ids, limits sending to them for testing. Everyone else's
 // reminders are recorded as held, not kept: someone let in later is sent what comes due from then on, not a backlog.
 // A run comes every ten minutes from the scheduled job, and straight after a change that can make something due
 // for someone else (PROMPT in act.ts), so asking for cover reaches people in seconds. Runs can overlap: each
@@ -21,6 +21,7 @@ import { env } from '$env/dynamic/private';
 import { load, save, sql, transact } from './db.ts';
 import { view } from './view.ts';
 import { perform, Refused } from './act.ts';
+import { maySignIn, reached } from './gate.ts';
 import { autoInactive, ids } from '../../portal/actions.ts';
 import { GRACE_DAYS } from '../../portal/projects.ts';
 import { randomToken } from './session.ts';
@@ -43,9 +44,6 @@ export type AtlasRun = {
 };
 
 const token = () => env.ATLAS_SLACK_TOKEN || '';
-const only = () => (env.ATLAS_ONLY || '').split(',').map(id => id.trim()).filter(Boolean);
-/** People ATLAS_ONLY holds back who may still be sent a sign-in code, and nothing else. */
-const signIn = () => (env.ATLAS_SIGNIN || '').split(',').map(id => id.trim()).filter(Boolean);
 const origin = () => (env.PORTAL_ORIGIN || 'https://mitaialignment.org').replace(/\/$/, '');
 /** Whether Slack can tell the portal a button was pressed (api/slack checks each call against this secret). */
 const interactive = () => !!env.ATLAS_SIGNING_SECRET;
@@ -96,9 +94,9 @@ const blocks = (person: Person, list: Reminder[], name: (id: string) => string, 
 export const canMessage = () => !!token();
 
 /** One Slack DM from Atlas to this person, found in MAIA's Slack by email. False when it was not sent, which includes anyone
- * ATLAS_ONLY holds back; a sign-in code (`code`) also goes to the people in ATLAS_SIGNIN. */
+ * PORTAL_ONLY holds back; a sign-in code (`code`) also goes to the people in PORTAL_SIGNIN (gate.ts). */
 export async function directMessage(person: { id: string; email: string }, text: string, blocks?: object[], code = false): Promise<boolean> {
-	const allowed = !only().length || only().includes(person.id) || (code && signIn().includes(person.id));
+	const allowed = code ? maySignIn(person.id) : reached(person.id);
 	if (!token() || !allowed) return false;
 	const found = await slack('users.lookupByEmail', { email: person.email }).catch(() => ({ ok: false }) as { ok: boolean; user?: { id: string } });
 	if (!found.ok || !found.user?.id) return false;
@@ -233,7 +231,7 @@ export async function pressed(press: Press) {
 	const [me] = email ? await sql()<{ id: string }[]>`select id from portal.people where lower(email) = lower(${email})` : [];
 	if (!me || isExample(me.id)) return say('Atlas could not find you in the MAIA portal.');
 	// While Atlas is limited to a few people for testing, so is what its buttons do.
-	if (only().length && !only().includes(me.id)) return say('Atlas is not switched on for you yet.');
+	if (!reached(me.id)) return say('Atlas is not switched on for you yet.');
 	let words = deed.d;
 	try {
 		const { changed } = await perform(me.id, deed.n, deed.a, randomToken(4));
@@ -346,7 +344,7 @@ export async function runAtlas({ send }: { send: boolean }): Promise<AtlasRun> {
 			run.preview.push({ to: person.name, text: message(person, list, plain), notes: list.flatMap(item => (item.note ? [named(item.note, plain)] : [])), buttons: list.flatMap(item => [item.action, ...(item.also ? [item.also.action] : [])]) });
 			continue;
 		}
-		if (only().length && !only().includes(person.id)) {
+		if (!reached(person.id)) {
 			run.skipped.held++;
 			for (const reminder of list) await sql()`insert into portal.atlas_sent (key, person_id, channel) values (${reminder.key}, ${person.id}, 'held') on conflict (key) do nothing`;
 			continue;
@@ -408,7 +406,7 @@ export async function runAtlas({ send }: { send: boolean }): Promise<AtlasRun> {
 			select person_id, ask, asked_at, answered_at, lapsed_at from portal.atlas_asks where asked_at > now() - interval '90 days' order by asked_at`)
 			asks.set(row.person_id, [...(asks.get(row.person_id) ?? []), { ask: row.ask, askedAt: row.asked_at.toISOString(), answeredAt: row.answered_at?.toISOString(), lapsedAt: row.lapsed_at?.toISOString() }]);
 		for (const person of people.values()) {
-			if (isExample(person.id) || (person.contact ?? 'slack') !== 'slack' || (only().length && !only().includes(person.id))) continue;
+			if (isExample(person.id) || (person.contact ?? 'slack') !== 'slack' || !reached(person.id)) continue;
 			if (Date.now() - started > BUDGET) break;
 			if (!(await home(person, everything, now, book, drawnBefore.get(`home:${person.id}`), undefined, asks.get(person.id) ?? []))) continue;
 			await new Promise(resolve => setTimeout(resolve, 1100));
