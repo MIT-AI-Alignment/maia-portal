@@ -4,13 +4,25 @@
 //
 // Needs a Slack app named Atlas with a bot token in ATLAS_SLACK_TOKEN (scopes chat:write, users:read,
 // users:read.email). Nothing is sent unless ATLAS_SEND=true: otherwise a run only says what it would send.
+// Reminders wait out the night: nothing is sent between 9 pm and 9 am Eastern (QUIET), and what came due goes
+// in the first run of the morning. Sign-in codes are not reminders and go at any hour.
+// Once the thing a message asked for is done, Atlas edits the message: "Done." in place of its buttons.
+// Each person's Home tab in Slack lists what is waiting on them, redrawn when it changes.
+// With ATLAS_SIGNING_SECRET set, and Slack's interactivity pointed at /portal/api/slack, a button that one press
+// can settle (I can run it, I'll cover it) does it in Slack: `pressed` makes the change as that person, through the
+// same rules as the portal, and puts what happened in the buttons' place. Without it every button opens the portal.
+// ATLAS_ALERT, people's ids, are told (once a day) when a run fails.
 // ATLAS_ONLY, a comma-separated list of people's ids, limits sending to them for testing; everyone
 // else's reminders stay unsent and due.
 import { env } from '$env/dynamic/private';
 import { load, sql } from './db.ts';
 import { view } from './view.ts';
+import { perform, Refused } from './act.ts';
+import { randomToken } from './session.ts';
 import { NEWS, named, reminders, type Reminder } from '../../portal/atlas.ts';
-import type { Person } from '../../portal/model.ts';
+import type { Deed } from '../../portal/notices.ts';
+import { isExample, type Person } from '../../portal/model.ts';
+import { responsiveness, span } from '../../portal/responsiveness.ts';
 import type { Ask } from '../../portal/responsiveness.ts';
 
 export type AtlasRun = {
@@ -20,7 +32,7 @@ export type AtlasRun = {
 	/** Messages sent: one per person. */
 	sent: number;
 	/** Left for another channel, or with no Slack account found. */
-	skipped: { otherChannel: number; noSlack: number; failed: number; held: number; later: number };
+	skipped: { otherChannel: number; noSlack: number; failed: number; held: number; later: number; night: number };
 	/** What would go out, for checking a run before sending is switched on. */
 	preview: { to: string; text: string; notes: string[]; buttons: string[] }[];
 };
@@ -28,13 +40,17 @@ export type AtlasRun = {
 const token = () => env.ATLAS_SLACK_TOKEN || '';
 const only = () => (env.ATLAS_ONLY || '').split(',').map(id => id.trim()).filter(Boolean);
 const origin = () => (env.PORTAL_ORIGIN || 'https://mitaialignment.org').replace(/\/$/, '');
+/** Whether Slack can tell the portal a button was pressed (api/slack checks each call against this secret). */
+const interactive = () => !!env.ATLAS_SIGNING_SECRET;
+/** The changes a button in Slack may make. */
+const DEEDS: Deed['name'][] = ['answerSession', 'coverSession', 'setProjectActive', 'respondMeeting', 'registerSection'];
 
 async function slack(method: string, body: Record<string, string>) {
 	const response = await fetch(`https://slack.com/api/${method}`, {
 		method: 'POST', headers: { authorization: `Bearer ${token()}`, 'content-type': 'application/x-www-form-urlencoded' },
 		body: new URLSearchParams(body), signal: AbortSignal.timeout(8000)
 	});
-	return (await response.json()) as { ok: boolean; error?: string; user?: { id: string } };
+	return (await response.json()) as { ok: boolean; error?: string; user?: { id: string; profile?: { email?: string } }; ts?: string; channel?: string };
 }
 
 /** The message as plain text: what a notification and a screen reader get, each reminder with its link. */
@@ -46,19 +62,25 @@ const message = (person: Person, list: Reminder[], name: (id: string) => string)
 
 /** The same message as Slack shows it. Each reminder is its sentence across the full width, what is worth knowing
  * beside it in small grey text (a context block), then its buttons in a row. The buttons are links to the portal
- * page that deals with the reminder, so Atlas needs no address of its own for Slack to call. None is coloured:
- * nothing here is urgent enough to shout. `name` writes a person: linked to their Slack account where it is known. */
-const blocks = (person: Person, list: Reminder[], name: (id: string) => string) => {
+ * page that deals with the reminder, except where one press can settle it and Slack can reach the portal: that
+ * button carries the change to make (`pressed` below). None is coloured: nothing here is urgent enough to shout. `name` writes a person: linked to their Slack account where it is known. */
+const blocks = (person: Person, list: Reminder[], name: (id: string) => string, greet = true) => {
 	const first = person.name.split(' ')[0];
-	const button = (action: string, href: string) => ({ type: 'button', text: { type: 'plain_text', text: action }, url: `${origin()}${href}` });
+	const plainText = (words: string) => ({ type: 'plain_text', text: words });
+	const button = (action: string, href: string, deed: Deed | undefined, id: string) => deed && interactive()
+		? {
+			type: 'button', text: plainText(action), action_id: `do:${id}`, value: JSON.stringify({ n: deed.name, a: deed.args, d: deed.done, t: deed.then }),
+			...(deed.confirm ? { confirm: { title: plainText(deed.confirm.title), text: plainText(deed.confirm.text), confirm: plainText(deed.confirm.yes), deny: plainText(deed.confirm.no) } } : {})
+		}
+		: { type: 'button', text: plainText(action), action_id: `open:${id}`, url: `${origin()}${href}` };
 	const text = (words: string) => ({ type: 'mrkdwn', text: named(words, name) });
 	return [
-		...(list.length > 1 ? [{ type: 'section', text: text(`Hi ${first}. A few things from MAIA:`) }] : []),
+		...(greet && list.length > 1 ? [{ type: 'section', text: text(`Hi ${first}. A few things from MAIA:`) }] : []),
 		...list.flatMap((reminder, index) => [
 			...(index ? [{ type: 'divider' }] : []),
-			{ type: 'section', text: text(list.length === 1 ? `Hi ${first}. ${reminder.text}` : reminder.text) },
+			{ type: 'section', text: text(greet && list.length === 1 ? `Hi ${first}. ${reminder.text}` : reminder.text) },
 			...(reminder.note ? [{ type: 'context', elements: [text(reminder.note)] }] : []),
-			{ type: 'actions', elements: [button(reminder.action, reminder.href), ...(reminder.also ? [button(reminder.also.action, reminder.also.href)] : [])] }
+			{ type: 'actions', block_id: `r${index}`, elements: [button(reminder.action, reminder.href, reminder.do, `${index}:0`), ...(reminder.also ? [button(reminder.also.action, reminder.also.href, reminder.also.do, `${index}:1`)] : [])] }
 		])
 	];
 };
@@ -90,6 +112,146 @@ export async function asksOf(personId: string): Promise<Ask[]> {
 	return rows.map(row => ({ ask: row.ask, askedAt: row.asked_at.toISOString(), answeredAt: row.answered_at?.toISOString(), lapsedAt: row.lapsed_at?.toISOString() }));
 }
 
+/** The hours reminders are held, Eastern: from 9 in the evening until 9 in the morning. */
+const QUIET = { from: 21, until: 9 };
+const asleep = (now: Date) => {
+	const hour = Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: 'America/New_York' }).format(now));
+	return hour >= QUIET.from || hour < QUIET.until;
+};
+
+/** A short mark that changes when the words do, to tell whether a Home tab needs redrawing. */
+const fingerprint = (words: string) => {
+	let [a, b] = [5381, 52711];
+	for (let i = 0; i < words.length; i++) {
+		a = (a * 33) ^ words.charCodeAt(i);
+		b = (b * 33) ^ words.charCodeAt(i);
+	}
+	return `${words.length}-${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`;
+};
+
+type Block = { type: string; block_id?: string } & Record<string, unknown>;
+/** Edits messages Atlas sent: the buttons of each of these reminders give way to a few small words. */
+async function settle(rows: { key: string; slack_channel: string; slack_ts: string; block_id: string }[], words: string) {
+	for (const row of rows) {
+		const [message] = await sql()<{ text: string; blocks: Block[] }[]>`select text, blocks from portal.atlas_messages where slack_channel = ${row.slack_channel} and slack_ts = ${row.slack_ts}`;
+		if (message) {
+			const next = message.blocks.map(block => (block.block_id === row.block_id ? { type: 'context', elements: [{ type: 'mrkdwn', text: words }] } : block));
+			const edited = await slack('chat.update', { channel: row.slack_channel, ts: row.slack_ts, text: message.text, blocks: JSON.stringify(next) }).catch(() => ({ ok: false }));
+			if (edited.ok) await sql()`update portal.atlas_messages set blocks = ${sql().json(next as never)} where slack_channel = ${row.slack_channel} and slack_ts = ${row.slack_ts}`;
+		}
+		await sql()`update portal.atlas_sent set resolved_at = now() where key = ${row.key}`;
+	}
+}
+
+/** Tells the people in ATLAS_ALERT that something went wrong, at most once a day. */
+export async function alert(words: string) {
+	const ids = (env.ATLAS_ALERT || '').split(',').map(id => id.trim()).filter(Boolean);
+	if (!ids.length || !token()) return;
+	const key = `alert:${new Date().toISOString().slice(0, 10)}`;
+	const [first] = await sql()`insert into portal.atlas_sent (key, person_id, channel) values (${key}, '', 'slack') on conflict (key) do nothing returning key`;
+	if (!first) return;
+	for (const person of await sql()<{ id: string; email: string }[]>`select id, email from portal.people where id in ${sql()(ids)}`) await directMessage(person, words);
+}
+
+/** The people a reminder names by id. */
+const mentions = (list: Reminder[]) => list.flatMap(item => [...`${item.text} ${item.note ?? ''}`.matchAll(/@\[([^\]]+)\]/g)].map(match => match[1]));
+/** People's Slack accounts, found by email and each looked up once. `linked` gives the way to write the people a
+ * list of reminders names: linked to their Slack account where there is one, by name otherwise. */
+function directory(people: Map<string, Person>) {
+	const found = new Map<string, string | undefined>();
+	const plain = (id: string) => people.get(id)?.name ?? 'someone';
+	const slackId = async (id: string) => {
+		if (!found.has(id)) {
+			const email = people.get(id)?.email;
+			const user = email ? await slack('users.lookupByEmail', { email }).catch(() => ({ ok: false }) as { ok: boolean; user?: { id: string } }) : { ok: false as const, user: undefined };
+			found.set(id, user.ok ? user.user?.id : undefined);
+		}
+		return found.get(id);
+	};
+	const linked = async (list: Reminder[]) => {
+		for (const id of mentions(list)) await slackId(id);
+		return (id: string) => (found.get(id) ? `<@${found.get(id)}>` : plain(id));
+	};
+	return { plain, slackId, linked };
+}
+
+/** One person's Home tab in Slack: what is waiting on them now. Redrawn only when it differs from `before`, the
+ * mark of what was drawn last. True when it was drawn. */
+async function home(person: Person, everything: Reminder[], now: Date, book: ReturnType<typeof directory>, before?: string, user?: string) {
+	// News was said once and is not waiting on anyone.
+	const list = everything.filter(reminder => reminder.personId === person.id && !reminder.silent && !reminder.news).slice(0, 20);
+	const standing = responsiveness(await asksOf(person.id), now);
+	const view = (name: (id: string) => string) => ({
+		type: 'home',
+		blocks: [
+			{ type: 'header', text: { type: 'plain_text', text: list.length ? 'Waiting on you' : 'Nothing is waiting on you' } },
+			...blocks(person, list, name, false),
+			{ type: 'divider' },
+			...(standing.score === null ? [] : [{ type: 'context', elements: [{ type: 'mrkdwn', text: `Responsiveness: ${standing.standing}, ${standing.score.toFixed(2)}.${standing.median === null ? '' : ` Median response ${span(standing.median)}.`}` }] }]),
+			{ type: 'actions', elements: [{ type: 'button', text: { type: 'plain_text', text: 'Open the portal' }, url: `${origin()}/portal/` }] }
+		]
+	});
+	const mark = fingerprint(JSON.stringify(view(book.plain)));
+	if (before === mark) return false;
+	const to = user ?? (await book.slackId(person.id));
+	if (!to) return false;
+	const published = await slack('views.publish', { user_id: to, view: JSON.stringify(view(await book.linked(list))) }).catch(() => ({ ok: false }));
+	if (published.ok) await sql()`insert into portal.atlas_sent (key, person_id, channel) values (${`home:${person.id}`}, ${person.id}, ${mark}) on conflict (key) do update set channel = excluded.channel, sent_at = now()`;
+	return true;
+}
+
+/** What Slack sends when a button is pressed (api/slack has checked it came from Slack). */
+export type Press = {
+	type: string; user?: { id: string }; response_url?: string;
+	actions?: { action_id: string; block_id: string; value?: string }[];
+	container?: { type: string; channel_id?: string; message_ts?: string };
+	message?: { text?: string; blocks?: Block[] };
+};
+
+/** A button was pressed in Slack. Where it carries a change, the change is made as the person who pressed it,
+ * through the same rules as the portal; the message then says what happened in the buttons' place, and their
+ * Home tab is redrawn. A change the portal refuses is said to them alone. */
+export async function pressed(press: Press) {
+	const action = press.actions?.[0];
+	if (press.type !== 'block_actions' || !press.user || !action?.action_id.startsWith('do:') || !action.value) return;
+	const deed = JSON.parse(action.value) as { n: Deed['name']; a: unknown[]; d: string; t?: Deed['then'] };
+	if (!DEEDS.includes(deed.n) || !Array.isArray(deed.a)) return;
+	const say = async (text: string) => {
+		if (press.response_url) await fetch(press.response_url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ response_type: 'ephemeral', replace_original: false, text }), signal: AbortSignal.timeout(8000) }).catch(() => {});
+	};
+	const info = await slack('users.info', { user: press.user.id }).catch(() => ({ ok: false }) as Awaited<ReturnType<typeof slack>>);
+	const email = info.user?.profile?.email;
+	const [me] = email ? await sql()<{ id: string }[]>`select id from portal.people where lower(email) = lower(${email})` : [];
+	if (!me || isExample(me.id)) return say('Atlas could not find you in the MAIA portal.');
+	let words = deed.d;
+	try {
+		const { changed } = await perform(me.id, deed.n, deed.a, randomToken(4));
+		if (!changed) words = 'Nothing needed changing.';
+	} catch (problem) {
+		return say(problem instanceof Refused && problem.status === 409 ? problem.message : 'That did not work. Try it in the portal.');
+	}
+	const after: Block[] = [
+		{ type: 'context', elements: [{ type: 'mrkdwn', text: words }] },
+		...(deed.t ? [{ type: 'actions', elements: [{ type: 'button', text: { type: 'plain_text', text: deed.t.action }, url: `${origin()}${deed.t.href}` }] }] : [])
+	];
+	const [channel, ts] = [press.container?.channel_id, press.container?.message_ts];
+	if (press.container?.type === 'message' && channel && ts && press.message?.blocks) {
+		const next = press.message.blocks.flatMap(block => (block.block_id === action.block_id ? after : [block]));
+		const text = press.message.text ?? '';
+		const edited = await slack('chat.update', { channel, ts, text, blocks: JSON.stringify(next) }).catch(() => ({ ok: false }));
+		if (edited.ok) await sql()`update portal.atlas_messages set blocks = ${sql().json(next as never)} where slack_channel = ${channel} and slack_ts = ${ts}`;
+		// The hourly run leaves this message alone from here, and what was asked is answered now.
+		const [sent] = await sql()<{ ask: string | null }[]>`
+			update portal.atlas_sent set resolved_at = now() where slack_channel = ${channel} and slack_ts = ${ts} and block_id = ${action.block_id} returning ask`;
+		if (sent?.ask) await sql()`update portal.atlas_asks set answered_at = now() where person_id = ${me.id} and ask = ${sent.ask} and answered_at is null and lapsed_at is null`;
+	}
+	const d = await load(sql());
+	const person = d.people.find(p => p.id === me.id);
+	const now = new Date();
+	const already = new Set((await sql()<{ key: string }[]>`select key from portal.atlas_sent`).map(row => row.key));
+	if (person) await home(person, reminders(d, now, one => view(d, one), already), now, directory(new Map(d.people.map(p => [p.id, p]))), undefined, press.user.id);
+}
+
 /** How long one run keeps sending, in milliseconds: inside the five minutes its address is allowed (api/atlas). */
 const BUDGET = 240_000;
 
@@ -107,18 +269,11 @@ export async function runAtlas({ send }: { send: boolean }): Promise<AtlasRun> {
 	const quiet = [...old, ...all.filter(reminder => reminder.silent)];
 	const due = all.filter(reminder => !quiet.includes(reminder));
 	const people = new Map(d.people.map(p => [p.id, p]));
-	const plain = (id: string) => people.get(id)?.name ?? 'someone';
 	// People named in a message are linked to their Slack accounts, each looked up once a run.
-	const slackIds = new Map<string, string | undefined>();
-	const slackId = async (id: string) => {
-		if (!slackIds.has(id)) {
-			const email = people.get(id)?.email;
-			const found = email ? await slack('users.lookupByEmail', { email }).catch(() => ({ ok: false }) as { ok: boolean; user?: { id: string } }) : { ok: false as const, user: undefined };
-			slackIds.set(id, found.ok ? found.user?.id : undefined);
-		}
-		return slackIds.get(id);
-	};
-	const run: AtlasRun = { sending, due: {}, sent: 0, skipped: { otherChannel: 0, noSlack: 0, failed: 0, held: 0, later: 0 }, preview: [] };
+	const book = directory(people);
+	const { plain, slackId } = book;
+	const run: AtlasRun = { sending, due: {}, sent: 0, skipped: { otherChannel: 0, noSlack: 0, failed: 0, held: 0, later: 0, night: 0 }, preview: [] };
+	const night = asleep(now);
 
 	if (sending) {
 		for (const reminder of quiet) await sql()`insert into portal.atlas_sent (key, person_id, channel) values (${reminder.key}, ${reminder.personId}, 'none') on conflict (key) do nothing`;
@@ -138,7 +293,15 @@ export async function runAtlas({ send }: { send: boolean }): Promise<AtlasRun> {
 			await sql()`
 				update portal.atlas_asks set answered_at = ${lapsed ? null : now}, lapsed_at = ${lapsed ? now : null}
 				where person_id = ${row.person_id} and ask = ${row.ask} and asked_at = ${row.asked_at}`;
+			await settle(await sql()`
+				select key, slack_channel, slack_ts, block_id from portal.atlas_sent
+				where person_id = ${row.person_id} and ask = ${row.ask} and resolved_at is null and slack_ts is not null`, lapsed ? 'This has passed.' : 'Done.');
 		}
+		// A request for cover that is no longer asked: someone took the session, or it was withdrawn.
+		const still = new Set(everything.map(reminder => reminder.key));
+		const covers = await sql()<{ key: string; slack_channel: string; slack_ts: string; block_id: string }[]>`
+			select key, slack_channel, slack_ts, block_id from portal.atlas_sent where key like 'cover:%' and resolved_at is null and slack_ts is not null`;
+		await settle(covers.filter(row => !still.has(row.key)), 'This session no longer needs cover.');
 	}
 
 	// One message per person per run, listing everything due for them.
@@ -163,6 +326,11 @@ export async function runAtlas({ send }: { send: boolean }): Promise<AtlasRun> {
 			run.skipped.held++;
 			continue;
 		}
+		// Night: nothing is recorded as sent, so the first run of the morning sends it.
+		if (night) {
+			run.skipped.night++;
+			continue;
+		}
 		// Out of time for this run: nothing is recorded as sent, so the next run picks these up.
 		if (Date.now() - started > BUDGET) {
 			run.skipped.later++;
@@ -173,15 +341,19 @@ export async function runAtlas({ send }: { send: boolean }): Promise<AtlasRun> {
 			run.skipped.noSlack++;
 			continue;
 		}
-		for (const id of list.flatMap(item => [...`${item.text} ${item.note ?? ''}`.matchAll(/@\[([^\]]+)\]/g)].map(match => match[1]))) await slackId(id);
-		const linked = (id: string) => (slackIds.get(id) ? `<@${slackIds.get(id)}>` : plain(id));
-		const posted = await slack('chat.postMessage', { channel, text, blocks: JSON.stringify(blocks(person, list, linked)), unfurl_links: 'false' }).catch(() => ({ ok: false }));
+		const drawn = blocks(person, list, await book.linked(list));
+		const posted: Awaited<ReturnType<typeof slack>> = await slack('chat.postMessage', { channel, text, blocks: JSON.stringify(drawn), unfurl_links: 'false' }).catch(() => ({ ok: false }));
 		if (!posted.ok) {
 			run.skipped.failed++;
 			continue;
 		}
-		for (const reminder of list) {
-			await sql()`insert into portal.atlas_sent (key, person_id, channel) values (${reminder.key}, ${person.id}, 'slack') on conflict (key) do nothing`;
+		// Where it went, so the message can be edited once the thing is done.
+		const [place, ts] = [posted.channel ?? null, posted.ts ?? null];
+		if (place && ts) await sql()`insert into portal.atlas_messages (slack_channel, slack_ts, text, blocks) values (${place}, ${ts}, ${text}, ${sql().json(drawn as never)}) on conflict do nothing`;
+		for (const [index, reminder] of list.entries()) {
+			await sql()`
+				insert into portal.atlas_sent (key, person_id, channel, slack_channel, slack_ts, block_id, ask)
+				values (${reminder.key}, ${person.id}, 'slack', ${place}, ${ts}, ${`r${index}`}, ${reminder.ask ?? null}) on conflict (key) do nothing`;
 		}
 		// What was asked of them, once while it stays open.
 		for (const reminder of list.filter(item => item.ask)) {
@@ -193,6 +365,16 @@ export async function runAtlas({ send }: { send: boolean }): Promise<AtlasRun> {
 		run.sent++;
 		// Slack allows about one message a second.
 		await new Promise(resolve => setTimeout(resolve, 1100));
+	}
+	// Each person's Home tab in Slack: what is waiting on them now, redrawn only when it has changed.
+	if (sending) {
+		const drawnBefore = new Map((await sql()<{ key: string; channel: string }[]>`select key, channel from portal.atlas_sent where key like 'home:%'`).map(row => [row.key, row.channel]));
+		for (const person of people.values()) {
+			if (isExample(person.id) || (person.contact ?? 'slack') !== 'slack' || (only().length && !only().includes(person.id))) continue;
+			if (Date.now() - started > BUDGET) break;
+			if (!(await home(person, everything, now, book, drawnBefore.get(`home:${person.id}`)))) continue;
+			await new Promise(resolve => setTimeout(resolve, 1100));
+		}
 	}
 	return run;
 }

@@ -12,7 +12,11 @@
 //  - a make-up once it is arranged, and being marked absent while another cohort still meets that week;
 //  - the week's attendance, to the AISF directors, once its last session is a day past;
 //  - a seat that opened for someone on a member meeting's waiting list;
-//  - news: a membership application approved, being added to a project.
+//  - how many came, to whoever added an event, once it is over;
+//  - news: a membership application approved, being added to a project, a fellow placed in a cohort;
+//  - the week's note for exec, on Monday: applications and proposals waiting, sessions without cover, new members.
+// Where one press can settle a reminder (I can run it, I'll cover it, Mark myself inactive, Accept), its button
+// carries what to do (`do`), and Slack does it without opening the portal.
 // Every reminder names the page that deals with it (`action`, `href`), and at most one other (`also`):
 // Slack shows them as buttons.
 // Each reminder has a key, and the server sends a key once. Muted kinds are left out.
@@ -20,8 +24,8 @@ import { WEEKS, WEEK_TOPICS, attended, movement, sessionOf } from './aisf.ts';
 import { running } from './activity.ts';
 import { isMeeting, seesMeetings } from './meetings.ts';
 import { seats, sectionPlace, signupOf } from './events.ts';
-import { notices } from './notices.ts';
-import { directsAisf, isExample, type Database, type NoticeKind, type Person } from './model.ts';
+import { notices, type Deed } from './notices.ts';
+import { can, directsAisf, isExample, type Database, type NoticeKind, type Person } from './model.ts';
 
 export type Reminder = {
 	key: string; personId: string; kind: NoticeKind; text: string;
@@ -31,7 +35,10 @@ export type Reminder = {
 	/** The page that deals with it, and what its button says. */
 	href: string; action: string;
 	/** A second thing the person may want instead, such as saying they cannot come. */
-	also?: { action: string; href: string };
+	also?: { action: string; href: string; do?: Deed };
+	/** What the first button does when pressed in Slack, where one press can settle it (see `Deed`). Without it,
+	 * and wherever Slack cannot reach the portal, the button opens `href`. */
+	do?: Deed;
 	/** Set where the person is asked to do something, with when the chance runs out (see notices.ts): the sender
 	 * keeps when it asked and when it was done, which is their responsiveness. */
 	ask?: string;
@@ -43,7 +50,7 @@ export type Reminder = {
 	silent?: true;
 };
 /** The kinds of news, by the start of their keys. */
-export const NEWS = ['member', 'joined', 'thanks'];
+export const NEWS = ['member', 'joined', 'thanks', 'welcome'];
 
 /** Where the name comes from. Shown on the account page to whoever opens it. */
 export const WHY_ATLAS = 'In Greek mythology, Maia is the daughter of Atlas, the Titan who holds up the sky.';
@@ -63,9 +70,15 @@ export const named = (words: string, name: (id: string) => string) => words.repl
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const topic = (week: number) => (WEEK_TOPICS[week] ? `week ${week}, ${WEEK_TOPICS[week]}` : `week ${week}`);
 
-const DAY = 24 * 60 * 60 * 1000;
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
 const at = (iso: string) =>
 	new Intl.DateTimeFormat('en-US', { weekday: 'long', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }).format(new Date(iso));
+/** A day and time further off than tomorrow: "Thursday, September 10 at 7:00 PM". */
+const on = (iso: string) =>
+	new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }).format(new Date(iso));
+const weekday = (now: Date) => new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'America/New_York' }).format(now);
+const day = (now: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(now);
 /** The week of the year, so a standing nudge (log your hours) comes at most once a week. */
 /** The board where facilitators say they are away, ask for cover and offer it, opened on a week. */
 const board = (week: number) => `/portal/aisf/?view=attendance&tab=facilitators&week=${week}`;
@@ -144,7 +157,8 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 			for (const id of facilitators) {
 				if (cohort.facilitatorIds.includes(id) || covering.includes(id) || busy.has(id)) continue;
 				add(people.get(id), {
-					key: `cover:${cohort.id}:${week}:${id}`, kind: 'requests', href: board(week), action: 'Offer to cover',
+					key: `cover:${cohort.id}:${week}:${id}`, kind: 'requests', href: board(week), action: 'I’ll cover it',
+					do: { name: 'coverSession', args: [cohort.id, week, true], done: 'You are covering this session.', then: { action: 'Open the board', href: board(week) } },
 					text: `AISF cohort ${cohort.id} needs cover: ${topic(week)}, ${at(session.start)}${cohort.room ? ` in ${cohort.room}` : ''}. ${listed(asking)} can’t make it.`
 				});
 			}
@@ -226,12 +240,26 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 			else if (sent.has(waiting)) {
 				const behind = seats(event, mine.section).waiting.length;
 				add(people.get(signup.personId), {
-					...base, key: `seat:${event.id}:${signup.personId}`, also: { action: 'Give up my seat', href: '/portal/meetings/' },
+					...base, key: `seat:${event.id}:${signup.personId}`,
+					also: { action: 'Give up my seat', href: '/portal/meetings/', do: { name: 'registerSection', args: [event.id, null], done: 'You gave up your seat.',
+						confirm: { title: 'Give up your seat?', text: `You will no longer be signed up for ${event.title}.`, yes: 'Give up my seat', no: 'Keep it' } } },
 					text: `A seat opened at ${event.title} and it is yours: ${at(event.start)} at ${sectionPlace(mine.section)}.`,
 					note: behind ? `${count(behind, 'person').replace('persons', 'people')} ${behind === 1 ? 'is' : 'are'} waiting behind you.` : undefined
 				});
 			}
 		}
+	}
+
+	// How many came, to whoever added the event, from when it ends until a day after.
+	for (const event of d.events) {
+		const over = now.getTime() - new Date(event.end ?? new Date(event.start).getTime() + 2 * HOUR).getTime();
+		const came = (d.checkins[event.id] ?? []).length;
+		const expected = new Set([...(event.signups ?? []).map(s => s.personId), ...(d.rsvps[event.id] ?? [])]).size;
+		if (event.source !== 'portal' || !event.createdBy || over < 0 || over > DAY || !(came || expected)) continue;
+		add(people.get(event.createdBy), {
+			key: `after:${event.id}`, kind: 'sessions', href: `/portal/events/?tab=checkin&event=${event.id}`, action: 'Open check-in',
+			text: expected ? `${came} of ${expected} who signed up checked in at ${event.title}.` : `${count(came, 'person').replace('persons', 'people')} checked in at ${event.title}.`
+		});
 	}
 
 	// News. A membership application approved, to the applicant.
@@ -264,6 +292,44 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 		});
 	}
 
+	// A fellow placed in a cohort: who runs it, and where and when it next meets.
+	for (const person of people.values()) {
+		const cohort = d.cohorts.find(c => c.id === person.cohortId);
+		if (!cohort || isExample(cohort.id) || cohort.facilitatorIds.includes(person.id)) continue;
+		const week = WEEKS.find(w => new Date(sessionOf(d, cohort.id, w)?.start ?? 0).getTime() > now.getTime());
+		const session = week === undefined ? undefined : sessionOf(d, cohort.id, week);
+		if (week === undefined || !session) continue;
+		add(person, {
+			key: `welcome:${cohort.id}:${person.id}`, news: true, kind: 'sessions', href: '/portal/', action: 'Open the portal',
+			text: `Welcome to AISF. You are in cohort ${cohort.id}${cohort.facilitatorIds.length ? ` with ${listed(cohort.facilitatorIds)}` : ''}. Your ${week === WEEKS[0] ? 'first' : 'next'} session is ${on(session.start)}${cohort.room ? ` in ${cohort.room}` : ''}: ${topic(week)}.`
+		});
+	}
+
+	// The week's note for exec, on Monday: what is waiting on the board and what the week holds. Nothing to say, no note.
+	if (weekday(now) === 'Monday') {
+		const waiting = d.membership.filter(a => a.status === 'pending' && !isExample(a.id)).length;
+		const proposed = d.projects.filter(p => p.status === 'proposed' && !isExample(p.id));
+		const uncovered = d.cohorts.filter(c => !isExample(c.id)).flatMap(cohort => [...new Set((cohort.away ?? []).filter(item => item.cover).map(item => item.week))].flatMap(week => {
+			const session = sessionOf(d, cohort.id, week);
+			const ahead = session ? new Date(session.start).getTime() - now.getTime() : 0;
+			const asked = (cohort.away ?? []).filter(item => item.week === week && item.cover).length;
+			return ahead > 0 && ahead <= 7 * DAY && (cohort.covers ?? []).filter(item => item.week === week).length < asked ? [`Cohort ${cohort.id} has no cover for ${at(session.start)}.`] : [];
+		}));
+		const since = new Date(now.getTime() - 7 * DAY).toISOString();
+		const joined = [...people.values()].filter(p => p.role === 'member' && (p.roleSince ?? '') > since).map(p => p.id);
+		const lines = [
+			...(waiting ? [`${count(waiting, 'member application')} ${waiting === 1 ? 'is' : 'are'} waiting for review.`] : []),
+			...(proposed.length ? [`${count(proposed.length, 'project proposal')} ${proposed.length === 1 ? 'is' : 'are'} undecided: ${proposed.map(p => p.name).join(', ')}.`] : []),
+			...uncovered,
+			...(joined.length ? [`${count(joined.length, 'new member')} this past week: ${listed(joined)}.`] : [])
+		];
+		const pages = [...(waiting ? [{ action: 'Review applications', href: '/portal/membership/' }] : []), ...(proposed.length ? [{ action: 'Review proposals', href: '/portal/projects/' }] : []), { action: 'Open the portal', href: '/portal/' }];
+		for (const person of people.values()) {
+			if (!lines.length || !can(person.role, 'approvals')) continue;
+			add(person, { key: `brief:${day(now)}:${person.id}`, news: true, kind: 'requests', ...pages[0], also: pages[1], text: `This week at MAIA:\n${lines.map(line => `• ${line}`).join('\n')}` });
+		}
+	}
+
 	// Member meetings in the next 24 hours.
 	for (const event of d.events) {
 		if (!isMeeting(event) || !soon(event.start)) continue;
@@ -286,9 +352,18 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 	for (const person of people.values()) {
 		for (const notice of notices(seen(person), person, now)) {
 			if (notice.kind === 'newProject') continue;
+			// The week's form and marking attendance are asked for once the session is over (the form an hour
+			// after), not from the start of the week.
+			const [what, ...rest] = (notice.ask ?? '').split(':');
+			if (what === 'form' || what === 'mark') {
+				const week = Number(rest[rest.length - 1]);
+				const move = d.switches.find(s => s.personId === person.id && s.kind === 'makeup' && s.status === 'approved' && s.week === week);
+				const session = sessionOf(d, what === 'mark' ? rest[0] : move?.to ?? person.cohortId ?? '', week);
+				if (session && now.getTime() < new Date(session.end ?? session.start).getTime() + (what === 'form' ? HOUR : 0)) continue;
+			}
 			add(person, {
 				key: `notice:${notice.kind}:${notice.href}:${notice.text}${notice.kind === 'projectUpdate' ? `:${weekOf(now)}` : ''}`,
-				kind: notice.kind, href: notice.choices?.[0].href ?? notice.href, action: notice.choices?.[0].action ?? notice.action, also: notice.choices?.[1], ask: notice.ask, until: notice.until,
+				kind: notice.kind, href: notice.choices?.[0].href ?? notice.href, action: notice.choices?.[0].action ?? notice.action, do: notice.choices?.[0].do, also: notice.choices?.[1], ask: notice.ask, until: notice.until,
 				text: notice.say ?? `${notice.text}.${notice.note ? ` ${notice.note}.` : ''}`
 			});
 		}

@@ -1079,7 +1079,7 @@ test('Atlas gives every reminder a button, and asks the other facilitators when 
 	let d = ACTIONS.requestCover(ctx(away, world), cohort.id, 3, true);
 	assert.ok(cover(d).length);
 	assert.ok(cover(d)[0].text.endsWith(`@[${away.id}] can’t make it.`));
-	assert.ok(cover(d).every(r => r.action === 'Offer to cover' && !cohort.facilitatorIds.includes(r.personId)));
+	assert.ok(cover(d).every(r => r.action === 'I’ll cover it' && !cohort.facilitatorIds.includes(r.personId)));
 	assert.equal(reminders(d, new Date(new Date(session.start).getTime() - 9 * 24 * 3600 * 1000)).filter(r => r.key.startsWith('cover:')).length, 0);
 	if (cover(d).some(r => r.personId === other.id)) {
 		d = ACTIONS.coverSession(ctx(other, d), cohort.id, 3, true);
@@ -1170,6 +1170,83 @@ test('responsiveness: prompt answers build the score, slow ones, lapses and quie
 	const slow = responsiveness([ask('a', 200), ask('form:1', undefined, { lapsedAt: later(60) }), ask('log:x', 100)]);
 	assert.equal(slow.standing, 'Slow');
 	assert.match(explained(slow), /^Median response: 6 days\. 2 of 3 answered, 1 ran out of time, over the last 90 days\. 1 was a project left quiet/);
+});
+
+test('Atlas asks for the week’s form once the session is over, and tells whoever added an event how many came', () => {
+	const cohort = world.cohorts.find(c => c.facilitatorIds.length && world.people.some(p => p.cohortId === c.id));
+	const fellow = world.people.find(p => p.cohortId === cohort.id);
+	const session = sessionOf(world, cohort.id, 3);
+	const d = { ...world, forms: world.forms.filter(f => !(f.personId === fellow.id && f.week === 3)) };
+	const form = at => reminders(d, new Date(at)).filter(r => r.personId === fellow.id && r.kind === 'attendanceForm');
+	const end = new Date(session.end).getTime();
+	assert.equal(form(new Date(session.start).getTime() - 3600 * 1000).length, 0);
+	assert.equal(form(end + 30 * 60000).length, 0);
+	assert.equal(form(end + 90 * 60000).length, 1);
+
+	const organizer = as('organizer');
+	const event = { id: 'social-1', title: 'Board games', start: '2030-01-05T21:00:00Z', end: '2030-01-05T23:00:00Z', audience: 'members', source: 'portal', kind: 'social', createdBy: organizer.id };
+	const held = { ...world, events: [event], checkins: { 'social-1': [fellow.id, organizer.id] }, rsvps: { 'social-1': [fellow.id, organizer.id, 'x'] } };
+	const after = at => reminders(held, new Date(at)).find(r => r.key === 'after:social-1');
+	assert.equal(after('2030-01-05T22:00:00Z'), undefined);
+	assert.equal(after('2030-01-06T00:00:00Z').text, '2 of 3 who signed up checked in at Board games.');
+	assert.equal(after('2030-01-07T00:00:00Z'), undefined);
+});
+
+test('Atlas says what one press in Slack does, and the change is one the portal allows that person', () => {
+	const cohort = world.cohorts.find(c => c.facilitatorIds.length && world.people.some(p => p.cohortId === c.id));
+	const session = sessionOf(world, cohort.id, 3);
+	const threeDays = new Date(new Date(session.start).getTime() - 72 * 3600 * 1000);
+	const facilitator = world.people.find(p => p.id === cohort.facilitatorIds[0]);
+	// Can you run it: each answer is a press, and making it stops the question.
+	const unsaid = { ...world, cohorts: world.cohorts.map(c => (c.id === cohort.id ? { ...c, confirmed: [], away: [] } : c)) };
+	const asked = d => reminders(d, threeDays).find(r => r.personId === facilitator.id && r.ask === `run:${cohort.id}:3`);
+	const run = asked(unsaid);
+	assert.deepEqual([run.do.name, run.do.args, run.also.do.args], ['answerSession', [cohort.id, 3, 'yes'], [cohort.id, 3, 'no']]);
+	assert.equal(run.also.do.then.action, 'Ask for cover');
+	assert.equal(asked(ACTIONS[run.do.name](ctx(facilitator, unsaid), ...run.do.args)), undefined);
+	// Cover: one press takes the session.
+	const needs = ACTIONS.requestCover(ctx(facilitator, world), cohort.id, 3, true);
+	const cover = reminders(needs, threeDays).find(r => r.key.startsWith(`cover:${cohort.id}:3:`));
+	assert.deepEqual([cover.action, cover.do.name, cover.do.args], ['I’ll cover it', 'coverSession', [cohort.id, 3, true]]);
+	const taken = ACTIONS[cover.do.name](ctx(world.people.find(p => p.id === cover.personId), needs), ...cover.do.args);
+	assert.ok(taken.cohorts.find(c => c.id === cohort.id).covers.some(item => item.week === 3 && item.personId === cover.personId));
+	// A quiet project: stepping back is a press, logging is not (it needs words).
+	const nudge = reminders(world).find(r => r.kind === 'projectUpdate');
+	if (nudge) assert.deepEqual([nudge.do, nudge.also.do.name], [undefined, 'setProjectActive']);
+	// Giving up a seat asks first.
+	const b = world.people.find(p => !p.id.startsWith('example-'));
+	const freed = { ...world, events: [{ id: 'meet-1', title: 'Reading group', start: '2030-01-05T21:00:00Z', audience: 'members', source: 'portal', kind: 'meeting',
+		sections: [{ id: 's', name: 'Office', place: 'office', capacity: 1 }], signups: [{ personId: b.id, sectionId: 's', at: '2' }] }] };
+	const seat = reminders(freed, new Date('2030-01-01T12:00:00Z'), () => freed, new Set([`waiting:meet-1:${b.id}`])).find(r => r.key === `seat:meet-1:${b.id}`);
+	assert.deepEqual([seat.do, seat.also.do.name, seat.also.do.confirm.title], [undefined, 'registerSection', 'Give up your seat?']);
+});
+
+test('Atlas writes exec a note on Monday when something is waiting, and welcomes a fellow to their cohort', () => {
+	const exec = as('exec');
+	const applicant = world.people.find(p => p.cohortId);
+	const d = { ...world, membership: [{ id: 'app-9', personId: applicant.id, name: applicant.name, email: applicant.email, answers: [], status: 'pending', at: '2026-01-01', reviews: [] }],
+		projects: world.projects.map(p => ({ ...p, status: p.status === 'proposed' ? 'active' : p.status })) };
+	const note = at => reminders(d, new Date(at)).filter(r => r.key.startsWith('brief:'));
+	// 2026-12-07 is a Monday; the day is Eastern.
+	assert.equal(note('2026-12-06T18:00:00Z').length, 0);
+	const monday = note('2026-12-07T15:00:00Z');
+	assert.ok(monday.length && monday.every(r => world.people.find(p => p.id === r.personId).role === 'exec'));
+	const mine = monday.find(r => r.personId === exec.id);
+	assert.equal(mine.key, `brief:2026-12-07:${exec.id}`);
+	assert.match(mine.text, /^This week at MAIA:\n• 1 member application is waiting for review\./);
+	assert.deepEqual([mine.action, mine.also.action, mine.news], ['Review applications', 'Open the portal', true]);
+	// Nothing waiting, no note.
+	assert.equal(reminders({ ...d, membership: [], cohorts: d.cohorts.map(c => ({ ...c, away: [] })), people: d.people.map(p => ({ ...p, roleSince: undefined })) }, new Date('2026-12-07T15:00:00Z')).filter(r => r.key.startsWith('brief:')).length, 0);
+
+	// A fellow in a cohort with a session still to come is welcomed once (news), facilitators are not.
+	const cohort = world.cohorts.find(c => c.facilitatorIds.length && world.people.some(p => p.cohortId === c.id));
+	const fellow = world.people.find(p => p.cohortId === cohort.id && !cohort.facilitatorIds.includes(p.id));
+	const before = new Date(new Date(sessionOf(world, cohort.id, 3).start).getTime() - 72 * 3600 * 1000);
+	const welcome = reminders(world, before).find(r => r.key === `welcome:${cohort.id}:${fellow.id}`);
+	assert.equal(welcome.news, true);
+	assert.match(welcome.text, new RegExp(`^Welcome to AISF\\. You are in cohort ${cohort.id} with @\\[${cohort.facilitatorIds[0]}\\].*Your next session is .* at .*: week 3`));
+	assert.ok(!reminders(world, before).some(r => r.key.startsWith('welcome:') && cohort.facilitatorIds.includes(r.personId)));
+	assert.ok(!reminders(world, new Date('2040-01-01')).some(r => r.key.startsWith('welcome:')));
 });
 
 test('Atlas never reminds example accounts', () => {

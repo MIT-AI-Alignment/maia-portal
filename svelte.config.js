@@ -11,6 +11,9 @@ const config = {
 		// Hosted at the domain root. ISR reconstructs slashless internal URLs;
 		// relative assets otherwise resolve incorrectly on external slash URLs.
 		paths: { relative: false },
+		// Slack posts button presses as a form with no Origin header, which SvelteKit's own check refuses for
+		// every address. The same check is made in src/hooks.server.ts, for everything but /portal/api/slack.
+		csrf: { checkOrigin: false },
 		adapter: adapter({
 			runtime: 'nodejs22.x',
 			maxDuration: 30
