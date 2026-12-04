@@ -33,7 +33,7 @@ export async function POST({ request, url }) {
 	if (isExample(person.id)) return json({ ok: true });
 	const mail = !!env.RESEND_API_KEY && !!env.PORTAL_MAIL_FROM;
 	const slack = by !== 'email' || !mail;
-	const messaged = slack && canMessage() && (await directMessage({ id: person.id, email: address }, `${code} is your MAIA portal sign-in code. It works for ${MINUTES} minutes.`, codeBlocks(code, link, MINUTES)));
+	const messaged = slack && canMessage() && (await directMessage({ id: person.id, email: address }, `${code} is your MAIA portal sign-in code. It works for ${MINUTES} minutes.`, codeBlocks(code, link, MINUTES), true));
 	if (mail && !messaged) {
 		const sent = await fetch('https://api.resend.com/emails', {
 			method: 'POST',

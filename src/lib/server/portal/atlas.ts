@@ -39,6 +39,8 @@ export type AtlasRun = {
 
 const token = () => env.ATLAS_SLACK_TOKEN || '';
 const only = () => (env.ATLAS_ONLY || '').split(',').map(id => id.trim()).filter(Boolean);
+/** People ATLAS_ONLY holds back who may still be sent a sign-in code, and nothing else. */
+const signIn = () => (env.ATLAS_SIGNIN || '').split(',').map(id => id.trim()).filter(Boolean);
 const origin = () => (env.PORTAL_ORIGIN || 'https://mitaialignment.org').replace(/\/$/, '');
 /** Whether Slack can tell the portal a button was pressed (api/slack checks each call against this secret). */
 const interactive = () => !!env.ATLAS_SIGNING_SECRET;
@@ -88,9 +90,11 @@ const blocks = (person: Person, list: Reminder[], name: (id: string) => string, 
 /** Whether Atlas can send Slack DMs at all. */
 export const canMessage = () => !!token();
 
-/** One Slack DM from Atlas to this person, found in MAIA's Slack by email. False when it was not sent, which includes anyone ATLAS_ONLY holds back. */
-export async function directMessage(person: { id: string; email: string }, text: string, blocks?: object[]): Promise<boolean> {
-	if (!token() || (only().length && !only().includes(person.id))) return false;
+/** One Slack DM from Atlas to this person, found in MAIA's Slack by email. False when it was not sent, which includes anyone
+ * ATLAS_ONLY holds back; a sign-in code (`code`) also goes to the people in ATLAS_SIGNIN. */
+export async function directMessage(person: { id: string; email: string }, text: string, blocks?: object[], code = false): Promise<boolean> {
+	const allowed = !only().length || only().includes(person.id) || (code && signIn().includes(person.id));
+	if (!token() || !allowed) return false;
 	const found = await slack('users.lookupByEmail', { email: person.email }).catch(() => ({ ok: false }) as { ok: boolean; user?: { id: string } });
 	if (!found.ok || !found.user?.id) return false;
 	const posted = await slack('chat.postMessage', { channel: found.user.id, text, ...(blocks ? { blocks: JSON.stringify(blocks) } : {}) }).catch(() => ({ ok: false }));
