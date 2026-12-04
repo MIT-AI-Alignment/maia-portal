@@ -22,6 +22,7 @@ import { load, save, sql, transact } from './db.ts';
 import { view } from './view.ts';
 import { perform, Refused } from './act.ts';
 import { maySignIn, reached } from './gate.ts';
+import { personOfSlack, slackIdOf } from './slackPeople.ts';
 import { autoInactive, ids } from '../../portal/actions.ts';
 import { GRACE_DAYS } from '../../portal/projects.ts';
 import { randomToken } from './session.ts';
@@ -93,14 +94,14 @@ const blocks = (person: Person, list: Reminder[], name: (id: string) => string, 
 /** Whether Atlas can send Slack DMs at all. */
 export const canMessage = () => !!token();
 
-/** One Slack DM from Atlas to this person, found in MAIA's Slack by email. False when it was not sent, which includes anyone
+/** One Slack DM from Atlas to this person, found in MAIA's Slack (slackPeople.ts). False when it was not sent, which includes anyone
  * PORTAL_ONLY holds back; a sign-in code (`code`) also goes to the people in PORTAL_SIGNIN (gate.ts). */
 export async function directMessage(person: { id: string; email: string }, text: string, blocks?: object[], code = false): Promise<boolean> {
 	const allowed = code ? maySignIn(person.id) : reached(person.id);
 	if (!token() || !allowed) return false;
-	const found = await slack('users.lookupByEmail', { email: person.email }).catch(() => ({ ok: false }) as { ok: boolean; user?: { id: string } });
-	if (!found.ok || !found.user?.id) return false;
-	const posted = await slack('chat.postMessage', { channel: found.user.id, text, ...(blocks ? { blocks: JSON.stringify(blocks) } : {}) }).catch(() => ({ ok: false }));
+	const found = await slackIdOf(person.id).catch(() => undefined);
+	if (!found) return false;
+	const posted = await slack('chat.postMessage', { channel: found, text, ...(blocks ? { blocks: JSON.stringify(blocks) } : {}) }).catch(() => ({ ok: false }));
 	return !!posted.ok;
 }
 
@@ -162,16 +163,14 @@ export async function alert(words: string) {
 
 /** The people a reminder names by id. */
 const mentions = (list: Reminder[]) => list.flatMap(item => [...`${item.text} ${item.note ?? ''}`.matchAll(/@\[([^\]]+)\]/g)].map(match => match[1]));
-/** People's Slack accounts, found by email and each looked up once. `linked` gives the way to write the people a
+/** People's Slack accounts (slackPeople.ts), each looked up once. `linked` gives the way to write the people a
  * list of reminders names: linked to their Slack account where there is one, by name otherwise. */
 function directory(people: Map<string, Person>) {
 	const found = new Map<string, string | undefined>();
 	const plain = (id: string) => people.get(id)?.name ?? 'someone';
 	const slackId = async (id: string) => {
 		if (!found.has(id)) {
-			const email = people.get(id)?.email;
-			const user = email ? await slack('users.lookupByEmail', { email }).catch(() => ({ ok: false }) as { ok: boolean; user?: { id: string } }) : { ok: false as const, user: undefined };
-			found.set(id, user.ok ? user.user?.id : undefined);
+			found.set(id, people.has(id) ? await slackIdOf(id).catch(() => undefined) : undefined);
 		}
 		return found.get(id);
 	};
@@ -227,8 +226,8 @@ export async function pressed(press: Press) {
 		if (press.response_url) await fetch(press.response_url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ response_type: 'ephemeral', replace_original: false, text }), signal: AbortSignal.timeout(8000) }).catch(() => {});
 	};
 	const info = await slack('users.info', { user: press.user.id }).catch(() => ({ ok: false }) as Awaited<ReturnType<typeof slack>>);
-	const email = info.user?.profile?.email;
-	const [me] = email ? await sql()<{ id: string }[]>`select id from portal.people where lower(email) = lower(${email})` : [];
+	const mine = await personOfSlack(press.user.id, info.user?.profile?.email);
+	const me = mine ? { id: mine } : undefined;
 	if (!me || isExample(me.id)) return say('Atlas could not find you in the MAIA portal.');
 	// While Atlas is limited to a few people for testing, so is what its buttons do.
 	if (!reached(me.id)) return say('Atlas is not switched on for you yet.');

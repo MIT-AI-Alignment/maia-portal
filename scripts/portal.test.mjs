@@ -1384,3 +1384,35 @@ test('someone reminded about a quiet project and still silent is marked inactive
 	assert.equal(daysQuiet(again, person.id, late), 0);
 	assert.equal(autoInactive(back, ids('q'), new Set([key]), late), undefined);
 });
+
+test('a Slack account is matched by address, or by a full name only one person and one account hold', async () => {
+	const { slackMatch, sameName } = await import('../src/lib/portal/slackMatch.ts');
+	const roster = [
+		{ id: 'a', name: 'April Sun', email: 'aprilsun@mit.edu' },
+		{ id: 'b', name: 'Paul Aleknavičius', email: 'paul@mit.edu' },
+		{ id: 'c', name: 'Ray Zhang', email: 'rayz@mit.edu' },
+		{ id: 'd', name: 'Ray Zhang', email: 'rz2@mit.edu' },
+		{ id: 'e', name: 'Linda Xue', email: 'lexue28@mit.edu' },
+		{ id: 'f', name: 'Angela Ho', email: 'angela_h@mit.edu' },
+		{ id: 'g', name: 'Sam Lee', email: 'sam@mit.edu' },
+		{ id: 'h', name: 'Dana Wu', email: 'dana@mit.edu' }
+	];
+	const members = [
+		{ id: 'U1', email: 'aprilsun326@gmail.com', names: ['April Sun'] },
+		{ id: 'U2', email: 'ray@gmail.com', names: ['Ray Zhang'] },
+		{ id: 'U3', email: 'lexue28@mit.edu', names: ['Linda'] },
+		{ id: 'U4', email: 'a@gmail.com', names: ['Angela Ho'] },
+		{ id: 'U5', email: 'b@gmail.com', names: ['Angela Ho'] },
+		{ id: 'U6', email: 'dana@mit.edu', names: ['Sam Lee'] }
+	];
+	const by = id => slackMatch(roster.find(p => p.id === id), roster, members);
+	assert.deepEqual(by('a'), { id: 'U1', how: 'name' });
+	assert.equal(by('b'), undefined);
+	assert.equal(by('c'), undefined, 'two people on the roster share the name');
+	assert.deepEqual(by('e'), { id: 'U3', how: 'email' });
+	assert.equal(by('f'), undefined, 'two Slack accounts share the name');
+	assert.equal(by('g'), undefined, 'the account is someone else’s by its address');
+	assert.deepEqual(by('h'), { id: 'U6', how: 'email' });
+	assert.equal(sameName('Weian (Andrew) Xie'), 'weian xie');
+	assert.equal(sameName('Aleknavičius'), 'aleknavicius');
+});
