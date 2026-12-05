@@ -186,7 +186,7 @@
 	.options .chip.on { opacity: 1; border-color: var(--maia-ink); font-weight: 600; }
 	.said { display: flex; align-items: center; gap: 8px; }
 	.notes { white-space: pre-wrap; color: var(--maia-muted); }
-	.ai { padding: 8px 0; border-top: 1px solid var(--maia-border); }
+	.ai { padding: 8px 0; }
 	.ai:first-of-type { border-top: 0; padding-top: 0; }
 	.ai p { display: flex; align-items: center; gap: 8px; }
 	@media (max-width: 900px) {

@@ -170,7 +170,7 @@
 	.share { flex: none; font-size: 13.5px; font-weight: 500; }
 	.share .p-muted { margin-left: 4px; }
 
-	footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; min-height: 40px; padding: 6px 16px; border-top: 1px solid var(--maia-border); }
+	footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; min-height: 40px; padding: 6px 16px; }
 	.foot-right { display: inline-flex; align-items: center; gap: 10px; }
 	@media (max-width: 520px) { .askrow { grid-template-columns: 1fr; } }
 </style>

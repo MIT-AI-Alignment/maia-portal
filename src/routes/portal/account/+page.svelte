@@ -301,7 +301,7 @@
 	.formcard { display: flex; flex-direction: column; gap: 8px; }
 	.formcard p { margin: 0; flex: 1; }
 	.formcard .p-btn { align-self: flex-start; }
-	.reach { border-bottom: 1px solid var(--maia-border); padding: 12px 16px; }
+	.reach { padding: 12px 16px; }
 	.reach > span, #notifications li > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 	#notifications strong { font-size: 14.5px; font-weight: 600; }
 	.choice { display: inline-flex; flex: none; border: 1px solid var(--maia-border); border-radius: 6px; overflow: hidden; }
@@ -314,7 +314,6 @@
 	.switch[aria-checked='true'] span { left: 18px; background: #fff; }
 	.switch:focus-visible { outline: 2px solid var(--maia-accent); outline-offset: 2px; }
 	.standing { font-variant-numeric: tabular-nums; white-space: nowrap; }
-	.why { border-top: 1px solid var(--maia-border); }
 	.why summary { cursor: pointer; }
 	.why p { margin: 8px 0 0; max-width: 62ch; }
 	.chosen { margin: -8px 0 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

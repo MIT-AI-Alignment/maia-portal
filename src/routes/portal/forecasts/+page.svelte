@@ -263,7 +263,7 @@
 
 <style>
 	/* Tabs and the page's one action share a line, so both columns below start level. */
-	.bar { display: flex; align-items: center; gap: 16px; border-bottom: 1px solid var(--maia-border); margin-bottom: 20px; }
+	.bar { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
 	.bar .p-tabs { flex: 1; min-width: 0; border-bottom: 0; margin-bottom: 0; }
 	.bar > .p-btn { flex: none; }
 
@@ -277,7 +277,7 @@
 	.detail { margin: 8px 0 0; white-space: pre-wrap; }
 
 
-	.how { list-style: disc; margin: 0; padding-left: 34px; display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid var(--maia-border); }
+	.how { list-style: disc; margin: 0; padding-left: 34px; display: flex; flex-direction: column; gap: 6px; }
 	.control { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 16px; align-items: center; margin-top: 14px; }
 	output { font-size: 28px; font-weight: 500; letter-spacing: -0.03em; line-height: 1; }
 	output span { font-size: 15px; color: var(--maia-muted); margin-left: 1px; }
@@ -296,7 +296,7 @@
 	input[type='range']:disabled { cursor: default; opacity: 0.6; }
 	.median { position: absolute; top: 1px; width: 2px; height: 16px; margin-left: -1px; background: var(--maia-ink); pointer-events: none; }
 	.ends { display: flex; justify-content: space-between; margin-top: 6px; }
-	footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; min-height: 40px; padding: 6px 16px; border-top: 1px solid var(--maia-border); }
+	footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; min-height: 40px; padding: 6px 16px; }
 	.foot-right, .more { display: inline-flex; align-items: center; gap: 10px; }
 	.resolve { display: inline-flex; align-items: center; gap: 6px; }
 	.resolve summary { cursor: pointer; font-weight: 600; list-style: none; }
@@ -307,7 +307,7 @@
 	.total { display: flex; align-items: baseline; gap: 10px; margin: 0; padding: 12px 16px 0; }
 	.total strong { font-size: 24px; font-weight: 600; }
 	.chart { padding-bottom: 0; }
-	.against { margin: 0; padding: 8px 16px 12px; border-bottom: 1px solid var(--maia-border); }
+	.against { margin: 0; padding: 8px 16px 12px; }
 	.scroll { max-height: 340px; overflow-y: auto; }
 	.scroll.short { max-height: 200px; }
 	.scroll.all { max-height: none; }

@@ -68,7 +68,7 @@
 	.filters { display: flex; flex-wrap: wrap; gap: 8px; }
 	.filters input { width: 240px; }
 	.filters select { width: auto; }
-	.legend { margin: 0; padding: 8px 16px; border-bottom: 1px solid var(--maia-border); }
+	.legend { margin: 0; padding: 8px 16px; }
 	.legend span { margin-left: 8px; }
 	.legend span:first-child { margin-left: 0; }
 	.now { background: color-mix(in srgb, var(--maia-accent) 7%, transparent); }

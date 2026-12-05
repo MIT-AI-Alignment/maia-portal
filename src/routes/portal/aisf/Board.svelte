@@ -125,7 +125,7 @@
 	.state.yes { color: var(--p-ok); }
 	.state.no { color: var(--p-bad); }
 	/* The foot sits at the bottom of every card: the numbers, and the one action. */
-	.foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; border-top: 1px solid var(--maia-border); }
+	.foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; }
 	.offer {
 		height: 24px; padding: 0 10px; font-size: 12px; border-radius: 5px; color: var(--maia-ink); border: 1px solid var(--maia-border);
 		transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;

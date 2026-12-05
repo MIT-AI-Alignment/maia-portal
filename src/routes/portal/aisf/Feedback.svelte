@@ -115,12 +115,12 @@
 	.twist { margin-left: auto; font-size: 10px; color: var(--maia-muted); transition: transform 160ms ease; }
 	.twist.on { transform: rotate(180deg); }
 	.scores { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; min-height: 19px; }
-	.body { padding: 0 14px 14px; border-top: 1px solid var(--maia-border); }
+	.body { padding: 0 14px 14px; }
 	.body p { margin: 10px 0 0; }
 	h4 { font-size: 13px; font-weight: 600; margin: 12px 0 6px; }
 	h4 span { font-weight: 400; margin-left: 4px; }
 	/* The facilitators' own view of the session, under what fellows wrote. */
-	.reflection { margin-top: 14px; padding-top: 2px; border-top: 1px solid var(--maia-border); }
+	.reflection { margin-top: 14px; padding-top: 2px; }
 	.rated { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; margin: 0 0 6px !important; }
 	.said-by { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 10px; margin: 6px 0 0 !important; font-size: 14px; line-height: 1.5; }
 	.said-by .p-small { padding-top: 2px; }

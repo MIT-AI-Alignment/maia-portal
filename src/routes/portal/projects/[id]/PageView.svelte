@@ -472,19 +472,18 @@
 	.setup { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
 	.hint { padding-top: 0; margin: 0; }
 	.plot { max-width: 720px; }
-	.values { border-top: 1px solid var(--maia-border); }
 	.values summary { padding: 10px 16px; cursor: pointer; font-size: 14px; color: var(--maia-muted); }
 	.values summary:hover { color: var(--maia-ink); }
 	.values table { max-width: 420px; }
 	.shape { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-	.shape li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px 0; border-top: 1px solid var(--maia-border); }
+	.shape li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px 0; }
 	.shape li:first-child { border-top: 0; padding-top: 0; }
 	.shape .none { display: block; }
 	.order { display: flex; flex-direction: column; }
 	.what { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 	.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
-	.cols { border-bottom: 1px solid var(--maia-border); max-width: 640px; }
-	.newcol { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 12px; border-top: 1px solid var(--maia-border); }
+	.cols { max-width: 640px; }
+	.newcol { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 12px; }
 	.newcol .p-input { flex: 1 1 180px; min-width: 0; width: auto; }
 	.newcol .wide { flex-basis: 100%; }
 	.sheet th, .sheet td { min-width: 120px; overflow-wrap: anywhere; }
@@ -506,7 +505,6 @@
 	.x { flex: none; width: 24px; height: 24px; border-radius: 4px; color: var(--maia-muted); font-size: 11px; }
 	.x:hover:not(:disabled) { background: var(--p-hover); color: var(--maia-ink); }
 	.x:disabled { opacity: 0.3; cursor: default; }
-	.tools { border-top: 1px solid var(--maia-border); }
 	@media (max-width: 900px) { .build { grid-template-columns: minmax(0, 1fr); } }
 	@media (max-width: 600px) { .find { width: 100%; } }
 </style>

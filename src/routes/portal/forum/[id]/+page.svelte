@@ -272,7 +272,7 @@
 	.sort .on { color: var(--maia-ink); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--maia-accent); }
 	.composer { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 6px; }
 	blockquote { margin: 0; padding: 2px 10px; border-left: 2px solid var(--maia-accent); color: var(--maia-muted); font-size: 14px; }
-	.root { padding-bottom: 14px; border-bottom: 1px solid var(--maia-border); }
+	.root { padding-bottom: 14px; }
 	.root:last-child { border-bottom: 0; }
 
 	.toolbar {

@@ -327,7 +327,7 @@
 	h4 { margin: 14px 0 4px; font-size: 13px; color: var(--maia-muted); font-weight: 600; }
 	.box p { margin: 0 0 6px; }
 	.box p:last-child { margin-bottom: 0; }
-	.stage { display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 14px 16px 6px; font-size: 13.5px; font-weight: 600; border-top: 1px solid var(--maia-border); }
+	.stage { display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 14px 16px 6px; font-size: 13.5px; font-weight: 600; }
 	.stage:first-of-type { border-top: 0; }
 	.stage span { font-weight: 400; margin: 0; }
 	.among { color: var(--maia-muted); margin-bottom: 10px !important; }
@@ -346,7 +346,7 @@
 	   two lines tall to start, growing as they write. */
 	.box textarea.note { font-size: 13px; line-height: 1.45; padding: 6px 10px; min-height: calc(2 * 1.45em + 14px); max-height: 240px; field-sizing: content; }
 	.save { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
-	.review { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 8px 0; border-top: 1px solid var(--maia-border); }
+	.review { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 8px 0; }
 	.review:first-of-type { border-top: 0; padding-top: 0; }
 	.review p:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 	.said { white-space: pre-wrap; overflow-wrap: anywhere; }

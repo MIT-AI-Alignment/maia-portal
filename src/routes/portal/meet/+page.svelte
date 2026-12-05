@@ -359,7 +359,7 @@
 	.buttons:empty { display: none; }
 	.slot { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin: 10px 0 2px 40px; }
 	.bl { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
-	.match { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--maia-border); }
+	.match { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; }
 	.match strong { font-weight: 600; font-size: 14px; }
 	.families li { grid-template-columns: minmax(0, 0.8fr) auto minmax(0, 1.2fr); }
 	.littles { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -372,7 +372,7 @@
 	.optin { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 	.optin strong { font-weight: 600; }
 	.optin p { margin: 2px 0 0; }
-	.round { margin: 0; padding: 8px 16px; border-top: 1px solid var(--maia-border); border-bottom: 1px solid var(--maia-border); }
+	.round { margin: 0; padding: 8px 16px; }
 	.pairs { max-height: 360px; overflow-y: auto; }
 	.pairs li { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; padding-top: 8px; padding-bottom: 8px; font-size: 14px; }
 	.pairs li.mine { background: color-mix(in srgb, var(--maia-accent) 9%, transparent); }
@@ -380,7 +380,7 @@
 	.half { display: flex; align-items: center; gap: 8px; min-width: 0; }
 	.half span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.half:last-child { justify-content: flex-end; }
-	.note { border-top: 1px solid var(--maia-border); margin: 0; }
+	.note { margin: 0; }
 	@media (max-width: 520px) {
 		.slot { grid-template-columns: 1fr; margin-left: 0; }
 		.cols { grid-template-columns: 1fr; }

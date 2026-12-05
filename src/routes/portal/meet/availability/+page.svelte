@@ -294,7 +294,7 @@
 	.line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 	.line .p-input { flex: 1; min-width: 0; }
 	.file { padding: 3px 6px; }
-	.found { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid var(--maia-border); }
+	.found { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; }
 	@media (max-width: 700px) { .ways { grid-template-columns: minmax(0, 1fr); } }
 
 	.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }

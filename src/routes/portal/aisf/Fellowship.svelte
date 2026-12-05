@@ -155,8 +155,6 @@
 	.scale label:focus-within { outline: 2px solid var(--maia-accent); outline-offset: 2px; }
 	.choice { display: flex; gap: 16px; flex-wrap: wrap; font-size: 14px; }
 	.choice input { accent-color: var(--maia-accent); margin-right: 4px; }
-	.requests { border-top: 1px solid var(--maia-border); }
 	.makeup { display: grid; grid-template-columns: 0.7fr 1.3fr; gap: 12px; }
 	.makeup > * { min-width: 0; }
-	.requests { border-top: 1px solid var(--maia-border); }
 </style>

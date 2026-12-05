@@ -281,7 +281,6 @@
 	.day { padding: 12px 16px 0; font-size: 13px; }
 	.score { display: flex; align-items: center; gap: 14px; padding: 14px 16px; }
 	.big { font-size: 26px; font-weight: 500; letter-spacing: -0.02em; }
-	.top { border-top: 1px solid var(--maia-border); }
 	.top:empty { display: none; }
 	.question { font-size: 14px; }
 	.question:hover, .activity:hover .excerpt { color: var(--maia-accent); }

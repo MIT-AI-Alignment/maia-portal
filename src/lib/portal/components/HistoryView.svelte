@@ -254,7 +254,7 @@
 	.headrow { position: relative; }
 	.to { position: absolute; right: 14px; bottom: 10px; font-size: 13.5px; }
 	.linked .line-of:last-child { padding-right: 190px; }
-	.detail { margin: 0; border-top: 1px solid var(--maia-border); overflow-x: auto; }
+	.detail { margin: 0; overflow-x: auto; }
 	.rows { list-style: none; margin: 0; padding: 8px 16px 10px; font-size: 14.5px; }
 	.rows li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 0; }
 	.pips { display: inline-flex; align-items: center; gap: 5px; }

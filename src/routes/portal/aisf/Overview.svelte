@@ -74,5 +74,5 @@
 	.cohort { font-weight: 650; }
 	strong { font-weight: 650; }
 	tfoot td { padding: 8px 12px; border-top: 1px solid var(--maia-border); font-weight: 600; }
-	.note { border-top: 1px solid var(--maia-border); margin: 0; }
+	.note { margin: 0; }
 </style>
