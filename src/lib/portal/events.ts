@@ -17,7 +17,7 @@ export function canEditEvent(d: Database, person: Person, event: PortalEvent): b
 
 /** The kind an event most likely is, from the project it is added for. */
 export const kindFor = (project: Project | undefined): EventKind =>
-	!project ? 'other' : /member meeting/i.test(project.name) ? 'meeting' : /speaker|talk/i.test(project.name) ? 'speaker' : /social|bonding|game|dinner/i.test(project.name) ? 'social' : 'other';
+	!project ? 'other' : /member meeting|^mm\b/i.test(project.name) ? 'meeting' : /speaker|talk/i.test(project.name) ? 'speaker' : /social|bonding|game|dinner/i.test(project.name) ? 'social' : 'other';
 
 /** The service an RSVP link goes to, for the button's wording. */
 export const rsvpHost = (url = '') => (/(^|\.|\/)(lu\.ma|luma\.com)\b/i.test(url) ? 'Luma' : /partiful\.com/i.test(url) ? 'Partiful' : '');

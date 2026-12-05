@@ -762,6 +762,7 @@ test('events: people on a project add events for it, and a meeting fills its sec
 	assert.equal(rsvpHost('https://lu.ma/abc'), 'Luma');
 	assert.equal(rsvpHost('https://partiful.com/e/abc'), 'Partiful');
 	assert.equal(kindFor({ name: 'Member meetings' }), 'meeting');
+	assert.equal(kindFor({ name: 'MM preparation' }), 'meeting');
 	assert.equal(kindFor({ name: 'Speaker events' }), 'speaker');
 	// Eastern time on both sides of the November clock change.
 	assert.equal(easternIso('2026-10-20', '18:00'), '2026-10-20T22:00:00.000Z');

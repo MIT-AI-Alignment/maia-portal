@@ -78,7 +78,7 @@ export async function loadLocalData(): Promise<string> {
 	}));
 	const everyone = [...d.people, ...people];
 	const byName = (name?: string) => (name ? everyone.find(p => p.name.toLowerCase() === name.toLowerCase()) : undefined);
-	const meetingsProject = d.projects.find(p => /member meeting/i.test(p.name));
+	const meetingsProject = d.projects.find(p => /member meeting|^mm prep/i.test(p.name));
 
 	const meetings: PortalEvent[] = (data.meetings ?? []).flatMap((m, i) => {
 		const start = iso(m.start);
