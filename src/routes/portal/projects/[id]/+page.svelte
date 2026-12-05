@@ -23,6 +23,7 @@
 	import { SESSION_HOURS, activity } from '$lib/portal/activity';
 	import { ICON_COLUMNS, PROJECT_ICONS, audience, automatic, canSeeProject, contactOf, editsEntry, leadsProject, listsProject, onProject, otherPages, overviewOf, pagesFor, takesViewers, viewersOf } from '$lib/portal/projects';
 	import { dayKey, shortDay } from '$lib/portal/format';
+	import { fromHtml } from '$lib/portal/rich';
 
 	const today = dayKey(new Date());
 
@@ -127,12 +128,13 @@
 	$: follows = !!person && runsAisf($db, person);
 	let settings = false;
 	let picking = false;
-	// Name, description, Slack channel and Drive folder are edited together on the Overview and saved with one button.
+	// The Overview's one Edit button: leads edit the name, description, notes, Slack channel, Drive folder and
+	// symbol together and save them with one button; contributors edit the notes alone.
 	let editingAbout = false;
-	let about = { name: '', summary: '', slack: '', slackId: '', drive: '' };
+	let about = { name: '', summary: '', notes: '', slack: '', slackId: '', drive: '' };
 	let factsProblem = '';
 	let aboutFor = '';
-	$: stored = project ? { name: project.name, summary: project.summary, slack: project.facts?.slack ?? '', slackId: project.facts?.slackId ? slackUrl(project.facts.slackId) : '', drive: project.facts?.drive ?? '' } : { name: '', summary: '', slack: '', slackId: '', drive: '' };
+	$: stored = project ? { name: project.name, summary: project.summary, notes: overview?.body ?? '', slack: project.facts?.slack ?? '', slackId: project.facts?.slackId ? slackUrl(project.facts.slackId) : '', drive: project.facts?.drive ?? '' } : { name: '', summary: '', notes: '', slack: '', slackId: '', drive: '' };
 	// Pasting a channel's link fills in its name: from a channel the portal already knows
 	// (a cohort's, another project's), otherwise from Slack. Only if neither knows it is the name asked for.
 	$: channel = slackId(about.slackId);
@@ -164,7 +166,23 @@
 		factsProblem = setProjectFacts(project!.id, { slack: channel || !about.slackId ? about.slack : '', slackId: about.slackId, drive: about.drive }) ?? '';
 		if (factsProblem) return;
 		updateProject(project!.id, { name: about.name, summary: about.summary });
+		if (overview && about.notes !== (overview.body ?? '')) updatePage(project!.id, overview.id, { body: about.notes });
 		editingAbout = false;
+	}
+	function startEditing() {
+		showOverview = true;
+		if (lead) editingAbout = true;
+		else writingOverview = true;
+	}
+	// Formatted text pasted into the notes from a document or a table keeps its links, lists and bold.
+	function pasteNotes(event: ClipboardEvent) {
+		const html = event.clipboardData?.getData('text/html');
+		const text = html && fromHtml(html);
+		if (!text) return;
+		event.preventDefault();
+		const box = event.currentTarget as HTMLTextAreaElement;
+		box.setRangeText(text, box.selectionStart, box.selectionEnd, 'end');
+		about.notes = box.value;
 	}
 	function cancelAbout() {
 		about = { ...stored };
@@ -229,8 +247,7 @@
 			<section class="p-card overview">
 				<header>
 					<h2>Overview</h2>
-					{#if lead && !editingAbout}<button title="Change the project’s name, description, symbol, Slack channel and Drive folder" type="button" class="p-btn small edit" on:click={() => { editingAbout = true; showOverview = true; }}>Edit details</button>{/if}
-					{#if overview && (mine || lead) && !writingOverview}<button title="Write or paste into the overview notes" type="button" class="p-btn small" class:edit={!lead || editingAbout} on:click={() => { writingOverview = true; showOverview = true; }}>Edit notes</button>{/if}
+					{#if (lead || (mine && overview)) && !editingAbout && !writingOverview}<button title={lead ? 'Change the name, description, notes, Slack channel, Drive folder and symbol' : 'Write or paste into the overview notes'} type="button" class="p-btn small edit" on:click={startEditing}>Edit</button>{/if}
 					<button type="button" class="fold" aria-expanded={showOverview} aria-label={showOverview ? 'Hide the overview' : 'Show the overview'} title={showOverview ? 'Hide the overview' : 'Show the overview'} on:click={() => (showOverview = !showOverview)}>
 						<i class="fa-solid fa-chevron-down turn" class:up={showOverview} aria-hidden="true"></i>
 					</button>
@@ -242,6 +259,7 @@
 							<form class="p-stack about" on:submit|preventDefault={saveAbout}>
 								<label class="p-field"><span>Name</span><input class="p-input" bind:value={about.name} required maxlength="80" /></label>
 								<label class="p-field"><span>Description</span><textarea class="p-input" bind:value={about.summary} required></textarea></label>
+								{#if overview}<label class="p-field"><span>Notes</span><textarea class="p-input notes" bind:value={about.notes} on:paste={pasteNotes} title="Shown under the description. Formatting pasted from a document is kept."></textarea></label>{/if}
 								<label class="p-field"><span>Slack channel</span>
 									<input class="p-input" bind:value={about.slackId} maxlength="300" placeholder="Paste the channel’s link" title="In Slack, open the channel and choose Copy link, then paste it here. People added to the project are added to the channel." on:input={lookUp} />
 								</label>
@@ -271,13 +289,13 @@
 								{#if factsProblem}<p class="p-error" role="alert">{factsProblem}</p>{/if}
 								<div class="row">
 									<button title="Keep the details as they were" type="button" class="p-btn" on:click={cancelAbout}>Cancel</button>
-									<button title="Save the name, description, Slack channel and Drive folder" type="submit" class="p-btn primary" disabled={!dirty}>Save</button>
+									<button title="Save the overview" type="submit" class="p-btn primary" disabled={!dirty}>Save</button>
 								</div>
 							</form>
 						{:else if project.summary && !overview?.body?.includes(project.summary.trim())}
 							<p class="summary">{project.summary}</p>
 						{/if}
-						{#if overview}
+						{#if overview && !editingAbout}
 							{#key overview.id}<PageView bare bind:writing={writingOverview} {project} page={overview} edit={mine || lead} {lead} onRemoved={() => undefined} />{/key}
 						{/if}
 						<!-- Where the project talks and keeps its files, and its own links, under the text. -->
@@ -483,7 +501,15 @@
 	/* The symbols open in place under the button, so nothing floats over the page. */
 	.pick { gap: 10px; align-self: flex-start; }
 	.pick .small { font-size: 10px; color: var(--maia-muted); }
-	.icons { max-height: 228px; overflow-y: auto; padding: 2px; }
+	/* Six rows show at once; the rest scroll, with a scrollbar always shown so it is plain there are more. */
+	/* The portal hides scrollbars everywhere (portal.css); this one is put back. Styling the bar itself makes Chrome
+	   and Safari draw it even where scrollbars normally hide until scrolled. */
+	.icons { max-height: 230px; overflow-y: scroll; padding: 6px; border: 1px solid var(--maia-border); border-radius: 8px; align-self: flex-start; scrollbar-width: auto; }
+	.icons::-webkit-scrollbar { display: block; width: 10px; }
+	.icons::-webkit-scrollbar-track { background: var(--p-hover); border-radius: 5px; margin: 4px 0; }
+	.icons::-webkit-scrollbar-thumb { background: var(--maia-muted); border-radius: 5px; border: 2px solid transparent; background-clip: padding-box; }
+	@supports not selector(::-webkit-scrollbar) { .icons { scrollbar-width: thin; scrollbar-color: var(--maia-muted) var(--p-hover); } }
+	.about .notes { min-height: 180px; line-height: 1.6; }
 	.overview { margin-bottom: 20px; }
 	/* A refusal sits between the title and the Overview with the same room above and below. */
 	.problem { margin: -6px 0 16px; }
