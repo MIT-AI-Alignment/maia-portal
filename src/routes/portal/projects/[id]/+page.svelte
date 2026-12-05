@@ -223,6 +223,7 @@
 				</p>
 			</div>
 			<div class="buttons">
+				{#if lead && project.status === 'active'}<button type="button" class="p-btn" title="Add a session to the calendar and send everyone on {project.name} an invite" on:click={() => eventForm.set({ session: project.id })}><i class="fa-solid fa-calendar-plus" aria-hidden="true"></i>Add session</button>{/if}
 				{#if mine}
 					<button type="button" class="p-btn" title={stepped ? 'You get reminders again' : 'You stay on the project but get no reminders'} on:click={() => setProjectActive(project.id, stepped)}>
 						{stepped ? 'Mark myself active' : 'Mark myself inactive'}
@@ -312,21 +313,6 @@
 					</div>
 				{/if}
 			</section>
-
-			<!-- Sessions: what this project has coming up. Leads add one, with a calendar invitation to everyone on the project. -->
-			{#if lead || sessions.length}
-				<section class="p-card sessions">
-					<header>
-						<h2>Sessions</h2>
-						{#if lead}<button type="button" class="p-btn small" title="Add a session and send everyone on {project.name} a calendar invite" on:click={() => eventForm.set({ session: project.id })}><i class="fa-solid fa-calendar-plus" aria-hidden="true"></i> Add session</button>{/if}
-					</header>
-					{#if sessions.length}
-						<ul class="p-list">{#each sessions as event (event.id)}<li><EventRow {event} /></li>{/each}</ul>
-					{:else}
-						<p class="p-empty p-small">Nothing scheduled. A session you add here sends everyone on the project a calendar invite.</p>
-					{/if}
-				</section>
-			{/if}
 
 			<div class="activity">
 				<div class="p-stack">
@@ -418,6 +404,13 @@
 				</div>
 
 				<div class="p-stack">
+					<!-- Sessions coming up, only when there are some. Leads add them with Add session at the top. -->
+					{#if sessions.length}
+						<section class="p-card">
+							<header><h2>Sessions</h2></header>
+							<ul class="p-list">{#each sessions as event (event.id)}<li><EventRow {event} /></li>{/each}</ul>
+						</section>
+					{/if}
 					{#if mine && project.status === 'active' && !automatic(project)}
 						<form class="p-card" on:submit|preventDefault={log}>
 							<header><h2>Log activity</h2></header>
