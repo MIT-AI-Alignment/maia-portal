@@ -81,6 +81,8 @@ export type Person = {
 	alum?: boolean;
 	/** When they took their current role, if the portal recorded it; otherwise `joined` stands in. */
 	roleSince?: string;
+	/** When they first became a member, an organizer and exec, from MAIA People's Involvement rows (scripts/portal-sync-people.mjs). */
+	since?: Partial<Record<'member' | 'organizer' | 'exec', string>>;
 	/** Involvement from earlier terms that the roster cannot show: what it was, and the term when known. */
 	/** Earlier terms. An AISF line can carry the cohort, how the records mark it (Attended, Completed) and the sessions counted. */
 	history?: { what: string; when?: string; cohort?: string; status?: string; sessions?: number; weeks?: number[] }[];
@@ -88,7 +90,7 @@ export type Person = {
 	bio?: string;
 	/** Notices they dismissed (see notices.ts). */
 	dismissed?: string[];
-	/** Named responsibilities on top of the role, e.g. "Director of AISF". */
+	/** Named responsibilities on top of the role, e.g. "Operations". */
 	titles?: string[];
 	/** Address of a profile photo. */
 	photo?: string;
@@ -111,11 +113,12 @@ export type Person = {
 };
 
 // Named responsibilities that carry permissions or a project of their own.
-export const AISF_DIRECTOR = 'Director of AISF';
 export const SPEAKER_LEAD = 'Speaker events lead';
 export const OPERATIONS = 'Operations';
-/** AISF directors run the fellowship: applications, cohort switches and every cohort's records. */
-export const directsAisf = (person: Person | undefined) => !!person && (can(person.role, 'applications') || !!person.titles?.includes(AISF_DIRECTOR));
+/** Whoever runs the fellowship (exec, and the leads of the AISF facilitation and AISF logistics projects):
+ * applications, cohort switches and every cohort's records. */
+export const directsAisf = (d: Pick<Database, 'projects'>, person: Person | undefined) =>
+	!!person && (can(person.role, 'applications') || d.projects.some(p => (p.tool === 'aisf' || p.tool === 'applications') && p.status === 'active' && p.leadIds.includes(person.id)));
 
 /** Operations orders the food and sets up the rooms: sees dietary restrictions, every event, form and handbook. Exec see the same. */
 export const runsOperations = (person: Person | undefined) => !!person && (can(person.role, 'approvals') || !!person.titles?.includes(OPERATIONS));

@@ -26,7 +26,7 @@
 	$: asked = $page.url.searchParams.get('view') ?? '';
 	$: askedTab = $page.url.searchParams.get('tab') ?? '';
 	$: wanted = ['cohorts', 'people', 'sessions'].includes(asked) ? 'attendance' : asked;
-	$: lead = leadsAisf(person);
+	$: lead = leadsAisf($db, person);
 	$: tab = tabs.some(item => item.id === wanted) ? wanted : aisfHome($db, person);
 	const show = (id: string) => goto(`?view=${id}`, { replaceState: true, noScroll: true, keepFocus: true });
 

@@ -6,10 +6,12 @@
 //              says Member, Organizer or Exec; otherwise fellow. Someone with no Involvement row keeps
 //              the portal's role, and is listed.
 //   roleSince  the Started date of this term's Exec or Organizer row (its Term Start when undated)
+//   since      when they first became a member, an organizer and exec: the earliest Started (or Term Start)
+//              of any row at that role or higher, shown on their profile
 //   active     whether they have any Involvement row this term
 //   alum       People's Standing is Alum
 //   dietary    People's Dietary Restrictions and Other Dietary Restrictions, where filled
-// Left to the portal: titles (Director of AISF, Operations), and anyone holding the Operations
+// Left to the portal: titles (Operations and the like), and anyone holding the Operations
 // title keeps their role. Nobody is removed from the portal; people missing from either side are listed.
 //
 //   PORTAL_PEOPLE_TOKEN=… node --experimental-strip-types scripts/portal-sync-people.mjs [--write] [--add] [--not-local]
@@ -64,11 +66,27 @@ function derive(personId) {
 	const now = rows.filter(r => r.Term === TERM);
 	const lead = now.find(r => r.Role === 'Exec') ?? now.find(r => r.Role === 'Organizer');
 	const role = lead ? lead.Role.toLowerCase() : rows.some(r => r.Role !== 'Fellow') ? 'member' : 'fellow';
-	return { role, roleSince: lead ? lead.Started ?? lead['Term Start'] ?? null : null, active: now.length > 0 };
+	return { role, roleSince: lead ? started(lead) : null, active: now.length > 0, since: firstDates(rows) };
+}
+
+// A row's date: Started, or its term's start when undated (a lookup can come back as a list).
+function started(row) {
+	const value = row.Started ?? row['Term Start'] ?? null;
+	return (Array.isArray(value) ? value[0] : value) ?? null;
+}
+// The earliest date someone held each role or a higher one. Null when they never did.
+const AT_LEAST = { member: ['Member', 'Organizer', 'Exec'], organizer: ['Organizer', 'Exec'], exec: ['Exec'] };
+function firstDates(rows) {
+	const out = {};
+	for (const [role, roles] of Object.entries(AT_LEAST)) {
+		const dates = rows.filter(r => roles.includes(r.Role)).map(started).filter(Boolean).sort();
+		if (dates.length) out[role] = String(dates[0]).slice(0, 10);
+	}
+	return Object.keys(out).length ? out : null;
 }
 
 const sql = postgres(url, { ssl: local ? false : 'require', max: 1 });
-const portal = await sql`select id, name, lower(email) as email, role, titles, active, alum, "roleSince", dietary from portal.people where id not like 'example-%'`;
+const portal = await sql`select id, name, lower(email) as email, role, titles, active, alum, "roleSince", since, dietary from portal.people where id not like 'example-%'`;
 const changes = [];
 const unmatched = [], noRows = [], twice = new Map();
 const matched = new Set();
@@ -87,16 +105,18 @@ for (const p of portal) {
 	if (!derived) noRows.push(`${p.name} (${p.id}, ${f['MAIA ID']})`);
 	else if (!p.titles?.includes('Operations')) Object.assign(next, { role: derived.role, roleSince: derived.roleSince, active: derived.active ? null : false });
 	else next.active = derived.active ? null : false;
+	if (derived) next.since = derived.since;
 	// An alum is shown as Alum whatever active says; it is left as it is.
 	if (next.alum) delete next.active;
-	const diff = Object.entries(next).filter(([key, value]) => (p[key] ?? null) !== (value ?? null));
+	const diff = Object.entries(next).filter(([key, value]) => JSON.stringify(p[key] ?? null) !== JSON.stringify(value ?? null));
 	if (diff.length) changes.push({ p, diff: Object.fromEntries(diff) });
 }
 
 const summary = new Map();
 for (const { p, diff } of changes) {
 	for (const [key, value] of Object.entries(diff)) {
-		const label = key === 'dietary' ? 'dietary filled' : `${key}: ${p[key] ?? '—'} → ${value ?? '—'}`;
+		const shown = v => (v && typeof v === 'object' ? Object.entries(v).map(([k, d]) => `${k} ${d}`).join(', ') : v) ?? '—';
+		const label = key === 'dietary' ? 'dietary filled' : `${key}: ${shown(p[key])} → ${shown(value)}`;
 		summary.set(label, [...(summary.get(label) ?? []), key === 'dietary' ? p.id : `${p.name} (${p.id})`]);
 	}
 }
@@ -118,7 +138,7 @@ const fresh = !add ? [] : missing.flatMap(([id]) => {
 	while (ids.has(pid)) pid += '2';
 	ids.add(pid);
 	const derived = derive(id);
-	return [{ id: pid, name: f['Full Name'].trim(), email, role: derived.role, roleSince: derived.roleSince, year: [f['Degree Type'], f['Expected Grad Year']].filter(Boolean).join(' '), course: String(f['Field of Study'] ?? ''), joined: '' }];
+	return [{ id: pid, name: f['Full Name'].trim(), email, role: derived.role, roleSince: derived.roleSince, since: derived.since ? sql.json(derived.since) : null, year: [f['Degree Type'], f['Expected Grad Year']].filter(Boolean).join(' '), course: String(f['Field of Study'] ?? ''), joined: '' }];
 });
 if (fresh.length) console.log(`${write ? 'Adding' : 'Would add'}: ${fresh.map(p => `${p.name} (${p.id}, ${p.role})`).join(', ')}`);
 
@@ -126,7 +146,7 @@ if (write) {
 	await sql.begin(async tx => {
 		for (const p of fresh) await tx`insert into portal.people ${tx(p)}`;
 		for (const { p, diff } of changes) {
-			for (const [key, value] of Object.entries(diff)) await tx`update portal.people set ${tx(key)} = ${value} where id = ${p.id}`;
+			for (const [key, value] of Object.entries(diff)) await tx`update portal.people set ${tx(key)} = ${key === 'since' && value ? tx.json(value) : value} where id = ${p.id}`;
 		}
 	});
 	console.log(`Wrote ${changes.length} people.`);

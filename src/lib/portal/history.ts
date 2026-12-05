@@ -18,13 +18,26 @@ export function termOf(date: string): string {
 const ORDER = ['Spring', 'Summer', 'Fall'];
 export const rank = (term = '') => Number(term.slice(-4)) * 10 + ORDER.indexOf(term.split(' ')[0]);
 
+const monthYear = (date: string) =>
+	/^\d{4}-\d{2}/.test(date) ? new Date(`${date.slice(0, 7)}-15T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' }) : '';
+
+/** Member since, organizer since, exec since: each role someone holds up to their current one, highest first, with the
+ * month they first took it (from MAIA People; the current role falls back to when the portal recorded it). */
+export function roleDates(person: Person): { what: string; when: string }[] {
+	const held = (['exec', 'organizer', 'member'] as const).filter(role => ROLES[role].rank <= ROLES[person.role].rank);
+	return held.map(role => {
+		const date = person.since?.[role] ?? (role === person.role ? person.roleSince ?? person.joined : '');
+		const month = date ? monthYear(date) : '';
+		return { what: month ? `${ROLES[role].label} since ${month}` : ROLES[role].label, when: '', dated: !!month, current: role === person.role };
+	}).filter(line => line.dated || line.current).map(({ what, when }) => ({ what, when }));
+}
+
 export function involvement(d: Database, person: Person): { what: string; when: string }[] {
-	const since = termOf(person.roleSince ?? person.joined);
 	const lines = [
 		...(person.titles ?? []).map(title => ({ what: title, when: shortTerm(TERM.label) })),
 		...(d.cohorts.some(c => c.facilitatorIds.includes(person.id)) ? [{ what: 'AISF facilitator', when: shortTerm(TERM.label) }] : []),
 		...(person.cohortId ? [{ what: 'AISF fellow', when: shortTerm(TERM.label) }] : []),
-		...(person.role !== 'fellow' ? [{ what: ROLES[person.role].label, when: since ? `since ${shortTerm(since)}` : '' }] : []),
+		...roleDates(person),
 		...[...(person.history ?? [])].sort((a, b) => rank(b.when) - rank(a.when)).map(item => ({ what: item.what, when: shortTerm(item.when ?? '') }))
 	];
 	// The same thing done in several terms is one line, with its terms listed newest first.

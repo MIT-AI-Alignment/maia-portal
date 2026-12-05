@@ -16,7 +16,7 @@
 	const QUESTIONS = [['readings', 'Content'], ['facilitation', 'Discussions'], ['session', 'Enjoyed']] as const;
 	const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
 
-	$: everyone = directsAisf($me ?? undefined) || can($me!.role, 'approvals');
+	$: everyone = directsAisf($db, $me ?? undefined) || can($me!.role, 'approvals');
 	$: shown = everyone ? $db.cohorts : $db.cohorts.filter(c => c.facilitatorIds.includes($me!.id));
 	let week = 0;
 	let cohortId = '';

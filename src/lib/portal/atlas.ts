@@ -146,7 +146,7 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 			// The day before and still nobody: the directors hear.
 			if (ahead <= DAY) {
 				for (const person of people.values()) {
-					if (!directsAisf(person) || asking.includes(person.id)) continue;
+					if (!directsAisf(d, person) || asking.includes(person.id)) continue;
 					add(person, {
 						key: `uncovered:${cohort.id}:${week}:${person.id}`, kind: 'requests', href: board(week), action: 'Open the board',
 						text: `Cohort ${cohort.id} still has no cover for tomorrow: ${place}. ${listed(asking)} can’t make it${runners.length ? `, so ${listed(runners)} ${runners.length === 1 ? 'is running it alone' : 'are running it'}` : ' and nobody else is running it'}.`
@@ -219,7 +219,7 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 		const elsewhere = d.switches.filter(s => s.kind === 'makeup' && s.status === 'approved' && s.week === week && s.from !== s.to && here.has(s.personId)).length;
 		const missing = fellows.filter(p => !d.forms.some(f => f.personId === p.id && f.week === week)).length;
 		for (const person of people.values()) {
-			if (!directsAisf(person)) continue;
+			if (!directsAisf(d, person)) continue;
 			add(person, {
 				key: `week:${week}:${person.id}`, kind: 'requests', href: `/portal/aisf/?view=attendance&tab=overview&week=${week}`, action: 'Open overview',
 				text: `Week ${week} is done: ${came} of ${count(fellows.length, 'fellow')} attended${elsewhere ? `, ${elsewhere} of them in another cohort to make it up` : ''}.`,

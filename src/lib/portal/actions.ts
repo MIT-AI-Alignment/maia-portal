@@ -148,7 +148,7 @@ export const ACTIONS = {
 		};
 	},
 
-	/** Titles such as "Director of AISF" are given by exec, to organizers only. Some carry access (see model.ts). */
+	/** Titles such as "Operations" are given by exec, to organizers only. Some carry access (see model.ts). */
 	setTitles({ d, me }: Ctx, personId: string, titles: string[]): Out {
 		if (!can(me.role, 'roles') || !Array.isArray(titles)) return;
 		const kept = [...new Set(titles.map(title => text(title, 60)).filter(Boolean))].slice(0, 4);
@@ -477,7 +477,7 @@ export const ACTIONS = {
 	},
 
 	reviewSwitch({ d, me }: Ctx, id: string, approve: boolean): Out {
-		if (!directsAisf(me)) return;
+		if (!directsAisf(d, me)) return;
 		const request = d.switches.find(s => s.id === id);
 		if (!request || request.status !== 'pending') return;
 		const target = d.cohorts.find(c => c.id === request.to);
@@ -498,7 +498,7 @@ export const ACTIONS = {
 	},
 
 	setDecision({ d, me }: Ctx, applicationId: string, decision?: Decision | null): Out {
-		if (!directsAisf(me)) return;
+		if (!directsAisf(d, me)) return;
 		if (decision && !(DECISIONS as readonly string[]).includes(decision)) return;
 		return { ...d, applications: d.applications.map(a => (a.id === applicationId ? { ...a, decision: decision ?? undefined } : a)) };
 	},
@@ -551,7 +551,7 @@ export const ACTIONS = {
 
 	/** A director's own stance on an AISF application, beside the final decision. An empty stance takes it back. */
 	rateApplication({ d, me }: Ctx, applicationId: string, stance?: string | null): Out {
-		if (!directsAisf(me)) return;
+		if (!directsAisf(d, me)) return;
 		const value = text(stance, 40);
 		return {
 			...d,
@@ -607,7 +607,7 @@ export const ACTIONS = {
 	/** A facilitator from another cohort joins a week's session to cover it, or steps back. */
 	coverSession({ d, me }: Ctx, cohortId: string, week: number, cover: boolean): Out {
 		const cohort = d.cohorts.find(c => c.id === cohortId);
-		const facilitates = directsAisf(me) || d.cohorts.some(c => c.facilitatorIds.includes(me.id));
+		const facilitates = directsAisf(d, me) || d.cohorts.some(c => c.facilitatorIds.includes(me.id));
 		if (!cohort || !facilitates || cohort.facilitatorIds.includes(me.id) || !whole(week)) return;
 		const rest = (cohort.covers ?? []).filter(item => !(item.week === week && item.personId === me.id));
 		// Cover that was asked for is taken once: a second offer is told who has it.

@@ -39,12 +39,12 @@ export const TOURS: Tour[] = [
 		id: 'project', on: (path, search) => /^\/portal\/projects\/[^/]+\/$/.test(path) && !search.get('page'),
 		steps: [
 			{ at: '.p-main .p-head', title: 'Project', text: 'Its name and who can see it.' },
-			{ at: 'card:Overview', title: 'Overview', text: 'What the project is, its Slack channel and Drive folder, and its notes. Talk about the project in that channel.' },
+			{ at: 'card:Overview', title: 'Overview', text: 'What the project is, its Slack channel and Drive folder, and its notes. Leads change the name, description, symbol and links with Edit details. Talk about the project in that channel.' },
 			{ at: 'card:People', title: 'People', text: 'Leads, then contributors, with hours logged. Click a name for their profile.' },
 			{ at: 'card:Log activity', title: 'Log activity', text: 'A few words, the hours and the date. “week 7 curriculum” is enough. AISF facilitation has no form: its hours are counted automatically.' },
 			{ at: 'card:Activity', title: 'Activity', text: 'Everything logged on this project, newest first.' },
 			{ at: 'card:Pages', title: 'Pages', text: 'The project’s other pages. They are also under the project in the sidebar.' },
-			{ at: 'card:Settings', title: 'Settings', text: 'Leads set the name, symbol, Slack channel, visibility and who can join, choose who sees each page, and add pages.' }
+			{ at: 'card:Settings', title: 'Settings', text: 'Leads choose who can see the project, who can join, and whether people can add themselves as viewers.' }
 		]
 	},
 	{

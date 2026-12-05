@@ -7,7 +7,7 @@ export const WEEKS = Array.from({ length: TERM.weeks }, (_, index) => index + 1)
 
 /** Running or helping run the fellowship: sees every cohort rather than only their own. */
 export const runsAisf = (d: Database, person: Person) =>
-	directsAisf(person) || d.cohorts.some(c => c.facilitatorIds.includes(person.id));
+	directsAisf(d, person) || d.cohorts.some(c => c.facilitatorIds.includes(person.id));
 
 /** In the fellowship in any way, so it belongs in their sidebar. */
 export const inAisf = (d: Database, person: Person) => !!person.cohortId || runsAisf(d, person);
@@ -59,7 +59,7 @@ export function aisfViews(d: Database, person: Person): { id: string; label: str
 		...(runsAisf(d, person) || can(person.role, 'approvals') ? [{ id: 'feedback', label: 'Feedback' }] : []),
 		// Facilitators read their own fellows' membership applications and say what they know of them.
 		...(d.cohorts.some(c => c.facilitatorIds.includes(person.id)) ? [{ id: 'membership', label: 'Membership' }] : []),
-		...(directsAisf(person) ? [{ id: 'insights', label: 'Insights' }] : [])
+		...(directsAisf(d, person) ? [{ id: 'insights', label: 'Insights' }] : [])
 	];
 }
 
@@ -68,7 +68,7 @@ export const undecidedApplications = (d: Database, person: Person) =>
 	d.membership.filter(m => m.status === 'pending' && m.personId !== person.id && !m.reviews.some(r => r.by === person.id) && !(m.context ?? []).some(c => c.by === person.id)).length;
 
 /** Exec and whoever directs AISF: they see every fellow across cohorts and the term's charts. */
-export const leadsAisf = (person: Person) => directsAisf(person) || can(person.role, 'approvals');
+export const leadsAisf = (d: Database, person: Person) => directsAisf(d, person) || can(person.role, 'approvals');
 
 /** Where the AISF link lands: facilitators on their session, fellows on their cohort. */
 export const aisfHome = (d: Database, person: Person) =>

@@ -117,7 +117,7 @@
 			id: project.id, href: `/portal/projects/${project.id}/`, label: project.name, icon: project.icon, phone: false,
 			// Beneath a project: its own pages (the Overview is on the project's page), and for the
 			// applications projects, the applications.
-			views: [...(project === facilitation ? aisfPages : []), ...otherPages(project, person!).map(item => ({ id: item.id, label: item.title })), ...(project.tool === 'membership' ? [{ id: 'applications', label: 'Applications', href: '/portal/membership/' }] : []), ...(project.tool === 'applications' && directsAisf(person!) ? [{ id: 'applications', label: 'Application review', href: '/portal/applications/' }] : [])],
+			views: [...(project === facilitation ? aisfPages : []), ...otherPages(project, person!).map(item => ({ id: item.id, label: item.title })), ...(project.tool === 'membership' ? [{ id: 'applications', label: 'Applications', href: '/portal/membership/' }] : []), ...(project.tool === 'applications' && directsAisf($db, person!) ? [{ id: 'applications', label: 'Application review', href: '/portal/applications/' }] : [])],
 			home: '', base: `/portal/projects/${project.id}/`, param: 'page'
 		})),
 		// Reviewers who are not on the applications project still get it: the project's page

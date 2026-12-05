@@ -148,7 +148,7 @@
 							<tr class:off={standing(p) !== 'active'}>
 								<td>
 									<span class="who"><Avatar name={p.name} small /><span class="name"><Who id={p.id} />{p.id === person.id ? ' (you)' : ''}</span></span>
-									<!-- Titles (Director of AISF, leads and so on) are hidden here for now; they are still kept on each person. -->
+									<!-- Titles (Operations, leads and so on) are hidden here for now; they are still kept on each person. -->
 								</td>
 								<td class="cut" title={p.year}>{p.year}</td>
 								<td class="cut" title={p.course}>{p.course}</td>

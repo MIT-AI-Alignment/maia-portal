@@ -18,7 +18,7 @@ export function view(all: Database, me: Person): Database {
 	const member = can(me.role, 'directory');
 	const organizer = can(me.role, 'register');
 	const exec = can(me.role, 'approvals');
-	const director = directsAisf(me);
+	const director = directsAisf(d, me);
 	const operations = runsOperations(me);
 	const myCohorts = new Set(d.cohorts.filter(c => c.facilitatorIds.includes(me.id)).map(c => c.id));
 	const cohortOf = new Map(d.people.map(p => [p.id, p.cohortId]));

@@ -12,7 +12,8 @@
 	// Check-ins go to the person and to organizers, so the meeting count shows only to them.
 	$: counted = person.role === 'member' && standing(person) === 'active' && (person.id === $me?.id || can($me?.role, 'register'));
 	$: month = monthRecord($db, person.id, lastMonths(1)[0]);
-	$: leads = $db.projects.filter(p => p.status === 'active' && p.leadIds.includes(person.id));
+	// Which projects someone leads is shown to organizers and exec only.
+	$: leads = can($me?.role, 'register') ? $db.projects.filter(p => p.status === 'active' && p.leadIds.includes(person.id)) : [];
 </script>
 
 <div class="head">
@@ -34,7 +35,7 @@
 </ul>
 <div class="foot">
 	{#if person.email}<a class="mail" href="mailto:{person.email}">{person.email}</a>{/if}
-	{#if $me && person.id !== $me.id}<a class="p-btn small" href="/portal/account/?tab=appreciation&to={person.id}" title="Thank {person.name.split(' ')[0]} for their work">Thank</a>{/if}
+	{#if $me && person.id !== $me.id}<a class="p-btn small" href="/portal/account/?tab=appreciation&to={person.id}" title="Send {person.name.split(' ')[0]} a note of thanks for their work">Send thanks</a>{/if}
 	{#if person.id === $me?.id}
 		<a class="p-btn small" href="/portal/account/?tab=history" title="Open your projects, sessions and logged activity">History</a>
 		<a class="p-btn small" href="/portal/account/" title="Change your bio, year, course and contact details">Edit profile</a>

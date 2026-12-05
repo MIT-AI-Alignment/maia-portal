@@ -24,7 +24,7 @@ export async function GET({ params, cookies }) {
 	const aisf = d.applications.find(a => a.id === params.id);
 	const member = d.membership.find(m => m.id === params.id);
 	const cohortId = d.people.find(p => p.id === member?.personId)?.cohortId;
-	const allowed = aisf ? directsAisf(me)
+	const allowed = aisf ? directsAisf(d, me)
 		: !!member && (can(me.role, 'approvals') || member.personId === me.id || (!!cohortId && !!d.cohorts.find(c => c.id === cohortId)?.facilitatorIds.includes(me.id)));
 	// The name has to be one the record lists, so nothing else in the folder can be asked for.
 	const file = (aisf?.detail?.files ?? member?.files ?? []).find(item => item.name === params.name);

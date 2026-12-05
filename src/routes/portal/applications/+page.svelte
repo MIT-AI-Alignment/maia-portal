@@ -21,7 +21,7 @@
 	const CHOICES = [{ value: '', label: 'Awaiting decision' }, ...DECISIONS.map(d => ({ value: d as string, label: d as string }))];
 
 	$: person = $me!;
-	$: allowed = directsAisf(person);
+	$: allowed = directsAisf($db, person);
 	$: project = $db.projects.find(p => p.tool === 'applications');
 	let query = '';
 	let filter = 'all';

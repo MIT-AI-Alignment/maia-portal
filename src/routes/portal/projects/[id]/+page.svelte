@@ -5,8 +5,8 @@
 	import { slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import Who from '$lib/portal/components/Who.svelte';
-	// One project. Opening it shows its Overview (description, links and notes) at the top,
-	// then its people with the leads' settings beneath, a place to log activity and the
+	// One project. Opening it shows its Overview (description, Slack channel, Drive folder, links and notes)
+	// at the top, where leads edit the name, description and links, then its people with the leads' settings beneath, a place to log activity and the
 	// stream of it. Its other pages are listed under the project in the sidebar; ?page=<id> opens one.
 	import { goto } from '$app/navigation';
 	import PageView from './PageView.svelte';
@@ -14,12 +14,12 @@
 	import Select from '$lib/portal/components/Select.svelte';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import {
-		addPage, askToJoin, db, editLogEntry, leaveProject, logUpdate, me, peopleById, removeLogEntry, viewProject,
-		reviewJoin, setProjectActive, setProjectContact, setProjectFacts, setProjectRole, updatePage, updateProject
+		askToJoin, db, editLogEntry, leaveProject, logUpdate, me, peopleById, removeLogEntry, viewProject,
+		reviewJoin, setProjectActive, setProjectContact, setProjectFacts, setProjectRole, updateProject
 	} from '$lib/portal/store';
 	import { confirm } from '$lib/portal/confirm';
 	import { runsAisf } from '$lib/portal/aisf';
-	import { PAGE_KINDS, PROJECT_FACTS, VISIBILITY, slackId, slackUrl, type LogEntry, type PageKind, type Visibility } from '$lib/portal/model';
+	import { PROJECT_FACTS, VISIBILITY, slackId, slackUrl, type LogEntry, type Visibility } from '$lib/portal/model';
 	import { SESSION_HOURS, activity } from '$lib/portal/activity';
 	import { ICON_COLUMNS, PROJECT_ICONS, audience, automatic, canSeeProject, contactOf, editsEntry, leadsProject, listsProject, onProject, otherPages, overviewOf, pagesFor, takesViewers, viewersOf } from '$lib/portal/projects';
 	import { dayKey, shortDay } from '$lib/portal/format';
@@ -55,7 +55,7 @@
 	// Every page this person may see, Overview included (the leads' settings list them all);
 	// the Overview is shown at the top of the project, the others open on their own.
 	$: pages = project && inside ? pagesFor(project, person) : [];
-	$: overview = project && pages.find(item => item === overviewOf(project!));
+	$: overview = project ? pages.find(item => item === overviewOf(project!)) : undefined;
 	$: others = project && inside ? otherPages(project, person) : [];
 	$: current = others.find(item => item.id === $page.url.searchParams.get('page'));
 	let showOverview = true;
@@ -82,7 +82,7 @@
 	}
 
 	let problem = '';
-	// Name and description, edited by leads under Settings.
+	// The point of contact, marked among the people.
 	$: contact = project ? contactOf(project) : undefined;
 	// The Slack channel (a link once its id is known) and the Drive folder, each shown only when a lead has filled it in.
 	$: shownFacts = (Object.keys(PROJECT_FACTS) as (keyof typeof PROJECT_FACTS)[])
@@ -90,17 +90,6 @@
 		.filter(fact => fact.value);
 	// Bumped when a change is cancelled, so the dropdown goes back to what is stored.
 	let redo = 0;
-	const SEEN_BY = [{ value: 'all', label: 'Everyone who can see the project' }, { value: 'leads', label: 'Leads and exec only' }];
-	// Changing who can read a page takes effect for everyone at once, so it is confirmed first.
-	async function seenBy(item: { id: string; title: string; leadsOnly?: boolean }, to: unknown) {
-		const leadsOnly = to === 'leads';
-		if (leadsOnly === !!item.leadsOnly) return;
-		const ok = await confirm(leadsOnly
-			? { title: `Limit “${item.title}” to leads and exec?`, text: 'Contributors and everyone else who can see the project will no longer be able to open this page.', yes: 'Limit page', danger: true }
-			: { title: `Show “${item.title}” to everyone who can see the project?`, text: 'Everyone who can see the project will be able to open this page and read what is on it.', yes: 'Show page' });
-		if (ok) updatePage(project!.id, item.id, { leadsOnly });
-		else redo += 1;
-	}
 	async function archive() {
 		if (await confirm({ title: 'Archive this project for everyone?', text: `${project!.name} leaves everyone’s sidebar and its reminders stop. Its activity and pages are kept, and a lead or an exec can restore it.`, yes: 'Archive project', danger: true })) updateProject(project!.id, { status: 'closed' });
 	}
@@ -127,7 +116,8 @@
 	$: follows = !!person && runsAisf($db, person);
 	let settings = false;
 	let picking = false;
-	// Name, description, Slack channel and Drive folder are edited together and saved with one button.
+	// Name, description, Slack channel and Drive folder are edited together on the Overview and saved with one button.
+	let editingAbout = false;
 	let about = { name: '', summary: '', slack: '', slackId: '', drive: '' };
 	let factsProblem = '';
 	let aboutFor = '';
@@ -154,21 +144,22 @@
 		named = found ? id : '';
 	}
 	$: if (project && channel && !named && stored.slack && channel === slackId(stored.slackId)) named = channel;
-	// Adding a page: a name and what kind of page it is.
-	let fresh = { title: '', kind: 'notes' as PageKind };
-	function addOne() {
-		if (!fresh.title.trim()) return;
-		addPage(project!.id, { title: fresh.title.trim(), kind: fresh.kind });
-		fresh = { title: '', kind: fresh.kind };
-	}
 	$: if (project && aboutFor !== project.id + JSON.stringify(stored)) {
 		aboutFor = project.id + JSON.stringify(stored);
 		about = { ...stored };
 	}
 	$: dirty = JSON.stringify(about) !== JSON.stringify(stored);
-	function saveSettings() {
+	function saveAbout() {
 		factsProblem = setProjectFacts(project!.id, { slack: channel || !about.slackId ? about.slack : '', slackId: about.slackId, drive: about.drive }) ?? '';
-		if (!factsProblem) updateProject(project!.id, { name: about.name, summary: about.summary });
+		if (factsProblem) return;
+		updateProject(project!.id, { name: about.name, summary: about.summary });
+		editingAbout = false;
+	}
+	function cancelAbout() {
+		about = { ...stored };
+		factsProblem = '';
+		picking = false;
+		editingAbout = false;
 	}
 	// Whether the portal can reach Slack and Drive to add people as they join.
 	$: links = ($page.data.portal?.connected ?? { slack: false, drive: false }) as { slack: boolean; drive: boolean };
@@ -227,18 +218,59 @@
 			<section class="p-card overview">
 				<header>
 					<h2>Overview</h2>
-					{#if overview && (mine || lead) && !writingOverview}<button title="Write or paste into the overview" type="button" class="p-btn small edit" on:click={() => { writingOverview = true; showOverview = true; }}>Edit</button>{/if}
+					{#if lead && !editingAbout}<button title="Change the project’s name, description, symbol, Slack channel and Drive folder" type="button" class="p-btn small edit" on:click={() => { editingAbout = true; showOverview = true; }}>Edit details</button>{/if}
+					{#if overview && (mine || lead) && !writingOverview}<button title="Write or paste into the overview notes" type="button" class="p-btn small" class:edit={!lead || editingAbout} on:click={() => { writingOverview = true; showOverview = true; }}>Edit notes</button>{/if}
 					<button type="button" class="fold" aria-expanded={showOverview} aria-label={showOverview ? 'Hide the overview' : 'Show the overview'} title={showOverview ? 'Hide the overview' : 'Show the overview'} on:click={() => (showOverview = !showOverview)}>
 						<i class="fa-solid fa-chevron-down turn" class:up={showOverview} aria-hidden="true"></i>
 					</button>
 				</header>
 				{#if showOverview}
 					<div class="p-pad p-stack" transition:slide={{ duration: 260, easing: cubicOut }}>
+						{#if editingAbout}
+							<!-- The leads' details: name, description, symbol, and where the project talks and keeps its files. -->
+							<form class="p-stack about" on:submit|preventDefault={saveAbout}>
+								<label class="p-field"><span>Name</span><input class="p-input" bind:value={about.name} required maxlength="80" /></label>
+								<label class="p-field"><span>Description</span><textarea class="p-input" bind:value={about.summary} required></textarea></label>
+								<label class="p-field"><span>Slack channel</span>
+									<input class="p-input" bind:value={about.slackId} maxlength="300" placeholder="Paste the channel’s link" title="In Slack, open the channel and choose Copy link, then paste it here. People added to the project are added to the channel." on:input={lookUp} />
+								</label>
+								{#if channel && named === channel && about.slack}
+									<p class="p-small p-muted found">#{about.slack}</p>
+								{:else if (channel && !looking) || (!channel && about.slack)}
+									<label class="p-field"><span>Channel name</span><input class="p-input" bind:value={about.slack} maxlength="90" title="The channel’s name as Slack shows it, for example aisf-facilitators" /></label>
+								{/if}
+								<label class="p-field"><span>Google Drive folder</span><input class="p-input" type="url" bind:value={about.drive} maxlength="300" placeholder="Paste the folder’s address" title="The address of the project’s Drive folder. People added to the project are given access to it." /></label>
+								<div class="auto" title="When someone is added to the project they are added to the Slack channel and given the Drive folder. Leaving the project does not take either away.">
+									<span class="p-small p-muted">Added automatically</span>
+									<span class="p-tag" class:on={links.slack}>Slack {links.slack ? 'connected' : 'not connected'}</span>
+									<span class="p-tag" class:on={links.drive}>Drive {links.drive ? 'connected' : 'not connected'}</span>
+								</div>
+								<div class="p-field"><span>Symbol</span>
+									<button type="button" class="p-btn pick" aria-expanded={picking} title="Choose the symbol shown beside the project’s name" on:click={() => (picking = !picking)}>
+										<i class={project.icon} aria-hidden="true"></i><span>Change symbol</span><i class="fa-solid fa-chevron-down small turn" class:up={picking} aria-hidden="true"></i>
+									</button>
+									{#if picking}
+										<div class="icons" role="radiogroup" aria-label="Symbol" style:grid-template-columns="repeat({ICON_COLUMNS}, 34px)" transition:slide={{ duration: 200, easing: cubicOut }}>
+											{#each PROJECT_ICONS as icon}
+												<button type="button" role="radio" aria-checked={project.icon === icon} class:on={project.icon === icon} title="Use this symbol for the project" on:click={() => { updateProject(project.id, { icon }); picking = false; }}><i class={icon} aria-hidden="true"></i></button>
+											{/each}
+										</div>
+									{/if}
+								</div>
+								{#if factsProblem}<p class="p-error" role="alert">{factsProblem}</p>{/if}
+								<div class="row">
+									<button title="Keep the details as they were" type="button" class="p-btn" on:click={cancelAbout}>Cancel</button>
+									<button title="Save the name, description, Slack channel and Drive folder" type="submit" class="p-btn primary" disabled={!dirty}>Save</button>
+								</div>
+							</form>
+						{:else if project.summary && !overview?.body?.includes(project.summary.trim())}
+							<p class="summary">{project.summary}</p>
+						{/if}
 						{#if overview}
 							{#key overview.id}<PageView bare bind:writing={writingOverview} {project} page={overview} edit={mine || lead} {lead} onRemoved={() => undefined} />{/key}
 						{/if}
 						<!-- Where the project talks and keeps its files, and its own links, under the text. -->
-						{#if shownFacts.length || project.links.length}
+						{#if !editingAbout && (shownFacts.length || project.links.length)}
 							<dl class="facts">
 								{#each shownFacts as fact}<div><dt>{fact.label}</dt><dd>{#if fact.href}<a class="p-link" href={fact.href} target="_blank" rel="noopener">{fact.value}</a>{:else}{fact.value}{/if}</dd></div>{/each}
 								{#each project.links as link}<div><dt>{rsvpHost(link.url) || 'Link'}</dt><dd><a class="p-link" href={link.url} target="_blank" rel="noopener" title="Open {link.label} on {rsvpHost(link.url) || 'its site'}">{link.label}</a></dd></div>{/each}
@@ -293,38 +325,6 @@
 						</header>
 						{#if settings}
 							<div class="p-pad p-stack" transition:slide={{ duration: 260, easing: cubicOut }}>
-								<form id="project-settings" class="p-stack" on:submit|preventDefault={saveSettings}>
-									<label class="p-field"><span>Name</span><input class="p-input" bind:value={about.name} required maxlength="80" /></label>
-									<label class="p-field"><span>Description</span><textarea class="p-input" bind:value={about.summary} required></textarea></label>
-									<label class="p-field"><span>Slack channel</span>
-										<input class="p-input" bind:value={about.slackId} maxlength="300" title="In Slack, open the channel and choose Copy link, then paste it here. People added to the project are added to the channel." on:input={lookUp} />
-									</label>
-									{#if channel && named === channel && about.slack}
-										<p class="p-small p-muted found">#{about.slack}</p>
-									{:else if (channel && !looking) || (!channel && about.slack)}
-										<label class="p-field"><span>Channel name</span><input class="p-input" bind:value={about.slack} maxlength="90" title="The channel’s name as Slack shows it, for example aisf-facilitators" /></label>
-									{/if}
-									<label class="p-field"><span>Google Drive folder</span><input class="p-input" type="url" bind:value={about.drive} maxlength="300" title="The address of the project’s Drive folder. People added to the project are given access to it." /></label>
-									<div class="auto" title="When someone is added to the project they are added to the Slack channel and given the Drive folder. Leaving the project does not take either away.">
-										<span>Added automatically</span>
-										<span class="p-tag" class:on={links.slack}>Slack {links.slack ? 'connected' : 'not connected'}</span>
-										<span class="p-tag" class:on={links.drive}>Drive {links.drive ? 'connected' : 'not connected'}</span>
-									</div>
-									{#if factsProblem}<p class="p-error" role="alert">{factsProblem}</p>{/if}
-									<button title="Save the name, description, Slack channel and Drive folder" type="submit" class="p-btn primary save-about" disabled={!dirty}>Save changes</button>
-								</form>
-								<div class="p-field"><span>Symbol</span>
-									<button type="button" class="p-btn pick" aria-expanded={picking} title="Choose the symbol shown beside the project’s name" on:click={() => (picking = !picking)}>
-										<i class={project.icon} aria-hidden="true"></i><span>Change symbol</span><i class="fa-solid fa-chevron-down small turn" class:up={picking} aria-hidden="true"></i>
-									</button>
-									{#if picking}
-										<div class="icons" role="radiogroup" aria-label="Symbol" style:grid-template-columns="repeat({ICON_COLUMNS}, 34px)" transition:slide={{ duration: 200, easing: cubicOut }}>
-											{#each PROJECT_ICONS as icon}
-												<button type="button" role="radio" aria-checked={project.icon === icon} class:on={project.icon === icon} title="Use this symbol for the project" on:click={() => { updateProject(project.id, { icon }); picking = false; }}><i class={icon} aria-hidden="true"></i></button>
-											{/each}
-										</div>
-									{/if}
-								</div>
 								<div class="p-field"><span>Visibility</span>
 									<Select value={project.visibility} label="Visibility" options={Object.entries(VISIBILITY).map(([value, label]) => ({ value, label }))} on:change={event => see(event.detail)} />
 								</div>
@@ -332,21 +332,6 @@
 									<Select value={project.open ? 'open' : 'closed'} label="Joining" options={[{ value: 'open', label: 'Anyone who can see it can ask to join' }, { value: 'closed', label: 'Only leads add people' }]} on:change={event => updateProject(project.id, { open: event.detail === 'open' })} />
 								</div>
 								<label class="tick" title="Anyone who can see the project can add themselves as a viewer: listed on it, added to its Slack channel, and able to comment in its Drive folder"><input type="checkbox" checked={takesViewers(project)} on:change={event => updateProject(project.id, { viewers: event.currentTarget.checked })} /> Allow viewers</label>
-								<div class="p-field"><span>Pages</span>
-									<ul class="pagelist">
-										{#each pages as item (item.id)}
-											<li class="pagerow">
-												{#if item === overview}<span>{item.title}</span>{:else}<a class="p-link" href="?page={item.id}">{item.title}</a>{/if}
-												{#key `${item.leadsOnly}${redo}`}<Select small value={item.leadsOnly ? 'leads' : 'all'} label="Who can see {item.title}" options={SEEN_BY} on:change={event => seenBy(item, event.detail)} />{/key}
-											</li>
-										{/each}
-									</ul>
-									<form class="newpage" on:submit|preventDefault={addOne}>
-										<input class="p-input" bind:value={fresh.title} maxlength="60" aria-label="Name of the new page" title="The new page’s name" />
-										<Select small bind:value={fresh.kind} label="Kind of page" options={Object.entries(PAGE_KINDS).map(([value, label]) => ({ value, label }))} />
-										<button type="submit" class="p-btn small" disabled={!fresh.title.trim() || pages.length >= 20} title="Add this page to the project">Add page</button>
-									</form>
-								</div>
 								<div class="ends">
 									{#if project.status === 'closed'}
 										<button title="Make the project active again. It returns to people’s sidebars." type="button" class="p-btn" on:click={() => updateProject(project.id, { status: 'active' })}>Restore project</button>
@@ -357,7 +342,8 @@
 							</div>
 						{/if}
 					</section>
-				{:else if others.length}
+				{/if}
+				{#if others.length}
 					<section class="p-card">
 						<header><h2>Pages</h2></header>
 						<ul class="p-list">
@@ -483,10 +469,8 @@
 	.overview header .edit { margin-left: auto; margin-right: 4px; }
 	.overview header, .settings header { display: flex; align-items: center; justify-content: space-between; }
 	.found { margin: -6px 0 0; }
-	.save-about { align-self: flex-start; }
-	.pagelist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-	.newpage { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
-	.newpage .p-input { flex: 1; min-width: 0; }
+	.summary { margin: 0; font-size: 15px; white-space: pre-line; }
+	.about .row { display: flex; gap: 8px; justify-content: flex-end; }
 	/* The point of contact is set in heavy type. */
 	.contact :global(.p-who) { font-weight: 800; }
 	.pagerow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

@@ -13,7 +13,7 @@
 
 	const average = (values: number[]) => (values.length ? values.reduce((sum, n) => sum + n, 0) / values.length : null);
 	$: mine = $db.cohorts.filter(c => c.facilitatorIds.includes($me!.id));
-	$: everyone = directsAisf($me ?? undefined) || can($me!.role, 'approvals');
+	$: everyone = directsAisf($db, $me ?? undefined) || can($me!.role, 'approvals');
 	$: choices = everyone ? $db.cohorts : mine;
 	$: if (choices.length && !choices.some(c => c.id === cohortId)) cohortId = (mine[0] ?? choices[0]).id;
 	$: fellows = new Set($db.people.filter(p => p.cohortId === cohortId).map(p => p.id));

@@ -42,7 +42,7 @@ test('median handles even, odd and empty lists', () => {
 	assert.equal(median([]), undefined);
 });
 
-import { currentWeek, termOver, weekRange } from '../src/lib/portal/model.ts';
+import { currentWeek, directsAisf, termOver, weekRange } from '../src/lib/portal/model.ts';
 
 test('fellowship weeks run Wednesday to Tuesday across the November clock change', () => {
 	assert.equal(weekRange(1).start.toISOString().slice(0, 10), '2026-09-30');
@@ -82,7 +82,8 @@ const { view } = await import('../src/lib/server/portal/view.ts');
 const { seed } = await import('../src/lib/portal/seed.ts');
 
 const world = seed();
-const as = role => world.people.find(p => p.role === role);
+// An organizer here is a plain one: not a lead of the AISF projects, which brings the fellowship's permissions.
+const as = role => world.people.find(p => p.role === role && !(role === 'organizer' && directsAisf(world, p)));
 // Each action gets its own id prefix, as each request from a browser does.
 let calls = 0;
 const ctx = (me, d = world) => ({ d, me, uid: ids(`test${String(calls++).padStart(4, '0')}`), now: () => '2026-11-24T12:00:00.000Z' });
@@ -90,7 +91,7 @@ const ctx = (me, d = world) => ({ d, me, uid: ids(`test${String(calls++).padStar
 test('actions refuse people without the permission', () => {
 	const fellow = as('fellow');
 	const member = as('member');
-	const organizer = world.people.find(p => p.role === 'organizer');
+	const organizer = as('organizer');
 	assert.equal(ACTIONS.setRole(ctx(organizer), fellow.id, 'exec'), undefined);
 	assert.equal(ACTIONS.setRole(ctx(fellow), fellow.id, 'exec'), undefined);
 	assert.equal(ACTIONS.setCard(ctx(organizer), organizer.id, 'active'), undefined);
@@ -136,7 +137,7 @@ test('a fellow is not sent what only organizers and execs may see', () => {
 });
 
 test('organizers read forms only from the cohorts they facilitate; execs get everything', () => {
-	const organizer = world.people.find(p => p.role === 'organizer');
+	const organizer = as('organizer');
 	const theirs = new Set(world.cohorts.filter(c => c.facilitatorIds.includes(organizer.id)).map(c => c.id));
 	const seen = view(world, organizer);
 	assert.equal(seen.forms.length, world.forms.length);
@@ -147,12 +148,18 @@ test('organizers read forms only from the cohorts they facilitate; execs get eve
 	assert.deepEqual(view(world, as('exec')).applications, world.applications);
 });
 
-test('AISF directors get the fellowship permissions without being exec', () => {
+test('leads of the AISF projects get the fellowship permissions without being exec; a title alone does not', () => {
 	const organizer = as('member');
-	const director = { ...organizer, role: 'organizer', titles: ['Director of AISF'] };
-	const withDirector = { ...world, people: world.people.map(p => (p.id === director.id ? director : p)) };
+	const titled = { ...organizer, role: 'organizer', titles: ['Director of AISF'] };
+	const withTitle = { ...world, people: world.people.map(p => (p.id === titled.id ? titled : p)) };
+	const director = { ...organizer, role: 'organizer' };
+	const withDirector = {
+		...world, people: world.people.map(p => (p.id === director.id ? director : p)),
+		projects: world.projects.map(p => (p.tool === 'aisf' ? { ...p, leadIds: [...p.leadIds, director.id] } : p))
+	};
 	const application = world.applications[0];
 	assert.equal(ACTIONS.setDecision(ctx(organizer), application.id, 'Accept'), undefined);
+	assert.equal(ACTIONS.setDecision(ctx(titled, withTitle), application.id, 'Accept'), undefined);
 	assert.equal(ACTIONS.setDecision(ctx(director, withDirector), application.id, 'Accept').applications[0].decision, 'Accept');
 	assert.equal(view(withDirector, director).applications.length, world.applications.length);
 	// It does not reach exec-only things.
@@ -164,7 +171,7 @@ test('membership applications: exec review, facilitators give context on their o
 	const applicant = world.people.find(p => p.id === application.personId);
 	const cohort = world.cohorts.find(c => c.id === applicant.cohortId);
 	// A facilitator who is not exec, made one here if the example cohort has none.
-	const organizer = world.people.find(p => p.role === 'organizer');
+	const organizer = as('organizer');
 	const d = { ...world, cohorts: world.cohorts.map(c => (c.id === cohort.id ? { ...c, facilitatorIds: [organizer.id] } : c)) };
 	const other = d.people.find(p => p.role === 'organizer' && p.id !== organizer.id);
 	const exec = as('exec');
@@ -190,7 +197,7 @@ test('membership applications: exec review, facilitators give context on their o
 
 test('standouts are marked by organizers and hidden from fellows; weekly pairs are public', () => {
 	const fellow = as('fellow');
-	const organizer = world.people.find(p => p.role === 'organizer');
+	const organizer = as('organizer');
 	assert.equal(ACTIONS.toggleStandout(ctx(fellow), fellow.id, 3), undefined);
 	const marked = ACTIONS.toggleStandout(ctx(organizer), fellow.id, 3);
 	assert.equal(marked.standouts.length, 1);
@@ -639,9 +646,9 @@ test('only exec give titles, only organizers hold them, and a demotion drops the
 	const member = people.find(p => p.role === 'member');
 	const act = (me, d = seed()) => ({ d, me, uid: () => 'x', now: () => '2026-11-24T12:00:00.000Z' });
 	const titles = d => d.people.find(p => p.id === organizer.id).titles;
-	assert.equal(ACTIONS.setTitles(act(organizer), organizer.id, ['Director of AISF']), undefined);
-	const given = ACTIONS.setTitles(act(exec), organizer.id, [' Director of AISF ', '', 'Director of AISF']);
-	assert.deepEqual(titles(given), ['Director of AISF']);
+	assert.equal(ACTIONS.setTitles(act(organizer), organizer.id, ['Speaker events lead']), undefined);
+	const given = ACTIONS.setTitles(act(exec), organizer.id, [' Speaker events lead ', '', 'Speaker events lead']);
+	assert.deepEqual(titles(given), ['Speaker events lead']);
 	assert.equal(ACTIONS.setTitles(act(exec), member.id, ['Workshops lead']).people.find(p => p.id === member.id).titles, undefined);
 	const free = { ...given, cohorts: given.cohorts.map(c => ({ ...c, facilitatorIds: c.facilitatorIds.filter(id => id !== organizer.id) })) };
 	assert.equal(titles(ACTIONS.setRole(act(exec, free), organizer.id, 'member')), undefined);
@@ -702,8 +709,8 @@ test('what fellows wrote on the weekly form reaches their facilitators and AISF 
 	const facilitates = new Set(wrote.cohorts.find(c => c.id === fellow.cohortId).facilitatorIds);
 	const organizer = wrote.people.find(p => p.role === 'organizer' && !p.titles?.length && !facilitates.has(p.id));
 	const facilitator = wrote.people.find(p => facilitates.has(p.id) && p.role === 'organizer');
-	const director = { ...organizer, titles: ['Director of AISF'] };
-	const withDirector = { ...wrote, people: wrote.people.map(p => (p.id === director.id ? director : p)) };
+	const director = organizer;
+	const withDirector = { ...wrote, projects: wrote.projects.map(p => (p.tool === 'aisf' ? { ...p, leadIds: [...p.leadIds, director.id] } : p)) };
 	assert.equal(view(withDirector, director).forms[0].takeaway, 'an idea');
 	if (facilitator) assert.equal(view(wrote, facilitator).forms[0].takeaway, 'an idea');
 	assert.equal(view(wrote, organizer).forms[0].takeaway, '');
@@ -869,8 +876,8 @@ test('a handbook tab with a table, a numbered list, bold and a link reads as pla
 });
 
 test('an AISF director gives their own stance on an application; a refresh keeps it', () => {
-	const director = { ...world.people.find(p => p.role === 'organizer'), titles: ['Director of AISF'] };
-	const d = { ...world, people: world.people.map(p => (p.id === director.id ? director : p)) };
+	const director = as('organizer');
+	const d = { ...world, projects: world.projects.map(p => (p.tool === 'aisf' ? { ...p, leadIds: [...p.leadIds, director.id] } : p)) };
 	const id = d.applications[0].id;
 	assert.equal(ACTIONS.rateApplication(ctx(as('member'), d), id, 'Accept'), undefined);
 	const rated = ACTIONS.rateApplication(ctx(director, d), id, 'Strong accept');
@@ -888,7 +895,7 @@ test('cohort Slack channels: facilitators get both, fellows only their own cohor
 	assert.deepEqual(Object.keys(view(d, facilitator).cohorts.find(c => c.id === cohort.id).channels), ['cohort', 'facilitators']);
 	assert.deepEqual(view(d, fellow).cohorts.find(c => c.id === cohort.id).channels, { cohort: { name: `aisf-${cohort.id}`, id: 'C0000000001' } });
 	assert.equal(view(d, fellow).cohorts.find(c => c.id !== cohort.id).channels, undefined);
-	if (other && facilitator.role !== 'exec' && !facilitator.titles?.includes('Director of AISF')) assert.equal(view(d, facilitator).cohorts.find(c => c.id === other.id).channels, undefined);
+	if (other && !directsAisf(d, facilitator)) assert.equal(view(d, facilitator).cohorts.find(c => c.id === other.id).channels, undefined);
 });
 
 test('a Slack channel link gives its id', async () => {
@@ -1093,8 +1100,9 @@ test('Atlas follows a cover request through, confirms make-ups, and tells an abs
 	const start = new Date(sessionOf(world, cohort.id, 3).start).getTime();
 	const away = world.people.find(p => p.id === cohort.facilitatorIds[0]);
 	const other = world.people.find(p => !cohort.facilitatorIds.includes(p.id) && world.cohorts.some(c => c.facilitatorIds.includes(p.id)));
-	const director = { ...as('organizer'), id: 'the-director', titles: ['Director of AISF'] };
-	let d = ACTIONS.requestCover(ctx(away, { ...world, people: [...world.people, director] }), cohort.id, 3, true);
+	const director = { ...as('organizer'), id: 'the-director' };
+	const led = world.projects.map(p => (p.tool === 'aisf' ? { ...p, leadIds: [...p.leadIds, director.id] } : p));
+	let d = ACTIONS.requestCover(ctx(away, { ...world, people: [...world.people, director], projects: led }), cohort.id, 3, true);
 	const at = hours => reminders(d, new Date(start - hours * 3600 * 1000));
 	// Directors hear only the day before, and only while nobody has taken it.
 	assert.ok(!at(72).some(r => r.key.startsWith('uncovered:')));
