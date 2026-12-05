@@ -241,33 +241,40 @@
 					</li>
 				{/each}
 			</ul>
-			{#if asks.length}
-				<div class="p-row reach" title={responsive.score === null ? `A score needs ${ENOUGH} things Atlas has asked of you.` : explained(responsive)}>
-					<span>
-						<strong>Responsiveness</strong>
-						<span class="p-small p-muted">
-							{#if responsive.score === null}Not enough yet
-							{:else if responsive.median !== null}Median response {span(responsive.median)}
-							{:else}Nothing answered yet{/if}
-						</span>
-					</span>
-					{#if responsive.score !== null}<span class="standing" class:p-bad={responsive.standing === 'Slow'}><strong>{responsive.standing}</strong> {responsive.score.toFixed(2)}</span>{/if}
-				</div>
-			{/if}
-			{#if timely}
-				<div class="p-row reach" title={timely.score === null ? `A score needs ${ENOUGH_CHECKINS} AISF check-ins.` : explainTimely(timely)}>
-					<span>
-						<strong>Timeliness</strong>
-						<span class="p-small p-muted">
-							{#if timely.score === null}Not enough yet
-							{:else if timely.late}Late to {timely.late} of {timely.counted} sessions
-							{:else}On time to all {timely.counted} sessions{/if}
-						</span>
-					</span>
-					{#if timely.score !== null}<span class="standing" class:p-bad={timely.standing === 'Usually late'}><strong>{timely.standing}</strong> {timely.score.toFixed(2)}</span>{/if}
-				</div>
-			{/if}
 		</section>
+
+		<!-- How quickly someone answers Atlas and how often they arrive on time: their own, in a card of its own. -->
+		{#if asks.length || timely}
+			<section class="p-card">
+				<header><h2>Reliability</h2></header>
+				{#if asks.length}
+					<div class="p-row reach" title={responsive.score === null ? `A score needs ${ENOUGH} things Atlas has asked of you.` : explained(responsive)}>
+						<span>
+							<strong>Responsiveness</strong>
+							<span class="p-small p-muted">
+								{#if responsive.score === null}Not enough yet
+								{:else if responsive.median !== null}Median response {span(responsive.median)}
+								{:else}Nothing answered yet{/if}
+							</span>
+						</span>
+						{#if responsive.score !== null}<span class="standing" class:p-bad={responsive.standing === 'Slow'}><strong>{responsive.standing}</strong> {responsive.score.toFixed(2)}</span>{/if}
+					</div>
+				{/if}
+				{#if timely}
+					<div class="p-row reach" title={timely.score === null ? `A score needs ${ENOUGH_CHECKINS} AISF check-ins.` : explainTimely(timely)}>
+						<span>
+							<strong>Timeliness</strong>
+							<span class="p-small p-muted">
+								{#if timely.score === null}Not enough yet
+								{:else if timely.late}Late to {timely.late} of {timely.counted} sessions
+								{:else}On time to all {timely.counted} sessions{/if}
+							</span>
+						</span>
+						{#if timely.score !== null}<span class="standing" class:p-bad={timely.standing === 'Usually late'}><strong>{timely.standing}</strong> {timely.score.toFixed(2)}</span>{/if}
+					</div>
+				{/if}
+			</section>
+		{/if}
 
 		{#if person.role === 'fellow'}
 			<section class="p-card">
