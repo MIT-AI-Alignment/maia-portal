@@ -289,7 +289,7 @@
 </div>
 
 <style>
-	.out { display: flex; justify-content: flex-end; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--maia-border); }
+	.out { display: flex; justify-content: flex-end; margin-top: 24px; }
 	.forms { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
 	.set { font-size: 15px; margin: 0 0 10px; }
 	.forms + .set { margin-top: 28px; }
