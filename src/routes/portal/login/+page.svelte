@@ -8,6 +8,7 @@
 	import { theme } from '$lib/stores/theme';
 	import RoleTag from '$lib/portal/components/RoleTag.svelte';
 	import CodeBoxes from '$lib/portal/components/CodeBoxes.svelte';
+	import { googleInApp, inApp } from '$lib/portal/native';
 
 	const PROBLEMS: Record<string, string> = {
 		google: 'Google sign-in did not finish. Try again.',
@@ -167,7 +168,7 @@
 					<button title="We send a 6-digit code that signs you in. You do not need a password." class="p-btn primary" type="submit">Send sign-in code</button>
 				</form>
 				{#if server.google}
-					<a title="Sign in with the Google account for the email MAIA has for you, such as your MIT account" class="p-btn" href="/portal/auth/google" data-sveltekit-reload>
+					<a title="Sign in with the Google account for the email MAIA has for you, such as your MIT account" class="p-btn" href="/portal/auth/google" data-sveltekit-reload on:click={event => { if (inApp()) { event.preventDefault(); googleInApp(); } }}>
 						<i class="fa-brands fa-google" aria-hidden="true"></i>Sign in with Google
 					</a>
 				{/if}

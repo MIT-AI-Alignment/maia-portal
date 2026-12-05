@@ -473,3 +473,11 @@
 .portal .p-answer ul { list-style: disc; padding-left: 20px; }
 .portal .p-answer ol { list-style: decimal; padding-left: 22px; }
 .portal .p-answer li { margin-bottom: 4px; }
+
+/* Inside the MAIA phone app (native.ts) the page runs under the status bar and notch: the top bar, the sidebar
+   and pages outside the shell (sign-in) start below them. The bottom tab bar already keeps clear of the home bar. */
+html.p-app .portal .p-side { padding-top: env(safe-area-inset-top); }
+html.p-app .portal:not(:has(.p-side)) { padding-top: env(safe-area-inset-top); }
+@media (max-width: 860px) {
+	html.p-app .portal .p-side { top: 0; height: calc(52px + env(safe-area-inset-top)); }
+}

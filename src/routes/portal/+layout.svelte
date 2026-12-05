@@ -13,6 +13,7 @@
 	import { ROLES, can, directsAisf, runsOperations } from '$lib/portal/model';
 	import { theme } from '$lib/stores/theme';
 	import { tips } from '$lib/portal/tips';
+	import { offerPush, startApp } from '$lib/portal/native';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import ProfileCard from '$lib/portal/components/ProfileCard.svelte';
 	import Tour from '$lib/portal/components/Tour.svelte';
@@ -43,6 +44,8 @@
 		slackBusy = false;
 	}
 	onMount(() => {
+		// Inside the MAIA phone app: safe-area padding, and Google sign-in coming back from the system browser.
+		startApp();
 		// The first time this browser opens the demo with the local Slack file present, the real
 		// data loads by itself. After that it is the button (Reset brings back the examples).
 		hasLocalData().then(found => {
@@ -101,6 +104,8 @@
 
 	// Pages open without signing in: sign-in itself, and the privacy note Google's sign-in screen links to.
 	$: onLogin = $page.route.id === '/portal/login' || $page.route.id === '/portal/privacy';
+	// In the phone app, once signed in to the real portal: offer push notifications (once).
+	$: if ($me && $live) offerPush();
 	// Signed out on some page (a button in a Slack message opened it): sign-in brings them back to it.
 	$: if (!$me && !onLogin) goto($page.url.pathname === '/portal/' ? '/portal/login/' : `/portal/login/?next=${encodeURIComponent($page.url.pathname + $page.url.search)}`, { replaceState: true });
 

@@ -5,6 +5,7 @@
 	import { createEventDispatcher, onDestroy, onMount } from 'svelte';
 	import { live } from '$lib/portal/store';
 	import { DEMO_SECRET, readCode } from '$lib/portal/qr';
+	import { feel } from '$lib/portal/native';
 
 	/** What is being checked in to, e.g. "G01, week 3". */
 	export let title: string;
@@ -53,7 +54,7 @@
 		if (present.has(id)) return show({ kind: 'again', id, name: person.name }, 1400);
 		if (!belongs.has(id)) return show({ kind: 'outside', id, name: person.name });
 		checkIn(id, true);
-		if (typeof navigator.vibrate === 'function') navigator.vibrate(40);
+		feel('ok');
 		show({ kind: 'in', id, name: person.name });
 	}
 
@@ -61,7 +62,7 @@
 		const person = byId.get(id);
 		if (!person) return;
 		checkIn(id, belongs.has(id));
-		if (typeof navigator.vibrate === 'function') navigator.vibrate(40);
+		feel('ok');
 		show({ kind: 'in', id, name: person.name });
 		search = '';
 	}

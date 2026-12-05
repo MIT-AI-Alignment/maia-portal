@@ -26,6 +26,7 @@ import { personOfSlack, slackIdOf } from './slackPeople.ts';
 import { autoInactive, ids } from '../../portal/actions.ts';
 import { GRACE_DAYS } from '../../portal/projects.ts';
 import { randomToken } from './session.ts';
+import { pushTo } from './push.ts';
 import { NEWS, named, reminders, type Reminder } from '../../portal/atlas.ts';
 import type { Deed } from '../../portal/notices.ts';
 import { isExample, type Person } from '../../portal/model.ts';
@@ -394,6 +395,9 @@ export async function runAtlas({ send }: { send: boolean }): Promise<AtlasRun> {
 				where not exists (select 1 from portal.atlas_asks where person_id = ${person.id} and ask = ${reminder.ask!} and answered_at is null and lapsed_at is null)`;
 		}
 		run.sent++;
+		// The same news on their phone, where they have the MAIA app (push.ts); nothing happens without it.
+		const first = named(list[0].text, plain).replace(/[*_~`]/g, '');
+		await pushTo(person.id, { title: list.length === 1 ? 'MAIA' : `MAIA: ${list.length} things for you`, body: first, href: list[0].href }).catch(() => 0);
 		// Slack allows about one message a second.
 		await new Promise(resolve => setTimeout(resolve, 1100));
 	}
