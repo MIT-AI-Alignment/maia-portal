@@ -10,6 +10,8 @@
 	import { involvement } from '$lib/portal/history';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import RoleTag from '$lib/portal/components/RoleTag.svelte';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/stores';
 
 	const ROLE_KEYS = Object.keys(ROLES) as Role[];
 	let query = '';
@@ -19,6 +21,23 @@
 	const STATUS = [{ value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }, { value: 'alum', label: 'Alums' }, { value: 'all', label: 'Everyone' }];
 	const ACTIVE = [{ value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }, { value: 'alum', label: 'Alum' }];
 
+	// Degree and class are read off the year as the roster gives it ("Bachelors 2028", "PhD").
+	const DEGREES: [string, RegExp][] = [['Undergraduate', /^bachelor/i], ['MEng', /^meng/i], ['Master’s', /^master/i], ['PhD', /^phd/i], ['Postdoc', /^postdoc/i]];
+	const degreeOf = (year: string) => DEGREES.find(([, test]) => test.test(year.trim()))?.[0] ?? 'Other';
+	const classOf = (year: string) => year.match(/\b(20\d\d)\b/)?.[1] ?? '';
+	let degree = 'all';
+	let grad = 'all';
+	$: DEGREE_OPTIONS = [{ value: 'all', label: 'Any degree' }, ...[...DEGREES.map(([name]) => name), 'Other'].map(name => ({ value: name, label: name }))];
+	$: CLASS_OPTIONS = [{ value: 'all', label: 'Any class' }, ...[...new Set($db.people.map(p => classOf(p.year)).filter(Boolean))].sort().reverse().map(year => ({ value: year, label: `Class of ${year}` }))];
+
+	// List or cards, kept in the address so a link opens the same view.
+	$: view = $page.url.searchParams.get('view') === 'cards' ? 'cards' : 'list';
+	function showView(to: 'list' | 'cards') {
+		const url = new URL($page.url);
+		if (to === 'cards') url.searchParams.set('view', 'cards'); else url.searchParams.delete('view');
+		goto(url, { replaceState: true, noScroll: true, keepFocus: true });
+	}
+
 	$: person = $me!;
 	$: allowed = can(person.role, 'directory');
 	$: canEdit = can(person.role, 'roles');
@@ -27,6 +46,8 @@
 	$: rows = $db.people
 		.filter(p => filter === 'all' || p.role === filter)
 		.filter(p => status === 'all' || standing(p) === status)
+		.filter(p => degree === 'all' || degreeOf(p.year) === degree)
+		.filter(p => grad === 'all' || classOf(p.year) === grad)
 		.filter(p => !query.trim() || `${p.name} ${p.email} ${p.course} ${p.bio ?? ''} ${involved.get(p.id)!.map(item => item.what + ' ' + item.when).join(' ')}`.toLowerCase().includes(query.trim().toLowerCase()))
 		// By role, and within a role the active people first.
 		.sort((a, b) => ROLES[b.role].rank - ROLES[a.role].rank || ORDER.indexOf(standing(a)) - ORDER.indexOf(standing(b)) || a.name.localeCompare(b.name));
@@ -37,7 +58,7 @@
 	// and adds more as the end comes into view. Searching looks through everyone regardless.
 	const STEP = 60;
 	let shown = STEP;
-	$: query, filter, status, (shown = STEP);
+	$: query, filter, status, degree, grad, view, (shown = STEP);
 	function more(node: HTMLElement) {
 		const seen = new IntersectionObserver(entries => entries.some(entry => entry.isIntersecting) && (shown += STEP), { rootMargin: '600px' });
 		seen.observe(node);
@@ -49,6 +70,7 @@
 	const ROLE_OPTIONS = ROLE_KEYS.map(key => ({ value: key as string, label: ROLES[key].label }));
 	// The counts leave out example people.
 	$: counted = $db.people;
+	const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 </script>
 
 <svelte:head><title>Community | MAIA portal</title></svelte:head>
@@ -57,7 +79,7 @@
 	<div class="p-head">
 		<div>
 			<h1>Community<PageHelp /></h1>
-			<p class="p-muted">{ROLE_KEYS.map(key => `${counted.filter(p => p.role === key).length} ${ROLES[key].label.toLowerCase()}s`).join(', ')}, {counted.filter(p => standing(p) === 'inactive').length} inactive, {counted.filter(p => p.alum).length} alums</p>
+			<p class="p-muted">{ROLE_KEYS.map(key => plural(counted.filter(p => p.role === key).length, ROLES[key].label.toLowerCase())).join(', ')}, {counted.filter(p => standing(p) === 'inactive').length} inactive, {plural(counted.filter(p => p.alum).length, 'alum')}</p>
 		</div>
 		{#if canEdit}
 			{#if editing}
@@ -80,8 +102,43 @@
 					<input class="p-input" type="search" bind:value={query} placeholder="Search people" aria-label="Search people" />
 					<Select bind:value={filter} label="Filter by role" options={[{ value: 'all', label: 'All roles' }, ...ROLE_OPTIONS]} />
 					<Select bind:value={status} label="Filter by whether they are active" options={STATUS} />
+					<Select bind:value={degree} label="Filter by degree" options={DEGREE_OPTIONS} />
+					<Select bind:value={grad} label="Filter by class year" options={CLASS_OPTIONS} />
+					<span class="p-muted p-small found">{rows.length} {rows.length === 1 ? 'person' : 'people'}</span>
+					<div class="choice" role="radiogroup" aria-label="Show people as">
+						<button type="button" role="radio" aria-checked={view === 'list'} title="Show people as a list" on:click={() => showView('list')}><i class="fa-solid fa-list" aria-hidden="true"></i>List</button>
+						<button type="button" role="radio" aria-checked={view === 'cards'} title="Show people as cards" on:click={() => showView('cards')}><i class="fa-solid fa-grip" aria-hidden="true"></i>Cards</button>
+					</div>
 				</div>
 			</header>
+			{#if view === 'cards'}
+				<ul class="cards">
+					{#each rows.slice(0, shown) as p (p.id)}
+						<li class="card" class:off={standing(p) !== 'active'}>
+							<div class="top">
+								<Avatar name={p.name} />
+								<div class="ident">
+									<span class="name"><Who id={p.id} />{p.id === person.id ? ' (you)' : ''}</span>
+									<span class="p-small p-muted cut" title={[p.year, p.course].filter(Boolean).join(', ')}>{[p.year, p.course].filter(Boolean).join(', ')}</span>
+								</div>
+							</div>
+							{#if p.titles?.length}<p class="titles p-small">{p.titles.join(', ')}</p>{/if}
+							{#if p.bio}<p class="bio p-small">{p.bio}</p>{/if}
+							<div class="foot">
+								{#if editing && canEdit && p.id !== person.id}
+									<span class="set"><Select small value={p.role} options={ROLE_OPTIONS} label="Role for {p.name}" on:change={event => change(p.id, event.detail)} />
+									<Select small value={standing(p)} options={ACTIVE} label="Whether {p.name} is active, inactive or an alum" on:change={event => stand(p.id, event.detail)} /></span>
+								{:else}
+									<RoleTag role={p.role} standing={standing(p)} />
+								{/if}
+							</div>
+						</li>
+					{:else}
+						<li class="p-muted none">Nobody matches these filters.</li>
+					{/each}
+				</ul>
+				{#if rows.length > shown}{#key shown}<div use:more aria-hidden="true"></div>{/key}{/if}
+			{:else}
 			<div class="p-table-wrap">
 				<table class="p-table text list" class:editing>
 					<colgroup><col class="c-name" /><col class="c-year" /><col /><col class="c-role" /></colgroup>
@@ -109,12 +166,28 @@
 				</table>
 				{#if rows.length > shown}{#key shown}<div use:more aria-hidden="true"></div>{/key}{/if}
 			</div>
+			{/if}
 		</section>
 	{/if}
 </div>
 
 <style>
-	.tools { display: flex; gap: 8px; flex-wrap: wrap; }
+	.tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+	.found { margin-left: auto; white-space: nowrap; }
+	.choice { display: inline-flex; flex: none; border: 1px solid var(--maia-border); border-radius: 6px; overflow: hidden; }
+	.choice button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; font: inherit; font-size: 13px; font-weight: 600; color: var(--maia-muted); background: none; border: 0; cursor: pointer; }
+	.choice button + button { border-left: 1px solid var(--maia-border); }
+	.choice button[aria-checked='true'] { color: var(--maia-ink); background: var(--p-mark); }
+	.cards { list-style: none; margin: 0; padding: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+	.card { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--maia-border); border-radius: var(--p-radius); min-width: 0; }
+	.card .top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+	.card .ident { display: flex; flex-direction: column; min-width: 0; }
+	.card .bio { margin: 0; color: var(--maia-muted); display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+	.card .titles { margin: 0; }
+	.card .foot { margin-top: auto; }
+	.card.off { opacity: 0.6; }
+	.card.off :global(.p-avatar) { filter: grayscale(1); }
+	.none { grid-column: 1 / -1; }
 	.set { display: inline-flex; align-items: center; gap: 6px; }
 	.tools input { width: 240px; }
 	.tools select { width: auto; }
@@ -143,5 +216,7 @@
 		.c-role, .editing .c-role { width: 132px; }
 		.editing .set { flex-direction: column; align-items: stretch; }
 		.tools input { width: 100%; }
+		.found { margin-left: 0; }
+		.cards { grid-template-columns: minmax(0, 1fr); padding: 12px; }
 	}
 </style>

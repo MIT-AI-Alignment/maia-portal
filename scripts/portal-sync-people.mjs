@@ -1,0 +1,118 @@
+// Brings the portal's people and roles into line with MAIA People (Airtable), the ground truth
+// for who someone is and what role they hold. Reads the base directly; nothing is written to it.
+//
+// What MAIA People decides, for each portal person matched to a People record (by Kerberos, then email):
+//   role       exec or organizer from an Involvement row this term; otherwise member if any row ever
+//              says Member, Organizer or Exec; otherwise fellow. Someone with no Involvement row keeps
+//              the portal's role, and is listed.
+//   roleSince  the Started date of this term's Exec or Organizer row (its Term Start when undated)
+//   active     whether they have any Involvement row this term
+//   alum       People's Standing is Alum
+//   dietary    People's Dietary Restrictions and Other Dietary Restrictions, where filled
+// Left to the portal: titles (Director of AISF, Operations), and anyone holding the Operations
+// title keeps their role. Nobody is removed from the portal; people missing from either side are listed.
+//
+//   PORTAL_PEOPLE_TOKEN=… node --experimental-strip-types scripts/portal-sync-people.mjs [--write] [--not-local]
+// Without --write it only prints what would change.
+import { readFileSync } from 'node:fs';
+import postgres from 'postgres';
+import { joinDietary } from '../src/lib/portal/dietary.ts';
+
+const BASE = 'https://api.airtable.com/v0/appsXTn00J4MHSPWb';
+const token = process.env.PORTAL_PEOPLE_TOKEN;
+if (!token) throw new Error('Set PORTAL_PEOPLE_TOKEN to a token that can read MAIA People.');
+const url = process.env.PORTAL_DATABASE_URL ?? readFileSync('.env.local', 'utf8').match(/^PORTAL_DATABASE_URL=(.+)$/m)?.[1];
+if (!url) throw new Error('Set PORTAL_DATABASE_URL.');
+const local = /@(127\.0\.0\.1|localhost)[:/]/.test(url);
+if (!local && !process.argv.includes('--not-local')) throw new Error('That is not a local database. Pass --not-local to change it anyway.');
+const write = process.argv.includes('--write');
+
+// MIT terms as MAIA People names them: IAP in January, spring to May, summer to August, fall to December.
+const now = new Date();
+const yy = String(now.getFullYear()).slice(2);
+const TERM = [['IAP', 0], ['SP', 4], ['SU', 7], ['FA', 11]].find(([, last]) => now.getMonth() <= last)[0] + yy;
+
+async function all(table) {
+	const rows = [];
+	let offset;
+	do {
+		const page = await fetch(`${BASE}/${table}?pageSize=100${offset ? `&offset=${offset}` : ''}`, { headers: { Authorization: `Bearer ${token}` } }).then(r => {
+			if (!r.ok) throw new Error(`Airtable responded ${r.status}`);
+			return r.json();
+		});
+		rows.push(...page.records);
+		offset = page.offset;
+	} while (offset);
+	return rows;
+}
+const [people, involvement] = await Promise.all([all('tblNp7yj8b90SOEXk'), all('tblJ6u9Y7XQgLeXni')]);
+
+const byKey = new Map();
+for (const { id, fields: f } of people) {
+	if (f['Merged Into']?.length) continue;
+	const keys = [f.Kerberos, f['MIT Email'], f['Personal Email'], ...String(f['Other Emails'] ?? '').split(/[\s,;]+/)].filter(Boolean).map(k => k.toLowerCase());
+	for (const key of keys) if (!byKey.has(key)) byKey.set(key, id);
+}
+const rowsOf = new Map();
+for (const { fields: f } of involvement) for (const person of f.Person ?? []) rowsOf.set(person, [...(rowsOf.get(person) ?? []), f]);
+const record = new Map(people.map(p => [p.id, p.fields]));
+
+function derive(personId) {
+	const rows = rowsOf.get(personId) ?? [];
+	if (!rows.length) return undefined;
+	const now = rows.filter(r => r.Term === TERM);
+	const lead = now.find(r => r.Role === 'Exec') ?? now.find(r => r.Role === 'Organizer');
+	const role = lead ? lead.Role.toLowerCase() : rows.some(r => r.Role !== 'Fellow') ? 'member' : 'fellow';
+	return { role, roleSince: lead ? lead.Started ?? lead['Term Start'] ?? null : null, active: now.length > 0 };
+}
+
+const sql = postgres(url, { ssl: local ? false : 'require', max: 1 });
+const portal = await sql`select id, name, lower(email) as email, role, titles, active, alum, "roleSince", dietary from portal.people where id not like 'example-%'`;
+const changes = [];
+const unmatched = [], noRows = [], twice = new Map();
+const matched = new Set();
+for (const p of portal) {
+	const kerberos = p.email.endsWith('@mit.edu') ? p.email.split('@')[0] : undefined;
+	const personId = [p.id.toLowerCase(), p.email, kerberos].map(k => k && byKey.get(k)).find(Boolean);
+	if (!personId) { unmatched.push(`${p.name} (${p.id}, ${p.role})`); continue; }
+	twice.set(personId, [...(twice.get(personId) ?? []), p.id]);
+	matched.add(personId);
+	const f = record.get(personId);
+	const next = { alum: f.Standing === 'Alum' ? true : null };
+	const choice = f['Dietary Restrictions'] === 'None' ? '' : f['Dietary Restrictions'] ?? '';
+	const dietary = joinDietary(choice, f['Other Dietary Restrictions'] ?? '');
+	if (dietary) next.dietary = dietary;
+	const derived = derive(personId);
+	if (!derived) noRows.push(`${p.name} (${p.id}, ${f['MAIA ID']})`);
+	else if (!p.titles?.includes('Operations')) Object.assign(next, { role: derived.role, roleSince: derived.roleSince, active: derived.active ? null : false });
+	else next.active = derived.active ? null : false;
+	// An alum is shown as Alum whatever active says; it is left as it is.
+	if (next.alum) delete next.active;
+	const diff = Object.entries(next).filter(([key, value]) => (p[key] ?? null) !== (value ?? null));
+	if (diff.length) changes.push({ p, diff: Object.fromEntries(diff) });
+}
+
+const summary = new Map();
+for (const { p, diff } of changes) {
+	for (const [key, value] of Object.entries(diff)) {
+		const label = key === 'dietary' ? 'dietary filled' : `${key}: ${p[key] ?? '—'} → ${value ?? '—'}`;
+		summary.set(label, [...(summary.get(label) ?? []), key === 'dietary' ? p.id : `${p.name} (${p.id})`]);
+	}
+}
+for (const [label, who] of [...summary].sort()) console.log(`${label}: ${who.length}${label === 'dietary filled' ? '' : `\n  ${who.join('\n  ')}`}`);
+const dupes = [...twice].filter(([, ids]) => ids.length > 1);
+if (dupes.length) console.log(`One MAIA People record, more than one portal account: ${dupes.length}\n  ${dupes.map(([id, ids]) => `${record.get(id)['MAIA ID']}: ${ids.join(', ')}`).join('\n  ')}`);
+if (unmatched.length) console.log(`In the portal, not found in MAIA People: ${unmatched.length}\n  ${unmatched.join('\n  ')}`);
+if (noRows.length) console.log(`In MAIA People with no Involvement rows (portal role kept): ${noRows.length}\n  ${noRows.join('\n  ')}`);
+const missing = [...rowsOf].filter(([id, rows]) => !matched.has(id) && rows.some(r => r.Term === TERM) && record.get(id) && !record.get(id)['Merged Into']?.length);
+if (missing.length) console.log(`In MAIA People this term (${TERM}), not in the portal: ${missing.length}\n  ${missing.map(([id]) => `${record.get(id)['Full Name']} (${record.get(id)['MAIA ID']})`).join('\n  ')}`);
+
+if (write) {
+	await sql.begin(async tx => {
+		for (const { p, diff } of changes) {
+			for (const [key, value] of Object.entries(diff)) await tx`update portal.people set ${tx(key)} = ${value} where id = ${p.id}`;
+		}
+	});
+	console.log(`Wrote ${changes.length} people.`);
+} else console.log(`${changes.length} people would change. Run with --write to apply.`);
+await sql.end();

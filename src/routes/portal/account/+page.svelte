@@ -2,22 +2,21 @@
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
-	import { MEETINGS_PER_MONTH, lastMonths, monthRecord } from '$lib/portal/meetings';
-	import { applyForMembership, db, me, requestCard, setNotice, signOut, updateProfile } from '$lib/portal/store';
+	import { MEETINGS_PER_MONTH, lastMonths, monthRecord, seesMeetings } from '$lib/portal/meetings';
+	import { applyForMembership, db, me, setNotice, signOut, updateProfile } from '$lib/portal/store';
 	import { WHY_ATLAS } from '$lib/portal/atlas';
 	import { ENOUGH, explained, responsiveness, span } from '$lib/portal/responsiveness';
-	import { AISF_DIRECTOR, OPERATIONS, CARD, CONTACT, NOTICES, NOTICE_NAMES, ROLES, can, standing, type Contact, type NoticeKind, type PortalEvent, type Role } from '$lib/portal/model';
+	import { CONTACT, NOTICES, NOTICE_NAMES, ROLES, standing, type Contact, type NoticeKind, type PortalEvent } from '$lib/portal/model';
 	import { COURSES, COURSE_OPTIONS, YEARS } from '$lib/portal/courses';
 	import { execLinksFor, formsFor } from '$lib/portal/forms';
 	import { BOOKS, HANDBOOK, chaptersOf } from '$lib/portal/handbook';
 	import Select from '$lib/portal/components/Select.svelte';
 	import { shortDay } from '$lib/portal/format';
-	import RoleTag from '$lib/portal/components/RoleTag.svelte';
+	import { DIETARY, joinDietary, splitDietary } from '$lib/portal/dietary';
 	import HistoryView from '$lib/portal/components/HistoryView.svelte';
 	import ThanksView from '$lib/portal/components/ThanksView.svelte';
 	import MyCode from '$lib/portal/components/MyCode.svelte';
 
-	const ROLE_KEYS = Object.keys(ROLES) as Role[];
 	const NOTICE_KINDS = Object.keys(NOTICES) as NoticeKind[];
 	const CONTACTS = Object.entries(CONTACT) as [Contact, string][];
 	// Slack is where reminders go unless someone picks email, which is how Atlas reads an unset choice too.
@@ -27,14 +26,8 @@
 	$: asks = ($page.data.portal as import('../+layout.server').PortalServer | null)?.asks ?? [];
 	$: responsive = responsiveness(asks);
 	const reach = (value: Contact) => updateProfile({ name: person.name, year: person.year, course: person.course, contact: value });
-	// Everything this person's role gives them, including what the roles below it give.
-	$: perks = [
-		...ROLE_KEYS.filter(key => ROLES[key].rank <= ROLES[person.role].rank).flatMap(key => ROLES[key].grants),
-		...(person.titles?.includes(AISF_DIRECTOR) && !can(person.role, 'applications') ? ['AISF applications and every cohort’s records'] : []),
-		...(person.titles?.includes(OPERATIONS) && !can(person.role, 'approvals') ? ['Dietary restrictions and every event, for ordering food and setting up rooms'] : [])
-	];
 	$: person = $me!;
-	let profile = { name: '', year: '', phone: '', bio: '', dietary: '' };
+	let profile = { name: '', year: '', phone: '', bio: '', diet: '', dietOther: '' };
 	// Typed digits fall into (617) 555-0100 as you go. A number starting with + is left as typed.
 	function phoneFormat(value: string) {
 		if (value.trim().startsWith('+')) return value.replace(/[^0-9+ ]/g, '').slice(0, 20);
@@ -53,13 +46,14 @@
 	$: if (loaded !== person.id) {
 		loaded = person.id;
 		// Only values from the lists are editable; anything older stays on file until replaced.
-		profile = { name: person.name, year: YEARS.includes(person.year) ? person.year : '', phone: phoneFormat(person.phone ?? ''), bio: person.bio ?? '', dietary: person.dietary ?? '' };
+		const { choice, other } = splitDietary(person.dietary);
+		profile = { name: person.name, year: YEARS.includes(person.year) ? person.year : '', phone: phoneFormat(person.phone ?? ''), bio: person.bio ?? '', diet: choice, dietOther: other };
 		courses = person.course.split(', ').filter(code => Object.hasOwn(COURSES, code));
 	}
 	let saved = false;
 	let timer: ReturnType<typeof setTimeout>;
 	function save() {
-		updateProfile({ name: profile.name.trim() || person.name, year: profile.year || person.year, course: courses.length ? courses.join(', ') : person.course, phone: profile.phone, bio: profile.bio, dietary: profile.dietary });
+		updateProfile({ name: profile.name.trim() || person.name, year: profile.year || person.year, course: courses.length ? courses.join(', ') : person.course, phone: profile.phone, bio: profile.bio, dietary: joinDietary(profile.diet, profile.dietOther) });
 		// The button itself confirms: it settles into "Saved" for two seconds, then comes back.
 		saved = true;
 		clearTimeout(timer);
@@ -70,7 +64,6 @@
 	$: since = person.roleSince ?? person.joined;
 	let why = '';
 	$: application = $db.membership.find(m => m.personId === person.id);
-	$: facilitates = $db.cohorts.filter(c => c.facilitatorIds.includes(person.id)).map(c => c.id);
 
 	const MEMBERSHIP = {
 		pending: 'Submitted',
@@ -85,33 +78,24 @@
 	$: contributing = active.filter(p => p.contributorIds.includes(person.id) && !p.leadIds.includes(person.id));
 	const linksTo = (list: { id: string; name: string }[]) => list.map(p => ({ label: p.name, href: `/portal/projects/${p.id}/` }));
 	$: where = standing(person);
-	// Where this person stands on everything MAIA tracks about them: status, membership, card access,
-	// then the projects they lead and contribute to.
+	// Every activity they take part in: their AISF cohort and, for active members, member meetings.
+	$: participating = [
+		...(person.cohortId ? [{ label: `AISF, cohort ${person.cohortId}`, href: '/portal/aisf/' }] : []),
+		...(seesMeetings(person) ? [{ label: `Member meetings (${month.attended} of ${MEETINGS_PER_MONTH} this month)`, href: '/portal/meetings/' }] : [])
+	];
+	// Their role and since when, then what they lead, contribute to and take part in.
 	$: status = [
 		{
-			label: 'Status',
-			value: where === 'alum' ? 'Alum' : `${where === 'active' ? 'Active' : 'Inactive'} ${ROLES[person.role].label.toLowerCase()}`,
-			detail: person.role === 'member' ? `active members come to ${MEETINGS_PER_MONTH} member meetings a month` : '',
+			label: 'Role',
+			value: person.role !== 'fellow'
+				? `${where === 'alum' ? 'Alum, ' : where === 'inactive' ? 'Inactive ' : ''}${where === 'active' ? ROLES[person.role].label : ROLES[person.role].label.toLowerCase()}${since ? ` since ${shortDay(since)}` : ''}`
+				: `${where === 'alum' ? 'Alum, fellow' : where === 'inactive' ? 'Inactive fellow' : 'Fellow'}${application ? `, membership application ${application.status === 'pending' ? `submitted ${shortDay(application.at)}` : MEMBERSHIP[application.status].toLowerCase()}` : ''}`,
+			detail: '',
 			tone: where === 'active' ? 'ok' : 'muted'
 		},
-		{
-			label: 'Membership',
-			value: person.role !== 'fellow' ? (since ? `${ROLES[person.role].label} since ${shortDay(since)}` : ROLES[person.role].label) : application ? (application.status === 'pending' ? `Submitted on ${shortDay(application.at)}` : MEMBERSHIP[application.status]) : 'Not applied',
-			detail: application && person.role === 'fellow' && application.status !== 'pending' ? `Applied ${shortDay(application.at)}` : '',
-			tone: person.role !== 'fellow' ? 'ok' : !application ? 'muted' : application.status === 'pending' ? 'warn' : application.status === 'approved' ? 'ok' : 'bad'
-		},
-		// Card access is listed only for people who can have it.
-		...(can(person.role, 'card') ? [{
-			label: 'Card access',
-			value: person.card ? CARD[person.card] : 'Not requested',
-			detail: 'MAIA office, by MIT ID',
-			tone: person.card === 'active' ? 'ok' : person.card ? 'warn' : 'muted'
-		}] : []),
 		{ label: 'Leading', value: leading.length ? '' : 'No projects', links: linksTo(leading), detail: '', tone: 'muted' },
 		{ label: 'Contributing', value: contributing.length ? '' : 'No projects', links: linksTo(contributing), detail: '', tone: 'muted' },
-		// How a member is doing against two member meetings a month.
-		...(person.role === 'member' ? [{ label: 'Member meetings', value: `${month.attended} of ${MEETINGS_PER_MONTH} this month`, detail: `${month.held} held so far`, tone: month.met ? 'ok' : month.behind ? 'warn' : 'muted' }] : []),
-		...(person.cohortId ? [{ label: 'AISF', value: `Fellow in cohort ${person.cohortId}`, detail: '', tone: 'ok' }] : []),
+		{ label: 'Participating', value: participating.length ? '' : 'No activities', links: participating, detail: '', tone: 'muted' }
 	] as { label: string; value: string; detail: string; tone: Tone; links?: { label: string; href: string }[] }[];
 	// ?tab=history opens the History tab (old /portal/history/ links land here). Links sent before the
 	// tabs were renamed (?tab=thanks) still open the right one.
@@ -239,26 +223,9 @@
 						<span>
 							{#if row.links?.length}{#each row.links as link, i (link.href)}{i ? ', ' : ''}<a class="p-link" href={link.href}>{link.label}</a>{/each}{:else}<span class="p-{row.tone}">{row.value}</span>{/if}{#if row.detail}<span class="p-small p-muted">, {row.detail}</span>{/if}
 						</span>
-						{#if row.label === 'Card access' && can(person.role, 'card') && !person.card}
-							<button title="Ask exec for card access to the MAIA office" type="button" class="p-btn small" on:click={requestCard}>Request access</button>
-						{/if}
 					</li>
 				{/each}
 			</ul>
-		</section>
-
-		<section class="p-card">
-			<header><h2>Your role</h2><RoleTag role={person.role} /></header>
-			<div class="p-pad">
-				<ul class="perks">
-					<li>{ROLES[person.role].summary}</li>
-					{#each person.titles ?? [] as title}<li>{title}</li>{/each}
-					{#if person.cohortId}<li>Fellow in AISF cohort {person.cohortId}</li>{/if}
-					{#if facilitates.length}<li>Facilitator of {facilitates.join(' and ')}</li>{/if}
-				</ul>
-				<h3>What you can do</h3>
-				<ul class="perks">{#each perks as perk}<li>{perk}</li>{/each}</ul>
-			</div>
 		</section>
 
 		{#if person.role === 'fellow'}
@@ -293,9 +260,15 @@
 						<Select multiple searchable bind:value={courses} label="Course" placeholder={person.course || 'Choose'} options={COURSE_OPTIONS} on:change={() => (saved = false)} />
 					</div>
 				</div>
-				<div class="pair">
-					<label class="p-field" title={WHY_PHONE}><span>Phone number <span class="p-muted">(optional, recommended)</span></span><input class="p-input" type="tel" inputmode="tel" value={profile.phone} on:input={typePhone} autocomplete="tel" pattern={'(\\(\\d{3}\\) \\d{3}-\\d{4}|\\+[0-9 ]{8,19})'} /></label>
-					<label class="p-field" title="Seen by whoever orders food for MAIA"><span>Dietary restrictions <span class="p-muted">(optional)</span></span><input class="p-input" type="text" bind:value={profile.dietary} on:input={() => (saved = false)} maxlength="200" /></label>
+				<label class="p-field half" title={WHY_PHONE}><span>Phone number <span class="p-muted">(optional, recommended)</span></span><input class="p-input" type="tel" inputmode="tel" value={profile.phone} on:input={typePhone} autocomplete="tel" pattern={'(\\(\\d{3}\\) \\d{3}-\\d{4}|\\+[0-9 ]{8,19})'} /></label>
+				<div class="p-stack diet">
+					<div class="pair">
+						<div class="p-field"><span>Dietary restrictions</span>
+							<Select bind:value={profile.diet} label="Dietary restrictions" options={[{ value: '', label: 'None' }, ...DIETARY.map(item => ({ value: item, label: item }))]} on:change={() => (saved = false)} />
+						</div>
+						<label class="p-field"><span>Allergies or anything else <span class="p-muted">(optional)</span></span><input class="p-input" type="text" bind:value={profile.dietOther} on:input={() => (saved = false)} maxlength="180" /></label>
+					</div>
+					<p class="p-small p-muted note">Organizers who order food for MAIA events will see this.</p>
 				</div>
 				<label class="p-field"><span>Bio</span><textarea class="p-input" bind:value={profile.bio} on:input={() => (saved = false)} maxlength="500"></textarea></label>
 				{#if courses.length}<p class="p-small p-muted chosen">{courses.map(code => (COURSES[code] === code ? code : `${code} ${COURSES[code]}`)).join(', ')}</p>{/if}
@@ -320,13 +293,13 @@
 	.set { font-size: 15px; margin: 0 0 10px; }
 	.forms + .set { margin-top: 28px; }
 	.formcard h3 { font-size: 16px; margin: 0; }
+	.diet { gap: 6px; }
+	.diet .note { margin: 0; }
+	.half { max-width: calc(50% - 6px); }
+	@media (max-width: 640px) { .half { max-width: none; } .pair { grid-template-columns: minmax(0, 1fr); } }
 	.formcard { display: flex; flex-direction: column; gap: 8px; }
 	.formcard p { margin: 0; flex: 1; }
 	.formcard .p-btn { align-self: flex-start; }
-	h3 { margin: 16px 0 6px; }
-	.perks + h3 { margin-top: 18px; }
-	.perks { margin: 0; padding-left: 18px; list-style: disc; }
-	.perks li { margin-bottom: 4px; }
 	.reach { border-bottom: 1px solid var(--maia-border); padding: 12px 16px; }
 	.reach > span, #notifications li > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 	#notifications strong { font-size: 14.5px; font-weight: 600; }

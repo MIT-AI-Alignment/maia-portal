@@ -13,7 +13,6 @@
 	import { ROLES, can, directsAisf, runsOperations } from '$lib/portal/model';
 	import { theme } from '$lib/stores/theme';
 	import { tips } from '$lib/portal/tips';
-	import { seesChecks } from '$lib/portal/checks';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import ProfileCard from '$lib/portal/components/ProfileCard.svelte';
 	import Tour from '$lib/portal/components/Tour.svelte';
@@ -84,7 +83,7 @@
 		'/portal/meetings/': 'Upcoming member meetings, and how many you have been to this month.',
 		'/portal/people/': 'The member directory, and meetups: one-on-ones, weekly pairs and dinners.',
 		'/portal/meet/': 'One-on-ones with your facilitators and members, weekly pairs and group dinners.',
-		'/portal/operations/': 'Dietary restrictions, every event coming up, the forms and the handbook.',
+		'/portal/operations/': 'What people cannot eat, by AISF cohort and for everyone; for exec, the setup checks.',
 		'/portal/checks/': 'Setup checks: what is connected and what still needs attention.',
 		'/portal/aisf/': 'Your AISF cohort: sessions, readings and attendance.',
 		'/portal/membership/': 'Membership applications waiting for review.'
@@ -137,8 +136,8 @@
 		can($me?.role, 'directory')
 			? { href: '/portal/people/', label: 'Community', icon: 'fa-solid fa-user-group', phone: true }
 			: { href: '/portal/meet/', label: 'Meetups', icon: 'fa-solid fa-mug-hot', phone: true },
-		...(runsOperations($me ?? undefined) ? [{ href: '/portal/operations/', label: 'Operations', icon: 'fa-solid fa-utensils' }] : []),
-		...(seesChecks($me ?? undefined) ? [{ href: '/portal/checks/', label: 'Checks', icon: 'fa-solid fa-list-check' }] : [])
+		// One entry for Operations (Food, for the Operations title and exec) and, for exec, its Checks tab.
+		...(runsOperations($me ?? undefined) ? [{ href: '/portal/operations/', label: 'Operations', icon: 'fa-solid fa-clipboard-check' }] : [])
 	] as Item[];
 	const toggleProject = (id: string) =>
 		setFold({ closed: fold.closed.includes(id) ? fold.closed.filter(item => item !== id) : [...fold.closed, id] });

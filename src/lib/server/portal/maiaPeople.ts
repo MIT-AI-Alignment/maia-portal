@@ -1,0 +1,89 @@
+// Dietary restrictions live in MAIA People (Airtable), which is the ground truth for them.
+// A change made on the Account page is written there straight away; what the base holds is
+// brought into the portal at most every ten minutes, when someone opens it.
+//   PORTAL_PEOPLE_TOKEN  a personal access token that can read and write records in MAIA People
+// Without it nothing is sent or read, and the portal keeps what people typed.
+import { env } from '$env/dynamic/private';
+import { joinDietary, splitDietary } from '$lib/portal/dietary';
+import { isExample } from '$lib/portal/model';
+import { sql } from './db';
+
+const PEOPLE = 'https://api.airtable.com/v0/appsXTn00J4MHSPWb/tblNp7yj8b90SOEXk';
+const FIELDS = ['Kerberos', 'MIT Email', 'Personal Email', 'Other Emails', 'Dietary Restrictions', 'Other Dietary Restrictions'];
+type Row = { id: string; fields: Record<string, string | undefined> };
+
+const headers = () => ({ Authorization: `Bearer ${env.PORTAL_PEOPLE_TOKEN}`, 'Content-Type': 'application/json' });
+const quote = (value: string) => `'${value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+const addresses = (row: Row) => [row.fields['MIT Email'], row.fields['Personal Email'], ...(row.fields['Other Emails'] ?? '').split(/[\s,;]+/)].filter(Boolean).map(address => address!.toLowerCase());
+
+async function rows(formula: string) {
+	const found: Row[] = [];
+	let offset: string | undefined;
+	do {
+		const url = new URL(PEOPLE);
+		url.searchParams.set('filterByFormula', formula);
+		for (const field of FIELDS) url.searchParams.append('fields[]', field);
+		if (offset) url.searchParams.set('offset', offset);
+		const response = await fetch(url, { headers: headers(), signal: AbortSignal.timeout(15000) });
+		if (!response.ok) throw new Error(`Airtable responded ${response.status}`);
+		const page = (await response.json()) as { records: Row[]; offset?: string };
+		found.push(...page.records);
+		offset = page.offset;
+	} while (offset);
+	return found;
+}
+
+/** Write one person's dietary restrictions to their MAIA People record, found by Kerberos or email. */
+export async function pushDietary(personId: string): Promise<void> {
+	if (!env.PORTAL_PEOPLE_TOKEN || isExample(personId)) return;
+	try {
+		const [person] = await sql()<{ id: string; email: string; dietary: string | null }[]>`select id, lower(email) as email, dietary from portal.people where id = ${personId}`;
+		if (!person) return;
+		const kerberos = person.email.endsWith('@mit.edu') ? person.email.split('@')[0] : person.id;
+		const match = await rows(`OR(LOWER({Kerberos}) = ${quote(kerberos.toLowerCase())}, LOWER({MIT Email}) = ${quote(person.email)}, LOWER({Personal Email}) = ${quote(person.email)})`);
+		if (match.length !== 1) {
+			console.error(`Dietary restrictions not written to MAIA People: ${match.length} records match ${person.id}`);
+			return;
+		}
+		const { choice, other } = splitDietary(person.dietary ?? '');
+		const response = await fetch(`${PEOPLE}/${match[0].id}`, {
+			method: 'PATCH', headers: headers(), signal: AbortSignal.timeout(15000),
+			body: JSON.stringify({ fields: { 'Dietary Restrictions': choice || null, 'Other Dietary Restrictions': other } })
+		});
+		if (!response.ok) throw new Error(`Airtable responded ${response.status}`);
+	} catch (problem) {
+		console.error('Writing dietary restrictions to MAIA People failed', problem);
+	}
+}
+
+const EVERY = 10 * 60 * 1000;
+let last = 0;
+let running: Promise<void> | undefined;
+
+/** Bring what MAIA People holds into the portal. A blank there leaves the portal's line alone. */
+export function pullDietary(): Promise<void> | undefined {
+	if (!env.PORTAL_PEOPLE_TOKEN || Date.now() - last < EVERY) return running;
+	last = Date.now();
+	running = (async () => {
+		try {
+			const said = await rows(`OR({Dietary Restrictions} != '', {Other Dietary Restrictions} != '')`);
+			const db = sql();
+			const people = await db<{ id: string; email: string; dietary: string | null }[]>`select id, lower(email) as email, dietary from portal.people where id not like 'example-%'`;
+			const byKey = new Map<string, (typeof people)[number]>();
+			for (const p of people) {
+				byKey.set(p.email, p);
+				byKey.set(p.id.toLowerCase(), p);
+				if (p.email.endsWith('@mit.edu')) byKey.set(p.email.split('@')[0], p);
+			}
+			for (const row of said) {
+				const person = [row.fields.Kerberos?.toLowerCase(), ...addresses(row)].map(key => key && byKey.get(key)).find(Boolean);
+				const choice = row.fields['Dietary Restrictions'] === 'None' ? '' : row.fields['Dietary Restrictions'] ?? '';
+				const line = joinDietary(choice, row.fields['Other Dietary Restrictions'] ?? '');
+				if (person && line && line !== (person.dietary ?? '')) await db`update portal.people set dietary = ${line} where id = ${person.id}`;
+			}
+		} catch (problem) {
+			console.error('Reading dietary restrictions from MAIA People failed', problem);
+		}
+	})();
+	return running;
+}
