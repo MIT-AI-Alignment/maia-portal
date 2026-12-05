@@ -12,8 +12,8 @@
 // Left to the portal: titles (Director of AISF, Operations), and anyone holding the Operations
 // title keeps their role. Nobody is removed from the portal; people missing from either side are listed.
 //
-//   PORTAL_PEOPLE_TOKEN=… node --experimental-strip-types scripts/portal-sync-people.mjs [--write] [--not-local]
-// Without --write it only prints what would change.
+//   PORTAL_PEOPLE_TOKEN=… node --experimental-strip-types scripts/portal-sync-people.mjs [--write] [--add] [--not-local]
+// Without --write it only prints what would change. --add also puts this term's people the portal lacks into it.
 import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
 import { joinDietary } from '../src/lib/portal/dietary.ts';
@@ -26,6 +26,7 @@ if (!url) throw new Error('Set PORTAL_DATABASE_URL.');
 const local = /@(127\.0\.0\.1|localhost)[:/]/.test(url);
 if (!local && !process.argv.includes('--not-local')) throw new Error('That is not a local database. Pass --not-local to change it anyway.');
 const write = process.argv.includes('--write');
+const add = process.argv.includes('--add');
 
 // MIT terms as MAIA People names them: IAP in January, spring to May, summer to August, fall to December.
 const now = new Date();
@@ -107,8 +108,23 @@ if (noRows.length) console.log(`In MAIA People with no Involvement rows (portal 
 const missing = [...rowsOf].filter(([id, rows]) => !matched.has(id) && rows.some(r => r.Term === TERM) && record.get(id) && !record.get(id)['Merged Into']?.length);
 if (missing.length) console.log(`In MAIA People this term (${TERM}), not in the portal: ${missing.length}\n  ${missing.map(([id]) => `${record.get(id)['Full Name']} (${record.get(id)['MAIA ID']})`).join('\n  ')}`);
 
+// This term's people the portal lacks, as the portal would hold them: id from Kerberos or the address.
+const ids = new Set(portal.map(p => p.id));
+const fresh = !add ? [] : missing.flatMap(([id]) => {
+	const f = record.get(id);
+	const email = (f['MIT Email'] ?? f['Personal Email'] ?? '').toLowerCase();
+	if (!email || !f['Full Name']) return [];
+	let pid = (f.Kerberos ?? email.split('@')[0]).toLowerCase().replace(/[^a-z0-9._-]/g, '');
+	while (ids.has(pid)) pid += '2';
+	ids.add(pid);
+	const derived = derive(id);
+	return [{ id: pid, name: f['Full Name'].trim(), email, role: derived.role, roleSince: derived.roleSince, year: [f['Degree Type'], f['Expected Grad Year']].filter(Boolean).join(' '), course: String(f['Field of Study'] ?? ''), joined: '' }];
+});
+if (fresh.length) console.log(`${write ? 'Adding' : 'Would add'}: ${fresh.map(p => `${p.name} (${p.id}, ${p.role})`).join(', ')}`);
+
 if (write) {
 	await sql.begin(async tx => {
+		for (const p of fresh) await tx`insert into portal.people ${tx(p)}`;
 		for (const { p, diff } of changes) {
 			for (const [key, value] of Object.entries(diff)) await tx`update portal.people set ${tx(key)} = ${value} where id = ${p.id}`;
 		}
