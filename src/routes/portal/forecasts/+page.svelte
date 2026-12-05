@@ -263,7 +263,7 @@
 
 <style>
 	/* Tabs and the page's one action share a line, so both columns below start level. */
-	.bar { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
+	.bar { display: flex; align-items: center; gap: 16px; border-bottom: 1px solid var(--maia-border); margin-bottom: 20px; }
 	.bar .p-tabs { flex: 1; min-width: 0; border-bottom: 0; margin-bottom: 0; }
 	.bar > .p-btn { flex: none; }
 
