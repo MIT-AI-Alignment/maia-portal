@@ -451,11 +451,11 @@ const projects = [
 		{ leadIds: execIds, visibility: 'exec', open: false, tool: 'membership' }),
 	project('speaker-events', 'Speaker events', 'Guest talks: inviting speakers, booking rooms and getting people in the door.',
 		{ leadIds: titled('Speaker events lead'), visibility: 'members' }),
-	// More projects found by hand (tmp/projects.json: [{ id, name, summary, leads: [names], contributors: [names], visibility }]).
+	// More projects found by hand (tmp/projects.json: [{ id, name, summary, leads: [names], contributors: [names], visibility, tool }]).
 	...(() => { try { return read('tmp/projects.json'); } catch { return []; } })().map(found => project(found.id, found.name, found.summary, {
 		leadIds: (found.leads ?? []).map(name => byName.get(nameKey(name))?.id).filter(Boolean),
 		contributorIds: (found.contributors ?? []).map(name => byName.get(nameKey(name))?.id).filter(Boolean),
-		visibility: found.visibility ?? 'members'
+		visibility: found.visibility ?? 'members', ...(found.tool ? { tool: found.tool } : {})
 	}))
 ].filter(p => p.leadIds.length);
 

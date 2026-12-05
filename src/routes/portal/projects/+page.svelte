@@ -23,8 +23,9 @@
 	$: name = (id: string) => $peopleById.get(id)?.name ?? 'Someone';
 	// By first name, so a list reads the same every time.
 	$: sorted = (ids: string[]) => [...ids].sort((a, b) => name(a).localeCompare(name(b)));
-	// Alphabetical, whether or not you are on them; the Joined mark shows which are yours.
-	$: active = $db.projects.filter(p => p.status === 'active').sort((a, b) => a.name.localeCompare(b.name));
+	// Alphabetical, whether or not you are on them; the Joined mark shows which are yours. Activities kept as
+	// projects (tool 'activity') are on the Activities page instead.
+	$: active = $db.projects.filter(p => p.status === 'active' && p.tool !== 'activity').sort((a, b) => a.name.localeCompare(b.name));
 	$: proposed = $db.projects.filter(p => p.status === 'proposed');
 	$: closed = $db.projects.filter(p => p.status === 'closed');
 	// Logged hours plus the ones counted automatically (facilitated sessions).

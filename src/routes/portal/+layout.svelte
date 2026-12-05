@@ -115,7 +115,7 @@
 		'/portal/forum/': 'Articles members found interesting, with comments and highlights on the text, and polls.',
 		'/portal/forecasts/': 'Forecasting questions about AI and MAIA, scored on a leaderboard.',
 		'/portal/projects/': 'Every MAIA project. Join one, propose one, and log the hours you put in.',
-		'/portal/activities/': 'The AISF fellowship and member meetings.',
+		'/portal/activities/': 'The AISF fellowship, member meetings and the other programmes MAIA runs.',
 		'/portal/meetings/': 'Upcoming member meetings, and how many you have been to this month.',
 		'/portal/people/': 'The member directory, and meetups: one-on-ones, weekly pairs and dinners.',
 		'/portal/meet/': 'One-on-ones with your facilitators and members, weekly pairs and group dinners.',
@@ -139,14 +139,20 @@
 	$: aisfPages = runs ? aisfViews($db, person!).filter(view => view.id !== 'mine').map(view => ({ ...view, href: `/portal/aisf/?view=${view.id}` })) : [];
 	// Member applications are the exec board's. Facilitators give context on their own fellows under AISF.
 	$: reviews = !!person && can(person.role, 'approvals');
-	$: mine = person ? $db.projects.filter(p => p.status === 'active' && (onProject(p, person.id) || (runs && p === facilitation))).sort((a, b) => a.name.localeCompare(b.name)) : [];
+	// Activities that are kept as projects (Doing Good in the Age of AGI) sit under Activities for the people on them.
+	$: joined = person ? $db.projects.filter(p => p.status === 'active' && (onProject(p, person.id) || (runs && p === facilitation))).sort((a, b) => a.name.localeCompare(b.name)) : [];
+	$: mine = joined.filter(p => p.tool !== 'activity');
 	$: membership = $db.projects.find(p => p.tool === 'membership' && p.status === 'active');
 	$: activities = [
 		...(fellow ? [{
 			id: 'aisf', href: '/portal/aisf/', label: 'AISF', icon: 'fa-solid fa-graduation-cap', phone: !jobs,
 			views: [], home: '', base: '', param: ''
 		} as Entry] : []),
-		...(seesMeetings($me) ? [{ id: 'meetings', href: '/portal/meetings/', label: 'Member meetings', short: 'Meetings', icon: 'fa-solid fa-calendar-check', phone: false, views: [], home: '', base: '', param: '' } as Entry] : [])
+		...(seesMeetings($me) ? [{ id: 'meetings', href: '/portal/meetings/', label: 'Member meetings', short: 'Meetings', icon: 'fa-solid fa-calendar-check', phone: false, views: [], home: '', base: '', param: '' } as Entry] : []),
+		...joined.filter(p => p.tool === 'activity').map((project): Entry => ({
+			id: project.id, href: `/portal/projects/${project.id}/`, label: project.name, icon: project.icon, phone: false,
+			views: otherPages(project, person!).map(item => ({ id: item.id, label: item.title })), home: '', base: `/portal/projects/${project.id}/`, param: 'page'
+		}))
 	];
 	$: projects = [
 		...mine.map((project): Entry => ({
@@ -195,7 +201,7 @@
 		'/portal/projects/': waiting.filter(n => n.href === '/portal/projects/').length,
 		'/portal/membership/': waiting.filter(n => n.href === '/portal/membership/').length,
 		...(membership ? { [`/portal/projects/${membership.id}/`]: waiting.filter(n => n.href === '/portal/membership/').length } : {}),
-		...Object.fromEntries(mine.map(p => [`/portal/projects/${p.id}/`, waiting.filter(n => n.href === `/portal/projects/${p.id}/` || (p.tool === 'membership' && n.href === '/portal/membership/') || (p === facilitation && n.href.startsWith('/portal/aisf/?view='))).length]))
+		...Object.fromEntries(joined.map(p => [`/portal/projects/${p.id}/`, waiting.filter(n => n.href === `/portal/projects/${p.id}/` || (p.tool === 'membership' && n.href === '/portal/membership/') || (p === facilitation && n.href.startsWith('/portal/aisf/?view='))).length]))
 	} as Record<string, number>;
 
 	// Remembered per browser: whether the sidebar is folded down to icons (`rail`), how

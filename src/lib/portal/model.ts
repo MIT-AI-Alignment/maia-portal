@@ -505,8 +505,9 @@ export type Project = {
 	/** Standing facts shown on the project page. An empty one is not shown. */
 	facts?: ProjectFacts;
 	pages: ProjectPage[];
-	/** A built-in workspace that belongs to this project, e.g. the AISF pages. */
-	tool?: 'aisf' | 'membership' | 'applications';
+	/** A built-in workspace that belongs to this project, e.g. the AISF pages. 'activity': a programme people take
+	 *  part in (its leads facilitate, its contributors are the participants), listed under Activities, not Projects. */
+	tool?: 'aisf' | 'membership' | 'applications' | 'activity';
 	proposedBy: string;
 	createdAt: string;
 	log: LogEntry[];
