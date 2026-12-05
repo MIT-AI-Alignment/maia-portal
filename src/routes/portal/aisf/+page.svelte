@@ -97,7 +97,7 @@
 				</div>
 				{#if feedbackPart === 'sessions'}<Feedback />{:else}<Term bind:cohortId />{/if}
 			{:else if tab === 'insights'}<Insights />
-			{:else if tab === 'membership'}<MemberApps />
+			{:else if tab === 'membership'}<MemberApps as="facilitator" />
 			{:else}
 				<div class="p-card p-pad">
 					<p>You are not in a cohort this term. The <a class="p-link" href="/aisf/">curriculum</a> is public.</p>

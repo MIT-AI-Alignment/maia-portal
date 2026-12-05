@@ -4,6 +4,8 @@
 	// saves one decision with a comment and sees what the other reviewers said. A fellow's
 	// facilitators see the application and its status and say what they know of the fellow
 	// (a rating on a few axes and a note); they are not shown reviews and do not vote.
+	// Two modes, never mixed: "exec" (Member apps page, exec only) and "facilitator" (AISF's
+	// Membership view, only applicants from your own cohorts, even for exec who facilitate).
 	import Select from '$lib/portal/components/Select.svelte';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import { db, giveContext, me, peopleById, weighIn } from '$lib/portal/store';
@@ -12,6 +14,11 @@
 	import { shortTerm } from '$lib/portal/history';
 	import { shortDay } from '$lib/portal/format';
 	import { answerHtml, richHtml } from '$lib/portal/rich';
+	import { onMount, tick } from 'svelte';
+	import { page } from '$app/stores';
+
+	/** Which hat the reader wears here. Exec mode needs exec; anyone else always gets facilitator mode. */
+	export let as: 'exec' | 'facilitator' = 'exec';
 
 	const STATUS = { pending: 'Awaiting decision', approved: 'Accepted', declined: 'Not accepted' } as const;
 	const SCORE: Record<Stance, number | null> = {
@@ -25,7 +32,8 @@
 	const color = (option: string) => COLOR[option.toLowerCase()] ?? '#eeeeee';
 
 	$: person = $me!;
-	$: exec = can(person.role, 'approvals');
+	$: isExec = can(person.role, 'approvals');
+	$: exec = as === 'exec' && isExec;
 	let filter = 'pending';
 	let query = '';
 	let open = '';
@@ -33,9 +41,10 @@
 	const AXES = Object.entries(CONTEXT_AXES) as [ContextAxis, string][];
 	const STANDINGS = Object.entries(PERCENTILES).map(([value, label]) => ({ value: Number(value), label }));
 	const standingOf = (value = 0) => STANDINGS.find(item => item.value === value)?.label ?? '';
-	$: mine = $db.membership.filter(m => m.personId !== person.id);
 	// The group a facilitator ranks against: their own fellows who came to at least one session.
 	$: theirs = new Set($db.cohorts.filter(c => c.facilitatorIds.includes(person.id)).map(c => c.id));
+	// Exec mode lists everyone who applied; facilitator mode only the applicants from your own cohorts.
+	$: mine = $db.membership.filter(m => m.personId !== person.id && (exec || theirs.has($peopleById.get(m.personId ?? '')?.cohortId ?? '')));
 	$: came = new Set([...$db.register.filter(r => r.status === 'present' || r.status === 'makeup').map(r => r.personId), ...$db.forms.map(f => f.personId)]);
 	$: fellows = $db.people.filter(p => p.cohortId && theirs.has(p.cohortId) && came.has(p.id)).length;
 	// What a facilitator has said about this fellow, and the form for saying it.
@@ -92,6 +101,17 @@
 	const unchanged = (m: MembershipApplication) => draft.stance === (mineOn(m)?.stance ?? '') && draft.note.trim() === (mineOn(m)?.note ?? '');
 	const save = (m: MembershipApplication) => draft.stance && weighIn(m.id, draft.stance, draft.note);
 
+	// A link from the facilitator view (?open=<application>) opens that application here, in exec mode.
+	onMount(async () => {
+		const wanted = $page.url.searchParams.get('open');
+		const m = wanted && mine.find(item => item.id === wanted);
+		if (!m) return;
+		filter = 'all';
+		toggle(m);
+		await tick();
+		document.getElementById(`app-${m.id}`)?.scrollIntoView({ block: 'start' });
+	});
+
 	// What the fellowship knows about an applicant who is a fellow: the register, standouts and weekly forms.
 	const MARK: Record<RegisterStatus, string> = { present: '✓', makeup: '✓', excused: '–', absent: '–' };
 	const MARK_NAME: Record<RegisterStatus, string> = { present: 'Present', makeup: 'Make-up', excused: 'Not marked', absent: 'Not marked' };
@@ -123,7 +143,7 @@
 				{ value: 'declined', label: `Not accepted (${count('declined')})` }, { value: 'all', label: `All (${mine.length})` }
 			]} />{/if}
 		</div>
-		<span class="p-small p-muted">{exec ? 'All applicants' : 'Applicants from your cohorts'}</span>
+		<span class="p-small p-muted">{exec ? 'All applicants, reviewing as exec' : 'Applicants from your cohorts, as their facilitator'}</span>
 	</header>
 	{#each groups as group (group.label)}
 	{#if group.label}<h3 class="stage">{group.label}<span class="p-muted">{group.items.length}</span></h3>{/if}
@@ -131,7 +151,7 @@
 		{#each group.items as application (application.id)}
 			{@const expanded = open === application.id}
 			{@const yours = mineOn(application)}
-			<li>
+			<li id="app-{application.id}">
 				<button title="Show or hide this application" type="button" class="row" aria-expanded={expanded} on:click={() => toggle(application)}>
 					<span class="who">
 						<strong>{application.name}</strong>
@@ -186,9 +206,10 @@
 										{#if said(application) && same(application)}<span class="p-small p-ok"><i class="fa-solid fa-check" aria-hidden="true"></i> Saved</span>{/if}
 									</div>
 								</form>
+								{#if isExec}<p class="p-small exec-link"><a class="p-link" href="/portal/membership/?open={application.id}" title="Open this application on Member apps, where exec decide">Review as exec</a></p>{/if}
 							{:else}
 							<form class="box" on:submit|preventDefault={() => save(application)}>
-								<h3>Your review</h3>
+								<h3>Your exec review</h3>
 								<div class="options" role="radiogroup" aria-label="Your stance on {application.name}">
 									{#each STANCES as option}
 										<button type="button" role="radio" class="chip" class:on={draft.stance === option} aria-checked={draft.stance === option} style:background={color(option)} on:click={() => (draft.stance = option)}>{option}</button>
@@ -345,6 +366,7 @@
 	/* The facilitator's note: the same 13px as the labels beside it, whatever the design's input size,
 	   two lines tall to start, growing as they write. */
 	.box textarea.note { font-size: 13px; line-height: 1.45; padding: 6px 10px; min-height: calc(2 * 1.45em + 14px); max-height: 240px; field-sizing: content; }
+	.exec-link { margin: -4px 0 0; }
 	.save { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
 	.review { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 8px 0; }
 	.review:first-of-type { border-top: 0; padding-top: 0; }
