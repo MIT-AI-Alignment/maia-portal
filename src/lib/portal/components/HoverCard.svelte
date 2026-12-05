@@ -108,7 +108,7 @@
 	{#key peek.kind + peek.id}
 		<div class="p-peek" class:above={place.above} role="tooltip" bind:this={card} style:left="{place.left}px" style:top="{place.top}px" style:width="{WIDTH}px" in:settle={{ above: place.above }}>
 			{#if person}
-				<ProfileBody {person} />
+				<ProfileBody {person} hover />
 			{:else if project}
 				<div class="head">
 					<i class="{project.icon} mark" aria-hidden="true"></i>

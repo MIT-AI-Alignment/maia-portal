@@ -7,8 +7,11 @@
 	import { MEETINGS_PER_MONTH, lastMonths, monthRecord } from '../meetings';
 	import Avatar from './Avatar.svelte';
 	import RoleTag from './RoleTag.svelte';
+	import FullHistory from './FullHistory.svelte';
 
 	export let person: Person;
+	/** Shown on hover: the full history, which is read when asked for, stays on the clicked card. */
+	export let hover = false;
 	// Check-ins go to the person and to organizers, so the meeting count shows only to them.
 	$: counted = person.role === 'member' && standing(person) === 'active' && (person.id === $me?.id || can($me?.role, 'register'));
 	$: month = monthRecord($db, person.id, lastMonths(1)[0]);
@@ -33,6 +36,7 @@
 <ul class="p-small past">
 	{#each involvement($db, person) as item}<li>{item.what}{#if item.when}<span class="p-muted">, {item.when}</span>{/if}</li>{/each}
 </ul>
+{#if can($me?.role, 'approvals') && !hover}<FullHistory {person} />{/if}
 <div class="foot">
 	{#if person.email}<a class="mail" href="mailto:{person.email}">{person.email}</a>{/if}
 	{#if $me && person.id !== $me.id}<a class="p-btn small" href="/portal/account/?tab=appreciation&to={person.id}" title="Send {person.name.split(' ')[0]} a note of thanks for their work">Send thanks</a>{/if}
