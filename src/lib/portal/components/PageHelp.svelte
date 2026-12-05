@@ -14,7 +14,6 @@
 			title: 'Events', intro: 'Everything on the MAIA calendars you can see: talks, socials, member meetings and AISF sessions.',
 			notes: ['Speaker events and socials link to their Luma or Partiful page to RSVP.', 'Member meetings take registration here: pick a section, in the office or on campus. Past the seats, you join the waiting list in order.', 'Check in when you arrive. Your attendance and your member meeting count come from check-ins.']
 		},
-		'/portal/recent': { title: 'Recent', intro: 'What everyone has logged lately on the projects you can see, newest first. Click a project to open it.' },
 		'/portal/attendance': { title: 'Your attendance', intro: 'The events and AISF sessions you were checked in to.' },
 		'/portal/forum': { title: 'Forum', intro: 'Articles and ideas members want to talk about, with discussion on the text itself, and polls anyone can ask, each open to a role and up.', sections: ['Reading and posting in the forum', 'Reactions, votes and karma'] },
 		'/portal/forum/[id]': { title: 'A forum post', intro: 'Select a passage to react to it or add a margin note. Comments are below the post.', sections: ['Reading and posting in the forum', 'Reactions, votes and karma'] },

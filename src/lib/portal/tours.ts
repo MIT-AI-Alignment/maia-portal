@@ -12,7 +12,7 @@ export const TOURS: Tour[] = [
 		steps: [
 			{ at: 'card:To do', title: 'To do', text: 'What is waiting on you. The button on each line takes you to it. Dismiss removes the line.' },
 			{ at: 'card:Polls and forecasts', title: 'Polls and forecasts', text: 'Open polls and forecasting questions. The arrow at the end of a card’s heading collapses it.' },
-			{ at: 'card:Forum', title: 'Forum', text: 'Recent forum comments and margin notes. The list scrolls, and Show all opens it in full. Recent in the sidebar has the latest project logs.' },
+			{ at: 'card:Forum', title: 'Forum', text: 'Recent forum comments and margin notes. The list scrolls, and Show all opens it in full. The Recent tab on Projects has the latest project logs.' },
 			{ at: '[data-tour="schedule"]', title: 'Calendar and events', text: 'What is coming up, with your sessions. Click a day on the calendar to see that day. MAIA calendars adds a calendar to your own.' },
 			{ at: side('/portal/projects/'), title: 'Sidebar', text: 'Shared pages are at the top. Below them, Activities (AISF and member meetings) and Projects, each opening a page that lists them all.' },
 			{ at: '.p-user', title: 'Account', text: 'Your bio, year, course and contact details, your check-in QR code, and Sign out at the bottom.' },
@@ -32,7 +32,7 @@ export const TOURS: Tour[] = [
 		steps: [
 			{ at: '[data-tour="hours"]', title: 'Hours by week', text: 'A row per project and a column per week. Darker means more hours. Click a cell to see its entries.' },
 			{ at: '[data-tour="log"]', title: 'All entries', text: 'Every entry from every project, newest first. Filter by project or person.' },
-			{ at: '.p-main .p-tabs', title: 'Tabs', text: 'Projects lists the projects. Summary is this page.' }
+			{ at: '.p-main .p-tabs', title: 'Tabs', text: 'Projects lists the projects. Summary is this page. Recent is every new entry, newest first.' }
 		]
 	},
 	{

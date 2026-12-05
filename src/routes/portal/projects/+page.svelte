@@ -7,6 +7,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import Everyone from '../activity/Everyone.svelte';
+	import Recent from './Recent.svelte';
 	import Select from '$lib/portal/components/Select.svelte';
 	import { db, me, peopleById, proposeProject, reviewProject } from '$lib/portal/store';
 	import { VISIBILITY, can, type Project, type Visibility } from '$lib/portal/model';
@@ -15,7 +16,7 @@
 
 	$: person = $me!;
 	// Two views of the same work: the projects themselves and what is being logged on them.
-	const VIEWS = [{ id: '', label: 'Projects' }, { id: 'activity', label: 'Summary' }];
+	const VIEWS = [{ id: '', label: 'Projects' }, { id: 'activity', label: 'Summary' }, { id: 'recent', label: 'Recent' }];
 	$: view = VIEWS.find(item => item.id === $page.url.searchParams.get('view'))?.id ?? '';
 	const show = (id: string) => goto(id ? `?view=${id}` : '/portal/projects/', { noScroll: true, keepFocus: true });
 	$: allowed = can(person.role, 'jobs');
@@ -88,6 +89,8 @@
 		<p class="p-card p-empty">Only members and organizers can see this page.</p>
 	{:else if view === 'activity'}
 		<Everyone />
+	{:else if view === 'recent'}
+		<Recent />
 	{:else}
 		{#if proposing}
 			<form class="p-card new" on:submit|preventDefault={propose}>
