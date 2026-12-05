@@ -29,6 +29,11 @@ type Out = Database | string | void;
 const toggle = (list: string[] = [], id: string) =>
 	list.includes(id) ? list.filter(item => item !== id) : [...list, id];
 const text = (value: unknown, max = 4000) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+/** An email address, lower-cased, or nothing when it does not look like one. */
+const address = (value: unknown) => {
+	const found = text(value, 120).toLowerCase();
+	return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(found) ? found : undefined;
+};
 const whole = (value: unknown) => typeof value === 'number' && Number.isInteger(value);
 const has = (options: object, value: unknown): boolean => typeof value === 'string' && Object.hasOwn(options, value);
 
@@ -171,7 +176,7 @@ export const ACTIONS = {
 		return { ...d, people: d.people.map(p => (p.id === personId && can(p.role, 'card') ? { ...p, card } : p)) };
 	},
 
-	updateProfile({ d, me }: Ctx, patch: Pick<Person, 'name' | 'year' | 'course'> & { phone?: string; contact?: Contact; bio?: string; dietary?: string }): Out {
+	updateProfile({ d, me }: Ctx, patch: Pick<Person, 'name' | 'year' | 'course'> & { phone?: string; contact?: Contact; bio?: string; dietary?: string; contactEmail?: string; inviteEmail?: string }): Out {
 		const name = text(patch?.name, 80);
 		if (!name) return;
 		// Year and course come from fixed lists; anything else is ignored and the old value kept.
@@ -182,7 +187,9 @@ export const ACTIONS = {
 			phone: patch.phone === undefined ? me.phone : text(patch.phone, 24).replace(/[^0-9+() -]/g, '') || undefined,
 			contact: has(CONTACT, patch.contact) ? patch.contact : me.contact,
 			bio: patch.bio === undefined ? me.bio : text(patch.bio, 500) || undefined,
-			dietary: patch.dietary === undefined ? me.dietary : text(patch.dietary, 200) || undefined
+			dietary: patch.dietary === undefined ? me.dietary : text(patch.dietary, 200) || undefined,
+			contactEmail: patch.contactEmail === undefined ? me.contactEmail : address(patch.contactEmail),
+			inviteEmail: patch.inviteEmail === undefined ? me.inviteEmail : address(patch.inviteEmail)
 		};
 		return { ...d, people: d.people.map(p => (p.id === me.id ? { ...p, ...next } : p)) };
 	},
@@ -200,7 +207,7 @@ export const ACTIONS = {
 	saveEvent({ d, me, uid }: Ctx, draft: {
 		id?: string; title: string; projectId: string; kind?: string; start: string; end?: string; location?: string; description?: string;
 		audience?: string; url?: string; sections?: { id?: string; name: string; place?: string; room?: string; capacity?: number | null }[];
-		readings?: { title: string; url?: string }[];
+		readings?: { title: string; url?: string }[]; invite?: boolean;
 	}): Out {
 		const old = draft?.id ? d.events.find(event => event.id === draft.id) : undefined;
 		if (draft?.id ? !old || !canEditEvent(d, me, old) : !eventProjects(d, me).some(p => p.id === draft?.projectId)) return;
@@ -238,7 +245,9 @@ export const ACTIONS = {
 			createdBy: old?.createdBy ?? me.id,
 			sections: sections.length ? sections : undefined,
 			signups: sections.length ? (old?.signups ?? []).filter(item => sections.some(section => section.id === item.sectionId)) : undefined,
-			readings: readings.length ? readings : undefined
+			readings: readings.length ? readings : undefined,
+			invite: draft.invite === true || undefined,
+			sequence: old?.invite || draft.invite === true ? (old?.sequence ?? -1) + 1 : undefined
 		};
 		return { ...d, events: old ? d.events.map(item => (item.id === old.id ? event : item)) : [...d.events, event] };
 	},
@@ -963,10 +972,13 @@ export const ACTIONS = {
 	},
 
 	/** Switch a kind of notice off or back on. */
-	setNotice({ d, me }: Ctx, kind: NoticeKind, on: boolean): Out {
-		if (!has(NOTICES, kind)) return;
-		const muted = (me.muted ?? []).filter(item => item !== kind);
-		return { ...d, people: d.people.map(p => (p.id === me.id ? { ...p, muted: on ? (muted.length ? muted : undefined) : [...muted, kind] } : p)) };
+	/** Switches one kind of notice, or several together (a group in NOTICE_GROUPS), on or off. */
+	setNotice({ d, me }: Ctx, kind: NoticeKind | NoticeKind[], on: boolean): Out {
+		const kinds = [kind].flat();
+		if (!kinds.length || !kinds.every(item => has(NOTICES, item))) return;
+		const muted = (me.muted ?? []).filter(item => !kinds.includes(item));
+		const next = on ? muted : [...muted, ...kinds];
+		return { ...d, people: d.people.map(p => (p.id === me.id ? { ...p, muted: next.length ? next : undefined } : p)) };
 	},
 
 	bookMeeting({ d, me, uid, now }: Ctx, withId: string, at: string, place: string, note: string): Out {

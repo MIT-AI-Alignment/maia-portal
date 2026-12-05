@@ -235,7 +235,14 @@
 		<div class="side" data-tour="schedule">
 			<section class="p-card cal">
 				<MonthCalendar events={schedule} bind:selected {going} compact />
-				{#if data.calendars.length}
+				{#if data.calendars.length === 1}
+					<!-- One calendar: nothing to fold away. -->
+					{@const calendar = data.calendars[0]}
+					<div class="gcal one">
+						<span><strong>{calendar.name} calendar</strong><span class="p-small p-muted">{calendar.who}{calendar.shown ? '' : ', events not shown here yet'}</span></span>
+						<a title="Opens Google Calendar and asks to add this calendar to your own" class="p-btn small" href={calendar.addUrl} target="_blank" rel="noreferrer"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add to my calendar</a>
+					</div>
+				{:else if data.calendars.length}
 					<details class="cals">
 						<summary title="Add a MAIA calendar to your own Google Calendar">MAIA calendars</summary>
 						<ul class="p-list">
@@ -300,6 +307,7 @@
 	.gcal > span { display: flex; flex-direction: column; min-width: 0; }
 	.gcal strong { font-weight: 600; }
 	.gcal .p-btn { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; }
+	.gcal.one { padding: 10px 16px; }
 	.cals summary { cursor: pointer; padding: 10px 16px; font-size: 14px; font-weight: 600; }
 	.scroll { max-height: 340px; overflow-y: auto; }
 	.scroll.all { max-height: none; }

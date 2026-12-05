@@ -8,6 +8,8 @@ import { view } from './view.ts';
 import { merge, world } from './worlds.ts';
 import { grantAccess } from './access.ts';
 import { pushAttendance } from './aisfAttendance.ts';
+import { sendInvites } from './invites.ts';
+import { waitUntil } from './later.ts';
 
 /** Why a change was not made, with the HTTP status that says so. */
 export class Refused extends Error {
@@ -49,5 +51,7 @@ export async function perform(personId: string, name: string, args: unknown[], n
 	if (grant) await grantAccess(...grant);
 	// An AISF attendance mark goes to Airtable's Attendance register, the source of truth (aisfAttendance.ts).
 	if (attendance) await pushAttendance(attendance.d, String(args[0]), Number(args[1]), attendance.byName);
+	// Calendar invitations, updates and cancellations for sessions marked to send them, once the change is saved.
+	if (grant) waitUntil(sendInvites(...grant));
 	return done;
 }

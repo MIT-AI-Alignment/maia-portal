@@ -5,10 +5,9 @@
 	import { page } from '$app/stores';
 	import { MEETINGS_PER_MONTH, lastMonths, monthRecord, seesMeetings } from '$lib/portal/meetings';
 	import { applyForMembership, db, me, setNotice, signOut, updateProfile } from '$lib/portal/store';
-	import { WHY_ATLAS } from '$lib/portal/atlas';
 	import { ENOUGH, explained, responsiveness, span } from '$lib/portal/responsiveness';
 	import { ENOUGH as ENOUGH_CHECKINS, explained as explainTimely, timeliness } from '$lib/portal/timeliness';
-	import { CONTACT, NOTICES, NOTICE_NAMES, ROLES, standing, type Contact, type NoticeKind, type PortalEvent } from '$lib/portal/model';
+	import { CONTACT, NOTICE_GROUPS, ROLES, standing, type Contact, type PortalEvent } from '$lib/portal/model';
 	import { COURSES, COURSE_OPTIONS, YEARS } from '$lib/portal/courses';
 	import { execLinksFor, formsFor } from '$lib/portal/forms';
 	import { BOOKS, HANDBOOK, chaptersOf } from '$lib/portal/handbook';
@@ -19,7 +18,6 @@
 	import ThanksView from '$lib/portal/components/ThanksView.svelte';
 	import MyCode from '$lib/portal/components/MyCode.svelte';
 
-	const NOTICE_KINDS = Object.keys(NOTICES) as NoticeKind[];
 	const CONTACTS = Object.entries(CONTACT) as [Contact, string][];
 	// Slack is where reminders go unless someone picks email, which is how Atlas reads an unset choice too.
 	$: contact = person.contact ?? 'slack';
@@ -32,7 +30,10 @@
 	$: timely = portalData ? portalData.timeliness : timeliness($db).get(person.id) ?? null;
 	const reach = (value: Contact) => updateProfile({ name: person.name, year: person.year, course: person.course, contact: value });
 	$: person = $me!;
-	let profile = { name: '', year: '', phone: '', bio: '', diet: '', dietOther: '' };
+	let profile = { name: '', year: '', bio: '', diet: '', dietOther: '' };
+	// Contact details live on the Notifications tab: where to write, where calendar invites go, a phone number.
+	let reachAt = { contactEmail: '', inviteEmail: '', phone: '' };
+	let contactSaved = false;
 	// Typed digits fall into (617) 555-0100 as you go. A number starting with + is left as typed.
 	function phoneFormat(value: string) {
 		if (value.trim().startsWith('+')) return value.replace(/[^0-9+ ]/g, '').slice(0, 20);
@@ -42,8 +43,8 @@
 		return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
 	}
 	function typePhone(event: Event) {
-		profile.phone = phoneFormat((event.currentTarget as HTMLInputElement).value);
-		saved = false;
+		reachAt.phone = phoneFormat((event.currentTarget as HTMLInputElement).value);
+		contactSaved = false;
 	}
 	const WHY_PHONE = 'Optional, but recommended. It is only used if MAIA needs to reach you quickly, and only exec can see it.';
 	let courses: string[] = [];
@@ -52,13 +53,22 @@
 		loaded = person.id;
 		// Only values from the lists are editable; anything older stays on file until replaced.
 		const { choice, other } = splitDietary(person.dietary);
-		profile = { name: person.name, year: YEARS.includes(person.year) ? person.year : '', phone: phoneFormat(person.phone ?? ''), bio: person.bio ?? '', diet: choice, dietOther: other };
+		profile = { name: person.name, year: YEARS.includes(person.year) ? person.year : '', bio: person.bio ?? '', diet: choice, dietOther: other };
+		reachAt = { contactEmail: person.contactEmail ?? '', inviteEmail: person.inviteEmail ?? '', phone: phoneFormat(person.phone ?? '') };
 		courses = person.course.split(', ').filter(code => Object.hasOwn(COURSES, code));
 	}
 	let saved = false;
 	let timer: ReturnType<typeof setTimeout>;
+	let contactTimer: ReturnType<typeof setTimeout>;
+	function saveContact() {
+		updateProfile({ name: person.name, year: person.year, course: person.course, phone: reachAt.phone, contactEmail: reachAt.contactEmail.trim(), inviteEmail: reachAt.inviteEmail.trim() });
+		contactSaved = true;
+		clearTimeout(contactTimer);
+		contactTimer = setTimeout(() => (contactSaved = false), 2000);
+	}
 	function save() {
-		updateProfile({ name: profile.name.trim() || person.name, year: profile.year || person.year, course: courses.length ? courses.join(', ') : person.course, phone: profile.phone, bio: profile.bio, dietary: joinDietary(profile.diet, profile.dietOther) });
+		if (!courses.length) return;
+		updateProfile({ name: profile.name.trim() || person.name, year: profile.year || person.year, course: courses.join(', '), bio: profile.bio, dietary: joinDietary(profile.diet, profile.dietOther) });
 		// The button itself confirms: it settles into "Saved" for two seconds, then comes back.
 		saved = true;
 		clearTimeout(timer);
@@ -119,7 +129,7 @@
 	<div class="p-head">
 		<div>
 			<h1>Account<PageHelp /></h1>
-			<p class="p-muted">{person.email}{#if person.joined}, joined {shortDay(person.joined)}{/if}</p>
+			{#if person.joined}<p class="p-muted">Joined {shortDay(person.joined)}</p>{/if}
 		</div>
 		<!-- Your check-in code, for AISF sessions and member meetings. -->
 		<MyCode />
@@ -170,6 +180,23 @@
 			</div>
 		{/if}
 	{:else if tab === 'notifications'}
+		<section class="p-card" id="contact">
+			<header><h2>Contact details</h2></header>
+			<form class="p-pad p-stack" on:submit|preventDefault={saveContact}>
+				<p class="p-small p-muted signin">You sign in with <strong>{person.email}</strong>.</p>
+				<div class="pair">
+					<label class="p-field"><span>Preferred contact email</span><input class="p-input" type="email" bind:value={reachAt.contactEmail} on:input={() => (contactSaved = false)} placeholder={person.email} autocomplete="email" /></label>
+					<label class="p-field" title="Sessions added in the portal send their Google Calendar invitation here."><span>Calendar invites go to</span><input class="p-input" type="email" bind:value={reachAt.inviteEmail} on:input={() => (contactSaved = false)} placeholder={person.email} /></label>
+				</div>
+				<label class="p-field half" title={WHY_PHONE}><span>Phone number <span class="p-muted">(optional, recommended)</span></span><input class="p-input" type="tel" inputmode="tel" value={reachAt.phone} on:input={typePhone} autocomplete="tel" pattern={'(\\(\\d{3}\\) \\d{3}-\\d{4}|\\+[0-9 ]{8,19})'} /></label>
+				<p class="p-small p-muted note">Leave an email blank to use your sign-in address. Only exec see your phone number.</p>
+				<div class="save">
+					<button title="Save your contact details" class="p-btn primary" class:done={contactSaved} type="submit" disabled={contactSaved}>
+						{#if contactSaved}<i class="fa-solid fa-check" aria-hidden="true"></i>Saved{:else}Save changes{/if}
+					</button>
+				</div>
+			</form>
+		</section>
 		<section class="p-card" id="notifications">
 			<header><h2>Notifications</h2></header>
 			<div class="p-row reach">
@@ -188,21 +215,17 @@
 				</div>
 			</div>
 			<ul class="p-list">
-				{#each NOTICE_KINDS as kind}
-					{@const on = !person.muted?.includes(kind)}
+				{#each NOTICE_GROUPS as group (group.id)}
+					{@const on = !group.kinds.every(kind => person.muted?.includes(kind))}
 					<li class="p-row">
-						<span id="notice-{kind}">
-							<strong>{NOTICE_NAMES[kind]}</strong>
-							<span class="p-small p-muted">{NOTICES[kind]}</span>
+						<span id="notice-{group.id}">
+							<strong>{group.name}</strong>
+							<span class="p-small p-muted">{group.about}</span>
 						</span>
-						<button type="button" class="switch" role="switch" aria-checked={on} aria-labelledby="notice-{kind}" title={on ? 'On. Turn these reminders off.' : 'Off. Turn these reminders on.'} on:click={() => setNotice(kind, !on)}><span></span></button>
+						<button type="button" class="switch" role="switch" aria-checked={on} aria-labelledby="notice-{group.id}" title={on ? 'On. Turn these off.' : 'Off. Turn these on.'} on:click={() => setNotice(group.kinds, !on)}><span></span></button>
 					</li>
 				{/each}
 			</ul>
-			<details class="p-pad p-small why">
-				<summary>Why is it called Atlas?</summary>
-				<p class="p-muted">{WHY_ATLAS}</p>
-			</details>
 		</section>
 	{:else}
 	<div class="p-stack">
@@ -274,11 +297,10 @@
 					<div class="p-field"><span>Degree and class year</span>
 						<Select bind:value={profile.year} label="Degree and class year" placeholder={person.year || 'Choose'} options={YEARS.map(year => ({ value: year, label: year }))} on:change={() => (saved = false)} />
 					</div>
-					<div class="p-field"><span>Course (pick two for a double major)</span>
-						<Select multiple searchable bind:value={courses} label="Course" placeholder={person.course || 'Choose'} options={COURSE_OPTIONS} on:change={() => (saved = false)} />
+					<div class="p-field"><span>Course <span class="p-muted">(required; pick two for a double major)</span></span>
+						<Select multiple searchable bind:value={courses} label="Course" placeholder="Choose your course" options={COURSE_OPTIONS} on:change={() => (saved = false)} />
 					</div>
 				</div>
-				<label class="p-field half" title={WHY_PHONE}><span>Phone number <span class="p-muted">(optional, recommended)</span></span><input class="p-input" type="tel" inputmode="tel" value={profile.phone} on:input={typePhone} autocomplete="tel" pattern={'(\\(\\d{3}\\) \\d{3}-\\d{4}|\\+[0-9 ]{8,19})'} /></label>
 				<div class="p-stack diet">
 					<div class="pair">
 						<div class="p-field"><span>Dietary restrictions</span>
@@ -291,7 +313,8 @@
 				<label class="p-field"><span>Bio</span><textarea class="p-input" bind:value={profile.bio} on:input={() => (saved = false)} maxlength="500"></textarea></label>
 				{#if courses.length}<p class="p-small p-muted chosen">{courses.map(code => (COURSES[code] === code ? code : `${code} ${COURSES[code]}`)).join(', ')}</p>{/if}
 				<div class="save">
-					<button title="Save your profile" class="p-btn primary" class:done={saved} type="submit" disabled={saved}>
+					{#if !courses.length}<p class="p-small p-bad need">Choose your course to save.</p>{/if}
+					<button title={courses.length ? 'Save your profile' : 'Choose your course first'} class="p-btn primary" class:done={saved} type="submit" disabled={saved || !courses.length}>
 						{#if saved}<i class="fa-solid fa-check" aria-hidden="true"></i>Saved{:else}Save changes{/if}
 					</button>
 				</div>
@@ -331,11 +354,13 @@
 	.switch[aria-checked='true'] span { left: 18px; background: #fff; }
 	.switch:focus-visible { outline: 2px solid var(--maia-accent); outline-offset: 2px; }
 	.standing { font-variant-numeric: tabular-nums; white-space: nowrap; }
-	.why summary { cursor: pointer; }
-	.why p { margin: 8px 0 0; max-width: 62ch; }
 	.chosen { margin: -8px 0 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 	.pair > * { min-width: 0; }
-	.save { display: flex; justify-content: flex-end; }
+	.save { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+	.need { margin: 0; }
+	.signin { margin: 0; }
+	#contact { margin-bottom: 20px; }
+	#contact .note { margin: -6px 0 0; }
 	.save .p-btn { min-width: 132px; transition: background-color 200ms ease, border-color 200ms ease, opacity 200ms ease; }
 	.save .p-btn.done { background: var(--p-ok); border-color: var(--p-ok); opacity: 1; }
 	.status { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 12px; align-items: center; }

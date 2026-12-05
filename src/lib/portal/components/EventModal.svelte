@@ -18,7 +18,9 @@
 	type Section = { id?: string; name: string; place: string; room: string; capacity: number | null };
 	const section = (): Section => ({ name: '', place: 'office', room: '', capacity: null });
 
-	$: old = $editing && $editing !== 'new' && $editing !== 'new-meeting' ? $editing : null;
+	$: old = $editing && $editing !== 'new' && $editing !== 'new-meeting' && !('session' in $editing) ? $editing : null;
+	$: session = $editing && typeof $editing === 'object' && 'session' in $editing ? $editing.session : '';
+	$: chosen = projects.find(p => p.id === draft.projectId);
 	$: meetingForm = old ? old.kind === 'meeting' : $editing === 'new-meeting';
 	// The project a member meeting belongs to: Member meetings, if this person can add to it.
 	$: meetingProject = projects.find(p => kindFor(p) === 'meeting') ?? projects[0];
@@ -30,7 +32,7 @@
 	let kindChosen = false;
 	let shown: typeof $editing = null;
 	function blank() {
-		return { title: '', projectId: '', kind: 'other' as EventKind, day: dayKey(new Date()), from: '18:00', to: '19:30', location: '', description: '', audience: 'members', url: '', sections: [] as Section[] };
+		return { title: '', projectId: '', kind: 'other' as EventKind, day: dayKey(new Date()), from: '18:00', to: '19:30', location: '', description: '', audience: 'members', url: '', sections: [] as Section[], invite: false };
 	}
 	// Fill the form each time the dialog opens.
 	$: if ($editing !== shown) {
@@ -41,7 +43,8 @@
 			draft = {
 				title: old.title, projectId: old.projectId ?? '', kind: old.kind ?? 'other', day: dayKey(old.start), from: clock24(old.start), to: old.end ? clock24(old.end) : '',
 				location: old.location ?? '', description: old.description ?? '', audience: old.audience, url: old.url ?? '',
-				sections: (old.sections ?? []).map(item => ({ id: item.id, name: item.name, place: item.place, room: item.room ?? '', capacity: item.capacity ?? null }))
+				sections: (old.sections ?? []).map(item => ({ id: item.id, name: item.name, place: item.place, room: item.room ?? '', capacity: item.capacity ?? null })),
+				invite: !!old.invite
 			};
 			readings = (old.readings ?? []).map(item => ({ title: item.title, url: item.url ?? '' }));
 			if (meetingForm && !readings.length) readings = [{ title: '', url: '' }];
@@ -49,6 +52,10 @@
 			draft = { ...blank(), projectId: meetingProject?.id ?? '', kind: 'meeting', from: '19:00', to: '20:30', sections: [{ ...section(), name: 'Office' }] };
 			kindChosen = true;
 			readings = [{ title: '', url: '' }];
+		} else if (session) {
+			draft = { ...blank(), projectId: projects.some(p => p.id === session) ? session : projects[0]?.id ?? '', title: 'Session', invite: true };
+			kindChosen = true;
+			readings = [];
 		} else if ($editing) {
 			draft = { ...blank(), projectId: projects[0]?.id ?? '' };
 			readings = [];
@@ -68,7 +75,8 @@
 			id: old?.id, title: draft.title, projectId: draft.projectId, kind: draft.kind, start, end: draft.to ? easternIso(draft.day, draft.to) : undefined,
 			location: meeting ? '' : draft.location, description: draft.description, audience: draft.audience,
 			url: meeting ? '' : draft.url, sections: meeting ? draft.sections : [],
-			readings: meeting ? readings.filter(item => item.title.trim()) : []
+			readings: meeting ? readings.filter(item => item.title.trim()) : [],
+			invite: !meeting && draft.invite
 		}).error ?? '';
 		if (!problem) close();
 	}
@@ -87,7 +95,7 @@
 {#if $editing}
 	<div class="veil" transition:fade={{ duration: 140 }} on:click={close} aria-hidden="true"></div>
 	<form class="modal" role="dialog" aria-modal="true" aria-labelledby="p-event-title" transition:scale={{ start: 0.97, duration: 200, easing: cubicOut }} on:submit|preventDefault={save}>
-		<h2 id="p-event-title">{meetingForm ? (old ? 'Edit member meeting' : 'Add member meeting') : old ? 'Edit event' : 'Add event'}</h2>
+		<h2 id="p-event-title">{meetingForm ? (old ? 'Edit member meeting' : 'Add member meeting') : old ? 'Edit event' : session ? 'Add session' : 'Add event'}</h2>
 		<div class="fields">
 			<label class="p-field wide"><span>{meetingForm ? 'Topic' : 'Name'}</span><input class="p-input" bind:value={draft.title} required maxlength="120" placeholder={meetingForm ? 'For example: scalable oversight' : ''} /></label>
 			{#if !meetingForm}
@@ -145,6 +153,10 @@
 				</div>
 			{:else}
 				<label class="p-field wide"><span>Description</span><textarea class="p-input" bind:value={draft.description} maxlength="2000"></textarea></label>
+				<label class="invite wide" title="Each person gets an email invitation they can accept into their own calendar, and an update or cancellation if this changes.">
+					<input type="checkbox" bind:checked={draft.invite} />
+					<span>Send a calendar invite to everyone on {chosen?.name ?? 'the project'}<span class="p-small p-muted">They answer in Google Calendar, Outlook or Apple Calendar. Changes and cancellations follow.</span></span>
+				</label>
 			{/if}
 		</div>
 		{#if problem}<p class="p-error" role="alert">{problem}</p>{/if}
@@ -152,7 +164,7 @@
 			{#if old}<button type="button" class="p-btn danger" title="Delete this for everyone. You are asked to confirm." on:click={remove}>{meetingForm ? 'Delete meeting' : 'Delete event'}</button>{/if}
 			<span class="gap"></span>
 			<button type="button" class="p-btn" on:click={close}>Cancel</button>
-			<button type="submit" class="p-btn primary" title={old ? 'Save the changes for everyone' : 'Put the event on everyone’s schedule'} disabled={!draft.projectId}>{old ? 'Save changes' : meetingForm ? 'Add member meeting' : 'Add event'}</button>
+			<button type="submit" class="p-btn primary" title={old ? 'Save the changes for everyone' : 'Put the event on everyone’s schedule'} disabled={!draft.projectId}>{old ? 'Save changes' : meetingForm ? 'Add member meeting' : session ? 'Add session' : 'Add event'}</button>
 		</div>
 	</form>
 {/if}
@@ -182,6 +194,9 @@
 	.readings { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 	.readings li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 28px; gap: 6px; align-items: center; }
 	.readings .p-input { min-height: 32px; padding: 4px 8px; }
+	.invite { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; font-size: 14px; }
+	.invite input { margin-top: 3px; accent-color: var(--maia-accent); }
+	.invite > span { display: flex; flex-direction: column; gap: 2px; }
 	.go { display: flex; align-items: center; gap: 8px; margin-top: 18px; }
 	.gap { flex: 1; }
 	.danger { color: var(--p-bad); border-color: color-mix(in srgb, var(--p-bad) 45%, transparent); }

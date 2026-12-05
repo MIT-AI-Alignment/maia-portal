@@ -5,6 +5,8 @@
 	import { slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import Who from '$lib/portal/components/Who.svelte';
+	import EventRow from '$lib/portal/components/EventRow.svelte';
+	import { editing as eventForm } from '$lib/portal/eventEdit';
 	// One project. Opening it shows its Overview (description, Slack channel, Drive folder, links and notes)
 	// at the top, where leads edit the name, description and links, then its people with the leads' settings beneath, a place to log activity and the
 	// stream of it. Its other pages are listed under the project in the sidebar; ?page=<id> opens one.
@@ -35,6 +37,8 @@
 	$: stepped = !!project?.inactiveIds.includes(person.id);
 	$: mine = !!project && onProject(project, person.id);
 	$: lead = !!project && leadsProject(project, person);
+	// This project's events still to come, soonest first.
+	$: sessions = project ? $db.events.filter(event => event.projectId === project!.id && (event.end ?? event.start) >= new Date().toISOString()).sort((a, b) => a.start.localeCompare(b.start)) : [];
 	$: name = (id: string) => $peopleById.get(id)?.name ?? 'Someone';
 	$: asked = !!project?.requestIds.includes(person.id);
 	$: viewing = !!project && viewersOf(project).includes(person.id);
@@ -308,6 +312,21 @@
 					</div>
 				{/if}
 			</section>
+
+			<!-- Sessions: what this project has coming up. Leads add one, with a calendar invitation to everyone on the project. -->
+			{#if lead || sessions.length}
+				<section class="p-card sessions">
+					<header>
+						<h2>Sessions</h2>
+						{#if lead}<button type="button" class="p-btn small" title="Add a session and send everyone on {project.name} a calendar invite" on:click={() => eventForm.set({ session: project.id })}><i class="fa-solid fa-calendar-plus" aria-hidden="true"></i> Add session</button>{/if}
+					</header>
+					{#if sessions.length}
+						<ul class="p-list">{#each sessions as event (event.id)}<li><EventRow {event} /></li>{/each}</ul>
+					{:else}
+						<p class="p-empty p-small">Nothing scheduled. A session you add here sends everyone on the project a calendar invite.</p>
+					{/if}
+				</section>
+			{/if}
 
 			<div class="activity">
 				<div class="p-stack">

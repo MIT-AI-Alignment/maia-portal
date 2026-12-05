@@ -104,6 +104,10 @@ export type Person = {
 	free?: string[];
 	dinners?: boolean;
 	phone?: string;
+	/** Where they would rather be written to, when not their sign-in address. */
+	contactEmail?: string;
+	/** Where calendar invitations for sessions go, when not their sign-in address (invites.ts). */
+	inviteEmail?: string;
 	/** What they cannot eat, for whoever orders food. Sent to them, Operations and exec. */
 	dietary?: string;
 	/** How this person prefers to be reached. */
@@ -153,6 +157,10 @@ export type PortalEvent = {
 	signups?: { personId: string; sectionId: string; at: string }[];
 	/** A member meeting's reading list, in order. The title is the meeting's topic. */
 	readings?: { title: string; url?: string }[];
+	/** Everyone on its project is sent a calendar invitation, and an update or cancellation when it changes (invites.ts). */
+	invite?: boolean;
+	/** Counts the changes to an event with invitations, so calendars take the latest. */
+	sequence?: number;
 };
 
 // Member meetings take registration here, by section. Speaker events and socials send
@@ -530,6 +538,12 @@ export const NOTICE_NAMES: Record<keyof typeof NOTICES, string> = {
 	newProject: 'New projects', chat: 'One-on-ones', requests: 'Decisions', thanks: 'Appreciation'
 };
 export type NoticeKind = keyof typeof NOTICES;
+/** The three switches people see in their settings, each covering several kinds of notice. */
+export const NOTICE_GROUPS: { id: string; name: string; about: string; kinds: NoticeKind[] }[] = [
+	{ id: 'people', name: 'From people', about: 'Someone thanks you, asks for a one-on-one or pairs with you, or needs your decision', kinds: ['thanks', 'chat', 'requests'] },
+	{ id: 'reminders', name: 'Reminders', about: 'Sessions and meetings the day before, forms that are due, and logging project activity', kinds: ['sessions', 'attendanceForm', 'projectUpdate'] },
+	{ id: 'updates', name: 'Updates', about: 'New projects and other news from MAIA', kinds: ['newProject'] }
+];
 /** A thank-you from one person to another. It carries no name unless the sender adds theirs (`named`): the
  * person thanked is sent `fromId` only then, and nobody else is sent it at all. */
 export type Thanks = { id: string; toId: string; fromId: string; text: string; named?: boolean; at: string };

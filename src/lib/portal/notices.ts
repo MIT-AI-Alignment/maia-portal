@@ -5,6 +5,7 @@ import { undecidedApplications } from './aisf.ts';
 import { shortDay, when } from './format.ts';
 import { NUDGE_DAYS, can, currentWeek, termOver, weekRange } from './model.ts';
 import { activity } from './activity.ts';
+import { COURSES } from './courses.ts';
 import { WEEKS, sessionOf } from './aisf.ts';
 import { GRACE_DAYS, automatic, canSeeProject, daysQuiet, leadsProject, onProject } from './projects.ts';
 import type { Database, NoticeKind, Person } from './model.ts';
@@ -116,7 +117,8 @@ export function prompts(d: Database, person: Person, now = new Date()): Omit<Not
 	const mine = new Set(d.forecasts.filter(f => f.personId === person.id).map(f => f.questionId));
 	return [
 		...(can(person.role, 'card') && !person.card ? [{ text: 'Request card access to the MAIA office', href: '/portal/account/', action: 'Request' }] : []),
-		...(!person.phone ? [{ text: 'Add your phone number to your profile', href: '/portal/account/', action: 'Add' }] : []),
+		...(!person.course.split(', ').some(code => Object.hasOwn(COURSES, code)) ? [{ text: 'Add your major to your profile', href: '/portal/account/', action: 'Add' }] : []),
+		...(!person.phone ? [{ text: 'Add your phone number', href: '/portal/account/?tab=notifications', action: 'Add' }] : []),
 		...(!person.bio?.trim() ? [{ text: 'Write a short bio so people know who you are', href: '/portal/account/', action: 'Write' }] : []),
 		...d.questions.filter(q => q.outcome === undefined && q.closes > now.toISOString() && !mine.has(q.id))
 			.sort((a, b) => a.closes.localeCompare(b.closes)).slice(0, 2)
