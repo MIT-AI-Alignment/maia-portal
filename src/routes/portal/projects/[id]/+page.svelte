@@ -15,7 +15,7 @@
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import {
 		askToJoin, db, editLogEntry, leaveProject, logUpdate, me, peopleById, removeLogEntry, viewProject,
-		reviewJoin, setProjectActive, setProjectContact, setProjectFacts, setProjectRole, updateProject
+		reviewJoin, setProjectActive, setProjectContact, setProjectFacts, setProjectRole, updatePage, updateProject
 	} from '$lib/portal/store';
 	import { confirm } from '$lib/portal/confirm';
 	import { runsAisf } from '$lib/portal/aisf';
@@ -90,6 +90,17 @@
 		.filter(fact => fact.value);
 	// Bumped when a change is cancelled, so the dropdown goes back to what is stored.
 	let redo = 0;
+	const SEEN_BY = [{ value: 'all', label: 'Everyone who can see the project' }, { value: 'leads', label: 'Leads and exec only' }];
+	// Changing who can read a page takes effect for everyone at once, so it is confirmed first.
+	async function seenBy(item: { id: string; title: string; leadsOnly?: boolean }, to: unknown) {
+		const leadsOnly = to === 'leads';
+		if (leadsOnly === !!item.leadsOnly) return;
+		const ok = await confirm(leadsOnly
+			? { title: `Limit “${item.title}” to leads and exec?`, text: 'Contributors and everyone else who can see the project will no longer be able to open this page.', yes: 'Limit page', danger: true }
+			: { title: `Show “${item.title}” to everyone who can see the project?`, text: 'Everyone who can see the project will be able to open this page and read what is on it.', yes: 'Show page' });
+		if (ok) updatePage(project!.id, item.id, { leadsOnly });
+		else redo += 1;
+	}
 	async function archive() {
 		if (await confirm({ title: 'Archive this project for everyone?', text: `${project!.name} leaves everyone’s sidebar and its reminders stop. Its activity and pages are kept, and a lead or an exec can restore it.`, yes: 'Archive project', danger: true })) updateProject(project!.id, { status: 'closed' });
 	}
@@ -332,6 +343,17 @@
 									<Select value={project.open ? 'open' : 'closed'} label="Joining" options={[{ value: 'open', label: 'Anyone who can see it can ask to join' }, { value: 'closed', label: 'Only leads add people' }]} on:change={event => updateProject(project.id, { open: event.detail === 'open' })} />
 								</div>
 								<label class="tick" title="Anyone who can see the project can add themselves as a viewer: listed on it, added to its Slack channel, and able to comment in its Drive folder"><input type="checkbox" checked={takesViewers(project)} on:change={event => updateProject(project.id, { viewers: event.currentTarget.checked })} /> Allow viewers</label>
+								<!-- Who can open each page. Pages are not added here. -->
+								<div class="p-field"><span>Page access</span>
+									<ul class="pagelist">
+										{#each pages as item (item.id)}
+											<li class="pagerow">
+												{#if item === overview}<span>{item.title}</span>{:else}<a class="p-link" href="?page={item.id}">{item.title}</a>{/if}
+												{#key `${item.leadsOnly}${redo}`}<Select small value={item.leadsOnly ? 'leads' : 'all'} label="Who can see {item.title}" options={SEEN_BY} on:change={event => seenBy(item, event.detail)} />{/key}
+											</li>
+										{/each}
+									</ul>
+								</div>
 								<div class="ends">
 									{#if project.status === 'closed'}
 										<button title="Make the project active again. It returns to people’s sidebars." type="button" class="p-btn" on:click={() => updateProject(project.id, { status: 'active' })}>Restore project</button>
@@ -475,6 +497,7 @@
 	.about .row { display: flex; gap: 8px; justify-content: flex-end; }
 	/* The point of contact is set in heavy type. */
 	.contact :global(.p-who) { font-weight: 800; }
+	.pagelist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 	.pagerow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 	/* People sit in a plain list, no rules between them. */
 	ul.plain { padding: 6px 0; }

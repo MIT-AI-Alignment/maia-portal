@@ -44,7 +44,7 @@ export const TOURS: Tour[] = [
 			{ at: 'card:Log activity', title: 'Log activity', text: 'A few words, the hours and the date. “week 7 curriculum” is enough. AISF facilitation has no form: its hours are counted automatically.' },
 			{ at: 'card:Activity', title: 'Activity', text: 'Everything logged on this project, newest first.' },
 			{ at: 'card:Pages', title: 'Pages', text: 'The project’s other pages. They are also under the project in the sidebar.' },
-			{ at: 'card:Settings', title: 'Settings', text: 'Leads choose who can see the project, who can join, and whether people can add themselves as viewers.' }
+			{ at: 'card:Settings', title: 'Settings', text: 'Leads choose who can see the project, who can join, whether people can add themselves as viewers, and who can open each page.' }
 		]
 	},
 	{
