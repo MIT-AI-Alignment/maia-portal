@@ -161,7 +161,6 @@
 	.sheet .picker { min-width: 0; }
 	.month { margin-bottom: 8px; }
 	.top { display: flex; gap: 8px; }
-	.day { border-top: 1px solid var(--maia-border); }
 	.note { margin: -8px 0 16px; }
 	.picker { gap: 10px; }
 	.picker select { min-width: 220px; }

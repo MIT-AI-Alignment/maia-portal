@@ -4,7 +4,7 @@
 	import DateField from '$lib/portal/components/DateField.svelte';
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import { groupOf, notices, prompts } from '$lib/portal/notices';
-	import { activity as entriesOf, feed } from '$lib/portal/activity';
+	import { activity as entriesOf } from '$lib/portal/activity';
 	import Select from '$lib/portal/components/Select.svelte';
 	import { db, dismissNotice, me, peopleById } from '$lib/portal/store';
 	import { ROLES, TERM, can, currentWeek, pollOpen, termOver } from '$lib/portal/model';
@@ -55,7 +55,7 @@
 		else groups.push({ title, items: [item] });
 		return groups;
 	}, [] as { title: string; items: typeof todo }[]);
-	// Hours this person logged on projects, and what everyone has been doing.
+	// Hours this person logged on projects.
 	// The person picks the stretch of time; hours are summed over it, in all and per project.
 	const FRAMES = [
 		{ value: '7', label: 'Last 7 days' }, { value: '28', label: 'Last 4 weeks' }, { value: '90', label: 'Last 3 months' },
@@ -72,8 +72,6 @@
 		return { project, hours: mine.reduce((sum, entry) => sum + entry.hours, 0), updates: mine.length };
 	});
 	$: totalHours = myHours.reduce((sum, row) => sum + row.hours, 0);
-	// Both lists scroll inside their card until someone asks for the whole list.
-	let allUpdates = false;
 	// Which cards are collapsed, kept on this browser.
 	let folded: Record<string, boolean> = JSON.parse((browser && localStorage.getItem('maia-portal-folded')) || '{}');
 	function toggle(key: string) {
@@ -81,8 +79,8 @@
 		localStorage.setItem('maia-portal-folded', JSON.stringify(folded));
 	}
 	$: openPolls = $db.polls.filter(p => pollOpen(p, nowIso));
+	// The forum list scrolls inside its card until someone asks for the whole list.
 	let allForum = false;
-	$: updates = feed($db).slice(0, 40);
 
 	$: activity = [
 		...$db.comments.map(c => ({
@@ -178,32 +176,6 @@
 								</li>
 							{/each}
 							{#if !openPolls.length && !open.length}<li class="p-muted">No open polls or questions.</li>{/if}
-						</ul>
-					</div>
-				{/if}
-			</section>
-			<section class="p-card" class:folded={folded.projects}>
-				<header>
-					<h2>Project activity</h2>
-					<span class="more">
-						{#if updates.length > 4 && !folded.projects}<button title={allUpdates ? 'Go back to a short list that scrolls' : 'Show the whole list on the page'} type="button" class="p-btn small quiet" on:click={() => (allUpdates = !allUpdates)}>{allUpdates ? 'Show less' : 'Show all'}</button>{/if}
-						<a class="p-link p-small" href="/portal/projects/">All projects</a>
-						<Fold open={!folded.projects} what="project activity" on:click={() => toggle('projects')} />
-					</span>
-				</header>
-				{#if !folded.projects}
-					<div class="scroll" class:all={allUpdates}>
-						<ul class="p-list">
-							{#each updates as item (item.id)}
-								<li>
-									<a href="/portal/projects/{item.project.id}/" class="activity">
-										<span class="p-small p-muted"><strong>{$peopleById.get(item.authorId)?.name ?? 'Someone'}</strong> on {item.project.name}, {shortDay(item.date)}, {item.hours} h</span>
-										<span class="excerpt">{item.text}</span>
-									</a>
-								</li>
-							{:else}
-								<li class="p-muted">No activity logged yet.</li>
-							{/each}
 						</ul>
 					</div>
 				{/if}
@@ -307,8 +279,6 @@
 	.answers p { margin: 0; white-space: pre-wrap; color: color-mix(in srgb, var(--maia-ink) 78%, transparent); }
 	.role { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--maia-muted); }
 	.day { padding: 12px 16px 0; font-size: 13px; }
-	.day + :global(.p-list) { border-bottom: 1px solid var(--maia-border); }
-	.day + :global(.p-list:last-of-type) { border-bottom: 0; }
 	.score { display: flex; align-items: center; gap: 14px; padding: 14px 16px; }
 	.big { font-size: 26px; font-weight: 500; letter-spacing: -0.02em; }
 	.top { border-top: 1px solid var(--maia-border); }
@@ -320,20 +290,18 @@
 	.excerpt { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; margin-top: 2px; }
 	.dates { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px 16px 0; }
 	.dates > * { min-width: 0; }
-	.total { display: flex; align-items: baseline; gap: 10px; margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--maia-border); }
+	.total { display: flex; align-items: baseline; gap: 10px; margin: 0; padding: 12px 16px 4px; }
 	.total strong { font-size: 24px; font-weight: 600; }
-	.group { padding: 10px 16px 0; font-size: 13px; font-weight: 600; color: var(--maia-muted); border-top: 1px solid var(--maia-border); }
+	.group { padding: 10px 16px 0; font-size: 13px; font-weight: 600; color: var(--maia-muted); }
 	/* The heading sits right on its first item. */
 	.group + :global(.p-list) > :global(li:first-child) { padding-top: 4px; }
-	.group:first-of-type { border-top: 0; }
+	.group:not(:first-of-type) { padding-top: 14px; }
 	.acts { display: inline-flex; gap: 4px; flex: none; }
 	.gcal { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 	.gcal > span { display: flex; flex-direction: column; min-width: 0; }
 	.gcal strong { font-weight: 600; }
 	.gcal .p-btn { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; }
-	.cals { border-top: 1px solid var(--maia-border); }
 	.cals summary { cursor: pointer; padding: 10px 16px; font-size: 14px; font-weight: 600; }
-	.cals[open] summary { border-bottom: 1px solid var(--maia-border); }
 	.scroll { max-height: 340px; overflow-y: auto; }
 	.scroll.all { max-height: none; }
 	.more { display: inline-flex; align-items: center; gap: 10px; flex: none; }

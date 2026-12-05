@@ -83,14 +83,15 @@
 <style>
 	.bar { padding: 12px 16px; }
 	.grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
-	.head { border-top: 1px solid var(--maia-border); }
+	/* Days are tiles with a little space between them, so no lines cross the month. */
+	.grid { gap: 4px; padding: 0 10px; }
+	.grid:not(.head) { padding-bottom: 10px; }
 	.head span { padding: 6px 8px; font-size: 12px; font-weight: 600; color: var(--maia-muted); }
 	.compact .head span { padding: 6px 0; text-align: center; }
 	.cell {
 		display: flex; flex-direction: column; gap: 2px; min-height: 92px; padding: 6px; text-align: left;
-		border-top: 1px solid var(--maia-border); border-right: 1px solid var(--maia-border); overflow: hidden;
+		border-radius: 6px; background: color-mix(in srgb, var(--maia-ink) 3%, transparent); overflow: hidden;
 	}
-	.cell:nth-child(7n) { border-right: 0; }
 	.cell:hover { background: var(--p-hover); }
 	.cell.selected { background: color-mix(in srgb, var(--maia-accent) 10%, transparent); }
 	.cell.out .number { color: var(--maia-muted); opacity: 0.55; }
@@ -103,7 +104,8 @@
 	.chip .p-num { color: var(--maia-muted); margin-right: 2px; font-size: 10.5px; }
 	.chip.mine { border-left-color: var(--maia-accent); background: var(--p-mark); }
 	.more { font-size: 11px; color: var(--maia-muted); padding-left: 6px; }
-	.compact .cell { min-height: 44px; align-items: center; padding: 4px 0; border-right: 0; }
+	.compact .grid { gap: 2px; }
+	.compact .cell { min-height: 40px; align-items: center; padding: 4px 0; background: transparent; }
 	.dots { display: flex; gap: 3px; }
 	.dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--maia-muted); }
 	.dots i.mine { background: var(--maia-accent); }

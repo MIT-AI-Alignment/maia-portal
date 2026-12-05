@@ -47,7 +47,7 @@
 	.hours { flex: none; min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; color: var(--maia-ink); white-space: nowrap; }
 	.none { display: block; }
 	.note .what { color: var(--maia-muted); }
-	.more { border-top: 1px solid var(--maia-border); display: flex; align-items: center; gap: 12px; }
+	.more { display: flex; align-items: center; gap: 12px; }
 	@keyframes rise { from { opacity: 0; translate: 0 4px; } }
 	@media (prefers-reduced-motion: reduce) { .ledger li { animation: none; } }
 </style>

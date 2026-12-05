@@ -59,8 +59,43 @@
 		// Pick up other people's changes when the tab is looked at again.
 		const check = () => document.visibilityState === 'visible' && refresh();
 		document.addEventListener('visibilitychange', check);
+		// Torch: card borders light up as the pointer comes near them, not only once it is over
+		// the card. Each card in view gets the pointer's position relative to itself (--mx, --my);
+		// .p-card::after in portal.css draws the lit edge. Off for touch and for reduced motion.
+		let at: { x: number; y: number } | null = null;
+		let queued = 0;
+		const paint = () => {
+			queued = 0;
+			if (!at) return;
+			for (const card of document.querySelectorAll<HTMLElement>('.portal .p-card')) {
+				const box = card.getBoundingClientRect();
+				if (box.bottom < 0 || box.top > innerHeight) continue;
+				card.style.setProperty('--mx', `${at.x - box.left}px`);
+				card.style.setProperty('--my', `${at.y - box.top}px`);
+			}
+		};
+		const queue = () => (queued ||= requestAnimationFrame(paint));
+		const move = (event: PointerEvent) => {
+			if (event.pointerType !== 'mouse') return;
+			at = { x: event.clientX, y: event.clientY };
+			queue();
+		};
+		const leave = () => {
+			at = { x: -9999, y: -9999 };
+			queue();
+		};
+		const torch = !calm && matchMedia('(hover: hover) and (pointer: fine)').matches;
+		if (torch) {
+			document.addEventListener('pointermove', move, { passive: true });
+			document.addEventListener('scroll', queue, { passive: true, capture: true });
+			document.documentElement.addEventListener('pointerleave', leave);
+		}
 		return () => {
 			document.removeEventListener('visibilitychange', check);
+			document.removeEventListener('pointermove', move);
+			document.removeEventListener('scroll', queue, { capture: true });
+			document.documentElement.removeEventListener('pointerleave', leave);
+			cancelAnimationFrame(queued);
 		};
 	});
 
@@ -75,6 +110,7 @@
 	// What each page holds, shown beside a sidebar entry on hover.
 	const ABOUT: Record<string, string> = {
 		'/portal/': 'Your to-do list, what is coming up and your hours.',
+		'/portal/recent/': 'The latest work logged by everyone, across all projects.',
 		'/portal/events/': 'Everything on MAIA’s calendars: talks, socials and member meetings. RSVP or register here.',
 		'/portal/forum/': 'Articles members found interesting, with comments and highlights on the text, and polls.',
 		'/portal/forecasts/': 'Forecasting questions about AI and MAIA, scored on a leaderboard.',
@@ -129,6 +165,7 @@
 	];
 	$: general = [
 		{ href: '/portal/', label: 'Dashboard', short: 'Home', icon: 'fa-solid fa-house', phone: true },
+		...(can($me?.role, 'jobs') ? [{ href: '/portal/recent/', label: 'Recent', icon: 'fa-solid fa-clock-rotate-left' }] : []),
 		{ href: '/portal/events/', label: 'Events', icon: 'fa-solid fa-calendar-days', phone: true },
 		{ href: '/portal/forum/', label: 'Forum', icon: 'fa-solid fa-comments', phone: true },
 		{ href: '/portal/forecasts/', label: 'Forecasts', icon: 'fa-solid fa-chart-line' },
