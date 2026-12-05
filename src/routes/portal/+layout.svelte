@@ -99,7 +99,8 @@
 		};
 	});
 
-	$: onLogin = $page.route.id === '/portal/login';
+	// Pages open without signing in: sign-in itself, and the privacy note Google's sign-in screen links to.
+	$: onLogin = $page.route.id === '/portal/login' || $page.route.id === '/portal/privacy';
 	// Signed out on some page (a button in a Slack message opened it): sign-in brings them back to it.
 	$: if (!$me && !onLogin) goto($page.url.pathname === '/portal/' ? '/portal/login/' : `/portal/login/?next=${encodeURIComponent($page.url.pathname + $page.url.search)}`, { replaceState: true });
 
