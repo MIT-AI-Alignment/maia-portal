@@ -18,7 +18,7 @@
 	import { onProject } from '$lib/portal/projects';
 	import { WEEKDAYS, ago, clock, dayKey, shortDay } from '$lib/portal/format';
 
-	const STATUS = { present: 'Attended', makeup: 'Make-up', excused: 'Excused', absent: 'Absent', unmarked: 'Not marked', upcoming: 'Upcoming' };
+	const STATUS = { present: 'Attended', makeup: 'Make-up', excused: 'Absent', absent: 'Absent', unmarked: 'Not marked', upcoming: 'Upcoming' };
 	const MONTH = new Intl.DateTimeFormat('en-US', { month: 'long', timeZone: 'UTC' });
 	const monthName = (key: string) => MONTH.format(new Date(key + '-15T12:00:00Z'));
 	const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;

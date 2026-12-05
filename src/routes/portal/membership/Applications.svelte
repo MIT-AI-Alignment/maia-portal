@@ -93,8 +93,8 @@
 	const save = (m: MembershipApplication) => draft.stance && weighIn(m.id, draft.stance, draft.note);
 
 	// What the fellowship knows about an applicant who is a fellow: the register, standouts and weekly forms.
-	const MARK: Record<RegisterStatus, string> = { present: '✓', makeup: '✓', excused: '○', absent: '–' };
-	const MARK_NAME: Record<RegisterStatus, string> = { present: 'Present', makeup: 'Make-up', excused: 'Excused', absent: 'Not marked' };
+	const MARK: Record<RegisterStatus, string> = { present: '✓', makeup: '✓', excused: '–', absent: '–' };
+	const MARK_NAME: Record<RegisterStatus, string> = { present: 'Present', makeup: 'Make-up', excused: 'Not marked', absent: 'Not marked' };
 	const weeks = WEEKS.filter(n => n <= currentWeek());
 	$: canFollow = !!$me && runsAisf($db, $me);
 	$: record = (m: MembershipApplication) => {
@@ -358,7 +358,6 @@
 	.star { color: var(--p-warn); font-size: 11px; margin-right: 6px; }
 	.weeks .present { color: var(--p-ok); }
 	.weeks .makeup { color: var(--maia-accent); }
-	.weeks .excused { color: var(--p-warn); }
 	/* On a phone the four standings share one row. */
 	@media (max-width: 560px) {
 		.five { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }

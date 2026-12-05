@@ -5,7 +5,7 @@
 	import { shortDay, when } from '$lib/portal/format';
 
 	const nowIso = new Date().toISOString();
-	const STATUS = { present: 'Present', makeup: 'Make-up', excused: 'Excused', absent: 'Absent' } as const;
+	const STATUS = { present: 'Present', makeup: 'Make-up', excused: 'Absent', absent: 'Absent' } as const;
 
 	$: person = $me!;
 	$: pastEvents = $db.events
@@ -54,7 +54,7 @@
 									<td class="p-muted">{shortDay(w.range.start)}–{shortDay(w.range.end)}</td>
 									<td>
 										{#if w.entry}
-											<span class:p-ok={w.entry.status === 'present' || w.entry.status === 'makeup'} class:p-bad={w.entry.status === 'absent'} class:p-muted={w.entry.status === 'excused'}>{STATUS[w.entry.status]}</span>
+											<span class:p-ok={w.entry.status === 'present' || w.entry.status === 'makeup'} class:p-bad={w.entry.status === 'absent' || w.entry.status === 'excused'}>{STATUS[w.entry.status]}</span>
 										{:else}<span class="p-muted">{w.number >= week ? 'Upcoming' : 'Not marked'}</span>{/if}
 									</td>
 									<td>

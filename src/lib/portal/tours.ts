@@ -59,7 +59,7 @@ export const TOURS: Tour[] = [
 		steps: [
 			{ at: '.p-main .p-tabs[aria-label="Attendance"]', title: 'Tabs', text: 'Fellows is one session to mark, with its cohort’s whole term below. Facilitators is who can make each session and who is covering. Exec and AISF leads also get Everyone, every fellow across cohorts. Overview is every session’s numbers for a week.' },
 			{ at: '.p-main .pick', title: 'Cohort and week', text: 'Choose the cohort and the week. It opens on the current week.' },
-			{ at: 'card:Attendance', title: 'Attendance', text: 'Press Present or Excused for each fellow. Leave them unmarked if they did not come. Press again to undo.' },
+			{ at: 'card:Attendance', title: 'Attendance', text: 'Press Present (Make-up for a visitor) or Absent for each fellow, and star anyone who stood out. Press again to undo.' },
 			{ at: '.p-main .star', title: 'Standouts', text: 'Star a fellow who stood out. Say why in the list under the cards. Reviewers read this when the fellow applies for membership.' },
 			{ at: '.p-main .away', title: 'Away', text: 'Grayed cards are fellows at another cohort this week. That cohort’s facilitators mark them.' },
 			{ at: 'card:Facilitator', title: 'Availability', text: 'Whether each facilitator can make it, and who is covering. Availability and cover opens the Facilitators tab.' }

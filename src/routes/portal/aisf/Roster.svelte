@@ -6,7 +6,7 @@
 	import { WEEKS } from '$lib/portal/aisf';
 
 	const MARKS: Record<RegisterStatus, [string, string]> = {
-		present: ['✓', 'Attended'], makeup: ['✓', 'Make-up attended'], excused: ['○', 'Excused'], absent: ['–', 'Not marked']
+		present: ['✓', 'Attended'], makeup: ['✓', 'Make-up attended'], excused: ['–', 'Not marked'], absent: ['–', 'Not marked']
 	};
 	const now = currentWeek();
 
@@ -36,7 +36,7 @@
 		</div>
 		<span class="p-small p-muted">{fellows.length} people</span>
 	</header>
-	<p class="legend p-small p-muted"><span class="p-ok">✓</span> Attended <span class="makeup">✓</span> Make-up attended <span class="star">★</span> Standout <span class="excused">○</span> Excused</p>
+	<p class="legend p-small p-muted"><span class="p-ok">✓</span> Attended <span class="makeup">✓</span> Make-up attended <span class="star">★</span> Standout</p>
 	<div class="p-table-wrap">
 		<table class="p-table">
 			<thead>
@@ -81,7 +81,6 @@
 	td.center { color: var(--maia-muted); }
 	td.present { color: var(--p-ok); }
 	td.makeup, .makeup { color: var(--maia-accent); }
-	td.excused, .excused { color: var(--p-warn); }
 	td.star, .star { color: var(--p-warn); }
 	tfoot td { padding: 8px 12px; border-top: 1px solid var(--maia-border); font-size: 12px; }
 </style>
