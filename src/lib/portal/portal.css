@@ -56,7 +56,7 @@
 /* Projects: a section that folds, then each project with its pages hanging off a guide line. */
 .portal .p-nav-head {
 	display: block; margin-top: 10px; padding: 14px 10px 6px;
-	font-size: 13px; font-weight: 600; color: var(--maia-muted);
+	border-top: 1px solid var(--maia-border); font-size: 13px; font-weight: 600; color: var(--maia-muted);
 }
 .portal .p-nav-head i { font-size: 11px; width: 28px; text-align: center; }
 .portal .p-nav-head:hover { color: var(--maia-ink); }
