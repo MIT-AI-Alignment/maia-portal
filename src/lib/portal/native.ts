@@ -76,7 +76,7 @@ export function startApp() {
 
 	// Where the page runs edge to edge under the phone's status bar, its icons are light on the dark theme and dark on
 	// the light. Older Android WebViews keep the page below the bar instead (no safe area inset): there the bar shows
-	// the app's own background, which follows the phone's light or dark setting, and so does the style.
+	// the app's own background, which is always the portal's dark, so its icons are light.
 	const paintBars = () => {
 		const probe = document.createElement('div');
 		probe.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top)';
@@ -84,7 +84,7 @@ export function startApp() {
 		const underBar = parseFloat(getComputedStyle(probe).paddingTop) > 0 || capacitor.getPlatform() === 'ios';
 		probe.remove();
 		const dark = document.documentElement.classList.contains('dark');
-		capacitor.Plugins.SystemBars?.setStyle({ style: underBar ? (dark ? 'DARK' : 'LIGHT') : 'DEFAULT' }).catch(() => {});
+		capacitor.Plugins.SystemBars?.setStyle({ style: underBar ? (dark ? 'DARK' : 'LIGHT') : 'DARK' }).catch(() => {});
 	};
 	paintBars();
 	setTimeout(paintBars, 800);
