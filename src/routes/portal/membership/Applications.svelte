@@ -145,7 +145,7 @@
 						<span class="p-small p-muted">{#if application.reviews.length}{application.reviews.length} {application.reviews.length === 1 ? 'review' : 'reviews'}{#if lean(application)}, <span class="p-num">{lean(application)}</span>{/if}{:else}No reviews{/if}</span>{/if}
 					</span>
 					<span class="p-small p-muted applied" title="Date they applied">Applied {shortDay(application.at)}</span>
-					<span class="p-small status" class:p-ok={application.status === 'approved'} class:p-bad={application.status === 'declined'}>{STATUS[application.status]}</span>
+					<span class="p-small status" class:p-ok={application.status === 'approved'} class:p-bad={application.status === 'declined'} title={application.emailedAt ? `Decision email sent ${shortDay(application.emailedAt)}` : application.status === 'pending' ? 'No decision email sent yet' : 'No decision email found'}>{STATUS[application.status]}{#if application.emailedAt}<span class="p-muted">, emailed {shortDay(application.emailedAt)}</span>{/if}</span>
 					<i class="fa-solid fa-chevron-{expanded ? 'up' : 'down'}" aria-hidden="true"></i>
 				</button>
 

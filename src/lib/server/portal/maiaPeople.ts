@@ -6,6 +6,7 @@
 import { env } from '$env/dynamic/private';
 import { joinDietary, splitDietary } from '$lib/portal/dietary';
 import { isExample } from '$lib/portal/model';
+import type { DecisionEmails } from '$lib/portal/memberApps';
 import { sql } from './db';
 
 const PEOPLE = 'https://api.airtable.com/v0/appsXTn00J4MHSPWb/tblNp7yj8b90SOEXk';
@@ -16,13 +17,13 @@ const headers = () => ({ Authorization: `Bearer ${env.PORTAL_PEOPLE_TOKEN}`, 'Co
 const quote = (value: string) => `'${value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 const addresses = (row: Row) => [row.fields['MIT Email'], row.fields['Personal Email'], ...(row.fields['Other Emails'] ?? '').split(/[\s,;]+/)].filter(Boolean).map(address => address!.toLowerCase());
 
-async function rows(formula: string) {
+async function rows(formula: string, fields = FIELDS) {
 	const found: Row[] = [];
 	let offset: string | undefined;
 	do {
 		const url = new URL(PEOPLE);
 		url.searchParams.set('filterByFormula', formula);
-		for (const field of FIELDS) url.searchParams.append('fields[]', field);
+		for (const field of fields) url.searchParams.append('fields[]', field);
 		if (offset) url.searchParams.set('offset', offset);
 		const response = await fetch(url, { headers: headers(), signal: AbortSignal.timeout(15000) });
 		if (!response.ok) throw new Error(`Airtable responded ${response.status}`);
@@ -86,4 +87,22 @@ export function pullDietary(): Promise<void> | undefined {
 		}
 	})();
 	return running;
+}
+
+/** The membership decision emails MAIA People records, one line each ("2025-09-03 14:02 EDT · Accepted · ... · to a@b"),
+ * filed under every address of the person and the address each went to. Empty without the token. */
+export async function decisionEmails(): Promise<DecisionEmails> {
+	const found: DecisionEmails = new Map();
+	if (!env.PORTAL_PEOPLE_TOKEN) return found;
+	const said = await rows(`{Membership Decision Emails} != ''`, [...FIELDS, 'Membership Decision Emails']);
+	for (const row of said) {
+		for (const line of (row.fields['Membership Decision Emails'] ?? '').split('\n')) {
+			const at = line.match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+			if (!at) continue;
+			const email = { at, accepted: / · Accepted/.test(line) };
+			const to = line.match(/ · to (\S+)/)?.[1]?.toLowerCase();
+			for (const address of new Set([...addresses(row), ...(to ? [to] : [])])) found.set(address, [...(found.get(address) ?? []), email]);
+		}
+	}
+	return found;
 }

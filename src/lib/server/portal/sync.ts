@@ -6,9 +6,11 @@
 //   PORTAL_MEMBER_APPLICATIONS  the table, as "appXXXXXXXX/tblXXXXXXXX"
 //   PORTAL_OPS_APPLICATIONS     optional: the Applications table of the newer base the
 //                               membership form writes to, as "appXXXXXXXX/Applications"
+// With PORTAL_PEOPLE_TOKEN, the decision emails MAIA People records mark who has already heard.
 import { env } from '$env/dynamic/private';
-import { memberApplication, opsApplication } from '$lib/portal/memberApps';
+import { memberApplication, opsApplication, withDecisionEmail } from '$lib/portal/memberApps';
 import { save, transact } from './db';
+import { decisionEmails } from './maiaPeople';
 
 const EVERY = 10 * 60 * 1000;
 let last = 0;
@@ -35,10 +37,14 @@ export function syncMemberApplications(): Promise<void> | undefined {
 	last = Date.now();
 	running = (async () => {
 		try {
-			const [rows, newer] = await Promise.all([records(env.PORTAL_MEMBER_APPLICATIONS!), env.PORTAL_OPS_APPLICATIONS ? records(env.PORTAL_OPS_APPLICATIONS) : []]);
+			const [rows, newer, emails] = await Promise.all([
+				records(env.PORTAL_MEMBER_APPLICATIONS!), env.PORTAL_OPS_APPLICATIONS ? records(env.PORTAL_OPS_APPLICATIONS) : [],
+				// A failed read leaves the applications as the tables have them.
+				decisionEmails().catch(error => (console.error('Reading decision emails from MAIA People failed', error), new Map()))
+			]);
 			await transact(async (tx, d) => {
 				const current = new Map(d.membership.map(m => [m.id, m]));
-				const fresh = [...rows.flatMap(row => memberApplication(row, d.people) ?? []), ...newer.flatMap(row => opsApplication(row, d.people) ?? [])].map(application => {
+				const fresh = [...rows.flatMap(row => memberApplication(row, d.people) ?? []), ...newer.flatMap(row => opsApplication(row, d.people) ?? [])].map(application => withDecisionEmail(application, emails)).map(application => {
 					const known = current.get(application.id);
 					if (!known) return application;
 					// Views given in the portal win over the table's columns for the same reviewer.

@@ -376,6 +376,8 @@ export type MembershipApplication = {
 	answers: { label: string; text: string }[];
 	status: 'pending' | 'approved' | 'declined';
 	at: string;
+	/** The day the decision email went out (YYYY-MM-DD), from the exec mailbox record in MAIA People or the newer base. Set means the applicant has heard. */
+	emailedAt?: string;
 	reviews: { by: string; stance: Stance; note?: string; at: string }[];
 	/** The résumé and anything else attached to the form. */
 	files?: FileRef[];

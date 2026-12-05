@@ -107,6 +107,21 @@ export function opsApplication(record: AirtableRecord, people: Person[]): Member
 		answers: OPS_QUESTIONS.map(([key, label]) => ({ label, text: flat(f[key]) })).filter(answer => answer.text),
 		status: outcome === 'Accept' ? 'approved' : /reject/i.test(outcome) ? 'declined' : 'pending',
 		at: (flat(f['Latest Submission At']) || record.createdTime).slice(0, 10), reviews,
+		emailedAt: flat(f['Membership Decision Email Sent At']).slice(0, 10) || undefined,
 		airtable: { notes: flat(f.Notes) || undefined, final: outcome || undefined }
 	};
+}
+
+/** Decision emails by address: the day each went out and whether it accepted. */
+export type DecisionEmails = Map<string, { at: string; accepted: boolean }[]>;
+
+/** Mark an application whose applicant was already sent a decision email on or after the day they applied.
+ * One still shown as awaiting a decision takes the email's outcome, so "Awaiting decision" means not yet emailed. */
+export function withDecisionEmail(application: MembershipApplication, emails: DecisionEmails): MembershipApplication {
+	const sent = (emails.get(application.email) ?? []).filter(email => email.at >= application.at).sort((a, b) => a.at.localeCompare(b.at));
+	const emailedAt = application.emailedAt ?? sent[0]?.at;
+	if (!emailedAt) return application;
+	const decided = sent.find(email => email.accepted) ?? sent[0];
+	const status = application.status !== 'pending' || !decided ? application.status : decided.accepted ? 'approved' : 'declined';
+	return { ...application, emailedAt, status };
 }
