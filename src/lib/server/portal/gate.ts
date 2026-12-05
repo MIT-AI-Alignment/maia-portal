@@ -11,3 +11,6 @@ export const reached = (id: string) => !list(env.PORTAL_ONLY).length || list(env
 
 /** May be sent a sign-in code, by Slack or email, and sign in with Google. */
 export const maySignIn = (id: string) => reached(id) || list(env.PORTAL_SIGNIN).includes(id);
+
+/** May an address with no account be emailed how to ask for one (auth/link): only once PORTAL_ONLY is lifted. */
+export const emailsStrangers = () => !list(env.PORTAL_ONLY).length;

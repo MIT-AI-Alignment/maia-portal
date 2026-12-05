@@ -1,7 +1,7 @@
 import type { Database, PortalEvent, Role } from '$lib/portal/model';
 import { configured, load as loadDatabase, sql } from '$lib/server/portal/db';
 import { googleConfigured } from '$lib/server/portal/google';
-import { devLogin, sessionPerson } from '$lib/server/portal/session';
+import { devLogin, maySwitch, sessionPerson, signedIn, viewingAs } from '$lib/server/portal/session';
 import { runDueRounds } from '$lib/server/portal/rounds';
 import { syncMemberApplications } from '$lib/server/portal/sync';
 import { pullDietary } from '$lib/server/portal/maiaPeople';
@@ -15,7 +15,6 @@ import { seesChecks } from '$lib/portal/checks';
 import { isExample } from '$lib/portal/model';
 import { personKey } from '$lib/portal/qr';
 import { env } from '$env/dynamic/private';
-import { examplesOpen } from '$lib/server/portal/session';
 import { waitUntil } from '$lib/server/portal/later';
 import { asksOf, canMessage } from '$lib/server/portal/atlas';
 import type { Ask } from '$lib/portal/responsiveness';
@@ -40,8 +39,10 @@ export type PortalServer = {
 	timeliness: Timeliness | null;
 	/** This person's check-in key, for drawing their QR code (qr.ts); null when QR check-in is not set up. */
 	qrKey: string | null;
-	/** How the example accounts open: with the example password, with one click (localhost), or not at all. */
-	examples: 'password' | 'open' | null;
+	/** Set while an exec looks through an example account (Operations > View as): that account's id. */
+	viewingAs: string | null;
+	/** Whether this person may use View as: exec, signed in as themselves. */
+	viewAs: boolean;
 	/** On localhost with PORTAL_DEV_LOGIN: everyone on the roster, to sign in as. */
 	devPeople?: { id: string; name: string; role: Role }[];
 };
@@ -58,7 +59,9 @@ async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): P
 	waitUntil(syncPhotos() ?? Promise.resolve());
 	await runDueRounds();
 	const d = await loadDatabase(sql());
-	const id = await sessionPerson(cookies);
+	const own = await signedIn(cookies);
+	const as = await viewingAs(cookies, own);
+	const id = as ?? own;
 	const person = d.people.find(p => p.id === id);
 	return {
 		state: person ? view(d, person) : EMPTY,
@@ -72,7 +75,8 @@ async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): P
 		asks: person && !isExample(person.id) ? await asksOf(person.id) : [],
 		timeliness: person ? timeliness(world(d, isExample(person.id))).get(person.id) ?? null : null,
 		qrKey: person && env.PORTAL_QR_SECRET ? await personKey(env.PORTAL_QR_SECRET, person.id) : null,
-		examples: person ? null : devLogin(url) ? 'open' : examplesOpen() ? 'password' : null,
+		viewingAs: as,
+		viewAs: !as && (await maySwitch(own)),
 		devPeople: !person && devLogin(url) ? d.people.filter(p => !isExample(p.id)).map(({ id, name, role }) => ({ id, name, role })) : undefined
 	};
 }

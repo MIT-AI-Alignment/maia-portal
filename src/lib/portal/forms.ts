@@ -3,7 +3,11 @@ import { can, isExample, type Role } from './model.ts';
 
 export type FormLink = { label: string; about: string; url: string; members?: boolean };
 
+/** Portal support (MAIA Operations AY 26-27, Portal Support): no account, missing records, wrong details, bugs. Linked from the sign-in page too. */
+export const SUPPORT_FORM = 'https://airtable.com/app1M6JuPzwIFSo00/pagpdJlRE1Y2xEMfh/form';
+
 export const FORMS: FormLink[] = [
+	{ label: 'Portal support', about: 'Something missing or wrong in the portal, such as an earlier term not shown, or a bug', url: SUPPORT_FORM },
 	{ label: 'Compute', about: 'GPUs or API credits for AI safety research, funded through CBAI', url: 'https://airtable.com/appTt9u5DVOpinDbq/pagUVhyhAV7K0nwyq/form', members: true },
 	{ label: 'Reimbursement', about: 'Money you spent for MAIA, with the receipts', url: 'https://airtable.com/appmfPejcK3lp2StV/pagNu2NwGpfdoZWM9/form', members: true },
 	{ label: 'Conference travel', about: 'MAIA funding to attend an AI safety conference', url: 'https://airtable.com/app3u6UqyNPuDm3bn/pagSyP9UXCmKxRWto/form' },

@@ -26,6 +26,11 @@
 	import { hasLocalData, loadLocalData } from '$lib/portal/localData';
 
 	export let data;
+	// Operations > View as: the exec's own session is still there underneath (auth/as).
+	async function stopViewing() {
+		await fetch('/portal/auth/as', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: null }) });
+		location.assign('/portal/operations/?tab=view');
+	}
 	// With a portal database the server sends this person's data; without one the demo data stays.
 	if (data.portal) connect(data.portal);
 	// Motion. Everything here is switched off for people who ask for reduced motion.
@@ -124,7 +129,7 @@
 		'/portal/meetings/': 'Upcoming member meetings, and how many you have been to this month.',
 		'/portal/people/': 'The member directory, and meetups: one-on-ones, weekly pairs and dinners.',
 		'/portal/meet/': 'One-on-ones with your facilitators and members, weekly pairs and group dinners.',
-		'/portal/operations/': 'What people cannot eat, by AISF cohort and for everyone; for exec, the setup checks.',
+		'/portal/operations/': 'What people cannot eat, by AISF cohort and for everyone; for exec, the setup checks and View as.',
 		'/portal/checks/': 'Setup checks: what is connected and what still needs attention.',
 		'/portal/aisf/': 'Your AISF cohort: sessions, readings and attendance.',
 		'/portal/membership/': 'Membership applications waiting for review.'
@@ -366,6 +371,9 @@
 				</div>
 			</aside>
 			<main class="p-main">
+				{#if data.portal?.viewingAs}
+					<p class="p-viewas" role="status"><i class="fa-regular fa-eye" aria-hidden="true"></i><span>You're viewing the portal as <strong>{$me.name}</strong> ({ROLES[$me.role].label}). Everything here is example data.</span> <button title="Stop viewing as this example account and go back to your own" type="button" class="p-btn small" on:click={stopViewing}>Back to my account</button></p>
+				{/if}
 				{#if $syncError}
 					<p class="p-sync" role="alert">{$syncError} <button title="Hide this message" type="button" class="p-link" on:click={() => syncError.set('')}>Dismiss</button></p>
 				{/if}

@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Operations: what whoever orders the food needs (the Operations title, Sid's), and for exec
-	// the setup checks. Exec see both tabs; the Operations title sees Food only.
+	// the setup checks and View as. Exec see every tab; the Operations title sees Food only.
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import Who from '$lib/portal/components/Who.svelte';
@@ -13,7 +13,29 @@
 
 	$: person = $me!;
 	$: if (!runsOperations(person)) goto('/portal/', { replaceState: true });
-	$: tabs = [{ id: 'food', label: 'Food' }, ...(seesChecks(person) ? [{ id: 'checks', label: 'Checks' }] : [])];
+	// View as needs the portal's server (auth/as), and is for exec signed in as themselves.
+	$: viewAs = !!($page.data.portal as { viewAs?: boolean } | null)?.viewAs;
+	$: tabs = [{ id: 'food', label: 'Food' }, ...(seesChecks(person) ? [{ id: 'checks', label: 'Checks' }] : []), ...(viewAs ? [{ id: 'view', label: 'View as' }] : [])];
+
+	// One example account per role. They belong to nobody and see only example records (worlds.ts).
+	const AS = [
+		{ id: 'example-fellow', role: 'fellow' },
+		{ id: 'example-member', role: 'member' },
+		{ id: 'example-facilitator', role: 'organizer' },
+		{ id: 'example-exec', role: 'exec' }
+	] as const;
+	let switching = '';
+	let switchError = '';
+	async function viewAsRole(id: string) {
+		switching = id;
+		switchError = '';
+		const response = await fetch('/portal/auth/as', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) });
+		if (response.ok) location.assign('/portal/');
+		else {
+			switchError = 'Could not switch to that account. Reload the page and try again.';
+			switching = '';
+		}
+	}
 	$: tab = tabs.some(item => item.id === $page.url.searchParams.get('tab')) ? $page.url.searchParams.get('tab')! : 'food';
 	const show = (id: string) => goto(id === 'food' ? '/portal/operations/' : `/portal/operations/?tab=${id}`, { replaceState: true, noScroll: true, keepFocus: true });
 
@@ -58,6 +80,23 @@
 
 	{#if tab === 'checks'}
 		<ChecksView />
+	{:else if tab === 'view'}
+		<section class="p-card">
+			<header><h2>View the portal as another role</h2></header>
+			<p class="p-pad p-small p-muted intro">Opens the portal as an example account, so you see the pages and sidebar that role gets. These accounts belong to nobody and only see example records, so nothing you do there touches real data. A bar at the top takes you back to your own account.</p>
+			<ul class="p-list">
+				{#each AS as account (account.id)}
+					<li class="p-row as">
+						<div>
+							<strong>{ROLES[account.role].label}</strong>
+							<p class="p-small p-muted">{ROLES[account.role].summary}</p>
+						</div>
+						<button title="Open the portal as the example {ROLES[account.role].label.toLowerCase()} account" type="button" class="p-btn small" disabled={!!switching} on:click={() => viewAsRole(account.id)}>{switching === account.id ? 'Opening…' : `View as ${ROLES[account.role].label.toLowerCase()}`}</button>
+					</li>
+				{/each}
+			</ul>
+			{#if switchError}<p class="p-pad p-error" role="alert">{switchError}</p>{/if}
+		</section>
 	{:else}
 		<section class="p-card totals">
 			<header><h2>Everyone active</h2><span class="p-muted">{active.length} people, {recorded} with a need recorded</span></header>
@@ -127,6 +166,10 @@
 
 <style>
 	.totals { margin-bottom: 20px; }
+	.intro { margin: 0; padding-bottom: 4px; max-width: 70ch; }
+	.as { gap: 16px; }
+	.as p { margin: 2px 0 0; max-width: 60ch; }
+	.as button { flex-shrink: 0; }
 	.totals h3 { font-size: 14px; margin: 14px 0 6px; }
 	.chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 	.chips li { padding: 3px 10px; border: 1px solid var(--maia-border); border-radius: 999px; font-size: 13px; }

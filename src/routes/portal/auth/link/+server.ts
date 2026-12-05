@@ -10,7 +10,9 @@ import { configured, sql } from '$lib/server/portal/db';
 import { hash, local, randomToken, startSession } from '$lib/server/portal/session';
 import { canMessage, codeBlocks, directMessage } from '$lib/server/portal/atlas';
 import { isExample } from '$lib/portal/model';
-import { maySignIn } from '$lib/server/portal/gate';
+import { emailsStrangers, maySignIn } from '$lib/server/portal/gate';
+import { noAccountEmail } from '$lib/server/portal/noAccountEmail';
+import { SUPPORT_FORM } from '$lib/portal/forms';
 
 const MINUTES = 15;
 
@@ -20,7 +22,10 @@ export async function POST({ request, url }) {
 	const address = String(email ?? '').trim().toLowerCase();
 	const [person] = await sql()<{ id: string; name: string }[]>`select id, name from portal.people where lower(email) = ${address}`;
 	// The answer is the same whether or not the address is on the roster.
-	if (!person) return json({ ok: true });
+	if (!person) {
+		await noAccount(address, url);
+		return json({ ok: true });
+	}
 	const [recent] = await sql()`select 1 from portal.login_links where person_id = ${person.id} and created_at > now() - interval '1 minute'`;
 	if (recent) return json({ ok: true });
 
@@ -50,6 +55,30 @@ export async function POST({ request, url }) {
 		console.log(`Portal sign-in for ${address}: code ${code}, or ${link}`);
 	}
 	return json({ ok: true });
+}
+
+// An address with no account is emailed, at most once a day, that it has none and where to ask for one.
+// Held back while PORTAL_ONLY is set, like everything else the portal sends (gate.ts).
+async function noAccount(address: string, url: URL) {
+	if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address)) return;
+	const form = new URL(SUPPORT_FORM);
+	form.searchParams.set('prefill_Email', address);
+	if (!env.RESEND_API_KEY || !env.PORTAL_MAIL_FROM || !emailsStrangers()) {
+		if (local(url)) console.log(`Portal sign-in for ${address}: no account; would email ${form}`);
+		return;
+	}
+	const key = await hash(`no-account:${address}`);
+	const [claimed] = await sql()`
+		insert into portal.no_account_mail (email_hash) values (${key})
+		on conflict (email_hash) do update set sent_at = now() where portal.no_account_mail.sent_at < now() - interval '1 day'
+		returning 1`;
+	if (!claimed) return;
+	const sent = await fetch('https://api.resend.com/emails', {
+		method: 'POST',
+		headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
+		body: JSON.stringify({ from: env.PORTAL_MAIL_FROM, to: address, ...noAccountEmail({ address, form: form.toString() }) })
+	});
+	if (!sent.ok) console.error('Portal no-account email failed', sent.status);
 }
 
 export async function GET({ cookies, url }) {

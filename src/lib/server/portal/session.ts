@@ -17,12 +17,58 @@ export const examplesOpen = () => (env.PORTAL_EXAMPLE_PASSWORD ?? '').length >= 
 /** Sign-in without verification, for trying the portal on your own machine only. */
 export const devLogin = (url: URL) => env.PORTAL_DEV_LOGIN === 'true' && local(url);
 
-export async function sessionPerson(cookies: Cookies): Promise<string | null> {
+// An exec can look at the portal as one of the example accounts (Operations > View as) without signing out:
+// this cookie names the account, and it counts only while the signed-in person is exec.
+const AS = 'maia_portal_as';
+// One example account for each kind of person, made the first time it is opened.
+export const EXAMPLE_ACCOUNTS: Record<string, { name: string; role: string }> = {
+	'example-fellow': { name: 'Example fellow 1', role: 'fellow' },
+	'example-member': { name: 'Example member', role: 'member' },
+	'example-facilitator': { name: 'Example facilitator 1', role: 'organizer' },
+	'example-exec': { name: 'Example exec', role: 'exec' }
+};
+export const EXAMPLE_IDS = Object.keys(EXAMPLE_ACCOUNTS);
+
+/** Makes an example account the first time it is opened. */
+export async function ensureExample(id: string) {
+	const account = EXAMPLE_ACCOUNTS[id];
+	await sql()`
+		insert into portal.people (id, name, email, role, year, course, joined, active)
+		values (${id}, ${account.name}, ${`${id}@example.org`}, ${account.role}, '', '', ${new Date().toISOString().slice(0, 10)}, true)
+		on conflict (id) do nothing`;
+}
+
+/** Who is signed in on this browser, ignoring View as. */
+export async function signedIn(cookies: Cookies): Promise<string | null> {
 	const token = cookies.get(COOKIE);
 	if (!token) return null;
 	const [row] = await sql()<{ person_id: string }[]>`
 		select person_id from portal.sessions where token_hash = ${await hash(token)} and expires_at > now()`;
 	return row?.person_id ?? null;
+}
+
+/** Whether this person may use View as: exec, and not themselves an example account. */
+export async function maySwitch(id: string | null) {
+	if (!id || id.startsWith('example-')) return false;
+	const [row] = await sql()<{ role: string }[]>`select role from portal.people where id = ${id}`;
+	return row?.role === 'exec';
+}
+
+/** The example account an exec is looking through, or null. */
+export async function viewingAs(cookies: Cookies, id: string | null): Promise<string | null> {
+	const as = cookies.get(AS);
+	return as && EXAMPLE_IDS.includes(as) && (await maySwitch(id)) ? as : null;
+}
+
+/** Who this browser acts as: the example account under View as, otherwise whoever is signed in. */
+export async function sessionPerson(cookies: Cookies): Promise<string | null> {
+	const id = await signedIn(cookies);
+	return (await viewingAs(cookies, id)) ?? id;
+}
+
+export function setViewAs(cookies: Cookies, url: URL, id: string | null) {
+	if (id) cookies.set(AS, id, { path: '/portal', httpOnly: true, sameSite: 'lax', secure: !local(url), maxAge: 86400 });
+	else cookies.delete(AS, { path: '/portal' });
 }
 
 export async function startSession(cookies: Cookies, url: URL, personId: string) {
@@ -37,4 +83,5 @@ export async function endSession(cookies: Cookies) {
 	const token = cookies.get(COOKIE);
 	if (token) await sql()`delete from portal.sessions where token_hash = ${await hash(token)}`;
 	cookies.delete(COOKIE, { path: '/portal' });
+	cookies.delete(AS, { path: '/portal' });
 }

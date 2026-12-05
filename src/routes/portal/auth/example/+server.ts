@@ -2,18 +2,11 @@
 // localhost with PORTAL_DEV_LOGIN, with no password at all.
 // Example accounts belong to nobody and see only example records (worlds.ts), so the password
 // can be handed to anyone who should try the portal. Everyone real signs in by emailed link.
+// The sign-in page no longer offers them; exec open them from Operations > View as (auth/as).
 import { error, json } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
-import { configured, sql } from '$lib/server/portal/db';
-import { devLogin, examplesOpen, hash, startSession } from '$lib/server/portal/session';
-
-// One example account for each kind of person, made the first time it is opened.
-const EXAMPLE_ACCOUNTS: Record<string, { name: string; role: string }> = {
-	'example-fellow': { name: 'Example fellow 1', role: 'fellow' },
-	'example-member': { name: 'Example member', role: 'member' },
-	'example-facilitator': { name: 'Example facilitator 1', role: 'organizer' },
-	'example-exec': { name: 'Example exec', role: 'exec' }
-};
+import { configured } from '$lib/server/portal/db';
+import { EXAMPLE_ACCOUNTS, devLogin, ensureExample, examplesOpen, hash, startSession } from '$lib/server/portal/session';
 
 export async function POST({ request, cookies, url }) {
 	const open = devLogin(url);
@@ -27,10 +20,7 @@ export async function POST({ request, cookies, url }) {
 		await new Promise(resolve => setTimeout(resolve, 1000));
 		error(401, 'Wrong password');
 	}
-	await sql()`
-		insert into portal.people (id, name, email, role, year, course, joined, active)
-		values (${String(id)}, ${account.name}, ${`${id}@example.org`}, ${account.role}, '', '', ${new Date().toISOString().slice(0, 10)}, true)
-		on conflict (id) do nothing`;
+	await ensureExample(String(id));
 	await startSession(cookies, url, String(id));
 	return json({ ok: true });
 }

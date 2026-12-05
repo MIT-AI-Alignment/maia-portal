@@ -9,6 +9,7 @@
 	import RoleTag from '$lib/portal/components/RoleTag.svelte';
 	import CodeBoxes from '$lib/portal/components/CodeBoxes.svelte';
 	import { googleInApp, inApp } from '$lib/portal/native';
+	import { SUPPORT_FORM } from '$lib/portal/forms';
 
 	const PROBLEMS: Record<string, string> = {
 		google: 'Google sign-in did not finish. Try again.',
@@ -49,15 +50,6 @@
 	$: isNew = isMitEmail(address) && !known;
 	// One example account per role, so each view can be previewed.
 	$: examples = (Object.keys(ROLES) as Role[]).map(key => $db.people.find(p => p.role === key)!).filter(Boolean);
-	const EXAMPLE_ACCOUNTS = [
-		{ id: 'example-fellow', label: 'Example fellow', role: 'fellow' },
-		{ id: 'example-member', label: 'Example member', role: 'member' },
-		{ id: 'example-facilitator', label: 'Example facilitator', role: 'facilitator' },
-		{ id: 'example-exec', label: 'Example exec', role: 'exec' }
-	];
-	let exampleId = EXAMPLE_ACCOUNTS[0].id;
-	let password = '';
-	let exampleError = '';
 	// The roster to search: real people only (the server leaves the example accounts out), and nobody is listed
 	// until something is typed. Names with a word starting with what was typed come first.
 	$: query = search.trim().toLowerCase();
@@ -103,15 +95,6 @@
 		}
 	}
 
-	async function exampleSignIn() {
-		exampleError = '';
-		const response = await fetch('/portal/auth/example', {
-			method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: exampleId, password })
-		});
-		if (response.ok) location.assign(next);
-		else exampleError = response.status === 401 ? 'That password is not right.' : 'Could not sign in.';
-	}
-
 	async function devSignIn(id: string) {
 		const response = await fetch('/portal/auth/dev', {
 			method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id })
@@ -149,6 +132,7 @@
 					<button title="Sign in with the code we sent you" class="p-btn primary" type="submit" disabled={code.length !== 6 || checking}>Sign in</button>
 				</form>
 				<button title="Go back and type a different email address" type="button" class="p-btn" on:click={() => (sent = false)}>Use another address</button>
+				<p class="p-small p-muted">Nothing after a few minutes? Check your spam folder, or try the email you used for AISF.</p>
 			{:else}
 				<form class="p-stack" on:submit|preventDefault={sendLink}>
 					<label class="p-field">
@@ -175,33 +159,11 @@
 			{/if}
 		</div>
 
-		{#if server.examples === 'open'}
-			<div class="examples">
-				<h2>Example accounts</h2>
-				<p class="p-small p-muted">Accounts that belong to nobody and see only example records. On this computer they open without a password.</p>
-				<div class="as">
-					{#each EXAMPLE_ACCOUNTS as account (account.id)}
-						<button title="Open the MAIA portal as an example {account.role}" type="button" class="p-btn small" on:click={() => { exampleId = account.id; exampleSignIn(); }}>{account.label}</button>
-					{/each}
-				</div>
-				{#if exampleError}<p class="p-error" role="alert">{exampleError}</p>{/if}
-			</div>
-		{:else if server.examples === 'password'}
-			<form class="examples" on:submit|preventDefault={exampleSignIn}>
-				<h2>Example accounts</h2>
-				<p class="p-small p-muted">Accounts that belong to nobody and see only example records. They open with the example password.</p>
-				<div class="p-field">
-					<span>Account</span>
-					<Select bind:value={exampleId} label="Account" options={EXAMPLE_ACCOUNTS.map(account => ({ value: account.id, label: account.label }))} />
-				</div>
-				<label class="p-field">
-					<span>Example password</span>
-					<input class="p-input" type="password" bind:value={password} autocomplete="current-password" required />
-				</label>
-				{#if exampleError}<p class="p-error" role="alert">{exampleError}</p>{/if}
-				<button title="Open the MAIA portal as this example account" class="p-btn" type="submit">Open example account</button>
-			</form>
-		{/if}
+		<section class="help">
+			<h2>Think you should have an account?</h2>
+			<p class="p-small p-muted">If you've been part of MAIA but the portal doesn't know your email, tell us who you are and what you've done with MAIA, and we'll set you up. Use the same form for anything else that isn't working.</p>
+			<a class="p-btn small" href={SUPPORT_FORM} target="_blank" rel="noopener">Ask for an account</a>
+		</section>
 
 		{#if server.devPeople}
 			<div class="examples">
@@ -265,7 +227,6 @@
 </div>
 
 <style>
-	.as { display: flex; flex-wrap: wrap; gap: 6px; }
 	.choice { display: flex; border: 1px solid var(--maia-border); border-radius: 6px; overflow: hidden; }
 	.choice button { flex: 1; padding: 8px 12px; font: inherit; font-size: 14px; font-weight: 600; color: var(--maia-muted); background: none; border: 0; cursor: pointer; }
 	.choice button + button { border-left: 1px solid var(--maia-border); }
@@ -274,6 +235,9 @@
 	.logo img { height: 40px; width: auto; }
 	.examples { display: flex; flex-direction: column; gap: 8px; }
 	.examples p { margin: 0; }
+	.help { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+	.help h2 { margin: 0; font-size: 15px; }
+	.help p { margin: 0; }
 	.who { display: flex; align-items: center; gap: 8px; min-width: 0; }
 	strong { font-weight: 600; }
 </style>

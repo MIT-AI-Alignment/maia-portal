@@ -247,6 +247,10 @@
 .portal .p-demo button { text-decoration: underline; text-underline-offset: 2px; }
 .portal .p-slack-note { display: block; margin-top: 4px; color: var(--maia-ink); }
 
+.portal .p-viewas { margin: 0; padding: 8px 32px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border-bottom: 1px solid var(--maia-border); background: var(--p-mark); font-size: 13px; }
+.portal .p-viewas span { flex: 1; min-width: 200px; }
+.portal .p-viewas strong { font-weight: 600; }
+@media (max-width: 720px) { .portal .p-viewas { padding: 8px 16px; } }
 .portal .p-sync { margin: 0; padding: 8px 32px; border-bottom: 1px solid var(--maia-border); color: var(--p-bad); font-size: 13px; }
 
 .portal .p-nav .short, .portal .p-nav .more-toggle { display: none; }
