@@ -450,7 +450,6 @@
 	.state:empty { display: none; }
 	.member.off :global(.p-avatar) { opacity: 0.55; }
 	.sum { min-width: 3em; text-align: right; white-space: nowrap; color: var(--maia-muted); }
-	.add { border-top: 1px solid var(--maia-border); }
 	.logrow { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 12px; }
 	.save { height: 36px; }
 	.save.done { background: var(--p-ok); border-color: var(--p-ok); opacity: 1; }
@@ -468,7 +467,6 @@
 	.tick { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 	.tick input { accent-color: var(--maia-accent); width: 16px; height: 16px; }
 	.stream li.p-muted { display: block; }
-	.more { border-top: 1px solid var(--maia-border); }
 	@media (max-width: 900px) {
 		.activity { grid-template-columns: minmax(0, 1fr); }
 		.place { display: none; }
@@ -489,7 +487,7 @@
 	.overview { margin-bottom: 20px; }
 	/* A refusal sits between the title and the Overview with the same room above and below. */
 	.problem { margin: -6px 0 16px; }
-	.overview .facts { margin: 0; padding-top: 12px; border-top: 1px solid var(--maia-border); }
+	.overview .facts { margin: 0; padding-top: 12px; }
 	.overview header .edit { margin-left: auto; margin-right: 4px; }
 	.overview header, .settings header { display: flex; align-items: center; justify-content: space-between; }
 	.found { margin: -6px 0 0; }
@@ -512,6 +510,6 @@
 	.turn { font-size: 12px; color: var(--maia-muted); transition: transform 220ms ease, color 120ms ease; }
 	.auto { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--maia-muted); }
 	.auto .on { color: var(--maia-accent); border-color: color-mix(in srgb, var(--maia-accent) 45%, transparent); }
-	.ends { display: flex; justify-content: flex-end; border-top: 1px solid var(--maia-border); padding-top: 12px; }
+	.ends { display: flex; justify-content: flex-end; padding-top: 12px; }
 	.turn.up { transform: rotate(180deg); }
 </style>
