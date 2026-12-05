@@ -4,24 +4,25 @@ import type { HandbookDoc } from './handbook.ts';
 export const HANDBOOK: HandbookDoc[] = [
 	{
 		"id": "welcome",
-		"book": "community",
-		"doc": "1C9Uv5kOBPROB2vWx2kQ_mFQOglADRJ8bU1v7yxO7vbs",
-		"tab": "t.0",
+		"book": "operations",
+		"doc": "1xFtMuExXQS3avu-pbN8P0WtRY2TarltCpvQGhxCVFRc",
+		"tab": "t.lr9zwtxil8c0",
 		"title": "MAIA Member Handbook",
 		"summary": "Welcome (back) to MAIA! This document is meant to clarify the expectations and benefits concerning MAIA membership. Last updated: December 2026",
 		"sections": [
 			{
 				"heading": "What is in here",
 				"text": [
-					"The handbook is three documents: Community health, Roles and expectations, and Operations. Each chapter is a tab on the left of its document."
+					"The handbook is three documents: Operations, Roles and expectations, and Community health. Each chapter is a tab on the left of its document."
 				]
 			},
 			{
-				"heading": "Community health",
+				"heading": "Operations",
 				"items": [
-					"Mission: what MAIA is for and who supports it.",
-					"Community health: how we treat each other and who to go to.",
-					"Miscellaneous: Slack, facilitating, referrals, and how MAIA relates to MIT, CBAI and AISST."
+					"Programming: member meetings, AI Safety Fundamentals, workshops, talks, socials and the rest, who can come and who to invite.",
+					"Office policy: using the office, guests, reimbursements and travel. Its sub-tab covers card access.",
+					"Research: how MAIA supports student research.",
+					"The portal: Slack, how to use the MAIA portal and the rules built into it."
 				]
 			},
 			{
@@ -29,16 +30,14 @@ export const HANDBOOK: HandbookDoc[] = [
 				"items": [
 					"Membership: what membership entails, how to become a member, and what we look for.",
 					"Leadership: the exec board, program directors and leads, CBAI staff, and how to join leadership. Its sub-tabs cover being an organizer and holding a title.",
-					"Facilitating AISF: what a facilitator does during the term."
+					"Facilitating AISF: how facilitators are chosen and what a facilitator does during the term."
 				]
 			},
 			{
-				"heading": "Operations",
+				"heading": "Community health",
 				"items": [
-					"Programming: member meetings, AI Safety Fundamentals, workshops, talks, socials and the rest.",
-					"Office policy: using the office, guests, reimbursements and travel. Its sub-tab covers card access.",
-					"Research: how MAIA supports student research.",
-					"The portal: how to use the MAIA portal and the rules built into it."
+					"About MAIA: what MAIA is for, who supports it, and how MAIA relates to MIT, CBAI and AISST.",
+					"Community health: how we treat each other and who to go to."
 				]
 			},
 			{
@@ -50,82 +49,80 @@ export const HANDBOOK: HandbookDoc[] = [
 		]
 	},
 	{
-		"id": "mission",
-		"book": "community",
-		"doc": "1C9Uv5kOBPROB2vWx2kQ_mFQOglADRJ8bU1v7yxO7vbs",
-		"tab": "t.z9fvsdzd5nna",
-		"title": "Mission",
-		"summary": "The mission of MIT AI Alignment (MAIA) is to reduce catastrophic risks from advanced AI. We support students through AI safety education, research, and career development.",
+		"id": "programming",
+		"book": "operations",
+		"doc": "1xFtMuExXQS3avu-pbN8P0WtRY2TarltCpvQGhxCVFRc",
+		"tab": "t.87acgbw1olq8",
+		"title": "Programming",
+		"summary": "Each program below is a project in the portal. Its page says who leads it and names its Slack channel, and you can ask to join from the Projects page.",
 		"sections": [
 			{
-				"heading": "Who is part of MAIA",
+				"heading": "Member meetings",
 				"text": [
-					"MIT undergraduate and graduate students, along with researchers and students from across Boston."
+					"A regular meeting for members. At each meeting we read and discuss a recent paper or reading. No preparation is required.",
+					"Each meeting has a lead who is loosely in charge of facilitating the discussion. The Member meetings project page says who is leading and how readings are chosen."
 				]
 			},
 			{
-				"heading": "What we do",
-				"items": [
-					"Education: the AI Safety Fundamentals fellowship, member meetings and workshops.",
-					"Research: research programs for students who want to work on technical or governance problems.",
-					"Careers: advising for students who are thinking about working on AI safety."
+				"heading": "AI Safety Fundamentals",
+				"text": [
+					"AISF is MAIA's flagship introductory fellowship, covering the fundamentals of AI safety. It runs three times a year (fall, spring and summer). Fellows meet once a week in a cohort with one or two facilitators and work through the same curriculum. Most members joined MAIA through it. Expect it to be competitive.",
+					"The curriculum is public at mitaialignment.org/aisf. Run by the Directors of AISF (April Sun, Daniel Wu and David Zhang). Facilitating AISF, in Roles and expectations, is for facilitators."
 				]
 			},
 			{
-				"heading": "Who supports MAIA",
+				"heading": "AI safety workshops",
 				"text": [
-					"MAIA is supported by the Cambridge Boston Alignment Initiative (CBAI), with funding from Coefficient Giving. AISST, at Harvard, is our sister group."
-				]
-			}
-		]
-	},
-	{
-		"id": "community",
-		"book": "community",
-		"doc": "1C9Uv5kOBPROB2vWx2kQ_mFQOglADRJ8bU1v7yxO7vbs",
-		"tab": "t.8uua4mucna5y",
-		"title": "Community health",
-		"summary": "We want MAIA to be a welcoming, inclusive community for all of our members. Our expectations for MAIA members include: - Treating each other with respect and contributing to a welcoming environment, in the office, in Slack and in the forum. - Being thoughtful about conducting conversations on serious topics without making others (including other members) feel like our community is too intense or overwhelming. - Sharing knowledge and resources to support one another's growth and learning, and taking care not to make others feel less welcome if they're unfamiliar with a given topic. - When you disagree, saying what you think is wrong with the argument and leaving the person out of it.",
-		"sections": [
-			{
-				"heading": "Talking about heavy topics",
-				"text": [
-					"A lot of what we discuss is frightening if you take it seriously, and people are at different points with it. Pay attention to who is in the room. If someone looks overwhelmed, slow down or change the subject."
+					"Upskilling workshops for members, technical and policy."
 				]
 			},
 			{
-				"heading": "If something goes wrong",
+				"heading": "Upskilling",
 				"text": [
-					"If you ever feel overwhelmed or uncomfortable because of an interaction you have at MAIA, please reach out to an exec member you trust. Any reason you might ever want to reach out is a good enough reason to do so, whether it's feelings of imposter syndrome, feeling weird about an interaction at MAIA, or anything else, no matter how big or small. You do not need to decide first whether it is serious enough."
-				]
-			}
-		]
-	},
-	{
-		"id": "misc",
-		"book": "community",
-		"doc": "1C9Uv5kOBPROB2vWx2kQ_mFQOglADRJ8bU1v7yxO7vbs",
-		"tab": "t.nf38vy33r0vs",
-		"title": "Miscellaneous",
-		"summary": "",
-		"sections": [
-			{
-				"heading": "What's our Slack policy?",
-				"text": [
-					"Slack is our primary method of communication, so it's important that you're in it and can receive and send messages. All conversation happens there: questions, planning, announcements and anything that needs a reply.",
-					"The portal is for records. It holds who is on which project, what was done, attendance, applications and decisions. It is not a place to message people, and nothing in it sends messages for you. The forum is for longer writing that people come back to. Each project names its Slack channel at the top of its page, so you know where to ask."
+					"Technical upskilling such as ARENA, in the terms it runs."
 				]
 			},
 			{
-				"heading": "How are facilitators chosen for AI Safety Fundamentals?",
+				"heading": "Career advising",
 				"text": [
-					"MAIA leadership reaches out to specific people we think might be good facilitators. Sometimes there is an associated interview process. If you're interested in facilitating, reach out to the Directors of AISF."
+					"Advising for members who are thinking about working on AI safety, including help with applications to research fellowships (SPAR, MATS, Astra, and similar) and conversations about paths beyond the two defaults of technical research and policy research: grantmaking, comms, strategy research, and generalist roles."
 				]
 			},
 			{
-				"heading": "Should I tell my friends to apply for MAIA programming?",
+				"heading": "Professor and researcher talks",
 				"text": [
-					"Yes! You can also always encourage them to come to socials, when they're hosted."
+					"Talks at MAIA from faculty and outside researchers, coordinated by Hannah Tao (Speaker events lead). Speaker events take RSVPs on Luma."
+				]
+			},
+			{
+				"heading": "Socials",
+				"text": [
+					"Socials at the MAIA office, open to friends and past fellows unless stated otherwise."
+				]
+			},
+			{
+				"heading": "Team building",
+				"text": [
+					"Games nights and other events for members and organizers to get to know each other."
+				]
+			},
+			{
+				"heading": "Meetups",
+				"text": [
+					"One-on-ones, weekly pairs, Big and Little, and group dinners. You set when you are free on the Meetups page in the portal and it schedules from that."
+				]
+			},
+			{
+				"heading": "Campus engagement",
+				"text": [
+					"Tabling, the food truck and other ways MAIA reaches students who have not heard of it."
+				]
+			},
+			{
+				"heading": "Programs with AISST and CBAI",
+				"text": [
+					"MAIA and AISST are separate student groups, both supported by CBAI. Some workshops, talks and socials are open to both groups, and members of each can attend the other's member meetings.",
+					"Programs run by AISST or CBAI, such as their fellowships and Saturday Research Sprints, belong to them. Apply through them and follow their rules."
 				]
 			},
 			{
@@ -135,28 +132,394 @@ export const HANDBOOK: HandbookDoc[] = [
 				]
 			},
 			{
-				"heading": "Is MAIA officially recognized by MIT?",
+				"heading": "Should I tell my friends to apply for MAIA programming?",
 				"text": [
-					"To be written."
+					"Yes! You can also always encourage them to come to socials, when they're hosted."
+				]
+			}
+		]
+	},
+	{
+		"id": "office",
+		"book": "operations",
+		"doc": "1xFtMuExXQS3avu-pbN8P0WtRY2TarltCpvQGhxCVFRc",
+		"tab": "t.tnkjf1q3chaa",
+		"title": "Office policy",
+		"summary": "Organizers have card access to the MAIA office. Members and fellows can use the office when an organizer is there, for example at dinners, reading groups and member meetings. The Card access sub-tab says how card access works. In the office you're always welcome to work at a desk, use a monitor, keyboard and mouse, and help yourself to snacks and drinks. You are welcome to work on whatever you want in the office (for example, problem sets for non-AI classes). We might have to change this policy if office space starts to become an issue. Leave the office clean. Please be mindful of the noise level so that others can work.",
+		"sections": [
+			{
+				"heading": "Can I bring friends to the MAIA office?",
+				"text": [
+					"You are welcome to bring friends or co-workers to the office if at least one of the following conditions is met:",
+					"If you're ever unsure about whether to bring someone, err on the side of asking an exec. You are responsible for anyone you let in.",
+					"We are lucky to have this office space, and we should be careful and intentional with how we use it. Non-members are not allowed to use the MAIA office at will."
+				],
+				"items": [
+					"You are working on a project with at least one other MAIA member.",
+					"You are briefly showing a friend the office, as a one-off.",
+					"You are bringing them to a MAIA social or another open event.",
+					"You are working on alignment-relevant work (run this by an exec first and explain the situation)."
 				]
 			},
 			{
-				"heading": "What is the relationship between MAIA and CBAI?",
+				"heading": "The AISST office",
 				"text": [
-					"The Cambridge Boston Alignment Initiative (CBAI) is a non-profit which supports research and developmental programming relevant to reducing risks from advanced AI. CBAI is the parent organization of both MAIA and AISST, and employs the operations staff listed in the Leadership chapter of Roles and expectations."
+					"MAIA and AISST each have an office, and members of one can use the other's. Ask an exec before your first visit to the AISST office."
 				]
 			},
 			{
-				"heading": "What is the relationship between MAIA and AISST?",
+				"heading": "Reimbursements and conference travel",
 				"text": [
-					"MAIA and AISST (the AI Safety Student Team at Harvard) are parallel student groups under CBAI, with closely connected leadership. Several programs, including workshops, Saturday Research Sprints, talks and joint socials, are open to both. AISST members are invited to attend MAIA member meetings and vice versa.",
-					"AISST has its own office at Harvard. MAIA members are welcome to use the AISST office and AISST members are welcome to use ours. Ask an exec before your first visit."
+					"If you spend money on something for MAIA (food for a member meeting, supplies for an event, a book for a reading group), keep the receipt and ask your project's lead how to submit it. Check with your project's lead or an exec before spending if you're unsure it's covered.",
+					"If you're presenting AI safety research at a conference or workshop, or attending one that's clearly relevant to your work, ask an exec whether MAIA can help cover registration, travel and lodging. Send the conference, dates and a rough cost estimate before you book."
+				]
+			}
+		]
+	},
+	{
+		"id": "card",
+		"book": "operations",
+		"doc": "1xFtMuExXQS3avu-pbN8P0WtRY2TarltCpvQGhxCVFRc",
+		"tab": "t.y3ec68zf10nd",
+		"under": "office",
+		"title": "Card access",
+		"summary": "Who gets card access to the MAIA office and how to get it.",
+		"sections": [
+			{
+				"heading": "Who has it",
+				"text": [
+					"Organizers have card access. Members and fellows can use the office when an organizer is there, for example at dinners and reading groups."
 				]
 			},
 			{
-				"heading": "How does MAIA afford the office?",
+				"heading": "Getting it",
 				"text": [
-					"MAIA is grateful to be supported by Coefficient Giving (formerly Open Philanthropy), a charitable foundation strongly invested in reducing risks from advanced AI."
+					"A request is opened for you when you become an organizer. You can also request it from your account page."
+				]
+			},
+			{
+				"heading": "What each status means",
+				"items": [
+					"Requested: waiting for an exec to approve.",
+					"Approved: an exec has approved it and sent your name for activation.",
+					"Active: your MIT ID opens the door."
+				]
+			},
+			{
+				"heading": "When it ends",
+				"text": [
+					"Your access ends when you stop being an organizer."
+				]
+			},
+			{
+				"heading": "If your card stops working",
+				"text": [
+					"If your account says Active and the door does not open, tell an exec."
+				]
+			}
+		]
+	},
+	{
+		"id": "research",
+		"book": "operations",
+		"doc": "1xFtMuExXQS3avu-pbN8P0WtRY2TarltCpvQGhxCVFRc",
+		"tab": "t.jg5g80fablk4",
+		"title": "Research",
+		"summary": "Supporting student research in AI safety is one of MAIA's core purposes. Many of our members conduct term-time research with MIT faculty, external mentors, or other members.",
+		"sections": [
+			{
+				"heading": "How MAIA supports research",
+				"items": [
+					"Connecting members to professors and grad students. We do not have a formal internal mentor-pairing program, but many senior members can advise on who to reach out to.",
+					"Skilling up. Member meetings, workshops, and upskilling programs such as ARENA.",
+					"Research fellowship applications. Career advising helps members apply to SPAR, MATS, Astra, and similar programs.",
+					"A physical space to do the work.",
+					"Get the necessary skills and knowledge to do research.",
+					"Reach out to grad students and professors you want to work with.",
+					"Do research in classes.",
+					"Do research with other members.",
+					"When possible, submit your research to a conference or workshop."
+				],
+				"text": [
+					"The path we encourage for members who want to do research:"
+				]
+			},
+			{
+				"heading": "SPAR",
+				"text": [
+					"The Supervised Program for Alignment Research (SPAR) matches advisors (typically grad students or professionals) with mentees (typically undergrads) to work on alignment-relevant research projects. We encourage MAIA members interested in technical research to participate."
+				]
+			},
+			{
+				"heading": "Compute",
+				"text": [
+					"If you are doing safety-related ML research and need compute, ask an exec."
+				]
+			}
+		]
+	},
+	{
+		"id": "portal",
+		"book": "operations",
+		"doc": "1xFtMuExXQS3avu-pbN8P0WtRY2TarltCpvQGhxCVFRc",
+		"tab": "t.9h5dqu9oilal",
+		"title": "The portal",
+		"summary": "The MAIA portal is at mitaialignment.org/portal. It keeps MAIA's records: who is on which project, what was done, attendance, applications and decisions. - Using the portal: where things are and how to do the common tasks. - How the portal is run: the rules built into the portal, and what is supposed to match it.",
+		"sections": [
+			{
+				"heading": "What's our Slack policy?",
+				"text": [
+					"Slack is our primary method of communication, so it's important that you're in it and can receive and send messages. All conversation happens there: questions, planning, announcements and anything that needs a reply.",
+					"The portal is for records. It holds who is on which project, what was done, attendance, applications and decisions. It is not a place to message people, and nothing in it sends messages for you. The forum is for longer writing that people come back to. Each project names its Slack channel at the top of its page, so you know where to ask."
+				]
+			}
+		]
+	},
+	{
+		"id": "using",
+		"book": "operations",
+		"doc": "1xFtMuExXQS3avu-pbN8P0WtRY2TarltCpvQGhxCVFRc",
+		"tab": "t.t2ocekidhaki",
+		"under": "portal",
+		"title": "Using the portal",
+		"summary": "Where things are and how to do the common tasks.",
+		"sections": [
+			{
+				"heading": "The dashboard",
+				"text": [
+					"The dashboard has three parts. Yours is what is waiting on you and the hours you have logged. Schedule is your next two weeks and the MAIA calendars. Around MAIA is recent project activity and forum posts.",
+					"The number next to Dashboard in the sidebar is the number of things waiting."
+				]
+			},
+			{
+				"heading": "The sidebar",
+				"items": [
+					"Shared pages are at the top and your projects are below them.",
+					"Drag the right edge to change the width. Double-click the edge to reset it.",
+					"The switch at the bottom changes between light and dark."
+				]
+			},
+			{
+				"heading": "Getting help on a page",
+				"items": [
+					"Press Guide at the bottom of the sidebar for a short walk through the page you are on. It runs by itself the first time you open the dashboard.",
+					"Hover over any button to see what it does.",
+					"Click a person’s name anywhere to see their profile."
+				]
+			},
+			{
+				"heading": "Your profile",
+				"text": [
+					"The Profile tab of your Account page has your bio, year, course and contact details. The other tabs have your notifications, links to the handbook and forms, appreciation and your history. Write a short bio: it is what people see when they click your name."
+				]
+			},
+			{
+				"heading": "Reading and posting in the forum",
+				"items": [
+					"Members can start posts. Everyone can read, react and comment.",
+					"Select text in a post to react to it, add a margin note or quote it in a comment.",
+					"Two example posts show how this works: “How to use the forum” and “Example: an annotated article”."
+				]
+			},
+			{
+				"heading": "Reactions, votes and karma",
+				"items": [
+					"A reaction (Agree, Disagree, Insightful, Crux, Unclear, Needs evidence) says what you think of a claim.",
+					"The arrows on a comment are votes on whether it was worth reading, whichever side it took. A comment’s score stops at -5.",
+					"Karma is the total of the votes on your comments. It shows next to your name and has no other effect."
+				]
+			},
+			{
+				"heading": "Working on a project",
+				"items": [
+					"A project’s page shows who is on it, leads first, and the hours each person has logged.",
+					"To log activity, write a short description and enter the hours and date. A few words is enough: “week 7 curriculum”. AISF facilitation is logged automatically.",
+					"Mark yourself inactive if you want to stay on the project without getting reminders."
+				]
+			},
+			{
+				"heading": "Project pages",
+				"items": [
+					"Every project has an Overview page for describing the project and linking its documents. Formatted text you paste keeps its links and lists.",
+					"Each page shows who can see it. Leads and exec can change that."
+				]
+			},
+			{
+				"heading": "Starting and running a project",
+				"items": [
+					"Anyone can propose a project. It appears once an exec approves it.",
+					"Leads change people’s roles, the project’s symbol, its visibility and who can join under Settings.",
+					"Leads also set the project’s Slack channel under Settings. It shows at the top of the project once filled in.",
+					"One lead is the point of contact, the person to go to about the project. It is the first lead unless a lead names another.",
+					"Leads and exec can archive a project. It leaves everyone’s sidebar and stays readable under Archived on the Projects page. A lead or exec can restore it."
+				]
+			},
+			{
+				"heading": "Taking attendance (facilitators)",
+				"items": [
+					"Sessions opens on attendance. Mark each fellow Present or Excused. Leave a fellow unmarked if they did not come.",
+					"A fellow who is at another cohort that week stays on your list, greyed out. Mark a visitor as Make-up.",
+					"Star a fellow who stood out and write a few words about why."
+				]
+			},
+			{
+				"heading": "Missing a session (facilitators)",
+				"text": [
+					"Say so on the session page. The other facilitators are told and one of them can cover it. You get three hours on the AISF facilitation project for every session you run, without logging it."
+				]
+			},
+			{
+				"heading": "Reviewing member applications",
+				"items": [
+					"An application shows the answers next to the applicant’s AISF attendance, facilitators’ standout notes and other reviewers’ comments.",
+					"Pick a decision, add a comment if you have one, and press Save. You can change it later.",
+					"If an application was checked for AI writing, the flagged passages are highlighted. Weigh it along with everything else."
+				]
+			},
+			{
+				"heading": "Forecasting",
+				"items": [
+					"Give a probability for each open question. You can change it until the question closes.",
+					"Members can ask questions. Exec resolve them according to the question’s wording.",
+					"The leaderboard compares you with other forecasters on the same questions, so answering only easy questions does not help. You are ranked after five of your questions resolve."
+				]
+			},
+			{
+				"heading": "Meetups",
+				"items": [
+					"Set when you can meet once. One-on-ones, weekly pairs and group dinners are scheduled from it.",
+					"Opt in to weekly pairs to meet one new person each week.",
+					"You can ask for a Big or offer to be one."
+				]
+			},
+			{
+				"heading": "Calendars",
+				"text": [
+					"The dashboard lists the MAIA calendars you are allowed to see. “Add to my calendar” subscribes your own Google Calendar to one."
+				]
+			}
+		]
+	},
+	{
+		"id": "decisions",
+		"book": "operations",
+		"doc": "1xFtMuExXQS3avu-pbN8P0WtRY2TarltCpvQGhxCVFRc",
+		"tab": "t.gf4vssq90srx",
+		"under": "portal",
+		"title": "How the portal is run",
+		"summary": "The rules built into the portal, and what is supposed to match it.",
+		"sections": [
+			{
+				"heading": "Records here, conversation in Slack",
+				"text": [
+					"The portal keeps records and is not used for communication. It has no messaging, and features are not added to replace Slack. Where the portal needs to point at a conversation, it names the Slack channel as plain text."
+				]
+			},
+			{
+				"heading": "Checks",
+				"text": [
+					"The Checks page lists what is missing or miswired: projects without a lead or a Slack channel, a channel name that does not exist in Slack, cohorts without a facilitator, and handbook chapters without a Google Doc. Only exec can see it.",
+					"Checking a channel against Slack needs a Slack connection, which is not set up yet. Until then those lines say “Not checked”."
+				]
+			},
+			{
+				"heading": "Projects come first",
+				"text": [
+					"The portal’s list of projects is the reference for how MAIA’s work is organised. Airtable and Google Drive should follow the same structure."
+				]
+			},
+			{
+				"heading": "Google Drive",
+				"text": [
+					"The plan is one folder per project. Everyone on the project can edit the folder, and the people who can see the project can view it. A folder is never set to “anyone with the link”.",
+					"This is not built yet. Until it is, leads share folders by hand to match."
+				]
+			},
+			{
+				"heading": "Airtable",
+				"text": [
+					"Forms still write to Airtable and the portal reads from it. Membership applications are fetched from the application tables every ten minutes. Reviews saved in the portal stay in the portal for now."
+				]
+			},
+			{
+				"heading": "The handbook",
+				"text": [
+					"The handbook is three Google Docs, each with a tab for each chapter. The text shown in the portal is copied from them, so edit the doc and ask for the handbook to be refreshed."
+				]
+			},
+			{
+				"heading": "Who can see projects",
+				"items": [
+					"A project is visible to members and up, to organizers, or to exec only. The Projects page shows which.",
+					"A project’s people and activity are visible to everyone who can see the project.",
+					"A project’s pages follow the project’s setting. A page can also be limited to leads and exec."
+				]
+			},
+			{
+				"heading": "Who can see applications and feedback",
+				"items": [
+					"Membership applications go to exec, and to facilitators for applicants from their own cohorts. Applicants cannot see reviews.",
+					"Fellows’ ratings and comments on the weekly form go only to the directors of AISF. Facilitators can see that a form was submitted."
+				]
+			},
+			{
+				"heading": "Who can see people and calendars",
+				"items": [
+					"Everyone in the directory can see each person’s past involvement by term: fellow, facilitator, member.",
+					"Calendar events are shown by role: public, members, organizers, exec."
+				]
+			},
+			{
+				"heading": "Roles and titles",
+				"text": [
+					"Only exec can change someone’s role or titles, from the People page, after pressing Edit roles. A person who stops being an organizer loses their titles."
+				]
+			},
+			{
+				"heading": "Hours",
+				"items": [
+					"Each facilitator who runs an AISF session gets three hours for it. If someone covers the session, they get the hours.",
+					"People on a project are reminded to log activity after ten days. Anyone who has logged nothing ten days after the reminder is marked inactive. Inactive people are not reminded."
+				]
+			},
+			{
+				"heading": "Reminders",
+				"text": [
+					"Reminders are shown on the dashboard. Email and Slack reminders are not sent yet."
+				]
+			},
+			{
+				"heading": "Attendance",
+				"items": [
+					"A fellow is marked Present, Make-up (at another cohort’s session) or Excused. There is no Absent mark.",
+					"Make-ups do not need approval. The fellow picks the session and both sets of facilitators are told."
+				]
+			},
+			{
+				"heading": "Reviewing applications",
+				"items": [
+					"Reviewers choose from the same decisions as the Airtable columns: Strong accept through Strong reject, plus Interview and Auto-AISF.",
+					"The final outcome is recorded in Airtable and shown in the portal."
+				]
+			},
+			{
+				"heading": "AI-writing checks",
+				"text": [
+					"The written answers of undecided applications are sent to Pangram, which estimates how much was written by AI. The applicant’s name and email are not sent. Each check costs money."
+				]
+			},
+			{
+				"heading": "The forum",
+				"items": [
+					"Votes and reactions are separate. A comment’s score stops at -5.",
+					"Karma is the total of the votes on a person’s comments. It does not change what they can do."
+				]
+			},
+			{
+				"heading": "Signing in",
+				"items": [
+					"You sign in with a link emailed to the address MAIA has for you. The session lasts six months on that browser.",
+					"MIT single sign-on is planned as a second way in. People without MIT accounts will keep the emailed link."
 				]
 			}
 		]
@@ -478,6 +841,12 @@ export const HANDBOOK: HandbookDoc[] = [
 		"summary": "What a facilitator does during the term.",
 		"sections": [
 			{
+				"heading": "How are facilitators chosen for AI Safety Fundamentals?",
+				"text": [
+					"MAIA leadership reaches out to specific people we think might be good facilitators. Sometimes there is an associated interview process. If you're interested in facilitating, reach out to the Directors of AISF."
+				]
+			},
+			{
 				"heading": "Each week",
 				"text": [
 					"Run your cohort’s session every week of the term. Do the readings beforehand."
@@ -528,457 +897,78 @@ export const HANDBOOK: HandbookDoc[] = [
 		]
 	},
 	{
-		"id": "programming",
-		"book": "operations",
-		"doc": "1xFtMuExXQS3avu-pbN8P0WtRY2TarltCpvQGhxCVFRc",
-		"tab": "t.87acgbw1olq8",
-		"title": "Programming",
-		"summary": "Each program below is a project in the portal. Its page says who leads it and names its Slack channel, and you can ask to join from the Projects page.",
+		"id": "mission",
+		"book": "community",
+		"doc": "1C9Uv5kOBPROB2vWx2kQ_mFQOglADRJ8bU1v7yxO7vbs",
+		"tab": "t.z9fvsdzd5nna",
+		"title": "About MAIA",
+		"summary": "The mission of MIT AI Alignment (MAIA) is to reduce catastrophic risks from advanced AI. We support students through AI safety education, research, and career development.",
 		"sections": [
 			{
-				"heading": "Member meetings",
+				"heading": "Who is part of MAIA",
 				"text": [
-					"A regular meeting for members. At each meeting we read and discuss a recent paper or reading. No preparation is required.",
-					"Each meeting has a lead who is loosely in charge of facilitating the discussion. The Member meetings project page says who is leading and how readings are chosen."
+					"MIT undergraduate and graduate students, along with researchers and students from across Boston."
 				]
 			},
 			{
-				"heading": "AI Safety Fundamentals",
-				"text": [
-					"AISF is MAIA's flagship introductory fellowship, covering the fundamentals of AI safety. It runs three times a year (fall, spring and summer). Fellows meet once a week in a cohort with one or two facilitators and work through the same curriculum. Most members joined MAIA through it. Expect it to be competitive.",
-					"The curriculum is public at mitaialignment.org/aisf. Run by the Directors of AISF (April Sun, Daniel Wu and David Zhang). Facilitating AISF, in Roles and expectations, is for facilitators."
+				"heading": "What we do",
+				"items": [
+					"Education: the AI Safety Fundamentals fellowship, member meetings and workshops.",
+					"Research: research programs for students who want to work on technical or governance problems.",
+					"Careers: advising for students who are thinking about working on AI safety."
 				]
 			},
 			{
-				"heading": "AI safety workshops",
+				"heading": "Who supports MAIA",
 				"text": [
-					"Upskilling workshops for members, technical and policy."
+					"MAIA is supported by the Cambridge Boston Alignment Initiative (CBAI), with funding from Coefficient Giving. AISST, at Harvard, is our sister group."
 				]
 			},
 			{
-				"heading": "Upskilling",
+				"heading": "How does MAIA afford the office?",
 				"text": [
-					"Technical upskilling such as ARENA, in the terms it runs."
+					"MAIA is grateful to be supported by Coefficient Giving (formerly Open Philanthropy), a charitable foundation strongly invested in reducing risks from advanced AI."
 				]
 			},
 			{
-				"heading": "Career advising",
+				"heading": "What is the relationship between MAIA and CBAI?",
 				"text": [
-					"Advising for members who are thinking about working on AI safety, including help with applications to research fellowships (SPAR, MATS, Astra, and similar) and conversations about paths beyond the two defaults of technical research and policy research: grantmaking, comms, strategy research, and generalist roles."
+					"The Cambridge Boston Alignment Initiative (CBAI) is a non-profit which supports research and developmental programming relevant to reducing risks from advanced AI. CBAI is the parent organization of both MAIA and AISST, and employs the operations staff listed in the Leadership chapter of Roles and expectations."
 				]
 			},
 			{
-				"heading": "Professor and researcher talks",
+				"heading": "What is the relationship between MAIA and AISST?",
 				"text": [
-					"Talks at MAIA from faculty and outside researchers, coordinated by Hannah Tao (Speaker events lead). Speaker events take RSVPs on Luma."
+					"MAIA and AISST (the AI Safety Student Team at Harvard) are parallel student groups under CBAI, with closely connected leadership. Several programs, including workshops, Saturday Research Sprints, talks and joint socials, are open to both. AISST members are invited to attend MAIA member meetings and vice versa.",
+					"AISST has its own office at Harvard. MAIA members are welcome to use the AISST office and AISST members are welcome to use ours. Ask an exec before your first visit."
 				]
 			},
 			{
-				"heading": "Socials",
+				"heading": "Is MAIA officially recognized by MIT?",
 				"text": [
-					"Socials at the MAIA office, open to friends and past fellows unless stated otherwise."
-				]
-			},
-			{
-				"heading": "Team building",
-				"text": [
-					"Games nights and other events for members and organizers to get to know each other."
-				]
-			},
-			{
-				"heading": "Meetups",
-				"text": [
-					"One-on-ones, weekly pairs, Big and Little, and group dinners. You set when you are free on the Meetups page in the portal and it schedules from that."
-				]
-			},
-			{
-				"heading": "Campus engagement",
-				"text": [
-					"Tabling, the food truck and other ways MAIA reaches students who have not heard of it."
-				]
-			},
-			{
-				"heading": "Programs with AISST and CBAI",
-				"text": [
-					"MAIA and AISST are separate student groups, both supported by CBAI. Some workshops, talks and socials are open to both groups, and members of each can attend the other's member meetings.",
-					"Programs run by AISST or CBAI, such as their fellowships and Saturday Research Sprints, belong to them. Apply through them and follow their rules."
+					"To be written."
 				]
 			}
 		]
 	},
 	{
-		"id": "office",
-		"book": "operations",
-		"doc": "1xFtMuExXQS3avu-pbN8P0WtRY2TarltCpvQGhxCVFRc",
-		"tab": "t.tnkjf1q3chaa",
-		"title": "Office policy",
-		"summary": "Organizers have card access to the MAIA office. Members and fellows can use the office when an organizer is there, for example at dinners, reading groups and member meetings. The Card access sub-tab says how card access works. In the office you're always welcome to work at a desk, use a monitor, keyboard and mouse, and help yourself to snacks and drinks. You are welcome to work on whatever you want in the office (for example, problem sets for non-AI classes). We might have to change this policy if office space starts to become an issue. Leave the office clean. Please be mindful of the noise level so that others can work.",
+		"id": "community",
+		"book": "community",
+		"doc": "1C9Uv5kOBPROB2vWx2kQ_mFQOglADRJ8bU1v7yxO7vbs",
+		"tab": "t.8uua4mucna5y",
+		"title": "Community health",
+		"summary": "We want MAIA to be a welcoming, inclusive community for all of our members. Our expectations for MAIA members include: - Treating each other with respect and contributing to a welcoming environment, in the office, in Slack and in the forum. - Being thoughtful about conducting conversations on serious topics without making others (including other members) feel like our community is too intense or overwhelming. - Sharing knowledge and resources to support one another's growth and learning, and taking care not to make others feel less welcome if they're unfamiliar with a given topic. - When you disagree, saying what you think is wrong with the argument and leaving the person out of it.",
 		"sections": [
 			{
-				"heading": "Can I bring friends to the MAIA office?",
+				"heading": "Talking about heavy topics",
 				"text": [
-					"You are welcome to bring friends or co-workers to the office if at least one of the following conditions is met:",
-					"If you're ever unsure about whether to bring someone, err on the side of asking an exec. You are responsible for anyone you let in.",
-					"We are lucky to have this office space, and we should be careful and intentional with how we use it. Non-members are not allowed to use the MAIA office at will."
-				],
-				"items": [
-					"You are working on a project with at least one other MAIA member.",
-					"You are briefly showing a friend the office, as a one-off.",
-					"You are bringing them to a MAIA social or another open event.",
-					"You are working on alignment-relevant work (run this by an exec first and explain the situation)."
+					"A lot of what we discuss is frightening if you take it seriously, and people are at different points with it. Pay attention to who is in the room. If someone looks overwhelmed, slow down or change the subject."
 				]
 			},
 			{
-				"heading": "The AISST office",
+				"heading": "If something goes wrong",
 				"text": [
-					"MAIA and AISST each have an office, and members of one can use the other's. Ask an exec before your first visit to the AISST office."
-				]
-			},
-			{
-				"heading": "Reimbursements and conference travel",
-				"text": [
-					"If you spend money on something for MAIA (food for a member meeting, supplies for an event, a book for a reading group), keep the receipt and ask your project's lead how to submit it. Check with your project's lead or an exec before spending if you're unsure it's covered.",
-					"If you're presenting AI safety research at a conference or workshop, or attending one that's clearly relevant to your work, ask an exec whether MAIA can help cover registration, travel and lodging. Send the conference, dates and a rough cost estimate before you book."
-				]
-			}
-		]
-	},
-	{
-		"id": "card",
-		"book": "operations",
-		"doc": "1xFtMuExXQS3avu-pbN8P0WtRY2TarltCpvQGhxCVFRc",
-		"tab": "t.y3ec68zf10nd",
-		"under": "office",
-		"title": "Card access",
-		"summary": "Who gets card access to the MAIA office and how to get it.",
-		"sections": [
-			{
-				"heading": "Who has it",
-				"text": [
-					"Organizers have card access. Members and fellows can use the office when an organizer is there, for example at dinners and reading groups."
-				]
-			},
-			{
-				"heading": "Getting it",
-				"text": [
-					"A request is opened for you when you become an organizer. You can also request it from your account page."
-				]
-			},
-			{
-				"heading": "What each status means",
-				"items": [
-					"Requested: waiting for an exec to approve.",
-					"Approved: an exec has approved it and sent your name for activation.",
-					"Active: your MIT ID opens the door."
-				]
-			},
-			{
-				"heading": "When it ends",
-				"text": [
-					"Your access ends when you stop being an organizer."
-				]
-			},
-			{
-				"heading": "If your card stops working",
-				"text": [
-					"If your account says Active and the door does not open, tell an exec."
-				]
-			}
-		]
-	},
-	{
-		"id": "research",
-		"book": "operations",
-		"doc": "1xFtMuExXQS3avu-pbN8P0WtRY2TarltCpvQGhxCVFRc",
-		"tab": "t.jg5g80fablk4",
-		"title": "Research",
-		"summary": "Supporting student research in AI safety is one of MAIA's core purposes. Many of our members conduct term-time research with MIT faculty, external mentors, or other members.",
-		"sections": [
-			{
-				"heading": "How MAIA supports research",
-				"items": [
-					"Connecting members to professors and grad students. We do not have a formal internal mentor-pairing program, but many senior members can advise on who to reach out to.",
-					"Skilling up. Member meetings, workshops, and upskilling programs such as ARENA.",
-					"Research fellowship applications. Career advising helps members apply to SPAR, MATS, Astra, and similar programs.",
-					"A physical space to do the work.",
-					"Get the necessary skills and knowledge to do research.",
-					"Reach out to grad students and professors you want to work with.",
-					"Do research in classes.",
-					"Do research with other members.",
-					"When possible, submit your research to a conference or workshop."
-				],
-				"text": [
-					"The path we encourage for members who want to do research:"
-				]
-			},
-			{
-				"heading": "SPAR",
-				"text": [
-					"The Supervised Program for Alignment Research (SPAR) matches advisors (typically grad students or professionals) with mentees (typically undergrads) to work on alignment-relevant research projects. We encourage MAIA members interested in technical research to participate."
-				]
-			},
-			{
-				"heading": "Compute",
-				"text": [
-					"If you are doing safety-related ML research and need compute, ask an exec."
-				]
-			}
-		]
-	},
-	{
-		"id": "portal",
-		"book": "operations",
-		"doc": "1xFtMuExXQS3avu-pbN8P0WtRY2TarltCpvQGhxCVFRc",
-		"tab": "t.9h5dqu9oilal",
-		"title": "The portal",
-		"summary": "The MAIA portal is at mitaialignment.org/portal. It keeps MAIA's records: who is on which project, what was done, attendance, applications and decisions. - Using the portal: where things are and how to do the common tasks. - How the portal is run: the rules built into the portal, and what is supposed to match it.",
-		"sections": []
-	},
-	{
-		"id": "using",
-		"book": "operations",
-		"doc": "1xFtMuExXQS3avu-pbN8P0WtRY2TarltCpvQGhxCVFRc",
-		"tab": "t.t2ocekidhaki",
-		"under": "portal",
-		"title": "Using the portal",
-		"summary": "Where things are and how to do the common tasks.",
-		"sections": [
-			{
-				"heading": "The dashboard",
-				"text": [
-					"The dashboard has three parts. Yours is what is waiting on you and the hours you have logged. Schedule is your next two weeks and the MAIA calendars. Around MAIA is recent project activity and forum posts.",
-					"The number next to Dashboard in the sidebar is the number of things waiting."
-				]
-			},
-			{
-				"heading": "The sidebar",
-				"items": [
-					"Shared pages are at the top and your projects are below them.",
-					"Drag the right edge to change the width. Double-click the edge to reset it.",
-					"The switch at the bottom changes between light and dark."
-				]
-			},
-			{
-				"heading": "Getting help on a page",
-				"items": [
-					"Press Guide at the bottom of the sidebar for a short walk through the page you are on. It runs by itself the first time you open the dashboard.",
-					"Hover over any button to see what it does.",
-					"Click a person’s name anywhere to see their profile."
-				]
-			},
-			{
-				"heading": "Your profile",
-				"text": [
-					"The Profile tab of your Account page has your bio, year, course and contact details. The other tabs have your notifications, links to the handbook and forms, appreciation and your history. Write a short bio: it is what people see when they click your name."
-				]
-			},
-			{
-				"heading": "Reading and posting in the forum",
-				"items": [
-					"Members can start posts. Everyone can read, react and comment.",
-					"Select text in a post to react to it, add a margin note or quote it in a comment.",
-					"Two example posts show how this works: “How to use the forum” and “Example: an annotated article”."
-				]
-			},
-			{
-				"heading": "Reactions, votes and karma",
-				"items": [
-					"A reaction (Agree, Disagree, Insightful, Crux, Unclear, Needs evidence) says what you think of a claim.",
-					"The arrows on a comment are votes on whether it was worth reading, whichever side it took. A comment’s score stops at -5.",
-					"Karma is the total of the votes on your comments. It shows next to your name and has no other effect."
-				]
-			},
-			{
-				"heading": "Working on a project",
-				"items": [
-					"A project’s page shows who is on it, leads first, and the hours each person has logged.",
-					"To log activity, write a short description and enter the hours and date. A few words is enough: “week 7 curriculum”. AISF facilitation is logged automatically.",
-					"Mark yourself inactive if you want to stay on the project without getting reminders."
-				]
-			},
-			{
-				"heading": "Project pages",
-				"items": [
-					"Every project has an Overview page for describing the project and linking its documents. Formatted text you paste keeps its links and lists.",
-					"Each page shows who can see it. Leads and exec can change that."
-				]
-			},
-			{
-				"heading": "Starting and running a project",
-				"items": [
-					"Anyone can propose a project. It appears once an exec approves it.",
-					"Leads change people’s roles, the project’s symbol, its visibility and who can join under Settings.",
-					"Leads also set the project’s Slack channel under Settings. It shows at the top of the project once filled in.",
-					"One lead is the point of contact, the person to go to about the project. It is the first lead unless a lead names another.",
-					"Leads and exec can archive a project. It leaves everyone’s sidebar and stays readable under Archived on the Projects page. A lead or exec can restore it."
-				]
-			},
-			{
-				"heading": "Taking attendance (facilitators)",
-				"items": [
-					"Sessions opens on attendance. Mark each fellow Present or Excused. Leave a fellow unmarked if they did not come.",
-					"A fellow who is at another cohort that week stays on your list, greyed out. Mark a visitor as Make-up.",
-					"Star a fellow who stood out and write a few words about why."
-				]
-			},
-			{
-				"heading": "Missing a session (facilitators)",
-				"text": [
-					"Say so on the session page. The other facilitators are told and one of them can cover it. You get three hours on the AISF facilitation project for every session you run, without logging it."
-				]
-			},
-			{
-				"heading": "Reviewing member applications",
-				"items": [
-					"An application shows the answers next to the applicant’s AISF attendance, facilitators’ standout notes and other reviewers’ comments.",
-					"Pick a decision, add a comment if you have one, and press Save. You can change it later.",
-					"If an application was checked for AI writing, the flagged passages are highlighted. Weigh it along with everything else."
-				]
-			},
-			{
-				"heading": "Forecasting",
-				"items": [
-					"Give a probability for each open question. You can change it until the question closes.",
-					"Members can ask questions. Exec resolve them according to the question’s wording.",
-					"The leaderboard compares you with other forecasters on the same questions, so answering only easy questions does not help. You are ranked after five of your questions resolve."
-				]
-			},
-			{
-				"heading": "Meetups",
-				"items": [
-					"Set when you can meet once. One-on-ones, weekly pairs and group dinners are scheduled from it.",
-					"Opt in to weekly pairs to meet one new person each week.",
-					"You can ask for a Big or offer to be one."
-				]
-			},
-			{
-				"heading": "Calendars",
-				"text": [
-					"The dashboard lists the MAIA calendars you are allowed to see. “Add to my calendar” subscribes your own Google Calendar to one."
-				]
-			}
-		]
-	},
-	{
-		"id": "decisions",
-		"book": "operations",
-		"doc": "1xFtMuExXQS3avu-pbN8P0WtRY2TarltCpvQGhxCVFRc",
-		"tab": "t.gf4vssq90srx",
-		"under": "portal",
-		"title": "How the portal is run",
-		"summary": "The rules built into the portal, and what is supposed to match it.",
-		"sections": [
-			{
-				"heading": "Records here, conversation in Slack",
-				"text": [
-					"The portal keeps records and is not used for communication. It has no messaging, and features are not added to replace Slack. Where the portal needs to point at a conversation, it names the Slack channel as plain text."
-				]
-			},
-			{
-				"heading": "Checks",
-				"text": [
-					"The Checks page lists what is missing or miswired: projects without a lead or a Slack channel, a channel name that does not exist in Slack, cohorts without a facilitator, and handbook chapters without a Google Doc. Only exec can see it.",
-					"Checking a channel against Slack needs a Slack connection, which is not set up yet. Until then those lines say “Not checked”."
-				]
-			},
-			{
-				"heading": "Projects come first",
-				"text": [
-					"The portal’s list of projects is the reference for how MAIA’s work is organised. Airtable and Google Drive should follow the same structure."
-				]
-			},
-			{
-				"heading": "Google Drive",
-				"text": [
-					"The plan is one folder per project. Everyone on the project can edit the folder, and the people who can see the project can view it. A folder is never set to “anyone with the link”.",
-					"This is not built yet. Until it is, leads share folders by hand to match."
-				]
-			},
-			{
-				"heading": "Airtable",
-				"text": [
-					"Forms still write to Airtable and the portal reads from it. Membership applications are fetched from the application tables every ten minutes. Reviews saved in the portal stay in the portal for now."
-				]
-			},
-			{
-				"heading": "The handbook",
-				"text": [
-					"The handbook is three Google Docs, each with a tab for each chapter. The text shown in the portal is copied from them, so edit the doc and ask for the handbook to be refreshed."
-				]
-			},
-			{
-				"heading": "Who can see projects",
-				"items": [
-					"A project is visible to members and up, to organizers, or to exec only. The Projects page shows which.",
-					"A project’s people and activity are visible to everyone who can see the project.",
-					"A project’s pages follow the project’s setting. A page can also be limited to leads and exec."
-				]
-			},
-			{
-				"heading": "Who can see applications and feedback",
-				"items": [
-					"Membership applications go to exec, and to facilitators for applicants from their own cohorts. Applicants cannot see reviews.",
-					"Fellows’ ratings and comments on the weekly form go only to the directors of AISF. Facilitators can see that a form was submitted."
-				]
-			},
-			{
-				"heading": "Who can see people and calendars",
-				"items": [
-					"Everyone in the directory can see each person’s past involvement by term: fellow, facilitator, member.",
-					"Calendar events are shown by role: public, members, organizers, exec."
-				]
-			},
-			{
-				"heading": "Roles and titles",
-				"text": [
-					"Only exec can change someone’s role or titles, from the People page, after pressing Edit roles. A person who stops being an organizer loses their titles."
-				]
-			},
-			{
-				"heading": "Hours",
-				"items": [
-					"Each facilitator who runs an AISF session gets three hours for it. If someone covers the session, they get the hours.",
-					"People on a project are reminded to log activity after ten days. Anyone who has logged nothing ten days after the reminder is marked inactive. Inactive people are not reminded."
-				]
-			},
-			{
-				"heading": "Reminders",
-				"text": [
-					"Reminders are shown on the dashboard. Email and Slack reminders are not sent yet."
-				]
-			},
-			{
-				"heading": "Attendance",
-				"items": [
-					"A fellow is marked Present, Make-up (at another cohort’s session) or Excused. There is no Absent mark.",
-					"Make-ups do not need approval. The fellow picks the session and both sets of facilitators are told."
-				]
-			},
-			{
-				"heading": "Reviewing applications",
-				"items": [
-					"Reviewers choose from the same decisions as the Airtable columns: Strong accept through Strong reject, plus Interview and Auto-AISF.",
-					"The final outcome is recorded in Airtable and shown in the portal."
-				]
-			},
-			{
-				"heading": "AI-writing checks",
-				"text": [
-					"The written answers of undecided applications are sent to Pangram, which estimates how much was written by AI. The applicant’s name and email are not sent. Each check costs money."
-				]
-			},
-			{
-				"heading": "The forum",
-				"items": [
-					"Votes and reactions are separate. A comment’s score stops at -5.",
-					"Karma is the total of the votes on a person’s comments. It does not change what they can do."
-				]
-			},
-			{
-				"heading": "Signing in",
-				"items": [
-					"You sign in with a link emailed to the address MAIA has for you. The session lasts six months on that browser.",
-					"MIT single sign-on is planned as a second way in. People without MIT accounts will keep the emailed link."
+					"If you ever feel overwhelmed or uncomfortable because of an interaction you have at MAIA, please reach out to an exec member you trust. Any reason you might ever want to reach out is a good enough reason to do so, whether it's feelings of imposter syndrome, feeling weird about an interaction at MAIA, or anything else, no matter how big or small. You do not need to decide first whether it is serious enough."
 				]
 			}
 		]
