@@ -1,7 +1,7 @@
 <script lang="ts">
 	import '$lib/portal/portal.css';
 	import { page } from '$app/stores';
-	import { afterNavigate, goto } from '$app/navigation';
+	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { cubicOut } from 'svelte/easing';
 	import { crossfade, fly, slide } from 'svelte/transition';
@@ -13,7 +13,8 @@
 	import { ROLES, can, directsAisf, runsOperations } from '$lib/portal/model';
 	import { theme } from '$lib/stores/theme';
 	import { tips } from '$lib/portal/tips';
-	import { offerPush, startApp } from '$lib/portal/native';
+	import { inApp, offerPush, platform, ready, startApp, tick } from '$lib/portal/native';
+	import PullRefresh from '$lib/portal/components/PullRefresh.svelte';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import ProfileCard from '$lib/portal/components/ProfileCard.svelte';
 	import Tour from '$lib/portal/components/Tour.svelte';
@@ -35,7 +36,32 @@
 	if (data.portal) connect(data.portal);
 	// Motion. Everything here is switched off for people who ask for reduced motion.
 	const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-	const enter = { y: calm ? 0 : 10, duration: calm ? 0 : 240, easing: cubicOut };
+	let enter = { x: 0, y: calm ? 0 : 10, opacity: 0, duration: calm ? 0 : 240, easing: cubicOut };
+	// In the phone app pages move the way a phone's own apps do: switching tabs is a quick fade in place, going
+	// deeper slides the new page in from the right, and coming back slides it in from the left.
+	const app = inApp();
+	const depth = (path: string) => path.split('/').filter(Boolean).length;
+	beforeNavigate(({ from, to, type }) => {
+		if (!app || calm || !from?.url || !to?.url || from.url.pathname === to.url.pathname) return;
+		// Swiping back on an iPhone already slid the old page away under the finger: the page just appears.
+		if (type === 'popstate' && platform() === 'ios') return void (enter = { ...enter, x: 0, y: 0, opacity: 1, duration: 0 });
+		const tab = (url: URL) => nav.some(item => item.phone && item.href === url.pathname);
+		const step = tab(from.url) && tab(to.url) ? 0 : Math.sign(depth(to.url.pathname) - depth(from.url.pathname));
+		enter = step === 0
+			? { x: 0, y: 0, opacity: 0.4, duration: 140, easing: cubicOut }
+			: { x: step * 36, y: 0, opacity: 0.3, duration: 260, easing: cubicOut };
+	});
+	// Tapping the tab you are already on goes back to the top of it, and every tab tap is felt.
+	function tabTap(event: MouseEvent) {
+		if (!app) return;
+		const link = (event.target as HTMLElement).closest<HTMLAnchorElement>('.p-nav a, .p-nav .more-toggle');
+		if (!link) return;
+		tick();
+		if (link.getAttribute('aria-current') === 'page' && link.pathname === $page.url.pathname) {
+			event.preventDefault();
+			window.scrollTo({ top: 0, behavior: 'smooth' });
+		}
+	}
 	// The highlight behind the current sidebar entry slides from the old entry to the new one.
 	const [send, receive] = crossfade({ duration: calm ? 0 : 260, easing: cubicOut });
 
@@ -51,6 +77,8 @@
 	onMount(() => {
 		// Inside the MAIA phone app: safe-area padding, and Google sign-in coming back from the system browser.
 		startApp();
+		// The first screen is drawn: the app's splash can go.
+		requestAnimationFrame(() => ready());
 		// The first time this browser opens the demo with the local Slack file present, the real
 		// data loads by itself. After that it is the button (Reset brings back the examples).
 		hasLocalData().then(found => {
@@ -249,7 +277,8 @@
 	let tour: Tour;
 	let guided = false;
 	afterNavigate(() => (more = false));
-	$: moreActive = nav.some(item => !item.phone && current(item.href, $page.url.pathname));
+	// Inside a tab (a project's page under Projects) that tab is lit, not More.
+	$: moreActive = nav.some(item => !item.phone && current(item.href, $page.url.pathname)) && !sections.some(section => section.phone && $page.url.pathname.startsWith(section.href));
 	// The attendance record opens from Events, so Events stays highlighted on it. The
 	// Projects entry is the list only; a project's own page lights up its sidebar entry.
 	// Whether a view beneath a sidebar entry is the page on show.
@@ -276,6 +305,7 @@
 		<DutyFlags />
 		<ConfirmModal />
 		<Tour bind:this={tour} bind:available={guided} />
+		{#if app}<PullRefresh />{/if}
 		<div class="p-shell" class:rail={fold.rail} class:dragging style:--p-side-w="{Math.max(WIDTH.min, Math.min(WIDTH.max, fold.width || WIDTH.start))}px">
 			<aside class="p-side">
 				{#if !fold.rail}<div class="p-resize" role="separator" aria-orientation="vertical" aria-label="Resize the sidebar" title="Drag to resize the sidebar. Double-click to reset." on:pointerdown|preventDefault={resize} on:dblclick={() => setFold({ width: WIDTH.start })}></div>{/if}
@@ -290,7 +320,8 @@
 						<i class="fa-solid {fold.rail ? 'fa-angles-right' : 'fa-angles-left'}" aria-hidden="true"></i>
 					</button>
 				</div>
-				<nav class="p-nav" class:more aria-label="MAIA portal">
+				<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-noninteractive-element-interactions -->
+				<nav class="p-nav" class:more aria-label="MAIA portal" on:click={tabTap}>
 					{#each general as item}
 						<a href={item.href} class:extra={!item.phone} aria-current={current(item.href, $page.url.pathname) ? 'page' : undefined} title={ABOUT[item.href] ?? item.label} data-tip-label={item.label} data-tip-side="right">
 							{#if current(item.href, $page.url.pathname)}<span class="p-pill" in:receive={{ key: 'nav' }} out:send={{ key: 'nav' }}></span>{/if}
@@ -300,7 +331,7 @@
 					{/each}
 					<!-- Activities, then Projects: each a label that opens the full list, then this person's own. -->
 					{#each sections as section (section.id)}
-						<a href={section.href} class="p-nav-head" class:extra={!section.phone} aria-current={current(section.href, $page.url.pathname) ? 'page' : undefined} title={ABOUT[section.href] ?? section.label} data-tip-label={section.label} data-tip-side="right">
+						<a href={section.href} class="p-nav-head" class:extra={!section.phone} class:within={section.phone && $page.url.pathname.startsWith(section.href) && !current(section.href, $page.url.pathname)} aria-current={current(section.href, $page.url.pathname) ? 'page' : undefined} title={ABOUT[section.href] ?? section.label} data-tip-label={section.label} data-tip-side="right">
 							<i class={section.icon} aria-hidden="true"></i><span class="long">{section.label}</span><span class="short">{section.label}</span>
 							{#if counts[section.href]}<span class="p-count" title="{counts[section.href]} waiting">{counts[section.href]}</span>{/if}
 						</a>
@@ -368,7 +399,9 @@
 					</div>
 				</div>
 			</aside>
-			<main class="p-main">
+			<!-- In the app the open menu dims the page behind it, and a tap on the page puts the menu away. -->
+			<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-noninteractive-element-interactions -->
+			<main class="p-main" class:dim={app && more} on:click|capture={event => { if (app && more) { event.preventDefault(); event.stopPropagation(); more = false; } }}>
 				{#if data.portal?.viewingAs}
 					<p class="p-viewas" role="status"><i class="fa-regular fa-eye" aria-hidden="true"></i><span>You're viewing the portal as <strong>{$me.name}</strong> ({ROLES[$me.role].label}). Everything here is example data.</span> <button title="Stop viewing as this example account and go back to your own" type="button" class="p-btn small" on:click={stopViewing}>Back to my account</button></p>
 				{/if}

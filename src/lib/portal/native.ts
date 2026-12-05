@@ -8,7 +8,8 @@ type Plugins = {
 	App?: { addListener: (event: 'appUrlOpen', run: (event: { url: string }) => void) => Promise<Listener> };
 	Browser?: { open: (options: { url: string; presentationStyle?: string }) => Promise<void>; close: () => Promise<void> };
 	SystemBars?: { setStyle: (options: { style: 'DARK' | 'LIGHT' | 'DEFAULT' }) => Promise<void> };
-	Haptics?: { impact: (options: { style: 'LIGHT' | 'MEDIUM' | 'HEAVY' }) => Promise<void>; notification: (options: { type: 'SUCCESS' | 'WARNING' | 'ERROR' }) => Promise<void> };
+	Haptics?: { impact: (options: { style: 'LIGHT' | 'MEDIUM' | 'HEAVY' }) => Promise<void>; notification: (options: { type: 'SUCCESS' | 'WARNING' | 'ERROR' }) => Promise<void>; selectionStart: () => Promise<void>; selectionChanged: () => Promise<void>; selectionEnd: () => Promise<void> };
+	SplashScreen?: { hide: (options?: { fadeOutDuration?: number }) => Promise<void> };
 	PushNotifications?: {
 		checkPermissions: () => Promise<{ receive: string }>;
 		requestPermissions: () => Promise<{ receive: string }>;
@@ -29,11 +30,27 @@ function bridge(): Bridge | null {
 /** Whether the portal is open inside the MAIA app. */
 export const inApp = () => !!bridge();
 
+/** Which phone the app is on, or `web` in a browser. */
+export const platform = () => bridge()?.getPlatform() ?? 'web';
+
 /** A short tap felt in the hand: someone was checked in (`ok`), or a scan needs a look (`warn`). */
 export function feel(kind: 'ok' | 'warn' = 'ok') {
 	const haptics = bridge()?.Plugins.Haptics;
 	if (haptics) return void haptics.notification({ type: kind === 'ok' ? 'SUCCESS' : 'WARNING' }).catch(() => {});
 	if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(kind === 'ok' ? 40 : [30, 60, 30]);
+}
+
+/** The lightest tick, as when a phone's own tab bar or picker changes: switching tabs, a pull that will refresh. */
+export function tick() {
+	const haptics = bridge()?.Plugins.Haptics;
+	if (!haptics) return;
+	// selectionChanged only plays between selectionStart and selectionEnd on iPhone.
+	haptics.selectionStart().then(() => haptics.selectionChanged()).then(() => haptics.selectionEnd()).catch(() => {});
+}
+
+/** The app keeps its splash up until the portal has drawn its first screen, so there is no blank moment between. */
+export function ready() {
+	bridge()?.Plugins.SplashScreen?.hide({ fadeOutDuration: 200 }).catch(() => {});
 }
 
 /** Google sign-in from the app: opens in the system browser, which comes back to the app with a one-time link. */
@@ -54,7 +71,8 @@ export function startApp() {
 	document.documentElement.classList.add('p-app', `p-app-${capacitor.getPlatform()}`);
 	// Lets the page reach under the status bar and notch; portal.css pads the top bar by the safe area.
 	const viewport = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
-	if (viewport && !viewport.content.includes('viewport-fit')) viewport.content += ', viewport-fit=cover';
+	// No pinch or double-tap zoom, as in any app, and no zooming in on a text box as it takes the cursor.
+	if (viewport && !viewport.content.includes('viewport-fit')) viewport.content += ', viewport-fit=cover, maximum-scale=1, user-scalable=no';
 
 	// Where the page runs edge to edge under the phone's status bar, its icons are light on the dark theme and dark on
 	// the light. Older Android WebViews keep the page below the bar instead (no safe area inset): there the bar shows

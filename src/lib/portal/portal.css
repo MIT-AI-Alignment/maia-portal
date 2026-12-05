@@ -295,7 +295,7 @@
 	.portal :is(.p-project, .p-sub) { display: contents; }
 	.portal .p-nav-none { display: none; }
 	/* On a phone a section's label is a tab like any other. */
-	.portal .p-nav a.p-nav-head { margin: 0; border-top: 0; padding: 6px 0 4px; font-size: 10.5px; border-radius: 6px; }
+	.portal .p-nav a.p-nav-head { margin: 0; border-top: 0; padding: 6px 0 4px; font-size: 10.5px; border-radius: 6px; text-transform: none; letter-spacing: 0; }
 	.portal .p-nav a.p-nav-head i { display: inline; }
 	.portal .p-nav-sub { display: none; }
 	.portal .p-project.folded { display: contents; }
@@ -313,6 +313,8 @@
 	}
 	.portal .p-nav :is(a, .more-toggle) i { font-size: 16px; width: auto; }
 	.portal .p-nav a[aria-current='page'], .portal .p-nav .more-toggle.active { background: transparent; color: var(--maia-accent); }
+	/* On a project's own page the Projects tab stays lit, as a phone's tab bar does while you are inside a tab. */
+	.portal .p-nav a.within, .portal .p-nav a.within i { color: var(--maia-accent); }
 	/* Sections that do not fit the tab bar open as a list above it. */
 	.portal .p-nav a.extra { display: none; }
 	.portal .p-nav.more { flex-wrap: wrap; }
@@ -485,3 +487,36 @@ html.p-app .portal:not(:has(.p-side)) { padding-top: env(safe-area-inset-top); }
 @media (max-width: 860px) {
 	html.p-app .portal .p-side { top: 0; height: calc(52px + env(safe-area-inset-top)); }
 }
+
+/* The phone app should feel like an app, not a web page (native.ts adds html.p-app). No grey flash or callout menu on
+   a press, no selecting the menus by accident, and every control answers the finger the moment it lands. */
+html.p-app { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-text-size-adjust: 100%; }
+html.p-app .portal :is(.p-side, .p-nav, .p-tabs, button, .p-btn, .p-back) { -webkit-user-select: none; user-select: none; }
+html.p-app .portal :is(a, button, .p-btn, input, select, textarea, label) { touch-action: manipulation; }
+html.p-app .portal :is(.p-btn, .p-back, .p-guide, .p-user) { transition-property: background-color, border-color, color, box-shadow, filter, transform; }
+html.p-app .portal :is(.p-btn, .p-back):active:not(:disabled) { transform: scale(0.96); filter: brightness(0.9); transition-duration: 60ms; }
+html.p-app .portal .p-who:active { opacity: 0.6; }
+/* A finger leaves hover behind on whatever it last touched; in the app, hover looks are dropped. */
+html.p-app .portal :is(.p-btn:not(.primary):not(.danger), .p-back, .p-guide):hover { background: transparent; }
+html.p-app .portal .p-btn.primary:hover:not(:active) { filter: none; }
+html.p-app .portal .p-table tbody tr:hover { background: transparent; }
+html.p-app .portal .p-table tbody tr:active { background: var(--p-hover); }
+@media (max-width: 860px) {
+	/* Sixteen pixels keeps iPhone from zooming in on a text box when it is tapped. */
+	html.p-app .portal :is(.p-input, input, select, textarea) { font-size: 16px; }
+	/* The tab bar: icons dip as they are pressed, and the current tab's icon is filled with the accent. */
+	html.p-app .portal .p-nav :is(a, .more-toggle) i { transition: transform 160ms cubic-bezier(0.3, 1.4, 0.5, 1), color 140ms ease; }
+	html.p-app .portal .p-nav :is(a, .more-toggle):active i { transform: scale(0.84); transition-duration: 70ms; }
+	html.p-app .portal .p-nav :is(a, .more-toggle):active { color: var(--maia-ink); }
+	html.p-app .portal .p-nav a:hover { background: transparent; }
+	html.p-app .portal .p-nav a:not([aria-current='page']):hover i { color: var(--maia-muted); }
+	/* The rest of the menu rises from the tab bar like a sheet. */
+	html.p-app .portal .p-nav.more a.extra { animation: p-sheet-in 220ms cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+	html.p-app .portal .p-nav.more a.extra:active { background: var(--p-hover); }
+	html.p-app .portal .p-nav.more { border-radius: 14px 14px 0 0; padding-top: 6px; box-shadow: 0 -12px 32px -12px rgb(0 0 0 / 0.5); }
+	html.p-app .portal .p-main { transition: filter 220ms ease, opacity 220ms ease; }
+	html.p-app .portal .p-main.dim { opacity: 0.3; }
+	/* The top bar keeps to the brand, your picture and two small controls: the guide is its icon alone. */
+	html.p-app .portal .p-guide span { display: none; }
+}
+@keyframes p-sheet-in { from { opacity: 0; transform: translateY(12px); } }
