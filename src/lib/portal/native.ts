@@ -7,6 +7,7 @@ type Listener = { remove: () => Promise<void> };
 type Plugins = {
 	App?: { addListener: (event: 'appUrlOpen', run: (event: { url: string }) => void) => Promise<Listener> };
 	Browser?: { open: (options: { url: string; presentationStyle?: string }) => Promise<void>; close: () => Promise<void> };
+	SystemBars?: { setStyle: (options: { style: 'DARK' | 'LIGHT' | 'DEFAULT' }) => Promise<void> };
 	Haptics?: { impact: (options: { style: 'LIGHT' | 'MEDIUM' | 'HEAVY' }) => Promise<void>; notification: (options: { type: 'SUCCESS' | 'WARNING' | 'ERROR' }) => Promise<void> };
 	PushNotifications?: {
 		checkPermissions: () => Promise<{ receive: string }>;
@@ -54,6 +55,22 @@ export function startApp() {
 	// Lets the page reach under the status bar and notch; portal.css pads the top bar by the safe area.
 	const viewport = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
 	if (viewport && !viewport.content.includes('viewport-fit')) viewport.content += ', viewport-fit=cover';
+
+	// Where the page runs edge to edge under the phone's status bar, its icons are light on the dark theme and dark on
+	// the light. Older Android WebViews keep the page below the bar instead (no safe area inset): there the bar shows
+	// the app's own background, which follows the phone's light or dark setting, and so does the style.
+	const paintBars = () => {
+		const probe = document.createElement('div');
+		probe.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top)';
+		document.body.append(probe);
+		const underBar = parseFloat(getComputedStyle(probe).paddingTop) > 0 || capacitor.getPlatform() === 'ios';
+		probe.remove();
+		const dark = document.documentElement.classList.contains('dark');
+		capacitor.Plugins.SystemBars?.setStyle({ style: underBar ? (dark ? 'DARK' : 'LIGHT') : 'DEFAULT' }).catch(() => {});
+	};
+	paintBars();
+	setTimeout(paintBars, 800);
+	new MutationObserver(paintBars).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
 	// Back from Google in the system browser: org.mitaialignment.portal://signin?token=… (or ?problem=…).
 	capacitor.Plugins.App?.addListener('appUrlOpen', ({ url }) => {
