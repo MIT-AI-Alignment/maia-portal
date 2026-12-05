@@ -1,6 +1,7 @@
 <script lang="ts">
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import { goto } from '$app/navigation';
+	import { confirm } from '$lib/portal/confirm';
 	import { page } from '$app/stores';
 	import { MEETINGS_PER_MONTH, lastMonths, monthRecord, seesMeetings } from '$lib/portal/meetings';
 	import { applyForMembership, db, me, setNotice, signOut, updateProfile } from '$lib/portal/store';
@@ -283,7 +284,7 @@
 	{/if}
 
 	<div class="out">
-		<button title="Sign out of the portal on this browser" type="button" class="p-btn" on:click={() => { signOut(); goto('/portal/login/'); }}>Sign out</button>
+		<button title="Sign out of the portal on this browser" type="button" class="p-btn danger" on:click={async () => { if (!(await confirm({ title: 'Sign out?', text: 'To come back on this browser, you sign in again with a new code.', yes: 'Sign out', danger: true }))) return; signOut(); goto('/portal/login/'); }}>Sign out</button>
 	</div>
 </div>
 
