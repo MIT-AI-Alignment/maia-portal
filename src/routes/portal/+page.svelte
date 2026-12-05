@@ -159,7 +159,7 @@
 			<section class="p-card" class:folded={folded.questions}>
 				<header>
 					<h2>Polls and forecasts</h2>
-					<span class="more"><a class="p-link p-small" href="/portal/forecasts/">All questions</a><Fold open={!folded.questions} what="polls and forecasts" on:click={() => toggle('questions')} /></span>
+					<span class="more"><a class="p-link p-small" href="/portal/forum/?tab=polls">Polls</a><a class="p-link p-small" href="/portal/forecasts/">Forecasts</a><Fold open={!folded.questions} what="polls and forecasts" on:click={() => toggle('questions')} /></span>
 				</header>
 				{#if !folded.questions}
 					<div class="scroll">
@@ -168,7 +168,7 @@
 								{@const answers = Object.keys(item.votes).length}
 								<li class="p-row">
 									<span>{item.title}<span class="p-small p-muted">, poll, {answers} {answers === 1 ? 'answer' : 'answers'}</span></span>
-									<a class="p-btn small" href="/portal/forecasts/?tab=pulse#{item.id}">{item.votes[person.id] === undefined ? 'Answer' : 'View'}</a>
+									<a class="p-btn small" href="/portal/forum/?tab=polls#{item.id}">{item.votes[person.id] === undefined ? 'Answer' : 'View'}</a>
 								</li>
 							{/each}
 							{#each open as question (question.id)}

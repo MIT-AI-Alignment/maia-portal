@@ -1,10 +1,18 @@
 <script lang="ts">
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/stores';
 	import { addPost, db, me, peopleById } from '$lib/portal/store';
-	import { can } from '$lib/portal/model';
+	import { can, pollOpen } from '$lib/portal/model';
 	import { ago } from '$lib/portal/format';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
+	import Polls from './Polls.svelte';
+
+	// Articles: posts to read and discuss. Polls: questions with a few answers to pick from.
+	let tab: 'articles' | 'polls' = $page.url.searchParams.get('tab') === 'polls' ? 'polls' : 'articles';
+	let askingPoll = false;
+	const nowIso = new Date().toISOString();
+	$: openPolls = $db.polls.filter(p => pollOpen(p, nowIso)).length;
 
 	let writing = false;
 	let title = '';
@@ -67,11 +75,26 @@
 	<div class="p-head">
 		<div>
 			<h1>Forum<PageHelp /></h1>
-			<p class="p-muted intro">Post any article you find interesting: paste its link and the post fills itself in. Everyone can comment, highlight passages and react to what others marked.</p>
+			{#if tab === 'articles'}
+				<p class="p-muted intro">Post any article you find interesting: paste its link and the post fills itself in. Everyone can comment, highlight passages and react to what others marked.</p>
+			{:else}
+				<p class="p-muted intro">Ask a question with a few answers to pick from, open to a role and up. Results show once you answer.</p>
+			{/if}
 		</div>
-		{#if canPost && !writing}<button title="Write a post for the forum" type="button" class="p-btn primary" on:click={() => (writing = true)}>New post</button>{/if}
 	</div>
 
+	<div class="bar">
+		<div class="p-tabs" role="tablist">
+			<button role="tab" title="Articles to read and discuss" aria-selected={tab === 'articles'} on:click={() => (tab = 'articles')}>Articles ({posts.length})</button>
+			<button role="tab" title="Polls: pick one answer" aria-selected={tab === 'polls'} on:click={() => (tab = 'polls')}>Polls ({openPolls})</button>
+		</div>
+		{#if tab === 'articles' && canPost && !writing}<button title="Write a post for the forum" type="button" class="p-btn primary small" on:click={() => (writing = true)}>New post</button>{/if}
+		{#if tab === 'polls' && !askingPoll}<button title="Ask a poll" type="button" class="p-btn primary small" on:click={() => (askingPoll = true)}>New poll</button>{/if}
+	</div>
+
+	{#if tab === 'polls'}
+		<Polls bind:asking={askingPoll} />
+	{:else}
 	{#if writing}
 		<form class="p-card p-pad p-stack" on:submit|preventDefault={publish}>
 			<label class="p-field">
@@ -113,6 +136,7 @@
 			<li class="p-muted">No posts yet.</li>
 		{/each}
 	</ul>
+	{/if}
 </div>
 
 <style>
@@ -120,6 +144,11 @@
 	.paste { display: flex; gap: 8px; }
 	.paste .p-btn { height: auto; flex: none; }
 	.posts { margin-top: 20px; }
+	.bar + .posts { margin-top: 0; }
+	/* Tabs and the tab's one action share a line. */
+	.bar { display: flex; align-items: center; gap: 16px; border-bottom: 1px solid var(--maia-border); margin-bottom: 20px; }
+	.bar .p-tabs { flex: 1; min-width: 0; border-bottom: 0; margin-bottom: 0; }
+	.bar > .p-btn { flex: none; }
 	.posts li { padding: 14px 16px; }
 	.title { display: block; font-weight: 650; font-size: 16px; }
 	a:hover .title { color: var(--maia-accent); }
