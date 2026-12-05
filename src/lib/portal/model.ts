@@ -393,7 +393,11 @@ export type MembershipApplication = {
 	/** What the fellow's facilitators say about them: a percentile on each axis and a note. Context for exec, not a vote. */
 	context?: { by: string; ratings: Partial<Record<ContextAxis, number>>; note?: string; at: string }[];
 	/** What the Airtable table holds besides the reviews: shared notes, interview notes, the initial and final decisions. */
-	airtable?: { notes?: string; interview?: string; initial?: string; final?: string };
+	airtable?: {
+		notes?: string; interview?: string; initial?: string; final?: string;
+		/** Their MAIA People record, and what its History table holds from before: one line per program and term. */
+		maiaId?: string; past?: { what: string; when: string; note?: string }[];
+	};
 	/** Pangram's reading of the written answers: the share that is AI-written and AI-assisted, 0 to 1. */
 	ai?: {
 		ai: number; assisted: number; label: string; version?: string; at: string;

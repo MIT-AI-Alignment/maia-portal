@@ -156,7 +156,7 @@
 					<span class="who">
 						<strong>{application.name}</strong>
 						<span class="p-small p-muted">
-							{[cohort(application) && `Fellow in ${cohort(application)}`, background(application)].filter(Boolean).join(', ')}<span class="narrow">{cohort(application) || background(application) ? ', ' : ''}Applied {shortDay(application.at)}</span>
+							{[application.email, cohort(application) && `Fellow in ${cohort(application)}`, background(application)].filter(Boolean).join(', ')}<span class="narrow">, Applied {shortDay(application.at)}</span>
 						</span>
 					</span>
 					<span class="chips side">
@@ -181,13 +181,20 @@
 						</dl>
 
 						<div class="aside">
-							{#if application.files?.length || background(application)}
-								<div class="box">
-									<h3>Applicant</h3>
-									{#if background(application)}<p class="p-small">{background(application)}</p>{/if}
-									{#each application.files ?? [] as file}<p class="p-small"><a class="p-link" href={fileUrl(application, file.name)} target="_blank" rel="noreferrer" title="Open this file">{file.name}</a></p>{/each}
-								</div>
-							{/if}
+							<div class="box">
+								<h3>Applicant</h3>
+								<p class="p-small"><a class="p-link" href="mailto:{application.email}" title="Email {application.name}">{application.email}</a>{#if application.airtable?.maiaId}<span class="p-muted"> · {application.airtable.maiaId}</span>{/if}</p>
+								{#if background(application)}<p class="p-small">{background(application)}</p>{/if}
+								{#each application.files ?? [] as file}<p class="p-small"><a class="p-link" href={fileUrl(application, file.name)} target="_blank" rel="noreferrer" title="Open this file">{file.name}</a></p>{/each}
+								{#if application.airtable?.past?.length}
+									<h4>With MAIA before</h4>
+									<ul class="past">
+										{#each application.airtable.past as line}<li class="p-small" title={line.note ?? ''}><span>{line.what}</span>{#if line.note}<span class="p-muted"> · {line.note}</span>{/if}<span class="p-muted when">{line.when}</span></li>{/each}
+									</ul>
+								{:else if exec}
+									<p class="p-small p-muted">No earlier involvement on record in MAIA People.</p>
+								{/if}
+							</div>
 							{#if !exec}
 								<form class="box" on:submit|preventDefault={() => tell(application)}>
 									<h3>Facilitator feedback</h3>
@@ -372,6 +379,11 @@
 	.review:first-of-type { border-top: 0; padding-top: 0; }
 	.review p:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 	.said { white-space: pre-wrap; overflow-wrap: anywhere; }
+	.past { list-style: none; margin: 0; padding: 0; }
+	.past li { display: flex; gap: 8px; padding: 2px 0 !important; }
+	.past li > span:first-child { flex: none; }
+	.past .when { margin-left: auto; flex: none; padding-left: 8px; }
+	.past li > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 	.decisions { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px !important; color: var(--maia-muted); }
 	/* One box per week, sharing the full width. */
 	.weeks { list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin: 8px 0; padding: 0; }

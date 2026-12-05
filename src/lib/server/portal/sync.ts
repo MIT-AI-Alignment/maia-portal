@@ -49,7 +49,10 @@ export function syncMemberApplications(): Promise<void> | undefined {
 					if (!known) return application;
 					// Views given in the portal win over the table's columns for the same reviewer.
 					const reviews = [...application.reviews.filter(r => !known.reviews.some(k => k.by === r.by)), ...known.reviews];
-					return { ...application, ai: known.ai, reviews, status: application.status === 'pending' ? known.status : application.status };
+					// A fuller name found elsewhere (scripts/portal-applicant-context.mjs) and the applicant's history stay.
+					const name = known.name.length > application.name.length && known.name.startsWith(application.name.split(' ')[0]) ? known.name : application.name;
+					const airtable = { ...application.airtable, maiaId: known.airtable?.maiaId, past: known.airtable?.past };
+					return { ...application, name, airtable, ai: known.ai, reviews, status: application.status === 'pending' ? known.status : application.status };
 				});
 				const synced = new Set(fresh.map(m => m.id));
 				const membership = [...fresh, ...d.membership.filter(m => !synced.has(m.id))].sort((a, b) => b.at.localeCompare(a.at));
