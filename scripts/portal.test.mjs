@@ -280,7 +280,8 @@ test('projects: proposals need an exec, access follows the project, and the logb
 	assert.equal(ACTIONS.removeLogEntry(ctx(other, leads), id, lead).projects[0].log.length, 3);
 	assert.equal(entry(ACTIONS.removeLogEntry(ctx(exec, d), id, theirs)), undefined);
 	assert.equal(ACTIONS.logUpdate(ctx(other, d), id, { date: '2099-01-01', hours: 1, text: 'From the future' }), undefined);
-	assert.equal(typeof ACTIONS.leaveProject(ctx(member, d), id), 'string');
+	// The only lead can leave; the project then shows on Checks as having no lead.
+	assert.deepEqual(ACTIONS.leaveProject(ctx(member, d), id).projects[0].leadIds.includes(member.id), false);
 
 	// Anyone who can see a project adds themselves as a viewer: listed on it, never on it, and off again the same way.
 	const third = world.people.find(p => p.role === 'member' && p.id !== member.id && p.id !== other.id);

@@ -209,7 +209,7 @@
 				{/if}
 			</div>
 		</div>
-		{#if problem}<p class="p-error" role="alert">{problem}</p>{/if}
+		{#if problem}<p class="p-error problem" role="alert">{problem}</p>{/if}
 
 		{#if current}
 			{#key current.id}<PageView {project} page={current} edit={mine || lead} {lead} onRemoved={() => goto(`/portal/projects/${project.id}/`)} />{/key}
@@ -465,6 +465,8 @@
 	.pick .small { font-size: 10px; color: var(--maia-muted); }
 	.icons { max-height: 228px; overflow-y: auto; padding: 2px; }
 	.overview { margin-bottom: 20px; }
+	/* A refusal sits between the title and the Overview with the same room above and below. */
+	.problem { margin: -6px 0 16px; }
 	.overview .facts { margin: 0; padding-top: 12px; border-top: 1px solid var(--maia-border); }
 	.overview header .edit { margin-left: auto; margin-right: 4px; }
 	.overview header, .settings header { display: flex; align-items: center; justify-content: space-between; }

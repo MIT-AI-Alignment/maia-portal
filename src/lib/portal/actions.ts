@@ -773,11 +773,10 @@ export const ACTIONS = {
 		}));
 	},
 
-	/** A lead sets someone's place on the project: lead, contributor, or off it. A project keeps at least one lead. */
+	/** A lead sets someone's place on the project: lead, contributor, or off it. A project left with no lead is
+	 * allowed; it shows as a warning on the Checks tab (checks.ts). */
 	setProjectRole(ctx: Ctx, id: string, personId: string, role: 'lead' | 'contributor' | null): Out {
 		if (!ctx.d.people.some(p => p.id === personId) || (role !== 'lead' && role !== 'contributor' && role !== null)) return;
-		const project = ctx.d.projects.find(p => p.id === id);
-		if (project && role !== 'lead' && project.leadIds.length === 1 && project.leadIds[0] === personId) return 'A project needs at least one lead. Name another lead first.';
 		return editProject(ctx, id, true, p => {
 			// The change is noted in the project's activity; setting the place someone already has notes nothing.
 			const was = p.leadIds.includes(personId) ? 'lead' : p.contributorIds.includes(personId) ? 'contributor' : null;
@@ -800,7 +799,6 @@ export const ACTIONS = {
 		const { d, me } = ctx;
 		const project = d.projects.find(p => p.id === id);
 		if (!project || !onProject(project, me.id)) return;
-		if (project.leadIds.length === 1 && project.leadIds[0] === me.id) return 'You are the only lead. Name another lead before leaving.';
 		return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, leadIds: p.leadIds.filter(i => i !== me.id), contributorIds: p.contributorIds.filter(i => i !== me.id), inactiveIds: p.inactiveIds.filter(i => i !== me.id), log: [placed(ctx, me.id, 'left', 'left the project'), ...p.log] } : p)) };
 	},
 

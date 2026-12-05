@@ -22,7 +22,7 @@ export function checks(d: Database, channels: string[] | null): Check[] {
 					? { state: 'ok', what: `${project.name} has a lead`, detail: leads.map(id => people.get(id)!.name).join(', '), href }
 					: { state: 'bad', what: `${project.name} has no lead`, detail: 'An exec can add one from the project’s People list.', href },
 				!channel
-					? { state: 'bad', what: `${project.name} has no Slack channel`, detail: 'A lead can set it under Settings on the project page.', href }
+					? { state: 'bad', what: `${project.name} has no Slack channel`, detail: 'A lead can set it with Edit details on the project’s Overview.', href }
 					: !channels
 						? { state: 'unknown', what: `${project.name} uses #${channel}`, detail: 'Not checked against Slack. The MAIA portal has no Slack connection yet.', href }
 						: channels.includes(channel)
