@@ -107,16 +107,7 @@ export const TOURS: Tour[] = [
 		id: 'forum', on: path => path === '/portal/forum/',
 		steps: [
 			{ at: '.p-main .posts', title: 'Posts', text: 'Articles people posted. Open one to comment, highlight passages and react.' },
-			{ at: '.bar', title: 'Articles and Polls', text: 'Members can post articles. In a post, select text to react to it or add a margin note. Polls has questions with a few answers; anyone can ask one.' }
-		]
-	},
-	{
-		id: 'forecasts', on: path => path === '/portal/forecasts/',
-		steps: [
-			{ at: '.p-main .track', title: 'Your forecast', text: 'Set a probability for each open question. You can change it until the question closes.' },
-			{ at: '.bar', title: 'Open and Resolved', text: 'Open has the questions still taking forecasts. Resolved has the settled ones with your score on each.' },
-			{ at: 'card:Your record', title: 'Your record', text: 'How your forecasts did on resolved questions.' },
-			{ at: 'card:Leaderboard', title: 'Leaderboard', text: 'Compares forecasters on the same questions. You are ranked after five of yours resolve.' }
+			{ at: '.bar', title: 'Articles, Polls and Forecasts', text: 'Members post articles, and in a post you can select text to react to it or add a margin note. Anyone can ask a poll. Forecasts are yes-or-no questions you give a probability for, scored on a leaderboard when they resolve.' }
 		]
 	},
 	{

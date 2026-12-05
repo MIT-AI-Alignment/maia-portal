@@ -47,7 +47,7 @@
 	// What this person should do next, derived from their role.
 	// Everything waiting on this person, under the project it belongs to.
 	// Open forecasting questions have their own card below, so they are not repeated here.
-	$: todo = [...notices($db, person), ...prompts($db, person)].filter(item => !item.href.startsWith('/portal/forecasts/'));
+	$: todo = [...notices($db, person), ...prompts($db, person)].filter(item => !item.href.startsWith('/portal/forum/?tab=forecasts'));
 	$: todoGroups = todo.reduce((groups, item) => {
 		const title = groupOf($db, item);
 		const group = groups.find(g => g.title === title);
@@ -157,7 +157,7 @@
 			<section class="p-card" class:folded={folded.questions}>
 				<header>
 					<h2>Polls and forecasts</h2>
-					<span class="more"><a class="p-link p-small" href="/portal/forum/?tab=polls">Polls</a><a class="p-link p-small" href="/portal/forecasts/">Forecasts</a><Fold open={!folded.questions} what="polls and forecasts" on:click={() => toggle('questions')} /></span>
+					<span class="more"><a class="p-link p-small" href="/portal/forum/?tab=polls">Polls</a><a class="p-link p-small" href="/portal/forum/?tab=forecasts">Forecasts</a><Fold open={!folded.questions} what="polls and forecasts" on:click={() => toggle('questions')} /></span>
 				</header>
 				{#if !folded.questions}
 					<div class="scroll">
@@ -172,7 +172,7 @@
 							{#each open as question (question.id)}
 								<li class="p-row">
 									<span>{question.title}<span class="p-small p-muted">, closes {shortDay(question.closes)}{#if myForecasts.has(question.id)}, you said {percent(myForecasts.get(question.id) ?? 0)}{/if}</span></span>
-									<a class="p-btn small" href="/portal/forecasts/#{question.id}">{myForecasts.has(question.id) ? 'Update' : 'Forecast'}</a>
+									<a class="p-btn small" href="/portal/forum/?tab=forecasts#{question.id}">{myForecasts.has(question.id) ? 'Update' : 'Forecast'}</a>
 								</li>
 							{/each}
 							{#if !openPolls.length && !open.length}<li class="p-muted">No open polls or questions.</li>{/if}

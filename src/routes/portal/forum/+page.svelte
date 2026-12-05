@@ -7,12 +7,34 @@
 	import { ago } from '$lib/portal/format';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import Polls from './Polls.svelte';
+	import Forecasts from './Forecasts.svelte';
 
 	// Articles: posts to read and discuss. Polls: questions with a few answers to pick from.
-	let tab: 'articles' | 'polls' = $page.url.searchParams.get('tab') === 'polls' ? 'polls' : 'articles';
+	// Forecasts: yes-or-no questions people give a probability for, scored when they resolve.
+	type Tab = 'articles' | 'polls' | 'forecasts';
+	const asked = $page.url.searchParams.get('tab');
+	let tab: Tab = asked === 'polls' || asked === 'forecasts' ? asked : 'articles';
 	let askingPoll = false;
+	let askingQuestion = false;
 	const nowIso = new Date().toISOString();
 	$: openPolls = $db.polls.filter(p => pollOpen(p, nowIso)).length;
+	$: openQuestions = $db.questions.filter(q => q.outcome === undefined).length;
+	// Members ask forecasting questions; anyone asks a poll.
+	$: canAskQuestion = can($me?.role, 'jobs');
+	const INTRO: Record<Tab, string> = {
+		articles: 'Post any article you find interesting: paste its link and the post fills itself in. Everyone can comment, highlight passages and react to what others marked.',
+		polls: 'Ask a question with a few answers to pick from, open to a role and up. Results show once you answer.',
+		forecasts: 'Yes-or-no questions about AI and MAIA. Give each one a probability, which you can change until the question closes. When it resolves, your forecast is scored against everyone else’s.'
+	};
+	// The tab is kept in the address, so a link or a reload opens the same one.
+	function pick(next: Tab) {
+		tab = next;
+		const url = new URL($page.url);
+		if (next === 'articles') url.searchParams.delete('tab');
+		else url.searchParams.set('tab', next);
+		url.hash = '';
+		history.replaceState(history.state, '', url);
+	}
 
 	let writing = false;
 	let title = '';
@@ -71,32 +93,32 @@
 
 <svelte:head><title>Forum | MAIA portal</title></svelte:head>
 
-<div class="p-page narrow">
+<div class="p-page">
 	<div class="p-head">
 		<div>
 			<h1>Forum<PageHelp /></h1>
-			{#if tab === 'articles'}
-				<p class="p-muted intro">Post any article you find interesting: paste its link and the post fills itself in. Everyone can comment, highlight passages and react to what others marked.</p>
-			{:else}
-				<p class="p-muted intro">Ask a question with a few answers to pick from, open to a role and up. Results show once you answer.</p>
-			{/if}
+			<p class="p-muted intro">{INTRO[tab]}</p>
 		</div>
 	</div>
 
 	<div class="bar">
 		<div class="p-tabs" role="tablist">
-			<button role="tab" title="Articles to read and discuss" aria-selected={tab === 'articles'} on:click={() => (tab = 'articles')}>Articles ({posts.length})</button>
-			<button role="tab" title="Polls: pick one answer" aria-selected={tab === 'polls'} on:click={() => (tab = 'polls')}>Polls ({openPolls})</button>
+			<button role="tab" title="Articles to read and discuss" aria-selected={tab === 'articles'} on:click={() => pick('articles')}>Articles ({posts.length})</button>
+			<button role="tab" title="Polls: pick one answer" aria-selected={tab === 'polls'} on:click={() => pick('polls')}>Polls ({openPolls})</button>
+			<button role="tab" title="Yes-or-no questions you give a probability for" aria-selected={tab === 'forecasts'} on:click={() => pick('forecasts')}>Forecasts ({openQuestions})</button>
 		</div>
 		{#if tab === 'articles' && canPost && !writing}<button title="Write a post for the forum" type="button" class="p-btn primary small" on:click={() => (writing = true)}>New post</button>{/if}
 		{#if tab === 'polls' && !askingPoll}<button title="Ask a poll" type="button" class="p-btn primary small" on:click={() => (askingPoll = true)}>New poll</button>{/if}
+		{#if tab === 'forecasts' && canAskQuestion && !askingQuestion}<button title="Ask a yes-or-no question for people to forecast" type="button" class="p-btn primary small" on:click={() => (askingQuestion = true)}>Ask a question</button>{/if}
 	</div>
 
 	{#if tab === 'polls'}
 		<Polls bind:asking={askingPoll} />
+	{:else if tab === 'forecasts'}
+		<Forecasts bind:asking={askingQuestion} />
 	{:else}
 	{#if writing}
-		<form class="p-card p-pad p-stack" on:submit|preventDefault={publish}>
+		<form class="p-card p-pad p-stack write" on:submit|preventDefault={publish}>
 			<label class="p-field">
 				<span>Link to the article</span>
 				<span class="paste">
@@ -144,11 +166,18 @@
 	.paste { display: flex; gap: 8px; }
 	.paste .p-btn { height: auto; flex: none; }
 	.posts { margin-top: 20px; }
+	/* Articles read best in a column; the tab bar above spans the page for the forecasts' two columns. */
+	.posts, .write { max-width: 760px; }
 	.bar + .posts { margin-top: 0; }
 	/* Tabs and the tab's one action share a line. */
 	.bar { display: flex; align-items: center; gap: 16px; border-bottom: 1px solid var(--maia-border); margin-bottom: 20px; }
 	.bar .p-tabs { flex: 1; min-width: 0; border-bottom: 0; margin-bottom: 0; }
 	.bar > .p-btn { flex: none; }
+	/* On a phone the three tabs need the whole row, so the action sits on its own line above them. */
+	@media (max-width: 560px) {
+		.bar { flex-wrap: wrap-reverse; justify-content: flex-end; row-gap: 8px; }
+		.bar .p-tabs { flex-basis: 100%; }
+	}
 	.posts li { padding: 14px 16px; }
 	.title { display: block; font-weight: 650; font-size: 16px; }
 	a:hover .title { color: var(--maia-accent); }

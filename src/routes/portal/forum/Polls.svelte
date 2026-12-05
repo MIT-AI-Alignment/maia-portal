@@ -141,7 +141,7 @@
 </div>
 
 <style>
-	.ask { margin-bottom: 20px; }
+	.ask { max-width: 720px; margin-bottom: 20px; }
 	.askrow { display: grid; grid-template-columns: 220px 200px; gap: 16px; }
 	.askbuttons { display: flex; gap: 8px; }
 	.options { display: flex; flex-direction: column; gap: 6px; }
@@ -149,8 +149,10 @@
 	.option .p-input { flex: 1; min-width: 0; }
 	.add { align-self: flex-start; margin-top: 6px; }
 
-	.polls { display: flex; flex-direction: column; gap: 16px; }
+	/* Two polls a row on a wide screen; the Closed heading takes a row of its own. */
+	.polls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; align-items: start; }
 	.polls article { scroll-margin-top: 72px; }
+	.polls > .p-empty, .closed { grid-column: 1 / -1; }
 	.closed { margin: 12px 0 0; }
 	.title { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.35; text-transform: none; letter-spacing: 0; }
 	.meta { margin: 4px 0 0; }
@@ -172,5 +174,6 @@
 
 	footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; min-height: 40px; padding: 6px 16px; }
 	.foot-right { display: inline-flex; align-items: center; gap: 10px; }
+	@media (max-width: 900px) { .polls { grid-template-columns: minmax(0, 1fr); } }
 	@media (max-width: 520px) { .askrow { grid-template-columns: 1fr; } }
 </style>

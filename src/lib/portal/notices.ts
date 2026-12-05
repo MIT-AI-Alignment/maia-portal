@@ -122,6 +122,6 @@ export function prompts(d: Database, person: Person, now = new Date()): Omit<Not
 		...(!person.bio?.trim() ? [{ text: 'Write a short bio so people know who you are', href: '/portal/account/', action: 'Write' }] : []),
 		...d.questions.filter(q => q.outcome === undefined && q.closes > now.toISOString() && !mine.has(q.id))
 			.sort((a, b) => a.closes.localeCompare(b.closes)).slice(0, 2)
-			.map(q => ({ text: q.title, note: `Closes ${shortDay(q.closes)}`, href: `/portal/forecasts/#${q.id}`, action: 'Forecast' }))
+			.map(q => ({ text: q.title, note: `Closes ${shortDay(q.closes)}`, href: `/portal/forum/?tab=forecasts#${q.id}`, action: 'Forecast' }))
 	];
 }

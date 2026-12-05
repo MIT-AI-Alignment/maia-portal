@@ -122,8 +122,7 @@
 	const ABOUT: Record<string, string> = {
 		'/portal/': 'Your to-do list, what is coming up and your hours.',
 		'/portal/events/': 'Everything on MAIA’s calendars: talks, socials and member meetings. RSVP or register here.',
-		'/portal/forum/': 'Articles members found interesting, with comments and highlights on the text, and polls.',
-		'/portal/forecasts/': 'Forecasting questions about AI and MAIA, scored on a leaderboard.',
+		'/portal/forum/': 'Articles to read and discuss, polls, and forecasting questions scored on a leaderboard.',
 		'/portal/projects/': 'Every MAIA project. Join one, propose one, and log the hours you put in.',
 		'/portal/activities/': 'The AISF fellowship, member meetings and the other programmes MAIA runs.',
 		'/portal/meetings/': 'Upcoming member meetings, and how many you have been to this month.',
@@ -183,7 +182,6 @@
 		{ href: '/portal/', label: 'Dashboard', short: 'Home', icon: 'fa-solid fa-house', phone: true },
 		{ href: '/portal/events/', label: 'Events', icon: 'fa-solid fa-calendar-days', phone: true },
 		{ href: '/portal/forum/', label: 'Forum', icon: 'fa-solid fa-comments', phone: true },
-		{ href: '/portal/forecasts/', label: 'Forecasts', icon: 'fa-solid fa-chart-line' },
 		// People and Meetups are one entry, Community, with tabs on the pages (PeopleTabs). Fellows have Meetups only.
 		can($me?.role, 'directory')
 			? { href: '/portal/people/', label: 'Community', icon: 'fa-solid fa-user-group', phone: true }

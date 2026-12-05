@@ -15,9 +15,8 @@
 			notes: ['Speaker events and socials link to their Luma or Partiful page to RSVP.', 'Member meetings take registration here: pick a section, in the office or on campus. Past the seats, you join the waiting list in order.', 'Check in when you arrive. Your attendance and your member meeting count come from check-ins.']
 		},
 		'/portal/attendance': { title: 'Your attendance', intro: 'The events and AISF sessions you were checked in to.' },
-		'/portal/forum': { title: 'Forum', intro: 'Articles and ideas members want to talk about, with discussion on the text itself, and polls anyone can ask, each open to a role and up.', sections: ['Reading and posting in the forum', 'Reactions, votes and karma'] },
+		'/portal/forum': { title: 'Forum', intro: 'Articles members want to talk about, with discussion on the text itself. Polls anyone can ask, each open to a role and up. Yes-or-no forecasting questions about AI and MAIA, scored against everyone else when they resolve.', sections: ['Reading and posting in the forum', 'Reactions, votes and karma', 'Forecasting'] },
 		'/portal/forum/[id]': { title: 'A forum post', intro: 'Select a passage to react to it or add a margin note. Comments are below the post.', sections: ['Reading and posting in the forum', 'Reactions, votes and karma'] },
-		'/portal/forecasts': { title: 'Forecasts', intro: 'Yes-or-no questions about AI and MAIA. Give a probability and see how you do against everyone else.', sections: ['Forecasting'] },
 		'/portal/projects': { title: 'Projects', intro: 'What MAIA is working on. Join one, propose one, and see the hours everyone has logged. You log your own hours on each project, except AISF facilitation, which the MAIA portal counts for you.', sections: ['Starting and running a project'] },
 		'/portal/projects/[id]': { title: 'A project', intro: 'The project’s people, its activity log and its pages. People on it log what they did and the hours it took. For AISF facilitation, the MAIA portal adds three hours for every session run.', sections: ['Working on a project', 'Project pages'] },
 		'/portal/meetings': {
