@@ -336,7 +336,8 @@ export type WeeklyForm = {
 };
 
 export type RegisterStatus = 'present' | 'absent' | 'makeup' | 'excused';
-export type RegisterEntry = { personId: string; week: number; status: RegisterStatus; by: string };
+/** `at`: when they were checked in at the session (the Check in dialog), for timeliness; none for a mark made by hand. */
+export type RegisterEntry = { personId: string; week: number; status: RegisterStatus; by: string; at?: string };
 
 export type SwitchRequest = {
 	id: string;

@@ -242,10 +242,13 @@ for (const record of raw.attendance ?? []) {
 	const week = Number(f.Week);
 	if (!fellow || !week) continue;
 	const said = String(f['Attendance status'] ?? '');
-	const status = /excus/i.test(said) ? 'excused' : COHORT_IDS[f['Attended cohort']?.[0]] === fellow.cohortId ? 'present' : 'makeup';
+	if (!said || /not recorded/i.test(said)) continue;
+	const status = /excus/i.test(said) ? 'excused' : /absent/i.test(said) ? 'absent' : COHORT_IDS[f['Attended cohort']?.[0]] === fellow.cohortId ? 'present' : 'makeup';
 	const at = register.findIndex(row => row.personId === fellow.id && row.week === week);
 	if (at >= 0) register.splice(at, 1);
-	register.push({ personId: fellow.id, week, status, by: 'airtable' });
+	// When they were checked in at the session, written back by the portal (for timeliness).
+	const checkedIn = f['Checked in at'] ? new Date(f['Checked in at']).toISOString() : undefined;
+	register.push({ personId: fellow.id, week, status, by: 'airtable', ...(checkedIn ? { at: checkedIn } : {}) });
 }
 
 const switches = [];

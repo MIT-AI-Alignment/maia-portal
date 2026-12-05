@@ -446,14 +446,19 @@ export const ACTIONS = {
 		return { ...d, forms: [...d.forms.filter(f => !(f.personId === me.id && f.week === form.week)), mine] };
 	},
 
-	setRegister({ d, me }: Ctx, personId: string, week: number, status: RegisterStatus | null): Out {
+	/** `checkedIn` when it comes from the Check in dialog at the session (a scanned code or a name picked
+	 * there): the time is kept, for timeliness. A mark changed by hand later keeps an earlier check-in time. */
+	setRegister({ d, me, now }: Ctx, personId: string, week: number, status: RegisterStatus | null, checkedIn = false): Out {
 		if (!can(me.role, 'register') || !whole(week) || !d.people.some(p => p.id === personId)) return;
 		if (status && !['present', 'absent', 'makeup', 'excused'].includes(status)) return;
+		const earlier = d.register.find(r => r.personId === personId && r.week === week);
+		const came = status === 'present' || status === 'makeup';
+		const at = came ? (checkedIn === true ? earlier?.at ?? now() : earlier?.at) : undefined;
 		return {
 			...d,
 			register: [
 				...d.register.filter(r => !(r.personId === personId && r.week === week)),
-				...(status ? [{ personId, week, status, by: me.id }] : [])
+				...(status ? [{ personId, week, status, by: me.id, ...(at ? { at } : {}) }] : [])
 			]
 		};
 	},

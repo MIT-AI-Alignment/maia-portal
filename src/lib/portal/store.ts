@@ -193,8 +193,8 @@ export const removePoll = (pollId: string) => void run('removePoll', pollId);
 export const resolveQuestion = (questionId: string, outcome: boolean) => void run('resolveQuestion', questionId, outcome);
 
 export const submitWeeklyForm = (form: Omit<WeeklyForm, 'id' | 'personId' | 'at'>) => void run('submitWeeklyForm', form);
-export const setRegister = (personId: string, week: number, status: RegisterStatus | null) =>
-	void run('setRegister', personId, week, status);
+export const setRegister = (personId: string, week: number, status: RegisterStatus | null, checkedIn = false) =>
+	void run('setRegister', personId, week, status, checkedIn);
 export const requestMakeup = (request: { week: number; to: string }) => void run('requestMakeup', request);
 export const cancelMakeup = (week: number) => void run('cancelMakeup', week);
 /** Returns a message when the change is refused. */

@@ -19,6 +19,8 @@ import { examplesOpen } from '$lib/server/portal/session';
 import { waitUntil } from '$lib/server/portal/later';
 import { asksOf, canMessage } from '$lib/server/portal/atlas';
 import type { Ask } from '$lib/portal/responsiveness';
+import { timeliness, type Timeliness } from '$lib/portal/timeliness';
+import { world } from '$lib/server/portal/worlds';
 
 export type PortalServer = {
 	state: Database;
@@ -34,6 +36,8 @@ export type PortalServer = {
 	connected: { slack: boolean; drive: boolean };
 	/** What Atlas asked this person and when they did it, for the responsiveness on their Account page. */
 	asks: Ask[];
+	/** How on time this person is to AISF sessions, from their check-in times against everyone's (timeliness.ts). */
+	timeliness: Timeliness | null;
 	/** This person's check-in key, for drawing their QR code (qr.ts); null when QR check-in is not set up. */
 	qrKey: string | null;
 	/** How the example accounts open: with the example password, with one click (localhost), or not at all. */
@@ -66,6 +70,7 @@ async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): P
 		slack: seesChecks(person) && !isExample(person?.id) ? await slackChannels() : null,
 		connected: connected(),
 		asks: person && !isExample(person.id) ? await asksOf(person.id) : [],
+		timeliness: person ? timeliness(world(d, isExample(person.id))).get(person.id) ?? null : null,
 		qrKey: person && env.PORTAL_QR_SECRET ? await personKey(env.PORTAL_QR_SECRET, person.id) : null,
 		examples: person ? null : devLogin(url) ? 'open' : examplesOpen() ? 'password' : null,
 		devPeople: !person && devLogin(url) ? d.people.filter(p => !isExample(p.id)).map(({ id, name, role }) => ({ id, name, role })) : undefined

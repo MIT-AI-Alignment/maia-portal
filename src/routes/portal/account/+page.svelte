@@ -7,6 +7,7 @@
 	import { applyForMembership, db, me, setNotice, signOut, updateProfile } from '$lib/portal/store';
 	import { WHY_ATLAS } from '$lib/portal/atlas';
 	import { ENOUGH, explained, responsiveness, span } from '$lib/portal/responsiveness';
+	import { ENOUGH as ENOUGH_CHECKINS, explained as explainTimely, timeliness } from '$lib/portal/timeliness';
 	import { CONTACT, NOTICES, NOTICE_NAMES, ROLES, standing, type Contact, type NoticeKind, type PortalEvent } from '$lib/portal/model';
 	import { COURSES, COURSE_OPTIONS, YEARS } from '$lib/portal/courses';
 	import { execLinksFor, formsFor } from '$lib/portal/forms';
@@ -26,6 +27,9 @@
 	// How soon they do what Atlas asks: theirs alone to see.
 	$: asks = ($page.data.portal as import('../+layout.server').PortalServer | null)?.asks ?? [];
 	$: responsive = responsiveness(asks);
+	// How on time they are to AISF sessions. The server works it out against everyone; the demo from what it has.
+	$: portalData = $page.data.portal as import('../+layout.server').PortalServer | null;
+	$: timely = portalData ? portalData.timeliness : timeliness($db).get(person.id) ?? null;
 	const reach = (value: Contact) => updateProfile({ name: person.name, year: person.year, course: person.course, contact: value });
 	$: person = $me!;
 	let profile = { name: '', year: '', phone: '', bio: '', diet: '', dietOther: '' };
@@ -183,19 +187,6 @@
 					{/each}
 				</div>
 			</div>
-			{#if asks.length}
-				<div class="p-row reach" title={responsive.score === null ? `A score needs ${ENOUGH} things Atlas has asked of you.` : explained(responsive)}>
-					<span>
-						<strong>Responsiveness</strong>
-						<span class="p-small p-muted">
-							{#if responsive.score === null}Not enough yet
-							{:else if responsive.median !== null}Median response {span(responsive.median)}
-							{:else}Nothing answered yet{/if}
-						</span>
-					</span>
-					{#if responsive.score !== null}<span class="standing" class:p-bad={responsive.standing === 'Slow'}><strong>{responsive.standing}</strong> {responsive.score.toFixed(2)}</span>{/if}
-				</div>
-			{/if}
 			<ul class="p-list">
 				{#each NOTICE_KINDS as kind}
 					{@const on = !person.muted?.includes(kind)}
@@ -227,6 +218,32 @@
 					</li>
 				{/each}
 			</ul>
+			{#if asks.length}
+				<div class="p-row reach" title={responsive.score === null ? `A score needs ${ENOUGH} things Atlas has asked of you.` : explained(responsive)}>
+					<span>
+						<strong>Responsiveness</strong>
+						<span class="p-small p-muted">
+							{#if responsive.score === null}Not enough yet
+							{:else if responsive.median !== null}Median response {span(responsive.median)}
+							{:else}Nothing answered yet{/if}
+						</span>
+					</span>
+					{#if responsive.score !== null}<span class="standing" class:p-bad={responsive.standing === 'Slow'}><strong>{responsive.standing}</strong> {responsive.score.toFixed(2)}</span>{/if}
+				</div>
+			{/if}
+			{#if timely}
+				<div class="p-row reach" title={timely.score === null ? `A score needs ${ENOUGH_CHECKINS} AISF check-ins.` : explainTimely(timely)}>
+					<span>
+						<strong>Timeliness</strong>
+						<span class="p-small p-muted">
+							{#if timely.score === null}Not enough yet
+							{:else if timely.late}Late to {timely.late} of {timely.counted} sessions
+							{:else}On time to all {timely.counted} sessions{/if}
+						</span>
+					</span>
+					{#if timely.score !== null}<span class="standing" class:p-bad={timely.standing === 'Usually late'}><strong>{timely.standing}</strong> {timely.score.toFixed(2)}</span>{/if}
+				</div>
+			{/if}
 		</section>
 
 		{#if person.role === 'fellow'}

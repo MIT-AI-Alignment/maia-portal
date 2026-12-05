@@ -1437,3 +1437,50 @@ test('a member application joins the first and last name the form asks for apart
 	assert.equal(memberApplication(record({ Name: 'Sam' }), roster).name, 'Sam Lee');
 	assert.equal(memberApplication(record({ Name: 'Sam' }), []).name, 'Sam');
 });
+
+import { checkIns, credit, timeliness } from '../src/lib/portal/timeliness.ts';
+
+test('a check-in from the Check in dialog keeps its time; a hand mark keeps an earlier one', () => {
+	const organizer = as('organizer');
+	const fellow = world.people.find(p => p.cohortId);
+	const scanned = ACTIONS.setRegister(ctx(organizer), fellow.id, 2, 'present', true);
+	assert.equal(scanned.register.find(r => r.personId === fellow.id && r.week === 2).at, '2026-11-24T12:00:00.000Z');
+	const byHand = ACTIONS.setRegister(ctx(organizer, scanned), fellow.id, 2, 'makeup');
+	assert.equal(byHand.register.find(r => r.personId === fellow.id && r.week === 2).at, '2026-11-24T12:00:00.000Z');
+	const absent = ACTIONS.setRegister(ctx(organizer, byHand), fellow.id, 2, 'absent');
+	assert.equal(absent.register.find(r => r.personId === fellow.id && r.week === 2).at, undefined);
+	assert.equal(ACTIONS.setRegister(ctx(organizer), fellow.id, 3, 'present').register.find(r => r.personId === fellow.id && r.week === 3).at, undefined);
+});
+
+test('timeliness: grace, the first check-in as anchor, and the percentile', () => {
+	assert.equal(credit(3), 1);
+	assert.equal(credit(17.5), 0.5);
+	assert.equal(credit(45), 0);
+	const cohort = world.cohorts[0];
+	const fellows = world.people.filter(p => p.cohortId === cohort.id).slice(0, 2);
+	assert.equal(fellows.length, 2);
+	const at = (week, minutes) => new Date(Date.parse(sessionOf(world, cohort.id, week).start) + minutes * 60000).toISOString();
+	// Week 1: scanning began 10 minutes in, so the first fellow is on time and the second 20 minutes after.
+	// Week 2: both on time.
+	const register = [
+		{ personId: fellows[0].id, week: 1, status: 'present', by: 'x', at: at(1, 10) },
+		{ personId: fellows[1].id, week: 1, status: 'present', by: 'x', at: at(1, 30) },
+		{ personId: fellows[0].id, week: 2, status: 'present', by: 'x', at: at(2, -3) },
+		{ personId: fellows[1].id, week: 2, status: 'present', by: 'x', at: at(2, 2) },
+		{ personId: fellows[1].id, week: 3, status: 'present', by: 'x' }
+	];
+	const d = { ...world, register };
+	assert.equal(checkIns(d).length, 4);
+	assert.deepEqual(checkIns(d).map(item => Math.round(item.late)), [0, 20, 0, 2]);
+	const scores = timeliness(d);
+	const first = scores.get(fellows[0].id), second = scores.get(fellows[1].id);
+	assert.equal(first.own, 1);
+	assert.equal(first.percentile, 1);
+	assert.equal(first.score, 1);
+	assert.ok(Math.abs(second.own - 0.7) < 1e-9);
+	assert.equal(second.percentile, 0);
+	assert.ok(Math.abs(second.score - 0.49) < 1e-9);
+	assert.equal(second.late, 1);
+	// One check-in is not enough for a score.
+	assert.equal(timeliness({ ...world, register: register.slice(0, 1) }).get(fellows[0].id).score, null);
+});

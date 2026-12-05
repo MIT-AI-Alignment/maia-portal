@@ -7,6 +7,7 @@
 	import { type RegisterStatus } from '$lib/portal/model';
 	import { WEEKS, movement, sessionOf, weekLabel } from '$lib/portal/aisf';
 	import { WEEKDAYS, clock, longDay, time } from '$lib/portal/format';
+	import { checkIns, lateLabel } from '$lib/portal/timeliness';
 
 	export let cohortId: string;
 	export let week: number;
@@ -51,10 +52,13 @@
 	function scanIn(personId: string, belongs: boolean) {
 		const row = rows.find(item => item.id === personId);
 		if (!row) joined = [...joined, personId];
-		setRegister(personId, week, belongs && row && !row.from ? 'present' : 'makeup');
+		setRegister(personId, week, belongs && row && !row.from ? 'present' : 'makeup', true);
 	}
 	// The Slack channels of the cohort being looked at: its own, and its facilitators'.
 	$: channels = $db.cohorts.find(c => c.id === cohortId)?.channels;
+	// When each fellow was checked in this week, and how late that was (timeliness.ts).
+	$: timed = new Map(checkIns($db).filter(item => item.week === week).map(item => [item.personId, item]));
+	$: checkedAt = (personId: string) => $db.register.find(r => r.personId === personId && r.week === week)?.at;
 </script>
 
 <div class="p-stack">
@@ -83,6 +87,10 @@
 						<strong><Who id={row.id} /></strong>
 						{#if row.to}<span class="p-small">At {row.to} this week{value === 'makeup' ? ', marked there as a make-up' : ''}</span>
 						{:else if row.from}<span class="p-small p-muted">Visiting from {row.from}</span>{/if}
+						{#if !row.to && checkedAt(row.id)}
+							{@const late = lateLabel(timed.get(row.id)?.late ?? 0)}
+							<span class="p-small" class:p-muted={!late} class:p-bad={!!late} title="When they were checked in">Checked in {time(checkedAt(row.id) ?? "")}{late ? `, ${late}` : ''}</span>
+						{/if}
 					</div>
 					<!-- A fellow at another session this week is marked by that session's facilitators, not here. -->
 					{#if !row.to}

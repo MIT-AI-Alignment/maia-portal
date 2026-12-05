@@ -7,6 +7,7 @@ import { save, transact } from './db.ts';
 import { view } from './view.ts';
 import { merge, world } from './worlds.ts';
 import { grantAccess } from './access.ts';
+import { pushAttendance } from './aisfAttendance.ts';
 
 /** Why a change was not made, with the HTTP status that says so. */
 export class Refused extends Error {
@@ -23,6 +24,7 @@ export async function perform(personId: string, name: string, args: unknown[], n
 	const action = ACTIONS[name as keyof typeof ACTIONS] as (ctx: Ctx, ...args: unknown[]) => Database | string | void;
 
 	let grant: [Database, Database] | undefined;
+	let attendance: { d: Database; byName: string } | undefined;
 	const done = await transact(async (tx, d) => {
 		const me = d.people.find(p => p.id === personId);
 		if (!me) throw new Refused(401, 'Sign in again');
@@ -40,9 +42,12 @@ export async function perform(personId: string, name: string, args: unknown[], n
 		await save(tx, d, next);
 		// Example people are never added to MAIA's real Slack channels or Drive folders.
 		if (!examples) grant = [d, next];
+		if (!examples && name === 'setRegister') attendance = { d: next, byName: me.name };
 		return { state: view(next, next.people.find(p => p.id === personId) ?? me), changed: true };
 	});
 	// Once the change is saved: anyone it added to a project gets that project's Slack channel and Drive folder.
 	if (grant) await grantAccess(...grant);
+	// An AISF attendance mark goes to Airtable's Attendance register, the source of truth (aisfAttendance.ts).
+	if (attendance) await pushAttendance(attendance.d, String(args[0]), Number(args[1]), attendance.byName);
 	return done;
 }

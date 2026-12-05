@@ -37,10 +37,13 @@ await sql.begin(async tx => {
 
 	// Attendance: what a form or Airtable said is replaced; a mark made in the portal stays,
 	// except where Airtable's attendance table has that fellow and week.
+	// A check-in time the portal recorded is kept when Airtable's row has none.
+	const times = new Map((await tx`select "personId", week, at from portal.register where at is not null`).map(row => [`${row.personId}:${row.week}`, row.at]));
 	await tx`delete from portal.register where "by" in ('weekly-form', 'airtable')`;
 	for (const entry of mine(fresh.register)) {
 		if (entry.by === 'airtable') await tx`delete from portal.register where "personId" = ${entry.personId} and week = ${entry.week}`;
-		await put('register', entry);
+		const at = entry.at ?? (['present', 'makeup'].includes(entry.status) ? times.get(`${entry.personId}:${entry.week}`) : undefined);
+		await put('register', at ? { ...entry, at } : entry);
 	}
 
 	// Make-ups and cohort changes that came from Airtable (its record ids, or the ids the import makes).
