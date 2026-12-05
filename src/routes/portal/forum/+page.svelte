@@ -9,11 +9,11 @@
 	import Polls from './Polls.svelte';
 	import Forecasts from './Forecasts.svelte';
 
-	// Articles: posts to read and discuss. Polls: questions with a few answers to pick from.
+	// Posts: articles members shared, to read and discuss. Polls: questions with a few answers to pick from.
 	// Forecasts: yes-or-no questions people give a probability for, scored when they resolve.
-	type Tab = 'articles' | 'polls' | 'forecasts';
+	type Tab = 'posts' | 'polls' | 'forecasts';
 	const asked = $page.url.searchParams.get('tab');
-	let tab: Tab = asked === 'polls' || asked === 'forecasts' ? asked : 'articles';
+	let tab: Tab = asked === 'polls' || asked === 'forecasts' ? asked : 'posts';
 	let askingPoll = false;
 	let askingQuestion = false;
 	const nowIso = new Date().toISOString();
@@ -22,7 +22,7 @@
 	// Members ask forecasting questions; anyone asks a poll.
 	$: canAskQuestion = can($me?.role, 'jobs');
 	const INTRO: Record<Tab, string> = {
-		articles: 'Post any article you find interesting: paste its link and the post fills itself in. Everyone can comment, highlight passages and react to what others marked.',
+		posts: 'Post any article you find interesting: paste its link and the post fills itself in. Everyone can comment, highlight passages and react to what others marked.',
 		polls: 'Ask a question with a few answers to pick from, open to a role and up. Results show once you answer.',
 		forecasts: 'Yes-or-no questions about AI and MAIA. Give each one a probability, which you can change until the question closes. When it resolves, your forecast is scored against everyone else’s.'
 	};
@@ -30,7 +30,7 @@
 	function pick(next: Tab) {
 		tab = next;
 		const url = new URL($page.url);
-		if (next === 'articles') url.searchParams.delete('tab');
+		if (next === 'posts') url.searchParams.delete('tab');
 		else url.searchParams.set('tab', next);
 		url.hash = '';
 		history.replaceState(history.state, '', url);
@@ -103,11 +103,11 @@
 
 	<div class="bar">
 		<div class="p-tabs" role="tablist">
-			<button role="tab" title="Articles to read and discuss" aria-selected={tab === 'articles'} on:click={() => pick('articles')}>Articles ({posts.length})</button>
+			<button role="tab" title="Articles members shared, to read and discuss" aria-selected={tab === 'posts'} on:click={() => pick('posts')}>Posts ({posts.length})</button>
 			<button role="tab" title="Polls: pick one answer" aria-selected={tab === 'polls'} on:click={() => pick('polls')}>Polls ({openPolls})</button>
 			<button role="tab" title="Yes-or-no questions you give a probability for" aria-selected={tab === 'forecasts'} on:click={() => pick('forecasts')}>Forecasts ({openQuestions})</button>
 		</div>
-		{#if tab === 'articles' && canPost && !writing}<button title="Write a post for the forum" type="button" class="p-btn primary small" on:click={() => (writing = true)}>New post</button>{/if}
+		{#if tab === 'posts' && canPost && !writing}<button title="Write a post for the forum" type="button" class="p-btn primary small" on:click={() => (writing = true)}>New post</button>{/if}
 		{#if tab === 'polls' && !askingPoll}<button title="Ask a poll" type="button" class="p-btn primary small" on:click={() => (askingPoll = true)}>New poll</button>{/if}
 		{#if tab === 'forecasts' && canAskQuestion && !askingQuestion}<button title="Ask a yes-or-no question for people to forecast" type="button" class="p-btn primary small" on:click={() => (askingQuestion = true)}>Ask a question</button>{/if}
 	</div>
@@ -166,7 +166,7 @@
 	.paste { display: flex; gap: 8px; }
 	.paste .p-btn { height: auto; flex: none; }
 	.posts { margin-top: 20px; }
-	/* Articles read best in a column; the tab bar above spans the page for the forecasts' two columns. */
+	/* Posts read best in a column; the tab bar above spans the page for the forecasts' two columns. */
 	.posts, .write { max-width: 760px; }
 	.bar + .posts { margin-top: 0; }
 	/* Tabs and the tab's one action share a line. */

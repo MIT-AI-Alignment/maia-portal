@@ -122,7 +122,7 @@
 	const ABOUT: Record<string, string> = {
 		'/portal/': 'Your to-do list, what is coming up and your hours.',
 		'/portal/events/': 'Everything on MAIA’s calendars: talks, socials and member meetings. RSVP or register here.',
-		'/portal/forum/': 'Articles to read and discuss, polls, and forecasting questions scored on a leaderboard.',
+		'/portal/forum/': 'Posts to read and discuss, polls, and forecasting questions scored on a leaderboard.',
 		'/portal/projects/': 'Every MAIA project. Join one, propose one, and log the hours you put in.',
 		'/portal/activities/': 'The AISF fellowship, member meetings and the other programmes MAIA runs.',
 		'/portal/meetings/': 'Upcoming member meetings, and how many you have been to this month.',

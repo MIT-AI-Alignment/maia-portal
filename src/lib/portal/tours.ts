@@ -11,8 +11,7 @@ export const TOURS: Tour[] = [
 		id: 'dashboard', on: path => path === '/portal/',
 		steps: [
 			{ at: 'card:To do', title: 'To do', text: 'What is waiting on you. The button on each line takes you to it. Dismiss removes the line.' },
-			{ at: 'card:Polls and forecasts', title: 'Polls and forecasts', text: 'Open polls and forecasting questions. The arrow at the end of a card’s heading collapses it.' },
-			{ at: 'card:Forum', title: 'Forum', text: 'Recent forum comments and margin notes. The list scrolls, and Show all opens it in full. The Recent tab on Projects has the latest project logs.' },
+			{ at: 'card:Activity', title: 'Activity', text: 'Recent forum comments, open polls and open forecasting questions, one tab each. The arrow at the end of a card’s heading collapses it. The Recent tab on Projects has the latest project logs.' },
 			{ at: '[data-tour="schedule"]', title: 'Calendar and events', text: 'What is coming up, with your sessions. Click a day on the calendar to see that day. MAIA calendars adds a calendar to your own.' },
 			{ at: side('/portal/projects/'), title: 'Sidebar', text: 'Shared pages are at the top. Below them, Activities (AISF and member meetings) and Projects, each opening a page that lists them all.' },
 			{ at: '.p-user', title: 'Account', text: 'Your bio, year, course and contact details, your check-in QR code, and Sign out at the bottom.' },
@@ -107,7 +106,7 @@ export const TOURS: Tour[] = [
 		id: 'forum', on: path => path === '/portal/forum/',
 		steps: [
 			{ at: '.p-main .posts', title: 'Posts', text: 'Articles people posted. Open one to comment, highlight passages and react.' },
-			{ at: '.bar', title: 'Articles, Polls and Forecasts', text: 'Members post articles, and in a post you can select text to react to it or add a margin note. Anyone can ask a poll. Forecasts are yes-or-no questions you give a probability for, scored on a leaderboard when they resolve.' }
+			{ at: '.bar', title: 'Posts, Polls and Forecasts', text: 'Members post articles, and in a post you can select text to react to it or add a margin note. Anyone can ask a poll. Forecasts are yes-or-no questions you give a probability for, scored on a leaderboard when they resolve.' }
 		]
 	},
 	{

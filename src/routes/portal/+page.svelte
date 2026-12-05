@@ -79,6 +79,15 @@
 		localStorage.setItem('maia-portal-folded', JSON.stringify(folded));
 	}
 	$: openPolls = $db.polls.filter(p => pollOpen(p, nowIso));
+	// Forum comments, polls and forecasts share one card. Until someone picks a tab, it opens on
+	// whatever is waiting on them: a poll they have not answered, then a question they have not forecast.
+	type Pane = 'forum' | 'polls' | 'forecasts';
+	let picked = ((browser && localStorage.getItem('maia-portal-activity')) || '') as Pane | '';
+	$: pane = (picked || (openPolls.some(p => p.votes[person.id] === undefined) ? 'polls' : open.some(q => !myForecasts.has(q.id)) ? 'forecasts' : 'forum')) as Pane;
+	function showPane(next: Pane) {
+		picked = next;
+		localStorage.setItem('maia-portal-activity', next);
+	}
 	// The forum list scrolls inside its card until someone asks for the whole list.
 	let allForum = false;
 
@@ -154,54 +163,54 @@
 					{/if}
 				</section>
 			{/if}
-			<section class="p-card" class:folded={folded.questions}>
+			<section class="p-card" class:folded={folded.activity}>
 				<header>
-					<h2>Polls and forecasts</h2>
-					<span class="more"><a class="p-link p-small" href="/portal/forum/?tab=polls">Polls</a><a class="p-link p-small" href="/portal/forum/?tab=forecasts">Forecasts</a><Fold open={!folded.questions} what="polls and forecasts" on:click={() => toggle('questions')} /></span>
-				</header>
-				{#if !folded.questions}
-					<div class="scroll">
-						<ul class="p-list">
-							{#each openPolls as item (item.id)}
-								{@const answers = Object.keys(item.votes).length}
-								<li class="p-row">
-									<span>{item.title}<span class="p-small p-muted">, poll, {answers} {answers === 1 ? 'answer' : 'answers'}</span></span>
-									<a class="p-btn small" href="/portal/forum/?tab=polls#{item.id}">{item.votes[person.id] === undefined ? 'Answer' : 'View'}</a>
-								</li>
-							{/each}
-							{#each open as question (question.id)}
-								<li class="p-row">
-									<span>{question.title}<span class="p-small p-muted">, closes {shortDay(question.closes)}{#if myForecasts.has(question.id)}, you said {percent(myForecasts.get(question.id) ?? 0)}{/if}</span></span>
-									<a class="p-btn small" href="/portal/forum/?tab=forecasts#{question.id}">{myForecasts.has(question.id) ? 'Update' : 'Forecast'}</a>
-								</li>
-							{/each}
-							{#if !openPolls.length && !open.length}<li class="p-muted">No open polls or questions.</li>{/if}
-						</ul>
-					</div>
-				{/if}
-			</section>
-			<section class="p-card" class:folded={folded.forum}>
-				<header>
-					<h2>Forum</h2>
+					<h2>Activity</h2>
 					<span class="more">
-						{#if activity.length > 4 && !folded.forum}<button title={allForum ? 'Go back to a short list that scrolls' : 'Show the whole list on the page'} type="button" class="p-btn small quiet" on:click={() => (allForum = !allForum)}>{allForum ? 'Show less' : 'Show all'}</button>{/if}
-						<a class="p-link p-small" href="/portal/forum/">All posts</a>
-						<Fold open={!folded.forum} what="forum activity" on:click={() => toggle('forum')} />
+						{#if pane === 'forum' && activity.length > 4 && !folded.activity}<button title={allForum ? 'Go back to a short list that scrolls' : 'Show the whole list on the page'} type="button" class="p-btn small quiet" on:click={() => (allForum = !allForum)}>{allForum ? 'Show less' : 'Show all'}</button>{/if}
+						<a class="p-link p-small" href={pane === 'forum' ? '/portal/forum/' : `/portal/forum/?tab=${pane}`}>Open in the forum</a>
+						<Fold open={!folded.activity} what="activity" on:click={() => toggle('activity')} />
 					</span>
 				</header>
-				{#if !folded.forum}
-					<div class="scroll" class:all={allForum}>
+				{#if !folded.activity}
+					<div class="p-tabs panes" role="tablist" aria-label="Activity">
+						<button role="tab" title="Recent comments and margin notes on forum posts" aria-selected={pane === 'forum'} on:click={() => showPane('forum')}>Forum</button>
+						<button role="tab" title="Open polls" aria-selected={pane === 'polls'} on:click={() => showPane('polls')}>Polls ({openPolls.length})</button>
+						<button role="tab" title="Open forecasting questions" aria-selected={pane === 'forecasts'} on:click={() => showPane('forecasts')}>Forecasts ({open.length})</button>
+					</div>
+					<div class="scroll" class:all={pane === 'forum' && allForum}>
 						<ul class="p-list">
-							{#each activity as item}
-								<li>
-									<a href={item.href} class="activity">
-										<span class="p-small p-muted"><strong>{$peopleById.get(item.who)?.name ?? 'Someone'}</strong> {item.verb} {postTitle(item.href)}, {ago(item.at)}</span>
-										<span class="excerpt">{item.excerpt}</span>
-									</a>
-								</li>
+							{#if pane === 'forum'}
+								{#each activity as item}
+									<li>
+										<a href={item.href} class="activity">
+											<span class="p-small p-muted"><strong>{$peopleById.get(item.who)?.name ?? 'Someone'}</strong> {item.verb} {postTitle(item.href)}, {ago(item.at)}</span>
+											<span class="excerpt">{item.excerpt}</span>
+										</a>
+									</li>
+								{:else}
+									<li class="p-muted">Nothing posted yet.</li>
+								{/each}
+							{:else if pane === 'polls'}
+								{#each openPolls as item (item.id)}
+									{@const answers = Object.keys(item.votes).length}
+									<li class="p-row">
+										<span>{item.title}<span class="p-small p-muted">, {answers} {answers === 1 ? 'answer' : 'answers'}</span></span>
+										<a class="p-btn small" href="/portal/forum/?tab=polls#{item.id}">{item.votes[person.id] === undefined ? 'Answer' : 'View'}</a>
+									</li>
+								{:else}
+									<li class="p-muted">No open polls.</li>
+								{/each}
 							{:else}
-								<li class="p-muted">Nothing posted yet.</li>
-							{/each}
+								{#each open as question (question.id)}
+									<li class="p-row">
+										<span>{question.title}<span class="p-small p-muted">, closes {shortDay(question.closes)}{#if myForecasts.has(question.id)}, you said {percent(myForecasts.get(question.id) ?? 0)}{/if}</span></span>
+										<a class="p-btn small" href="/portal/forum/?tab=forecasts#{question.id}">{myForecasts.has(question.id) ? 'Update' : 'Forecast'}</a>
+									</li>
+								{:else}
+									<li class="p-muted">No open questions.</li>
+								{/each}
+							{/if}
 						</ul>
 					</div>
 				{/if}
@@ -309,6 +318,8 @@
 	.gcal .p-btn { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; }
 	.gcal.one { padding: 10px 16px; }
 	.cals summary { cursor: pointer; padding: 10px 16px; font-size: 14px; font-weight: 600; }
+	/* Tabs inside a card sit under its heading, inset like the rows below. */
+	.panes { margin: 0; padding: 0 16px; }
 	.scroll { max-height: 340px; overflow-y: auto; }
 	.scroll.all { max-height: none; }
 	.more { display: inline-flex; align-items: center; gap: 10px; flex: none; }
