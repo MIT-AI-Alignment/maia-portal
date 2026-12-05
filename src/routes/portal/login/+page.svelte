@@ -11,8 +11,8 @@
 
 	const PROBLEMS: Record<string, string> = {
 		google: 'Google sign-in did not finish. Try again.',
-		mit: 'Use your MIT Google account (kerberos@mit.edu).',
-		roster: 'That MIT account is not on the MAIA roster yet. Ask an exec to add you.',
+		unverified: 'Google can only vouch for a school or work Google account, or a Gmail address. Use one of those, or ask for a code.',
+		roster: 'That Google account is not the email MAIA has for you. Try another account, or ask for a code.',
 		link: 'That sign-in link has expired. Ask for a new code.'
 	};
 
@@ -167,8 +167,8 @@
 					<button title="We send a 6-digit code that signs you in. You do not need a password." class="p-btn primary" type="submit">Send sign-in code</button>
 				</form>
 				{#if server.google}
-					<a title="Sign in with your mit.edu Google account" class="p-btn" href="/portal/auth/google" data-sveltekit-reload>
-						<i class="fa-brands fa-google" aria-hidden="true"></i>Sign in with MIT Google
+					<a title="Sign in with the Google account for the email MAIA has for you, such as your MIT account" class="p-btn" href="/portal/auth/google" data-sveltekit-reload>
+						<i class="fa-brands fa-google" aria-hidden="true"></i>Sign in with Google
 					</a>
 				{/if}
 			{/if}
