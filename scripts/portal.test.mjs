@@ -1416,3 +1416,15 @@ test('a Slack account is matched by address, or by a full name only one person a
 	assert.equal(sameName('Weian (Andrew) Xie'), 'weian xie');
 	assert.equal(sameName('Aleknavičius'), 'aleknavicius');
 });
+
+test('a member application joins the first and last name the form asks for apart', async () => {
+	const { memberApplication } = await import('../src/lib/portal/memberApps.ts');
+	const record = fields => ({ id: 'rec1', createdTime: '2026-11-01T00:00:00.000Z', fields: { Email: 'sam@example.com', ...fields } });
+	assert.equal(memberApplication(record({ Name: 'Sam', 'Last Name': 'Lee' }), []).name, 'Sam Lee');
+	assert.equal(memberApplication(record({ Name: 'Mary Ann', 'Last Name': 'Lee' }), []).name, 'Mary Ann Lee');
+	assert.equal(memberApplication(record({ Name: 'Sam Lee', 'Last Name': 'Lee' }), []).name, 'Sam Lee');
+	// No last name given: the roster entry with the same address supplies it.
+	const roster = [{ id: 'slee', name: 'Sam Lee', email: 'sam@example.com', role: 'member' }];
+	assert.equal(memberApplication(record({ Name: 'Sam' }), roster).name, 'Sam Lee');
+	assert.equal(memberApplication(record({ Name: 'Sam' }), []).name, 'Sam');
+});

@@ -136,7 +136,7 @@
 					<span class="who">
 						<strong>{application.name}</strong>
 						<span class="p-small p-muted">
-							{[cohort(application) && `Fellow in ${cohort(application)}`, background(application), `Applied ${shortDay(application.at)}`].filter(Boolean).join(', ')}
+							{[cohort(application) && `Fellow in ${cohort(application)}`, background(application)].filter(Boolean).join(', ')}<span class="narrow">{cohort(application) || background(application) ? ', ' : ''}Applied {shortDay(application.at)}</span>
 						</span>
 					</span>
 					<span class="chips side">
@@ -144,6 +144,7 @@
 						{#if exec}{#each application.reviews as review}<span class="chip dot" style:background={color(review.stance)} title="{reviewer(review.by)}: {review.stance}"></span>{/each}
 						<span class="p-small p-muted">{#if application.reviews.length}{application.reviews.length} {application.reviews.length === 1 ? 'review' : 'reviews'}{#if lean(application)}, <span class="p-num">{lean(application)}</span>{/if}{:else}No reviews{/if}</span>{/if}
 					</span>
+					<span class="p-small p-muted applied" title="Date they applied">Applied {shortDay(application.at)}</span>
 					<span class="p-small status" class:p-ok={application.status === 'approved'} class:p-bad={application.status === 'declined'}>{STATUS[application.status]}</span>
 					<i class="fa-solid fa-chevron-{expanded ? 'up' : 'down'}" aria-hidden="true"></i>
 				</button>
@@ -295,12 +296,13 @@
 	.filters input { width: 220px; }
 	li { padding: 0 !important; }
 	.none { padding: 14px 16px !important; }
-	.row { display: grid; grid-template-columns: minmax(0, 1fr) auto 130px 16px; align-items: center; gap: 16px; width: 100%; padding: 12px 16px; text-align: left; }
+	.row { display: grid; grid-template-columns: minmax(0, 1fr) auto 120px 130px 16px; align-items: center; gap: 16px; width: 100%; padding: 12px 16px; text-align: left; }
 	.row:hover { background: var(--p-hover); }
 	.row > i { font-size: 11px; color: var(--maia-muted); }
 	.who { display: flex; flex-direction: column; min-width: 0; }
 	strong { font-weight: 600; }
-	.status { text-align: right; }
+	.status, .applied { text-align: right; }
+	.narrow { display: none; }
 	.chips { display: flex; align-items: center; gap: 4px; }
 	.chips .p-small { margin-left: 6px; }
 	/* Airtable-style option pills: a light fill with dark text, the same in both themes. */
@@ -364,7 +366,8 @@
 	}
 	@media (max-width: 900px) {
 		.row { grid-template-columns: minmax(0, 1fr) auto 16px; }
-		.side { display: none; }
+		.side, .applied { display: none; }
+		.narrow { display: inline; }
 		.detail { grid-template-columns: 1fr; gap: 8px; }
 	}
 </style>

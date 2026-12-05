@@ -33,6 +33,14 @@ export function essayParts(application: MembershipApplication): { index: number;
 	});
 }
 
+/** The form asks for a first name and a last name apart: put them together, unless the first already holds the
+ * last. With no last name given, a roster entry with the same address and first name supplies it. */
+function fullName(given: string, last: string, person?: Person) {
+	if (last && !given.toLowerCase().endsWith(last.toLowerCase())) return `${given} ${last}`;
+	if (!last && !given.includes(' ') && person && first(person.name) === first(given) && person.name.trim().includes(' ')) return person.name.trim();
+	return given;
+}
+
 /** Null for rows without a name and an address. */
 export function memberApplication(record: AirtableRecord, people: Person[]): MembershipApplication | null {
 	const f = record.fields;
@@ -48,8 +56,9 @@ export function memberApplication(record: AirtableRecord, people: Person[]): Mem
 		return stance ? [{ by: match.length === 1 ? match[0].id : who, stance, at: record.createdTime.slice(0, 10) }] : [];
 	});
 	const final = clean(f['⚙️ Final Decision']);
+	const person = people.find(p => p.email === email);
 	return {
-		id: record.id, personId: people.find(p => p.email === email)?.id, name: clean(f.Name), email,
+		id: record.id, personId: person?.id, name: fullName(clean(f.Name), clean(f['Last Name']), person), email,
 		answers: [
 			...QUESTIONS.map(([key, label]) => ({ label, text: String(f[key] ?? '').trim() })),
 			{ label: 'Past experience with AI safety', text: String((past && f[past]) ?? '').trim() }
