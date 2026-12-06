@@ -5,8 +5,9 @@
 	import { page } from '$app/stores';
 	import { MEETINGS_PER_MONTH, lastMonths, monthRecord, seesMeetings } from '$lib/portal/meetings';
 	import { applyForMembership, db, me, setNotice, signOut, updateProfile } from '$lib/portal/store';
-	import { ENOUGH, explained, responsiveness, span } from '$lib/portal/responsiveness';
-	import { ENOUGH as ENOUGH_CHECKINS, explained as explainTimely, timeliness } from '$lib/portal/timeliness';
+	import { responsiveness } from '$lib/portal/responsiveness';
+	import { timeliness } from '$lib/portal/timeliness';
+	import { promptness } from '$lib/portal/promptness';
 	import { CONTACT, NOTICE_GROUPS, ROLES, standing, type Contact, type PortalEvent } from '$lib/portal/model';
 	import { COURSES, COURSE_OPTIONS, YEARS } from '$lib/portal/courses';
 	import { execLinksFor, formsFor } from '$lib/portal/forms';
@@ -28,6 +29,8 @@
 	// How on time they are to AISF sessions. The server works it out against everyone; the demo from what it has.
 	$: portalData = $page.data.portal as import('../+layout.server').PortalServer | null;
 	$: timely = portalData ? portalData.timeliness : timeliness($db).get(person.id) ?? null;
+	// The two together as one number, in Your status.
+	$: prompt = promptness(asks.length ? responsive : null, timely);
 	const reach = (value: Contact) => updateProfile({ name: person.name, year: person.year, course: person.course, contact: value });
 	$: person = $me!;
 	let profile = { name: '', year: '', bio: '', diet: '', dietOther: '' };
@@ -110,8 +113,12 @@
 		},
 		{ label: 'Leading', value: leading.length ? '' : 'No projects', links: linksTo(leading), detail: '', tone: 'muted' },
 		{ label: 'Contributing', value: contributing.length ? '' : 'No projects', links: linksTo(contributing), detail: '', tone: 'muted' },
-		{ label: 'Participating', value: participating.length ? '' : 'No activities', links: participating, detail: '', tone: 'muted' }
-	] as { label: string; value: string; detail: string; tone: Tone; links?: { label: string; href: string }[] }[];
+		{ label: 'Participating', value: participating.length ? '' : 'No activities', links: participating, detail: '', tone: 'muted' },
+		...(asks.length || timely ? [{
+			label: 'Promptness', value: prompt.score === null ? 'Not enough yet' : `${prompt.standing}, ${prompt.score.toFixed(2)}`,
+			detail: prompt.detail, tone: (prompt.score === null ? 'muted' : prompt.score >= 0.65 ? 'ok' : 'muted') as Tone, title: prompt.explained
+		}] : [])
+	] as { label: string; value: string; detail: string; tone: Tone; title?: string; links?: { label: string; href: string }[] }[];
 	// ?tab=history opens the History tab (old /portal/history/ links land here). Links sent before the
 	// tabs were renamed (?tab=thanks) still open the right one.
 	const TAB_NAMES = { profile: 'Profile', notifications: 'Notifications', links: 'Links', appreciation: 'Appreciation', history: 'History' } as const;
@@ -233,7 +240,7 @@
 			<header><h2 class="with-help">Your status <a class="help" href="/portal/handbook/" title="Open the handbook" aria-label="Open the handbook">?</a></h2></header>
 			<ul class="p-list">
 				{#each status as row}
-					<li class="status">
+					<li class="status" title={row.title}>
 						<span class="p-muted p-small">{row.label}</span>
 						<span>
 							{#if row.links?.length}{#each row.links as link, i (link.href)}{i ? ', ' : ''}<a class="p-link" href={link.href}>{link.label}</a>{/each}{:else}<span class="p-{row.tone}">{row.value}</span>{/if}{#if row.detail}<span class="p-small p-muted">, {row.detail}</span>{/if}
@@ -243,38 +250,6 @@
 			</ul>
 		</section>
 
-		<!-- How quickly someone answers Atlas and how often they arrive on time: their own, in a card of its own. -->
-		{#if asks.length || timely}
-			<section class="p-card">
-				<header><h2>Reliability</h2></header>
-				{#if asks.length}
-					<div class="p-row reach" title={responsive.score === null ? `A score needs ${ENOUGH} things Atlas has asked of you.` : explained(responsive)}>
-						<span>
-							<strong>Responsiveness</strong>
-							<span class="p-small p-muted">
-								{#if responsive.score === null}Not enough yet
-								{:else if responsive.median !== null}Median response {span(responsive.median)}
-								{:else}Nothing answered yet{/if}
-							</span>
-						</span>
-						{#if responsive.score !== null}<span class="standing" class:p-bad={responsive.standing === 'Slow'}><strong>{responsive.standing}</strong> {responsive.score.toFixed(2)}</span>{/if}
-					</div>
-				{/if}
-				{#if timely}
-					<div class="p-row reach" title={timely.score === null ? `A score needs ${ENOUGH_CHECKINS} AISF check-ins.` : explainTimely(timely)}>
-						<span>
-							<strong>Timeliness</strong>
-							<span class="p-small p-muted">
-								{#if timely.score === null}Not enough yet
-								{:else if timely.late}Late to {timely.late} of {timely.counted} sessions
-								{:else}On time to all {timely.counted} sessions{/if}
-							</span>
-						</span>
-						{#if timely.score !== null}<span class="standing" class:p-bad={timely.standing === 'Usually late'}><strong>{timely.standing}</strong> {timely.score.toFixed(2)}</span>{/if}
-					</div>
-				{/if}
-			</section>
-		{/if}
 
 		{#if person.role === 'fellow'}
 			<section class="p-card">
@@ -348,8 +323,7 @@
 	.formcard { display: flex; flex-direction: column; gap: 8px; }
 	.formcard p { margin: 0; flex: 1; }
 	.formcard .p-btn { align-self: flex-start; }
-	.reach { padding: 12px 16px; }
-	.reach > span, #notifications li > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+	#notifications li > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 	#notifications strong { font-size: 14.5px; font-weight: 600; }
 	.choice { display: inline-flex; flex: none; border: 1px solid var(--maia-border); border-radius: 6px; overflow: hidden; }
 	.choice button { min-width: 64px; padding: 5px 12px; font: inherit; font-size: 13px; font-weight: 600; color: var(--maia-muted); background: none; border: 0; cursor: pointer; }
@@ -360,7 +334,6 @@
 	.switch[aria-checked='true'] { background: var(--maia-accent); border-color: var(--maia-accent); }
 	.switch[aria-checked='true'] span { left: 18px; background: #fff; }
 	.switch:focus-visible { outline: 2px solid var(--maia-accent); outline-offset: 2px; }
-	.standing { font-variant-numeric: tabular-nums; white-space: nowrap; }
 	.chosen { margin: -8px 0 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 	.pair > * { min-width: 0; }
 	.save { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
