@@ -6,7 +6,7 @@
 //   tmp/airtable-opshub.json        { people }: the People table
 //   tmp/ops-memberships.json        the Memberships table: Status, Approved At
 //   tmp/ops-program-history.json    the Program History table: one row per person, program and term
-//   tmp/gt-people.json              optional: the [GT] MAIA People table, for each person's class and major
+//   tmp/gt-people.json              optional: the MAIA People base's People table, for each person's class and major
 //   tmp/gt-involvement.json         optional: its Involvement table as { person, role, term, program, cohort, sessions, weeks }
 //
 //   node --experimental-strip-types scripts/portal-refresh-people.mjs [--dry] [--history] [--alum] [--profile] [--past]
@@ -29,7 +29,7 @@ const write = !dry && !process.argv.includes('--history') && !process.argv.inclu
 const alumOnly = !dry && process.argv.includes('--alum');
 // --profile writes only class and major.
 const profileOnly = !dry && process.argv.includes('--profile');
-// --past writes only what the ground-truth Involvement table adds: people from earlier terms and their history.
+// --past writes only what the MAIA People Involvement table adds: people from earlier terms and their history.
 const pastOnly = !dry && process.argv.includes('--past');
 const read = path => JSON.parse(readFileSync(path, 'utf8'));
 const fields = rows => new Map(rows.map(row => [row.id, row.fields]));
@@ -213,7 +213,7 @@ await sql.begin(async tx => {
 			if (!pastOnly) found.history = history;
 		}
 	}
-	// Class and major follow the ground-truth People table wherever it has them; a blank there changes nothing.
+	// Class and major follow the MAIA People table wherever it has them; a blank there changes nothing.
 	if (existsSync('tmp/gt-people.json')) {
 		for (const { fields: person } of read('tmp/gt-people.json')) {
 			const found = emailsOf(person).map(address => byEmail.get(address)).find(Boolean);
@@ -225,7 +225,7 @@ await sql.begin(async tx => {
 			if (write || profileOnly) await tx`update portal.people set year = ${year}, course = ${course} where id = ${found.id}`;
 		}
 	}
-	// Everyone the ground-truth base has in a program in an earlier term is in the portal. Someone the portal does not
+	// Everyone the MAIA People base has in a program in an earlier term is in the portal. Someone the portal does not
 	// have is added as an inactive fellow, or an inactive member where the base has them as a member, organizer or exec.
 	// Their terms become history, beside what the Ops Hub gave; an alum there is an alum here.
 	if (existsSync('tmp/gt-people.json') && existsSync('tmp/gt-involvement.json')) {
@@ -271,7 +271,7 @@ await sql.begin(async tx => {
 			found.history = history;
 			if (write || pastOnly) await tx`update portal.people set history = ${tx.json(history)} where id = ${found.id}`;
 		}
-		if (noAddress.length) console.log(`In the ground-truth base with no email address, left out: ${noAddress.join(', ')}.`);
+		if (noAddress.length) console.log(`In MAIA People with no email address, left out: ${noAddress.join(', ')}.`);
 	}
 	// An organizer the People table no longer lists goes back to member, unless they facilitate this term
 	// or hold the Operations title, which is given by hand to someone the base does not list as an organizer.
@@ -281,7 +281,7 @@ await sql.begin(async tx => {
 		if (write) await tx`update portal.people set role = 'member', titles = null, card = null where id = ${p.id}`;
 	}
 	if (changed.length) console.log(changed.join('\n'));
-	console.log(`${dry ? 'Would change' : 'Changed'}: ${tally.added} members added, ${tally.active} active and ${tally.inactive} inactive members marked, ${tally.dated} approval dates set, ${tally.alum} alums, ${tally.history} people with more history (${tally.weekly} terms given weeks from the Spring and Summer 2026 forms), ${tally.profile} with a new class or major, ${tally.past} people from earlier terms added and ${tally.pastHistory} given more history from the ground-truth base.`);
+	console.log(`${dry ? 'Would change' : 'Changed'}: ${tally.added} members added, ${tally.active} active and ${tally.inactive} inactive members marked, ${tally.dated} approval dates set, ${tally.alum} alums, ${tally.history} people with more history (${tally.weekly} terms given weeks from the Spring and Summer 2026 forms), ${tally.profile} with a new class or major, ${tally.past} people from earlier terms added and ${tally.pastHistory} given more history from the MAIA People base.`);
 	if (noEmail.length) console.log(`Left out, no email address on file: ${noEmail.join(', ')}.`);
 });
 await sql.end();
