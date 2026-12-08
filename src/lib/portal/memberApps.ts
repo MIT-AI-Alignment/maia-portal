@@ -179,7 +179,9 @@ export function reviewCells(person: Person, people: Person[], review: { stance: 
 export function tableApplication(record: AirtableRecord, people: Person[], today: string): MembershipApplication | null {
 	const f = record.fields;
 	const email = clean(f.Email).toLowerCase();
-	const name = clean(f.Name) || clean(`${clean(f['First Name'])} ${clean(f['Last Name'])}`);
+	const person = people.find(p => p.email === email);
+	// Name, or first and last; a row with only a first name takes the last name from the roster entry with its address.
+	const name = fullName(clean(f.Name) || clean(f['First Name']), clean(f['Last Name']), person);
 	if (!name || !email || f.Source === ARCHIVE) return null;
 	const cell = (key: string) => clean(f[key]);
 	// The rating each reviewer gave in their own column, then what the older "<Name> Decision" and
@@ -202,7 +204,7 @@ export function tableApplication(record: AirtableRecord, people: Person[], today
 	const source = String(f['Record Link'] ?? '').replace(/\/+$/, '').split('/').pop() ?? '';
 	return {
 		// The row it was copied from keeps its id, so what the portal already holds for it stays attached.
-		id: /^rec\w{14}$/.test(source) ? source : record.id, personId: people.find(p => p.email === email)?.id, name, email,
+		id: /^rec\w{14}$/.test(source) ? source : record.id, personId: person?.id, name, email,
 		answers: ASKED[f.Source === OLD_FORM ? 'old' : 'new'].map(([key, label]) => ({ label, text: String(f[key] ?? '').trim() })).filter(answer => answer.text),
 		status: decided(decision), at: String(f.Submitted ?? record.createdTime).slice(0, 10), reviews,
 		airtable: {

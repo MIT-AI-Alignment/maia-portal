@@ -122,3 +122,12 @@ test('finding the application a row belongs to', () => {
 	assert.equal(knownFor(fresh, [held({ id: 'x2', airtable: undefined, at: '2026-11-01' })]), undefined);
 	assert.equal(mergeApplication(fresh, byRow, owners).id, 'other', 'the application keeps the id it has');
 });
+
+test('a table row with only a first name takes the last name from the roster entry with its address', async () => {
+	const { tableApplication } = await import('../src/lib/portal/memberApps.ts');
+	const row = fields => ({ id: 'recAAAAAAAAAAAAAA', createdTime: '2026-11-01T00:00:00.000Z', fields: { Email: 'sam@example.com', ...fields } });
+	const roster = [{ id: 'slee', name: 'Sam Lee', email: 'sam@example.com', role: 'member' }];
+	assert.equal(tableApplication(row({ Name: 'Sam' }), roster, '2026-12-08').name, 'Sam Lee');
+	assert.equal(tableApplication(row({ 'First Name': 'Sam', 'Last Name': 'Lee' }), [], '2026-12-08').name, 'Sam Lee');
+	assert.equal(tableApplication(row({ Name: 'Sam Lee', 'Last Name': 'Lee' }), [], '2026-12-08').name, 'Sam Lee');
+});
