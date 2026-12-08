@@ -44,8 +44,8 @@ test('ratings: a reviewer’s own column first, then the older columns, each und
 });
 
 test('the Decision column: what counts as accepted, and which decision is shown', () => {
-	assert.deepEqual(['Accept', 'Reject', 'Non-local reject', 'Defer', 'Interview', 'Do AISF', 'No decision recorded', ''].map(decided),
-		['approved', 'declined', 'declined', 'pending', 'pending', 'pending', 'pending', 'pending']);
+	assert.deepEqual(['Accept', 'Reject', 'Non-local reject', 'Defer', 'Interview', 'Do AISF', 'Refer to AISF (auto-approved)', 'No decision recorded', ''].map(decided),
+		['approved', 'declined', 'declined', 'pending', 'pending', 'declined', 'declined', 'pending', 'pending']);
 	assert.equal(read({ Decision: 'Defer', 'Legacy Final Decision': 'Accept' }).airtable.final, 'Defer');
 	assert.equal(read({ Decision: 'No decision recorded', 'Legacy Final Decision': 'Reject' }).airtable.final, 'Reject');
 	assert.equal(read({ Decision: 'Accept', 'Decision Email Sent': '2026-12-05' }).airtable.emailedAt, '2026-12-05');

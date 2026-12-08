@@ -154,9 +154,10 @@ const ASKED: Record<'old' | 'new', [string, string][]> = {
 	]
 };
 
-/** Whether a Decision in the table accepts, turns down, or leaves the application open. */
+/** Whether a Decision in the table accepts, turns down, or leaves the application open. A referral to AISF
+ * ("Refer to AISF (auto-approved)", "Do AISF") turns membership down: the place it promises is in AISF. */
 export const decided = (decision: string): MembershipApplication['status'] =>
-	decision === 'Accept' ? 'approved' : /reject/i.test(decision) ? 'declined' : 'pending';
+	decision === 'Accept' ? 'approved' : /reject|AISF/i.test(decision) ? 'declined' : 'pending';
 
 const reviewersNamed = (name: string, people: Person[]) => people.filter(p => (p.role === 'organizer' || p.role === 'exec') && first(p.name) === first(name));
 /** The reviewer whose columns carry this first name: the one organizer or exec called that, else the name itself. */
