@@ -177,8 +177,9 @@ test('membership applications: exec review, facilitators give context on their o
 	const exec = as('exec');
 	assert.equal(ACTIONS.weighIn(ctx(organizer, d), application.id, 'Accept'), undefined, 'a facilitator does not vote');
 	assert.equal(ACTIONS.weighIn(ctx(exec, d), application.id, 'Maybe'), undefined);
-	const reviewed = ACTIONS.weighIn(ctx(exec, d), application.id, 'Weak accept', 'Engaged all term');
-	assert.deepEqual(reviewed.membership[0].reviews.map(r => [r.by, r.stance]), [[exec.id, 'Weak accept']]);
+	assert.equal(ACTIONS.weighIn(ctx(exec, d), application.id, 'Weak accept'), undefined, 'an option no longer on offer');
+	const reviewed = ACTIONS.weighIn(ctx(exec, d), application.id, 'AISF accept', 'Engaged all term');
+	assert.deepEqual(reviewed.membership[0].reviews.map(r => [r.by, r.stance, r.pending]), [[exec.id, 'AISF accept', true]]);
 	assert.equal(ACTIONS.giveContext(ctx(other, reviewed), application.id, { understanding: 10 }, 'x'), undefined, 'only their own facilitators');
 	assert.equal(ACTIONS.giveContext(ctx(organizer, reviewed), application.id, { understanding: 4 }, ''), undefined, 'a standing is one of the percentiles on offer');
 	const after = ACTIONS.giveContext(ctx(organizer, reviewed), application.id, { understanding: 10, made_up: 5 }, 'Always prepared');

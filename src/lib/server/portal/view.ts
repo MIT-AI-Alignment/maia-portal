@@ -72,7 +72,7 @@ export function view(all: Database, me: Person): Database {
 		// An applicant sees their own application and its status.
 		membership: d.membership.flatMap(m => {
 			if (exec) return [m];
-			if (m.personId && m.personId !== me.id && myCohorts.has(cohortOf.get(m.personId) ?? '')) return [{ ...m, reviews: [], airtable: undefined, context: (m.context ?? []).filter(c => c.by === me.id) }];
+			if (m.personId && m.personId !== me.id && myCohorts.has(cohortOf.get(m.personId) ?? '')) return [{ ...m, reviews: [], airtable: m.airtable?.emailedAt ? { emailedAt: m.airtable.emailedAt } : undefined, context: (m.context ?? []).filter(c => c.by === me.id) }];
 			return m.personId === me.id ? [{ ...m, reviews: [], ai: undefined, airtable: undefined, context: undefined }] : [];
 		}),
 		// Anyone with Projects sees every live project's name, people and logbook. Its links,

@@ -1,6 +1,7 @@
 // Facilitator feedback given in the portal (the Membership view under AISF facilitation) is copied to the
 // Membership Applications table of the base exec decide in, into the "AISF review 1:" and "AISF review 2:"
-// columns. The portal's database stays the source; this only writes, and only those ten columns.
+// columns. The portal's database stays the source of feedback; this only writes, and only those ten columns.
+// It runs as the last step of the applications sync (sync.ts).
 //   PORTAL_REVIEW_TOKEN  a personal access token that can read and write records in that base
 //                        (PORTAL_PEOPLE_TOKEN is tried when it is unset)
 // Without a token nothing is sent. Which block a facilitator gets, and what is never overwritten, is decided
@@ -80,8 +81,8 @@ export async function syncFacilitatorFeedback(d: Database, applicationId?: strin
 	return run;
 }
 
-/** After a facilitator saves feedback: that fellow's rows, straight away. A failure is logged and the hourly
- * run (/portal/api/feedback-sync) catches up; the save itself has already happened. */
+/** After a facilitator saves feedback: that fellow's rows, straight away. A failure is logged and the scheduled
+ * run (/portal/api/applications-sync) catches up; the save itself has already happened. */
 export async function pushFacilitatorFeedback(d: Database, applicationId: string): Promise<void> {
 	try {
 		await syncFacilitatorFeedback(d, applicationId);

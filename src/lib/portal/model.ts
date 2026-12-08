@@ -360,9 +360,10 @@ export type SwitchRequest = {
 	at: string;
 };
 
-// How a reviewer weighs in on a membership application.
-// The same options as the reviewers' Decision columns in the Airtable table.
-export const STANCES = ['Strong accept', 'Accept', 'Weak accept', 'Indifferent', 'Weak reject', 'Reject', 'Strong reject', 'Interview', 'Auto-AISF'] as const;
+// How a reviewer weighs in on a membership application: the options on offer, in the order shown.
+// The same names, in the same order, lead each reviewer's "<First name> rating" column in the Airtable table.
+// Reviews given before these were the options keep the rating they were given (Weak accept, Interview and so on).
+export const STANCES = ['Strong accept', 'Accept', 'AISF accept', 'Defer', 'Reject'] as const;
 export type Stance = (typeof STANCES)[number];
 /** What a facilitator is asked about a fellow who has applied for membership: where the fellow stands on each
  * axis among the facilitator's own fellows who came to at least one session. */
@@ -385,9 +386,9 @@ export type MembershipApplication = {
 	answers: { label: string; text: string }[];
 	status: 'pending' | 'approved' | 'declined';
 	at: string;
-	/** The day the decision email went out (YYYY-MM-DD), from the exec mailbox record in MAIA People or the newer base. Set means the applicant has heard. */
-	emailedAt?: string;
-	reviews: { by: string; stance: Stance; note?: string; at: string }[];
+	/** Each reviewer's rating: one of STANCES, or an older option on a review from before. `pending` marks one
+	 * saved in the portal that has not reached the reviewer's columns in Airtable yet. */
+	reviews: { by: string; stance: string; note?: string; at: string; pending?: true }[];
 	/** The résumé and anything else attached to the form. */
 	files?: FileRef[];
 	/** What the fellow's facilitators say about them: a percentile on each axis and a note. Context for exec, not a vote. */
@@ -395,6 +396,10 @@ export type MembershipApplication = {
 	/** What the Airtable table holds besides the reviews: shared notes, interview notes, the initial and final decisions. */
 	airtable?: {
 		notes?: string; interview?: string; initial?: string; final?: string;
+		/** The application's row in the Membership Applications table, which the portal reads and writes reviews to. */
+		row?: string;
+		/** The day the decision email went out (YYYY-MM-DD), from the table or the exec mailbox record in MAIA People. Set means the applicant has heard. */
+		emailedAt?: string;
 		/** Their MAIA People record, and what its History table holds from before: one line per program and term. */
 		maiaId?: string; past?: { what: string; when: string; note?: string }[];
 	};

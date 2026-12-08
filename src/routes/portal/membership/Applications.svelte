@@ -9,9 +9,10 @@
 	import Select from '$lib/portal/components/Select.svelte';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import { db, giveContext, me, peopleById, weighIn } from '$lib/portal/store';
-	import { CONTEXT_AXES, PERCENTILES, STANCES, TERM, can, currentWeek, type ContextAxis, type MembershipApplication, type RegisterStatus, type Stance } from '$lib/portal/model';
+	import { CONTEXT_AXES, PERCENTILES, STANCES, TERM, can, currentWeek, type ContextAxis, type MembershipApplication, type RegisterStatus } from '$lib/portal/model';
 	import { WEEKS, runsAisf } from '$lib/portal/aisf';
 	import { shortTerm } from '$lib/portal/history';
+	import { decided } from '$lib/portal/memberApps';
 	import { shortDay } from '$lib/portal/format';
 	import { answerHtml, richHtml } from '$lib/portal/rich';
 	import { onMount, tick } from 'svelte';
@@ -21,13 +22,18 @@
 	export let as: 'exec' | 'facilitator' = 'exec';
 
 	const STATUS = { pending: 'Awaiting decision', approved: 'Accepted', declined: 'Not accepted' } as const;
-	const SCORE: Record<Stance, number | null> = {
-		'Strong accept': 3, Accept: 2, 'Weak accept': 1, Indifferent: 0, 'Weak reject': -1, Reject: -2, 'Strong reject': -3, Interview: null, 'Auto-AISF': null
+	// What a rating counts for in the lean shown beside the reviews. AISF accept, Defer and the like are not a
+	// point on the accept-to-reject line, so they count for nothing. Older ratings keep their weight.
+	const SCORE: Record<string, number> = {
+		'strong accept': 3, accept: 2, 'weak accept': 1, indifferent: 0, 'weak reject': -1, reject: -2, 'strong reject': -3
 	};
-	// Pill colours from Airtable's select palette, one per option. Change them here to match the table.
+	// Pill colours from Airtable's select palette, the same ones the options have in the table's rating and
+	// decision columns. The five on offer first, then what older reviews and the Decision column can hold.
 	const COLOR: Record<string, string> = {
-		'strong accept': '#93e088', accept: '#d1f7c4', 'weak accept': '#c2f5e9', indifferent: '#eeeeee', 'weak reject': '#ffeab6',
-		reject: '#ffdce5', 'strong reject': '#ff9eb7', interview: '#cfdfff', 'auto-aisf': '#ede2fe', 'do aisf': '#ede2fe', aisf: '#ede2fe', tbd: '#eeeeee'
+		'strong accept': '#93e088', accept: '#d1f7c4', 'aisf accept': '#d0f0fd', defer: '#ffeab6', reject: '#ffdce5',
+		'weak accept': '#c2f5e9', indifferent: '#eeeeee', 'weak reject': '#fee2d5', 'strong reject': '#ff9eb7',
+		interview: '#cfdfff', discuss: '#ede2fe', 'auto-aisf': '#ede2fe', 'do aisf': '#ede2fe', aisf: '#ede2fe',
+		'refer to aisf (auto-approved)': '#ede2fe', '(h)aisst': '#ede2fe', 'non-local reject': '#ffdaf6', tbd: '#eeeeee', 'no decision recorded': '#eeeeee'
 	};
 	const color = (option: string) => COLOR[option.toLowerCase()] ?? '#eeeeee';
 
@@ -80,18 +86,21 @@
 	$: reviewer = (id: string) => $peopleById.get(id)?.name ?? id;
 	$: own = (m: MembershipApplication) => (exec ? m.reviews.find(r => r.by === person.id) : said(m));
 	function lean(m: MembershipApplication) {
-		const scores = m.reviews.map(r => SCORE[r.stance]).filter((n): n is number => n !== null);
+		const scores = m.reviews.map(r => SCORE[r.stance.toLowerCase()]).filter((n): n is number => n !== undefined);
 		if (!scores.length) return '';
 		const mean = scores.reduce((sum, n) => sum + n, 0) / scores.length;
 		return `${mean > 0 ? '+' : ''}${mean.toFixed(1)}`;
 	}
+	// Exec only: the table holds an accept or a reject whose email has not gone out, so the applicant still sees
+	// "awaiting decision". The words are the table's own Status for it.
+	$: held = (m: MembershipApplication) => exec && m.status === 'pending' && decided(m.airtable?.final ?? '') !== 'pending';
 	const isLink = (text: string) => /^https?:\/\/\S+$/.test(text);
 	const percent = (n: number) => `${Math.round(n * 100)}%`;
 	// The stretches of one answer that Pangram flagged.
 	const flagged = (m: MembershipApplication, index: number) => (m.ai?.marks ?? []).filter(mark => mark.a === index);
 
 	// The review being written. Nothing is kept until Save.
-	let draft: { stance: Stance | ''; note: string } = { stance: '', note: '' };
+	let draft: { stance: string; note: string } = { stance: '', note: '' };
 	function toggle(m: MembershipApplication) {
 		open = open === m.id ? '' : m.id;
 		draft = { stance: m.reviews.find(r => r.by === person.id)?.stance ?? '', note: m.reviews.find(r => r.by === person.id)?.note ?? '' };
@@ -99,7 +108,8 @@
 	}
 	const mineOn = (m: MembershipApplication) => m.reviews.find(r => r.by === person.id);
 	const unchanged = (m: MembershipApplication) => draft.stance === (mineOn(m)?.stance ?? '') && draft.note.trim() === (mineOn(m)?.note ?? '');
-	const save = (m: MembershipApplication) => draft.stance && weighIn(m.id, draft.stance, draft.note);
+	const onOffer = (stance: string): stance is (typeof STANCES)[number] => (STANCES as readonly string[]).includes(stance);
+	const save = (m: MembershipApplication) => onOffer(draft.stance) && weighIn(m.id, draft.stance, draft.note);
 
 	// A link from the facilitator view (?open=<application>) opens that application here, in exec mode.
 	onMount(async () => {
@@ -165,7 +175,7 @@
 						<span class="p-small p-muted">{#if application.reviews.length}{application.reviews.length} {application.reviews.length === 1 ? 'review' : 'reviews'}{#if lean(application)}, <span class="p-num">{lean(application)}</span>{/if}{:else}No reviews{/if}</span>{/if}
 					</span>
 					<span class="p-small p-muted applied" title="Date they applied">Applied {shortDay(application.at)}</span>
-					<span class="p-small status" class:p-ok={application.status === 'approved'} class:p-bad={application.status === 'declined'} title={application.emailedAt ? `Decision email sent ${shortDay(application.emailedAt)}` : application.status === 'pending' ? 'No decision email sent yet' : 'No decision email found'}>{STATUS[application.status]}{#if application.emailedAt}<span class="p-muted">, emailed {shortDay(application.emailedAt)}</span>{/if}</span>
+					<span class="p-small status" class:p-ok={application.status === 'approved'} class:p-bad={application.status === 'declined'} title={application.airtable?.emailedAt ? `Decision email sent ${shortDay(application.airtable.emailedAt)}` : application.status === 'pending' ? 'No decision email sent yet' : 'No decision email found'}>{held(application) ? 'Decision set, email not sent' : STATUS[application.status]}{#if application.airtable?.emailedAt}<span class="p-muted">, emailed {shortDay(application.airtable.emailedAt)}</span>{/if}</span>
 					<i class="fa-solid fa-chevron-{expanded ? 'up' : 'down'}" aria-hidden="true"></i>
 				</button>
 
@@ -222,9 +232,10 @@
 										<button type="button" role="radio" class="chip" class:on={draft.stance === option} aria-checked={draft.stance === option} style:background={color(option)} on:click={() => (draft.stance = option)}>{option}</button>
 									{/each}
 								</div>
+								{#if yours && !onOffer(yours.stance)}<p class="p-small earlier">You rated this <span class="chip" style:background={color(yours.stance)}>{yours.stance}</span> before. Pick one above to change it.</p>{/if}
 								<textarea class="p-input" bind:value={draft.note} maxlength="2000" aria-label="Your comment on {application.name}"></textarea>
 								<div class="save">
-									<button title="Save your stance and comment. Other reviewers see them." type="submit" class="p-btn primary" disabled={!draft.stance || unchanged(application)}>{yours ? 'Save changes' : 'Save review'}</button>
+									<button title="Save your stance and comment. Other reviewers see them." type="submit" class="p-btn primary" disabled={!onOffer(draft.stance) || unchanged(application)}>{yours ? 'Save changes' : 'Save review'}</button>
 									{#if yours && unchanged(application)}<span class="p-small p-ok"><i class="fa-solid fa-check" aria-hidden="true"></i> Saved</span>{/if}
 								</div>
 							</form>
@@ -369,6 +380,7 @@
 	.options .chip { opacity: 0.55; border: 2px solid transparent; line-height: 22px; transition: opacity 120ms ease, border-color 120ms ease; }
 	.options .chip:hover { opacity: 0.85; }
 	.options .chip.on { opacity: 1; border-color: var(--maia-ink); font-weight: 600; }
+	.earlier { margin: -2px 0 10px; }
 	textarea { min-height: 72px; }
 	/* The facilitator's note: the same 13px as the labels beside it, whatever the design's input size,
 	   two lines tall to start, growing as they write. */

@@ -1,12 +1,14 @@
 // Turns a record of the Member Applications table in Airtable into the portal's
 // membership application. Shared by the one-off import and the server's regular sync.
-import type { MembershipApplication, Person, Stance } from './model.ts';
+import type { MembershipApplication, Person } from './model.ts';
 
 type AirtableRecord = { id: string; createdTime: string; fields: Record<string, unknown> };
 
-const STANCE: Record<string, Stance> = {
-	'strong accept': 'Strong accept', accept: 'Accept', 'weak accept': 'Weak accept', indifferent: 'Indifferent',
-	'weak reject': 'Weak reject', reject: 'Reject', 'strong reject': 'Strong reject', interview: 'Interview', 'auto-aisf': 'Auto-AISF'
+// Every rating a reviewer's column can hold, as the portal spells it: today's five options and the older ones.
+const STANCE: Record<string, string> = {
+	'strong accept': 'Strong accept', accept: 'Accept', 'aisf accept': 'AISF accept', defer: 'Defer', reject: 'Reject',
+	'weak accept': 'Weak accept', indifferent: 'Indifferent', 'weak reject': 'Weak reject', 'strong reject': 'Strong reject',
+	interview: 'Interview', discuss: 'Discuss', 'auto-aisf': 'Auto-AISF'
 };
 const QUESTIONS = [
 	['maia_interests', 'Why MAIA'], ['ai_interests', 'Interests in AI'], ['career_plans', 'Career plans'],
@@ -107,8 +109,7 @@ export function opsApplication(record: AirtableRecord, people: Person[]): Member
 		answers: OPS_QUESTIONS.map(([key, label]) => ({ label, text: flat(f[key]) })).filter(answer => answer.text),
 		status: outcome === 'Accept' ? 'approved' : /reject/i.test(outcome) ? 'declined' : 'pending',
 		at: (flat(f['Latest Submission At']) || record.createdTime).slice(0, 10), reviews,
-		emailedAt: flat(f['Membership Decision Email Sent At']).slice(0, 10) || undefined,
-		airtable: { notes: flat(f.Notes) || undefined, final: outcome || undefined }
+		airtable: { notes: flat(f.Notes) || undefined, final: outcome || undefined, emailedAt: flat(f['Membership Decision Email Sent At']).slice(0, 10) || undefined }
 	};
 }
 
@@ -119,9 +120,136 @@ export type DecisionEmails = Map<string, { at: string; accepted: boolean }[]>;
  * One still shown as awaiting a decision takes the email's outcome, so "Awaiting decision" means not yet emailed. */
 export function withDecisionEmail(application: MembershipApplication, emails: DecisionEmails): MembershipApplication {
 	const sent = (emails.get(application.email) ?? []).filter(email => email.at >= application.at).sort((a, b) => a.at.localeCompare(b.at));
-	const emailedAt = application.emailedAt ?? sent[0]?.at;
+	const emailedAt = application.airtable?.emailedAt ?? sent[0]?.at;
 	if (!emailedAt) return application;
 	const decided = sent.find(email => email.accepted) ?? sent[0];
 	const status = application.status !== 'pending' || !decided ? application.status : decided.accepted ? 'approved' : 'declined';
-	return { ...application, emailedAt, status };
+	return { ...application, airtable: { ...application.airtable, emailedAt }, status };
+}
+
+// The Membership Applications table of the base exec decide in (server/portal/sync.ts). It is
+// the source for every application here: the form's new rows are copied into it, and it holds the applications
+// of earlier terms. A row is one application. Its Source says which form it came through, and so which
+// question each long answer belongs to: the two forms reuse the same columns under different questions.
+const WHY = 'What do you want to get out of MAIA?';
+const APPROACHES = "Are there any approaches to AI risk that you're excited to work on? If so, explain. If not, tell us what approaches you've considered and why you don't find them interesting.";
+const CAREER = 'What are your current career plans?';
+const RISKS = 'What are you most concerned about when it comes to risks from AI? Why are you concerned about those risks?';
+const PAST = 'What is your past experience with AI safety? Describe specific groups you have joined, events you have attended, work you have done, content or papers you have interacted with, etc.';
+const OPTIONAL = "[Optional] Are there any achievements or experiences you'd like to mention that haven't been reflected anywhere else in the application?";
+const ELSE = "Anything else you'd like us to know?";
+const DISCLOSURE = 'Did you use assistance from AI when completing this application? If so, please describe how.';
+const OLD_FORM = 'Permanent Tables Member Applications';
+/** The applications of fall 2023 are kept in the table as an archive and were never in the portal. */
+const ARCHIVE = "Membership Application FA'23";
+// The order matters: Pangram's marks point at answers by their place in the list.
+const ASKED: Record<'old' | 'new', [string, string][]> = {
+	old: [
+		[WHY, 'Why MAIA'], [APPROACHES, 'Interests in AI'], [CAREER, 'Career plans'], [RISKS, 'Risks of AI'], [OPTIONAL, 'Achievements'],
+		['LinkedIn', 'LinkedIn'], ['GitHub', 'GitHub'], [ELSE, 'Anything else'], [DISCLOSURE, 'AI disclosure'], [PAST, 'Past experience with AI safety']
+	],
+	new: [
+		[WHY, 'Why MAIA'], [APPROACHES, 'Approaches to AI risk'], [CAREER, 'Career plans'], [RISKS, 'Risks of AI'], [PAST, 'Past experience with AI safety'],
+		['LinkedIn', 'LinkedIn'], ['GitHub', 'GitHub'], [ELSE, 'Anything else'], [OPTIONAL, 'Achievements'], [DISCLOSURE, 'AI disclosure']
+	]
+};
+
+/** Whether a Decision in the table accepts, turns down, or leaves the application open. */
+export const decided = (decision: string): MembershipApplication['status'] =>
+	decision === 'Accept' ? 'approved' : /reject/i.test(decision) ? 'declined' : 'pending';
+
+const reviewersNamed = (name: string, people: Person[]) => people.filter(p => (p.role === 'organizer' || p.role === 'exec') && first(p.name) === first(name));
+/** The reviewer whose columns carry this first name: the one organizer or exec called that, else the name itself. */
+function reviewerOf(name: string, people: Person[]) {
+	const match = reviewersNamed(name, people);
+	return match.length === 1 ? match[0].id : name;
+}
+
+/** The two cells a reviewer's rating and comment go to: "<First name> rating" and "<First name> comments".
+ * Null for someone who does not review, or whose first name another reviewer shares. */
+export function reviewCells(person: Person, people: Person[], review: { stance: string; note?: string }): Record<string, string | null> | null {
+	const name = first(person.name);
+	if (!name || person.role !== 'exec' || reviewersNamed(name, people).length !== 1) return null;
+	const column = name[0].toUpperCase() + name.slice(1);
+	return { [`${column} rating`]: review.stance, [`${column} comments`]: review.note ?? null };
+}
+
+/** One row of the table as the portal's application. Null for a row without a name and an address, and for the
+ * fall 2023 archive. `today` dates a rating the portal has not seen before: the table does not say when it was given. */
+export function tableApplication(record: AirtableRecord, people: Person[], today: string): MembershipApplication | null {
+	const f = record.fields;
+	const email = clean(f.Email).toLowerCase();
+	const name = clean(f.Name) || clean(`${clean(f['First Name'])} ${clean(f['Last Name'])}`);
+	if (!name || !email || f.Source === ARCHIVE) return null;
+	const cell = (key: string) => clean(f[key]);
+	// The rating each reviewer gave in their own column, then what the older "<Name> Decision" and
+	// "<Name> Membership Rating" columns hold for reviewers with nothing in a column of their own.
+	const reviews: MembershipApplication['reviews'] = [];
+	const add = (who: string, stance: string | undefined, note?: string) => {
+		const by = reviewerOf(who, people);
+		if (stance && !reviews.some(review => review.by === by)) reviews.push({ by, stance, note: note || undefined, at: today });
+	};
+	const keys = Object.keys(f).sort();
+	for (const key of keys.filter(key => / rating$/.test(key))) add(key.replace(/ rating$/, ''), STANCE[cell(key).toLowerCase()] ?? cell(key), String(f[key.replace(/ rating$/, ' comments')] ?? '').trim());
+	for (const key of keys.filter(key => / Decision$/.test(key) && !/Initial|Final|Preliminary/.test(key))) add(key.replace(' Decision', ''), STANCE[cell(key).toLowerCase()]);
+	for (const key of keys.filter(key => / Membership Rating$/.test(key))) {
+		// "Reject (Distance)": the rating, with the reason kept as the note.
+		const [, rating, reason] = cell(key).match(/^([^(]+?)\s*(?:\((.+)\))?$/) ?? [];
+		add(key.replace(' Membership Rating', ''), STANCE[(rating ?? '').toLowerCase()], reason);
+	}
+	const decision = cell('Decision');
+	const final = decision && decision !== 'No decision recorded' ? decision : cell('Legacy Final Decision');
+	const source = String(f['Record Link'] ?? '').replace(/\/+$/, '').split('/').pop() ?? '';
+	return {
+		// The row it was copied from keeps its id, so what the portal already holds for it stays attached.
+		id: /^rec\w{14}$/.test(source) ? source : record.id, personId: people.find(p => p.email === email)?.id, name, email,
+		answers: ASKED[f.Source === OLD_FORM ? 'old' : 'new'].map(([key, label]) => ({ label, text: String(f[key] ?? '').trim() })).filter(answer => answer.text),
+		status: decided(decision), at: String(f.Submitted ?? record.createdTime).slice(0, 10), reviews,
+		airtable: {
+			// Notes is the column exec write in. On rows of earlier terms it already repeats the older notes columns.
+			notes: [f.Notes, f['Notes (Please put your name after your note)'], f['Notes (Ops Hub Applications)']].map(note => String(note ?? '').trim()).find(Boolean),
+			interview: String(f['Interview Notes'] ?? '').trim() || undefined, initial: cell('Initial Decision') || undefined, final: final || undefined,
+			maiaId: cell('MAIA ID') || undefined, row: record.id, emailedAt: cell('Decision Email Sent').slice(0, 10) || undefined
+		}
+	};
+}
+
+const sameReview = (a: { stance: string; note?: string }, b: { stance: string; note?: string }) => a.stance.toLowerCase() === b.stance.toLowerCase() && (a.note ?? '') === (b.note ?? '');
+
+/** What the portal keeps for an application after reading its row. The table wins: answers, decision, dates and
+ * every reviewer's rating are the row's. Three things are the portal's own and stay: a review saved here that has
+ * not reached the table yet (`pending`; it is written there first, then the table has it too), what only the
+ * portal holds (facilitator feedback, files, the AI-writing check, the applicant's history), and an outcome the
+ * applicant has already been shown. A decision in the table is not shown to the applicant as accepted or not
+ * accepted until its decision email has gone out.
+ * `known` is the same application as last saved. The first time one meets this table, a review of `owners`
+ * (reviewers with columns of their own) that the row does not hold was made in the portal: it is kept as pending. */
+export function mergeApplication(fresh: MembershipApplication, known: MembershipApplication | undefined, owners: Set<string>): MembershipApplication {
+	const adopting = !!known && !known.airtable?.row;
+	const kept = (known?.reviews ?? []).flatMap(review => {
+		if (review.pending) return [review];
+		return adopting && owners.has(review.by) && !fresh.reviews.some(r => r.by === review.by && sameReview(r, review)) ? [{ ...review, pending: true as const }] : [];
+	});
+	const reviews = [
+		...fresh.reviews.filter(review => !kept.some(k => k.by === review.by)).map(review => {
+			const before = known?.reviews.find(k => k.by === review.by && sameReview(k, review));
+			return before ? { ...review, at: before.at } : review;
+		}),
+		...kept
+	];
+	const told = !!fresh.airtable?.emailedAt || known?.status === fresh.status;
+	// A fuller name found elsewhere (scripts/portal-applicant-context.mjs) stays.
+	const name = known && known.name.length > fresh.name.length && known.name.startsWith(fresh.name.split(' ')[0]) ? known.name : fresh.name;
+	return {
+		...fresh, id: known?.id ?? fresh.id, personId: fresh.personId ?? known?.personId, name, reviews, status: told ? fresh.status : 'pending',
+		files: known?.files, context: known?.context, ai: known?.ai,
+		airtable: { ...fresh.airtable, maiaId: fresh.airtable?.maiaId ?? known?.airtable?.maiaId, past: known?.airtable?.past }
+	};
+}
+
+/** The application already held for a row: the one that came from this row before, the one with the row's id,
+ * or one from the same person on the same day that no row has claimed. */
+export function knownFor(fresh: MembershipApplication, held: MembershipApplication[]): MembershipApplication | undefined {
+	return held.find(m => m.airtable?.row && m.airtable.row === fresh.airtable?.row) ?? held.find(m => m.id === fresh.id)
+		?? held.find(m => !m.airtable?.row && m.email === fresh.email && m.at === fresh.at);
 }

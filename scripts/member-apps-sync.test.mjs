@@ -1,0 +1,124 @@
+// The Membership Applications table in Airtable is the source for membership applications: how a row
+// becomes an application, where a review is written, and what wins when the two differ.
+// Run with: node --experimental-strip-types --test scripts/member-apps-sync.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { decided, knownFor, mergeApplication, reviewCells, tableApplication } from '../src/lib/portal/memberApps.ts';
+
+const WHY = 'What do you want to get out of MAIA?';
+const CAREER = 'What are your current career plans?';
+const APPROACHES = "Are there any approaches to AI risk that you're excited to work on? If so, explain. If not, tell us what approaches you've considered and why you don't find them interesting.";
+const person = (id, name, role = 'exec', email = `${id}@example.edu`) => ({ id, name, role, email });
+const people = [person('dana', 'Dana Reed'), person('sam', 'Sam Okoye'), person('lee', 'Lee Park', 'organizer'), person('fay', 'Fay Novak', 'fellow', 'fay@example.edu')];
+const row = (fields, id = 'recROW00000000001') => ({
+	id, createdTime: '2026-12-01T10:00:00.000Z',
+	fields: { Name: 'Fay Novak', Email: 'Fay@Example.edu ', Source: 'Ops Hub Applications', Submitted: '2026-12-01', ...fields }
+});
+const read = (fields, id) => tableApplication(row(fields, id), people, '2026-12-08');
+
+test('a row becomes an application: answers by source, the form row keeps its id', () => {
+	const made = read({ [WHY]: ' To learn ', [APPROACHES]: 'Evals', [CAREER]: 'Policy', 'MAIA ID': 'MAIA-0042', 'Record Link': 'https://airtable.com/appX/tblY/recFORM0000000001/' });
+	assert.equal(made.id, 'recFORM0000000001');
+	assert.equal(made.email, 'fay@example.edu');
+	assert.equal(made.personId, 'fay');
+	assert.deepEqual(made.answers, [{ label: 'Why MAIA', text: 'To learn' }, { label: 'Approaches to AI risk', text: 'Evals' }, { label: 'Career plans', text: 'Policy' }]);
+	assert.deepEqual([made.airtable.row, made.airtable.maiaId, made.at, made.status], ['recROW00000000001', 'MAIA-0042', '2026-12-01', 'pending']);
+	// The older form asked something else in the same column.
+	assert.equal(read({ Source: 'Permanent Tables Member Applications', [APPROACHES]: 'Evals' }).answers[0].label, 'Interests in AI');
+	// A row the copy automation could not link back to the form gets the row's own id.
+	assert.equal(read({}).id, 'recROW00000000001');
+	assert.equal(read({ Email: '' }), null);
+	assert.equal(read({ Source: "Membership Application FA'23" }), null, 'the fall 2023 archive stays out');
+});
+
+test('ratings: a reviewer’s own column first, then the older columns, each under the reviewer', () => {
+	const made = read({
+		'Dana rating': 'AISF accept', 'Dana comments': ' Strong in discussion ', 'Dana Decision': 'Weak Accept',
+		'Sam Membership Rating': 'Reject (Distance)', 'Lee Decision': '[assigned]', 'Robin Decision': 'Strong Accept',
+		'Initial Decision': 'Accept', 'Legacy Final Decision': 'Accept', 'Sam comments': 'a comment with no rating'
+	});
+	assert.deepEqual(made.reviews.map(r => [r.by, r.stance, r.note]), [
+		['dana', 'AISF accept', 'Strong in discussion'], ['Robin', 'Strong accept', undefined], ['sam', 'Reject', 'Distance']
+	]);
+	assert.deepEqual([made.airtable.initial, made.airtable.final], ['Accept', 'Accept']);
+});
+
+test('the Decision column: what counts as accepted, and which decision is shown', () => {
+	assert.deepEqual(['Accept', 'Reject', 'Non-local reject', 'Defer', 'Interview', 'Do AISF', 'No decision recorded', ''].map(decided),
+		['approved', 'declined', 'declined', 'pending', 'pending', 'pending', 'pending', 'pending']);
+	assert.equal(read({ Decision: 'Defer', 'Legacy Final Decision': 'Accept' }).airtable.final, 'Defer');
+	assert.equal(read({ Decision: 'No decision recorded', 'Legacy Final Decision': 'Reject' }).airtable.final, 'Reject');
+	assert.equal(read({ Decision: 'Accept', 'Decision Email Sent': '2026-12-05' }).airtable.emailedAt, '2026-12-05');
+});
+
+test('a review is written to the reviewer’s own two columns', () => {
+	assert.deepEqual(reviewCells(people[0], people, { stance: 'Defer', note: 'Ask again in spring' }), { 'Dana rating': 'Defer', 'Dana comments': 'Ask again in spring' });
+	assert.deepEqual(reviewCells(people[0], people, { stance: 'Accept' }), { 'Dana rating': 'Accept', 'Dana comments': null }, 'a comment taken out is cleared');
+	assert.equal(reviewCells(people[2], people, { stance: 'Accept' }), null, 'organizers have no columns');
+	const twoDanas = [...people, person('dana2', 'Dana Wu')];
+	assert.equal(reviewCells(twoDanas[0], twoDanas, { stance: 'Accept' }), null, 'two reviewers with one first name: neither is guessed');
+});
+
+const owners = new Set(['dana', 'sam']);
+const held = (over = {}) => ({
+	id: 'recFORM0000000001', personId: 'fay', name: 'Fay Novak', email: 'fay@example.edu', answers: [{ label: 'Why MAIA', text: 'Old words' }],
+	status: 'pending', at: '2026-12-01', reviews: [], airtable: { row: 'recROW00000000001' }, ...over
+});
+
+test('conflict rule: the table wins over what the portal held', () => {
+	const fresh = read({ [WHY]: 'New words', 'Dana rating': 'Reject', 'Dana comments': 'Changed in Airtable', 'Record Link': 'https://airtable.com/appX/tblY/recFORM0000000001' });
+	const known = held({
+		reviews: [{ by: 'dana', stance: 'Accept', note: 'Said in the portal, already written', at: '2026-12-02' }, { by: 'sam', stance: 'Accept', at: '2026-12-02' }],
+		context: [{ by: 'lee', ratings: { interest: 10 }, at: '2026-12-03' }], files: [{ name: 'resume.pdf' }], ai: { ai: 0.1, assisted: 0, label: 'Human', at: '2026-12-01' },
+		airtable: { row: 'recROW00000000001', past: [{ what: 'AISF', when: 'FA26' }], maiaId: 'MAIA-0042' }
+	});
+	const merged = mergeApplication(fresh, known, owners);
+	assert.deepEqual(merged.reviews.map(r => [r.by, r.stance, r.note]), [['dana', 'Reject', 'Changed in Airtable']], 'the edit made in Airtable shows, and a rating cleared there is gone');
+	assert.equal(merged.answers[0].text, 'New words');
+	// What only the portal holds stays.
+	assert.deepEqual([merged.context.length, merged.files.length, merged.ai.label, merged.airtable.past.length, merged.airtable.maiaId], [1, 1, 'Human', 1, 'MAIA-0042']);
+});
+
+test('conflict rule: a review saved in the portal and not yet written is kept until it is', () => {
+	const fresh = read({ 'Dana rating': 'Accept', 'Record Link': 'https://airtable.com/appX/tblY/recFORM0000000001' });
+	const saved = { by: 'dana', stance: 'Defer', note: 'Just saved', at: '2026-12-08', pending: true };
+	const merged = mergeApplication(fresh, held({ reviews: [saved] }), owners);
+	assert.deepEqual(merged.reviews, [saved]);
+	// Once written, the table holds the same and the mark is gone: nothing is left to keep.
+	const after = mergeApplication(read({ 'Dana rating': 'Defer', 'Dana comments': 'Just saved', 'Record Link': 'https://airtable.com/appX/tblY/recFORM0000000001' }), held({ reviews: [{ by: 'dana', stance: 'Defer', note: 'Just saved', at: '2026-12-08' }] }), owners);
+	assert.deepEqual(after.reviews, [{ by: 'dana', stance: 'Defer', note: 'Just saved', at: '2026-12-08' }], 'and it keeps the day it was given');
+});
+
+test('the first time an application meets the table, reviews made in the portal are kept to be written', () => {
+	const fresh = read({ 'Sam Decision': 'Weak Accept', 'Record Link': 'https://airtable.com/appX/tblY/recFORM0000000001' });
+	const known = held({ airtable: {}, reviews: [
+		{ by: 'dana', stance: 'Accept', note: 'From the portal', at: '2026-11-20' }, { by: 'sam', stance: 'Weak accept', at: '2026-11-01' }, { by: 'Robin', stance: 'Reject', at: '2026-11-01' }
+	] });
+	const merged = mergeApplication(fresh, known, owners);
+	assert.deepEqual(merged.reviews.map(r => [r.by, r.stance, r.at, r.pending]), [['sam', 'Weak accept', '2026-11-01', undefined], ['dana', 'Accept', '2026-11-20', true]]);
+	// Afterwards the table decides alone.
+	const again = mergeApplication(fresh, { ...merged, reviews: merged.reviews.map(({ pending, ...r }) => r) }, owners);
+	assert.deepEqual(again.reviews.map(r => r.by), ['sam']);
+});
+
+test('an accept or reject reaches the applicant only once its email has gone out', () => {
+	const link = { 'Record Link': 'https://airtable.com/appX/tblY/recFORM0000000001' };
+	assert.equal(mergeApplication(read({ ...link, Decision: 'Accept' }), held(), owners).status, 'pending');
+	assert.equal(mergeApplication(read({ ...link, Decision: 'Accept' }), undefined, owners).status, 'pending');
+	assert.equal(mergeApplication(read({ ...link, Decision: 'Accept', 'Decision Email Sent': '2026-12-05' }), held(), owners).status, 'approved');
+	assert.equal(mergeApplication(read({ ...link, Decision: 'Reject', 'Decision Email Sent': '2026-12-05' }), held(), owners).status, 'declined');
+	assert.equal(mergeApplication(read({ ...link, Decision: 'Accept' }), held({ status: 'approved' }), owners).status, 'approved', 'an outcome already shown stays');
+	assert.equal(mergeApplication(read({ ...link, Decision: 'Defer' }), held({ status: 'approved' }), owners).status, 'pending', 'a decision taken back in Airtable is taken back here');
+});
+
+test('finding the application a row belongs to', () => {
+	const fresh = read({});
+	const byRow = held({ id: 'other' });
+	const byId = held({ id: 'recROW00000000001', airtable: {} });
+	const sameDay = held({ id: 'x1', airtable: undefined });
+	assert.equal(knownFor(fresh, [sameDay, byId, byRow]), byRow);
+	assert.equal(knownFor(fresh, [sameDay, byId]), byId);
+	assert.equal(knownFor(fresh, [sameDay]), sameDay);
+	assert.equal(knownFor(fresh, [held({ id: 'x2', airtable: undefined, at: '2026-11-01' })]), undefined);
+	assert.equal(mergeApplication(fresh, byRow, owners).id, 'other', 'the application keeps the id it has');
+});

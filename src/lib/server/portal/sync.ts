@@ -1,29 +1,40 @@
-// Keeps membership applications in step with the application form's Airtable table.
-// Runs at most every ten minutes, when someone opens the portal. Airtable supplies
-// what applicants wrote and any final decision recorded there; views and decisions
-// made in the portal are kept.
-//   PORTAL_AIRTABLE_TOKEN       a read-only personal access token
-//   PORTAL_MEMBER_APPLICATIONS  the table, as "appXXXXXXXX/tblXXXXXXXX"
-//   PORTAL_OPS_APPLICATIONS     optional: the Applications table of the newer base the
-//                               membership form writes to, as "appXXXXXXXX/Applications"
-// With PORTAL_PEOPLE_TOKEN, the decision emails MAIA People records mark who has already heard.
+// Keeps membership applications in step with the Membership Applications table in Airtable, the base exec
+// decide in. The table is the source: every application, its answers, its decision and each reviewer's rating
+// are read from it, and what the table says replaces what the portal held. The portal writes two things back:
+// an exec's review, to that reviewer's "<First name> rating" and "<First name> comments" columns, and
+// facilitator feedback, to the "AISF review" columns (aisfReview.ts). It never writes a decision and never
+// touches "Send decision email".
+// One run does all of it, in this order: reviews saved here that the table does not have yet are written, the
+// table is read, facilitator feedback is written. It runs every ten minutes on a schedule
+// (/portal/api/applications-sync), at most that often when someone opens the portal, and a review is also
+// written the moment it is saved. Running it again changes nothing.
+//   PORTAL_REVIEW_TOKEN  a personal access token that can read and write records in that base. Without it
+//                        PORTAL_PEOPLE_TOKEN is tried, then PORTAL_AIRTABLE_TOKEN (which may only read).
+// With PORTAL_PEOPLE_TOKEN, the decision emails MAIA People records also mark who has already heard.
 import { env } from '$env/dynamic/private';
-import { memberApplication, opsApplication, withDecisionEmail } from '$lib/portal/memberApps';
-import { save, transact } from './db';
+import { knownFor, mergeApplication, reviewCells, tableApplication, withDecisionEmail } from '$lib/portal/memberApps';
+import { drift, type Drift } from '$lib/portal/memberAppsDrift';
+import { isExample, type Database, type MembershipApplication } from '$lib/portal/model';
+import { syncFacilitatorFeedback, type ReviewSync } from './aisfReview';
+import { load, save, sql, transact } from './db';
 import { decisionEmails } from './maiaPeople';
 
+const TABLE = 'https://api.airtable.com/v0/app1M6JuPzwIFSo00/tblwEYXTh6rv378Ga';
 const EVERY = 10 * 60 * 1000;
 let last = 0;
 let running: Promise<void> | undefined;
 
-async function records(table: string) {
-	const rows: Parameters<typeof memberApplication>[0][] = [];
+const token = () => env.PORTAL_REVIEW_TOKEN || env.PORTAL_PEOPLE_TOKEN || env.PORTAL_AIRTABLE_TOKEN;
+const headers = () => ({ Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' });
+
+async function records() {
+	const rows: Parameters<typeof tableApplication>[0][] = [];
 	let offset: string | undefined;
 	do {
-		const url = new URL(`https://api.airtable.com/v0/${table}`);
+		const url = new URL(TABLE);
 		url.searchParams.set('pageSize', '100');
 		if (offset) url.searchParams.set('offset', offset);
-		const response = await fetch(url, { headers: { Authorization: `Bearer ${env.PORTAL_AIRTABLE_TOKEN}` }, signal: AbortSignal.timeout(15000) });
+		const response = await fetch(url, { headers: headers(), signal: AbortSignal.timeout(15000) });
 		if (!response.ok) throw new Error(`Airtable responded ${response.status}`);
 		const page = (await response.json()) as { records: typeof rows; offset?: string };
 		rows.push(...page.records);
@@ -32,35 +43,130 @@ async function records(table: string) {
 	return rows;
 }
 
-export function syncMemberApplications(): Promise<void> | undefined {
-	if (!env.PORTAL_AIRTABLE_TOKEN || !env.PORTAL_MEMBER_APPLICATIONS || Date.now() - last < EVERY) return running;
-	last = Date.now();
-	running = (async () => {
-		try {
-			const [rows, newer, emails] = await Promise.all([
-				records(env.PORTAL_MEMBER_APPLICATIONS!), env.PORTAL_OPS_APPLICATIONS ? records(env.PORTAL_OPS_APPLICATIONS) : [],
-				// A failed read leaves the applications as the tables have them.
-				decisionEmails().catch(error => (console.error('Reading decision emails from MAIA People failed', error), new Map()))
-			]);
-			await transact(async (tx, d) => {
-				const current = new Map(d.membership.map(m => [m.id, m]));
-				const fresh = [...rows.flatMap(row => memberApplication(row, d.people) ?? []), ...newer.flatMap(row => opsApplication(row, d.people) ?? [])].map(application => withDecisionEmail(application, emails)).map(application => {
-					const known = current.get(application.id);
-					if (!known) return application;
-					// Views given in the portal win over the table's columns for the same reviewer.
-					const reviews = [...application.reviews.filter(r => !known.reviews.some(k => k.by === r.by)), ...known.reviews];
-					// A fuller name found elsewhere (scripts/portal-applicant-context.mjs) and the applicant's history stay.
-					const name = known.name.length > application.name.length && known.name.startsWith(application.name.split(' ')[0]) ? known.name : application.name;
-					const airtable = { ...application.airtable, maiaId: known.airtable?.maiaId, past: known.airtable?.past };
-					return { ...application, name, airtable, ai: known.ai, reviews, status: application.status === 'pending' ? known.status : application.status };
-				});
-				const synced = new Set(fresh.map(m => m.id));
-				const membership = [...fresh, ...d.membership.filter(m => !synced.has(m.id))].sort((a, b) => b.at.localeCompare(a.at));
-				await save(tx, d, { ...d, membership });
-			});
-		} catch (error) {
-			console.error('Member application sync failed', error);
+/** A value as text with its keys in order and nothing empty, to tell whether two hold the same. */
+const canon = (value: unknown): string => JSON.stringify(value, (_, v) => (v && typeof v === 'object' && !Array.isArray(v)
+	? Object.fromEntries(Object.entries(v).filter(([, item]) => item !== null && item !== undefined).sort(([a], [b]) => a.localeCompare(b))) : v));
+
+/** Whether the token can read the table and write to it, as HTTP statuses. The write names a row that does not
+ * exist, so nothing changes: 403 means no write access, 404 or 422 means the write was allowed. */
+export async function probe(): Promise<{ token: boolean; read?: number; write?: number }> {
+	if (!token()) return { token: false };
+	const read = await fetch(`${TABLE}?maxRecords=1&fields%5B%5D=Term`, { headers: headers(), signal: AbortSignal.timeout(15000) });
+	const write = await fetch(TABLE, { method: 'PATCH', headers: headers(), signal: AbortSignal.timeout(15000), body: JSON.stringify({ records: [{ id: 'rec00000000000000', fields: {} }] }) });
+	return { token: true, read: read.status, write: write.status };
+}
+
+type Review = MembershipApplication['reviews'][number];
+const same = (a: Review, b: Review) => a.by === b.by && a.stance === b.stance && (a.note ?? '') === (b.note ?? '');
+
+/** Writes reviews saved in the portal to their reviewers' columns, then marks them as written. Only for
+ * `applicationId` when one is given. Gives back how many were written and how many could not be. */
+export async function pushReviews(d: Database, applicationId?: string): Promise<{ written: number; waiting: number }> {
+	const people = d.people.filter(p => !isExample(p.id));
+	const done: { id: string; review: Review }[] = [];
+	const patches: { id: string; fields: Record<string, string | null>; reviews: { id: string; review: Review }[] }[] = [];
+	let waiting = 0;
+	for (const m of d.membership) {
+		if (applicationId && m.id !== applicationId) continue;
+		const patch = { id: m.airtable?.row ?? '', fields: {} as Record<string, string | null>, reviews: [] as { id: string; review: Review }[] };
+		for (const review of m.reviews.filter(r => r.pending)) {
+			const person = people.find(p => p.id === review.by);
+			const cells = person && reviewCells(person, people, review);
+			// No row in the table, or no columns for this reviewer: it stays in the portal, and Checks says so.
+			if (!patch.id || !cells) waiting++;
+			else Object.assign(patch.fields, cells), patch.reviews.push({ id: m.id, review });
 		}
-	})();
+		if (patch.reviews.length) patches.push(patch);
+	}
+	if (patches.length && !token()) return { written: 0, waiting: waiting + patches.reduce((sum, p) => sum + p.reviews.length, 0) };
+	for (let at = 0; at < patches.length; at += 10) {
+		const batch = patches.slice(at, at + 10);
+		const response = await fetch(TABLE, { method: 'PATCH', headers: headers(), signal: AbortSignal.timeout(15000), body: JSON.stringify({ records: batch.map(({ id, fields }) => ({ id, fields })) }) });
+		if (response.ok) done.push(...batch.flatMap(patch => patch.reviews));
+		else {
+			waiting += batch.reduce((sum, patch) => sum + patch.reviews.length, 0);
+			console.error(`Writing exec reviews to Airtable failed: ${response.status} ${(await response.text()).slice(0, 200)}`);
+		}
+	}
+	if (done.length) {
+		await transact(async (tx, now) => {
+			// A review changed again since it was read is still to be written.
+			const membership = now.membership.map(m => {
+				const written = done.filter(item => item.id === m.id);
+				if (!written.some(item => m.reviews.some(r => r.pending && same(r, item.review)))) return m;
+				return { ...m, reviews: m.reviews.map(r => (r.pending && written.some(item => same(r, item.review)) ? { by: r.by, stance: r.stance, note: r.note, at: r.at } : r)) };
+			});
+			await save(tx, now, { ...now, membership });
+		});
+	}
+	return { written: done.length, waiting };
+}
+
+/** After an exec saves a review: to the table straight away. A failure is logged and the scheduled run tries
+ * again; the save itself has already happened. */
+export async function pushReview(d: Database, applicationId: string): Promise<void> {
+	try {
+		await pushReviews(d, applicationId);
+	} catch (problem) {
+		console.error('Writing an exec review to Airtable failed', problem);
+	}
+}
+
+/** What a run did, as counts: nothing here names anyone. */
+export type ApplicationSync = {
+	rows: number; applications: number; added: number; changed: number; outside: number;
+	reviewsWritten: number; reviewsWaiting: number; feedback: ReviewSync | null;
+};
+
+/** One full run. `dry` reads and compares, and writes nothing anywhere. */
+export async function syncApplications(dry = false): Promise<ApplicationSync | null> {
+	if (!token()) return null;
+	const pushed = dry ? { written: 0, waiting: 0 } : await pushReviews(await load(sql()));
+	const [rows, emails] = await Promise.all([
+		records(),
+		// A failed read leaves the applications as the table has them.
+		decisionEmails().catch(error => (console.error('Reading decision emails from MAIA People failed', error), new Map()))
+	]);
+	const today = new Date().toISOString().slice(0, 10);
+	const run = await transact(async (tx, d) => {
+		const owners = new Set(d.people.filter(p => !isExample(p.id) && reviewCells(p, d.people, { stance: '' })).map(p => p.id));
+		const claimed = new Set<string>();
+		let added = 0;
+		let changed = 0;
+		const fresh = rows.flatMap(row => {
+			const read = tableApplication(row, d.people, today);
+			if (!read) return [];
+			const known = knownFor(read, d.membership.filter(m => !claimed.has(m.id)));
+			const merged = mergeApplication(withDecisionEmail(read, emails), known, owners);
+			// Two rows copied from the same application: the first is the application, the second is skipped.
+			if (claimed.has(merged.id)) return (console.error(`Membership Applications row ${row.id} repeats another row's application and was skipped`), []);
+			claimed.add(merged.id);
+			if (!known) added++;
+			else if (canon(known) !== canon(merged)) changed++;
+			return [merged];
+		});
+		// Applications sent from the portal's account page have no row. They stay as they are.
+		const outside = d.membership.filter(m => !claimed.has(m.id));
+		const membership = [...fresh, ...outside].sort((a, b) => b.at.localeCompare(a.at));
+		if (!dry) await save(tx, d, { ...d, membership });
+		return { rows: rows.length, applications: fresh.length, added, changed, outside: outside.length, next: { ...d, membership } };
+	});
+	const { next, ...counts } = run;
+	const feedback = dry ? null : await syncFacilitatorFeedback(next);
+	return { ...counts, reviewsWritten: pushed.written, reviewsWaiting: next.membership.reduce((sum, m) => sum + m.reviews.filter(r => r.pending).length, 0), feedback };
+}
+
+/** Where the portal and the table disagree right now, as counts. Changes nothing. */
+export async function driftNow(): Promise<Drift | null> {
+	if (!token()) return null;
+	const [rows, d] = await Promise.all([records(), load(sql())]);
+	return drift(rows, d.membership, d.people.filter(p => !isExample(p.id)));
+}
+
+/** The run for when someone opens the portal: at most every ten minutes, and never an error to the page. */
+export function syncMemberApplications(): Promise<void> | undefined {
+	if (!token() || Date.now() - last < EVERY) return running;
+	last = Date.now();
+	running = syncApplications().then(() => undefined, error => console.error('Member application sync failed', error));
 	return running;
 }
