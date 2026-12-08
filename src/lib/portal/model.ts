@@ -408,6 +408,8 @@ export type MembershipApplication = {
 		ai: number; assisted: number; label: string; version?: string; at: string;
 		/** The stretches Pangram flagged: answer number `a`, characters `s` to `e`, AI-written or AI-assisted. */
 		marks?: { a: number; s: number; e: number; k: 'ai' | 'assisted' }[];
+		/** Pangram's id for the check, which fetches its full result again. */
+		task?: string;
 	};
 };
 

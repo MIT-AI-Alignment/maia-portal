@@ -140,3 +140,21 @@ test('a Pangram result goes to four cells, and a row that holds them is left alo
 	assert.equal(hasPangram({ ...cells, 'Pangram result': 'Human Written' }, cells), false);
 	assert.equal(hasPangram({ ...cells, 'Pangram AI share': 0.5 }, cells), false);
 });
+
+test('Pangram highlights land on the answers when Pangram tidied the text it read', async () => {
+	const { marks } = await import('../src/lib/portal/pangramCheck.ts');
+	// Pangram drops blank lines, trailing spaces and carriage returns, and counts characters in its own copy.
+	const answers = [{ label: 'Why', text: 'First answer here. ' }, { label: 'Plans', text: 'Second one,\r\nsplit over lines.' }, { label: 'Risks', text: 'Third.' }];
+	const sent = answers.map(answer => answer.text).join('\n\n');
+	const returned = 'First answer here.\nSecond one,\nsplit over lines.\nThird.';
+	const windows = [
+		{ text: returned.slice(0, 30), label: 'AI-Generated', start_index: 0, end_index: 30 },
+		{ text: returned.slice(30, 48), label: 'Human Written', start_index: 30, end_index: 48 },
+		{ text: returned.slice(48), label: 'AI-Assisted', start_index: 48, end_index: returned.length }
+	];
+	const found = marks({ answers }, sent, { stage: 'STAGE_SUCCESS', text: returned, windows });
+	const shown = found.map(mark => [mark.a, answers[mark.a].text.slice(mark.s, mark.e), mark.k]);
+	assert.deepEqual(shown, [[0, 'First answer here. ', 'ai'], [1, 'Second one,\r', 'ai'], [2, 'Third.', 'assisted']]);
+	// Untouched text keeps Pangram's own offsets.
+	assert.deepEqual(marks({ answers }, sent, { stage: 'STAGE_SUCCESS', text: sent, windows: [{ text: '', label: 'AI-Generated', start_index: 21, end_index: 32 }] }), [{ a: 1, s: 0, e: 11, k: 'ai' }]);
+});

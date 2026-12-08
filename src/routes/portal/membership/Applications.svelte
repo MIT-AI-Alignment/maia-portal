@@ -12,7 +12,7 @@
 	import { CONTEXT_AXES, PERCENTILES, STANCES, TERM, can, currentWeek, type ContextAxis, type MembershipApplication, type RegisterStatus } from '$lib/portal/model';
 	import { WEEKS, runsAisf } from '$lib/portal/aisf';
 	import { shortTerm } from '$lib/portal/history';
-	import { decided } from '$lib/portal/memberApps';
+	import { decided, essayParts } from '$lib/portal/memberApps';
 	import { shortDay } from '$lib/portal/format';
 	import { answerHtml, richHtml } from '$lib/portal/rich';
 	import { onMount, tick } from 'svelte';
@@ -107,6 +107,13 @@
 	const percent = (n: number) => `${Math.round(n * 100)}%`;
 	// The stretches of one answer that Pangram flagged.
 	const flagged = (m: MembershipApplication, index: number) => (m.ai?.marks ?? []).filter(mark => mark.a === index);
+	// How much of the written answers the highlights cover, to set against the share Pangram reported.
+	const highlighted = (m: MembershipApplication) => {
+		const length = essayParts(m).reduce((n, part) => n + part.text.length, 0);
+		return length ? (m.ai?.marks ?? []).reduce((n, mark) => n + mark.e - mark.s, 0) / length : 0;
+	};
+	// Checks made up to December 8, 2026 could lose highlights; five points of slack covers rounding.
+	const partial = (m: MembershipApplication) => !!m.ai && m.ai.ai + m.ai.assisted - highlighted(m) > 0.05;
 
 	// The review being written. Nothing is kept until Save.
 	let draft: { stance: string; note: string } = { stance: '', note: '' };
@@ -327,8 +334,9 @@
 								<h3>AI detection</h3>
 								{#if application.ai}
 									<p class="p-small"><strong>{percent(application.ai.ai)} AI-written</strong>{#if application.ai.assisted}, {percent(application.ai.assisted)} AI-assisted{/if}</p>
-									{#if application.ai.marks?.length}<p class="p-small"><mark class="ai">AI-written</mark> <mark class="assisted">AI-assisted</mark></p>{/if}
-									<p class="p-small p-muted">Pangram’s reading of the written answers: “{application.ai.label}”, checked {shortDay(application.ai.at)}.</p>
+									<p class="p-small p-muted">Share of the written answers. Pangram’s verdict is “{application.ai.label}”, checked {shortDay(application.ai.at)}.</p>
+									{#if application.ai.marks?.length}<p class="p-small">In the answers: <mark class="ai">AI-written</mark> <mark class="assisted">AI-assisted</mark></p>{/if}
+									{#if partial(application)}<p class="p-small p-muted">Only {percent(highlighted(application))} is highlighted. This check did not keep where the rest is.</p>{/if}
 								{:else}
 									<p class="p-small p-muted">Not checked by Pangram yet.</p>
 								{/if}
@@ -371,7 +379,7 @@
 	mark, .answer :global(mark) { color: inherit; border-radius: 3px; padding: 1px 0; }
 	/* Orange for AI-written, a paler amber for AI-assisted. */
 	mark.ai, .answer :global(mark.ai) { background: color-mix(in srgb, #f97316 42%, transparent); }
-	mark.assisted, .answer :global(mark.assisted) { background: color-mix(in srgb, #f59e0b 22%, transparent); }
+	mark.assisted, .answer :global(mark.assisted) { background: color-mix(in srgb, #f59e0b 22%, transparent); text-decoration: underline dashed color-mix(in srgb, #f59e0b 80%, transparent); text-underline-offset: 3px; }
 	.box mark { padding: 1px 6px; }
 	.aside { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
 	.box { border: 1px solid var(--maia-border); border-radius: 8px; padding: 12px 14px; }

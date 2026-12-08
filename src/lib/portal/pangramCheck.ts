@@ -7,20 +7,34 @@ import type { MembershipApplication } from './model.ts';
 const API = 'https://text.external-api.pangram.com';
 
 type Window = { text: string; label: string; start_index: number; end_index: number };
-type Result = { stage: string; headline?: string; prediction_short?: string; fraction_ai?: number; fraction_ai_assisted?: number; version?: string; text?: string; windows?: Window[] };
+export type Result = { stage: string; headline?: string; prediction_short?: string; fraction_ai?: number; fraction_ai_assisted?: number; version?: string; text?: string; windows?: Window[] };
+
+/** Where each character of Pangram's copy of the text sits in the text that was sent. Pangram tidies the
+ * text before reading it (it drops blank lines and stray spaces), and its windows count characters in its
+ * own copy, so the two are walked side by side. */
+function placed(sent: string, returned: string): number[] {
+	const at: number[] = [];
+	let j = 0;
+	for (let i = 0; i < returned.length; i++) {
+		while (j < sent.length && sent[j] !== returned[i] && /\s/.test(sent[j])) j++;
+		// White space Pangram put in, which the sent text lacks, stays where it is.
+		if (j < sent.length && sent[j] !== returned[i] && /\s/.test(returned[i])) { at.push(j); continue; }
+		at.push(Math.min(j, sent.length));
+		j++;
+	}
+	at.push(Math.min(j, sent.length));
+	return at;
+}
 
 /** Pangram's flagged windows as stretches of the application's own answers. */
-function marks(application: MembershipApplication, text: string, result: Result): NonNullable<NonNullable<MembershipApplication['ai']>['marks']> {
+export function marks(application: MembershipApplication, text: string, result: Result): NonNullable<NonNullable<MembershipApplication['ai']>['marks']> {
 	const parts = essayParts(application);
-	let cursor = 0;
+	const at = result.text === undefined || result.text === text ? null : placed(text, result.text);
 	return (result.windows ?? []).flatMap(window => {
 		const k = /assisted/i.test(window.label) ? 'assisted' as const : /ai/i.test(window.label) ? 'ai' as const : null;
-		// Offsets refer to Pangram's copy of the text; when it tidied the text, find the window's words instead.
-		const from = result.text === text ? window.start_index : text.indexOf(window.text, cursor);
-		if (from < 0) return [];
-		const to = result.text === text ? window.end_index : from + window.text.length;
-		cursor = to;
 		if (!k) return [];
+		const from = at ? at[window.start_index] ?? text.length : window.start_index;
+		const to = at ? at[window.end_index] ?? text.length : window.end_index;
 		return parts.flatMap(part => {
 			const s = Math.max(from, part.start) - part.start;
 			const e = Math.min(to, part.start + part.text.length) - part.start;
@@ -46,7 +60,7 @@ export async function detect(application: MembershipApplication, key: string, mo
 			return {
 				ai: result.fraction_ai ?? 0, assisted: result.fraction_ai_assisted ?? 0,
 				label: result.headline || result.prediction_short || '', version: result.version, at: new Date().toISOString().slice(0, 10),
-				marks: marks(application, text, result)
+				marks: marks(application, text, result), task: task_id
 			};
 		}
 	}
