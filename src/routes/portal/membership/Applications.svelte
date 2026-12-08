@@ -64,6 +64,15 @@
 		const applied = $db.applications.find(a => a.email === m.email);
 		return [p?.year || applied?.year, p?.course || applied?.course].filter(Boolean).join(', ');
 	};
+	// Earlier involvement grouped by term, in the order given (newest first). "FA'26" reads as "Fall 2026".
+	const SEASONS: Record<string, string> = { IAP: 'IAP', SP: 'Spring', SU: 'Summer', FA: 'Fall' };
+	const termName = (when: string) => { const [, season, year] = when.match(/^([A-Z]+)'(\d\d)$/) ?? []; return season ? `${SEASONS[season] ?? season} 20${year}` : when || 'Undated'; };
+	const byTerm = (lines: { what: string; when: string; note?: string }[]) =>
+		lines.reduce<{ when: string; lines: typeof lines }[]>((groups, line) => {
+			const last = groups[groups.length - 1];
+			if (last?.when === line.when) last.lines.push(line); else groups.push({ when: line.when, lines: [line] });
+			return groups;
+		}, []);
 	const fileUrl = (m: MembershipApplication, name: string) => `/portal/api/file/${m.id}/${encodeURIComponent(name)}`;
 	$: list = mine
 		.filter(m => filter === 'all' || (filter === 'todo' ? m.status === 'pending' && !own(m) : m.status === filter))
@@ -193,14 +202,19 @@
 						<div class="aside">
 							<div class="box">
 								<h3>Applicant</h3>
-								<p class="p-small"><a class="p-link" href="mailto:{application.email}" title="Email {application.name}">{application.email}</a>{#if application.airtable?.maiaId}<span class="p-muted"> · {application.airtable.maiaId}</span>{/if}</p>
+								<p class="p-small contact"><a class="p-link" href="mailto:{application.email}" title="Email {application.name}">{application.email}</a>{#if application.airtable?.maiaId}<span class="p-muted" title="MAIA ID">{application.airtable.maiaId}</span>{/if}</p>
 								{#if background(application)}<p class="p-small">{background(application)}</p>{/if}
 								{#each application.files ?? [] as file}<p class="p-small"><a class="p-link" href={fileUrl(application, file.name)} target="_blank" rel="noreferrer" title="Open this file">{file.name}</a></p>{/each}
 								{#if application.airtable?.past?.length}
 									<h4>With MAIA before</h4>
-									<ul class="past">
-										{#each application.airtable.past as line}<li class="p-small" title={line.note ?? ''}><span>{line.what}</span>{#if line.note}<span class="p-muted"> · {line.note}</span>{/if}<span class="p-muted when">{line.when}</span></li>{/each}
-									</ul>
+									<div class="past">
+										{#each byTerm(application.airtable.past) as group (group.when)}
+											<span class="p-small p-muted term">{termName(group.when)}</span>
+											<ul>
+												{#each group.lines as line}<li class="p-small"><span>{line.what}</span>{#if line.note}<span class="p-muted">{line.note}</span>{/if}</li>{/each}
+											</ul>
+										{/each}
+									</div>
 								{:else if exec}
 									<p class="p-small p-muted">No earlier involvement on record in MAIA People.</p>
 								{/if}
@@ -391,11 +405,13 @@
 	.review:first-of-type { border-top: 0; padding-top: 0; }
 	.review p:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 	.said { white-space: pre-wrap; overflow-wrap: anywhere; }
-	.past { list-style: none; margin: 0; padding: 0; }
-	.past li { display: flex; gap: 8px; padding: 2px 0 !important; }
-	.past li > span:first-child { flex: none; }
-	.past .when { margin-left: auto; flex: none; padding-left: 8px; }
-	.past li > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+	/* Earlier involvement: each term, then its programs with what they did on the right. */
+	.contact { display: flex; flex-wrap: wrap; gap: 2px 10px; }
+	.past .term { display: block; margin-top: 8px; }
+	.past .term:first-child { margin-top: 0; }
+	.past ul { list-style: none; margin: 2px 0 0; padding: 0; }
+	.past li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 1px 0 !important; }
+	.past li > span:last-child:not(:first-child) { text-align: right; white-space: nowrap; }
 	.decisions { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px !important; color: var(--maia-muted); }
 	/* One box per week, sharing the full width. */
 	.weeks { list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin: 8px 0; padding: 0; }

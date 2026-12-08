@@ -39,7 +39,6 @@ const term = value => clean(value).replace(/^([A-Z]+)(\d\d)$/, "$1'$2");
 // What counts as someone's part in a program, strongest first. Interest forms, mailing lists and
 // surveys say little about a person and are left out.
 const KINDS = ['Organized', 'Facilitated', 'Role', 'Attended', 'Accepted', 'Confirmed', 'Enrolled', 'Waitlisted', 'Not accepted', 'Withdrew', 'Applied'];
-const LABEL = { Role: 'Took part', Facilitated: 'Facilitator', Organized: 'Organizer' };
 
 const [people, history, form] = await Promise.all([all('tblNp7yj8b90SOEXk'), all('History'), all(env('PORTAL_MEMBER_APPLICATIONS'))]);
 // The older membership form asked for the last name apart, as the sync now joins it.
@@ -65,28 +64,64 @@ for (const row of people) {
 const historyOf = new Map();
 for (const { fields: f } of history) for (const person of f.Person ?? []) historyOf.set(person, [...(historyOf.get(person) ?? []), f]);
 
-/** One line per program and term, the strongest part they had in it, newest first. */
-function past(rows) {
+/** A program's name as a reviewer reads it under its term: no "Workshop:" or "Event:" prefix and no term repeated.
+ * The same workshop listed by two bases ("Fall 2026 Workshop 3 (Nov 20-22)", "AIST/MAIA Workshop 3 (Nov 20-22 2026)") comes out the same. */
+function programName(program) {
+	const workshop = /^Workshop:/.test(program);
+	const name = program.replace(/^(Workshop|Event): /, '').replace(/^AIS?S?T\/MAIA /, '').replace(/\b(Spring|Summer|Fall|Winter) (20\d\d|'\d\d)\s*/g, '')
+		.replace(/\(([^)]*?)\s*20\d\d\)/, '($1)').replace(/\s+/g, ' ').trim();
+	return workshop && !/workshop/i.test(name) ? `${name} workshop` : name;
+}
+
+/** What they did in it, in a word or two: "Fellow, 15 sessions", "Attended 1 of 2", "Applied". */
+function status(kind, detail) {
+	if (kind === 'Role') {
+		const role = detail.split(',')[0].trim();
+		const sessions = detail.match(/(\d+) sessions/)?.[1];
+		const named = ['Fellow', 'Facilitator', 'Member', 'Exec', 'Organizer'].includes(role) ? role : 'Took part';
+		return sessions ? `${named}, ${sessions} sessions` : named;
+	}
+	if (kind === 'Attended') {
+		const [, came, of] = detail.match(/present (\d+) of (\d+)/) ?? [];
+		return came ? `Attended ${came} of ${of}` : 'Attended';
+	}
+	return { Facilitated: 'Facilitator', Organized: 'Organizer' }[kind] ?? kind;
+}
+
+/** One line per program and term, the strongest part they had in it; terms newest first. The application being
+ * reviewed (membership in its own term) is left out, and a term's general workshop application gives way to the
+ * workshop they went on to. */
+function past(rows, appliedTerm) {
 	const best = new Map();
 	for (const f of rows) {
 		const kind = f.Kind === 'Other' && /^Enrolled/.test(clean(f.Detail)) ? 'Enrolled' : f.Kind;
 		const program = clean(f.Program);
+		const when = clean(f.Term);
 		if (!KINDS.includes(kind) || !program || program === 'Mailing list') continue;
-		const key = `${program}|${clean(f.Term)}`;
+		if (program === 'Membership' && when === appliedTerm) continue;
+		const name = programName(program);
+		const key = `${name.toLowerCase()}|${when}`;
 		const held = best.get(key);
 		if (held && KINDS.indexOf(held.kind) <= KINDS.indexOf(kind)) continue;
-		best.set(key, { kind, program, term: clean(f.Term), date: clean(f.Date), detail: clean(f.Detail).replace(/,? from .+$/, '') });
+		best.set(key, { kind, name, when, date: clean(f.Date), status: status(kind, clean(f.Detail)) });
 	}
-	const order = item => item.date || `20${item.term.slice(-2)}-${{ IAP: '01', SP: '03', SU: '07', FA: '10' }[item.term.replace(/\d+$/, '')] ?? '06'}`;
-	return [...best.values()].sort((a, b) => order(b).localeCompare(order(a))).map(item => ({
-		what: `${item.program}: ${(LABEL[item.kind] ?? item.kind).toLowerCase()}`, when: term(item.term), note: item.detail || undefined
-	}));
+	const items = [...best.values()].filter((item, _, all) => !(item.name === 'Workshops' && all.some(other => other !== item && other.when === item.when && /workshop/i.test(other.name))));
+	const order = item => item.date || `20${item.when.slice(-2)}-${{ IAP: '01', SP: '03', SU: '07', FA: '10' }[item.when.replace(/\d+$/, '')] ?? '06'}`;
+	const termOrder = item => (item.when ? `20${item.when.slice(-2)}-${{ IAP: '01', SP: '03', SU: '07', FA: '10' }[item.when.replace(/\d+$/, '')] ?? '06'}` : '0000');
+	return items.sort((a, b) => termOrder(b).localeCompare(termOrder(a)) || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || order(b).localeCompare(order(a)))
+		.map(item => ({ what: item.name, when: term(item.when), note: item.status }));
 }
+
+// The term an application falls in, as MAIA People writes terms: January IAP, to May SP, to August SU, else FA.
+const termOf = date => {
+	const month = Number(String(date).slice(5, 7));
+	return month ? `${month === 1 ? 'IAP' : month <= 5 ? 'SP' : month <= 8 ? 'SU' : 'FA'}${String(date).slice(2, 4)}` : '';
+};
 
 const sql = postgres(url, { onnotice: () => {} });
 const roster = await sql`select id, name, lower(email) as email from portal.people where id not like 'example-%'`;
 const aisf = await sql`select name, lower(email) as email from portal.applications`;
-const applications = await sql`select id, name, lower(email) as email, airtable from portal.membership`;
+const applications = await sql`select id, name, lower(email) as email, airtable, at from portal.membership`;
 
 let named = 0, withPast = 0, matched = 0, left = 0, twinned = 0;
 for (const application of applications) {
@@ -105,7 +140,7 @@ for (const application of applications) {
 	const twins = (byName.get(fold(better ?? application.name)) ?? []).filter(row => row.id !== record?.id);
 	const also = twins.length === 1 && full(better ?? application.name) ? twins : [];
 	if (also.length) twinned += 1;
-	const lines = past([record, ...also].filter(Boolean).flatMap(row => historyOf.get(row.id) ?? []));
+	const lines = past([record, ...also].filter(Boolean).flatMap(row => historyOf.get(row.id) ?? []), termOf(application.at));
 	if (record) matched += 1;
 	const airtable = { ...(application.airtable ?? {}), maiaId: record?.fields['MAIA ID'] || also[0]?.fields['MAIA ID'] || undefined, past: lines.length ? lines : undefined };
 	if (better) named += 1;
