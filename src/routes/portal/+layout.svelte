@@ -215,7 +215,7 @@
 			? { href: '/portal/people/', label: 'Community', icon: 'fa-solid fa-user-group', phone: true }
 			: { href: '/portal/meet/', label: 'Meetups', icon: 'fa-solid fa-mug-hot', phone: true },
 		// One entry for Operations (Food, for the Operations title and exec) and, for exec, its Checks tab.
-		...(runsOperations($me ?? undefined) ? [{ href: '/portal/operations/', label: 'Operations', icon: 'fa-solid fa-clipboard-check' }] : [])
+		...(runsOperations($me ?? undefined) ? [{ href: '/portal/operations/', label: 'Admin', icon: 'fa-solid fa-clipboard-check' }] : [])
 	] as Item[];
 	const toggleProject = (id: string) =>
 		setFold({ closed: fold.closed.includes(id) ? fold.closed.filter(item => item !== id) : [...fold.closed, id] });

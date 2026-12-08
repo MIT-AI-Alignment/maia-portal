@@ -65,11 +65,11 @@
 		.sort(byName);
 </script>
 
-<svelte:head><title>Operations | MAIA portal</title></svelte:head>
+<svelte:head><title>Admin | MAIA portal</title></svelte:head>
 
 <div class="p-page">
 	<div class="p-head">
-		<h1>Operations</h1>
+		<h1>Admin</h1>
 	</div>
 
 	{#if tabs.length > 1}
