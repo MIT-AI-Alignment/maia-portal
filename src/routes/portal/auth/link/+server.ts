@@ -13,6 +13,7 @@ import { isExample } from '$lib/portal/model';
 import { emailsStrangers, maySignIn } from '$lib/server/portal/gate';
 import { noAccountEmail } from '$lib/server/portal/noAccountEmail';
 import { SUPPORT_FORM } from '$lib/portal/forms';
+import { signInEmail } from '$lib/server/portal/signInEmail';
 
 const MINUTES = 15;
 
@@ -46,8 +47,7 @@ export async function POST({ request, url }) {
 			method: 'POST',
 			headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
 			body: JSON.stringify({
-				from: env.PORTAL_MAIL_FROM, to: address, subject: `${code} is your MAIA portal sign-in code`,
-				text: `Hi ${person.name.split(' ')[0]},\n\nYour sign-in code for the MAIA portal is ${code}.\n\nOr open this link:\n\n${link}\n\nBoth work for ${MINUTES} minutes. You will stay signed in on that browser for six months.\nIf you did not ask for this, ignore this email.`
+				from: env.PORTAL_MAIL_FROM, to: address, ...signInEmail({ name: person.name, code, link, minutes: MINUTES })
 			})
 		});
 		if (!sent.ok) console.error('Portal sign-in email failed', sent.status);
