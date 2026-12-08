@@ -255,3 +255,14 @@ export function knownFor(fresh: MembershipApplication, held: MembershipApplicati
 	return held.find(m => m.airtable?.row && m.airtable.row === fresh.airtable?.row) ?? held.find(m => m.id === fresh.id)
 		?? held.find(m => !m.airtable?.row && m.email === fresh.email && m.at === fresh.at);
 }
+
+/** The table's four Pangram cells for a result the portal holds. The portal is the source for these: checks are
+ * run from it (scripts/portal-pangram.mjs) and the sync copies each result to its row. */
+export function pangramCells(ai: NonNullable<MembershipApplication['ai']>): Record<string, string | number> {
+	const share = (n: number) => Math.round(n * 10000) / 10000;
+	return { 'Pangram result': ai.label, 'Pangram AI share': share(ai.ai), 'Pangram AI-assisted share': share(ai.assisted), 'Pangram checked': ai.at };
+}
+
+/** Whether a row already holds those cells. A result with no label leaves that cell empty. */
+export const hasPangram = (fields: Record<string, unknown>, cells: Record<string, string | number>) =>
+	Object.entries(cells).every(([key, value]) => (typeof value === 'number' ? Math.abs(Number(fields[key] ?? NaN) - value) < 0.00005 : String(fields[key] ?? '') === value));

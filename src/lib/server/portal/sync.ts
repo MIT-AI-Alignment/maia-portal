@@ -5,14 +5,14 @@
 // facilitator feedback, to the "AISF review" columns (aisfReview.ts). It never writes a decision and never
 // touches "Send decision email".
 // One run does all of it, in this order: reviews saved here that the table does not have yet are written, the
-// table is read, facilitator feedback is written. It runs every ten minutes on a schedule
+// table is read, Pangram results and facilitator feedback are written. It runs every ten minutes on a schedule
 // (/portal/api/applications-sync), at most that often when someone opens the portal, and a review is also
 // written the moment it is saved. Running it again changes nothing.
 //   PORTAL_REVIEW_TOKEN  a personal access token that can read and write records in that base. Without it
 //                        PORTAL_PEOPLE_TOKEN is tried, then PORTAL_AIRTABLE_TOKEN (which may only read).
 // With PORTAL_PEOPLE_TOKEN, the decision emails MAIA People records also mark who has already heard.
 import { env } from '$env/dynamic/private';
-import { knownFor, mergeApplication, reviewCells, tableApplication, withDecisionEmail } from '$lib/portal/memberApps';
+import { hasPangram, knownFor, mergeApplication, pangramCells, reviewCells, tableApplication, withDecisionEmail } from '$lib/portal/memberApps';
 import { drift, type Drift } from '$lib/portal/memberAppsDrift';
 import { isExample, type Database, type MembershipApplication } from '$lib/portal/model';
 import { syncFacilitatorFeedback, type ReviewSync } from './aisfReview';
@@ -115,7 +115,7 @@ export async function pushReview(d: Database, applicationId: string): Promise<vo
 /** What a run did, as counts: nothing here names anyone. */
 export type ApplicationSync = {
 	rows: number; applications: number; added: number; changed: number; outside: number;
-	reviewsWritten: number; reviewsWaiting: number; feedback: ReviewSync | null;
+	reviewsWritten: number; reviewsWaiting: number; pangramWritten: number; feedback: ReviewSync | null;
 };
 
 /** One full run. `dry` reads and compares, and writes nothing anywhere. */
@@ -152,8 +152,22 @@ export async function syncApplications(dry = false): Promise<ApplicationSync | n
 		return { rows: rows.length, applications: fresh.length, added, changed, outside: outside.length, next: { ...d, membership } };
 	});
 	const { next, ...counts } = run;
+	// Pangram results are the portal's: each goes to its row's four Pangram cells, where they differ.
+	const cells = new Map(rows.map(row => [row.id, row.fields]));
+	const results = next.membership.flatMap(m => {
+		const fields = m.ai && m.airtable?.row ? cells.get(m.airtable.row) : undefined;
+		const wanted = m.ai && fields ? pangramCells(m.ai) : undefined;
+		return wanted && !hasPangram(fields!, wanted) ? [{ id: m.airtable!.row!, fields: Object.fromEntries(Object.entries(wanted).map(([key, value]) => [key, value === '' ? null : value])) }] : [];
+	});
+	let pangramWritten = 0;
+	for (let at = 0; !dry && at < results.length; at += 10) {
+		// typecast: a label Pangram has not used before becomes a new option of the column.
+		const response = await fetch(TABLE, { method: 'PATCH', headers: headers(), signal: AbortSignal.timeout(15000), body: JSON.stringify({ records: results.slice(at, at + 10), typecast: true }) });
+		if (response.ok) pangramWritten += Math.min(10, results.length - at);
+		else console.error(`Writing Pangram results to Airtable failed: ${response.status} ${(await response.text()).slice(0, 200)}`);
+	}
 	const feedback = dry ? null : await syncFacilitatorFeedback(next);
-	return { ...counts, reviewsWritten: pushed.written, reviewsWaiting: next.membership.reduce((sum, m) => sum + m.reviews.filter(r => r.pending).length, 0), feedback };
+	return { ...counts, pangramWritten: dry ? results.length : pangramWritten, reviewsWritten: pushed.written, reviewsWaiting: next.membership.reduce((sum, m) => sum + m.reviews.filter(r => r.pending).length, 0), feedback };
 }
 
 /** Where the portal and the table disagree right now, as counts. Changes nothing. */

@@ -2,7 +2,7 @@
 // It covers the rows of fall 2026 and later, the ones still being reviewed. Zero everywhere means in step.
 // Used by scripts/portal-member-apps-drift.mjs and by /portal/api/applications-sync?drift=1.
 import { assign, current, fellows, isTheirs, type Block } from './aisfReview.ts';
-import { knownFor, mergeApplication, reviewCells, tableApplication } from './memberApps.ts';
+import { hasPangram, knownFor, mergeApplication, pangramCells, reviewCells, tableApplication } from './memberApps.ts';
 import type { MembershipApplication, Person } from './model.ts';
 
 type AirtableRecord = { id: string; createdTime: string; fields: Record<string, unknown> };
@@ -17,6 +17,8 @@ export type Drift = {
 	reviews: number;
 	/** Reviews saved in the portal that are not in the table yet. */
 	reviewsWaiting: number;
+	/** Applications with a Pangram result in the portal that the row's Pangram cells do not hold. */
+	pangram: number;
 	/** Facilitator feedback blocks the table does not hold as the portal has them, and feedback with no block free. */
 	feedbackBlocks: number; feedbackSkipped: number;
 };
@@ -31,7 +33,7 @@ const block = (f: Record<string, unknown>, n: number): Block => ({
 export function drift(records: AirtableRecord[], membership: MembershipApplication[], people: Person[]): Drift {
 	const rows = records.filter(record => current(text(record.fields.Term)));
 	const owners = new Set(people.filter(p => reviewCells(p, people, { stance: '' })).map(p => p.id));
-	const out: Drift = { rows: rows.length, applications: 0, missing: 0, answers: 0, decision: 0, emailed: 0, maiaId: 0, reviews: 0, reviewsWaiting: 0, feedbackBlocks: 0, feedbackSkipped: 0 };
+	const out: Drift = { rows: rows.length, applications: 0, missing: 0, answers: 0, decision: 0, emailed: 0, maiaId: 0, reviews: 0, reviewsWaiting: 0, pangram: 0, feedbackBlocks: 0, feedbackSkipped: 0 };
 	for (const record of rows) {
 		const read = tableApplication(record, people, '');
 		if (!read) continue;
@@ -48,6 +50,7 @@ export function drift(records: AirtableRecord[], membership: MembershipApplicati
 		if ((known.airtable?.maiaId ?? '') !== (expected.airtable?.maiaId ?? '')) out.maiaId++;
 		if (said(known) !== said({ ...expected, reviews: expected.reviews.filter(r => !r.pending) }) || expected.reviews.some(r => r.pending && !known.reviews.some(k => k.pending && k.by === r.by))) out.reviews++;
 		out.reviewsWaiting += known.reviews.filter(r => r.pending).length;
+		if (known.ai && !hasPangram(record.fields, pangramCells(known.ai))) out.pangram++;
 	}
 	for (const fellow of fellows(membership, people)) {
 		for (const record of rows) {

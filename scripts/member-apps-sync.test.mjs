@@ -3,7 +3,7 @@
 // Run with: node --experimental-strip-types --test scripts/member-apps-sync.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decided, knownFor, mergeApplication, reviewCells, tableApplication } from '../src/lib/portal/memberApps.ts';
+import { decided, hasPangram, knownFor, mergeApplication, pangramCells, reviewCells, tableApplication } from '../src/lib/portal/memberApps.ts';
 
 const WHY = 'What do you want to get out of MAIA?';
 const CAREER = 'What are your current career plans?';
@@ -130,4 +130,13 @@ test('a table row with only a first name takes the last name from the roster ent
 	assert.equal(tableApplication(row({ Name: 'Sam' }), roster, '2026-12-08').name, 'Sam Lee');
 	assert.equal(tableApplication(row({ 'First Name': 'Sam', 'Last Name': 'Lee' }), [], '2026-12-08').name, 'Sam Lee');
 	assert.equal(tableApplication(row({ Name: 'Sam Lee', 'Last Name': 'Lee' }), [], '2026-12-08').name, 'Sam Lee');
+});
+
+test('a Pangram result goes to four cells, and a row that holds them is left alone', () => {
+	const cells = pangramCells({ ai: 0.123456, assisted: 0, label: 'Mostly Human Written', at: '2026-12-08' });
+	assert.deepEqual(cells, { 'Pangram result': 'Mostly Human Written', 'Pangram AI share': 0.1235, 'Pangram AI-assisted share': 0, 'Pangram checked': '2026-12-08' });
+	assert.equal(hasPangram({ ...cells }, cells), true);
+	assert.equal(hasPangram({}, cells), false);
+	assert.equal(hasPangram({ ...cells, 'Pangram result': 'Human Written' }, cells), false);
+	assert.equal(hasPangram({ ...cells, 'Pangram AI share': 0.5 }, cells), false);
 });
