@@ -621,7 +621,7 @@ export const isExample = (id: string | undefined) => !!id && /^example(-|$)/i.te
 
 // Fall 2026 fellowship weeks, Wednesday to Tuesday.
 // `attendance` says what decides who came: 'forms' (this term: a fellow came to a session exactly when they sent
-// the weekly attendance form naming it) or 'register' (facilitators' marks, with forms as a fallback).
+// the weekly attendance form naming it, or an organizer recorded them in Airtable's attendance table) or 'register' (facilitators' marks, with forms as a fallback).
 export const TERM: { label: string; start: string; weeks: number; attendance: 'forms' | 'register' } = { label: 'Fall 2026', start: '2026-09-30', weeks: 8, attendance: 'forms' };
 
 // Dates are held at noon UTC so they stay on the same Eastern calendar day across the clock change.

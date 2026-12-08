@@ -36,13 +36,17 @@ export function movement(d: Database, cohortId: string, week: number): { joining
 	return { joining: list.filter(s => s.to === cohortId), elsewhere: list.filter(s => s.from === cohortId) };
 }
 
-/** Who was at a cohort's session: everyone whose weekly form names it, and (unless this term counts forms only)
- * its fellows marked present. */
+/** Fellows an organizer recorded in Airtable's attendance table as at their own cohort's session that week.
+ * They count as having come even in a term that otherwise counts forms only. */
+export const recordedPresent = (d: Database, week: number) =>
+	d.register.filter(entry => entry.week === week && entry.status === 'present' && entry.by === 'airtable');
+
+/** Who was at a cohort's session: everyone whose weekly form names it, its fellows recorded in Airtable's
+ * attendance table, and (unless this term counts forms only) its fellows marked present. */
 export function attended(d: Database, cohortId: string, week: number): Set<string> {
 	const here = new Set(d.forms.filter(f => f.week === week && f.cohortId === cohortId).map(f => f.personId));
-	if (TERM.attendance === 'forms') return here;
 	const fellows = new Set(d.people.filter(p => p.cohortId === cohortId).map(p => p.id));
-	for (const entry of d.register) {
+	for (const entry of TERM.attendance === 'forms' ? recordedPresent(d, week) : d.register) {
 		if (entry.week === week && entry.status === 'present' && fellows.has(entry.personId)) here.add(entry.personId);
 	}
 	return here;

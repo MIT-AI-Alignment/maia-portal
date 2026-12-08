@@ -9,7 +9,7 @@
 	import LineChart from '$lib/portal/components/LineChart.svelte';
 	import { WEEKDAYS } from '$lib/portal/format';
 	import { currentWeek } from '$lib/portal/model';
-	import { WEEKS, sessionOf } from '$lib/portal/aisf';
+	import { WEEKS, attended as attendedAt, recordedPresent, sessionOf } from '$lib/portal/aisf';
 
 	const now = currentWeek();
 	const GRACE = 2 * 864e5;
@@ -21,9 +21,10 @@
 	// The example cohort and its people are left out of every number here.
 	$: d = $db;
 	$: fellows = d.people.filter(p => p.cohortId);
-	// Who came each week. This term the weekly attendance form is the record: a fellow came when they sent it.
+	// Who came each week. This term the weekly attendance form is the record: a fellow came when they sent it,
+	// or when an organizer recorded them in Airtable's attendance table.
 	$: attended = new Map(WEEKS.map(week => [week, TERM.attendance === 'forms'
-		? new Set(d.forms.filter(f => f.week === week).map(f => f.personId))
+		? new Set([...d.forms.filter(f => f.week === week), ...recordedPresent(d, week)].map(f => f.personId))
 		: new Set(d.register.filter(r => r.week === week && came.has(r.status)).map(r => r.personId))]));
 	$: weeks = WEEKS.map(week => {
 		const forms = d.forms.filter(f => f.week === week);
@@ -102,10 +103,10 @@
 			closed,
 			id: cohort.id, when: `${WEEKDAYS[cohort.day]} ${clock(cohort.time)}`, size: own.length,
 			facilitators: cohort.facilitatorIds.map(id => $peopleById.get(id)?.name ?? '').filter(Boolean),
-			// Who came to this cohort's sessions: by the forms naming them this term (visitors making up here included),
+			// Who came to this cohort's sessions: by the forms naming them this term (visitors making up here included, and fellows recorded by hand),
 			// by the register otherwise (the cohort's own fellows).
 			came: TERM.attendance === 'forms'
-				? average(span.map(week => forms.filter(f => f.week === week).length))
+				? average(span.map(week => attendedAt(d, cohort.id, week).size))
 				: own.length ? average(span.map(week => own.filter(f => attended.get(week)!.has(f.id)).length)) : 0,
 			forms: forms.length,
 			session: rating(forms, 'session'), readings: rating(forms, 'readings'), discussion: rating(forms, 'facilitation'),
@@ -183,7 +184,7 @@
 		</header>
 		<div class="p-table-wrap">
 			<table class="p-table">
-				<thead><tr><th>Cohort</th><th class="l">Meets</th><th class="l wide">Facilitators</th><th>Fellows</th><th title={TERM.attendance === 'forms' ? 'Fellows who sent the weekly attendance form for this cohort’s session. This term the form is the record of who came.' : 'The cohort’s fellows marked present or as a make-up'}>{pick === 'all' ? 'Came, per session' : 'Came'}</th>{#if TERM.attendance !== 'forms'}<th title="Weekly forms sent for this cohort’s sessions">Forms</th>{/if}<th>Session</th><th>Readings</th><th>Discussion</th></tr></thead>
+				<thead><tr><th>Cohort</th><th class="l">Meets</th><th class="l wide">Facilitators</th><th>Fellows</th><th title={TERM.attendance === 'forms' ? 'Fellows who sent the weekly attendance form for this cohort’s session. This term the form is the record of who came, with the few fellows an organizer recorded by hand.' : 'The cohort’s fellows marked present or as a make-up'}>{pick === 'all' ? 'Came, per session' : 'Came'}</th>{#if TERM.attendance !== 'forms'}<th title="Weekly forms sent for this cohort’s sessions">Forms</th>{/if}<th>Session</th><th>Readings</th><th>Discussion</th></tr></thead>
 				<tbody>
 					{#each ranked as row (row.id)}
 						<tr>
