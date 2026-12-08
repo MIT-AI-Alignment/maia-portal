@@ -6,7 +6,8 @@
   "crons": [
     { "path": "/events", "schedule": "17 10 * * *" },
     { "path": "/events/semester", "schedule": "23 10 * * *" },
-    { "path": "/portal/api/atlas", "schedule": "*/10 * * * *" }
+    { "path": "/portal/api/atlas", "schedule": "*/10 * * * *" },
+    { "path": "/portal/api/feedback-sync", "schedule": "7 * * * *" }
   ],
   "redirects": [
     { "source": "/", "has": [{ "type": "host", "value": "(maia-portal.*\\.vercel\\.app|portal\\.mitaialignment\\.org)" }], "destination": "/portal/", "permanent": false },

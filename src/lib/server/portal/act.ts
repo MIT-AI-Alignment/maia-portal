@@ -8,6 +8,7 @@ import { view } from './view.ts';
 import { merge, world } from './worlds.ts';
 import { grantAccess } from './access.ts';
 import { pushAttendance } from './aisfAttendance.ts';
+import { pushFacilitatorFeedback } from './aisfReview.ts';
 import { sendInvites } from './invites.ts';
 import { waitUntil } from './later.ts';
 
@@ -27,6 +28,7 @@ export async function perform(personId: string, name: string, args: unknown[], n
 
 	let grant: [Database, Database] | undefined;
 	let attendance: { d: Database; byName: string } | undefined;
+	let feedback: Database | undefined;
 	const done = await transact(async (tx, d) => {
 		const me = d.people.find(p => p.id === personId);
 		if (!me) throw new Refused(401, 'Sign in again');
@@ -45,12 +47,16 @@ export async function perform(personId: string, name: string, args: unknown[], n
 		// Example people are never added to MAIA's real Slack channels or Drive folders.
 		if (!examples) grant = [d, next];
 		if (!examples && name === 'setRegister') attendance = { d: next, byName: me.name };
+		if (!examples && name === 'giveContext') feedback = next;
 		return { state: view(next, next.people.find(p => p.id === personId) ?? me), changed: true };
 	});
 	// Once the change is saved: anyone it added to a project gets that project's Slack channel and Drive folder.
 	if (grant) await grantAccess(...grant);
 	// An AISF attendance mark goes to Airtable's Attendance register, the source of truth (aisfAttendance.ts).
 	if (attendance) await pushAttendance(attendance.d, String(args[0]), Number(args[1]), attendance.byName);
+	// A facilitator's feedback on an applicant goes to the Membership Applications table exec decide in
+	// (aisfReview.ts), after the page is answered: a slow or failed write never holds up the save.
+	if (feedback) waitUntil(pushFacilitatorFeedback(feedback, String(args[0])));
 	// Calendar invitations, updates and cancellations for sessions marked to send them, once the change is saved.
 	if (grant) waitUntil(sendInvites(...grant));
 	return done;
