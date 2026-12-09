@@ -418,8 +418,10 @@
 	.past .term { display: block; margin-top: 8px; }
 	.past .term:first-child { margin-top: 0; }
 	.past ul { list-style: none; margin: 2px 0 0; padding: 0; }
-	.past li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 1px 0 !important; }
-	.past li > span:last-child:not(:first-child) { text-align: right; white-space: nowrap; }
+	/* The program keeps at least half the line; a long status wraps on its side instead of squeezing it. */
+	.past li { display: flex; gap: 0 12px; padding: 1px 0 !important; }
+	.past li > span:first-child { flex: 1 1 50%; min-width: 50%; overflow-wrap: anywhere; }
+	.past li > span:last-child:not(:first-child) { flex: 0 1 auto; max-width: 50%; text-align: right; overflow-wrap: anywhere; }
 	.decisions { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px !important; color: var(--maia-muted); }
 	/* One box per week, sharing the full width. */
 	.weeks { list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin: 8px 0; padding: 0; }
