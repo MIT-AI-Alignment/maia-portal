@@ -226,7 +226,7 @@
 										{#each byTerm(application.airtable.past) as group (group.when)}
 											<span class="p-small p-muted term">{termName(group.when)}</span>
 											<ul>
-												{#each group.lines as line}<li class="p-small"><span>{line.what}</span>{#if line.note}<span class="p-muted">{line.note}</span>{/if}</li>{/each}
+												{#each group.lines as line}<li class="p-small"><span>{line.what}</span>{#if line.note} <span class="p-muted">{line.note}</span>{/if}</li>{/each}
 											</ul>
 										{/each}
 									</div>
@@ -300,13 +300,12 @@
 
 							<div class="box">
 								<h3>Facilitator feedback <span class="p-muted">{(application.context ?? []).length}</span></h3>
-								{#if application.context?.length}<p class="p-small among">Standing among that facilitator’s own fellows who came to at least one session.</p>{/if}
 								{#each application.context ?? [] as entry}
 									<div class="review">
 										<Avatar name={reviewer(entry.by)} small />
 										<div>
 											<p><strong><Who id={entry.by} fallback={entry.by} /></strong></p>
-											<p class="p-small">{#each AXES.filter(([axis]) => entry.ratings[axis]) as [axis, label], i}{i ? ', ' : ''}{label} <strong>{standingOf(entry.ratings[axis]).toLowerCase()}</strong>{/each}</p>
+											{#each AXES.filter(([axis]) => entry.ratings[axis]) as [axis, label]}<p class="p-small rating"><span>{label}</span><strong>{standingOf(entry.ratings[axis])}</strong></p>{/each}
 											{#if entry.note}<div class="p-small p-answer">{@html answerHtml(entry.note)}</div>{/if}
 										</div>
 									</div>
@@ -342,7 +341,7 @@
 								<h3>AI detection</h3>
 								{#if application.ai}
 									<p class="p-small"><strong>{percent(application.ai.ai)} AI-written</strong>{#if application.ai.assisted}, {percent(application.ai.assisted)} AI-assisted{/if}</p>
-									<p class="p-small p-muted">Share of the written answers. Pangram’s verdict is “{application.ai.label}”, checked {shortDay(application.ai.at)}.</p>
+									<p class="p-small p-muted">Pangram: {application.ai.label}, {shortDay(application.ai.at)}</p>
 									{#if application.ai.marks?.length}<p class="p-small">In the answers: <mark class="ai">AI-written</mark> <mark class="assisted">AI-assisted</mark></p>{/if}
 									{#if partial(application)}<p class="p-small p-muted">Only {percent(highlighted(application))} is highlighted. This check did not keep where the rest is.</p>{/if}
 								{:else}
@@ -424,6 +423,9 @@
 	.flag { color: var(--p-bad); font-weight: 600; }
 	.flagged { border-color: var(--p-bad); }
 	.flagged h3 { color: var(--p-bad); }
+	/* A facilitator's ratings, one per line: the axis on the left, where the fellow stands on the right. */
+	.box p.rating { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 2px; }
+	.rating strong { white-space: nowrap; }
 	/* Earlier involvement: each term, then its programs with what they did on the right. */
 	.contact { display: flex; flex-wrap: wrap; gap: 2px 10px; }
 	.past .term { display: block; margin-top: 8px; }

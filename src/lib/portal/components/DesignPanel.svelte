@@ -200,7 +200,6 @@
 						<button type="button" class:sel={mode === 'light'} on:click={() => setTheme('light')}><i class="fa-solid fa-sun" aria-hidden="true"></i> Light</button>
 						<button type="button" class:sel={mode === 'dark'} on:click={() => setTheme('dark')}><i class="fa-solid fa-moon" aria-hidden="true"></i> Dark</button>
 					</div>
-					<p class="hint">Colors here are the {mode} theme's. The theme switch in the sidebar flips between the two.</p>
 
 					{#if tab === 'colors'}
 						{#each colors as c}
@@ -254,7 +253,6 @@
 						{/each}
 					{:else}
 						<label class="check"><input type="checkbox" bind:checked={d.sideAsSub} on:change={edit} /> Title and items use the subtitle style</label>
-						<p class="hint">Font, weight and case come from Subtitles in the Fonts tab.</p>
 						<h4>Title</h4>
 						<div class="seg">
 							<button type="button" class:sel={d.brand === 'logo'} on:click={() => set('brand', 'logo')}>MAIA logo</button>
@@ -369,7 +367,6 @@
 							<button type="button" class="ghost" on:click={() => ((d = { ...d, rCard: Math.min(r, 32), rNav: Math.min(r, 16), rInput: Math.min(r, 16), rSide: Math.min(r, 32), rBtn: r }), edit())}>{r === 999 ? 'Pill' : r}</button>
 						{/each}
 					</div>
-					<p class="hint">Quick sets change every corner at once, buttons included.</p>
 				{:else if tab === 'type'}
 					<h4>Title</h4>
 					<select value={d.fTitle} on:change={e => set('fTitle', e.currentTarget.value)}>
@@ -390,9 +387,7 @@
 						{#each fontGroups as [group, list]}<optgroup label={group}>{#each list as f}<option>{f}</option>{/each}</optgroup>{/each}
 					</select>
 					<label class="range"><span>Size<b>{d.sBody}px</b></span><input type="range" min="12" max="18" step="0.5" value={d.sBody} on:input={e => set('sBody', +e.currentTarget.value)} /></label>
-					<p class="hint">The sidebar title has its own font, under Sidebar.</p>
 				{:else if tab === 'flags'}
-					<p class="hint">Two sample flags show while this tab is open. Real ones appear when someone has an AISF session, an event they registered for or a one-on-one in the next two days.</p>
 					<div class="seg">
 						<button type="button" class:sel={mode === 'light'} on:click={() => setTheme('light')}><i class="fa-solid fa-sun" aria-hidden="true"></i> Light</button>
 						<button type="button" class:sel={mode === 'dark'} on:click={() => setTheme('dark')}><i class="fa-solid fa-moon" aria-hidden="true"></i> Dark</button>

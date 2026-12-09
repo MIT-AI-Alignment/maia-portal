@@ -196,7 +196,6 @@
 					<label class="p-field" title="Sessions added in the portal send their Google Calendar invitation here."><span>Calendar invites go to</span><input class="p-input" type="email" bind:value={reachAt.inviteEmail} on:input={() => (contactSaved = false)} placeholder={person.email} /></label>
 				</div>
 				<label class="p-field half" title={WHY_PHONE}><span>Phone number <span class="p-muted">(optional, recommended)</span></span><input class="p-input" type="tel" inputmode="tel" value={reachAt.phone} on:input={typePhone} autocomplete="tel" pattern={'(\\(\\d{3}\\) \\d{3}-\\d{4}|\\+[0-9 ]{8,19})'} /></label>
-				<p class="p-small p-muted note">Leave an email blank to use your sign-in address. Only exec see your phone number.</p>
 				<div class="save">
 					<button title="Save your contact details" class="p-btn primary" class:done={contactSaved} type="submit" disabled={contactSaved}>
 						{#if contactSaved}<i class="fa-solid fa-check" aria-hidden="true"></i>Saved{:else}Save changes{/if}
@@ -290,7 +289,6 @@
 						</div>
 						<label class="p-field"><span>Allergies or anything else <span class="p-muted">(optional)</span></span><input class="p-input" type="text" bind:value={profile.dietOther} on:input={() => (saved = false)} maxlength="180" /></label>
 					</div>
-					<p class="p-small p-muted note">Organizers who order food for MAIA events will see this.</p>
 				</div>
 				<label class="p-field"><span>Bio</span><textarea class="p-input" bind:value={profile.bio} on:input={() => (saved = false)} maxlength="500"></textarea></label>
 				{#if courses.length}<p class="p-small p-muted chosen">{courses.map(code => (COURSES[code] === code ? code : `${code} ${COURSES[code]}`)).join(', ')}</p>{/if}

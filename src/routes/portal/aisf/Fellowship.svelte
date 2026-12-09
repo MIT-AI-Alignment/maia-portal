@@ -62,7 +62,6 @@
 				<Select bind:value={week} label="Week" options={Array.from({ length: TERM.weeks }, (_, i) => ({ value: i + 1, label: `Week ${i + 1} (${shortDay(weekRange(i + 1).start)}–${shortDay(weekRange(i + 1).end)})` }))} />
 			</header>
 			<form class="p-pad p-stack" on:submit|preventDefault={submit}>
-				<p class="p-small p-muted">For ratings, 1 is the lowest, 4 average and 7 the best.</p>
 				{#each QUESTIONS as [key, question]}
 					<fieldset class="p-field">
 						<legend>{question}</legend>

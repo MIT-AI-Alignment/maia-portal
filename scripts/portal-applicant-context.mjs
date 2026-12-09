@@ -77,7 +77,10 @@ function programName(program) {
 function status(kind, detail) {
 	if (kind === 'Role') {
 		const role = detail.split(',')[0].trim();
+		// An AISF term has eight sessions; a larger count in an older record is not attendance and is left off.
+		// (Fall 2026's own counts come from the portal: scripts/portal-aisf-sessions.mjs.)
 		const sessions = detail.match(/(\d+) sessions/)?.[1];
+		if (Number(sessions) > 8) return ['Fellow', 'Facilitator', 'Member', 'Exec', 'Organizer'].includes(role) ? role : 'Took part';
 		const named = ['Fellow', 'Facilitator', 'Member', 'Exec', 'Organizer'].includes(role) ? role : 'Took part';
 		return sessions ? `${named}, ${sessions} sessions` : named;
 	}

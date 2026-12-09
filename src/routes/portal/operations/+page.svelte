@@ -83,7 +83,6 @@
 	{:else if tab === 'view'}
 		<section class="p-card">
 			<header><h2>View the portal as another role</h2></header>
-			<p class="p-pad p-small p-muted intro">Opens the portal as an example account, so you see the pages and sidebar that role gets. These accounts belong to nobody and only see example records, so nothing you do there touches real data. A bar at the top takes you back to your own account.</p>
 			<ul class="p-list">
 				{#each AS as account (account.id)}
 					<li class="p-row as">

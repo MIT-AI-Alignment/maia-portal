@@ -429,7 +429,6 @@
 
 					<section class="p-card stream">
 						<header><h2>Activity</h2></header>
-						{#if automatic(project)}<p class="p-pad p-small p-muted auto">Hours here are counted automatically: {SESSION_HOURS} for every session run. There is nothing to log.</p>{/if}
 						<ul>
 							{#each stream as item (item.id)}
 								<li class:note={!!item.status}>

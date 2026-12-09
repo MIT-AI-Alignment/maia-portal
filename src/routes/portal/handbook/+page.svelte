@@ -90,7 +90,6 @@
 		{#if id === 'leads'}
 			<article class="p-card">
 				<h2>{LIVE.leads.title}</h2>
-				<p class="p-muted lede">Taken from the People and Projects pages, so it is always current. Click a name for their profile.</p>
 				<h3>Exec board</h3>
 				<p>{#each execs as person, i (person.id)}{i ? ', ' : ''}<Who id={person.id} />{/each}</p>
 				{#if titled.length}

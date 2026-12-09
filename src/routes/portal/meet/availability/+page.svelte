@@ -227,7 +227,6 @@
 		<section class="p-card import">
 			<header><h2>Import a calendar</h2><button title="Close without changing your times" type="button" class="p-btn small quiet" on:click={() => ((importing = false), (busy = null))}>Cancel</button></header>
 			<div class="p-pad p-stack">
-				<p class="p-small p-muted">Only what repeats over the next four weeks counts as busy. Your calendar is read to find those times and is not saved.</p>
 				<div class="ways">
 					<form class="p-field" on:submit|preventDefault={fromAddress}>
 						<span>iCal address of a Google, Outlook or iCloud calendar</span>
@@ -283,7 +282,6 @@
 			</div>
 		</div>
 	</div>
-	<p class="p-small p-muted hint">Drag to mark, or start on a marked time to clear. Esc cancels a drag. Arrow keys and Enter work too.</p>
 </div>
 
 <style>

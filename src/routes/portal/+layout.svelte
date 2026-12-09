@@ -95,6 +95,8 @@
 		// Pick up other people's changes when the tab is looked at again.
 		const check = () => document.visibilityState === 'visible' && refresh();
 		document.addEventListener('visibilitychange', check);
+		// And while it is open, so two reviewers see each other's work without reloading.
+		const every = setInterval(check, 15000);
 		// Torch: card borders light up as the pointer comes near them, not only once it is over
 		// the card. Each card in view gets the pointer's position relative to itself (--mx, --my);
 		// .p-card::after in portal.css draws the lit edge. Off for touch and for reduced motion.
@@ -128,6 +130,7 @@
 		}
 		return () => {
 			document.removeEventListener('visibilitychange', check);
+			clearInterval(every);
 			document.removeEventListener('pointermove', move);
 			document.removeEventListener('scroll', queue, { capture: true });
 			document.documentElement.removeEventListener('pointerleave', leave);

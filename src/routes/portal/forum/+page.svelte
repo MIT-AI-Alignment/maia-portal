@@ -97,7 +97,6 @@
 	<div class="p-head">
 		<div>
 			<h1>Forum<PageHelp /></h1>
-			<p class="p-muted intro">{INTRO[tab]}</p>
 		</div>
 	</div>
 
