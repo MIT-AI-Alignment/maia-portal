@@ -250,6 +250,18 @@ export function mergeApplication(fresh: MembershipApplication, known: Membership
 	};
 }
 
+/** Two rows that recorded one application are merged in the table: the row that stays lists the record ids of
+ * the other in "Merged from", and the other is deleted. What the portal still held for the deleted row moves
+ * to the one that stays, where that one has nothing of its own: reviews not yet written to the table,
+ * facilitators' feedback, the AI-writing check and files. */
+export function absorb(stays: MembershipApplication, gone: MembershipApplication): MembershipApplication {
+	const reviews = [...stays.reviews, ...gone.reviews.filter(review => review.pending && !stays.reviews.some(r => r.by === review.by))];
+	return { ...stays, reviews, context: stays.context?.length ? stays.context : gone.context, ai: stays.ai ?? gone.ai, files: stays.files?.length ? stays.files : gone.files };
+}
+
+/** The record ids a row's "Merged from" names. */
+export const mergedFrom = (fields: Record<string, unknown>): string[] => String(fields['Merged from'] ?? '').match(/\brec\w{14}\b/g) ?? [];
+
 /** The application already held for a row: the one that came from this row before, the one with the row's id,
  * or one from the same person on the same day that no row has claimed. */
 export function knownFor(fresh: MembershipApplication, held: MembershipApplication[]): MembershipApplication | undefined {

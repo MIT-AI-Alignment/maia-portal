@@ -12,7 +12,7 @@
 //                        PORTAL_PEOPLE_TOKEN is tried, then PORTAL_AIRTABLE_TOKEN (which may only read).
 // With PORTAL_PEOPLE_TOKEN, the decision emails MAIA People records also mark who has already heard.
 import { env } from '$env/dynamic/private';
-import { hasPangram, knownFor, mergeApplication, pangramCells, reviewCells, tableApplication, withDecisionEmail } from '$lib/portal/memberApps';
+import { absorb, hasPangram, knownFor, mergeApplication, mergedFrom, pangramCells, reviewCells, tableApplication, withDecisionEmail } from '$lib/portal/memberApps';
 import { drift, type Drift } from '$lib/portal/memberAppsDrift';
 import { isExample, type Database, type MembershipApplication } from '$lib/portal/model';
 import { syncFacilitatorFeedback, type ReviewSync } from './aisfReview';
@@ -145,8 +145,17 @@ export async function syncApplications(dry = false): Promise<ApplicationSync | n
 			else if (canon(known) !== canon(merged)) changed++;
 			return [merged];
 		});
+		// A row merged into another is gone from the table: what the portal held for it moves to the row that
+		// took it in, and its own entry goes.
+		const tookIn = new Map(rows.flatMap(row => mergedFrom(row.fields).map(id => [id, row.id] as const)));
+		const left = d.membership.filter(m => !claimed.has(m.id));
+		const merged = left.filter(gone => {
+			const at = fresh.findIndex(m => m.airtable?.row === (tookIn.get(gone.id) ?? tookIn.get(gone.airtable?.row ?? '')));
+			if (at >= 0) fresh[at] = absorb(fresh[at], gone);
+			return at >= 0;
+		});
 		// Applications sent from the portal's account page have no row. They stay as they are.
-		const outside = d.membership.filter(m => !claimed.has(m.id));
+		const outside = left.filter(m => !merged.includes(m));
 		const membership = [...fresh, ...outside].sort((a, b) => b.at.localeCompare(a.at));
 		if (!dry) await save(tx, d, { ...d, membership });
 		return { rows: rows.length, applications: fresh.length, added, changed, outside: outside.length, next: { ...d, membership } };

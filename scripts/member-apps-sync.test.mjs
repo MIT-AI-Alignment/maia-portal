@@ -3,7 +3,7 @@
 // Run with: node --experimental-strip-types --test scripts/member-apps-sync.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decided, hasPangram, knownFor, mergeApplication, pangramCells, reviewCells, tableApplication } from '../src/lib/portal/memberApps.ts';
+import { absorb, decided, hasPangram, knownFor, mergeApplication, mergedFrom, pangramCells, reviewCells, tableApplication } from '../src/lib/portal/memberApps.ts';
 
 const WHY = 'What do you want to get out of MAIA?';
 const CAREER = 'What are your current career plans?';
@@ -157,4 +157,21 @@ test('Pangram highlights land on the answers when Pangram tidied the text it rea
 	assert.deepEqual(shown, [[0, 'First answer here. ', 'ai'], [1, 'Second one,\r', 'ai'], [2, 'Third.', 'assisted']]);
 	// Untouched text keeps Pangram's own offsets.
 	assert.deepEqual(marks({ answers }, sent, { stage: 'STAGE_SUCCESS', text: sent, windows: [{ text: '', label: 'AI-Generated', start_index: 21, end_index: 32 }] }), [{ a: 1, s: 0, e: 11, k: 'ai' }]);
+});
+
+test('a row merged into another hands over what only the portal held', () => {
+	assert.deepEqual(mergedFrom({ 'Merged from': 'Ops Hub Applications #968: row recAAAAAAAAAAAAAA, source record recBBBBBBBBBBBBBB, applied 2026-11-26' }), ['recAAAAAAAAAAAAAA', 'recBBBBBBBBBBBBBB']);
+	assert.deepEqual(mergedFrom({}), []);
+	const base = { personId: 'p', status: 'pending', at: '2026-09-01', name: 'A', email: 'a@mit.edu', answers: [] };
+	const stays = { ...base, id: 'stays', reviews: [{ by: 'x', stance: 'Accept', at: '2026-12-01' }], ai: { ai: 0.1, assisted: 0, label: 'Human Written', at: '2026-12-08' } };
+	const gone = {
+		...base, id: 'gone', files: [{ name: 'resume.pdf' }], context: [{ by: 'f', ratings: {}, at: '2026-12-02' }], ai: { ai: 0.9, assisted: 0, label: 'AI Detected', at: '2026-11-24' },
+		reviews: [{ by: 'x', stance: 'Reject', at: '2026-12-02', pending: true }, { by: 'y', stance: 'Defer', at: '2026-12-02', pending: true }, { by: 'z', stance: 'Accept', at: '2026-11-01' }]
+	};
+	const one = absorb(stays, gone);
+	// Its own review and check win; a review still waiting to be written comes over; one the table already had does not.
+	assert.deepEqual(one.reviews.map(r => [r.by, r.stance]), [['x', 'Accept'], ['y', 'Defer']]);
+	assert.equal(one.ai.label, 'Human Written');
+	assert.equal(one.context.length, 1);
+	assert.equal(one.files.length, 1);
 });
