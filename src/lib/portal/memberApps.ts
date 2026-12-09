@@ -212,7 +212,8 @@ export function tableApplication(record: AirtableRecord, people: Person[], today
 			// Notes is the column exec write in. On rows of earlier terms it already repeats the older notes columns.
 			notes: [f.Notes, f['Notes (Please put your name after your note)'], f['Notes (Ops Hub Applications)']].map(note => String(note ?? '').trim()).find(Boolean),
 			interview: String(f['Interview Notes'] ?? '').trim() || undefined, initial: cell('Initial Decision') || undefined, final: final || undefined,
-			maiaId: cell('MAIA ID') || undefined, row: record.id, emailedAt: cell('Decision Email Sent').slice(0, 10) || undefined
+			maiaId: cell('MAIA ID') || undefined, row: record.id, emailedAt: cell('Decision Email Sent').slice(0, 10) || undefined,
+			flag: f['Needs exec review'] ? String(f['Review flag'] ?? '').trim() || 'Flagged in Airtable with no reason given.' : undefined
 		}
 	};
 }

@@ -11,8 +11,8 @@ export type Drift = {
 	rows: number; applications: number;
 	/** Applications in the table that the portal does not hold. */
 	missing: number;
-	/** Applications whose answers, decision, decision-email date or MAIA ID differ from the row. */
-	answers: number; decision: number; emailed: number; maiaId: number;
+	/** Applications whose answers, decision, decision-email date MAIA ID or review flag differ from the row. */
+	answers: number; decision: number; emailed: number; maiaId: number; flag: number;
 	/** Applications where some reviewer's rating or comment differs from the row. */
 	reviews: number;
 	/** Reviews saved in the portal that are not in the table yet. */
@@ -33,7 +33,7 @@ const block = (f: Record<string, unknown>, n: number): Block => ({
 export function drift(records: AirtableRecord[], membership: MembershipApplication[], people: Person[]): Drift {
 	const rows = records.filter(record => current(text(record.fields.Term)));
 	const owners = new Set(people.filter(p => reviewCells(p, people, { stance: '' })).map(p => p.id));
-	const out: Drift = { rows: rows.length, applications: 0, missing: 0, answers: 0, decision: 0, emailed: 0, maiaId: 0, reviews: 0, reviewsWaiting: 0, pangram: 0, feedbackBlocks: 0, feedbackSkipped: 0 };
+	const out: Drift = { rows: rows.length, applications: 0, missing: 0, answers: 0, decision: 0, emailed: 0, maiaId: 0, flag: 0, reviews: 0, reviewsWaiting: 0, pangram: 0, feedbackBlocks: 0, feedbackSkipped: 0 };
 	for (const record of rows) {
 		const read = tableApplication(record, people, '');
 		if (!read) continue;
@@ -48,6 +48,7 @@ export function drift(records: AirtableRecord[], membership: MembershipApplicati
 		if ((known.airtable?.final ?? '') !== (expected.airtable?.final ?? '')) out.decision++;
 		if ((known.airtable?.emailedAt ?? '') !== (read.airtable?.emailedAt ?? '') && read.airtable?.emailedAt) out.emailed++;
 		if ((known.airtable?.maiaId ?? '') !== (expected.airtable?.maiaId ?? '')) out.maiaId++;
+		if ((known.airtable?.flag ?? '') !== (expected.airtable?.flag ?? '')) out.flag++;
 		if (said(known) !== said({ ...expected, reviews: expected.reviews.filter(r => !r.pending) }) || expected.reviews.some(r => r.pending && !known.reviews.some(k => k.pending && k.by === r.by))) out.reviews++;
 		out.reviewsWaiting += known.reviews.filter(r => r.pending).length;
 		if (known.ai && !hasPangram(record.fields, pangramCells(known.ai))) out.pangram++;

@@ -75,7 +75,7 @@
 		}, []);
 	const fileUrl = (m: MembershipApplication, name: string) => `/portal/api/file/${m.id}/${encodeURIComponent(name)}`;
 	$: list = mine
-		.filter(m => filter === 'all' || (filter === 'todo' ? m.status === 'pending' && !own(m) : m.status === filter))
+		.filter(m => filter === 'all' || (filter === 'todo' ? m.status === 'pending' && !own(m) : filter === 'flagged' ? !!m.airtable?.flag : m.status === filter))
 		.filter(m => !query.trim() || m.name.toLowerCase().includes(query.trim().toLowerCase()))
 		.sort((a, b) => b.at.localeCompare(a.at));
 	// Exec filter one list. A facilitator's list is laid out by stage: what is waiting on them first,
@@ -91,6 +91,7 @@
 	// Counts leave out the example application.
 	$: count = (status: string) => mine.filter(m => m.status === status).length;
 	$: todo = mine.filter(m => m.status === 'pending' && !own(m)).length;
+	$: flags = mine.filter(m => m.airtable?.flag).length;
 	$: cohort = (m: MembershipApplication) => $peopleById.get(m.personId ?? '')?.cohortId;
 	$: reviewer = (id: string) => $peopleById.get(id)?.name ?? id;
 	$: own = (m: MembershipApplication) => (exec ? m.reviews.find(r => r.by === person.id) : said(m));
@@ -166,7 +167,7 @@
 			{#if exec}<Select bind:value={filter} label="Show" options={[
 				{ value: 'todo', label: `Waiting for your review (${todo})` },
 				{ value: 'pending', label: `Awaiting decision (${count('pending')})` }, { value: 'approved', label: `Accepted (${count('approved')})` },
-				{ value: 'declined', label: `Not accepted (${count('declined')})` }, { value: 'all', label: `All (${mine.length})` }
+				{ value: 'declined', label: `Not accepted (${count('declined')})` }, ...(flags ? [{ value: 'flagged', label: `Flagged (${flags})` }] : []), { value: 'all', label: `All (${mine.length})` }
 			]} />{/if}
 		</div>
 		<span class="p-small p-muted">{exec ? 'All applicants, reviewing as exec' : 'Applicants from your cohorts, as their facilitator'}</span>
@@ -186,6 +187,7 @@
 						</span>
 					</span>
 					<span class="chips side">
+						{#if exec && application.airtable?.flag}<span class="p-small flag" title={application.airtable.flag}>Flagged</span>{/if}
 						{#if !exec}<span class="p-small p-muted">{said(application) ? 'Feedback given' : ''}</span>{/if}
 						{#if exec}{#each application.reviews as review}<span class="chip dot" style:background={color(review.stance)} title="{reviewer(review.by)}: {review.stance}"></span>{/each}
 						<span class="p-small p-muted">{#if application.reviews.length}{application.reviews.length} {application.reviews.length === 1 ? 'review' : 'reviews'}{#if lean(application)}, <span class="p-num">{lean(application)}</span>{/if}{:else}No reviews{/if}</span>{/if}
@@ -207,6 +209,12 @@
 						</dl>
 
 						<div class="aside">
+							{#if exec && application.airtable?.flag}
+								<div class="box flagged">
+									<h3>Flagged for exec review</h3>
+									<p class="p-small">{application.airtable.flag}</p>
+								</div>
+							{/if}
 							<div class="box">
 								<h3>Applicant</h3>
 								<p class="p-small contact"><a class="p-link" href="mailto:{application.email}" title="Email {application.name}">{application.email}</a>{#if application.airtable?.maiaId}<span class="p-muted" title="MAIA ID">{application.airtable.maiaId}</span>{/if}</p>

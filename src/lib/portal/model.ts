@@ -398,6 +398,8 @@ export type MembershipApplication = {
 		notes?: string; interview?: string; initial?: string; final?: string;
 		/** The application's row in the Membership Applications table, which the portal reads and writes reviews to. */
 		row?: string;
+		/** Why exec should look at it again: the row's "Review flag" when "Needs exec review" is ticked. Exec only. */
+		flag?: string;
 		/** The day the decision email went out (YYYY-MM-DD), from the table or the exec mailbox record in MAIA People. Set means the applicant has heard. */
 		emailedAt?: string;
 		/** Their MAIA People record, and what its History table holds from before: one line per program and term. */

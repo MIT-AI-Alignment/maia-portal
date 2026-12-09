@@ -175,3 +175,10 @@ test('a row merged into another hands over what only the portal held', () => {
 	assert.equal(one.context.length, 1);
 	assert.equal(one.files.length, 1);
 });
+
+test('a row ticked for exec review carries its reason, and an unticked one carries none', () => {
+	assert.equal(read({ 'Needs exec review': true, 'Review flag': ' Two conflicting decisions. ' }).airtable.flag, 'Two conflicting decisions.');
+	assert.equal(read({ 'Needs exec review': true }).airtable.flag, 'Flagged in Airtable with no reason given.');
+	// A note about something already settled is not a flag.
+	assert.equal(read({ 'Review flag': 'Reviewed, keep both rows.' }).airtable.flag, undefined);
+});

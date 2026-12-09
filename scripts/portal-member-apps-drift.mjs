@@ -33,6 +33,6 @@ await sql.end();
 const tidy = row => Object.fromEntries(Object.entries(row).filter(([, value]) => value !== null));
 const found = drift(records, membership.map(tidy), people.map(tidy));
 console.log(found);
-const differing = found.missing + found.answers + found.decision + found.emailed + found.maiaId + found.reviews + found.reviewsWaiting + found.pangram + found.feedbackBlocks;
+const differing = found.missing + found.answers + found.decision + found.emailed + found.maiaId + found.flag + found.reviews + found.reviewsWaiting + found.pangram + found.feedbackBlocks;
 console.log(differing ? `${differing} differences. The next sync run settles them, unless reviews are waiting on Airtable access.` : 'In step.');
 process.exitCode = differing ? 1 : 0;
