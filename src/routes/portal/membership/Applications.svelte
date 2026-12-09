@@ -41,6 +41,15 @@
 	$: isExec = can(person.role, 'approvals');
 	$: exec = as === 'exec' && isExec;
 	let filter = 'pending';
+
+	// How many applications each exec has reviewed this academic year (from August 1), and how many in the last week.
+	const DAY = 86_400_000;
+	$: yearStart = (() => { const now = new Date(); return `${now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1}-08-01`; })();
+	$: weekAgo = new Date(Date.now() - 7 * DAY).toISOString().slice(0, 10);
+	$: tally = $db.people.filter(p => p.role === 'exec' && !p.id.startsWith('example-')).map(p => {
+		const done = $db.membership.flatMap(m => m.reviews.filter(r => r.by === p.id && (r.at >= yearStart || m.at >= yearStart)));
+		return { id: p.id, name: p.name.split(' ')[0], total: done.length, week: done.filter(r => r.at >= weekAgo).length };
+	}).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
 	let query = '';
 	let open = '';
 
@@ -159,6 +168,17 @@
 		};
 	};
 </script>
+
+{#if exec}
+	<section class="p-card tally" aria-label="Reviews this academic year">
+		{#each tally as t (t.id)}
+			<div title="{t.total} reviewed since {yearStart.slice(0, 4)}-08-01, {t.week} in the last 7 days">
+				<span class="p-small p-muted">{t.name}</span>
+				<strong>{t.total}</strong>{#if t.week}<span class="p-small up">+{t.week}</span>{/if}
+			</div>
+		{/each}
+	</section>
+{/if}
 
 <section class="p-card">
 	<header>
@@ -360,6 +380,15 @@
 </section>
 
 <style>
+	.tally { display: flex; flex-wrap: wrap; gap: 4px 0; padding: 10px 6px; margin-bottom: 12px; }
+	.tally > div { display: flex; align-items: baseline; gap: 6px; padding: 0 14px; border-left: 1px solid var(--maia-border); }
+	.tally > div:first-child { border-left: 0; }
+	.tally strong { font-variant-numeric: tabular-nums; }
+	.tally .up { color: var(--p-ok); font-variant-numeric: tabular-nums; }
+	@media (max-width: 700px) {
+		.tally { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px 0; }
+		.tally > div { border-left: 0; padding: 0 10px; }
+	}
 	.filters { display: flex; flex-wrap: wrap; gap: 8px; }
 	.filters input { width: 220px; }
 	li { padding: 0 !important; }
