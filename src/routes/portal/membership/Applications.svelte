@@ -380,14 +380,14 @@
 </section>
 
 <style>
-	.tally { display: flex; flex-wrap: wrap; gap: 4px 0; padding: 10px 6px; margin-bottom: 12px; }
+	.tally { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 0; padding: 10px 6px; margin-bottom: 12px; }
 	.tally > div { display: flex; align-items: baseline; gap: 6px; padding: 0 14px; border-left: 1px solid var(--maia-border); }
 	.tally > div:first-child { border-left: 0; }
 	.tally strong { font-variant-numeric: tabular-nums; }
 	.tally .up { color: var(--p-ok); font-variant-numeric: tabular-nums; }
 	@media (max-width: 700px) {
 		.tally { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px 0; }
-		.tally > div { border-left: 0; padding: 0 10px; }
+		.tally > div { border-left: 0; padding: 0 10px; justify-content: center; }
 	}
 	.filters { display: flex; flex-wrap: wrap; gap: 8px; }
 	.filters input { width: 220px; }
