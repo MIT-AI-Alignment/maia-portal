@@ -421,6 +421,9 @@
 	.review:first-of-type { border-top: 0; padding-top: 0; }
 	.review p:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 	.said { white-space: pre-wrap; overflow-wrap: anywhere; }
+	.flag { color: var(--p-bad); font-weight: 600; }
+	.flagged { border-color: var(--p-bad); }
+	.flagged h3 { color: var(--p-bad); }
 	/* Earlier involvement: each term, then its programs with what they did on the right. */
 	.contact { display: flex; flex-wrap: wrap; gap: 2px 10px; }
 	.past .term { display: block; margin-top: 8px; }
