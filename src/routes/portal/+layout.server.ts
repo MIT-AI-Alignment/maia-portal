@@ -20,6 +20,8 @@ import { asksOf, canMessage } from '$lib/server/portal/atlas';
 import type { Ask } from '$lib/portal/responsiveness';
 import { timeliness, type Timeliness } from '$lib/portal/timeliness';
 import { world } from '$lib/server/portal/worlds';
+import { lastSeen, markSeen } from '$lib/server/portal/seen';
+import { can } from '$lib/portal/model';
 
 export type PortalServer = {
 	state: Database;
@@ -43,6 +45,8 @@ export type PortalServer = {
 	viewingAs: string | null;
 	/** Whether this person may use View as: exec, signed in as themselves. */
 	viewAs: boolean;
+	/** For exec: when each person last opened the portal while signed in, by person id. */
+	lastSeen?: Record<string, string>;
 	/** On localhost with PORTAL_DEV_LOGIN: everyone on the roster, to sign in as. */
 	devPeople?: { id: string; name: string; role: Role }[];
 };
@@ -63,6 +67,8 @@ async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): P
 	const as = await viewingAs(cookies, own);
 	const id = as ?? own;
 	const person = d.people.find(p => p.id === id);
+	// The person themselves is on the portal, whichever account they are looking through.
+	if (own && d.people.some(p => p.id === own)) await markSeen(own);
 	return {
 		state: person ? view(d, person) : EMPTY,
 		meId: person?.id ?? null,
@@ -77,6 +83,7 @@ async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): P
 		qrKey: person && env.PORTAL_QR_SECRET ? await personKey(env.PORTAL_QR_SECRET, person.id) : null,
 		viewingAs: as,
 		viewAs: !as && (await maySwitch(own)),
+		lastSeen: person && !isExample(person.id) && can(person.role, 'approvals') ? await lastSeen() : undefined,
 		devPeople: !person && devLogin(url) ? d.people.filter(p => !isExample(p.id)).map(({ id, name, role }) => ({ id, name, role })) : undefined
 	};
 }

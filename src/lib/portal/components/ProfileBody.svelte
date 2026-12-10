@@ -1,7 +1,9 @@
 <script lang="ts">
 	// What a profile card says about someone: who they are, what they do at MAIA, their bio.
 	// The same body is shown when a name is clicked (ProfileCard) and when it is hovered (HoverCard).
+	import { page } from '$app/stores';
 	import { db, me } from '../store';
+	import { ago, day, time } from '../format';
 	import { involvement } from '../history';
 	import { can, standing, type Person } from '../model';
 	import { MEETINGS_PER_MONTH, lastMonths, monthRecord } from '../meetings';
@@ -16,6 +18,8 @@
 	$: counted = person.role === 'member' && standing(person) === 'active' && (person.id === $me?.id || can($me?.role, 'register'));
 	$: month = monthRecord($db, person.id, lastMonths(1)[0]);
 	// Which projects someone leads is shown to organizers and exec only.
+	// When they last opened the portal: sent to exec only.
+	$: seen = ($page.data.portal as { lastSeen?: Record<string, string> } | null)?.lastSeen;
 	$: leads = can($me?.role, 'register') ? $db.projects.filter(p => p.status === 'active' && p.leadIds.includes(person.id)) : [];
 </script>
 
@@ -36,6 +40,7 @@
 <ul class="p-small past">
 	{#each involvement($db, person) as item}<li>{item.what}{#if item.when}<span class="p-muted">, {item.when}</span>{/if}</li>{/each}
 </ul>
+{#if seen}<p class="p-small"><span class="p-muted">Last login</span> {#if seen[person.id]}<span title="{day(seen[person.id])}, {time(seen[person.id])}">{ago(seen[person.id])}</span>{:else}<span class="p-muted">never</span>{/if}</p>{/if}
 {#if can($me?.role, 'approvals') && !hover}<FullHistory {person} />{/if}
 <div class="foot">
 	{#if person.email}<a class="mail" href="mailto:{person.email}">{person.email}</a>{/if}

@@ -8,14 +8,17 @@
 	import { ROLES, TERM, runsOperations, standing, type Person } from '$lib/portal/model';
 	import { seesChecks } from '$lib/portal/checks';
 	import { DIETARY, splitDietary } from '$lib/portal/dietary';
-	import { WEEKDAYS, clock } from '$lib/portal/format';
+	import { WEEKDAYS, ago, clock, day, time } from '$lib/portal/format';
 	import ChecksView from './ChecksView.svelte';
 
 	$: person = $me!;
 	$: if (!runsOperations(person)) goto('/portal/', { replaceState: true });
 	// View as needs the portal's server (auth/as), and is for exec signed in as themselves.
 	$: viewAs = !!($page.data.portal as { viewAs?: boolean } | null)?.viewAs;
-	$: tabs = [{ id: 'food', label: 'Food' }, ...(seesChecks(person) ? [{ id: 'checks', label: 'Checks' }] : []), ...(viewAs ? [{ id: 'view', label: 'View as' }] : [])];
+	// When each person last opened the portal, newest first: sent to exec only (seen.ts).
+	$: seen = ($page.data.portal as { lastSeen?: Record<string, string> } | null)?.lastSeen;
+	$: logins = $db.people.filter(p => seen?.[p.id]).sort((a, b) => seen![b.id].localeCompare(seen![a.id]));
+	$: tabs = [{ id: 'food', label: 'Food' }, ...(seesChecks(person) ? [{ id: 'checks', label: 'Checks' }] : []), ...(seen ? [{ id: 'logins', label: 'Logins' }] : []), ...(viewAs ? [{ id: 'view', label: 'View as' }] : [])];
 
 	// One example account per role. They belong to nobody and see only example records (worlds.ts).
 	const AS = [
@@ -80,6 +83,22 @@
 
 	{#if tab === 'checks'}
 		<ChecksView />
+	{:else if tab === 'logins'}
+		<section class="p-card">
+			<header><h2>Most recent logins</h2><span class="p-muted">{logins.length} {logins.length === 1 ? 'person has' : 'people have'} signed in</span></header>
+			<div class="p-table-wrap">
+				<table class="p-table logins">
+					<thead><tr><th>Person</th><th>Role</th><th>Last login</th></tr></thead>
+					<tbody>
+						{#each logins as p (p.id)}
+							<tr><td><Who id={p.id} /></td><td class="p-muted">{ROLES[p.role].label}</td><td title="{day(seen?.[p.id] ?? '')}, {time(seen?.[p.id] ?? '')}">{ago(seen?.[p.id] ?? '')}</td></tr>
+						{:else}
+							<tr><td colspan="3" class="p-muted">Nobody has signed in yet.</td></tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+		</section>
 	{:else if tab === 'view'}
 		<section class="p-card">
 			<header><h2>View the portal as another role</h2></header>
@@ -181,6 +200,7 @@
 	.notes li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; align-items: start; font-size: 14px; }
 	.notes :global(.p-who) { text-align: left; }
 	.scroll .p-table :is(th, td) { text-align: left; vertical-align: top; }
+	.logins :is(th, td) { text-align: left; }
 	.find { padding: 12px 16px 0; display: flex; flex-wrap: wrap; gap: 8px; }
 	.find input { flex: 1; min-width: 140px; }
 	.find select { width: auto; }
