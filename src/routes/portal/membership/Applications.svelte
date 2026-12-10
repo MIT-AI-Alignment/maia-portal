@@ -30,7 +30,7 @@
 	// Pill colours from Airtable's select palette, the same ones the options have in the table's rating and
 	// decision columns. The six on offer first, then what older reviews and the Decision column can hold.
 	const COLOR: Record<string, string> = {
-		'strong accept': '#93e088', accept: '#d1f7c4', 'aisf accept': '#d0f0fd', 'aisf apply': '#cfdfff', defer: '#ffeab6', reject: '#ffdce5',
+		'strong accept': '#93e088', accept: '#d1f7c4', 'aisf accept': '#d0f0fd', 'aisf apply': '#9cc7ff', defer: '#ffeab6', reject: '#ffdce5',
 		'weak accept': '#c2f5e9', indifferent: '#eeeeee', 'weak reject': '#fee2d5', 'strong reject': '#ff9eb7',
 		interview: '#cfdfff', discuss: '#ede2fe', 'auto-aisf': '#ede2fe', 'do aisf': '#ede2fe', aisf: '#ede2fe',
 		'refer to aisf (auto-approved)': '#ede2fe', '(h)aisst': '#ede2fe', 'non-local reject': '#ffdaf6', tbd: '#eeeeee', 'no decision recorded': '#eeeeee'
