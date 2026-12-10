@@ -7,9 +7,11 @@
 // result is never checked again, and each result is saved before the next check starts, so a run that stops
 // midway can simply be started again.
 //
-//   PANGRAM_API_KEY=… AIRTABLE_TOKEN=… node --experimental-strip-types scripts/portal-pangram.mjs [--run] [--max 50] [--not-local]
+//   PANGRAM_API_KEY=… AIRTABLE_TOKEN=… node --experimental-strip-types scripts/portal-pangram.mjs [--run] [--max 50] [--decided] [--not-local]
 // PORTAL_DATABASE_URL is read from the environment or .env.local; --not-local is needed for the hosted
 // database. The applications sync then copies the results to the table's Pangram columns.
+//
+// --decided takes in the applications from fall 2026 on that already have a decision as well.
 //
 // --incomplete checks again, instead, the applications of any term whose stored highlights cover less than
 // the share Pangram reported. Checks made up to December 8, 2026 lost highlights, and their full results
@@ -36,7 +38,7 @@ do {
 	const response = await fetch(`https://api.airtable.com/v0/app1M6JuPzwIFSo00/tblwEYXTh6rv378Ga?pageSize=100&fields%5B%5D=Term&fields%5B%5D=Decision${offset ? `&offset=${offset}` : ''}`, { headers: { Authorization: `Bearer ${token}` } });
 	if (!response.ok) throw new Error(`Airtable responded ${response.status}`);
 	const page = await response.json();
-	for (const { id, fields } of page.records) if (current(fields.Term ?? '') && !fields.Decision) undecided.add(id);
+	for (const { id, fields } of page.records) if (current(fields.Term ?? '') && (flag('--decided') || !fields.Decision)) undecided.add(id);
 	offset = page.offset;
 } while (offset);
 
@@ -49,7 +51,7 @@ try {
 	const short = m => m.ai && !m.ai.task && essay(m) && m.ai.ai + m.ai.assisted - covered(m) > 0.05;
 	const waiting = (again ? held.filter(short) : mine.filter(m => !m.ai && essay(m))).sort((a, b) => a.id.localeCompare(b.id));
 	if (again) console.log(`${waiting.length} results with incomplete highlights to check again: about $${(waiting.length * PRICE).toFixed(2)}.`);
-	else console.log(`${undecided.size} undecided rows from fall 2026 on. ${mine.filter(m => m.ai).length} already have a result, ${mine.filter(m => !m.ai && !essay(m)).length} wrote too little to check, ${waiting.length} to check: about $${(waiting.length * PRICE).toFixed(2)}.`);
+	else console.log(`${undecided.size} ${flag('--decided') ? '' : 'undecided '}rows from fall 2026 on. ${mine.filter(m => m.ai).length} already have a result, ${mine.filter(m => !m.ai && !essay(m)).length} wrote too little to check, ${waiting.length} to check: about $${(waiting.length * PRICE).toFixed(2)}.`);
 	if (!flag('--run')) console.log('Nothing was sent. Pass --run to check them.');
 	else if (waiting.length > max) console.log(`That is more than --max ${max}. Nothing was sent.`);
 	else {

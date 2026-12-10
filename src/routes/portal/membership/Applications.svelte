@@ -380,14 +380,16 @@
 </section>
 
 <style>
-	.tally { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 0; padding: 10px 6px; margin-bottom: 12px; }
-	.tally > div { display: flex; align-items: baseline; gap: 6px; padding: 0 14px; border-left: 1px solid var(--maia-border); }
+	/* The exec tally spans the card: every exec gets an equal share of the width, centred in it. */
+	.tally { display: flex; flex-wrap: wrap; gap: 10px 0; padding: 12px 6px; margin-bottom: 12px; }
+	.tally > div { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 6px; padding: 0 8px; border-left: 1px solid var(--maia-border); overflow-wrap: anywhere; }
 	.tally > div:first-child { border-left: 0; }
 	.tally strong { font-variant-numeric: tabular-nums; }
 	.tally .up { color: var(--p-ok); font-variant-numeric: tabular-nums; }
+	/* On a phone, four to a row with the name above its count. */
 	@media (max-width: 700px) {
-		.tally { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px 0; }
-		.tally > div { border-left: 0; padding: 0 10px; justify-content: center; }
+		.tally > div { flex: 1 1 22%; border-left: 0; padding: 0 4px; }
+		.tally > div > span:first-child { flex-basis: 100%; text-align: center; }
 	}
 	.filters { display: flex; flex-wrap: wrap; gap: 8px; }
 	.filters input { width: 220px; }
