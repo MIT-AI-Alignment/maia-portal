@@ -1061,8 +1061,9 @@ test('Atlas reminds facilitators and fellows the day before a session, and respe
 	// Someone who switched session reminders off is left out.
 	const muted = { ...world, people: world.people.map(p => (p.id === fellows[0] ? { ...p, muted: ['sessions'] } : p)) };
 	assert.ok(!reminders(muted, before).some(r => r.personId === fellows[0] && r.kind === 'sessions'));
-	// Keys are stable, so the server sends each once.
-	assert.deepEqual(reminders(world, before).map(r => r.key), reminders(world, new Date(before.getTime() + 3600 * 1000)).map(r => r.key).filter(key => reminders(world, before).some(r => r.key === key)));
+	// Keys are stable, so the server sends each once. (The list of fellows who applied carries its day: see its own test.)
+	const steady = (at) => reminders(world, at).map(r => r.key).filter(key => !key.startsWith('fellowapps:'));
+	assert.deepEqual(steady(before), steady(new Date(before.getTime() + 3600 * 1000)).filter(key => steady(before).includes(key)));
 });
 
 test('Atlas gives every reminder a button, and asks the other facilitators when a session needs cover', () => {
@@ -1261,6 +1262,29 @@ test('Atlas writes exec a note on Monday when something is waiting, and welcomes
 	assert.match(welcome.text, new RegExp(`^Welcome to AISF\\. You are in cohort ${cohort.id} with @\\[${cohort.facilitatorIds[0]}\\].*Your next session is .* at .*: week 3`));
 	assert.ok(!reminders(world, before).some(r => r.key.startsWith('welcome:') && cohort.facilitatorIds.includes(r.personId)));
 	assert.ok(!reminders(world, new Date('2040-01-01')).some(r => r.key.startsWith('welcome:')));
+});
+
+test('Atlas lists a facilitator’s fellows who applied and wait on their feedback: once, then only when another applies', () => {
+	const cohort = world.cohorts[0];
+	const [facilitator] = cohort.facilitatorIds;
+	const fellows = world.people.filter(p => p.cohortId === cohort.id && !cohort.facilitatorIds.includes(p.id));
+	const apply = (p, at, extra = {}) => ({ id: `app-${p.id}`, personId: p.id, name: p.name, email: p.email, answers: [], status: 'pending', at, reviews: [], ...extra });
+	const now = new Date('2026-11-10T15:00:00Z');
+	const d = { ...world, membership: [apply(fellows[0], '2026-11-09T12:00:00Z'), apply(fellows[1], '2026-11-08T12:00:00Z'), apply(fellows[2], '2026-11-07T12:00:00Z', { context: [{ by: facilitator, ratings: {}, note: 'Engaged', at: '2026-11-08T00:00:00Z' }] })] };
+	const mine = (list) => list.filter(r => r.key.startsWith(`fellowapps:${facilitator}:`));
+	const [first, ...more] = mine(reminders(d, now));
+	assert.equal(more.length, 0, 'one message, however many applied');
+	assert.ok(first.open && first.href === '/portal/aisf/?view=membership');
+	assert.ok(first.text.includes(fellows[0].name) && first.text.includes(fellows[1].name) && !first.text.includes(fellows[2].name), 'only the ones without their feedback');
+	// Told about those: nothing more the same day or later, until someone else applies.
+	const sent = new Set([first.key]);
+	assert.equal(mine(reminders(d, new Date(now.getTime() + 3 * 86400000), () => d, sent)).length, 0);
+	const later = { ...d, membership: [...d.membership, apply(fellows[3], '2026-11-10T16:00:00Z')] };
+	assert.equal(mine(reminders(later, new Date(now.getTime() + 3600000), () => later, sent)).length, 0, 'at most one a day');
+	const [next] = mine(reminders(later, new Date(now.getTime() + 86400000), () => later, sent));
+	assert.ok(next.key.endsWith(`app-${fellows[3].id}`) && next.text.includes(fellows[0].name) && next.text.includes(fellows[3].name), 'the whole list again, keyed by the new one');
+	// Nobody outside the cohort's facilitators is told.
+	assert.ok(reminders(d, now).filter(r => r.key.startsWith('fellowapps:')).every(r => cohort.facilitatorIds.includes(r.personId)));
 });
 
 test('Atlas never reminds example accounts', () => {

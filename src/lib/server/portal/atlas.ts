@@ -345,9 +345,14 @@ export async function runAtlas({ send }: { send: boolean }): Promise<AtlasRun> {
 			continue;
 		}
 		if (!reached(person.id)) {
-			run.skipped.held++;
-			for (const reminder of list) await sql()`insert into portal.atlas_sent (key, person_id, channel) values (${reminder.key}, ${person.id}, 'held') on conflict (key) do nothing`;
-			continue;
+			// Held back while the portal is tried out, except what is marked for anyone who may sign in (`open`).
+			const open = maySignIn(person.id) ? list.filter(reminder => reminder.open) : [];
+			for (const reminder of list.filter(item => !open.includes(item))) await sql()`insert into portal.atlas_sent (key, person_id, channel) values (${reminder.key}, ${person.id}, 'held') on conflict (key) do nothing`;
+			if (!open.length) {
+				run.skipped.held++;
+				continue;
+			}
+			list.splice(0, list.length, ...open);
 		}
 		// Night: nothing is recorded as sent, so the first run of the morning sends it.
 		if (night) {

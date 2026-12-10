@@ -13,6 +13,8 @@
 //  - the week's attendance, to the AISF directors, once its last session is a day past;
 //  - a seat that opened for someone on a member meeting's waiting list;
 //  - how many came, to whoever added an event, once it is over;
+//  - a facilitator's fellows who applied for membership and are waiting on their feedback: one list, at most once a day,
+//    when an application has come in since the last one;
 //  - news: a membership application approved, being added to a project, a fellow placed in a cohort;
 //  - the week's note for exec, on Monday: applications and proposals waiting, sessions without cover, new members.
 // Where one press can settle a reminder (I can run it, I'll cover it, Mark myself inactive, Accept), its button
@@ -48,6 +50,8 @@ export type Reminder = {
 	news?: true;
 	/** Kept only as a record, never sent: that someone was waiting for a seat, so a later run can tell them they have one. */
 	silent?: true;
+	/** Sent to anyone who may sign in, even while the portal holds its other messages to a few people (gate.ts). */
+	open?: true;
 };
 /** The kinds of news, by the start of their keys. */
 export const NEWS = ['member', 'joined', 'thanks', 'welcome'];
@@ -259,6 +263,24 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 		add(people.get(event.createdBy), {
 			key: `after:${event.id}`, kind: 'sessions', href: `/portal/events/?tab=checkin&event=${event.id}`, action: 'Open check-in',
 			text: expected ? `${came} of ${expected} who signed up checked in at ${event.title}.` : `${count(came, 'person').replace('persons', 'people')} checked in at ${event.title}.`
+		});
+	}
+
+	// Fellows who applied for membership and have no feedback from this facilitator yet: one message with the whole
+	// list, sent when an application has come in that no earlier list named, and at most once a day. The key holds
+	// the day and the applications that are new, so a later run knows which ones a facilitator has been told about.
+	for (const id of facilitators) {
+		const mine = new Set(d.cohorts.filter(c => !isExample(c.id) && c.facilitatorIds.includes(id)).map(c => c.id));
+		const waiting = d.membership
+			.filter(m => m.status === 'pending' && !isExample(m.id) && m.personId && m.personId !== id && mine.has(people.get(m.personId)?.cohortId ?? '') && !(m.context ?? []).some(c => c.by === id))
+			.sort((a, b) => a.at.localeCompare(b.at));
+		const earlier = [...sent].filter(key => key.startsWith(`fellowapps:${id}:`)).map(key => key.split(':'));
+		const told = new Set(earlier.flatMap(parts => parts.slice(3).join(':').split('+')));
+		const fresh = waiting.filter(m => !told.has(m.id));
+		if (!fresh.length || earlier.some(parts => parts[2] === day(now))) continue;
+		add(people.get(id), {
+			key: `fellowapps:${id}:${day(now)}:${fresh.map(m => m.id).join('+')}`, kind: 'requests', open: true, href: '/portal/aisf/?view=membership', action: 'Give feedback',
+			text: `Your fellows who applied for membership and are waiting on your feedback:\n${waiting.map(m => `• ${m.name}`).join('\n')}`
 		});
 	}
 
