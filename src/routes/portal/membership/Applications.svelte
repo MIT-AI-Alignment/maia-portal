@@ -22,15 +22,15 @@
 	export let as: 'exec' | 'facilitator' = 'exec';
 
 	const STATUS = { pending: 'Awaiting decision', approved: 'Accepted', declined: 'Not accepted' } as const;
-	// What a rating counts for in the lean shown beside the reviews. AISF accept, Defer and the like are not a
+	// What a rating counts for in the lean shown beside the reviews. AISF accept, AISF apply, Defer and the like are not a
 	// point on the accept-to-reject line, so they count for nothing. Older ratings keep their weight.
 	const SCORE: Record<string, number> = {
 		'strong accept': 3, accept: 2, 'weak accept': 1, indifferent: 0, 'weak reject': -1, reject: -2, 'strong reject': -3
 	};
 	// Pill colours from Airtable's select palette, the same ones the options have in the table's rating and
-	// decision columns. The five on offer first, then what older reviews and the Decision column can hold.
+	// decision columns. The six on offer first, then what older reviews and the Decision column can hold.
 	const COLOR: Record<string, string> = {
-		'strong accept': '#93e088', accept: '#d1f7c4', 'aisf accept': '#d0f0fd', defer: '#ffeab6', reject: '#ffdce5',
+		'strong accept': '#93e088', accept: '#d1f7c4', 'aisf accept': '#d0f0fd', 'aisf apply': '#cfdfff', defer: '#ffeab6', reject: '#ffdce5',
 		'weak accept': '#c2f5e9', indifferent: '#eeeeee', 'weak reject': '#fee2d5', 'strong reject': '#ff9eb7',
 		interview: '#cfdfff', discuss: '#ede2fe', 'auto-aisf': '#ede2fe', 'do aisf': '#ede2fe', aisf: '#ede2fe',
 		'refer to aisf (auto-approved)': '#ede2fe', '(h)aisst': '#ede2fe', 'non-local reject': '#ffdaf6', tbd: '#eeeeee', 'no decision recorded': '#eeeeee'
@@ -114,6 +114,19 @@
 	// "awaiting decision". The words are the table's own Status for it.
 	$: held = (m: MembershipApplication) => exec && m.status === 'pending' && decided(m.airtable?.final ?? '') !== 'pending';
 	const isLink = (text: string) => /^https?:\/\/\S+$/.test(text);
+	// The form's Basic Info answers, shown together beside the written ones. Rows from before the form asked for
+	// school, year and major fall back to the roster's year and course.
+	const PROFILE = ['LinkedIn', 'GitHub'];
+	$: basics = (m: MembershipApplication): [string, string][] => {
+		const a = m.airtable;
+		const rows: [string, string | undefined][] = [
+			['School', a?.school], ['Year', a?.year], ['Major', a?.major],
+			...PROFILE.map((label): [string, string | undefined] => [label, m.answers.find(answer => answer.label === label)?.text]),
+			['Time to complete', a?.took]
+		];
+		const filled = rows.filter((row): row is [string, string] => !!row[1]);
+		return filled.length && !a?.school && !a?.major && background(m) ? [['Background', background(m)], ...filled] : filled;
+	};
 	const percent = (n: number) => `${Math.round(n * 100)}%`;
 	// The stretches of one answer that Pangram flagged.
 	const flagged = (m: MembershipApplication, index: number) => (m.ai?.marks ?? []).filter(mark => mark.a === index);
@@ -223,8 +236,10 @@
 					<div class="detail">
 						<dl>
 							{#each application.answers as answer, index}
+								{#if !PROFILE.includes(answer.label)}
 								<dt>{answer.label}</dt>
 								<dd>{#if isLink(answer.text)}<a class="p-link" href={answer.text} target="_blank" rel="noreferrer">{answer.text}</a>{:else}<div class="answer p-answer">{@html answerHtml(answer.text, flagged(application, index))}</div>{/if}</dd>
+								{/if}
 							{/each}
 						</dl>
 
@@ -236,9 +251,12 @@
 								</div>
 							{/if}
 							<div class="box">
-								<h3>Applicant</h3>
+								<h3>Basic info</h3>
 								<p class="p-small contact"><a class="p-link" href="mailto:{application.email}" title="Email {application.name}">{application.email}</a>{#if application.airtable?.maiaId}<span class="p-muted" title="MAIA ID">{application.airtable.maiaId}</span>{/if}</p>
-								{#if background(application)}<p class="p-small">{background(application)}</p>{/if}
+								{#if basics(application).length}
+									<dl class="basics">{#each basics(application) as [label, value]}<dt>{label}</dt><dd>{#if isLink(value)}<a class="p-link" href={value} target="_blank" rel="noreferrer">{value.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</a>{:else}{value}{/if}</dd>{/each}</dl>
+								{:else if background(application)}<p class="p-small">{background(application)}</p>{/if}
+								{#each application.airtable?.resume ?? [] as file}<p class="p-small"><a class="p-link" href={file.url} target="_blank" rel="noreferrer" title="Open the résumé they uploaded">{file.name}</a></p>{/each}
 								{#each application.files ?? [] as file}<p class="p-small"><a class="p-link" href={fileUrl(application, file.name)} target="_blank" rel="noreferrer" title="Open this file">{file.name}</a></p>{/each}
 								{#if application.airtable?.past?.length}
 									<h4>With MAIA before</h4>
@@ -411,6 +429,10 @@
 	dl { margin: 0; }
 	dt { font-size: 13px; font-weight: 600; color: var(--maia-muted); margin-top: 12px; }
 	dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+	.basics { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 8px 0; font-size: 14px; }
+	.basics dt, .basics dd { margin: 0; }
+	.basics dt { font-weight: 400; }
+	.basics a { word-break: break-all; }
 	/* Paragraphs of an answer sit apart by the same gap, however many blank lines were typed. */
 	.answer :global(p) { margin: 0 0 10px; }
 	.answer :global(p:last-child) { margin-bottom: 0; }

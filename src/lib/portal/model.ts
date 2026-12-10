@@ -363,7 +363,7 @@ export type SwitchRequest = {
 // How a reviewer weighs in on a membership application: the options on offer, in the order shown.
 // The same names, in the same order, lead each reviewer's "<First name> rating" column in the Airtable table.
 // Reviews given before these were the options keep the rating they were given (Weak accept, Interview and so on).
-export const STANCES = ['Strong accept', 'Accept', 'AISF accept', 'Defer', 'Reject'] as const;
+export const STANCES = ['Strong accept', 'Accept', 'AISF accept', 'AISF apply', 'Defer', 'Reject'] as const;
 export type Stance = (typeof STANCES)[number];
 /** What a facilitator is asked about a fellow who has applied for membership: where the fellow stands on each
  * axis among the facilitator's own fellows who came to at least one session. */
@@ -404,6 +404,10 @@ export type MembershipApplication = {
 		emailedAt?: string;
 		/** Their MAIA People record, and what its History table holds from before: one line per program and term. */
 		maiaId?: string; past?: { what: string; when: string; note?: string }[];
+		/** The form's Basic Info answers the roster may not hold, and how long they said the application took (h:mm). */
+		school?: string; year?: string; major?: string; took?: string;
+		/** The résumé attached to the row. Airtable's links expire after a few hours; each sync brings fresh ones. */
+		resume?: { name: string; url: string }[];
 	};
 	/** Pangram's reading of the written answers: the share that is AI-written and AI-assisted, 0 to 1. */
 	ai?: {

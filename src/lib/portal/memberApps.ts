@@ -4,9 +4,9 @@ import type { MembershipApplication, Person } from './model.ts';
 
 type AirtableRecord = { id: string; createdTime: string; fields: Record<string, unknown> };
 
-// Every rating a reviewer's column can hold, as the portal spells it: today's five options and the older ones.
+// Every rating a reviewer's column can hold, as the portal spells it: today's six options and the older ones.
 const STANCE: Record<string, string> = {
-	'strong accept': 'Strong accept', accept: 'Accept', 'aisf accept': 'AISF accept', defer: 'Defer', reject: 'Reject',
+	'strong accept': 'Strong accept', accept: 'Accept', 'aisf accept': 'AISF accept', 'aisf apply': 'AISF apply', defer: 'Defer', reject: 'Reject',
 	'weak accept': 'Weak accept', indifferent: 'Indifferent', 'weak reject': 'Weak reject', 'strong reject': 'Strong reject',
 	interview: 'Interview', discuss: 'Discuss', 'auto-aisf': 'Auto-AISF'
 };
@@ -213,10 +213,15 @@ export function tableApplication(record: AirtableRecord, people: Person[], today
 			notes: [f.Notes, f['Notes (Please put your name after your note)'], f['Notes (Ops Hub Applications)']].map(note => String(note ?? '').trim()).find(Boolean),
 			interview: String(f['Interview Notes'] ?? '').trim() || undefined, initial: cell('Initial Decision') || undefined, final: final || undefined,
 			maiaId: cell('MAIA ID') || undefined, row: record.id, emailedAt: cell('Decision Email Sent').slice(0, 10) || undefined,
-			flag: f['Needs exec review'] ? String(f['Review flag'] ?? '').trim() || 'Flagged in Airtable with no reason given.' : undefined
+			flag: f['Needs exec review'] ? String(f['Review flag'] ?? '').trim() || 'Flagged in Airtable with no reason given.' : undefined,
+			school: cell('School') || undefined, year: cell('Year') || undefined, major: cell('Major') || undefined, took: took(f['How long did you take to complete this application?']),
+			resume: Array.isArray(f.Resume) && f.Resume.length ? (f.Resume as { filename?: string; url?: string }[]).filter(file => file.url).map(file => ({ name: file.filename || 'Résumé', url: file.url! })) : undefined
 		}
 	};
 }
+
+/** A duration cell (seconds) as hours:minutes. */
+const took = (seconds: unknown) => (typeof seconds === 'number' && seconds > 0 ? `${Math.floor(seconds / 3600)}:${String(Math.round((seconds % 3600) / 60)).padStart(2, '0')}` : undefined);
 
 const sameReview = (a: { stance: string; note?: string }, b: { stance: string; note?: string }) => a.stance.toLowerCase() === b.stance.toLowerCase() && (a.note ?? '') === (b.note ?? '');
 

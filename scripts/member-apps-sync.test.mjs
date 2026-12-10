@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { absorb, decided, hasPangram, knownFor, mergeApplication, mergedFrom, pangramCells, reviewCells, tableApplication } from '../src/lib/portal/memberApps.ts';
+import { STANCES } from '../src/lib/portal/model.ts';
 
 const WHY = 'What do you want to get out of MAIA?';
 const CAREER = 'What are your current career plans?';
@@ -181,4 +182,20 @@ test('a row ticked for exec review carries its reason, and an unticked one carri
 	assert.equal(read({ 'Needs exec review': true }).airtable.flag, 'Flagged in Airtable with no reason given.');
 	// A note about something already settled is not a flag.
 	assert.equal(read({ 'Review flag': 'Reviewed, keep both rows.' }).airtable.flag, undefined);
+});
+
+test('a row from the 2026-27 form carries its basic info, résumé and time to complete', () => {
+	const { airtable } = read({
+		School: 'MIT', Year: 'Junior', Major: '6-4', 'How long did you take to complete this application?': 4500,
+		Resume: [{ filename: 'cv.pdf', url: 'https://example.com/cv.pdf' }], 'Dana rating': 'AISF apply'
+	});
+	assert.deepEqual([airtable.school, airtable.year, airtable.major, airtable.took], ['MIT', 'Junior', '6-4', '1:15']);
+	assert.deepEqual(airtable.resume, [{ name: 'cv.pdf', url: 'https://example.com/cv.pdf' }]);
+	const bare = read({}).airtable;
+	assert.deepEqual([bare.school, bare.took, bare.resume], [undefined, undefined, undefined]);
+});
+
+test('AISF apply is a rating on offer, right after AISF accept', () => {
+	assert.equal(STANCES[STANCES.indexOf('AISF accept') + 1], 'AISF apply');
+	assert.equal(read({ 'Dana rating': 'AISF apply' }).reviews.some(r => r.stance === 'AISF apply'), true);
 });
