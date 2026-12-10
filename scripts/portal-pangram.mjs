@@ -70,8 +70,14 @@ try {
 				console.log(`Stopped after ${done} checks: ${problem.message}. If Pangram took too long, that one check may have been billed with no result saved.`);
 				break;
 			}
-			if (again) await sql`update portal.membership set ai = ${sql.json(result)} where id = ${application.id} and ai->>'task' is null`;
-			else await sql`update portal.membership set ai = ${sql.json(result)} where id = ${application.id} and ai is null`;
+			// Under the portal's own lock (transact in db.ts): a sync or a saved change that read the applications
+			// before this result was written would otherwise write them back without it.
+			await sql.begin(async tx => {
+				await tx`select pg_advisory_xact_lock(7426)`;
+				if (again) await tx`update portal.membership set ai = ${tx.json(result)} where id = ${application.id} and ai->>'task' is null`;
+				else await tx`update portal.membership set ai = ${tx.json(result)} where id = ${application.id} and ai is null`;
+			});
+			console.log(`saved ${application.id} ${result.task ?? ''}`);
 			done++;
 			labels[result.label] = (labels[result.label] ?? 0) + 1;
 		}
