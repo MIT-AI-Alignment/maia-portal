@@ -1,7 +1,7 @@
 import type { Database, PortalEvent, Role } from '$lib/portal/model';
 import { configured, load as loadDatabase, sql } from '$lib/server/portal/db';
 import { googleConfigured } from '$lib/server/portal/google';
-import { devLogin, maySwitch, sessionPerson, signedIn, viewingAs } from '$lib/server/portal/session';
+import { devLogin, maySwitch, mayViewAnyone, sessionPerson, signedIn, viewingAs } from '$lib/server/portal/session';
 import { runDueRounds } from '$lib/server/portal/rounds';
 import { syncMemberApplications } from '$lib/server/portal/sync';
 import { pullDietary } from '$lib/server/portal/maiaPeople';
@@ -41,10 +41,14 @@ export type PortalServer = {
 	timeliness: Timeliness | null;
 	/** This person's check-in key, for drawing their QR code (qr.ts); null when QR check-in is not set up. */
 	qrKey: string | null;
-	/** Set while an exec looks through an example account (Operations > View as): that account's id. */
+	/** Set while an exec looks through another account (Admin > View as): that account's id. */
 	viewingAs: string | null;
+	/** Whether that account is a real person's: David only, and nothing can be changed (hooks.server.ts). */
+	readOnly: boolean;
 	/** Whether this person may use View as: exec, signed in as themselves. */
 	viewAs: boolean;
+	/** Whether View as also offers every real person: David only. */
+	viewAsAnyone: boolean;
 	/** For exec: when each person last opened the portal while signed in, by person id. */
 	lastSeen?: Record<string, string>;
 	/** On localhost with PORTAL_DEV_LOGIN: everyone on the roster, to sign in as. */
@@ -82,7 +86,9 @@ async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): P
 		timeliness: person ? timeliness(world(d, isExample(person.id))).get(person.id) ?? null : null,
 		qrKey: person && env.PORTAL_QR_SECRET ? await personKey(env.PORTAL_QR_SECRET, person.id) : null,
 		viewingAs: as,
+		readOnly: !!as && !isExample(as),
 		viewAs: !as && (await maySwitch(own)),
+		viewAsAnyone: !as && (await mayViewAnyone(own)),
 		lastSeen: person && !isExample(person.id) && can(person.role, 'approvals') ? await lastSeen() : undefined,
 		devPeople: !person && devLogin(url) ? d.people.filter(p => !isExample(p.id)).map(({ id, name, role }) => ({ id, name, role })) : undefined
 	};

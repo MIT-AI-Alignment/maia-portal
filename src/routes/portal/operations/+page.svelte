@@ -5,7 +5,7 @@
 	import { page } from '$app/stores';
 	import Who from '$lib/portal/components/Who.svelte';
 	import { db, me } from '$lib/portal/store';
-	import { ROLES, TERM, runsOperations, standing, type Person } from '$lib/portal/model';
+	import { ROLES, TERM, isExample, runsOperations, standing, type Person } from '$lib/portal/model';
 	import { seesChecks } from '$lib/portal/checks';
 	import { DIETARY, splitDietary } from '$lib/portal/dietary';
 	import { WEEKDAYS, ago, clock, day, time } from '$lib/portal/format';
@@ -15,6 +15,12 @@
 	$: if (!runsOperations(person)) goto('/portal/', { replaceState: true });
 	// View as needs the portal's server (auth/as), and is for exec signed in as themselves.
 	$: viewAs = !!($page.data.portal as { viewAs?: boolean } | null)?.viewAs;
+	// David alone is also offered every real person (session.ts); looking through one is read-only.
+	$: viewAnyone = !!($page.data.portal as { viewAsAnyone?: boolean } | null)?.viewAsAnyone;
+	let who = '';
+	$: anyone = viewAnyone
+		? $db.people.filter(p => !isExample(p.id) && p.id !== person.id && p.name.toLowerCase().includes(who.trim().toLowerCase())).sort((a, b) => a.name.localeCompare(b.name))
+		: [];
 	// When each person last opened the portal, newest first: sent to exec only (seen.ts).
 	$: seen = ($page.data.portal as { lastSeen?: Record<string, string> } | null)?.lastSeen;
 	$: logins = $db.people.filter(p => seen?.[p.id]).sort((a, b) => seen![b.id].localeCompare(seen![a.id]));
@@ -115,6 +121,26 @@
 			</ul>
 			{#if switchError}<p class="p-pad p-error" role="alert">{switchError}</p>{/if}
 		</section>
+		{#if viewAnyone}
+			<section class="p-card person">
+				<header><h2>View the portal as a person</h2><span class="p-muted">{anyone.length}</span></header>
+				<p class="p-pad p-small p-muted intro">You see the portal as that person sees it, with their real data. You can't change anything while you look, and only you have this.</p>
+				<div class="find"><input class="p-input" type="search" bind:value={who} aria-label="Find a person to view as" placeholder="Find a person" /></div>
+				<ul class="p-list scroll">
+					{#each anyone as p (p.id)}
+						<li class="p-row as">
+							<div>
+								<strong>{p.name}</strong>
+								<p class="p-small p-muted">{ROLES[p.role].label}{standing(p) === 'active' ? '' : `, ${standing(p)}`}</p>
+							</div>
+							<button title="Open the portal as {p.name} sees it" type="button" class="p-btn small" disabled={!!switching} on:click={() => viewAsRole(p.id)}>{switching === p.id ? 'Opening…' : 'View as'}</button>
+						</li>
+					{:else}
+						<li class="p-muted">Nobody matches.</li>
+					{/each}
+				</ul>
+			</section>
+		{/if}
 	{:else}
 		<section class="p-card totals">
 			<header><h2>Everyone active</h2><span class="p-muted">{active.length} people, {recorded} with a need recorded</span></header>
@@ -188,6 +214,8 @@
 	.as { gap: 16px; }
 	.as p { margin: 2px 0 0; max-width: 60ch; }
 	.as button { flex-shrink: 0; }
+	.person { margin-top: 20px; }
+	.person .find { padding-bottom: 4px; }
 	.totals h3 { font-size: 14px; margin: 14px 0 6px; }
 	.chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 	.chips li { padding: 3px 10px; border: 1px solid var(--maia-border); border-radius: 999px; font-size: 13px; }

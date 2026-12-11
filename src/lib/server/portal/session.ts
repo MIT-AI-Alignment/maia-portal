@@ -17,8 +17,9 @@ export const examplesOpen = () => (env.PORTAL_EXAMPLE_PASSWORD ?? '').length >= 
 /** Sign-in without verification, for trying the portal on your own machine only. */
 export const devLogin = (url: URL) => env.PORTAL_DEV_LOGIN === 'true' && local(url);
 
-// An exec can look at the portal as one of the example accounts (Operations > View as) without signing out:
-// this cookie names the account, and it counts only while the signed-in person is exec.
+// An exec can look at the portal as one of the example accounts (Admin > View as) without signing out:
+// this cookie names the account, and it counts only while the signed-in person is exec. David alone can
+// also name a real person, to see exactly what they see; that view is read-only (readOnlyView).
 const AS = 'maia_portal_as';
 // One example account for each kind of person, made the first time it is opened.
 export const EXAMPLE_ACCOUNTS: Record<string, { name: string; role: string }> = {
@@ -54,13 +55,36 @@ export async function maySwitch(id: string | null) {
 	return row?.role === 'exec';
 }
 
-/** The example account an exec is looking through, or null. */
-export async function viewingAs(cookies: Cookies, id: string | null): Promise<string | null> {
-	const as = cookies.get(AS);
-	return as && EXAMPLE_IDS.includes(as) && (await maySwitch(id)) ? as : null;
+// The only people who may look through a real person's account, for testing: David. Being exec is not enough.
+const VIEWS_ANYONE = ['djzhang'];
+/** Whether this person may view the portal as any real person, not only as the example accounts. */
+export const mayViewAnyone = async (id: string | null) => !!id && VIEWS_ANYONE.includes(id) && (await maySwitch(id));
+
+/** Whether View as may be pointed at this account by whoever is signed in. */
+export async function mayViewAs(own: string | null, as: string) {
+	if (EXAMPLE_IDS.includes(as)) return maySwitch(own);
+	if (as === own || as.startsWith('example-') || !(await mayViewAnyone(own))) return false;
+	const [row] = await sql()<{ id: string }[]>`select id from portal.people where id = ${as}`;
+	return !!row;
 }
 
-/** Who this browser acts as: the example account under View as, otherwise whoever is signed in. */
+/** The account whoever is signed in is looking through (an example account, or for David a real person), or null. */
+export async function viewingAs(cookies: Cookies, id: string | null): Promise<string | null> {
+	const as = cookies.get(AS);
+	return as && (await mayViewAs(id, as)) ? as : null;
+}
+
+/**
+ * Whether this browser is looking through a real person's account, where nothing may be changed
+ * (hooks.server.ts refuses every write). It goes by the cookie alone, so a cookie that View as
+ * would not honour still stops writes rather than letting one through.
+ */
+export const readOnlyView = (cookies: Cookies) => {
+	const as = cookies.get(AS);
+	return !!as && !EXAMPLE_IDS.includes(as);
+};
+
+/** Who this browser acts as: the account under View as, otherwise whoever is signed in. */
 export async function sessionPerson(cookies: Cookies): Promise<string | null> {
 	const id = await signedIn(cookies);
 	return (await viewingAs(cookies, id)) ?? id;

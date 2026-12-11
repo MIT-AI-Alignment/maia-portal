@@ -1,4 +1,5 @@
 import type { Handle, HandleServerError } from '@sveltejs/kit';
+import { readOnlyView } from '$lib/server/portal/session';
 
 const calendarRoute = (id: string | null) => id === '/events' || id === '/events/semester';
 
@@ -15,7 +16,16 @@ const crossSiteForm = (request: Request, url: URL) =>
   FORMS.includes((request.headers.get('content-type') ?? '').split(';', 1)[0].trim().toLowerCase()) &&
   request.headers.get('origin') !== url.origin;
 
+// While David looks through a real person's account (Admin > View as) the portal is read-only: every
+// request that could change something is refused here, before any route runs. What still goes through
+// is leaving the view, signing out, and two POSTs that only read (a calendar fetch, a scanned code).
+const READS = ['/portal/auth/as', '/portal/auth/signout', '/portal/api/calendar', '/portal/api/scan'];
+const WRITE_REFUSED = 'You can’t change anything while viewing someone else’s account';
+
 export const handle: Handle = async ({ event, resolve }) => {
+  const path = event.url.pathname.replace(/\/$/, '');
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(event.request.method) && path.startsWith('/portal') && !READS.includes(path) && readOnlyView(event.cookies))
+    return Response.json({ message: WRITE_REFUSED }, { status: 403 });
   if (crossSiteForm(event.request, event.url) && event.url.pathname.replace(/\/$/, '') !== '/portal/api/slack')
     return new Response(`Cross-site ${event.request.method} form submissions are forbidden`, { status: 403 });
   const response = await resolve(event);
