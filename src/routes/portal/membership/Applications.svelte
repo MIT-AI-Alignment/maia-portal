@@ -65,7 +65,8 @@
 	// What a facilitator has said about this fellow, and the form for saying it.
 	$: said = (m: MembershipApplication) => (m.context ?? []).find(c => c.by === person.id);
 	let about: { ratings: Partial<Record<ContextAxis, number>>; note: string } = { ratings: {}, note: '' };
-	const same = (m: MembershipApplication) => JSON.stringify(about.ratings) === JSON.stringify(said(m)?.ratings ?? {}) && about.note.trim() === (said(m)?.note ?? '');
+	// Compared axis by axis: the database hands the ratings back with their keys in another order.
+	const same = (m: MembershipApplication) => AXES.every(([axis]) => about.ratings[axis] === said(m)?.ratings?.[axis]) && about.note.trim() === (said(m)?.note ?? '');
 	const tell = (m: MembershipApplication) => giveContext(m.id, about.ratings as Record<string, number>, about.note);
 	// Year and course, from the roster or from their AISF application.
 	$: background = (m: MembershipApplication) => {
