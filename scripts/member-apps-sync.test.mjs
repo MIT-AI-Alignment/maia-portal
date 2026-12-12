@@ -199,3 +199,19 @@ test('AISF apply is a rating on offer, right after AISF accept', () => {
 	assert.equal(STANCES[STANCES.indexOf('AISF accept') + 1], 'AISF apply');
 	assert.equal(read({ 'Dana rating': 'AISF apply' }).reviews.some(r => r.stance === 'AISF apply'), true);
 });
+
+test('Pangram checks go to new, undecided, unchecked applications, within the day\'s allowance', async () => {
+	const { due } = await import('../src/lib/portal/pangramCheck.ts');
+	const text = Array(80).fill('word').join(' ');
+	const app = (id, at, more = {}) => ({ id, at, status: 'pending', answers: [{ label: 'Why', text }], reviews: [], ...more });
+	const now = new Date('2026-12-12T15:00:00Z');
+	const result = at => ({ ai: 0, assisted: 0, label: 'Human Written', at });
+	const all = [
+		app('new', '2026-12-11'), app('newest', '2026-12-12'), app('old', '2026-07-31'), app('decided', '2026-12-10', { status: 'approved' }),
+		app('done', '2026-12-10', { ai: result('2026-12-12') }), app('short', '2026-12-12', { answers: [{ label: 'Why', text: 'Because.' }] })
+	];
+	assert.deepEqual(due(all, now, 10).map(m => m.id), ['newest', 'new']);
+	// One was already checked today, so an allowance of two has one left.
+	assert.deepEqual(due(all, now, 2).map(m => m.id), ['newest']);
+	assert.deepEqual(due(all, now, 1), []);
+});

@@ -43,6 +43,16 @@ export function marks(application: MembershipApplication, text: string, result: 
 	});
 }
 
+/** The applications to check now, newest first: undecided, received in the last 30 days, never checked, with
+ * enough written to judge, and no more than the day's allowance has left. A result's date is the day it was
+ * checked, so the results dated today are what the day has spent. */
+export function due(membership: MembershipApplication[], now: Date, perDay: number): MembershipApplication[] {
+	const today = now.toISOString().slice(0, 10);
+	const since = new Date(now.getTime() - 30 * 86400000).toISOString().slice(0, 10);
+	const left = perDay - membership.filter(m => m.ai?.at === today).length;
+	return membership.filter(m => m.status === 'pending' && !m.ai && m.at >= since && essay(m)).sort((a, b) => b.at.localeCompare(a.at)).slice(0, Math.max(0, left));
+}
+
 /** One check of one application's written answers. Each call is billed. */
 export async function detect(application: MembershipApplication, key: string, model?: string): Promise<NonNullable<MembershipApplication['ai']>> {
 	const text = essay(application);
