@@ -55,7 +55,8 @@ const everyone = () => [...new Set(people.values())];
 function person(email, name, role, extra = {}) {
 	const address = mail(email);
 	if (!address || !clean(name)) return;
-	let found = people.get(address) ?? byName.get(nameKey(name));
+	// A person is their address. Someone else with the same name is someone else.
+	let found = people.get(address);
 	if (!found) {
 		let id = address.split('@')[0].replace(/[^a-z0-9._-]/g, '');
 		while (taken.has(id)) id += '-2';
@@ -344,20 +345,14 @@ try {
 // Earlier fellowships, from the bases of those terms when their exports are present:
 //   tmp/airtable-spring26.json          { aisf: [...] }, the AISF table (Name, Email, Role, Cohort)
 //   tmp/airtable-2023-attendance.json   the Fall 2023 Attendance table (Name only)
-// Spring 2026 is matched by email, then by name; Fall 2023 by a name only one person has.
+// Spring 2026 is matched by email. The Fall 2023 table has names only, so nothing is taken from it here:
+// those terms reach people's history from MAIA People (scripts/portal-refresh-people.mjs --past).
 const past = (found, what, when) => {
 	if (found && !(found.history ?? []).some(item => item.what === what && item.when === when)) found.history = [{ what, when }, ...(found.history ?? [])];
 };
-const onlyByName = name => {
-	const same = everyone().filter(p => nameKey(p.name) === nameKey(name));
-	return same.length === 1 ? same[0] : undefined;
-};
-try {
-	for (const record of read('tmp/airtable-2023-attendance.json')) past(onlyByName(record.fields.Name), 'AISF fellow', 'Fall 2023');
-} catch { /* no 2023 export */ }
 try {
 	for (const { fields: f } of read('tmp/airtable-spring26.json').aisf) {
-		past(people.get(mail(f.Email)) ?? onlyByName(f.Name), f.Role === 'Facilitator' ? 'AISF facilitator' : 'AISF fellow', 'Spring 2026');
+		past(people.get(mail(f.Email)), f.Role === 'Facilitator' ? 'AISF facilitator' : 'AISF fellow', 'Spring 2026');
 	}
 } catch { /* no Spring 2026 export */ }
 

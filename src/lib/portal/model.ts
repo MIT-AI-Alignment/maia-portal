@@ -404,6 +404,8 @@ export type MembershipApplication = {
 		emailedAt?: string;
 		/** Their MAIA People record, and what its History table holds from before: one line per program and term. */
 		maiaId?: string; past?: { what: string; when: string; note?: string }[];
+		/** Lines held back from `past`, with why: before an undergraduate's time, or matched by name and not yet confirmed. Exec see them on Checks. */
+		pastFlagged?: { what: string; when: string; note?: string; why: string }[];
 		/** The form's Basic Info answers the roster may not hold, and how long they said the application took (h:mm). */
 		school?: string; year?: string; major?: string; took?: string;
 		/** The résumé attached to the row. Airtable's links expire after a few hours; each sync brings fresh ones. */

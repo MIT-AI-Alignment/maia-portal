@@ -11,6 +11,9 @@
 //   active     whether they have any Involvement row this term
 //   alum       People's Standing is Alum
 //   dietary    People's Dietary Restrictions and Other Dietary Restrictions, where filled
+//   history    a fellowship in an earlier term stays only if an Involvement row has this person in a program that
+//              term. The Ops Hub's Program History, where these lines first came from, linked some people by name;
+//              where the two disagree MAIA People wins.
 // Left to the portal: titles (Operations and the like), and anyone holding the Operations
 // title keeps their role. Nobody is removed from the portal; people missing from either side are listed.
 //
@@ -86,8 +89,15 @@ function firstDates(rows) {
 }
 
 const sql = postgres(url, { ssl: local ? false : 'require', max: 1 });
-const portal = await sql`select id, name, lower(email) as email, role, titles, active, alum, "roleSince", since, dietary from portal.people where id not like 'example-%'`;
+const portal = await sql`select id, name, lower(email) as email, role, titles, active, alum, "roleSince", since, dietary, history from portal.people where id not like 'example-%'`;
 const changes = [];
+// "Fall 2024" as MAIA People writes it, FA24.
+const SEASON = { Spring: 'SP', Summer: 'SU', Fall: 'FA', Winter: 'IAP' };
+const backed = (personId, item) => {
+	const [, season, year] = String(item.when ?? '').match(/^(Spring|Summer|Fall|Winter) 20(\d\d)$/) ?? [];
+	if (!season || !/fellow/i.test(item.what)) return true;
+	return (rowsOf.get(personId) ?? []).some(r => r.Term === SEASON[season] + year && (r.Role === 'Fellow' || r.Program));
+};
 const unmatched = [], noRows = [], twice = new Map();
 const matched = new Set();
 for (const p of portal) {
@@ -106,6 +116,7 @@ for (const p of portal) {
 	else if (!p.titles?.includes('Operations')) Object.assign(next, { role: derived.role, roleSince: derived.roleSince, active: derived.active ? null : false });
 	else next.active = derived.active ? null : false;
 	if (derived) next.since = derived.since;
+	if (p.history?.some(item => !backed(personId, item))) next.history = p.history.filter(item => backed(personId, item));
 	// An alum is shown as Alum whatever active says; it is left as it is.
 	if (next.alum) delete next.active;
 	const diff = Object.entries(next).filter(([key, value]) => JSON.stringify(p[key] ?? null) !== JSON.stringify(value ?? null));
@@ -116,7 +127,7 @@ const summary = new Map();
 for (const { p, diff } of changes) {
 	for (const [key, value] of Object.entries(diff)) {
 		const shown = v => (v && typeof v === 'object' ? Object.entries(v).map(([k, d]) => `${k} ${d}`).join(', ') : v) ?? '—';
-		const label = key === 'dietary' ? 'dietary filled' : `${key}: ${shown(p[key])} → ${shown(value)}`;
+		const label = key === 'dietary' ? 'dietary filled' : key === 'history' ? 'history: a fellowship MAIA People does not hold is removed' : `${key}: ${shown(p[key])} → ${shown(value)}`;
 		summary.set(label, [...(summary.get(label) ?? []), key === 'dietary' ? p.id : `${p.name} (${p.id})`]);
 	}
 }
@@ -146,7 +157,7 @@ if (write) {
 	await sql.begin(async tx => {
 		for (const p of fresh) await tx`insert into portal.people ${tx(p)}`;
 		for (const { p, diff } of changes) {
-			for (const [key, value] of Object.entries(diff)) await tx`update portal.people set ${tx(key)} = ${key === 'since' && value ? tx.json(value) : value} where id = ${p.id}`;
+			for (const [key, value] of Object.entries(diff)) await tx`update portal.people set ${tx(key)} = ${(key === 'since' || key === 'history') && value ? tx.json(value) : value} where id = ${p.id}`;
 		}
 	});
 	console.log(`Wrote ${changes.length} people.`);

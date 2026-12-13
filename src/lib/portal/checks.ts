@@ -31,6 +31,7 @@ export function checks(d: Database, channels: string[] | null): Check[] {
 			];
 		}),
 		...memberApplicationChecks(d),
+		...heldBackChecks(d),
 		...d.cohorts.filter(c => !c.facilitatorIds.some(id => people.has(id))).map((c): Check => ({ state: 'bad', what: `Cohort ${c.id} has no facilitator`, detail: 'Nobody can take its attendance.', href: `/portal/aisf/?view=attendance&cohort=${c.id}` })),
 		...d.people.filter(p => p.titles?.length && !can(p.role, 'card')).map((p): Check => ({ state: 'bad', what: `${p.name} has a title without being an organizer`, detail: p.titles!.join(', '), href: '/portal/people/' })),
 		...HANDBOOK.map((chapter): Check => chapter.doc
@@ -51,4 +52,18 @@ function memberApplicationChecks(d: Database): Check[] {
 			: { state: 'ok', what: 'Every exec review is in Airtable', detail: 'Reviews saved in the portal are in the reviewers’ columns of the Membership Applications table.', href },
 		...(outside ? [{ state: 'bad', what: `${outside} membership ${outside === 1 ? 'application is' : 'applications are'} not in Airtable`, detail: 'Sent from the portal’s account page, or no longer in the Membership Applications table. Exec reviews of these stay in the portal.', href } satisfies Check] : [])
 	];
+}
+
+const SEASONS: Record<string, string> = { FA: 'Fall', SP: 'Spring', SU: 'Summer', IAP: 'Winter' };
+const termName = (when: string) => { const [, season, year] = when.match(/^([A-Z]+)'(\d\d)$/) ?? []; return season ? `${SEASONS[season] ?? season} 20${year}` : when || 'undated'; };
+
+/** Earlier involvement left off a membership application because it may be someone else's: the term is before an
+ * undergraduate's time (to fix in MAIA People), or the line was matched by name and nobody has confirmed it. */
+function heldBackChecks(d: Database): Check[] {
+	return d.membership.flatMap(m => (m.airtable?.pastFlagged ?? []).map((line): Check => ({
+		state: /^Before/.test(line.why) ? 'bad' : 'unknown',
+		what: `${m.name}: ${line.what}, ${termName(line.when)}${line.note ? ` (${line.note})` : ''}`,
+		detail: `${line.why} Left off their application.`,
+		href: '/portal/membership/'
+	})));
 }

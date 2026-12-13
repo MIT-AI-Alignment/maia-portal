@@ -252,7 +252,7 @@ export function mergeApplication(fresh: MembershipApplication, known: Membership
 	return {
 		...fresh, id: known?.id ?? fresh.id, personId: fresh.personId ?? known?.personId, name, reviews, status: told ? fresh.status : 'pending',
 		files: known?.files, context: known?.context, ai: known?.ai,
-		airtable: { ...fresh.airtable, maiaId: fresh.airtable?.maiaId ?? known?.airtable?.maiaId, past: known?.airtable?.past }
+		airtable: { ...fresh.airtable, maiaId: fresh.airtable?.maiaId ?? known?.airtable?.maiaId, past: known?.airtable?.past, pastFlagged: known?.airtable?.pastFlagged }
 	};
 }
 

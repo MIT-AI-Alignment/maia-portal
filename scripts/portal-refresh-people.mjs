@@ -106,7 +106,7 @@ for (const label of new Set(programs.filter(row => row.Program === 'AISF' && ter
 }
 if (unplaced.size) console.log(`Summer 2026 cohorts with no single match in the People table: ${[...unplaced].join(', ')}.`);
 // Week-by-week attendance the Ops Hub only counts: Spring 2026 from that term's attendance table, Summer 2026 from
-// its weekly form export. Both are optional files. A person is found by email, or by name where the form has no email.
+// its weekly form export. Both are optional files. A person is found by email only: a row with no address is left out.
 const weeklyOf = { 'Spring 2026': new Map(), 'Summer 2026': new Map() };
 const mark = (term, key, week) => {
 	if (!key || !(week >= 1 && week <= 12)) return;
@@ -114,17 +114,34 @@ const mark = (term, key, week) => {
 };
 if (existsSync('tmp/airtable-s26-attendance.json')) {
 	for (const { fields: row } of read('tmp/airtable-s26-attendance.json')) {
-		for (const key of [mail(row.Email), mail(row['Email (from Name)']?.[0]), nameKey(row['Name (from Name)']?.[0])]) mark('Spring 2026', key, Number(row['Week Number']));
+		for (const key of [mail(row.Email), mail(row['Email (from Name)']?.[0])]) mark('Spring 2026', key, Number(row['Week Number']));
 	}
 }
 if (existsSync('tmp/summer26-feedback.csv')) {
 	// Email, Week Number and Name are the first three columns, and none of them holds a comma or a line break.
 	for (const line of readFileSync('tmp/summer26-feedback.csv', 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/).slice(1)) {
 		const cells = line.match(/^([^,"]*),(\d+),([^,"]*),/);
-		if (cells) for (const key of [mail(cells[1]), nameKey(cells[3])]) mark('Summer 2026', key, Number(cells[2]));
+		if (cells) mark('Summer 2026', mail(cells[1]), Number(cells[2]));
 	}
 }
 const membershipOf = new Map(memberships.map(row => [row.Member?.[0], row]));
+// Where the Ops Hub's Program History and MAIA People's Involvement disagree about a fellowship, MAIA People wins:
+// the Ops Hub linked some people by name, and MAIA People is where those links are corrected. With both MAIA People
+// exports present, a fellowship term is taken from the Ops Hub only if Involvement has that person in a program then.
+const TERM_CODE = { Spring: 'SP', Summer: 'SU', Fall: 'FA', Winter: 'IAP' };
+const involved = new Map(); // address -> the terms MAIA People has them in a program
+if (existsSync('tmp/gt-people.json') && existsSync('tmp/gt-involvement.json')) {
+	const termsOf = Map.groupBy(read('tmp/gt-involvement.json').filter(row => row.role === 'Fellow' || row.program), row => row.person);
+	for (const { id, fields: person } of read('tmp/gt-people.json')) {
+		const terms = new Set((termsOf.get(id) ?? []).map(row => row.term));
+		for (const address of [...emailsOf(person), ...String(person['Other Emails'] ?? '').split(/[\s,;]+/).map(mail), person.Kerberos ? `${mail(person.Kerberos)}@mit.edu` : ''].filter(Boolean)) involved.set(address, new Set([...(involved.get(address) ?? []), ...terms]));
+	}
+}
+const heldByMaiaPeople = (emails, item) => {
+	const [, season, year] = String(item.when).match(/^(Spring|Summer|Fall|Winter) 20(\d\d)$/) ?? [];
+	if (!involved.size || !season || !/fellow/i.test(item.what)) return true;
+	return emails.some(address => involved.get(address)?.has(TERM_CODE[season] + year));
+};
 
 const sql = postgres(url, { onnotice: () => {} });
 await sql.begin(async tx => {
@@ -133,7 +150,6 @@ await sql.begin(async tx => {
 	const stillOrganizers = new Set();
 	const changed = [];
 	const byEmail = new Map(people.filter(p => p.email).map(p => [mail(p.email), p]));
-	const byName = new Map(people.map(p => [nameKey(p.name), p]));
 	const ids = new Set(people.map(p => p.id));
 	const tally = { added: 0, active: 0, inactive: 0, dated: 0, history: 0, alum: 0, weekly: 0, profile: 0, past: 0, pastHistory: 0 };
 	const noEmail = [];
@@ -141,7 +157,8 @@ await sql.begin(async tx => {
 	for (const [recordId, person] of ops) {
 		const membership = membershipOf.get(recordId);
 		const emails = emailsOf(person);
-		let found = emails.map(address => byEmail.get(address)).find(Boolean) ?? (membership ? byName.get(nameKey(person['Full Name'])) : undefined);
+		// By address only: two people can share a name.
+		let found = emails.map(address => byEmail.get(address)).find(Boolean);
 		// The date they were approved: the Memberships record, else the welcome email noted in their history.
 		const approved = day(membership?.['Approved At']) || day(membership?.['Acceptance Email Sent At'])
 			|| String(person['Membership History'] ?? '').match(/accepted by (\d{4}-\d{2}-\d{2})/)?.[1] || day(person['Member Since']?.[0]) || '';
@@ -195,7 +212,7 @@ await sql.begin(async tx => {
 
 		// What the Ops Hub says replaces an older line for the same thing and term; several cohorts in a term are several lines.
 		const fresh = [];
-		for (const item of pastOf.get(recordId) ?? []) {
+		for (const item of (pastOf.get(recordId) ?? []).filter(item => heldByMaiaPeople(emails, item))) {
 			const same = fresh.findIndex(old => old.what === item.what && old.when === item.when && (old.what !== 'AISF facilitator' || old.cohort === item.cohort));
 			if (same < 0) fresh.push(item);
 			else if ((item.sessions ?? 0) > (fresh[same].sessions ?? 0) || (item.status === 'Completed' && fresh[same].status !== 'Completed')) fresh[same] = item;
@@ -203,7 +220,7 @@ await sql.begin(async tx => {
 		for (const item of fresh) {
 			const weekly = item.what === 'AISF fellow' && weeklyOf[item.when];
 			if (!weekly) continue;
-			const weeks = [...emails, nameKey(person['Full Name'])].map(key => weekly.get(key)).find(Boolean);
+			const weeks = emails.map(key => weekly.get(key)).find(Boolean);
 			if (weeks) { item.weeks = [...weeks].sort((a, b) => a - b); tally.weekly += 1; }
 		}
 		const history = [...(found.history ?? []).filter(old => !fresh.some(item => item.what === old.what && item.when === old.when)), ...fresh];
