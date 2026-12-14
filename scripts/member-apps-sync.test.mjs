@@ -200,6 +200,14 @@ test('AISF apply is a rating on offer, right after AISF accept', () => {
 	assert.equal(read({ 'Dana rating': 'AISF apply' }).reviews.some(r => r.stance === 'AISF apply'), true);
 });
 
+test('Distance is the last rating on offer, and an old "Reject (Distance)" still reads as Reject', () => {
+	assert.equal(STANCES.at(-1), 'Distance');
+	assert.equal(STANCES[STANCES.indexOf('Reject') + 1], 'Distance');
+	assert.equal(read({ 'Dana rating': 'Distance' }).reviews.find(r => r.by === 'dana')?.stance, 'Distance');
+	const old = read({ 'Dana Membership Rating': 'Reject (Distance)' }).reviews.find(r => r.by === 'dana');
+	assert.deepEqual([old?.stance, old?.note], ['Reject', 'Distance']);
+});
+
 test('Pangram checks go to new, undecided, unchecked applications, within the day\'s allowance', async () => {
 	const { due } = await import('../src/lib/portal/pangramCheck.ts');
 	const text = Array(80).fill('word').join(' ');

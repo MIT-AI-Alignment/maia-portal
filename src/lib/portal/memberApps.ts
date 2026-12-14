@@ -4,9 +4,9 @@ import type { MembershipApplication, Person } from './model.ts';
 
 type AirtableRecord = { id: string; createdTime: string; fields: Record<string, unknown> };
 
-// Every rating a reviewer's column can hold, as the portal spells it: today's six options and the older ones.
+// Every rating a reviewer's column can hold, as the portal spells it: today's seven options and the older ones.
 const STANCE: Record<string, string> = {
-	'strong accept': 'Strong accept', accept: 'Accept', 'aisf accept': 'AISF accept', 'aisf apply': 'AISF apply', defer: 'Defer', reject: 'Reject',
+	'strong accept': 'Strong accept', accept: 'Accept', 'aisf accept': 'AISF accept', 'aisf apply': 'AISF apply', defer: 'Defer', reject: 'Reject', distance: 'Distance',
 	'weak accept': 'Weak accept', indifferent: 'Indifferent', 'weak reject': 'Weak reject', 'strong reject': 'Strong reject',
 	interview: 'Interview', discuss: 'Discuss', 'auto-aisf': 'Auto-AISF'
 };
