@@ -14,6 +14,8 @@ const config = {
 		// Slack posts button presses as a form with no Origin header, which SvelteKit's own check refuses for
 		// every address. The same check is made in src/hooks.server.ts, for everything but /portal/api/slack.
 		csrf: { checkOrigin: false },
+		// Open tabs check for a newer deploy once a minute; the portal layout then reloads on the next link.
+		version: { pollInterval: 60000 },
 		adapter: adapter({
 			runtime: 'nodejs22.x',
 			maxDuration: 30

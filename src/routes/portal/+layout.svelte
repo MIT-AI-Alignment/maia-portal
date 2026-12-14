@@ -1,6 +1,6 @@
 <script lang="ts">
 	import '$lib/portal/portal.css';
-	import { page } from '$app/stores';
+	import { page, updated } from '$app/stores';
 	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { cubicOut } from 'svelte/easing';
@@ -41,6 +41,13 @@
 	// deeper slides the new page in from the right, and coming back slides it in from the left.
 	const app = inApp();
 	const depth = (path: string) => path.split('/').filter(Boolean).length;
+	// A tab left open across a deploy keeps running the old build. Once a newer one is out, the next
+	// move within the portal loads the page fresh, so nobody works in an outdated layout for long.
+	beforeNavigate(({ to, willUnload, cancel }) => {
+		if (!$updated || willUnload || !to?.url || to.url.origin !== location.origin) return;
+		cancel();
+		location.href = to.url.href;
+	});
 	beforeNavigate(({ from, to, type }) => {
 		if (!app || calm || !from?.url || !to?.url || from.url.pathname === to.url.pathname) return;
 		// Swiping back on an iPhone already slid the old page away under the finger: the page just appears.
