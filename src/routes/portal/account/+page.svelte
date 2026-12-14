@@ -321,7 +321,8 @@
 	.formcard { display: flex; flex-direction: column; gap: 8px; }
 	.formcard p { margin: 0; flex: 1; }
 	.formcard .p-btn { align-self: flex-start; }
-	#notifications li > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+	.reach { padding: 12px 16px; border-bottom: 1px solid var(--maia-border); }
+	#notifications :is(li, .reach) > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 	#notifications strong { font-size: 14.5px; font-weight: 600; }
 	.choice { display: inline-flex; flex: none; border: 1px solid var(--maia-border); border-radius: 6px; overflow: hidden; }
 	.choice button { min-width: 64px; padding: 5px 12px; font: inherit; font-size: 13px; font-weight: 600; color: var(--maia-muted); background: none; border: 0; cursor: pointer; }

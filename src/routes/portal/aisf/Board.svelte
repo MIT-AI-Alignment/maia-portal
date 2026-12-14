@@ -141,6 +141,7 @@
 		height: 22px; padding: 0 7px; font-size: 11.5px; color: var(--maia-muted); border: 1px solid var(--maia-border); margin-left: -1px;
 		transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
 	}
+	@media (max-width: 860px) { .answer button { height: 34px; padding: 0 10px; font-size: 12.5px; } }
 	.answer button:first-child { border-radius: 5px 0 0 5px; margin-left: 0; }
 	.answer button:last-child { border-radius: 0 5px 5px 0; }
 	.answer button:hover { background: var(--p-hover); color: var(--maia-ink); }

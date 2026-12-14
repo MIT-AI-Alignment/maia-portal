@@ -55,12 +55,20 @@ export function tips(root: HTMLElement) {
 		target = element;
 		timer = setTimeout(() => target === element && show(element), delay);
 	}
-	const over = (event: Event) => enter(event, 350);
+	// A tap on a touch screen also reports a hover, which would leave the panel up with no way to move off it:
+	// hovers that come from a finger are ignored.
+	let touched = 0;
+	const touch = () => {
+		touched = Date.now();
+		hide();
+	};
+	const over = (event: Event) => Date.now() - touched > 1000 && enter(event, 350);
 	const focus = (event: Event) => (event.target as HTMLElement).matches?.(':focus-visible') && enter(event, 0);
 	const out = (event: MouseEvent) => {
 		if (target && !target.contains(event.relatedTarget as Node)) hide();
 	};
 
+	root.addEventListener('touchstart', touch, { passive: true });
 	root.addEventListener('mouseover', over);
 	root.addEventListener('mouseout', out);
 	root.addEventListener('focusin', focus);
@@ -70,6 +78,7 @@ export function tips(root: HTMLElement) {
 	return {
 		destroy() {
 			hide();
+			root.removeEventListener('touchstart', touch);
 			root.removeEventListener('mouseover', over);
 			root.removeEventListener('mouseout', out);
 			root.removeEventListener('focusin', focus);

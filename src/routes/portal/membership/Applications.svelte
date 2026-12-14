@@ -412,6 +412,7 @@
 	}
 	.filters { display: flex; flex-wrap: wrap; gap: 8px; }
 	.filters input { width: 220px; }
+	@media (max-width: 560px) { section > header { flex-wrap: wrap; } .filters, .filters input { width: 100%; } }
 	li { padding: 0 !important; }
 	.none { padding: 14px 16px !important; }
 	.row { display: grid; grid-template-columns: minmax(0, 1fr) auto 120px 130px 16px; align-items: center; gap: 16px; width: 100%; padding: 12px 16px; text-align: left; }
