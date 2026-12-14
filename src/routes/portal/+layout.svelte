@@ -224,7 +224,7 @@
 			? { href: '/portal/people/', label: 'Community', icon: 'fa-solid fa-user-group', phone: true }
 			: { href: '/portal/meet/', label: 'Meetups', icon: 'fa-solid fa-mug-hot', phone: true },
 		// One entry for Operations (Food, for the Operations title and exec) and, for exec, its Checks tab.
-		...(runsOperations($me ?? undefined) ? [{ href: '/portal/operations/', label: 'Admin', icon: 'fa-solid fa-clipboard-check' }] : [])
+		...(runsOperations($me ?? undefined) ? [{ href: '/portal/operations/', label: 'Admin', icon: 'fa-solid fa-clipboard-check', phone: true }] : [])
 	] as Item[];
 	// On a phone the menu under More starts with every project's pages tucked away, whatever the sidebar remembers:
 	// `sheet` holds the ones opened there, until the page is left.
