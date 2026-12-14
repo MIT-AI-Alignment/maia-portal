@@ -55,7 +55,15 @@ export function tips(root: HTMLElement) {
 		target = element;
 		timer = setTimeout(() => target === element && show(element), delay);
 	}
-	const over = (event: Event) => enter(event, 350);
+	// A finger has no hover: the mouse events a phone makes up after a tap would leave a panel sitting over the
+	// control just pressed. Keyboard focus still shows them.
+	let touched = 0;
+	const touch = (event: PointerEvent) => {
+		if (event.pointerType !== 'touch') return;
+		touched = Date.now();
+		hide();
+	};
+	const over = (event: Event) => Date.now() - touched > 1000 && enter(event, 350);
 	const focus = (event: Event) => (event.target as HTMLElement).matches?.(':focus-visible') && enter(event, 0);
 	const out = (event: MouseEvent) => {
 		if (target && !target.contains(event.relatedTarget as Node)) hide();
@@ -66,6 +74,7 @@ export function tips(root: HTMLElement) {
 	root.addEventListener('focusin', focus);
 	root.addEventListener('focusout', hide);
 	root.addEventListener('mousedown', hide);
+	root.addEventListener('pointerdown', touch);
 	window.addEventListener('scroll', hide, true);
 	return {
 		destroy() {
@@ -75,6 +84,7 @@ export function tips(root: HTMLElement) {
 			root.removeEventListener('focusin', focus);
 			root.removeEventListener('focusout', hide);
 			root.removeEventListener('mousedown', hide);
+			root.removeEventListener('pointerdown', touch);
 			window.removeEventListener('scroll', hide, true);
 			tip.remove();
 		}

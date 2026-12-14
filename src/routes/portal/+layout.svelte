@@ -92,6 +92,11 @@
 			}
 			if (found && !seen) useSlack();
 		});
+		// The phone layout (portal.css switches at the same width).
+		const narrow = matchMedia('(max-width: 860px)');
+		const fit = () => (phone = narrow.matches);
+		fit();
+		narrow.addEventListener('change', fit);
 		// Pick up other people's changes when the tab is looked at again.
 		const check = () => document.visibilityState === 'visible' && refresh();
 		document.addEventListener('visibilitychange', check);
@@ -129,6 +134,7 @@
 			document.documentElement.addEventListener('pointerleave', leave);
 		}
 		return () => {
+			narrow.removeEventListener('change', fit);
 			document.removeEventListener('visibilitychange', check);
 			clearInterval(every);
 			document.removeEventListener('pointermove', move);
@@ -220,12 +226,18 @@
 		// One entry for Operations (Food, for the Operations title and exec) and, for exec, its Checks tab.
 		...(runsOperations($me ?? undefined) ? [{ href: '/portal/operations/', label: 'Admin', icon: 'fa-solid fa-clipboard-check' }] : [])
 	] as Item[];
+	// On a phone the menu under More starts with every project's pages tucked away, whatever the sidebar remembers:
+	// `sheet` holds the ones opened there, until the page is left.
+	let phone = false;
+	let sheet: string[] = [];
 	const toggleProject = (id: string) =>
-		setFold({ closed: fold.closed.includes(id) ? fold.closed.filter(item => item !== id) : [...fold.closed, id] });
+		phone
+			? (sheet = sheet.includes(id) ? sheet.filter(item => item !== id) : [...sheet, id])
+			: setFold({ closed: fold.closed.includes(id) ? fold.closed.filter(item => item !== id) : [...fold.closed, id] });
 	// Each section's label opens a page listing all of them, so an empty section still leads somewhere.
 	$: sections = [
 		{ id: 'activities', href: '/portal/activities/', label: 'Activities', icon: 'fa-solid fa-person-chalkboard', phone: false, entries: activities },
-		...(jobs ? [{ id: 'projects', href: '/portal/projects/', label: 'Projects', icon: 'fa-solid fa-shapes', phone: true, entries: projects }] : [])
+		...(jobs ? [{ id: 'projects', href: '/portal/projects/', label: 'Projects', icon: 'fa-solid fa-shapes', phone: false, entries: projects }] : [])
 	];
 	$: nav = [...general, ...sections, ...activities, ...projects];
 
@@ -334,14 +346,14 @@
 					{/each}
 					<!-- Activities, then Projects: each a label that opens the full list, then this person's own. -->
 					{#each sections as section (section.id)}
-						<a href={section.href} class="p-nav-head" class:extra={!section.phone} class:within={section.phone && $page.url.pathname.startsWith(section.href) && !current(section.href, $page.url.pathname)} aria-current={current(section.href, $page.url.pathname) ? 'page' : undefined} title={ABOUT[section.href] ?? section.label} data-tip-label={section.label} data-tip-side="right">
+						<a href={section.href} class="p-nav-head" class:solo={section.entries.every(entry => entry.phone)} class:extra={!section.phone} class:within={section.phone && $page.url.pathname.startsWith(section.href) && !current(section.href, $page.url.pathname)} aria-current={current(section.href, $page.url.pathname) ? 'page' : undefined} title={ABOUT[section.href] ?? section.label} data-tip-label={section.label} data-tip-side="right">
 							<i class={section.icon} aria-hidden="true"></i><span class="long">{section.label}</span><span class="short">{section.label}</span>
 							{#if counts[section.href]}<span class="p-count" title="{counts[section.href]} waiting">{counts[section.href]}</span>{/if}
 						</a>
 						<div class="p-sub">
 							{#each section.entries as project (project.id)}
 								{@const here = current(project.href, $page.url.pathname) || (!!project.base && current(project.base, $page.url.pathname))}
-								{@const open = !fold.closed.includes(project.id)}
+								{@const open = phone ? sheet.includes(project.id) : !fold.closed.includes(project.id)}
 								{@const nested = open && project.views.length > 0 && !fold.rail}
 								<div class="p-project">
 									<a href={project.href} class:extra={!project.phone} class:parent={nested} aria-current={here ? 'page' : undefined} title={$db.projects.find(p => p.id === project.id)?.summary || ABOUT[project.href] || ABOUT[project.base] || project.label} data-tip-label={project.label} data-tip-side="right">
