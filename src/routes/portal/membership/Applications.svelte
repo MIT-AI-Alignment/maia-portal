@@ -179,13 +179,18 @@
 		const id = m.personId;
 		const cohortId = id && $peopleById.get(id)?.cohortId;
 		if (!id || !cohortId) return null;
-		const marks = new Map($db.register.filter(r => r.personId === id).map(r => [r.week, r.status]));
+		const marks = new Map<number, RegisterStatus>($db.register.filter(r => r.personId === id).map(r => [r.week, r.status]));
+		// A weekly form names the session they came to, so it counts as attending (at another cohort's, a make-up).
+		for (const f of $db.forms) {
+			if (f.personId !== id) continue;
+			const mark = marks.get(f.week);
+			if (mark !== 'present' && mark !== 'makeup') marks.set(f.week, f.cohortId === cohortId ? 'present' : 'makeup');
+		}
 		return {
 			cohortId, marks,
 			came: weeks.filter(n => marks.get(n) === 'present' || marks.get(n) === 'makeup').length,
 			makeups: weeks.filter(n => marks.get(n) === 'makeup').length,
 			standouts: $db.standouts.filter(s => s.personId === id).sort((a, b) => a.week - b.week),
-			forms: $db.forms.filter(f => f.personId === id).length,
 			facilitators: new Set($db.cohorts.find(c => c.id === cohortId)?.facilitatorIds ?? [])
 		};
 	};
@@ -369,7 +374,7 @@
 								{#if aisf}
 									<h3>{#if canFollow}<a class="p-link" href="/portal/aisf/?view=attendance&cohort={aisf.cohortId}" title="This cohort’s attendance">AISF {shortTerm(TERM.label)}</a>{:else}AISF {shortTerm(TERM.label)}{/if}</h3>
 									<p class="p-small">{aisf.cohortId} with {#each [...aisf.facilitators] as id, i (id)}{i ? ', ' : ''}<Who {id} />{/each}</p>
-									<p class="p-small">Came to <strong>{aisf.came} of {weeks.length}</strong> sessions{#if aisf.makeups}, {aisf.makeups} as a make-up{/if}. Sent {aisf.forms} weekly {aisf.forms === 1 ? 'form' : 'forms'}.</p>
+									<p class="p-small">Attended <strong>{aisf.came}</strong> {aisf.came === 1 ? 'session' : 'sessions'}{#if aisf.makeups}, {aisf.makeups} as a make-up{/if}.</p>
 									<ol class="weeks" aria-label="Attendance by week">
 										{#each weeks as n}
 											{@const value = aisf.marks.get(n)}
