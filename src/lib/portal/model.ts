@@ -368,6 +368,10 @@ export type SwitchRequest = {
 // Reviews given before these were the options keep the rating they were given (Weak accept, Discuss and so on).
 export const STANCES = ['Strong accept', 'Accept', 'AISF accept', 'AISF apply', 'Defer', 'Reject', 'Distance', 'Interview'] as const;
 export type Stance = (typeof STANCES)[number];
+// The final decision on a membership application: the options of the Airtable table's Decision column, in its order,
+// less "No decision recorded" (an empty cell says the same). Setting one sends nothing: the decision email goes out
+// only when someone ticks "Send decision email" in the table.
+export const FINAL_DECISIONS = ['Accept', 'Interview', 'Reject', 'Do AISF', 'Non-local reject', 'Refer to AISF (auto-approved)', 'Discuss', 'Defer', '(H)AISST'] as const;
 /** What a facilitator is asked about a fellow who has applied for membership: where the fellow stands on each
  * axis among the facilitator's own fellows who came to at least one session. */
 export const CONTEXT_AXES = {
@@ -399,6 +403,8 @@ export type MembershipApplication = {
 	/** What the Airtable table holds besides the reviews: shared notes, interview notes, the initial and final decisions. */
 	airtable?: {
 		notes?: string; interview?: string; initial?: string; final?: string;
+		/** `final` was set in the portal (or cleared, when it is missing) and has not reached the row's Decision column yet. */
+		finalPending?: true;
 		/** The application's row in the Membership Applications table, which the portal reads and writes reviews to. */
 		row?: string;
 		/** Why exec should look at it again: the row's "Review flag" when "Needs exec review" is ticked. Exec only. */

@@ -196,6 +196,19 @@ test('membership applications: exec review, facilitators give context on their o
 	assert.equal(view(after, exec).membership[0].context.length, 1);
 });
 
+test('membership applications: only exec set the final decision, from the Decision column\'s options, and can clear it', () => {
+	const application = world.membership[0];
+	const organizer = as('organizer');
+	const exec = as('exec');
+	assert.equal(ACTIONS.decideMembership(ctx(organizer, world), application.id, 'Accept'), undefined, 'a facilitator does not decide');
+	assert.equal(ACTIONS.decideMembership(ctx(exec, world), application.id, 'Maybe'), undefined, 'not an option of the column');
+	assert.equal(ACTIONS.decideMembership(ctx(exec, world), application.id, 'No decision recorded'), undefined, 'clearing says that');
+	const set = ACTIONS.decideMembership(ctx(exec, world), application.id, 'Accept');
+	assert.deepEqual([set.membership[0].airtable.final, set.membership[0].airtable.finalPending, set.membership[0].status], ['Accept', true, application.status], 'no email, so the applicant still waits');
+	const cleared = ACTIONS.decideMembership(ctx(exec, set), application.id, null);
+	assert.deepEqual([cleared.membership[0].airtable.final, cleared.membership[0].airtable.finalPending], [undefined, true]);
+});
+
 test('standouts are marked by organizers and hidden from fellows; weekly pairs are public', () => {
 	const fellow = as('fellow');
 	const organizer = as('organizer');

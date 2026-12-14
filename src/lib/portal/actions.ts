@@ -4,7 +4,7 @@
 // one that counts, so each action checks the actor's permissions itself and
 // treats its arguments as untrusted.
 import { SCORE_FLOOR, scoreOf } from './karma.ts';
-import { AUDIENCES, NUDGE_DAYS, mayAnswer, pollOpen, driveFolder, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, MEASURES, NOTICES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, VISIBILITY, can, directsAisf } from './model.ts';
+import { AUDIENCES, NUDGE_DAYS, mayAnswer, pollOpen, driveFolder, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, MEASURES, NOTICES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, VISIBILITY, can, directsAisf } from './model.ts';
 import { GRACE_DAYS, automatic, canSeeProject, daysQuiet, editsEntry, iconFor, leadsProject, onProject, PROJECT_ICONS, takesViewers, viewersOf } from './projects.ts';
 import { activity } from './activity.ts';
 import { canEditEvent, eventProjects, isKind } from './events.ts';
@@ -548,6 +548,17 @@ export const ACTIONS = {
 		if (!can(me.role, 'approvals')) return;
 		const review = { by: me.id, stance, note: text(note, 2000) || undefined, at: now().slice(0, 10), pending: true as const };
 		return { ...d, membership: d.membership.map(m => (m.id === id ? { ...m, reviews: [...m.reviews.filter(r => r.by !== me.id), review] } : m)) };
+	},
+
+	/** An exec member's final decision on a membership application, or none. Like a review it is marked as not yet in
+	 * the table, and the server writes it to the row's Decision column (sync.ts). It sends no email. */
+	decideMembership({ d, me }: Ctx, id: string, decision?: string | null): Out {
+		if (!can(me.role, 'approvals')) return;
+		const application = d.membership.find(m => m.id === id);
+		const value = decision ? String(decision) : '';
+		if (!application || (value && !(FINAL_DECISIONS as readonly string[]).includes(value))) return;
+		const airtable = { ...application.airtable, final: value || undefined, finalPending: true as const };
+		return { ...d, membership: d.membership.map(m => (m.id === id ? { ...m, airtable } : m)) };
 	},
 
 	/** A facilitator's read of one of their own fellows who has applied: a percentile among their own fellows who came to at least one session on each axis, and a note. It is context for exec, not a decision. */

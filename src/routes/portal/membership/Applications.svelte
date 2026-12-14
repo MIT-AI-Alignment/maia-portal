@@ -8,8 +8,8 @@
 	// Membership view, only applicants from your own cohorts, even for exec who facilitate).
 	import Select from '$lib/portal/components/Select.svelte';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
-	import { db, giveContext, me, peopleById, weighIn } from '$lib/portal/store';
-	import { CONTEXT_AXES, PERCENTILES, STANCES, TERM, can, currentWeek, type ContextAxis, type MembershipApplication, type RegisterStatus } from '$lib/portal/model';
+	import { db, decideMembership, giveContext, me, peopleById, weighIn } from '$lib/portal/store';
+	import { CONTEXT_AXES, FINAL_DECISIONS, PERCENTILES, STANCES, TERM, can, currentWeek, type ContextAxis, type MembershipApplication, type RegisterStatus } from '$lib/portal/model';
 	import { WEEKS, runsAisf } from '$lib/portal/aisf';
 	import { shortTerm } from '$lib/portal/history';
 	import { decided, essayParts } from '$lib/portal/memberApps';
@@ -155,12 +155,18 @@
 	function toggle(m: MembershipApplication) {
 		open = open === m.id ? '' : m.id;
 		draft = { stance: m.reviews.find(r => r.by === person.id)?.stance ?? '', note: m.reviews.find(r => r.by === person.id)?.note ?? '' };
+		final = finalOf(m);
 		about = { ratings: { ...(said(m)?.ratings ?? {}) }, note: said(m)?.note ?? '' };
 	}
 	const mineOn = (m: MembershipApplication) => m.reviews.find(r => r.by === person.id);
 	const unchanged = (m: MembershipApplication) => draft.stance === (mineOn(m)?.stance ?? '') && draft.note.trim() === (mineOn(m)?.note ?? '');
 	const onOffer = (stance: string): stance is (typeof STANCES)[number] => (STANCES as readonly string[]).includes(stance);
 	const save = (m: MembershipApplication) => onOffer(draft.stance) && weighIn(m.id, draft.stance, draft.note);
+	// The final decision being picked. Picking the chosen one again leaves none; nothing is kept until Save.
+	let final = '';
+	const finalOf = (m: MembershipApplication) => m.airtable?.final ?? '';
+	const onList = (option: string) => (FINAL_DECISIONS as readonly string[]).includes(option);
+	const decide = (m: MembershipApplication) => decideMembership(m.id, final || null);
 
 	// A link from the facilitator view (?open=<application>) opens that application here, in exec mode.
 	onMount(async () => {
@@ -327,6 +333,21 @@
 								</div>
 							</form>
 
+							<form class="box" on:submit|preventDefault={() => decide(application)}>
+								<h3>Final decision</h3>
+								<div class="options" role="radiogroup" aria-label="Final decision on {application.name}">
+									{#each FINAL_DECISIONS as option}
+										<button type="button" role="radio" class="chip" class:on={final === option} aria-checked={final === option} style:background={color(option)} on:click={() => (final = final === option ? '' : option)}>{option}</button>
+									{/each}
+								</div>
+								{#if finalOf(application) && !onList(finalOf(application))}<p class="p-small earlier">Airtable has <span class="chip" style:background={color(finalOf(application))}>{finalOf(application)}</span></p>{/if}
+								<p class="p-small p-muted">{#if application.airtable?.emailedAt}Decision email sent {shortDay(application.airtable.emailedAt)}{:else}Decision email not sent{/if}</p>
+								<div class="save">
+									<button title="Write this to the Decision column in Airtable. No email is sent." type="submit" class="p-btn primary" disabled={final === finalOf(application) || (!!final && !onList(final))}>{final || !finalOf(application) ? 'Save decision' : 'Clear decision'}</button>
+									{#if finalOf(application) && final === finalOf(application)}<span class="p-small p-ok"><i class="fa-solid fa-check" aria-hidden="true"></i> Saved</span>{/if}
+								</div>
+							</form>
+
 							<div class="box">
 								<h3>Other reviews <span class="p-muted">{others.length}</span></h3>
 								{#each others as review}
@@ -348,10 +369,9 @@
 									<h4>Interview notes</h4>
 									<div class="p-small p-rich">{@html richHtml(application.airtable.interview)}</div>
 								{/if}
-								{#if application.airtable?.initial || application.airtable?.final}
+								{#if application.airtable?.initial}
 									<p class="p-small decisions">
-										{#if application.airtable.initial}<span>Initial decision <span class="chip" style:background={color(application.airtable.initial)}>{application.airtable.initial}</span></span>{/if}
-										{#if application.airtable.final}<span>Final decision <span class="chip" style:background={color(application.airtable.final)}>{application.airtable.final}</span></span>{/if}
+										<span>Initial decision <span class="chip" style:background={color(application.airtable.initial)}>{application.airtable.initial}</span></span>
 									</p>
 								{/if}
 							</div>

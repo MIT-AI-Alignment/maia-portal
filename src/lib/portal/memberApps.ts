@@ -166,6 +166,11 @@ function reviewerOf(name: string, people: Person[]) {
 	return match.length === 1 ? match[0].id : name;
 }
 
+/** The one cell a final decision saved in the portal goes to: the row's Decision, the option or empty. Null when
+ * there is nothing to write. "Send decision email" is never among them, so saving a decision sends nothing. */
+export const finalCells = (m: MembershipApplication): { Decision: string | null } | null =>
+	m.airtable?.row && m.airtable.finalPending ? { Decision: m.airtable.final || null } : null;
+
 /** The two cells a reviewer's rating and comment go to: "<First name> rating" and "<First name> comments".
  * Null for someone who does not review, or whose first name another reviewer shares. */
 export function reviewCells(person: Person, people: Person[], review: { stance: string; note?: string }): Record<string, string | null> | null {
@@ -249,8 +254,9 @@ const took = (seconds: unknown) => (typeof seconds === 'number' && seconds > 0 ?
 const sameReview = (a: { stance: string; note?: string }, b: { stance: string; note?: string }) => a.stance.toLowerCase() === b.stance.toLowerCase() && (a.note ?? '') === (b.note ?? '');
 
 /** What the portal keeps for an application after reading its row. The table wins: answers, decision, dates and
- * every reviewer's rating are the row's. Three things are the portal's own and stay: a review saved here that has
- * not reached the table yet (`pending`; it is written there first, then the table has it too), what only the
+ * every reviewer's rating are the row's. Three things are the portal's own and stay: a review or final decision
+ * saved here that has not reached the table yet (`pending`, `finalPending`; it is written there first, then the
+ * table has it too), what only the
  * portal holds (facilitator feedback, files, the AI-writing check, the applicant's history), and an outcome the
  * applicant has already been shown. A decision in the table is not shown to the applicant as accepted or not
  * accepted until its decision email has gone out.
@@ -275,7 +281,11 @@ export function mergeApplication(fresh: MembershipApplication, known: Membership
 	return {
 		...fresh, id: known?.id ?? fresh.id, personId: fresh.personId ?? known?.personId, name, reviews, status: told ? fresh.status : 'pending',
 		files: known?.files, context: known?.context, ai: known?.ai,
-		airtable: { ...fresh.airtable, maiaId: fresh.airtable?.maiaId ?? known?.airtable?.maiaId, past: known?.airtable?.past, pastFlagged: known?.airtable?.pastFlagged }
+		airtable: {
+			...fresh.airtable, maiaId: fresh.airtable?.maiaId ?? known?.airtable?.maiaId, past: known?.airtable?.past, pastFlagged: known?.airtable?.pastFlagged,
+			// A final decision saved here that has not reached the Decision column yet stays until it has.
+			...(known?.airtable?.finalPending ? { final: known.airtable.final, finalPending: true as const } : {})
+		}
 	};
 }
 

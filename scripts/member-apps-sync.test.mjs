@@ -3,7 +3,7 @@
 // Run with: node --experimental-strip-types --test scripts/member-apps-sync.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { absorb, decided, hasPangram, knownFor, mergeApplication, mergedFrom, pangramCells, reviewCells, tableApplication } from '../src/lib/portal/memberApps.ts';
+import { absorb, decided, finalCells, hasPangram, knownFor, mergeApplication, mergedFrom, pangramCells, reviewCells, tableApplication } from '../src/lib/portal/memberApps.ts';
 import { STANCES } from '../src/lib/portal/model.ts';
 
 const WHY = 'What do you want to get out of MAIA?';
@@ -211,6 +211,19 @@ test('Interview is the last rating on offer, right after Distance', () => {
 	assert.equal(STANCES.at(-1), 'Interview');
 	assert.equal(STANCES[STANCES.indexOf('Distance') + 1], 'Interview');
 	assert.equal(read({ 'Dana rating': 'Interview' }).reviews.find(r => r.by === 'dana')?.stance, 'Interview');
+});
+
+test('a final decision saved in the portal goes to the Decision column alone, and stays until the table has it', () => {
+	const fresh = read({ Decision: 'Reject' });
+	const known = { ...fresh, airtable: { ...fresh.airtable, final: 'Accept', finalPending: true } };
+	assert.deepEqual(finalCells(known), { Decision: 'Accept' }, 'nothing else, so no "Send decision email"');
+	assert.deepEqual(finalCells({ ...known, airtable: { ...known.airtable, final: undefined } }), { Decision: null }, 'cleared');
+	assert.equal(finalCells(fresh), null, 'nothing waiting');
+	assert.equal(finalCells({ ...known, airtable: { ...known.airtable, row: undefined } }), null, 'no row to write to');
+	const kept = mergeApplication(fresh, known, new Set());
+	assert.deepEqual([kept.airtable.final, kept.airtable.finalPending], ['Accept', true]);
+	const written = mergeApplication(fresh, { ...known, airtable: { ...known.airtable, finalPending: undefined } }, new Set());
+	assert.deepEqual([written.airtable.final, written.airtable.finalPending], ['Reject', undefined], 'once written, the table wins');
 });
 
 test('Pangram checks go to new, undecided, unchecked applications, within the day\'s allowance', async () => {

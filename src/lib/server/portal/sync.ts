@@ -1,9 +1,9 @@
 // Keeps membership applications in step with the Membership Applications table in Airtable, the base exec
 // decide in. The table is the source: every application, its answers, its decision and each reviewer's rating
 // are read from it, and what the table says replaces what the portal held. The portal writes two things back:
-// an exec's review, to that reviewer's "<First name> rating" and "<First name> comments" columns, and
-// facilitator feedback, to the "AISF review" columns (aisfReview.ts). It never writes a decision and never
-// touches "Send decision email".
+// an exec's review, to that reviewer's "<First name> rating" and "<First name> comments" columns, an exec's final
+// decision, to the Decision column, and facilitator feedback, to the "AISF review" columns (aisfReview.ts). It never
+// touches "Send decision email" or "Decision Email Sent", so no email goes out from here.
 // One run does all of it, in this order: reviews saved here that the table does not have yet are written, the
 // table is read, Pangram results and facilitator feedback are written. It runs every ten minutes on a schedule
 // (/portal/api/applications-sync), at most that often when someone opens the portal, and a review is also
@@ -12,7 +12,7 @@
 //                        PORTAL_PEOPLE_TOKEN is tried, then PORTAL_AIRTABLE_TOKEN (which may only read).
 // With PORTAL_PEOPLE_TOKEN, the decision emails MAIA People records also mark who has already heard.
 import { env } from '$env/dynamic/private';
-import { absorb, hasPangram, knownFor, mergeApplication, mergedFrom, pangramCells, reviewCells, tableApplication, withDecisionEmail } from '$lib/portal/memberApps';
+import { absorb, finalCells, hasPangram, knownFor, mergeApplication, mergedFrom, pangramCells, reviewCells, tableApplication, withDecisionEmail } from '$lib/portal/memberApps';
 import { drift, type Drift } from '$lib/portal/memberAppsDrift';
 import { isExample, type Database, type MembershipApplication } from '$lib/portal/model';
 import { syncFacilitatorFeedback, type ReviewSync } from './aisfReview';
@@ -59,12 +59,14 @@ export async function probe(): Promise<{ token: boolean; read?: number; write?: 
 type Review = MembershipApplication['reviews'][number];
 const same = (a: Review, b: Review) => a.by === b.by && a.stance === b.stance && (a.note ?? '') === (b.note ?? '');
 
-/** Writes reviews saved in the portal to their reviewers' columns, then marks them as written. Only for
- * `applicationId` when one is given. Gives back how many were written and how many could not be. */
+/** Writes reviews saved in the portal to their reviewers' columns, and final decisions to the Decision column,
+ * then marks them as written. Only for `applicationId` when one is given. Gives back how many reviews were
+ * written and how many could not be. */
 export async function pushReviews(d: Database, applicationId?: string): Promise<{ written: number; waiting: number }> {
 	const people = d.people.filter(p => !isExample(p.id));
 	const done: { id: string; review: Review }[] = [];
-	const patches: { id: string; fields: Record<string, string | null>; reviews: { id: string; review: Review }[] }[] = [];
+	const patches: { id: string; fields: Record<string, string | null>; reviews: { id: string; review: Review }[]; final?: { id: string; value: string } }[] = [];
+	const finals: { id: string; value: string }[] = [];
 	let waiting = 0;
 	for (const m of d.membership) {
 		if (applicationId && m.id !== applicationId) continue;
@@ -76,22 +78,28 @@ export async function pushReviews(d: Database, applicationId?: string): Promise<
 			if (!patch.id || !cells) waiting++;
 			else Object.assign(patch.fields, cells), patch.reviews.push({ id: m.id, review });
 		}
-		if (patch.reviews.length) patches.push(patch);
+		// A final decision saved here: the option, or an empty cell. Nothing else on the row changes.
+		const cells = finalCells(m);
+		const final = cells ? { id: m.id, value: cells.Decision ?? '' } : undefined;
+		if (cells) Object.assign(patch.fields, cells);
+		if (patch.reviews.length || final) patches.push({ ...patch, final });
 	}
 	if (patches.length && !token()) return { written: 0, waiting: waiting + patches.reduce((sum, p) => sum + p.reviews.length, 0) };
 	for (let at = 0; at < patches.length; at += 10) {
 		const batch = patches.slice(at, at + 10);
 		const response = await fetch(TABLE, { method: 'PATCH', headers: headers(), signal: AbortSignal.timeout(15000), body: JSON.stringify({ records: batch.map(({ id, fields }) => ({ id, fields })) }) });
-		if (response.ok) done.push(...batch.flatMap(patch => patch.reviews));
+		if (response.ok) done.push(...batch.flatMap(patch => patch.reviews)), finals.push(...batch.flatMap(patch => (patch.final ? [patch.final] : [])));
 		else {
 			waiting += batch.reduce((sum, patch) => sum + patch.reviews.length, 0);
 			console.error(`Writing exec reviews to Airtable failed: ${response.status} ${(await response.text()).slice(0, 200)}`);
 		}
 	}
-	if (done.length) {
+	if (done.length || finals.length) {
 		await transact(async (tx, now) => {
-			// A review changed again since it was read is still to be written.
+			// A review or decision changed again since it was read is still to be written.
 			const membership = now.membership.map(m => {
+				const final = finals.find(item => item.id === m.id && m.airtable?.finalPending && (m.airtable.final ?? '') === item.value);
+				if (final) m = { ...m, airtable: { ...m.airtable, finalPending: undefined } };
 				const written = done.filter(item => item.id === m.id);
 				if (!written.some(item => m.reviews.some(r => r.pending && same(r, item.review)))) return m;
 				return { ...m, reviews: m.reviews.map(r => (r.pending && written.some(item => same(r, item.review)) ? { by: r.by, stance: r.stance, note: r.note, at: r.at } : r)) };
