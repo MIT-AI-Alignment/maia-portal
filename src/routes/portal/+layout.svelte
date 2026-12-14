@@ -2,7 +2,7 @@
 	import '$lib/portal/portal.css';
 	import { page } from '$app/stores';
 	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
-	import { onMount } from 'svelte';
+	import { onMount, tick as settle } from 'svelte';
 	import { cubicOut } from 'svelte/easing';
 	import { crossfade, fly, slide } from 'svelte/transition';
 	import { connect, db, live, me, refresh, resetDemo, syncError } from '$lib/portal/store';
@@ -54,7 +54,7 @@
 	// Tapping the tab you are already on goes back to the top of it, and every tab tap is felt.
 	function tabTap(event: MouseEvent) {
 		if (!app) return;
-		const link = (event.target as HTMLElement).closest<HTMLAnchorElement>('.p-nav a, .p-nav .more-toggle');
+		const link = (event.target as HTMLElement).closest<HTMLAnchorElement>('.p-nav a, .p-nav .p-nav-open button');
 		if (!link) return;
 		tick();
 		if (link.getAttribute('aria-current') === 'page' && link.pathname === $page.url.pathname) {
@@ -276,12 +276,47 @@
 		handle.addEventListener('pointerup', stop, { once: true });
 		handle.addEventListener('pointercancel', stop, { once: true });
 	}
+	// On a phone the bottom bar holds the shared pages, which scroll sideways when they do not fit, then Activities
+	// and Projects as plain words. Either word opens one list above the bar with both sections in it, each project
+	// with its pages beneath; `more` is whether that list is open.
 	let more = false;
+	let sheet: HTMLElement;
+	async function openSheet(id: string) {
+		const head = () => sheet?.querySelector<HTMLElement>(`[data-section="${id}"]`);
+		// The word that opened the list puts it away again, unless the list has been scrolled to the other section.
+		if (more && opened === id) return void (more = false);
+		more = true;
+		opened = id;
+		await settle();
+		const to = head();
+		if (to && sheet) sheet.scrollTo({ top: to.offsetTop - sheet.offsetTop, behavior: calm ? 'auto' : 'smooth' });
+	}
+	let opened = '';
+	// The bar fades at an edge that has more tabs past it, and keeps the current tab in sight.
+	function edges(node: HTMLElement) {
+		const mark = () => {
+			node.classList.toggle('more-left', node.scrollLeft > 2);
+			node.classList.toggle('more-right', node.scrollLeft + node.clientWidth < node.scrollWidth - 2);
+		};
+		const watch = new ResizeObserver(mark);
+		watch.observe(node);
+		const kids = new MutationObserver(mark);
+		kids.observe(node, { childList: true });
+		node.addEventListener('scroll', mark, { passive: true });
+		mark();
+		return { destroy: () => { watch.disconnect(); kids.disconnect(); node.removeEventListener('scroll', mark); } };
+	}
+	let bar: HTMLElement;
+	const showTab = () => bar?.querySelector<HTMLElement>('a[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 	let tour: Tour;
 	let guided = false;
-	afterNavigate(() => (more = false));
-	// Inside a tab (a project's page under Projects) that tab is lit, not More.
-	$: moreActive = nav.some(item => !item.phone && current(item.href, $page.url.pathname)) && !sections.some(section => section.phone && $page.url.pathname.startsWith(section.href));
+	afterNavigate(() => {
+		more = false;
+		settle().then(showTab);
+	});
+	// Activities or Projects is lit on its list and on any page of one of its entries.
+	$: inSection = (section: (typeof sections)[number], url: URL) =>
+		current(section.href, url.pathname) || section.entries.some(entry => current(entry.href, url.pathname) || (!!entry.base && current(entry.base, url.pathname)) || entry.views.some(item => viewOn(entry, item, url)));
 	// The attendance record opens from Events, so Events stays highlighted on it. The
 	// Projects entry is the list only; a project's own page lights up its sidebar entry.
 	// Whether a view beneath a sidebar entry is the page on show.
@@ -296,6 +331,8 @@
 <svelte:head>
 	<meta name="robots" content="noindex" />
 </svelte:head>
+
+<svelte:window on:keydown={event => { if (event.key === 'Escape') more = false; }} />
 
 <div class="portal" use:tips>
 	<DesignPanel />
@@ -324,19 +361,25 @@
 					</button>
 				</div>
 				<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-noninteractive-element-interactions -->
+				{#if more}<button type="button" class="p-nav-scrim" aria-label="Close the menu" on:click={() => (more = false)}></button>{/if}
 				<nav class="p-nav" class:more aria-label="MAIA portal" on:click={tabTap}>
+					<div class="p-nav-tabs" bind:this={bar} use:edges>
 					{#each general as item}
-						<a href={item.href} class:extra={!item.phone} aria-current={current(item.href, $page.url.pathname) ? 'page' : undefined} title={ABOUT[item.href] ?? item.label} data-tip-label={item.label} data-tip-side="right">
+						<a href={item.href} aria-current={current(item.href, $page.url.pathname) ? 'page' : undefined} title={ABOUT[item.href] ?? item.label} data-tip-label={item.label} data-tip-side="right">
 							{#if current(item.href, $page.url.pathname)}<span class="p-pill" in:receive={{ key: 'nav' }} out:send={{ key: 'nav' }}></span>{/if}
 							<i class={item.icon} aria-hidden="true"></i><span class="long">{item.label}</span><span class="short">{item.short ?? item.label}</span>
 							{#if counts[item.href]}<span class="p-count" title="{counts[item.href]} waiting">{counts[item.href]}</span>{/if}
 						</a>
 					{/each}
-					<!-- Activities, then Projects: each a label that opens the full list, then this person's own. -->
+					</div>
+					<!-- Activities, then Projects: each a label that opens the full list, then this person's own.
+					     On a phone this part is the list that opens above the bar. -->
+					<div class="p-nav-sheet" id="p-nav-sheet" bind:this={sheet}>
 					{#each sections as section (section.id)}
-						<a href={section.href} class="p-nav-head" class:extra={!section.phone} class:within={section.phone && $page.url.pathname.startsWith(section.href) && !current(section.href, $page.url.pathname)} aria-current={current(section.href, $page.url.pathname) ? 'page' : undefined} title={ABOUT[section.href] ?? section.label} data-tip-label={section.label} data-tip-side="right">
-							<i class={section.icon} aria-hidden="true"></i><span class="long">{section.label}</span><span class="short">{section.label}</span>
+						<a href={section.href} class="p-nav-head" data-section={section.id} aria-current={current(section.href, $page.url.pathname) ? 'page' : undefined} title={ABOUT[section.href] ?? section.label} data-tip-label={section.label} data-tip-side="right">
+							<span class="long">{section.label}</span>
 							{#if counts[section.href]}<span class="p-count" title="{counts[section.href]} waiting">{counts[section.href]}</span>{/if}
+							<span class="p-nav-all">See all</span>
 						</a>
 						<div class="p-sub">
 							{#each section.entries as project (project.id)}
@@ -344,9 +387,9 @@
 								{@const open = !fold.closed.includes(project.id)}
 								{@const nested = open && project.views.length > 0 && !fold.rail}
 								<div class="p-project">
-									<a href={project.href} class:extra={!project.phone} class:parent={nested} aria-current={here ? 'page' : undefined} title={$db.projects.find(p => p.id === project.id)?.summary || ABOUT[project.href] || ABOUT[project.base] || project.label} data-tip-label={project.label} data-tip-side="right">
+									<a href={project.href} class:parent={nested} aria-current={here ? 'page' : undefined} title={$db.projects.find(p => p.id === project.id)?.summary || ABOUT[project.href] || ABOUT[project.base] || project.label} data-tip-label={project.label} data-tip-side="right">
 										{#if here && (!nested || !project.views.some(item => viewOn(project, item, $page.url)))}<span class="p-pill" in:receive={{ key: 'nav' }} out:send={{ key: 'nav' }}></span>{/if}
-										<i class={project.icon} aria-hidden="true"></i><span class="long">{project.label}</span><span class="short">{project.short ?? project.label}</span>
+										<i class={project.icon} aria-hidden="true"></i><span class="long">{project.label}</span>
 										{#if counts[project.href]}<span class="p-count" title="{counts[project.href]} waiting">{counts[project.href]}</span>{/if}
 									</a>
 									{#if project.views.length > 0}
@@ -372,9 +415,16 @@
 							{#if !section.entries.length}<span class="p-nav-none">None</span>{/if}
 						</div>
 					{/each}
-					<button title="Show the rest of the menu" type="button" class="more-toggle" aria-expanded={more} class:active={moreActive || more} on:click={() => (more = !more)}>
-						<i class="fa-solid fa-ellipsis" aria-hidden="true"></i><span>More</span>
-					</button>
+					</div>
+					<!-- Phones only: the two sections as plain words, each with a caret, opening the list above. -->
+					<div class="p-nav-open">
+						{#each sections as section (section.id)}
+							<button title="Show {section.label.toLowerCase()} and their pages" type="button" aria-expanded={more} aria-controls="p-nav-sheet" class:active={inSection(section, $page.url)} on:click={() => openSheet(section.id)}>
+								<i class="fa-solid fa-chevron-up" class:down={more} aria-hidden="true"></i><span>{section.label}</span>
+								{#if section.entries.reduce((sum, entry) => sum + (counts[entry.href] ?? 0), counts[section.href] ?? 0)}<span class="p-count">{section.entries.reduce((sum, entry) => sum + (counts[entry.href] ?? 0), counts[section.href] ?? 0)}</span>{/if}
+							</button>
+						{/each}
+					</div>
 				</nav>
 				<div class="p-side-foot">
 					{#if !$live}
@@ -404,7 +454,7 @@
 			</aside>
 			<!-- In the app the open menu dims the page behind it, and a tap on the page puts the menu away. -->
 			<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-noninteractive-element-interactions -->
-			<main class="p-main" class:dim={app && more} on:click|capture={event => { if (app && more) { event.preventDefault(); event.stopPropagation(); more = false; } }}>
+			<main class="p-main">
 				{#if data.portal?.viewingAs}
 					<p class="p-viewas" role="status"><i class="fa-regular fa-eye" aria-hidden="true"></i><span>You're viewing the portal as <strong>{$me.name}</strong> ({ROLES[$me.role].label}). {data.portal.readOnly ? 'This is their real account, so nothing you change here is saved.' : 'Everything here is example data.'}</span> <button title="Stop viewing as this account and go back to your own" type="button" class="p-btn small" on:click={stopViewing}>Back to my account</button></p>
 				{/if}

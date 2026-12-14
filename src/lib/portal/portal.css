@@ -253,7 +253,9 @@
 @media (max-width: 720px) { .portal .p-viewas { padding: 8px 16px; } }
 .portal .p-sync { margin: 0; padding: 8px 32px; border-bottom: 1px solid var(--maia-border); color: var(--p-bad); font-size: 13px; }
 
-.portal .p-nav .short, .portal .p-nav .more-toggle { display: none; }
+.portal .p-nav .short, .portal .p-nav-open, .portal .p-nav-all, .portal .p-nav-scrim { display: none; }
+/* On a computer the bar and the list are one sidebar: the two wrappers lay nothing out themselves. */
+@media (min-width: 861px) { .portal :is(.p-nav-tabs, .p-nav-sheet) { display: contents; } }
 
 /* Folded to icons: labels, the project pages and the footer text go; the page tabs take over. */
 @media (min-width: 861px) {
@@ -291,42 +293,56 @@
 	}
 	.portal .p-shell.rail { display: block; }
 	.portal .p-top { padding: 0; margin: 0; border: 0; }
-	.portal .p-fold, .portal .p-nav-head, .portal .p-twist, .portal .p-tree { display: none; }
-	.portal :is(.p-project, .p-sub) { display: contents; }
-	.portal .p-nav-none { display: none; }
-	/* On a phone a section's label is a tab like any other. */
-	.portal .p-nav a.p-nav-head { margin: 0; border-top: 0; padding: 6px 0 4px; font-size: 10.5px; border-radius: 6px; text-transform: none; letter-spacing: 0; }
-	.portal .p-nav a.p-nav-head i { display: inline; }
-	.portal .p-nav-sub { display: none; }
-	.portal .p-project.folded { display: contents; }
+	.portal .p-fold { display: none; }
 	.portal .p-user .who, .portal .p-user > i, .portal .p-demo, .portal .signout { display: none; }
 	.portal .p-user { padding: 4px; border: 0; }
 	.portal .p-side-foot { margin: 0; padding: 0; flex-direction: row; align-items: center; gap: 4px; }
-	.portal .p-nav { overflow: visible; }
+	/* The bottom bar: the shared pages, scrolling sideways when they do not all fit, then Activities and Projects
+	   as plain words that open the list above the bar. */
 	.portal .p-nav {
-		position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; flex-direction: row; gap: 0;
+		position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; flex-direction: row; align-items: stretch; gap: 0; overflow: visible;
 		padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); background: var(--maia-canvas); border-top: 1px solid var(--maia-border);
 	}
-	.portal .p-nav :is(a, .more-toggle) {
-		display: flex; align-items: center; flex: 1; min-width: 0; flex-direction: column; gap: 3px; padding: 6px 0 4px;
-		font-size: 10.5px; font-weight: 600; color: var(--maia-muted); border-radius: 6px;
+	.portal .p-nav-tabs { display: flex; flex: 1; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
+	.portal .p-nav-tabs.more-right { -webkit-mask-image: linear-gradient(to left, transparent, #000 28px); mask-image: linear-gradient(to left, transparent, #000 28px); }
+	.portal .p-nav-tabs.more-left { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px); mask-image: linear-gradient(to right, transparent, #000 28px); }
+	.portal .p-nav-tabs.more-left.more-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+	.portal .p-nav-tabs a, .portal .p-nav-open button {
+		display: flex; align-items: center; justify-content: center; flex: 1 0 auto; min-width: 58px; min-height: 44px; flex-direction: column; gap: 3px; padding: 6px 4px 4px;
+		font-size: 10.5px; font-weight: 600; color: var(--maia-muted); border-radius: 6px; scroll-snap-align: start; white-space: nowrap;
 	}
-	.portal .p-nav :is(a, .more-toggle) i { font-size: 16px; width: auto; }
-	.portal .p-nav a[aria-current='page'], .portal .p-nav .more-toggle.active { background: transparent; color: var(--maia-accent); }
-	/* On a project's own page the Projects tab stays lit, as a phone's tab bar does while you are inside a tab. */
-	.portal .p-nav a.within, .portal .p-nav a.within i { color: var(--maia-accent); }
-	/* Sections that do not fit the tab bar open as a list above it. */
-	.portal .p-nav a.extra { display: none; }
-	.portal .p-nav.more { flex-wrap: wrap; }
-	.portal .p-nav.more :is(a, .more-toggle) { flex-basis: 14%; }
-	.portal .p-nav.more a.extra {
-		display: flex; order: -1; flex: 0 0 100%; flex-direction: row; gap: 12px; padding: 12px 16px; font-size: 15px;
-		border-bottom: 1px solid var(--maia-border); border-radius: 0;
+	.portal .p-nav-tabs a i { font-size: 16px; width: auto; }
+	.portal .p-nav-tabs a[aria-current='page'], .portal .p-nav-open button.active { background: transparent; color: var(--maia-accent); }
+	.portal .p-nav-tabs .long { display: none; }
+	.portal .p-nav-tabs .short { display: block; }
+	/* Activities and Projects: words, not icons. The caret says a list opens, and turns over while it is open. */
+	.portal .p-nav-open { display: flex; flex: none; margin-left: 2px; padding-left: 2px; border-left: 1px solid var(--maia-border); }
+	.portal .p-nav-open button { position: relative; flex: none; padding-inline: 6px; font-size: 12px; color: var(--maia-ink); }
+	.portal .p-nav-open button i { font-size: 11px; height: 16px; line-height: 16px; color: var(--maia-muted); transition: transform 180ms ease; }
+	.portal .p-nav-open button.active i { color: var(--maia-accent); }
+	.portal .p-nav-open button i.down { transform: rotate(180deg); }
+	.portal .p-nav-open button > .p-count { position: absolute; top: 1px; left: calc(50% + 8px); min-width: 16px; height: 16px; line-height: 16px; font-size: 10px; }
+	/* The list that opens above the bar: each section's name, a line between the sections, and under each
+	   project its pages, which the caret beside it folds away. */
+	.portal .p-nav-sheet {
+		display: none; position: absolute; left: 0; right: 0; bottom: 100%; max-height: min(70vh, calc(100vh - 140px)); max-height: min(70dvh, calc(100dvh - 140px)); overflow-y: auto; overscroll-behavior: contain;
+		flex-direction: column; gap: 2px; padding: 6px 10px 10px; border-top: 1px solid var(--maia-border); border-radius: 14px 14px 0 0;
+		background: var(--maia-card); box-shadow: 0 -12px 32px -12px rgb(0 0 0 / 0.5);
 	}
-	.portal .p-nav.more a.extra .short { display: none; }
-	.portal .p-nav.more a.extra .long { display: block; }
-	.portal .p-nav .long { display: none; }
-	.portal .p-nav .short { display: block; }
+	.portal .p-nav.more .p-nav-sheet { display: flex; animation: p-sheet-in 220ms cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+	.portal .p-nav-sheet a { min-height: 44px; font-size: 16px; }
+	.portal .p-nav-sheet a.p-nav-head { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 6px; padding: 12px 10px 6px; font-size: 13px; border-top: 1px solid var(--maia-border); }
+	.portal .p-nav-sheet a.p-nav-head:first-child { margin-top: 0; border-top: 0; }
+	.portal .p-nav-sheet .p-nav-all { display: inline; margin-left: auto; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--maia-accent); }
+	.portal .p-nav-sheet .p-count + .p-nav-all { margin-left: 0; }
+	.portal .p-nav-sheet .p-project > a { padding-right: 52px; }
+	.portal .p-nav-sheet .p-twist { top: 0; right: 0; width: 44px; height: 44px; font-size: 13px; }
+	.portal .p-nav-sheet .p-tree { margin: 0 0 6px 18px; }
+	.portal .p-nav-sheet .p-tree a { min-height: 40px; padding: 8px 12px; font-size: 15px; }
+	.portal .p-nav-sheet .p-tree a[aria-current='page'] { color: var(--maia-accent); font-weight: 600; }
+	.portal .p-nav-sheet .p-project > a[aria-current='page'] { color: var(--maia-accent); }
+	/* Behind the open list the page dims, and a tap on it puts the list away. */
+	.portal .p-nav-scrim { display: block; position: fixed; inset: 0; z-index: 25; background: rgb(0 0 0 / 0.45); animation: p-fade-in 180ms ease both; }
 	.portal .p-page { padding: 20px 16px 96px; }
 	.portal .p-grid.two { grid-template-columns: minmax(0, 1fr); }
 }
@@ -428,8 +444,7 @@
 	.portal .p-side { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--maia-canvas); }
 	.portal .p-nav { background: color-mix(in srgb, var(--maia-canvas) 80%, transparent); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
 	.portal .p-pill { display: none; }
-	.portal .p-nav a > .p-count { position: absolute; top: 2px; right: calc(50% - 22px); }
-	.portal .p-nav.more a.extra > .p-count { position: static; }
+	.portal .p-nav-tabs a > .p-count { position: absolute; top: 2px; right: calc(50% - 22px); }
 	.portal .p-nav a:hover i { transform: none; }
 }
 /* Hover explanations (tips.ts): one small panel that follows whatever is hovered. */
@@ -505,18 +520,14 @@ html.p-app .portal .p-table tbody tr:active { background: var(--p-hover); }
 	/* Sixteen pixels keeps iPhone from zooming in on a text box when it is tapped. */
 	html.p-app .portal :is(.p-input, input, select, textarea) { font-size: 16px; }
 	/* The tab bar: icons dip as they are pressed, and the current tab's icon is filled with the accent. */
-	html.p-app .portal .p-nav :is(a, .more-toggle) i { transition: transform 160ms cubic-bezier(0.3, 1.4, 0.5, 1), color 140ms ease; }
-	html.p-app .portal .p-nav :is(a, .more-toggle):active i { transform: scale(0.84); transition-duration: 70ms; }
-	html.p-app .portal .p-nav :is(a, .more-toggle):active { color: var(--maia-ink); }
+	html.p-app .portal .p-nav-tabs a i, html.p-app .portal .p-nav-open button i { transition: transform 160ms cubic-bezier(0.3, 1.4, 0.5, 1), color 140ms ease; }
+	html.p-app .portal .p-nav-tabs a:active i { transform: scale(0.84); transition-duration: 70ms; }
+	html.p-app .portal :is(.p-nav-tabs a, .p-nav-open button):active { color: var(--maia-ink); }
 	html.p-app .portal .p-nav a:hover { background: transparent; }
-	html.p-app .portal .p-nav a:not([aria-current='page']):hover i { color: var(--maia-muted); }
-	/* The rest of the menu rises from the tab bar like a sheet. */
-	html.p-app .portal .p-nav.more a.extra { animation: p-sheet-in 220ms cubic-bezier(0.2, 0.9, 0.3, 1) both; }
-	html.p-app .portal .p-nav.more a.extra:active { background: var(--p-hover); }
-	html.p-app .portal .p-nav.more { border-radius: 14px 14px 0 0; padding-top: 6px; box-shadow: 0 -12px 32px -12px rgb(0 0 0 / 0.5); }
-	html.p-app .portal .p-main { transition: filter 220ms ease, opacity 220ms ease; }
-	html.p-app .portal .p-main.dim { opacity: 0.3; }
+	html.p-app .portal .p-nav-tabs a:not([aria-current='page']):hover i { color: var(--maia-muted); }
+	html.p-app .portal .p-nav-sheet a:active { background: var(--p-hover); }
 	/* The top bar keeps to the brand, your picture and two small controls: the guide is its icon alone. */
 	html.p-app .portal .p-guide span { display: none; }
 }
 @keyframes p-sheet-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes p-fade-in { from { opacity: 0; } }
