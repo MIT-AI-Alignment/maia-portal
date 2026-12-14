@@ -42,8 +42,8 @@ export function view(all: Database, me: Person): Database {
 		// Fellows see names, plus contact details for their own facilitators. Card status is for execs.
 		people: d.people.map(p => {
 			if (p.id === me.id || exec) return p;
-			// Phone numbers and notice settings are for the person and exec; what someone cannot eat, for Operations too.
-			const { card: _card, phone: _phone, contact: _contact, muted: _muted, dismissed: _dismissed, inviteEmail: _invite, dietary, ...open } = p;
+			// Phone numbers, notice settings and an earlier membership outcome are for the person and exec; what someone cannot eat, for Operations too.
+			const { card: _card, phone: _phone, contact: _contact, muted: _muted, dismissed: _dismissed, inviteEmail: _invite, applied: _applied, dietary, ...open } = p;
 			const kept = operations && dietary ? { ...open, dietary } : open;
 			// How someone attended in earlier terms goes, like the register, to them and to organizers.
 			const rest = organizer || !kept.history ? kept : { ...kept, history: kept.history.map(({ status: _status, sessions: _sessions, weeks: _weeks, ...line }) => line) };

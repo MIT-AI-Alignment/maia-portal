@@ -81,7 +81,8 @@
 	// When they took their current role, as far as the portal knows.
 	$: since = person.roleSince ?? person.joined;
 	let why = '';
-	$: application = $db.membership.find(m => m.personId === person.id);
+	// An application from before fall 2026 is no longer a record: its outcome is kept on the person.
+	$: application = $db.membership.find(m => m.personId === person.id) ?? person.applied;
 
 	const MEMBERSHIP = {
 		pending: 'Submitted',

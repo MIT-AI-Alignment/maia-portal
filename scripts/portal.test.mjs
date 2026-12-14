@@ -813,6 +813,16 @@ test('history: the same involvement in several terms is one line', async () => {
 	assert.equal(lines.filter(line => line.what === 'AISF facilitator').length, 1);
 });
 
+test('an earlier membership outcome kept on a person goes to them and to exec, nobody else', () => {
+	const fellow = { ...as('fellow'), applied: { at: '2025-12-31', status: 'declined' } };
+	const d = { ...world, people: world.people.map(p => (p.id === fellow.id ? fellow : p)) };
+	const of = viewer => view(d, viewer).people.find(p => p.id === fellow.id).applied;
+	assert.deepEqual(of(fellow), fellow.applied);
+	assert.deepEqual(of(as('exec')), fellow.applied);
+	for (const role of ['member', 'organizer']) assert.equal(of(as(role)), undefined);
+	assert.equal(of(d.people.find(p => p.role === 'fellow' && p.id !== fellow.id)), undefined);
+});
+
 test('profile: a phone number is optional, and contact is email or Slack', () => {
 	const member = { ...as('member'), phone: '(617) 555-0100', contact: 'slack' };
 	const d = { ...world, people: world.people.map(p => (p.id === member.id ? member : p)) };

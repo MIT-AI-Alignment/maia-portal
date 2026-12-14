@@ -86,6 +86,9 @@ export type Person = {
 	/** Involvement from earlier terms that the roster cannot show: what it was, and the term when known. */
 	/** Earlier terms. An AISF line can carry the cohort, how the records mark it (Attended, Completed) and the sessions counted. */
 	history?: { what: string; when?: string; cohort?: string; status?: string; sessions?: number; weeks?: number[] }[];
+	/** The outcome of a membership application from a term before fall 2026, for a fellow who has none since. Those
+	 * applications are no longer kept as records (their history is in MAIA People). For the person and exec only. */
+	applied?: { at: string; status: 'pending' | 'approved' | 'declined' };
 	/** A few lines about themselves, shown in the directory. */
 	bio?: string;
 	/** Notices they dismissed (see notices.ts). */
