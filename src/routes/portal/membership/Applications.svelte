@@ -40,7 +40,8 @@
 	$: person = $me!;
 	$: isExec = can(person.role, 'approvals');
 	$: exec = as === 'exec' && isExec;
-	let filter = 'pending';
+	// Exec open on what is theirs to review; facilitators have no filter, their list is laid out by stage.
+	let filter = 'todo';
 
 	// How many applications each exec has reviewed this academic year (from August 1), and how many in the last week.
 	const DAY = 86_400_000;
@@ -84,15 +85,22 @@
 			return groups;
 		}, []);
 	const fileUrl = (m: MembershipApplication, name: string) => `/portal/api/file/${m.id}/${encodeURIComponent(name)}`;
+	// In your own queue the application you have open stays put after you save, until you close it.
 	$: list = mine
-		.filter(m => filter === 'all' || (filter === 'todo' ? m.status === 'pending' && !own(m) : filter === 'flagged' ? !!m.airtable?.flag : m.status === filter))
+		.filter(m => filter === 'all' || (filter === 'todo' ? m.status === 'pending' && (!own(m) || m.id === open) : filter === 'flagged' ? !!m.airtable?.flag : m.status === filter))
 		.filter(m => !query.trim() || m.name.toLowerCase().includes(query.trim().toLowerCase()))
 		.sort((a, b) => b.at.localeCompare(a.at));
 	// Exec filter one list. A facilitator's list is laid out by stage: what is waiting on them first,
 	// then what they have given feedback on, moving down as exec decide. An application exec decide
 	// before the facilitator gets to it goes straight to its outcome.
 	$: found = mine.filter(m => !query.trim() || m.name.toLowerCase().includes(query.trim().toLowerCase())).sort((a, b) => b.at.localeCompare(a.at));
-	$: groups = exec ? [{ label: '', items: list, empty: 'No applications match.' }] : [
+	// Exec's own queue is split the same way: a fellow whose facilitator has not written yet waits below
+	// the rest, so the applications that have everything they are going to get come first.
+	$: awaited = (m: MembershipApplication) => !!cohort(m) && !(m.context ?? []).length;
+	$: groups = exec ? (filter === 'todo' ? [
+		{ label: 'Ready for your review', items: list.filter(m => !awaited(m)), empty: 'Nothing is waiting on you.' },
+		{ label: 'Waiting on facilitator feedback', items: list.filter(m => awaited(m)), empty: '' }
+	].filter((group, index) => index === 0 || group.items.length) : [{ label: '', items: list, empty: 'No applications match.' }]) : [
 		{ label: 'Waiting for your feedback', items: found.filter(m => m.status === 'pending' && !said(m)), empty: 'Nothing is waiting on you.' },
 		{ label: 'Awaiting decision', items: found.filter(m => m.status === 'pending' && said(m)), empty: '' },
 		{ label: 'Accepted', items: found.filter(m => m.status === 'approved'), empty: '' },
@@ -223,6 +231,7 @@
 					<span class="chips side">
 						{#if exec && application.airtable?.flag}<span class="p-small flag" title={application.airtable.flag}>Flagged</span>{/if}
 						{#if !exec}<span class="p-small p-muted">{said(application) ? 'Feedback given' : ''}</span>{/if}
+						{#if exec && (application.context ?? []).length}<span class="p-small p-muted fed" title="{(application.context ?? []).map(entry => reviewer(entry.by)).join(', ')} wrote about them as their facilitator">Facilitator feedback</span>{/if}
 						{#if exec}{#each application.reviews as review}<span class="chip dot" style:background={color(review.stance)} title="{reviewer(review.by)}: {review.stance}"></span>{/each}
 						<span class="p-small p-muted">{#if application.reviews.length}{application.reviews.length} {application.reviews.length === 1 ? 'review' : 'reviews'}{#if lean(application)}, <span class="p-num">{lean(application)}</span>{/if}{:else}No reviews{/if}</span>{/if}
 					</span>
@@ -423,6 +432,7 @@
 	.narrow { display: none; }
 	.chips { display: flex; align-items: center; gap: 4px; }
 	.chips .p-small { margin-left: 6px; }
+	.chips .fed { margin: 0 10px 0 0; }
 	/* Airtable-style option pills: a light fill with dark text, the same in both themes. */
 	.chip { display: inline-block; padding: 1px 8px; border-radius: 9px; font-size: 13px; line-height: 20px; color: #1d1f25; white-space: nowrap; }
 	.chip.dot { width: 10px; height: 10px; padding: 0; border-radius: 50%; }
