@@ -205,22 +205,22 @@
 		</section>
 		<section class="p-card" id="notifications">
 			<header><h2>Notifications</h2></header>
-			<div class="p-row reach">
-				<span>
-					<strong>Reach me by</strong>
-					<span class="p-small p-muted">
-						{#if contact === 'email'}Email reminders are not set up yet, so for now these show only on your dashboard.
-						{:else if reminders}Atlas, MAIA’s reminder bot, sends these to you on Slack.
-						{:else}Slack reminders from Atlas are not switched on yet, so for now these show only on your dashboard.{/if}
-					</span>
-				</span>
-				<div class="choice" role="radiogroup" aria-label="Reach me by">
-					{#each CONTACTS as [value, label]}
-						<button type="button" role="radio" aria-checked={contact === value} title="Send reminders by {label}" on:click={() => reach(value)}>{label}</button>
-					{/each}
-				</div>
-			</div>
 			<ul class="p-list">
+				<li class="p-row reach">
+					<span>
+						<strong>Reach me by</strong>
+						<span class="p-small p-muted">
+							{#if contact === 'email'}Email reminders are not set up yet, so for now these show only on your dashboard.
+							{:else if reminders}Atlas, MAIA’s reminder bot, sends these to you on Slack.
+							{:else}Slack reminders from Atlas are not switched on yet, so for now these show only on your dashboard.{/if}
+						</span>
+					</span>
+					<div class="choice" role="radiogroup" aria-label="Reach me by">
+						{#each CONTACTS as [value, label]}
+							<button type="button" role="radio" aria-checked={contact === value} title="Send reminders by {label}" on:click={() => reach(value)}>{label}</button>
+						{/each}
+					</div>
+				</li>
 				{#each NOTICE_GROUPS as group (group.id)}
 					{@const on = !group.kinds.every(kind => person.muted?.includes(kind))}
 					<li class="p-row">
@@ -327,6 +327,12 @@
 	.choice button { min-width: 64px; padding: 5px 12px; font: inherit; font-size: 13px; font-weight: 600; color: var(--maia-muted); background: none; border: 0; cursor: pointer; }
 	.choice button + button { border-left: 1px solid var(--maia-border); }
 	.choice button[aria-checked='true'] { color: var(--maia-ink); background: var(--p-mark); }
+	/* On a phone the two choices sit under their label, across the row, so the text keeps the full width. */
+	@media (max-width: 640px) {
+		.reach { flex-wrap: wrap; }
+		.reach .choice { display: flex; flex: 1 0 100%; }
+		.reach .choice button { flex: 1; padding: 8px 12px; }
+	}
 	.switch { flex: none; position: relative; width: 36px; height: 20px; padding: 0; border: 1px solid var(--maia-border); border-radius: 10px; background: var(--maia-canvas); cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease; }
 	.switch span { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--maia-muted); transition: left 140ms ease, background-color 140ms ease; }
 	.switch[aria-checked='true'] { background: var(--maia-accent); border-color: var(--maia-accent); }

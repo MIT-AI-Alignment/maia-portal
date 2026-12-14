@@ -327,6 +327,18 @@
 	.portal .p-nav.more a.extra .long { display: block; }
 	.portal .p-nav .long { display: none; }
 	.portal .p-nav .short { display: block; }
+	/* A drag that starts on the tab bar does not scroll the page, as with a phone's own tab bar. */
+	.portal .p-nav { touch-action: none; }
+	/* While the menu is open the page behind it stays put. A menu taller than the screen scrolls by itself,
+	   with the tabs held at its foot. */
+	:root:has(.portal .p-nav.more) { overflow: hidden; }
+	.portal .p-nav.more { max-height: calc(100dvh - 68px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+	.portal .p-nav.more :is(a:not(.extra), .more-toggle) {
+		position: sticky; z-index: 1; bottom: 0; background: var(--maia-canvas); border-radius: 0;
+		box-shadow: 0 calc(4px + env(safe-area-inset-bottom)) 0 var(--maia-canvas);
+	}
+	.portal .p-main { transition: opacity 220ms ease; }
+	.portal .p-main.dim { opacity: 0.3; }
 	.portal .p-page { padding: 20px 16px 96px; }
 	.portal .p-grid.two { grid-template-columns: minmax(0, 1fr); }
 }

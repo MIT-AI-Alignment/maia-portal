@@ -402,9 +402,9 @@
 					</div>
 				</div>
 			</aside>
-			<!-- In the app the open menu dims the page behind it, and a tap on the page puts the menu away. -->
+			<!-- On a phone the open menu dims the page behind it, and a tap on the page puts the menu away. -->
 			<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-noninteractive-element-interactions -->
-			<main class="p-main" class:dim={app && more} on:click|capture={event => { if (app && more) { event.preventDefault(); event.stopPropagation(); more = false; } }}>
+			<main class="p-main" class:dim={more} on:click|capture={event => { if (more) { event.preventDefault(); event.stopPropagation(); more = false; } }}>
 				{#if data.portal?.viewingAs}
 					<p class="p-viewas" role="status"><i class="fa-regular fa-eye" aria-hidden="true"></i><span>You're viewing the portal as <strong>{$me.name}</strong> ({ROLES[$me.role].label}). {data.portal.readOnly ? 'This is their real account, so nothing you change here is saved.' : 'Everything here is example data.'}</span> <button title="Stop viewing as this account and go back to your own" type="button" class="p-btn small" on:click={stopViewing}>Back to my account</button></p>
 				{/if}
