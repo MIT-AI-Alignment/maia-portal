@@ -45,6 +45,14 @@
 	$: exec = as === 'exec' && isExec;
 	// Exec open on what is theirs to review; facilitators have no filter, their list is laid out by stage.
 	let filter = 'todo';
+	// Hide what other reviewers said, to rate without being swayed. A preference of this browser only.
+	const HIDE_KEY = 'maia-portal:hide-others-reviews';
+	let hideOthers = false;
+	onMount(() => { try { hideOthers = localStorage.getItem(HIDE_KEY) === '1'; } catch { /* storage refused */ } });
+	function setHideOthers(on: boolean) {
+		hideOthers = on;
+		try { on ? localStorage.setItem(HIDE_KEY, '1') : localStorage.removeItem(HIDE_KEY); } catch { /* storage refused */ }
+	}
 
 	// How many applications each exec has reviewed this academic year (from August 1), and how many in the last week.
 	const DAY = 86_400_000;
@@ -224,7 +232,8 @@
 				{ value: 'todo', label: `Waiting for your review (${todo})` },
 				{ value: 'pending', label: `Awaiting decision (${count('pending')})` }, { value: 'approved', label: `Accepted (${count('approved')})` },
 				{ value: 'declined', label: `Not accepted (${count('declined')})` }, ...(flags ? [{ value: 'flagged', label: `Flagged (${flags})` }] : []), { value: 'all', label: `All (${mine.length})` }
-			]} />{/if}
+			]} />
+			<label class="tick p-small" title="Hide other reviewers' ratings and comments, so they do not sway yours"><input type="checkbox" checked={hideOthers} on:change={event => setHideOthers(event.currentTarget.checked)} /> Hide others' reviews</label>{/if}
 		</div>
 		<span class="p-small p-muted">{exec ? 'All applicants, reviewing as exec' : 'Applicants from your cohorts, as their facilitator'}</span>
 	</header>
@@ -246,7 +255,8 @@
 						{#if exec}{#if application.airtable?.flag}<span class="flag" title={application.airtable.flag}>Flagged</span>{/if}{#if (application.context ?? []).length}<span title="{(application.context ?? []).map(entry => reviewer(entry.by)).join(', ')} wrote about them as their facilitator">Facilitator feedback</span>{/if}
 						{:else}{said(application) ? 'Feedback given' : ''}{/if}
 					</span>
-					{#if exec}<span class="p-small p-muted votes cut">{#each application.reviews as review}<span class="chip dot" style:background={color(review.stance)} title="{reviewer(review.by)}: {review.stance}"></span>{/each}{#if application.reviews.length}{application.reviews.length} {application.reviews.length === 1 ? 'review' : 'reviews'}{#if lean(application)}, <span class="p-num">{lean(application)}</span>{/if}{:else}No reviews{/if}</span>{/if}
+					{#if exec && hideOthers}<span class="p-small p-muted votes cut">{#if yours}<span class="chip dot" style:background={color(yours.stance)} title="You: {yours.stance}"></span>Reviewed{:else}Not reviewed by you{/if}</span>
+					{:else if exec}<span class="p-small p-muted votes cut">{#each application.reviews as review}<span class="chip dot" style:background={color(review.stance)} title="{reviewer(review.by)}: {review.stance}"></span>{/each}{#if application.reviews.length}{application.reviews.length} {application.reviews.length === 1 ? 'review' : 'reviews'}{#if lean(application)}, <span class="p-num">{lean(application)}</span>{/if}{:else}No reviews{/if}</span>{/if}
 					<span class="p-small p-muted applied cut" title="Date they applied">Applied {shortDay(application.at)}</span>
 					<span class="p-small status cut" class:p-ok={application.status === 'approved'} class:p-bad={application.status === 'declined'} title={application.airtable?.emailedAt ? `Decision email sent ${shortDay(application.airtable.emailedAt)}` : application.status === 'pending' ? 'No decision email sent yet' : 'No decision email found'}>{held(application) ? 'Decision set, email not sent' : STATUS[application.status]}{#if application.airtable?.emailedAt}<span class="p-muted emailed">, emailed {shortDay(application.airtable.emailedAt)}</span>{/if}</span>
 					<i class="fa-solid fa-chevron-{expanded ? 'up' : 'down'}" aria-hidden="true"></i>
@@ -349,7 +359,10 @@
 							</form>
 
 							<div class="box">
-								<h3>Other reviews <span class="p-muted">{others.length}</span></h3>
+								<h3>Other reviews {#if !hideOthers}<span class="p-muted">{others.length}</span>{/if}</h3>
+								{#if hideOthers}
+									<p class="p-small p-muted">Hidden. <button type="button" class="p-link" on:click={() => setHideOthers(false)}>Show others' reviews</button></p>
+								{:else}
 								{#each others as review}
 									<div class="review">
 										<Avatar name={reviewer(review.by)} small />
@@ -361,6 +374,7 @@
 								{:else}
 									<p class="p-small p-muted">Nobody else has reviewed this one yet.</p>
 								{/each}
+								{/if}
 								{#if application.airtable?.notes}
 									<h4>Notes in Airtable</h4>
 									<div class="p-small p-rich">{@html richHtml(application.airtable.notes)}</div>
@@ -449,7 +463,9 @@
 		.tally > div { flex: 1 1 22%; border-left: 0; padding: 0 4px; }
 		.tally > div > span:first-child { flex-basis: 100%; text-align: center; }
 	}
-	.filters { display: flex; flex-wrap: wrap; gap: 8px; }
+	.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+	.tick { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+	button.p-link { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
 	.filters input { width: 220px; }
 	li { padding: 0 !important; }
 	.none { padding: 14px 16px !important; }
