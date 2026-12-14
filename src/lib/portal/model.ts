@@ -408,6 +408,8 @@ export type MembershipApplication = {
 		pastFlagged?: { what: string; when: string; note?: string; why: string }[];
 		/** The form's Basic Info answers the roster may not hold, and how long they said the application took (h:mm). */
 		school?: string; year?: string; major?: string; took?: string;
+		/** Their answers to the form's yes-or-no questions (organizing, a chat with exec, facilitating AISF, attending in person), as label and answer. */
+		interests?: [string, string][];
 		/** The résumé attached to the row. Airtable's links expire after a few hours; each sync brings fresh ones. */
 		resume?: { name: string; url: string }[];
 	};

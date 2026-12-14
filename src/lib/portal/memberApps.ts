@@ -214,10 +214,33 @@ export function tableApplication(record: AirtableRecord, people: Person[], today
 			interview: String(f['Interview Notes'] ?? '').trim() || undefined, initial: cell('Initial Decision') || undefined, final: final || undefined,
 			maiaId: cell('MAIA ID') || undefined, row: record.id, emailedAt: cell('Decision Email Sent').slice(0, 10) || undefined,
 			flag: f['Needs exec review'] ? String(f['Review flag'] ?? '').trim() || 'Flagged in Airtable with no reason given.' : undefined,
-			school: cell('School') || undefined, year: cell('Year') || undefined, major: cell('Major') || undefined, took: took(f['How long did you take to complete this application?']),
+			school: cell('School') || undefined, year: cell('Year') || undefined, major: cell('Major') || undefined, took: took(f['How long did you take to complete this application?']), interests: interestsOf(f),
 			resume: Array.isArray(f.Resume) && f.Resume.length ? (f.Resume as { filename?: string; url?: string }[]).filter(file => file.url).map(file => ({ name: file.filename || 'Résumé', url: file.url! })) : undefined
 		}
 	};
+}
+
+// The yes-or-no questions on the forms (interest and in-person availability), as short labels. Two forms asked about facilitating in different
+// ways: a Yes, or a box ticked for each term. Each label shows once, with every answer it got.
+const INTERESTS: [string, string, string?][] = [
+	['Are you interested in becoming an organizer for MAIA?', 'Organizing'],
+	['I would be interested in organizing for MAIA', 'Organizing'],
+	['Would you be interested in chatting with MAIA leadership about what being a MAIA organizer looks like?', 'Chat with exec about organizing'],
+	['Are you interested in facilitating AISF?', 'Facilitating AISF'],
+	['I am interested in facilitating for the summer AISF', 'Facilitating AISF', 'Summer'],
+	['I would be interested in facilitating for the fall AISF', 'Facilitating AISF', 'Fall'],
+	['I am able to attend MAIA meetings and events in person at MIT', 'In person at MIT']
+];
+/** The applicant's answers to the yes-or-no questions, one line per label. A ticked box reads Yes, or the term it names. */
+function interestsOf(f: Record<string, unknown>): [string, string][] | undefined {
+	const lines = new Map<string, string[]>();
+	for (const [key, label, ticked] of INTERESTS) {
+		const value = f[key] === true ? ticked ?? 'Yes' : typeof f[key] === 'string' ? clean(f[key]) : '';
+		if (value && !lines.get(label)?.includes(value)) lines.set(label, [...(lines.get(label) ?? []), value]);
+	}
+	// "Yes" next to a term says nothing more.
+	const rows = [...lines].map(([label, values]): [string, string] => [label, (values.length > 1 ? values.filter(v => v !== 'Yes') : values).join(', ')]);
+	return rows.length ? rows : undefined;
 }
 
 /** A duration cell (seconds) as hours:minutes. */

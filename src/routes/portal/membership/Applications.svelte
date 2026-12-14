@@ -266,6 +266,10 @@
 								{#if basics(application).length}
 									<dl class="basics">{#each basics(application) as [label, value]}<dt>{label}</dt><dd>{#if isLink(value)}<a class="p-link" href={value} target="_blank" rel="noreferrer">{value.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</a>{:else}{value}{/if}</dd>{/each}</dl>
 								{:else if background(application)}<p class="p-small">{background(application)}</p>{/if}
+								{#if application.airtable?.interests?.length}
+									<h4>Interest and availability</h4>
+									<dl class="basics">{#each application.airtable.interests as [label, value]}<dt>{label}</dt><dd>{value}</dd>{/each}</dl>
+								{/if}
 								{#each application.airtable?.resume ?? [] as file}<p class="p-small"><a class="p-link" href={file.url} target="_blank" rel="noreferrer" title="Open the résumé they uploaded">{file.name}</a></p>{/each}
 								{#each application.files ?? [] as file}<p class="p-small"><a class="p-link" href={fileUrl(application, file.name)} target="_blank" rel="noreferrer" title="Open this file">{file.name}</a></p>{/each}
 								{#if application.airtable?.past?.length}
