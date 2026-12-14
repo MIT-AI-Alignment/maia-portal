@@ -33,7 +33,7 @@
 	].filter(Boolean);
 </script>
 
-<div class="event" class:past>
+<div class="fit"><div class="event" class:past>
 	{#if lead === 'date'}
 		<div class="lead date" aria-hidden="true"><span>{monthShort(event.start)}</span><strong class="p-num">{dayNumber(event.start)}</strong></div>
 	{:else}
@@ -44,10 +44,10 @@
 			{#if event.url}<a class="p-link" href={event.url} target="_blank" rel="noopener">{event.title}</a>{:else}{event.title}{/if}
 		</div>
 		<div class="p-small p-muted">{details.join(', ')}</div>
-		{#if event.description}<div class="p-small description">{event.description}</div>{/if}
+		{#if event.description}<div class="p-small description p-clamp">{event.description}</div>{/if}
 		{#if event.readings?.length}
 			<ol class="p-small readings" aria-label="Reading list">
-				{#each event.readings as item}<li>{#if item.url}<a class="p-link out" href={item.url} target="_blank" rel="noopener">{item.title}</a>{:else}{item.title}{/if}</li>{/each}
+				{#each event.readings as item}<li class="p-cut">{#if item.url}<a class="p-link out" href={item.url} target="_blank" rel="noopener">{item.title}</a>{:else}{item.title}{/if}</li>{/each}
 			</ol>
 		{/if}
 	</div>
@@ -91,7 +91,7 @@
 			{/each}
 		</ul>
 	{/if}
-</div>
+</div></div>
 
 <style>
 	.event { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px; align-items: start; }
@@ -102,6 +102,7 @@
 	.title { font-weight: 600; }
 	.title a:hover { color: var(--maia-accent); }
 	.description { margin-top: 2px; }
+	.readings li { display: list-item; }
 	.readings { margin: 4px 0 0; padding-left: 18px; list-style: decimal; display: flex; flex-direction: column; gap: 2px; }
 	.state { white-space: nowrap; padding-top: 2px; }
 	.side { display: flex; align-items: center; gap: 8px; }
@@ -117,6 +118,10 @@
 	.who { min-width: 0; }
 	.count { white-space: nowrap; }
 	@media (max-width: 700px) { .sections { grid-column: 1 / -1; } .sections li { grid-template-columns: minmax(0, 1fr) auto; } .who { grid-column: 1 / -1; order: 3; } }
+	/* In a narrow box (a phone, the dashboard's side column) the RSVP or check-in goes under the details,
+	   so the title and details get the full width. */
+	.fit { container-type: inline-size; }
+	@container (max-width: 480px) { .event { grid-template-columns: 44px minmax(0, 1fr); row-gap: 6px; } .event > .side, .event > .state { grid-column: 2; justify-self: start; } .side .pen { order: 2; } }
 	.past .date strong { color: var(--maia-muted); }
 	.event :global(.p-btn) { margin-top: 1px; }
 </style>

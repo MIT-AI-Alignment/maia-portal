@@ -193,10 +193,10 @@
 				</div>
 				<div class="p-table-wrap scroll">
 					<table class="p-table">
-						<thead><tr><th>Person</th><th>Role</th><th>Restriction</th><th>Anything else</th></tr></thead>
+						<thead><tr><th>Person</th><th>Role</th><th>Restriction</th><th class="l">Anything else</th></tr></thead>
 						<tbody>
 							{#each everyone as p (p.id)}
-								<tr><td><Who id={p.id} /></td><td class="p-muted">{ROLES[p.role].label}</td><td>{need(p).choice}</td><td>{need(p).other}</td></tr>
+								<tr><td><Who id={p.id} /></td><td class="p-muted">{ROLES[p.role].label}</td><td>{need(p).choice}</td><td class="l fill">{need(p).other}</td></tr>
 							{:else}
 								<tr><td colspan="4" class="p-muted">Nobody matches.</td></tr>
 							{/each}

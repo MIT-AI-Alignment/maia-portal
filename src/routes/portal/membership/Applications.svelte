@@ -221,22 +221,20 @@
 			{@const expanded = open === application.id}
 			{@const yours = mineOn(application)}
 			<li id="app-{application.id}">
-				<button title="Show or hide this application" type="button" class="row" aria-expanded={expanded} on:click={() => toggle(application)}>
+				<button title="Show or hide this application" type="button" class="row" class:exec aria-expanded={expanded} on:click={() => toggle(application)}>
 					<span class="who">
-						<strong>{application.name}</strong>
-						<span class="p-small p-muted">
+						<strong class="cut">{application.name}</strong>
+						<span class="p-small p-muted cut">
 							{[application.email, cohort(application) && `Fellow in ${cohort(application)}`, background(application)].filter(Boolean).join(', ')}<span class="narrow">, Applied {shortDay(application.at)}</span>
 						</span>
 					</span>
-					<span class="chips side">
-						{#if exec && application.airtable?.flag}<span class="p-small flag" title={application.airtable.flag}>Flagged</span>{/if}
-						{#if !exec}<span class="p-small p-muted">{said(application) ? 'Feedback given' : ''}</span>{/if}
-						{#if exec && (application.context ?? []).length}<span class="p-small p-muted fed" title="{(application.context ?? []).map(entry => reviewer(entry.by)).join(', ')} wrote about them as their facilitator">Facilitator feedback</span>{/if}
-						{#if exec}{#each application.reviews as review}<span class="chip dot" style:background={color(review.stance)} title="{reviewer(review.by)}: {review.stance}"></span>{/each}
-						<span class="p-small p-muted">{#if application.reviews.length}{application.reviews.length} {application.reviews.length === 1 ? 'review' : 'reviews'}{#if lean(application)}, <span class="p-num">{lean(application)}</span>{/if}{:else}No reviews{/if}</span>{/if}
+					<span class="p-small p-muted notes cut">
+						{#if exec}{#if application.airtable?.flag}<span class="flag" title={application.airtable.flag}>Flagged</span>{/if}{#if (application.context ?? []).length}<span title="{(application.context ?? []).map(entry => reviewer(entry.by)).join(', ')} wrote about them as their facilitator">Facilitator feedback</span>{/if}
+						{:else}{said(application) ? 'Feedback given' : ''}{/if}
 					</span>
-					<span class="p-small p-muted applied" title="Date they applied">Applied {shortDay(application.at)}</span>
-					<span class="p-small status" class:p-ok={application.status === 'approved'} class:p-bad={application.status === 'declined'} title={application.airtable?.emailedAt ? `Decision email sent ${shortDay(application.airtable.emailedAt)}` : application.status === 'pending' ? 'No decision email sent yet' : 'No decision email found'}>{held(application) ? 'Decision set, email not sent' : STATUS[application.status]}{#if application.airtable?.emailedAt}<span class="p-muted">, emailed {shortDay(application.airtable.emailedAt)}</span>{/if}</span>
+					{#if exec}<span class="p-small p-muted votes cut">{#each application.reviews as review}<span class="chip dot" style:background={color(review.stance)} title="{reviewer(review.by)}: {review.stance}"></span>{/each}{#if application.reviews.length}{application.reviews.length} {application.reviews.length === 1 ? 'review' : 'reviews'}{#if lean(application)}, <span class="p-num">{lean(application)}</span>{/if}{:else}No reviews{/if}</span>{/if}
+					<span class="p-small p-muted applied cut" title="Date they applied">Applied {shortDay(application.at)}</span>
+					<span class="p-small status cut" class:p-ok={application.status === 'approved'} class:p-bad={application.status === 'declined'} title={application.airtable?.emailedAt ? `Decision email sent ${shortDay(application.airtable.emailedAt)}` : application.status === 'pending' ? 'No decision email sent yet' : 'No decision email found'}>{held(application) ? 'Decision set, email not sent' : STATUS[application.status]}{#if application.airtable?.emailedAt}<span class="p-muted emailed">, emailed {shortDay(application.airtable.emailedAt)}</span>{/if}</span>
 					<i class="fa-solid fa-chevron-{expanded ? 'up' : 'down'}" aria-hidden="true"></i>
 				</button>
 
@@ -427,16 +425,20 @@
 	.filters input { width: 220px; }
 	li { padding: 0 !important; }
 	.none { padding: 14px 16px !important; }
-	.row { display: grid; grid-template-columns: minmax(0, 1fr) auto 120px 130px 16px; align-items: center; gap: 16px; width: 100%; padding: 12px 16px; text-align: left; }
+	/* One shared set of columns on every row, each a share of the width, so the columns line up down the list
+	   and narrow together. Every cell keeps to one line and cuts long text short; the full text is in its tooltip. */
+	section.p-card:not(.tally) { container-type: inline-size; }
+	.row { display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.2fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.5fr) 16px; align-items: center; gap: 16px; width: 100%; padding: 12px 16px; text-align: left; }
+	.row:not(.exec) { grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.5fr) 16px; }
 	.row:hover { background: var(--p-hover); }
 	.row > i { font-size: 11px; color: var(--maia-muted); }
 	.who { display: flex; flex-direction: column; min-width: 0; }
+	.cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	strong { font-weight: 600; }
-	.status, .applied { text-align: right; }
 	.narrow { display: none; }
-	.chips { display: flex; align-items: center; gap: 4px; }
-	.chips .p-small { margin-left: 6px; }
-	.chips .fed { margin: 0 10px 0 0; }
+	.notes > span + span { margin-left: 8px; }
+	.votes .dot { margin-right: 4px; vertical-align: -1px; }
+	.votes .dot:last-of-type { margin-right: 8px; }
 	/* Airtable-style option pills: a light fill with dark text, the same in both themes. */
 	.chip { display: inline-block; padding: 1px 8px; border-radius: 9px; font-size: 13px; line-height: 20px; color: #1d1f25; white-space: nowrap; }
 	.chip.dot { width: 10px; height: 10px; padding: 0; border-radius: 50%; }
@@ -516,10 +518,18 @@
 		.five { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 		.five button { padding: 0 2px; font-size: 12.5px; white-space: nowrap; }
 	}
-	@media (max-width: 900px) {
-		.row { grid-template-columns: minmax(0, 1fr) auto 16px; }
-		.side, .applied { display: none; }
+	/* Narrower, the applied date moves under the name, then the notes and reviews go too. */
+	@container (max-width: 820px) {
+		.row.exec { grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.2fr) minmax(0, 1.5fr) minmax(0, 1.5fr) 16px; }
+		.row:not(.exec) { grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.2fr) minmax(0, 1.5fr) 16px; }
+		.applied { display: none; }
 		.narrow { display: inline; }
+	}
+	@container (max-width: 600px) {
+		.row.exec, .row:not(.exec) { grid-template-columns: minmax(0, 1fr) fit-content(45%) 16px; gap: 12px; }
+		.notes, .votes, .emailed { display: none; }
+	}
+	@media (max-width: 900px) {
 		.detail { grid-template-columns: 1fr; gap: 8px; }
 	}
 </style>

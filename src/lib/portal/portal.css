@@ -223,6 +223,14 @@
 .portal .p-table tr:last-child td { border-bottom: 0; }
 .portal .p-table tbody tr:hover { background: var(--p-hover); }
 .portal .p-table .center { text-align: center; }
+/* Rows stay one line of text tall: cells don't wrap, and a table too wide for its box scrolls sideways.
+   A "fill" cell takes the width left over and cuts long text short (the full text shows on hover). */
+.portal .p-table:not(.text) :is(th, td) { white-space: nowrap; }
+.portal .p-table td.fill { width: 100%; max-width: 0; min-width: 12em; }
+.portal .p-table td.fill, .portal .p-cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.portal .p-cut { display: block; min-width: 0; }
+/* Two lines at most, for text too long to read cut to one (a question, a title). */
+.portal .p-clamp { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
 /* Tables: the first column names the row and reads left; everything after it is centred.
    A table of mostly text opts out with class "text", a single column with class "l". */
 .portal .p-table :is(th, td):not(:first-child) { text-align: center; }

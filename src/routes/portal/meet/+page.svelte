@@ -331,9 +331,9 @@
 							<tbody>
 								{#each rounds as round (round.id)}
 									<tr>
-										<td>
-											{PAIRINGS[round.kind]}
-											<div class="p-small p-muted">
+										<td class="fill">
+											<span class="p-cut">{PAIRINGS[round.kind]}</span>
+											<div class="p-small p-muted p-cut">
 												{shortDay(round.at)}, {round.by === 'auto' ? 'automatic' : `run by ${name(round.by).split(' ')[0]}`}{#if round.unpaired.length}, sat out: {round.unpaired.map(name).join(', ')}{/if}
 											</div>
 										</td>

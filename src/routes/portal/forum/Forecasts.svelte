@@ -154,7 +154,7 @@
 										{@const p = mine.get(question.id)}
 										{@const stats = crowd(question)}
 										<tr>
-											<td>{question.title}<div class="p-small p-muted">Resolved {shortDay(question.resolvedAt ?? '')}</div></td>
+											<td class="fill"><span class="p-clamp">{question.title}</span><span class="p-cut p-small p-muted">Resolved {shortDay(question.resolvedAt ?? '')}</span></td>
 											<td class:p-ok={question.outcome} class:p-bad={!question.outcome}>{question.outcome ? 'Yes' : 'No'}</td>
 											<td class="p-num">{p === undefined ? '–' : percent(p)}</td>
 											<td class="p-num">{stats.median === undefined ? '–' : percent(stats.median)}</td>

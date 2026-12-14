@@ -41,7 +41,31 @@ export function tips(root: HTMLElement) {
 		target = null;
 		tip.classList.remove('on');
 	}
+	// Text cut short to keep a row one line tall (an ellipsis or a line clamp) shows in full as its tip,
+	// unless it has a tip of its own. Checked on each hover, since resizing changes what is cut.
+	function cutText(from: HTMLElement | null) {
+		let el = from;
+		for (let depth = 0; el && depth < 4; depth++) {
+			const style = getComputedStyle(el);
+			const clamp = style.webkitLineClamp;
+			if (style.textOverflow !== 'ellipsis' && (!clamp || clamp === 'none')) {
+				el = el.parentElement;
+				continue;
+			}
+			if ((el.hasAttribute('title') || el.dataset.tip) && !el.dataset.cut) return;
+			const text = (el.innerText || '').replace(/\s+/g, ' ').trim();
+			if (text && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)) {
+				el.dataset.tip = text;
+				el.dataset.cut = '1';
+			} else if (el.dataset.cut) {
+				delete el.dataset.tip;
+				delete el.dataset.cut;
+			}
+			return;
+		}
+	}
 	function enter(event: Event, delay: number) {
+		cutText(event.target instanceof HTMLElement ? event.target : null);
 		const element = (event.target as HTMLElement).closest?.<HTMLElement>('[title], [data-tip]');
 		if (!element || element === target || !root.contains(element)) return;
 		// Take the text off `title` so the browser does not show its own on top.
