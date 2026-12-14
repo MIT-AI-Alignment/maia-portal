@@ -122,6 +122,15 @@
 			at = { x: -9999, y: -9999 };
 			queue();
 		};
+		// Rows of tabs that run off a narrow screen: marked as they scroll, as the page changes and as the window does.
+		let marking = 0;
+		const markTabs = () => (marking ||= requestAnimationFrame(() => { marking = 0; tabRows(); }));
+		const rowScroll = (event: Event) => (event.target as HTMLElement).classList?.contains('p-tabs') && markTabs();
+		const pageWatch = new MutationObserver(markTabs);
+		pageWatch.observe(document.querySelector('.portal')!, { childList: true, subtree: true });
+		document.addEventListener('scroll', rowScroll, { passive: true, capture: true });
+		addEventListener('resize', markTabs);
+		markTabs();
 		const torch = !calm && matchMedia('(hover: hover) and (pointer: fine)').matches;
 		if (torch) {
 			document.addEventListener('pointermove', move, { passive: true });
@@ -135,6 +144,10 @@
 			document.removeEventListener('scroll', queue, { capture: true });
 			document.documentElement.removeEventListener('pointerleave', leave);
 			cancelAnimationFrame(queued);
+			cancelAnimationFrame(marking);
+			pageWatch.disconnect();
+			document.removeEventListener('scroll', rowScroll, { capture: true });
+			removeEventListener('resize', markTabs);
 		};
 	});
 
@@ -306,6 +319,22 @@
 		mark();
 		return { destroy: () => { watch.disconnect(); kids.disconnect(); node.removeEventListener('scroll', mark); } };
 	}
+	// The same for every row of page tabs (.p-tabs), on whichever page is open.
+	function tabRows() {
+		for (const row of document.querySelectorAll<HTMLElement>('.portal .p-tabs')) {
+			// The tab that is open is brought into sight once, when it becomes the open one.
+			const on = row.querySelector<HTMLElement>('[aria-selected="true"]');
+			const name = on?.textContent ?? '';
+			if (on && row.dataset.on !== name) {
+				row.dataset.on = name;
+				const box = row.getBoundingClientRect();
+				const tab = on.getBoundingClientRect();
+				if (tab.left < box.left + 24 || tab.right > box.right - 24) row.scrollLeft += tab.left - box.left - 24;
+			}
+			row.classList.toggle('more-left', row.scrollLeft > 2);
+			row.classList.toggle('more-right', row.scrollLeft + row.clientWidth < row.scrollWidth - 2);
+		}
+	}
 	let bar: HTMLElement;
 	const showTab = () => bar?.querySelector<HTMLElement>('a[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 	let tour: Tour;
@@ -316,7 +345,7 @@
 	});
 	// Activities or Projects is lit on its list and on any page of one of its entries.
 	$: inSection = (section: (typeof sections)[number], url: URL) =>
-		current(section.href, url.pathname) || section.entries.some(entry => current(entry.href, url.pathname) || (!!entry.base && current(entry.base, url.pathname)) || entry.views.some(item => viewOn(entry, item, url)));
+		current(section.href, url.pathname) || (section.id === 'projects' && url.pathname.startsWith(section.href) && !activities.some(entry => current(entry.href, url.pathname))) || section.entries.some(entry => current(entry.href, url.pathname) || (!!entry.base && current(entry.base, url.pathname)) || entry.views.some(item => viewOn(entry, item, url)));
 	// The attendance record opens from Events, so Events stays highlighted on it. The
 	// Projects entry is the list only; a project's own page lights up its sidebar entry.
 	// Whether a view beneath a sidebar entry is the page on show.

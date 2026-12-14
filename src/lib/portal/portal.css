@@ -308,7 +308,7 @@
 	.portal .p-nav-tabs.more-left { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px); mask-image: linear-gradient(to right, transparent, #000 28px); }
 	.portal .p-nav-tabs.more-left.more-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 	.portal .p-nav-tabs a, .portal .p-nav-open button {
-		display: flex; align-items: center; justify-content: center; flex: 1 0 auto; min-width: 58px; min-height: 44px; flex-direction: column; gap: 3px; padding: 6px 4px 4px;
+		display: flex; align-items: center; justify-content: center; flex: 1 0 auto; min-width: 58px; min-height: 44px; flex-direction: column; gap: 3px; padding: 5px 4px;
 		font-size: 10.5px; font-weight: 600; color: var(--maia-muted); border-radius: 6px; scroll-snap-align: start; white-space: nowrap;
 	}
 	.portal .p-nav-tabs a i { font-size: 16px; width: auto; }
@@ -343,7 +343,24 @@
 	.portal .p-nav-sheet .p-project > a[aria-current='page'] { color: var(--maia-accent); }
 	/* Behind the open list the page dims, and a tap on it puts the list away. */
 	.portal .p-nav-scrim { display: block; position: fixed; inset: 0; z-index: 25; background: rgb(0 0 0 / 0.45); animation: p-fade-in 180ms ease both; }
-	.portal .p-page { padding: 20px 16px 96px; }
+	.portal .p-page { padding: 20px 16px calc(96px + env(safe-area-inset-bottom)); }
+	/* A row of tabs wider than the screen scrolls sideways, and fades at the side that has more (the layout marks it). */
+	.portal .p-tabs { overscroll-behavior-x: contain; scroll-padding-inline: 24px; }
+	.portal .p-tabs :is(button, a) { padding-block: 11px; }
+	.portal .p-tabs.more-right { -webkit-mask-image: linear-gradient(to left, transparent, #000 36px); mask-image: linear-gradient(to left, transparent, #000 36px); }
+	.portal .p-tabs.more-left { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px); mask-image: linear-gradient(to right, transparent, #000 36px); }
+	.portal .p-tabs.more-left.more-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
+	/* A card's title and the controls beside it go onto two lines before either is squeezed. */
+	.portal .p-card > header { flex-wrap: wrap; }
+	/* Sixteen pixels keeps an iPhone from zooming in on a text box when it is tapped. */
+	.portal :is(.p-input, input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea) { font-size: 16px; }
+	/* Sized for a finger: small buttons grow, and the smallest controls (help, fold, close, the theme switch)
+	   keep their look but take a tap from a little way around them. */
+	.portal .p-btn.small { min-height: 34px; padding-inline: 12px; }
+	.portal .p-link.undo { display: inline-block; padding: 8px 5px; margin: -8px -1px; }
+	.portal button:is(.present, .absent) { min-height: 40px; }
+	.portal :is(button.q, button.fold, button.pen, a.help, button.p-theme, button.switch, button.wk) { position: relative; }
+	.portal :is(button.q, button.fold, button.pen, button.x, a.help, button.p-theme, button.switch, button.star, button.wk)::after { content: ''; position: absolute; inset: -9px; }
 	.portal .p-grid.two { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -498,6 +515,7 @@
 /* Inside the MAIA phone app (native.ts) the page runs under the status bar and notch: the top bar, the sidebar
    and pages outside the shell (sign-in) start below them. The bottom tab bar already keeps clear of the home bar. */
 html.p-app .portal .p-side { padding-top: env(safe-area-inset-top); }
+html.p-app { --p-safe-top: env(safe-area-inset-top); }
 html.p-app .portal:not(:has(.p-side)) { padding-top: env(safe-area-inset-top); }
 @media (max-width: 860px) {
 	html.p-app .portal .p-side { top: 0; height: calc(52px + env(safe-area-inset-top)); }
@@ -517,8 +535,6 @@ html.p-app .portal .p-btn.primary:hover:not(:active) { filter: none; }
 html.p-app .portal .p-table tbody tr:hover { background: transparent; }
 html.p-app .portal .p-table tbody tr:active { background: var(--p-hover); }
 @media (max-width: 860px) {
-	/* Sixteen pixels keeps iPhone from zooming in on a text box when it is tapped. */
-	html.p-app .portal :is(.p-input, input, select, textarea) { font-size: 16px; }
 	/* The tab bar: icons dip as they are pressed, and the current tab's icon is filled with the accent. */
 	html.p-app .portal .p-nav-tabs a i, html.p-app .portal .p-nav-open button i { transition: transform 160ms cubic-bezier(0.3, 1.4, 0.5, 1), color 140ms ease; }
 	html.p-app .portal .p-nav-tabs a:active i { transform: scale(0.84); transition-duration: 70ms; }

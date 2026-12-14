@@ -148,6 +148,8 @@
 		display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 32px; border: 1px solid var(--maia-border);
 		border-radius: 6px; cursor: pointer; font-family: 'IBM Plex Mono', monospace; font-size: 13px;
 	}
+	/* On a phone the seven boxes share the row between Lowest and Best, each tall enough for a thumb. */
+	@media (max-width: 560px) { .scale { flex-wrap: nowrap; gap: 4px; } .scale label { flex: 1 1 0; min-width: 0; width: auto; height: 40px; } }
 	.scale label:hover { background: var(--p-hover); }
 	.scale label.on { background: var(--maia-action); border-color: var(--maia-action); color: #fff; }
 	.scale input { position: absolute; opacity: 0; pointer-events: none; }

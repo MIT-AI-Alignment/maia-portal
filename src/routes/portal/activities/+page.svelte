@@ -61,4 +61,6 @@
 	.body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 	.body h2 { font-size: 15px; }
 	.body p { margin: 0; }
+	/* On a phone the button goes under the words instead of squeezing them into a thin column. */
+	@media (max-width: 560px) { .list li { display: grid; grid-template-columns: 20px minmax(0, 1fr); row-gap: 10px; } .list li .p-btn { grid-column: 2; justify-self: start; } }
 </style>

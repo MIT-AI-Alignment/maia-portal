@@ -100,5 +100,6 @@
 	.when { font-size: 12.5px; color: var(--maia-muted); }
 	.x { position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 6px; color: var(--maia-muted); font-size: 12px; }
 	.x:hover { background: color-mix(in srgb, var(--maia-ink) 8%, transparent); color: var(--maia-ink); }
-	@media (max-width: 860px) { .flags { top: 10px; right: 10px; left: 10px; width: auto; } }
+	/* On a phone flags sit under the top bar, so the account, theme and guide controls stay in reach. */
+	@media (max-width: 860px) { .flags { top: calc(60px + var(--p-safe-top, 0px)); right: 10px; left: 10px; width: auto; } }
 </style>

@@ -245,6 +245,16 @@
 		</div>
 		{#if problem}<p class="p-error problem" role="alert">{problem}</p>{/if}
 
+		<!-- The project's pages as tabs, where the sidebar is not there to list them: on a phone, or folded to icons. -->
+		{#if others.length}
+			<nav class="p-tabs p-views" aria-label="{project.name} pages">
+				<a href="/portal/projects/{project.id}/" aria-selected={!current} aria-current={current ? undefined : 'page'}>Overview</a>
+				{#each others as item (item.id)}
+					<a href="/portal/projects/{project.id}/?page={item.id}" aria-selected={current?.id === item.id} aria-current={current?.id === item.id ? 'page' : undefined}>{item.title}</a>
+				{/each}
+			</nav>
+		{/if}
+
 		{#if current}
 			{#key current.id}<PageView {project} page={current} edit={mine || lead} {lead} onRemoved={() => goto(`/portal/projects/${project.id}/`)} />{/key}
 		{:else}

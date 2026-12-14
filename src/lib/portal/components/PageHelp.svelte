@@ -3,6 +3,7 @@
 	// where it can be from the handbook's "Using the portal" chapter (so it follows the Google
 	// Doc), with a link to read more there. The page is worked out from the route.
 	import { page } from '$app/stores';
+	import { tick } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { HANDBOOK } from '$lib/portal/handbook';
 
@@ -43,6 +44,16 @@
 
 	let open = false;
 	let root: HTMLElement;
+	// Beside a long title on a phone the panel would run off the right of the screen: it is slid back to fit.
+	let panel: HTMLElement;
+	let shift = 0;
+	async function toggle() {
+		open = !open;
+		shift = 0;
+		if (!open) return;
+		await tick();
+		if (panel) shift = Math.min(0, document.documentElement.clientWidth - 16 - (root.getBoundingClientRect().left - 10 + panel.offsetWidth));
+	}
 	const outside = (event: MouseEvent) => open && !root.contains(event.target as Node) && (open = false);
 </script>
 
@@ -50,9 +61,9 @@
 
 {#if help}
 	<span class="p-help" bind:this={root}>
-		<button type="button" class="q" aria-expanded={open} aria-label="What is this page?" on:click|stopPropagation={() => (open = !open)}>?</button>
+		<button type="button" class="q" aria-expanded={open} aria-label="What is this page?" on:click|stopPropagation={toggle}>?</button>
 		{#if open}
-			<div class="p-pop panel" role="dialog" aria-label="About {help.title}" transition:fade={{ duration: 140 }}>
+			<div class="p-pop panel" bind:this={panel} style:left="{shift - 10}px" role="dialog" aria-label="About {help.title}" transition:fade={{ duration: 140 }}>
 				<strong>{help.title}</strong>
 				<p>{help.intro}</p>
 				{#if points.length}<ul>{#each points as point}<li>{point}</li>{/each}</ul>{/if}
