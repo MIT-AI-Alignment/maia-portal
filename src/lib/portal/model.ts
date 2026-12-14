@@ -365,8 +365,8 @@ export type SwitchRequest = {
 
 // How a reviewer weighs in on a membership application: the options on offer, in the order shown.
 // The same names, in the same order, lead each reviewer's "<First name> rating" column in the Airtable table.
-// Reviews given before these were the options keep the rating they were given (Weak accept, Interview and so on).
-export const STANCES = ['Strong accept', 'Accept', 'AISF accept', 'AISF apply', 'Defer', 'Reject', 'Distance'] as const;
+// Reviews given before these were the options keep the rating they were given (Weak accept, Discuss and so on).
+export const STANCES = ['Strong accept', 'Accept', 'AISF accept', 'AISF apply', 'Defer', 'Reject', 'Distance', 'Interview'] as const;
 export type Stance = (typeof STANCES)[number];
 /** What a facilitator is asked about a fellow who has applied for membership: where the fellow stands on each
  * axis among the facilitator's own fellows who came to at least one session. */

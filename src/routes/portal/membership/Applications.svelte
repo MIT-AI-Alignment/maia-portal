@@ -22,19 +22,20 @@
 	export let as: 'exec' | 'facilitator' = 'exec';
 
 	const STATUS = { pending: 'Awaiting decision', approved: 'Accepted', declined: 'Not accepted' } as const;
-	// What a rating counts for in the lean shown beside the reviews. AISF accept, AISF apply, Defer, Distance and the like are
-	// not a point on the accept-to-reject line, so they count for nothing. Older ratings keep their weight.
+	// What a rating counts for in the lean shown beside the reviews. AISF accept, AISF apply, Defer, Distance, Interview and the
+	// like are not a point on the accept-to-reject line, so they count for nothing. Older ratings keep their weight.
 	const SCORE: Record<string, number> = {
 		'strong accept': 3, accept: 2, 'weak accept': 1, indifferent: 0, 'weak reject': -1, reject: -2, 'strong reject': -3
 	};
 	// Pill colours from Airtable's select palette, the same ones the options have in the table's rating and
-	// decision columns. The seven on offer first, then what older reviews and the Decision column can hold.
+	// decision columns. The eight on offer first, then what older reviews and the Decision column can hold.
 	// Three leave the palette so dark text stays readable: Reject is a light red for Airtable's redBright, Distance a
 	// light brown for its yellowDark1 (Airtable has no brown), and Strong reject a deeper red than Reject.
+	// Interview is a cool light gray for Airtable's grayLight1, darker than the plain grays below so the two stay apart.
 	const COLOR: Record<string, string> = {
-		'strong accept': '#93e088', accept: '#d1f7c4', 'aisf accept': '#d0f0fd', 'aisf apply': '#9cc7ff', defer: '#ffeab6', reject: '#ff8a8a', distance: '#c9a27e',
+		'strong accept': '#93e088', accept: '#d1f7c4', 'aisf accept': '#d0f0fd', 'aisf apply': '#9cc7ff', defer: '#ffeab6', reject: '#ff8a8a', distance: '#c9a27e', interview: '#cfd3d8',
 		'weak accept': '#c2f5e9', indifferent: '#eeeeee', 'weak reject': '#fee2d5', 'strong reject': '#e85d5d',
-		interview: '#cfdfff', discuss: '#ede2fe', 'auto-aisf': '#ede2fe', 'do aisf': '#ede2fe', aisf: '#ede2fe',
+		discuss: '#ede2fe', 'auto-aisf': '#ede2fe', 'do aisf': '#ede2fe', aisf: '#ede2fe',
 		'refer to aisf (auto-approved)': '#ede2fe', '(h)aisst': '#ede2fe', 'non-local reject': '#ffdaf6', tbd: '#eeeeee', 'no decision recorded': '#eeeeee'
 	};
 	const color = (option: string) => COLOR[option.toLowerCase()] ?? '#eeeeee';
