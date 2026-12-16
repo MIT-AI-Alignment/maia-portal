@@ -1,4 +1,10 @@
 <script lang="ts">
+	// The portal's design (CURRENT in design.ts) as one stylesheet for everyone, so the live portal has the
+	// look the design panel shows on localhost. On localhost the panel's own sheet comes after it and wins.
+	import { CURRENT, css as designCss } from '$lib/portal/design';
+	// The tag is spelled in two parts: a whole one in the script would be read as this component's styles.
+	const TAG = 'sty' + 'le';
+	const designSheet = `<${TAG} id="p-design-base">${designCss(CURRENT)}</${TAG}>`;
 	import '$lib/portal/portal.css';
 	import { page, updated } from '$app/stores';
 	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
@@ -309,6 +315,7 @@
 </script>
 
 <svelte:head>
+	{@html designSheet}
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
