@@ -5,7 +5,7 @@
 // treats its arguments as untrusted.
 import { SCORE_FLOOR, scoreOf } from './karma.ts';
 import { AUDIENCES, NUDGE_DAYS, mayAnswer, pollOpen, driveFolder, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, MEASURES, NOTICES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, VISIBILITY, can, directsAisf } from './model.ts';
-import { GRACE_DAYS, automatic, canSeeProject, daysQuiet, editsEntry, iconFor, leadsProject, onProject, PROJECT_ICONS, takesViewers, viewersOf } from './projects.ts';
+import { GRACE_DAYS, automatic, canSeeProject, daysQuiet, editsEntry, iconFor, leadsProject, onProject, PROJECT_ICONS } from './projects.ts';
 import { activity } from './activity.ts';
 import { canEditEvent, eventProjects, isKind } from './events.ts';
 import { COURSES, YEARS } from './courses.ts';
@@ -720,7 +720,7 @@ export const ACTIONS = {
 	},
 
 	/** Leads (and exec) edit a project's name, description and access, or mark it finished. */
-	updateProject(ctx: Ctx, id: string, patch: Partial<Pick<Project, 'name' | 'summary' | 'visibility' | 'open' | 'status' | 'icon' | 'viewers'>>): Out {
+	updateProject(ctx: Ctx, id: string, patch: Partial<Pick<Project, 'name' | 'summary' | 'visibility' | 'open' | 'status' | 'icon'>>): Out {
 		return editProject(ctx, id, true, project => {
 			const name = text(patch?.name, 80) || project.name;
 			const summary = text(patch.summary, 2000) || project.summary;
@@ -730,8 +730,6 @@ export const ACTIONS = {
 				icon: PROJECT_ICONS.includes(patch.icon ?? '') ? patch.icon! : project.icon === iconFor(project.name, project.summary) ? iconFor(name, summary) : project.icon,
 				visibility: has(VISIBILITY, patch.visibility) ? patch.visibility! : project.visibility,
 				open: typeof patch.open === 'boolean' ? patch.open : project.open,
-				// Switching viewers off takes nobody off: those already viewing stay until they stop.
-				viewers: typeof patch.viewers === 'boolean' ? patch.viewers : project.viewers,
 				status: project.status !== 'proposed' && (patch.status === 'active' || patch.status === 'closed') ? patch.status : project.status
 			};
 		});
@@ -782,22 +780,11 @@ export const ACTIONS = {
 		return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, requestIds: toggle(p.requestIds, me.id), inactiveIds: asking && inactive === true ? [...others, me.id] : others } : p)) };
 	},
 
-	/** Add yourself to a project you can see as a viewer, or take yourself off again. A viewer is listed on the
-	 * project, added to its Slack channel and given comment access to its Drive folder; nothing is asked of them
-	 * and they are not reminded. Leads can switch viewers off, which stops anyone new adding themselves. */
-	viewProject({ d, me }: Ctx, id: string): Out {
-		const project = d.projects.find(p => p.id === id);
-		if (!project || project.status !== 'active' || !canSeeProject(project, me) || onProject(project, me.id)) return;
-		if (!takesViewers(project) && !viewersOf(project).includes(me.id)) return;
-		return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, viewerIds: toggle(viewersOf(p), me.id) } : p)) };
-	},
-
 	/** A lead lets someone who asked onto the project, or turns them down. */
 	reviewJoin(ctx: Ctx, id: string, personId: string, accept: boolean): Out {
 		return editProject(ctx, id, true, project => (!project.requestIds.includes(personId) ? project : {
 			...project, requestIds: project.requestIds.filter(item => item !== personId),
 			contributorIds: accept ? [...project.contributorIds, personId] : project.contributorIds,
-			viewerIds: accept ? viewersOf(project).filter(item => item !== personId) : project.viewerIds,
 			// Someone who asked to join as inactive stays marked so once they are on; turned down, the mark goes.
 			inactiveIds: accept ? project.inactiveIds : project.inactiveIds.filter(item => item !== personId),
 			log: accept ? [placed(ctx, personId, 'joined', 'joined as a contributor'), ...project.log] : project.log
@@ -817,8 +804,6 @@ export const ACTIONS = {
 				: placed(ctx, personId, role, `became a ${role}`);
 			return {
 			...p, requestIds: p.requestIds.filter(item => item !== personId), log: note ? [note, ...p.log] : p.log,
-			// Given a place or taken off, they are no longer just a viewer.
-			viewerIds: viewersOf(p).filter(item => item !== personId),
 			inactiveIds: role ? p.inactiveIds : p.inactiveIds.filter(item => item !== personId),
 			leadIds: role === 'lead' ? [...new Set([...p.leadIds, personId])] : p.leadIds.filter(item => item !== personId),
 			contributorIds: role === 'contributor' ? [...new Set([...p.contributorIds, personId])] : p.contributorIds.filter(item => item !== personId)

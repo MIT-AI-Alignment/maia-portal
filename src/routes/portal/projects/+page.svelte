@@ -143,7 +143,7 @@
 				<li class="p-card p-pad card">
 					<div class="p-row top">
 						<h3><i class={project.icon} aria-hidden="true"></i><a class="title" href="/portal/projects/{project.id}/">{project.name}</a><span class="p-tag see" title="Who can see this project">{audience(project)}</span></h3>
-						{#if mine}<span class="p-tag organizer">{project.inactiveIds.includes(person.id) ? 'Joined, inactive' : 'Joined'}</span>{:else if project.viewerIds?.includes(person.id)}<span class="p-tag">Viewer</span>{/if}
+						{#if mine}<span class="p-tag organizer">{project.inactiveIds.includes(person.id) ? 'Joined, inactive' : 'Joined'}</span>{/if}
 					</div>
 					<p>{project.summary}</p>
 					{#if project.leadIds.length}

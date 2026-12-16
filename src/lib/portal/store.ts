@@ -222,7 +222,7 @@ export const reviewMembership = (id: string, approve: boolean) => void run('revi
 
 export const proposeProject = (draft: { name: string; summary: string; visibility?: Visibility; open?: boolean }) => run('proposeProject', draft).ids[0];
 export const reviewProject = (id: string, approve: boolean) => void run('reviewProject', id, approve);
-export const updateProject = (id: string, patch: Partial<Pick<Project, 'name' | 'summary' | 'visibility' | 'open' | 'status' | 'icon' | 'viewers'>>) => void run('updateProject', id, patch);
+export const updateProject = (id: string, patch: Partial<Pick<Project, 'name' | 'summary' | 'visibility' | 'open' | 'status' | 'icon'>>) => void run('updateProject', id, patch);
 export const setProjectActive = (id: string, active: boolean) => void run('setProjectActive', id, active);
 export const addPage = (id: string, page: { title: string; kind: PageKind; leadsOnly?: boolean }) => void run('addPage', id, page);
 export const updatePage = (id: string, pageId: string, patch: { title?: string; body?: string; open?: boolean; leadsOnly?: boolean; chart?: ChartSpec }) => void run('updatePage', id, pageId, patch);
@@ -236,7 +236,6 @@ export const setCell = (id: string, pageId: string, rowId: string, columnId: str
 export const removeRow = (id: string, pageId: string, rowId: string) => void run('removeRow', id, pageId, rowId);
 /** Returns a message when the answer is refused. */
 export const submitForm = (id: string, pageId: string, answers: Record<string, Cell>) => run('submitForm', id, pageId, answers).error;
-export const viewProject = (id: string) => void run('viewProject', id);
 export const askToJoin = (id: string, inactive = false) => void run('askToJoin', id, inactive);
 export const reviewJoin = (id: string, personId: string, accept: boolean) => void run('reviewJoin', id, personId, accept);
 /** Returns a message when the change is refused. */

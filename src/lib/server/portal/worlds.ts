@@ -36,7 +36,7 @@ const OWNED: { [K in keyof Database]: Database[K] extends unknown[] ? (row: Data
 	checkins: null
 };
 
-const ID_LISTS = ['leadIds', 'contributorIds', 'requestIds', 'inactiveIds', 'viewerIds'] as const;
+const ID_LISTS = ['leadIds', 'contributorIds', 'requestIds', 'inactiveIds'] as const;
 /** A log entry belongs to the examples when an example person wrote it. Made-up entries under a real
  * person's name (id "example-…") belong to neither side: they are kept, and shown to nobody. */
 const onSide = (entry: Project['log'][number], examples: boolean) =>
@@ -106,8 +106,8 @@ export function merge(before: Database, after: Database, examples: boolean): Dat
 			// Unchanged by this account: keep the stored row exactly as it was.
 			if (JSON.stringify(project) === JSON.stringify(onlyIds(earlier, false))) return earlier;
 			// The project as this account left it, with the people and entries it was never sent put back.
-			const { leadIds, contributorIds, requestIds, inactiveIds, viewerIds, contactId, log } = withSide(earlier, project, false);
-			return { ...project, leadIds, contributorIds, requestIds, inactiveIds, viewerIds, contactId, log };
+			const { leadIds, contributorIds, requestIds, inactiveIds, contactId, log } = withSide(earlier, project, false);
+			return { ...project, leadIds, contributorIds, requestIds, inactiveIds, contactId, log };
 		});
 	if (!examples) d.rounds = after.rounds;
 	return d;

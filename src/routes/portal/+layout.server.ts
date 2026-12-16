@@ -32,8 +32,8 @@ export type PortalServer = {
 	reminders: boolean;
 	/** Channel names in MAIA's Slack for the Checks page; null when the portal has no Slack connection. */
 	slack: string[] | null;
-	/** Whether the portal can add people to a project's Slack channel and Drive folder. */
-	connected: { slack: boolean; drive: boolean };
+	/** Whether the portal can add people to a project's Slack channel. */
+	connected: { slack: boolean };
 	/** What Atlas asked this person and when they did it, for the responsiveness on their Account page. */
 	asks: Ask[];
 	/** How on time this person is to AISF sessions, from their check-in times against everyone's (timeliness.ts). */

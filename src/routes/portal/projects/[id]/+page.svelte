@@ -16,14 +16,14 @@
 	import Select from '$lib/portal/components/Select.svelte';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import {
-		askToJoin, db, editLogEntry, leaveProject, logUpdate, me, peopleById, removeLogEntry, viewProject,
+		askToJoin, db, editLogEntry, leaveProject, logUpdate, me, peopleById, removeLogEntry,
 		reviewJoin, setProjectActive, setProjectContact, setProjectFacts, setProjectRole, updatePage, updateProject
 	} from '$lib/portal/store';
 	import { confirm } from '$lib/portal/confirm';
 	import { runsAisf } from '$lib/portal/aisf';
 	import { PROJECT_FACTS, VISIBILITY, slackId, slackUrl, type LogEntry, type Visibility } from '$lib/portal/model';
 	import { SESSION_HOURS, activity } from '$lib/portal/activity';
-	import { ICON_COLUMNS, PROJECT_ICONS, audience, automatic, canSeeProject, contactOf, editsEntry, leadsProject, listsProject, onProject, otherPages, overviewOf, pagesFor, takesViewers, viewersOf } from '$lib/portal/projects';
+	import { ICON_COLUMNS, PROJECT_ICONS, audience, automatic, canSeeProject, contactOf, editsEntry, leadsProject, listsProject, onProject, otherPages, overviewOf, pagesFor } from '$lib/portal/projects';
 	import { dayKey, shortDay } from '$lib/portal/format';
 	import { fromHtml } from '$lib/portal/rich';
 
@@ -41,19 +41,17 @@
 	$: sessions = project ? $db.events.filter(event => event.projectId === project!.id && (event.end ?? event.start) >= new Date().toISOString()).sort((a, b) => a.start.localeCompare(b.start)) : [];
 	$: name = (id: string) => $peopleById.get(id)?.name ?? 'Someone';
 	$: asked = !!project?.requestIds.includes(person.id);
-	$: viewing = !!project && viewersOf(project).includes(person.id);
 	// Logged entries plus the ones the portal counts itself (a facilitated session).
 	$: entries = project ? activity($db, project) : [];
 	$: byPerson = entries.reduce((sums, item) => sums.set(item.authorId, (sums.get(item.authorId) ?? 0) + item.hours), new Map<string, number>());
 	// Leads, then contributors, then anyone else with hours on it; by name within each.
 	$: members = project ? [
-		...project.leadIds.map(id => ({ id, place: 'lead' })), ...project.contributorIds.map(id => ({ id, place: 'contributor' })),
-		...viewersOf(project).filter(id => !onProject(project!, id)).map(id => ({ id, place: 'viewer' }))
-	// Active people first, leads before contributors, then viewers; inactive people at the bottom.
+		...project.leadIds.map(id => ({ id, place: 'lead' })), ...project.contributorIds.map(id => ({ id, place: 'contributor' }))
+	// Active people first, leads before contributors; inactive people at the bottom.
 	].map(member => ({ ...member, inactive: project!.inactiveIds.includes(member.id) }))
 		.sort((a, b) => Number(a.inactive) - Number(b.inactive) || PLACES.indexOf(a.place) - PLACES.indexOf(b.place) || name(a.id).localeCompare(name(b.id))) : [];
-	const PLACES = ['lead', 'contributor', 'viewer'];
-	const PLACE: Record<string, string> = { lead: 'Lead', contributor: 'Contributor', viewer: 'Viewer' };
+	const PLACES = ['lead', 'contributor'];
+	const PLACE: Record<string, string> = { lead: 'Lead', contributor: 'Contributor' };
 	let all = false;
 	$: stream = all ? entries : entries.slice(0, 30);
 
@@ -194,19 +192,18 @@
 		picking = false;
 		editingAbout = false;
 	}
-	// Whether the portal can reach Slack and Drive to add people as they join.
-	$: links = ($page.data.portal?.connected ?? { slack: false, drive: false }) as { slack: boolean; drive: boolean };
+	// Whether the portal can reach Slack to add people as they join.
+	$: links = ($page.data.portal?.connected ?? { slack: false }) as { slack: boolean };
 	// The dropdown beside a person: their place on the project and, for a lead, making them the point of contact.
 	function role(id: string, value: unknown) {
 		if (value === 'contact') {
 			setProjectContact(project!.id, id);
 			redo += 1; // the dropdown goes back to showing Lead
-		} else if (value !== 'viewer') problem = setProjectRole(project!.id, id, value === 'remove' ? null : (value as 'lead' | 'contributor')) ?? '';
+		} else problem = setProjectRole(project!.id, id, value === 'remove' ? null : (value as 'lead' | 'contributor')) ?? '';
 	}
 	const see = (value: unknown) => updateProject(project!.id, { visibility: value as Visibility });
 	const ROLES = [{ value: 'lead', label: 'Lead' }, { value: 'contributor', label: 'Contributor' }, { value: 'remove', label: 'Remove from project' }];
 	const CONTACT = { value: 'contact', label: 'Make point of contact' };
-	const VIEWER = { value: 'viewer', label: 'Viewer' };
 </script>
 
 <svelte:head><title>{project?.name ?? 'Project'} | MAIA portal</title></svelte:head>
@@ -229,10 +226,6 @@
 						{stepped ? 'Mark myself active' : 'Mark myself inactive'}
 					</button>
 					<button title="Take yourself off this project. Your logged activity stays." type="button" class="p-btn danger" on:click={leave}><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>Leave project</button>
-				{:else if inside && project.status === 'active' && (viewing || takesViewers(project))}
-					<button type="button" class="p-btn" aria-pressed={viewing} title={viewing ? 'Take yourself off the project’s people list' : 'You are listed on the project as a viewer, added to its Slack channel and can comment in its Drive folder'} on:click={() => viewProject(project.id)}>
-						{viewing ? 'Stop viewing' : 'Add myself as viewer'}
-					</button>
 				{/if}
 				{#if !mine && inside && project.status === 'active' && project.open}
 					{#if asked}
@@ -273,11 +266,10 @@
 								{:else if (channel && !looking) || (!channel && about.slack)}
 									<label class="p-field"><span>Channel name</span><input class="p-input" bind:value={about.slack} maxlength="90" title="The channel’s name as Slack shows it, for example aisf-facilitators" /></label>
 								{/if}
-								<label class="p-field"><span>Google Drive folder</span><input class="p-input" type="url" bind:value={about.drive} maxlength="300" placeholder="Paste the folder’s address" title="The address of the project’s Drive folder. People added to the project are given access to it." /></label>
-								<div class="auto" title="When someone is added to the project they are added to the Slack channel and given the Drive folder. Leaving the project does not take either away.">
+								<label class="p-field"><span>Google Drive folder</span><input class="p-input" type="url" bind:value={about.drive} maxlength="300" placeholder="Paste the folder’s address" title="The address of the project’s Drive folder, linked from the Overview." /></label>
+								<div class="auto" title="When someone is added to the project they are added to the Slack channel. Leaving the project does not take them out of it.">
 									<span class="p-small p-muted">Added automatically</span>
 									<span class="p-tag" class:on={links.slack}>Slack {links.slack ? 'connected' : 'not connected'}</span>
-									<span class="p-tag" class:on={links.drive}>Drive {links.drive ? 'connected' : 'not connected'}</span>
 								</div>
 								<div class="p-field"><span>Symbol</span>
 									<button type="button" class="p-btn pick" aria-expanded={picking} title="Choose the symbol shown beside the project’s name" on:click={() => (picking = !picking)}>
@@ -324,9 +316,9 @@
 								<Avatar name={name(member.id)} small />
 								<span class="grow">{#if member.id === contact}<span class="contact" title="Point of contact"><Who id={member.id} /></span>{:else}<Who id={member.id} />{/if}</span>
 								<span class="state p-muted">{member.inactive ? 'Inactive' : ''}</span>
-								<span class="p-num sum">{member.place === 'viewer' ? '' : `${byPerson.get(member.id) ?? 0} h`}</span>
+								<span class="p-num sum">{byPerson.get(member.id) ?? 0} h</span>
 								{#if lead}
-									{#key redo}<Select small value={member.place} options={member.place === 'viewer' ? [VIEWER, ...ROLES] : member.place === 'lead' && member.id !== contact ? [ROLES[0], CONTACT, ...ROLES.slice(1)] : ROLES} label="Place of {name(member.id)} on the project" on:change={event => role(member.id, event.detail)} />{/key}
+									{#key redo}<Select small value={member.place} options={member.place === 'lead' && member.id !== contact ? [ROLES[0], CONTACT, ...ROLES.slice(1)] : ROLES} label="Place of {name(member.id)} on the project" on:change={event => role(member.id, event.detail)} />{/key}
 								{:else}
 									<span class="p-muted place">{PLACE[member.place]}</span>
 								{/if}
@@ -365,7 +357,6 @@
 								<div class="p-field"><span>Joining</span>
 									<Select value={project.open ? 'open' : 'closed'} label="Joining" options={[{ value: 'open', label: 'Anyone who can see it can ask to join' }, { value: 'closed', label: 'Only leads add people' }]} on:change={event => updateProject(project.id, { open: event.detail === 'open' })} />
 								</div>
-								<label class="tick" title="Anyone who can see the project can add themselves as a viewer: listed on it, added to its Slack channel, and able to comment in its Drive folder"><input type="checkbox" checked={takesViewers(project)} on:change={event => updateProject(project.id, { viewers: event.currentTarget.checked })} /> Allow viewers</label>
 								<!-- Who can open each page. Pages are not added here. -->
 								<div class="p-field"><span>Page access</span>
 									<ul class="pagelist">
@@ -493,8 +484,6 @@
 	.stream .edit { gap: 10px; }
 	.stream .note .what { color: var(--maia-muted); }
 	.stream .acts { white-space: nowrap; }
-	.tick { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
-	.tick input { accent-color: var(--maia-accent); width: 16px; height: 16px; }
 	.stream li.p-muted { display: block; }
 	@media (max-width: 900px) {
 		.activity { grid-template-columns: minmax(0, 1fr); }

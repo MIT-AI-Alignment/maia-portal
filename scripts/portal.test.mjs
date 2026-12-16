@@ -321,25 +321,10 @@ test('projects: proposals need an exec, access follows the project, and the logb
 	// The only lead can leave; the project then shows on Checks as having no lead.
 	assert.deepEqual(ACTIONS.leaveProject(ctx(member, d), id).projects[0].leadIds.includes(member.id), false);
 
-	// Anyone who can see a project adds themselves as a viewer: listed on it, never on it, and off again the same way.
 	const third = world.people.find(p => p.role === 'member' && p.id !== member.id && p.id !== other.id);
-	let watched = ACTIONS.viewProject(ctx(third, d), id);
-	assert.deepEqual(watched.projects[0].viewerIds, [third.id]);
-	assert.equal(onProject(watched.projects[0], third.id), false);
-	assert.equal(ACTIONS.logUpdate(ctx(third, watched), id, { date: '2026-11-24', hours: 1, text: 'Just watching' }), undefined);
-	assert.equal(ACTIONS.viewProject(ctx(other, watched), id), undefined);
-	assert.equal(ACTIONS.viewProject(ctx(as('fellow'), watched), id), undefined);
-	// A viewer who is given a place stops being a viewer.
-	assert.deepEqual(ACTIONS.setProjectRole(ctx(member, watched), id, third.id, 'contributor').projects[0].viewerIds, []);
-	assert.deepEqual(ACTIONS.viewProject(ctx(third, watched), id).projects[0].viewerIds, []);
-	// Leads can switch viewers off: nobody new adds themselves, and whoever is viewing can still stop.
-	assert.equal(ACTIONS.updateProject(ctx(other, d), id, { viewers: false }), undefined);
-	const shut = ACTIONS.updateProject(ctx(member, watched), id, { viewers: false });
-	assert.deepEqual(ACTIONS.viewProject(ctx(third, shut), id).projects[0].viewerIds, []);
-	assert.equal(ACTIONS.viewProject(ctx(third, ACTIONS.updateProject(ctx(member, d), id, { viewers: false })), id), undefined);
-	// Changes of place are noted: a viewer made a contributor joined, a contributor made a lead became one, and so on.
+	// Changes of place are noted: someone made a contributor joined, a contributor made a lead became one, and so on.
 	const top = db => db.projects[0].log[0];
-	let moved = ACTIONS.setProjectRole(ctx(member, watched), id, third.id, 'contributor');
+	let moved = ACTIONS.setProjectRole(ctx(member, d), id, third.id, 'contributor');
 	assert.deepEqual([top(moved).authorId, top(moved).status, top(moved).text], [third.id, 'joined', 'joined as a contributor']);
 	const count = moved.projects[0].log.length;
 	assert.equal(ACTIONS.setProjectRole(ctx(member, moved), id, third.id, 'contributor').projects[0].log.length, count);

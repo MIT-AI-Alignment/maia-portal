@@ -4,8 +4,6 @@ import type { LogEntry, Person, Project } from './model.ts';
 
 export const onProject = (project: Project, personId: string) =>
 	project.leadIds.includes(personId) || project.contributorIds.includes(personId);
-/** People who added themselves to follow the project without being on it. */
-export const viewersOf = (project: Project) => project.viewerIds ?? [];
 /** Its leads, and exec; a private project is run by its leads alone. */
 export const leadsProject = (project: Project, person: Person) => project.leadIds.includes(person.id) || (can(person.role, 'approvals') && canSeeProject(project, person));
 
@@ -13,8 +11,6 @@ export const leadsProject = (project: Project, person: Person) => project.leadId
  * became a lead, went inactive) and the automatic ones included. Whoever wrote an entry: their own logged work. */
 export const editsEntry = (project: Project, person: Person, entry: LogEntry) =>
 	leadsProject(project, person) || (!entry.status && !entry.id.startsWith('auto:') && entry.authorId === person.id);
-/** Whether a project takes viewers: on unless its leads switched it off. */
-export const takesViewers = (project: Project) => project.viewers !== false;
 
 /** Who to go to about a project: the lead named for it, otherwise the first lead. */
 export const contactOf = (project: Project) => (project.contactId && project.leadIds.includes(project.contactId) ? project.contactId : project.leadIds[0]);

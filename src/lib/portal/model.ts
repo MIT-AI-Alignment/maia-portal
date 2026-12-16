@@ -502,7 +502,7 @@ export type ChartSpec = {
 export const NUDGE_DAYS = 10;
 
 // Where a project talks. The portal keeps records; conversation happens in Slack.
-// People added to a project are added to its Slack channel and given its Drive folder.
+// People added to a project are added to its Slack channel. Its Drive folder is only a link: sharing is done in Drive.
 export const PROJECT_FACTS = { slack: 'Slack channel', drive: 'Google Drive folder' } as const;
 /** The id in a Drive folder's address, or empty when the address is not a folder's. */
 export const driveFolder = (value: string) => value.trim().match(/^https:\/\/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/([A-Za-z0-9_-]{10,})/)?.[1] ?? '';
@@ -539,10 +539,6 @@ export type Project = {
 	requestIds: string[];
 	/** People on the project who are marked inactive: no reminders. */
 	inactiveIds: string[];
-	/** People who added themselves as viewers: listed on the project and in its Slack channel, with nothing asked of them. */
-	viewerIds?: string[];
-	/** False once its leads switched viewers off. Unset, anyone who can see the project can add themselves as one. */
-	viewers?: boolean;
 	links: { label: string; url: string }[];
 	/** Standing facts shown on the project page. An empty one is not shown. */
 	facts?: ProjectFacts;
