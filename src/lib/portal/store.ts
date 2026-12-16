@@ -143,11 +143,12 @@ export function signIn(email: string, name?: string, role: Role = 'member'): Per
 	return person;
 }
 
-export async function signOut() {
+/** `to` is where sign-in leads afterwards. */
+export async function signOut(to = '') {
 	if (get(live)) {
 		await fetch('/portal/auth/signout', { method: 'POST' }).catch(() => undefined);
 		// A full load, so nothing of the signed-in person's data stays in memory.
-		location.assign('/portal/login/');
+		location.assign(to ? `/portal/login/?next=${encodeURIComponent(to)}` : '/portal/login/');
 	} else sessionId.set(null);
 }
 

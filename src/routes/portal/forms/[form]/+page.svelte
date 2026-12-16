@@ -4,11 +4,12 @@
 	// without sending the rest twice.
 	import { page } from '$app/stores';
 	import { tick } from 'svelte';
+	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import Select from '$lib/portal/components/Select.svelte';
 	import DateField from '$lib/portal/components/DateField.svelte';
 	import { dayKey } from '$lib/portal/format';
-	import { me } from '$lib/portal/store';
+	import { me, signOut } from '$lib/portal/store';
 	import { asked, FILE_LIMIT, FILES_MOST, fileType, mayFill, money, PORTAL_FORMS, problems, type Answers, type PortalForm } from '$lib/portal/portalForms';
 
 	type Attached = { key: number; name: string; size: number; blob: Blob; type: string; preview: string; sent: boolean; problem: string };
@@ -158,6 +159,12 @@
 	{:else}
 		<div class="p-head"><h1>{open.title}<PageHelp /></h1></div>
 		<form class="p-card" bind:this={node} on:submit|preventDefault={send} novalidate>
+			<!-- Whose name and email go with the answers. -->
+			<div class="account">
+				<Avatar name={$me?.name ?? ''} />
+				<span class="who"><strong>{$me?.name}</strong><span class="p-small p-muted p-cut">{address}</span></span>
+				{#if !record}<button type="button" class="p-btn quiet small" title="Sign out and send this as someone else" disabled={sending} on:click={() => signOut($page.url.pathname)}>Switch account</button>{/if}
+			</div>
 			<fieldset disabled={sending || !!record}>
 				{#each asked(open, answers) as field (field.id)}
 					{@const error = wrong[field.id]}
@@ -222,6 +229,10 @@
 </div>
 
 <style>
+	.account { display: flex; align-items: center; gap: 10px; padding: 14px 20px 0; }
+	.account .p-btn { margin-right: -8px; }
+	.who { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35; }
+	.who strong { font-weight: 600; }
 	fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 16px; margin: 0; padding: 20px; border: 0; min-width: 0; }
 	.p-field { grid-column: 1 / -1; min-width: 0; }
 	.p-field.half { grid-column: auto; }
@@ -264,6 +275,7 @@
 	.after { margin-top: 16px; }
 
 	@media (max-width: 640px) {
+		.account { padding: 12px 16px 0; }
 		fieldset { padding: 16px; }
 		footer { flex-direction: column; align-items: stretch; padding: 0 16px 16px; }
 		footer .p-btn { height: 44px; }
