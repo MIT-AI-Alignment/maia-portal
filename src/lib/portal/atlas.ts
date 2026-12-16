@@ -13,6 +13,7 @@
 //  - the week's attendance, to the AISF directors, once its last session is a day past;
 //  - a seat that opened for someone on a member meeting's waiting list;
 //  - how many came, to whoever added an event, once it is over;
+//  - to add their photos to MAIA's drive, to the people who ran an event, once it is over;
 //  - a facilitator's fellows who applied for membership and are waiting on their feedback: one list, at most once a day,
 //    when an application has come in since the last one;
 //  - news: a membership application approved, being added to a project, a fellow placed in a cohort;
@@ -25,16 +26,16 @@
 import { WEEKS, WEEK_TOPICS, attended, movement, sessionOf } from './aisf.ts';
 import { running } from './activity.ts';
 import { isMeeting, seesMeetings } from './meetings.ts';
-import { seats, sectionPlace, signupOf } from './events.ts';
+import { organizersOf, photoFolder, seats, sectionPlace, signupOf, takesPhotos } from './events.ts';
 import { notices, type Deed } from './notices.ts';
-import { can, directsAisf, isExample, type Database, type NoticeKind, type Person } from './model.ts';
+import { can, directsAisf, isExample, type Database, type NoticeKind, type Person, type PortalEvent } from './model.ts';
 
 export type Reminder = {
 	key: string; personId: string; kind: NoticeKind; text: string;
 	/** Small print, only where there is some that matters: who else is coming, fellows joining from elsewhere.
 	 * Slack shows it small and grey. Most reminders say everything in `text`. */
 	note?: string;
-	/** The page that deals with it, and what its button says. */
+	/** The page that deals with it (a portal path, or a full address outside it), and what its button says. */
 	href: string; action: string;
 	/** A second thing the person may want instead, such as saying they cannot come. */
 	also?: { action: string; href: string; do?: Deed };
@@ -89,8 +90,8 @@ const board = (week: number) => `/portal/aisf/?view=attendance&tab=facilitators&
 const weekOf = (now: Date) => Math.floor(now.getTime() / (7 * DAY));
 
 /** `seen` gives what one person may see (the server's view.ts), so their to-do list is worked out, and worded,
- * from only that. */
-export function reminders(d: Database, now = new Date(), seen: (person: Person) => Database = () => d, sent: ReadonlySet<string> = new Set()): Reminder[] {
+ * from only that. `calendar` is the events on MAIA's public calendar, which are not in the database. */
+export function reminders(d: Database, now = new Date(), seen: (person: Person) => Database = () => d, sent: ReadonlySet<string> = new Set(), calendar: PortalEvent[] = []): Reminder[] {
 	const people = new Map(d.people.filter(p => !isExample(p.id)).map(p => [p.id, p]));
 	const out: Reminder[] = [];
 	const add = (person: Person | undefined, reminder: Omit<Reminder, 'personId'>) => {
@@ -264,6 +265,19 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 			key: `after:${event.id}`, kind: 'sessions', href: `/portal/events/?tab=checkin&event=${event.id}`, action: 'Open check-in',
 			text: expected ? `${came} of ${expected} who signed up checked in at ${event.title}.` : `${count(came, 'person').replace('persons', 'people')} checked in at ${event.title}.`
 		});
+	}
+
+	// Photos, to the people who ran an event, from when it ends until three days after.
+	for (const event of [...d.events, ...calendar.filter(item => !d.events.some(other => other.id === item.id))]) {
+		const over = now.getTime() - new Date(event.end ?? new Date(event.start).getTime() + 2 * HOUR).getTime();
+		if (isExample(event.id) || !takesPhotos(event) || over < 0 || over > 3 * DAY) continue;
+		for (const id of organizersOf(d, event)) {
+			add(people.get(id), {
+				key: `photos:${event.id}:${id}`, kind: 'sessions', href: photoFolder(event), action: 'Add photos',
+				text: `Did anyone take photos at ${event.title}? Please add them to MAIA’s drive.`,
+				note: 'Make a folder with the event’s name and date, and put them in it.'
+			});
+		}
 	}
 
 	// Fellows who applied for membership and have no feedback from this facilitator yet: one message with the whole

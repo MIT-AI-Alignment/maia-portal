@@ -19,6 +19,7 @@
 // reminder is claimed in portal.atlas_sent before it is sent, so it goes once.
 import { env } from '$env/dynamic/private';
 import { load, save, sql, transact } from './db.ts';
+import { calendarsFor } from './calendars.ts';
 import { view } from './view.ts';
 import { perform, Refused } from './act.ts';
 import { maySignIn, reached } from './gate.ts';
@@ -47,6 +48,8 @@ export type AtlasRun = {
 
 const token = () => env.ATLAS_SLACK_TOKEN || '';
 const origin = () => (env.PORTAL_ORIGIN || 'https://mitaialignment.org').replace(/\/$/, '');
+/** A reminder's page as a full address: most are portal paths, a few (the photo folder) are elsewhere. */
+const address = (href: string) => (href.startsWith('https://') ? href : `${origin()}${href}`);
 /** Whether Slack can tell the portal a button was pressed (api/slack checks each call against this secret). */
 const interactive = () => !!env.ATLAS_SIGNING_SECRET;
 /** The changes a button in Slack may make. */
@@ -63,7 +66,7 @@ async function slack(method: string, body: Record<string, string>) {
 /** The message as plain text: what a notification and a screen reader get, each reminder with its link. */
 const message = (person: Person, list: Reminder[], name: (id: string) => string) => {
 	const first = person.name.split(' ')[0];
-	const line = (reminder: Reminder) => named(`${reminder.text} <${origin()}${reminder.href}|${reminder.action}>`, name);
+	const line = (reminder: Reminder) => named(`${reminder.text} <${address(reminder.href)}|${reminder.action}>`, name);
 	return list.length === 1 ? `${list[0].news ? '' : `Hi ${first}. `}${line(list[0])}` : `Hi ${first}. A few things from MAIA:\n${list.map(item => `• ${line(item)}`).join('\n')}`;
 };
 
@@ -79,7 +82,7 @@ const blocks = (person: Person, list: Reminder[], name: (id: string) => string, 
 			type: 'button', text: plainText(action), action_id: `do:${id}`, value: JSON.stringify({ n: deed.name, a: deed.args, d: deed.done, t: deed.then }),
 			...(deed.confirm ? { confirm: { title: plainText(deed.confirm.title), text: plainText(deed.confirm.text), confirm: plainText(deed.confirm.yes), deny: plainText(deed.confirm.no) } } : {})
 		}
-		: { type: 'button', text: plainText(action), action_id: `open:${id}`, url: `${origin()}${href}` };
+		: { type: 'button', text: plainText(action), action_id: `open:${id}`, url: address(href) };
 	const text = (words: string) => ({ type: 'mrkdwn', text: named(words, name) });
 	return [
 		...(greet && list.length > 1 ? [{ type: 'section', text: text(`Hi ${first}. A few things from MAIA:`) }] : []),
@@ -284,7 +287,8 @@ export async function runAtlas({ send }: { send: boolean }): Promise<AtlasRun> {
 	const d = await load(sql());
 	const already = new Set((await sql()<{ key: string }[]>`select key from portal.atlas_sent`).map(row => row.key));
 	const now = new Date();
-	const everything = reminders(d, now, person => view(d, person), already);
+	const { calendar } = await calendarsFor(fetch, null);
+	const everything = reminders(d, now, person => view(d, person), already, calendar);
 	const all = everything.filter(reminder => !already.has(reminder.key));
 	// Kinds of news this is the first sending run to know: what is already true is recorded, not sent.
 	const firstSeen = NEWS.filter(kind => !already.has(`baseline:${kind}`));
@@ -402,7 +406,7 @@ export async function runAtlas({ send }: { send: boolean }): Promise<AtlasRun> {
 		run.sent++;
 		// The same news on their phone, where they have the MAIA app (push.ts); nothing happens without it.
 		const first = named(list[0].text, plain).replace(/[*_~`]/g, '');
-		await pushTo(person.id, { title: list.length === 1 ? 'MAIA' : `MAIA: ${list.length} things for you`, body: first, href: list[0].href }).catch(() => 0);
+		await pushTo(person.id, { title: list.length === 1 ? 'MAIA' : `MAIA: ${list.length} things for you`, body: first, href: list[0].href.startsWith('/') ? list[0].href : '/portal/events/' }).catch(() => 0);
 		// Slack allows about one message a second.
 		await new Promise(resolve => setTimeout(resolve, 1100));
 	}

@@ -1,6 +1,6 @@
 // Events added through the portal: who may add and change them, how people sign up,
 // and how full each section of a meeting is.
-import { EVENT_KINDS, PLACES, can } from './model.ts';
+import { EVENT_KINDS, PLACES, can, isExample } from './model.ts';
 import type { Database, EventKind, EventSection, Person, PortalEvent, Project } from './model.ts';
 import { onProject } from './projects.ts';
 
@@ -16,8 +16,32 @@ export function canEditEvent(d: Database, person: Person, event: PortalEvent): b
 }
 
 /** The kind an event most likely is, from the project it is added for. */
-export const kindFor = (project: Project | undefined): EventKind =>
+export const kindFor = (project: Pick<Project, 'name'> | undefined): EventKind =>
 	!project ? 'other' : /member meeting|^mm\b/i.test(project.name) ? 'meeting' : /speaker|talk/i.test(project.name) ? 'speaker' : /social|bonding|game|dinner/i.test(project.name) ? 'social' : 'other';
+
+/** An event's kind. One from a MAIA calendar carries none, so it is read from the title. */
+const kindOf = (event: PortalEvent): EventKind => event.kind ?? kindFor({ name: event.title });
+
+/** Where this academic year's event photos go in MAIA's shared drive: Photos / AY 2026-27, where speaker events
+ * have a folder of their own. Change both when the next year's folders are made. */
+const PHOTOS = 'https://drive.google.com/drive/folders/1OcwfQbum5z6DNokn3uKAwBrFc6jt3zMB';
+const SPEAKER_PHOTOS = 'https://drive.google.com/drive/folders/1bdpdMCW3YRo5fRBoZvwoNjAbNQxGOx1D';
+export const photoFolder = (event: PortalEvent) => (kindOf(event) === 'speaker' ? SPEAKER_PHOTOS : PHOTOS);
+
+/** Whether an event is one to photograph: not an AISF session, a project's own working session (the ones that send
+ * invitations), or an all-day entry such as a deadline. */
+export const takesPhotos = (event: PortalEvent) => event.source !== 'aisf' && !event.invite && event.start.length > 10;
+
+/** Who ran an event: whoever added it, and the leads of its project, or everyone on the project while it has no lead.
+ * An event from a MAIA calendar names no project, so it counts as the project that runs its kind (speaker events,
+ * socials, member meetings); one whose title says none of these has nobody. */
+export function organizersOf(d: Pick<Database, 'people' | 'projects'>, event: PortalEvent): string[] {
+	const kind = kindOf(event);
+	const projects = d.projects.filter(p => p.status === 'active' && !isExample(p.id)
+		&& (event.source === 'calendar' ? kind !== 'other' && kindFor(p) === kind : p.id === event.projectId));
+	const ran = new Set([event.createdBy, ...projects.flatMap(p => (p.leadIds.length ? p.leadIds : p.contributorIds.filter(id => !p.inactiveIds.includes(id))))]);
+	return d.people.filter(p => ran.has(p.id) && can(p.role, 'organizerEvents')).map(p => p.id);
+}
 
 /** The service an RSVP link goes to, for the button's wording. */
 export const rsvpHost = (url = '') => (/(^|\.|\/)(lu\.ma|luma\.com)\b/i.test(url) ? 'Luma' : /partiful\.com/i.test(url) ? 'Partiful' : '');

@@ -1254,6 +1254,28 @@ test('Atlas asks for the week’s form once the session is over, and tells whoev
 	assert.equal(after('2030-01-07T00:00:00Z'), undefined);
 });
 
+test('Once an event is over, the people who ran it are asked for photos', () => {
+	const [lead, helper, fellow] = [{ id: 'ph-lead', name: 'Lee Lead', email: '', role: 'organizer' }, { id: 'ph-help', name: 'Hal Helper', email: '', role: 'organizer' }, { id: 'ph-fellow', name: 'Fay Fellow', email: '', role: 'fellow' }];
+	const project = (id, name, leadIds, contributorIds) => ({ ...world.projects[0], id, name, status: 'active', tool: undefined, leadIds, contributorIds, inactiveIds: [], log: [] });
+	const d = { ...world, people: [lead, helper, fellow], cohorts: [], register: [], switches: [], membership: [], thanks: [], projects: [project('ph-speakers', 'Speaker events', [], [helper.id, fellow.id]), project('ph-socials', 'Socials', [lead.id], [helper.id])], events: [] };
+	const event = { id: 'ph-1', title: 'Board games', start: '2030-01-05T21:00:00Z', end: '2030-01-05T23:00:00Z', audience: 'members', source: 'portal', kind: 'social', projectId: 'ph-socials', createdBy: helper.id };
+	const asked = (events, calendar, at = '2030-01-06T00:00:00Z') => reminders({ ...d, events }, new Date(at), undefined, undefined, calendar).filter(r => r.key.startsWith('photos:'));
+	// Whoever added it and the project's lead, from its end until three days after.
+	assert.deepEqual(asked([event]).map(r => r.personId).sort(), [helper.id, lead.id].sort());
+	assert.equal(asked([event], [], '2030-01-05T22:00:00Z').length, 0);
+	assert.equal(asked([event], [], '2030-01-09T00:00:00Z').length, 0);
+	// A calendar event goes by its title; a project with no lead is everyone on it who is an organizer.
+	const talk = { id: 'cal-1', title: '[Speaker Event] Ada Lovelace', start: event.start, end: event.end, audience: 'everyone', source: 'calendar' };
+	const [only, ...more] = asked([], [talk]);
+	assert.equal(only.personId, helper.id);
+	assert.equal(more.length, 0);
+	assert.notEqual(only.href, asked([event])[0].href, 'speaker events have their own folder');
+	assert.equal(asked([], [{ ...talk, title: 'Rock climbing' }]).length, 0);
+	// Not deadlines, nor a project's own sessions.
+	assert.equal(asked([], [{ ...talk, start: '2030-01-05', end: '2030-01-06' }]).length, 0);
+	assert.equal(asked([{ ...event, invite: true }]).length, 0);
+});
+
 test('Atlas says what one press in Slack does, and the change is one the portal allows that person', () => {
 	const cohort = world.cohorts.find(c => c.facilitatorIds.length && world.people.some(p => p.cohortId === c.id));
 	const session = sessionOf(world, cohort.id, 3);

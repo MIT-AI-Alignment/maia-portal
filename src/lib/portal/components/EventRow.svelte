@@ -4,7 +4,8 @@
 	import { cubicOut } from 'svelte/easing';
 	import Who from './Who.svelte';
 	import { db, me, registerSection, toggleRsvp } from '../store';
-	import { canEditEvent, rsvpHost, seats, sectionPlace, signupOf } from '../events';
+	import { canEditEvent, photoFolder, rsvpHost, seats, sectionPlace, signupOf, takesPhotos } from '../events';
+	import { can } from '../model';
 	import { editing } from '../eventEdit';
 	import { day, dayNumber, monthShort, time } from '../format';
 	import { AUDIENCE_LABEL } from '../schedule';
@@ -23,6 +24,8 @@
 	$: mine = $me ? signupOf(event, $me.id) : undefined;
 	$: editable = !!$me && canEditEvent($db, $me, event);
 	$: host = rsvpHost(event.url);
+	// Organizers add photos of an event once it is over (Atlas reminds the ones who ran it).
+	$: photos = past && !!$me && can($me.role, 'organizerEvents') && takesPhotos(event) ? photoFolder(event) : '';
 	let open = false;
 	$: start = time(event.start);
 	$: hours = start ? start + (event.end ? '–' + time(event.end) : '') : 'All day';
@@ -50,6 +53,7 @@
 				{#each event.readings as item}<li class="p-cut">{#if item.url}<a class="p-link out" href={item.url} target="_blank" rel="noopener">{item.title}</a>{:else}{item.title}{/if}</li>{/each}
 			</ol>
 		{/if}
+		{#if photos}<div class="p-small photos"><a class="p-link" href={photos} target="_blank" rel="noopener" title="Opens the photo folder in MAIA’s drive. Make a folder with the event’s name and date, and put the photos in it.">Add photos</a></div>{/if}
 	</div>
 	{#if event.source === 'portal'}
 		<div class="side">
@@ -101,6 +105,7 @@
 	.date strong { font-size: 18px; font-weight: 600; color: var(--maia-ink); }
 	.title { font-weight: 600; }
 	.title a:hover { color: var(--maia-accent); }
+	.photos { margin-top: 4px; }
 	.description { margin-top: 2px; }
 	.readings li { display: list-item; }
 	.readings { margin: 4px 0 0; padding-left: 18px; list-style: decimal; display: flex; flex-direction: column; gap: 2px; }
