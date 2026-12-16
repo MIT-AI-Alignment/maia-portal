@@ -43,8 +43,19 @@
 	$: person = $me!;
 	$: isExec = can(person.role, 'approvals');
 	$: exec = as === 'exec' && isExec;
-	// Exec open on what is theirs to review; facilitators have no filter, their list is laid out by stage.
-	let filter = 'todo';
+	// Exec filter on three things at once: whether they have reviewed it, where its decision stands and whether its
+	// facilitators have written. They open on what is theirs to review among those awaiting a decision.
+	// Facilitators have no filters: their list is laid out by stage.
+	type Review = 'todo' | 'done' | 'any';
+	type Status = 'pending' | 'held' | 'approved' | 'declined' | 'flagged' | 'all';
+	type Feedback = 'any' | 'given' | 'awaited';
+	const START = { review: 'todo' as Review, status: 'pending' as Status, feedback: 'any' as Feedback, order: 'newest' };
+	let review: Review = START.review;
+	let status: Status = START.status;
+	let feedback: Feedback = START.feedback;
+	let order = START.order;
+	const reset = () => ({ review, status, feedback, order } = START);
+	$: filtered = review !== START.review || status !== START.status || feedback !== START.feedback || order !== START.order || !!query.trim();
 	// Hide what other reviewers said, to rate without being swayed. A preference of this browser only.
 	const HIDE_KEY = 'maia-portal:hide-others-reviews';
 	let hideOthers = false;
@@ -97,10 +108,19 @@
 		}, []);
 	const fileUrl = (m: MembershipApplication, name: string) => `/portal/api/file/${m.id}/${encodeURIComponent(name)}`;
 	// In your own queue the application you have open stays put after you save, until you close it.
-	$: list = mine
-		.filter(m => filter === 'all' || (filter === 'todo' ? m.status === 'pending' && (!own(m) || m.id === open) : filter === 'flagged' ? !!m.airtable?.flag : m.status === filter))
-		.filter(m => !query.trim() || m.name.toLowerCase().includes(query.trim().toLowerCase()))
-		.sort((a, b) => b.at.localeCompare(a.at));
+	$: matches = (m: MembershipApplication, f: { review: Review; status: Status; feedback: Feedback }) =>
+		(f.review === 'any' || (f.review === 'todo' ? !own(m) || m.id === open : !!own(m))) &&
+		(f.status === 'all' || (f.status === 'flagged' ? !!m.airtable?.flag : f.status === 'held' ? held(m) : m.status === f.status)) &&
+		(f.feedback === 'any' || (f.feedback === 'given' ? !!(m.context ?? []).length : awaited(m))) &&
+		(!query.trim() || m.name.toLowerCase().includes(query.trim().toLowerCase()));
+	// How many each choice would show, given the other two filters as they are.
+	$: counted = (patch: Partial<{ review: Review; status: Status; feedback: Feedback }>) => mine.filter(m => matches(m, { review, status, feedback, ...patch })).length;
+	const SORTS: Record<string, (a: MembershipApplication, b: MembershipApplication) => number> = {
+		newest: (a, b) => b.at.localeCompare(a.at),
+		oldest: (a, b) => a.at.localeCompare(b.at),
+		fewest: (a, b) => a.reviews.length - b.reviews.length || a.at.localeCompare(b.at)
+	};
+	$: list = mine.filter(m => matches(m, { review, status, feedback })).sort(SORTS[order] ?? SORTS.newest);
 	// Exec filter one list. A facilitator's list is laid out by stage: what is waiting on them first,
 	// then what they have given feedback on, moving down as exec decide. An application exec decide
 	// before the facilitator gets to it goes straight to its outcome.
@@ -108,19 +128,17 @@
 	// Exec's own queue is split the same way: a fellow whose facilitator has not written yet waits below
 	// the rest, so the applications that have everything they are going to get come first.
 	$: awaited = (m: MembershipApplication) => !!cohort(m) && !(m.context ?? []).length;
-	$: groups = exec ? (filter === 'todo' ? [
+	$: groups = exec ? (review === 'todo' && feedback === 'any' ? [
 		{ label: 'Ready for your review', items: list.filter(m => !awaited(m)), empty: 'Nothing is waiting on you.' },
 		{ label: 'Waiting on facilitator feedback', items: list.filter(m => awaited(m)), empty: '' }
-	].filter((group, index) => index === 0 || group.items.length) : [{ label: '', items: list, empty: 'No applications match.' }]) : [
+	].filter((group, index) => index === 0 || group.items.length) : [{ label: '', items: list, empty: 'No applications match these filters.' }]) : [
 		{ label: 'Waiting for your feedback', items: found.filter(m => m.status === 'pending' && !said(m)), empty: 'Nothing is waiting on you.' },
 		{ label: 'Awaiting decision', items: found.filter(m => m.status === 'pending' && said(m)), empty: '' },
 		{ label: 'Accepted', items: found.filter(m => m.status === 'approved'), empty: '' },
 		{ label: 'Not accepted', items: found.filter(m => m.status === 'declined'), empty: '' }
 	].filter((group, index) => index === 0 || group.items.length);
-	// Counts leave out the example application.
-	$: count = (status: string) => mine.filter(m => m.status === status).length;
-	$: todo = mine.filter(m => m.status === 'pending' && !own(m)).length;
 	$: flags = mine.filter(m => m.airtable?.flag).length;
+	$: holds = mine.filter(m => held(m)).length;
 	$: cohort = (m: MembershipApplication) => $peopleById.get(m.personId ?? '')?.cohortId;
 	$: reviewer = (id: string) => $peopleById.get(id)?.name ?? id;
 	$: own = (m: MembershipApplication) => (exec ? m.reviews.find(r => r.by === person.id) : said(m));
@@ -181,7 +199,7 @@
 		const wanted = $page.url.searchParams.get('open');
 		const m = wanted && mine.find(item => item.id === wanted);
 		if (!m) return;
-		filter = 'all';
+		({ review, status, feedback } = { review: 'any', status: 'all', feedback: 'any' });
 		toggle(m);
 		await tick();
 		document.getElementById(`app-${m.id}`)?.scrollIntoView({ block: 'start' });
@@ -225,17 +243,43 @@
 {/if}
 
 <section class="p-card">
-	<header>
+	<header class:stacked={exec}>
 		<div class="filters">
 			<input class="p-input" type="search" bind:value={query} placeholder="Search applicants" aria-label="Search applicants" />
-			{#if exec}<Select bind:value={filter} label="Show" options={[
-				{ value: 'todo', label: `Waiting for your review (${todo})` },
-				{ value: 'pending', label: `Awaiting decision (${count('pending')})` }, { value: 'approved', label: `Accepted (${count('approved')})` },
-				{ value: 'declined', label: `Not accepted (${count('declined')})` }, ...(flags ? [{ value: 'flagged', label: `Flagged (${flags})` }] : []), { value: 'all', label: `All (${mine.length})` }
-			]} />
-			<label class="tick p-small" title="Hide other reviewers' ratings and comments, so they do not sway yours"><input type="checkbox" checked={hideOthers} on:change={event => setHideOthers(event.currentTarget.checked)} /> Hide others' reviews</label>{/if}
+			{#if exec}
+				<Select bind:value={review} label="Your review" options={[
+					{ value: 'todo', label: `Waiting for my review (${counted({ review: 'todo' })})` },
+					{ value: 'done', label: `Reviewed by me (${counted({ review: 'done' })})` },
+					{ value: 'any', label: `Reviewed or not (${counted({ review: 'any' })})` }
+				]} />
+				<Select bind:value={status} label="Decision" options={[
+					{ value: 'pending', label: `Awaiting decision (${counted({ status: 'pending' })})` },
+					...(holds ? [{ value: 'held', label: `Decision set, email not sent (${counted({ status: 'held' })})` }] : []),
+					{ value: 'approved', label: `Accepted (${counted({ status: 'approved' })})` },
+					{ value: 'declined', label: `Not accepted (${counted({ status: 'declined' })})` },
+					...(flags ? [{ value: 'flagged', label: `Flagged (${counted({ status: 'flagged' })})` }] : []),
+					{ value: 'all', label: `Any decision (${counted({ status: 'all' })})` }
+				]} />
+				<Select bind:value={feedback} label="Facilitator feedback" options={[
+					{ value: 'any', label: 'Any facilitator feedback' },
+					{ value: 'given', label: `Facilitator feedback in (${counted({ feedback: 'given' })})` },
+					{ value: 'awaited', label: `Waiting on facilitator (${counted({ feedback: 'awaited' })})` }
+				]} />
+				<Select bind:value={order} label="Order" options={[
+					{ value: 'newest', label: 'Newest first' }, { value: 'oldest', label: 'Oldest first' }, { value: 'fewest', label: 'Fewest reviews first' }
+				]} />
+			{/if}
 		</div>
-		<span class="p-small p-muted">{exec ? 'All applicants, reviewing as exec' : 'Applicants from your cohorts, as their facilitator'}</span>
+		{#if exec}
+			<div class="filters second">
+				<span class="p-small p-muted">Showing {list.length} of {mine.length}{#if filtered} · <button type="button" class="p-link" on:click={() => { reset(); query = ''; }}>Clear filters</button>{/if}</span>
+				<span class="ticks">
+					<label class="tick p-small" title="Hide other reviewers' ratings and comments, so they do not sway yours"><input type="checkbox" checked={hideOthers} on:change={event => setHideOthers(event.currentTarget.checked)} /> Hide others' reviews</label>
+				</span>
+			</div>
+		{:else}
+			<span class="p-small p-muted">Applicants from your cohorts, as their facilitator</span>
+		{/if}
 	</header>
 	{#each groups as group (group.label)}
 	{#if group.label}<h3 class="stage">{group.label}<span class="p-muted">{group.items.length}</span></h3>{/if}
@@ -466,7 +510,7 @@
 	.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 	.tick { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 	button.p-link { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
-	.filters input { width: 220px; }
+	.filters input[type='search'] { width: 220px; }
 	li { padding: 0 !important; }
 	.none { padding: 14px 16px !important; }
 	/* One shared set of columns on every row, each a share of the width, so the columns line up down the list
@@ -573,6 +617,10 @@
 		.row.exec, .row:not(.exec) { grid-template-columns: minmax(0, 1fr) fit-content(45%) 16px; gap: 12px; }
 		.notes, .votes, .emailed { display: none; }
 	}
+	/* Exec's header: the filters on one line, the count and the two switches on the line beneath. */
+	header.stacked { flex-direction: column; align-items: stretch; }
+	.filters.second { justify-content: space-between; margin-top: 8px; }
+	.ticks { display: inline-flex; flex-wrap: wrap; gap: 6px 16px; }
 	@media (max-width: 900px) {
 		.detail { grid-template-columns: 1fr; gap: 8px; }
 	}
