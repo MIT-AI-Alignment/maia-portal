@@ -328,17 +328,19 @@
 		display: flex; order: -1; flex: 0 0 100%; flex-direction: row; gap: 12px; padding: 12px 16px; font-size: 15px; border-radius: 0;
 	}
 	/* The menu reads as the sidebar does: Activities and Projects are labels over their entries, and an entry
-	   with pages of its own has a caret that opens them beneath it. */
+	   with pages of its own shows them as chips beneath it. */
 	.portal .p-nav.more a.p-nav-head { margin: 0; border-top: 0; padding: 16px 16px 4px; font-size: 13px; font-weight: 600; color: var(--maia-muted); }
 	.portal .p-nav.more a.p-nav-head[aria-current='page'] { color: var(--maia-accent); }
 	/* With nothing to list beneath it here, a section is a row like any other. */
 	.portal .p-nav.more a.p-nav-head.solo { padding: 12px 16px; font-size: 15px; font-weight: 500; }
 	.portal .p-nav.more a.p-nav-head.solo i { display: inline; }
 	.portal .p-nav.more .p-project:has(> a.extra) { display: block; position: relative; order: -1; flex: 0 0 100%; }
-	.portal .p-nav.more .p-project > a.extra { padding-right: 56px; }
-	.portal .p-nav.more .p-twist { display: inline-flex; top: 3px; right: 8px; width: 40px; height: 40px; font-size: 13px; }
-	.portal .p-nav.more .p-tree { display: block; margin: 0 0 6px 24px; }
-	.portal .p-nav.more .p-tree a { flex-direction: row; gap: 12px; padding: 10px 12px; font-size: 14.5px; font-weight: 500; }
+	/* A project’s pages are chips in a row beneath it, one tap away, with no caret to open first. */
+	.portal .p-nav.more .p-tree { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px 50px; padding: 0; border-left: 0; }
+	.portal .p-nav.more .p-tree li { display: block; }
+	.portal .p-nav.more .p-tree a { flex-direction: row; padding: 6px 12px; border: 1px solid var(--maia-border); border-radius: 999px; font-size: 13.5px; font-weight: 500; }
+	.portal .p-nav.more .p-tree a[aria-current='page'] { border-color: var(--maia-accent); color: var(--maia-accent); }
+	.portal .p-nav.more .p-tree .p-pill { display: none; }
 	/* Icons keep one column, so the names beside them line up. */
 	.portal .p-nav.more a.extra i { flex: none; width: 22px; text-align: center; }
 	.portal .p-nav.more a.extra .short { display: none; }

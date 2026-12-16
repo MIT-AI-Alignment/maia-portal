@@ -233,14 +233,10 @@
 		// One entry for Operations (Food, for the Operations title and exec) and, for exec, its Checks tab.
 		...(runsOperations($me ?? undefined) ? [{ href: '/portal/operations/', label: 'Admin', icon: 'fa-solid fa-clipboard-check', phone: true }] : [])
 	] as Item[];
-	// On a phone the menu under More starts with every project's pages tucked away, whatever the sidebar remembers:
-	// `sheet` holds the ones opened there, until the page is left.
+	// On a phone the menu under More shows every project's pages as buttons, whatever the sidebar remembers.
 	let phone = false;
-	let sheet: string[] = [];
 	const toggleProject = (id: string) =>
-		phone
-			? (sheet = sheet.includes(id) ? sheet.filter(item => item !== id) : [...sheet, id])
-			: setFold({ closed: fold.closed.includes(id) ? fold.closed.filter(item => item !== id) : [...fold.closed, id] });
+		setFold({ closed: fold.closed.includes(id) ? fold.closed.filter(item => item !== id) : [...fold.closed, id] });
 	// Each section's label opens a page listing all of them, so an empty section still leads somewhere.
 	$: sections = [
 		{ id: 'activities', href: '/portal/activities/', label: 'Activities', icon: 'fa-solid fa-person-chalkboard', phone: false, entries: activities },
@@ -360,7 +356,7 @@
 						<div class="p-sub">
 							{#each section.entries as project (project.id)}
 								{@const here = current(project.href, $page.url.pathname) || (!!project.base && current(project.base, $page.url.pathname))}
-								{@const open = phone ? sheet.includes(project.id) : !fold.closed.includes(project.id)}
+								{@const open = phone || !fold.closed.includes(project.id)}
 								{@const nested = open && project.views.length > 0 && !fold.rail}
 								<div class="p-project">
 									<a href={project.href} class:extra={!project.phone} class:parent={nested} aria-current={here ? 'page' : undefined} title={$db.projects.find(p => p.id === project.id)?.summary || ABOUT[project.href] || ABOUT[project.base] || project.label} data-tip-label={project.label} data-tip-side="right">
@@ -368,7 +364,7 @@
 										<i class={project.icon} aria-hidden="true"></i><span class="long">{project.label}</span><span class="short">{project.short ?? project.label}</span>
 										{#if counts[project.href]}<span class="p-count" title="{counts[project.href]} waiting">{counts[project.href]}</span>{/if}
 									</a>
-									{#if project.views.length > 0}
+									{#if project.views.length > 0 && !phone}
 										<button title="Show or hide this project’s pages" type="button" class="p-twist" aria-label="{open ? 'Hide' : 'Show'} {project.label} pages" aria-expanded={open} on:click={() => toggleProject(project.id)}>
 											<i class="fa-solid fa-chevron-down" class:shut={!open} aria-hidden="true"></i>
 										</button>
