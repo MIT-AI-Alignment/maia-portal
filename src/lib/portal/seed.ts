@@ -367,7 +367,43 @@ export function seed(): Database {
 			{ id: 's3', personId: 'ykim', kind: 'makeup', week: 6, from: 'U03', to: 'U02', reason: 'Away game.', status: 'approved', reviewedBy: 'mokafor', at: '2026-11-03' }
 		],
 		membership: [
-			{ id: 'm1', personId: 'azhou', name: 'Alice Zhou', email: 'azhou@mit.edu', status: 'pending', at: '2026-11-18', reviews: [], answers: [{ label: 'What do you want to work on or learn as a member?', text: 'I want to keep working on the interpretability project from my capstone and join the reading group.' }] }
+			{ id: 'm1', personId: 'azhou', name: 'Alice Zhou', email: 'azhou@mit.edu', status: 'pending', at: '2026-11-18', reviews: [], answers: [{ label: 'What do you want to work on or learn as a member?', text: 'I want to keep working on the interpretability project from my capstone and join the reading group.' }] },
+			// More to review, so the filters and the résumé beside the answers have something to show.
+			{
+				id: 'm2', personId: 'ykim', name: 'Yuna Kim', email: 'ykim@mit.edu', status: 'pending', at: '2026-11-20',
+				reviews: [{ by: 'dreyes', stance: 'Accept', note: 'Strong policy angle, came to every session.', at: '2026-11-22' }],
+				answers: [
+					{ label: 'What do you want to work on or learn as a member?', text: 'Compute governance. I would like to join the policy reading group and help with the forecasting questions.' },
+					{ label: 'What did you take from AISF?', text: 'That most of the open problems are empirical, and that economists have tools for some of them.' }
+				],
+				airtable: { school: 'MIT', year: 'Sophomore', major: '14', took: '0:45', resume: [{ name: 'Yuna Kim résumé.pdf', url: '/portal-demo/sample-resume-1.pdf' }] },
+				context: [{ by: 'kmensah', ratings: { understanding: 10 }, note: 'Asks the sharpest questions in the room.', at: '2026-11-21' }]
+			},
+			{
+				id: 'm3', personId: 'gsingh', name: 'Gurleen Singh', email: 'gsingh@mit.edu', status: 'pending', at: '2026-11-19',
+				reviews: [
+					{ by: 'mokafor', stance: 'Strong accept', note: 'Already doing interpretability research.', at: '2026-11-21' },
+					{ by: 'dreyes', stance: 'Accept', at: '2026-11-22' }
+				],
+				answers: [{ label: 'What do you want to work on or learn as a member?', text: 'Sparse autoencoders on small models, and mentoring fellows who want to start on interpretability.' }],
+				airtable: { school: 'MIT', year: 'Senior', major: '8', took: '1:10', resume: [{ name: 'Gurleen Singh résumé.pdf', url: '/portal-demo/sample-resume-2.pdf' }] }
+			},
+			{
+				id: 'm4', personId: 'fromero', name: 'Felipe Romero', email: 'fromero@mit.edu', status: 'pending', at: '2026-11-17', reviews: [],
+				answers: [{ label: 'What do you want to work on or learn as a member?', text: 'I am not sure yet. I liked the evals week and want to try building one.' }]
+			},
+			{
+				id: 'm5', name: 'Jordan Ellis', email: 'jellis@mit.edu', status: 'approved', at: '2026-10-30',
+				reviews: [{ by: 'mokafor', stance: 'Accept', at: '2026-11-02' }, { by: 'dreyes', stance: 'Accept', at: '2026-11-03' }],
+				answers: [{ label: 'What do you want to work on or learn as a member?', text: 'Technical governance, after a summer at a policy fellowship.' }],
+				airtable: { emailedAt: '2026-11-05' }
+			},
+			{
+				id: 'm6', name: 'Riley Park', email: 'rpark@mit.edu', status: 'declined', at: '2026-10-28',
+				reviews: [{ by: 'dreyes', stance: 'Reject', note: 'Answers were very short.', at: '2026-11-01' }],
+				answers: [{ label: 'What do you want to work on or learn as a member?', text: 'Networking.' }],
+				airtable: { emailedAt: '2026-11-05' }
+			}
 		],
 		projects, rounds, meetings
 	} satisfies Database);

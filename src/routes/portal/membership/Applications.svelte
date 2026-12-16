@@ -56,13 +56,22 @@
 	let order = START.order;
 	const reset = () => ({ review, status, feedback, order } = START);
 	$: filtered = review !== START.review || status !== START.status || feedback !== START.feedback || order !== START.order || !!query.trim();
-	// Hide what other reviewers said, to rate without being swayed. A preference of this browser only.
+	// Hide what other reviewers said, to rate without being swayed; show the résumé beside the answers.
+	// Preferences of this browser only.
 	const HIDE_KEY = 'maia-portal:hide-others-reviews';
+	const SIDE_KEY = 'maia-portal:resume-beside';
 	let hideOthers = false;
-	onMount(() => { try { hideOthers = localStorage.getItem(HIDE_KEY) === '1'; } catch { /* storage refused */ } });
+	let beside = true;
+	onMount(() => {
+		try { hideOthers = localStorage.getItem(HIDE_KEY) === '1'; beside = localStorage.getItem(SIDE_KEY) !== '0'; } catch { /* storage refused */ }
+	});
 	function setHideOthers(on: boolean) {
 		hideOthers = on;
 		try { on ? localStorage.setItem(HIDE_KEY, '1') : localStorage.removeItem(HIDE_KEY); } catch { /* storage refused */ }
+	}
+	function setBeside(on: boolean) {
+		beside = on;
+		try { on ? localStorage.removeItem(SIDE_KEY) : localStorage.setItem(SIDE_KEY, '0'); } catch { /* storage refused */ }
 	}
 
 	// How many applications each exec has reviewed this academic year (from August 1), and how many in the last week.
@@ -107,6 +116,15 @@
 			return groups;
 		}, []);
 	const fileUrl = (m: MembershipApplication, name: string) => `/portal/api/file/${m.id}/${encodeURIComponent(name)}`;
+	// Every file that could be the résumé, in the order to show them: the Airtable row's first (passed through the
+	// portal, which shows it in place; a demo file under the site is shown as is), then any copied from the form.
+	// A file of a kind a browser cannot show (Word, say) is listed with a link instead.
+	const SHOWN = /\.(pdf|png|jpe?g|txt)$/i;
+	const resumes = (m: MembershipApplication) => [
+		...(m.airtable?.resume ?? []).map((file, index) => ({ name: file.name, src: file.url.startsWith('/') ? file.url : `/portal/api/resume/${m.id}/${index}`, shows: SHOWN.test(file.name) || !/\.\w{2,5}$/.test(file.name) })),
+		...(m.files ?? []).map(file => ({ name: file.name, src: fileUrl(m, file.name), shows: SHOWN.test(file.name) }))
+	];
+	let sheet = 0;
 	// In your own queue the application you have open stays put after you save, until you close it.
 	$: matches = (m: MembershipApplication, f: { review: Review; status: Status; feedback: Feedback }) =>
 		(f.review === 'any' || (f.review === 'todo' ? !own(m) || m.id === open : !!own(m))) &&
@@ -180,6 +198,7 @@
 	let draft: { stance: string; note: string } = { stance: '', note: '' };
 	function toggle(m: MembershipApplication) {
 		open = open === m.id ? '' : m.id;
+		sheet = 0;
 		draft = { stance: m.reviews.find(r => r.by === person.id)?.stance ?? '', note: m.reviews.find(r => r.by === person.id)?.note ?? '' };
 		final = finalOf(m);
 		about = { ratings: { ...(said(m)?.ratings ?? {}) }, note: said(m)?.note ?? '' };
@@ -275,6 +294,7 @@
 				<span class="p-small p-muted">Showing {list.length} of {mine.length}{#if filtered} · <button type="button" class="p-link" on:click={() => { reset(); query = ''; }}>Clear filters</button>{/if}</span>
 				<span class="ticks">
 					<label class="tick p-small" title="Hide other reviewers' ratings and comments, so they do not sway yours"><input type="checkbox" checked={hideOthers} on:change={event => setHideOthers(event.currentTarget.checked)} /> Hide others' reviews</label>
+					<label class="tick p-small" title="Show the résumé next to the answers when you open an application"><input type="checkbox" checked={beside} on:change={event => setBeside(event.currentTarget.checked)} /> Résumé side by side</label>
 				</span>
 			</div>
 		{:else}
@@ -309,7 +329,25 @@
 				{#if expanded}
 					{@const aisf = record(application)}
 					{@const others = application.reviews.filter(r => r.by !== person.id)}
-					<div class="detail">
+					{@const files = resumes(application)}
+					{@const viewing = beside && files.some(file => file.shows) ? files[sheet] ?? files[0] : null}
+					<div class="detail" class:split={!!viewing}>
+						{#if viewing}
+							<div class="viewer">
+								<div class="viewer-bar">
+									<span class="sheets">
+										{#each files as file, index}<button type="button" class="sheet p-small" class:on={file === viewing} title={file.name} on:click={() => (sheet = index)}>{file.name}</button>{/each}
+									</span>
+									<a class="p-link p-small" href={viewing.src} target="_blank" rel="noreferrer" title="Open in a new tab">Open</a>
+									<button type="button" class="p-link p-small" title="Stop showing résumés beside the answers" on:click={() => setBeside(false)}>Hide</button>
+								</div>
+								{#if viewing.shows}
+									<iframe src={viewing.src} title="{viewing.name}, from {application.name}"></iframe>
+								{:else}
+									<p class="p-small p-muted unshown">This file cannot be shown here. <a class="p-link" href={viewing.src} target="_blank" rel="noreferrer">Download {viewing.name}</a></p>
+								{/if}
+							</div>
+						{/if}
 						<dl>
 							{#each application.answers as answer, index}
 								{#if !PROFILE.includes(answer.label)}
@@ -338,6 +376,7 @@
 								{/if}
 								{#each application.airtable?.resume ?? [] as file}<p class="p-small"><a class="p-link" href={file.url} target="_blank" rel="noreferrer" title="Open the résumé they uploaded">{file.name}</a></p>{/each}
 								{#each application.files ?? [] as file}<p class="p-small"><a class="p-link" href={fileUrl(application, file.name)} target="_blank" rel="noreferrer" title="Open this file">{file.name}</a></p>{/each}
+								{#if !beside && files.some(file => file.shows)}<p class="p-small"><button type="button" class="p-link" on:click={() => setBeside(true)}><i class="fa-solid fa-table-columns" aria-hidden="true"></i> Show the résumé side by side</button></p>{/if}
 								{#if application.airtable?.past?.length}
 									<h4>With MAIA before</h4>
 									<div class="past">
@@ -617,11 +656,25 @@
 		.row.exec, .row:not(.exec) { grid-template-columns: minmax(0, 1fr) fit-content(45%) 16px; gap: 12px; }
 		.notes, .votes, .emailed { display: none; }
 	}
+	/* With the résumé beside them, the answers and the review boxes share the left column and the résumé
+	   keeps to the right, held in view while the left side scrolls. */
+	.detail.split { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+	.detail.split > dl, .detail.split > .aside { grid-column: 1; }
+	.viewer { grid-column: 2; grid-row: 1 / span 2; align-self: start; position: sticky; top: 12px; display: flex; flex-direction: column; height: calc(100vh - 24px); min-height: 480px; margin-top: 12px; border: 1px solid var(--maia-border); border-radius: 8px; overflow: hidden; }
+	.viewer-bar { display: flex; align-items: center; gap: 12px; padding: 6px 10px; border-bottom: 1px solid var(--maia-border); }
+	.sheets { flex: 1; display: flex; gap: 4px; min-width: 0; overflow-x: auto; }
+	.sheet { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 8px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--maia-muted); cursor: pointer; }
+	.sheet.on { border-color: var(--maia-border); color: var(--maia-ink); font-weight: 600; }
+	.viewer-bar a { white-space: nowrap; }
+	.viewer iframe { flex: 1; width: 100%; border: 0; background: #fff; }
+	.unshown { padding: 16px; }
 	/* Exec's header: the filters on one line, the count and the two switches on the line beneath. */
 	header.stacked { flex-direction: column; align-items: stretch; }
 	.filters.second { justify-content: space-between; margin-top: 8px; }
 	.ticks { display: inline-flex; flex-wrap: wrap; gap: 6px 16px; }
 	@media (max-width: 900px) {
-		.detail { grid-template-columns: 1fr; gap: 8px; }
+		.detail, .detail.split { grid-template-columns: 1fr; gap: 8px; }
+		.detail.split > dl, .detail.split > .aside, .viewer { grid-column: 1; }
+		.viewer { grid-row: auto; position: static; height: 75vh; }
 	}
 </style>
