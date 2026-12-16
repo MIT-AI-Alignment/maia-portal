@@ -2,23 +2,18 @@
 // project an email invitation (iCalendar, METHOD:REQUEST), which Gmail, Google Calendar, Outlook and Apple
 // Calendar show with Yes / No / Maybe and put on the person's calendar. Changing the event sends an update
 // under the same UID with a higher SEQUENCE; deleting it, or unticking invitations, sends a cancellation.
+// Someone who joins the project later is invited to its sessions still to come, and someone who leaves has them
+// cancelled (who is sent what: ../../portal/invites.ts).
 // Each goes to the person's `inviteEmail`, else their sign-in address. Needs RESEND_API_KEY and
 // PORTAL_MAIL_FROM, and nobody PORTAL_ONLY holds back is sent one (gate.ts).
 import { env } from '$env/dynamic/private';
-import { isExample, type Database, type Person, type PortalEvent } from '../../portal/model.ts';
+import { mailings } from '../../portal/invites.ts';
+import type { Database, Person, PortalEvent } from '../../portal/model.ts';
 import { reached } from './gate.ts';
 
 const DOMAIN = 'portal.mitaialignment.org';
 const origin = () => (env.PORTAL_ORIGIN || `https://${DOMAIN}`).replace(/\/$/, '');
 const sender = () => env.PORTAL_MAIL_FROM?.match(/<([^>]+)>/)?.[1] ?? env.PORTAL_MAIL_FROM ?? '';
-
-/** Who an event's invitations go to: everyone on its project who is active there, and reachable. */
-export function invitees(d: Database, event: PortalEvent): Person[] {
-	const project = d.projects.find(p => p.id === event.projectId);
-	if (!project) return [];
-	const ids = new Set([...project.leadIds, ...project.contributorIds].filter(id => !project.inactiveIds.includes(id)));
-	return d.people.filter(p => ids.has(p.id) && !isExample(p.id) && reached(p.id));
-}
 
 // iCalendar text: commas, semicolons, backslashes and new lines escaped; lines folded at 75 octets.
 const esc = (value: string) => value.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
@@ -82,28 +77,12 @@ async function send(event: PortalEvent, person: Person, method: 'REQUEST' | 'CAN
 	return response.ok;
 }
 
-const changed = (a: PortalEvent, b: PortalEvent) =>
-	a.title !== b.title || a.start !== b.start || a.end !== b.end || a.location !== b.location || a.description !== b.description;
-
-/** After a change is saved: invitations for events newly marked, updates for changed ones, cancellations for the rest. */
+/** After a change is saved: the invitations, updates and cancellations it calls for. */
 export async function sendInvites(before: Database, after: Database) {
 	if (!env.RESEND_API_KEY || !env.PORTAL_MAIL_FROM) return;
-	const jobs: (() => Promise<boolean>)[] = [];
-	for (const event of after.events) {
-		if (!event.invite) continue;
-		const old = before.events.find(item => item.id === event.id);
-		if (old?.invite && !changed(old, event)) continue;
-		for (const person of invitees(after, event)) jobs.push(() => send(event, person, 'REQUEST', event.sequence ?? 0, !!old?.invite));
-	}
-	for (const old of before.events) {
-		if (!old.invite) continue;
-		const now = after.events.find(item => item.id === old.id);
-		if (now?.invite) continue;
-		for (const person of invitees(before, old)) jobs.push(() => send(old, person, 'CANCEL', (old.sequence ?? 0) + 1, false));
-	}
-	// One at a time, under the mail service's rate limit.
-	for (const job of jobs) {
-		await job().catch(problem => console.error('Calendar invitation failed', problem));
-		await new Promise(resolve => setTimeout(resolve, 550));
+	// One at a time, under the mail service's rate limit (10 a second).
+	for (const { event, person, method, sequence, update } of mailings(before, after, reached)) {
+		await send(event, person, method, sequence, update).catch(problem => console.error('Calendar invitation failed', problem));
+		await new Promise(resolve => setTimeout(resolve, 200));
 	}
 }

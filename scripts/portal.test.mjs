@@ -1611,3 +1611,22 @@ test('a receipt is a photo or a PDF', () => {
 	assert.equal(fileType('a.html', 'text/html'), null);
 	assert.equal(fileType('a.svg', 'image/svg+xml'), null);
 });
+import { mailings } from '../src/lib/portal/invites.ts';
+test('calendar invitations follow the session and who is on its project', () => {
+	const [lead, helper, joiner] = ['iv-lead', 'iv-help', 'iv-join'].map(id => ({ id, name: id, email: `${id}@example.com`, role: 'organizer' }));
+	const project = { ...world.projects[0], id: 'iv', leadIds: [lead.id], contributorIds: [helper.id], inactiveIds: [], log: [] };
+	const event = { id: 'iv-1', title: 'Session', start: '2030-01-05T21:00:00Z', end: '2030-01-05T22:00:00Z', audience: 'members', source: 'portal', kind: 'other', projectId: 'iv', invite: true, sequence: 0 };
+	const d = { ...world, people: [lead, helper, joiner], projects: [project], events: [event] };
+	const on = (...contributorIds) => ({ ...d, projects: [{ ...project, contributorIds }] });
+	const sent = (before, after, now = '2030-01-01', reached = () => true) => mailings(before, after, reached, Date.parse(now)).map(m => [m.person.id, m.method, m.sequence, m.update]);
+	assert.deepEqual(sent({ ...d, events: [] }, d), [[lead.id, 'REQUEST', 0, false], [helper.id, 'REQUEST', 0, false]]);
+	assert.deepEqual(sent({ ...d, events: [] }, d, '2030-01-01', id => id === lead.id), [[lead.id, 'REQUEST', 0, false]]);
+	assert.deepEqual(sent(d, d), []);
+	assert.deepEqual(sent(d, { ...d, events: [{ ...event, location: 'Office', sequence: 1 }] }), [[lead.id, 'REQUEST', 1, true], [helper.id, 'REQUEST', 1, true]]);
+	// Joining and leaving the project: only that person, and only for sessions still to come.
+	assert.deepEqual(sent(d, on(helper.id, joiner.id)), [[joiner.id, 'REQUEST', 0, false]]);
+	assert.deepEqual(sent(d, on()), [[helper.id, 'CANCEL', 0, false]]);
+	assert.deepEqual(sent(d, on(joiner.id), '2030-02-01'), []);
+	assert.deepEqual(sent(d, { ...d, events: [] }).map(m => m[1]), ['CANCEL', 'CANCEL']);
+	assert.deepEqual(sent(d, { ...d, events: [{ ...event, invite: undefined }] }).map(m => m[1]), ['CANCEL', 'CANCEL']);
+});
