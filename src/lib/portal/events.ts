@@ -22,7 +22,7 @@ export const kindFor = (project: Pick<Project, 'name'> | undefined): EventKind =
 /** An event's kind. One from a MAIA calendar carries none, so it is read from the title. */
 const kindOf = (event: PortalEvent): EventKind => event.kind ?? kindFor({ name: event.title });
 
-/** Where this academic year's event photos go in MAIA's shared drive: Photos / AY 2026-27, where speaker events
+/** Where this year's event photos go in MAIA's shared drive: the MAIA Photos 2026-27 folder, where speaker events
  * have a folder of their own. Change both when the next year's folders are made. */
 const PHOTOS = 'https://drive.google.com/drive/folders/1OcwfQbum5z6DNokn3uKAwBrFc6jt3zMB';
 const SPEAKER_PHOTOS = 'https://drive.google.com/drive/folders/1bdpdMCW3YRo5fRBoZvwoNjAbNQxGOx1D';
