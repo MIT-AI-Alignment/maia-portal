@@ -33,10 +33,14 @@ export type Notice = {
 	dismiss?: string;
 };
 
+/** Where someone chooses the address their calendar invites go to. */
+const INVITES = '/portal/account/#invites';
+
 /** Where a notice belongs on the dashboard: its project by name, or a general heading. */
 export function groupOf(d: Database, notice: Pick<Notice, 'href'>): string {
 	const project = d.projects.find(p => notice.href === `/portal/projects/${p.id}/`);
 	if (project) return project.name;
+	if (notice.href.startsWith('https://calendar.google.com/') || notice.href === INVITES) return 'Your calendar';
 	if (notice.href.startsWith('/portal/aisf/')) return d.projects.find(p => p.tool === 'aisf')?.name ?? 'AISF';
 	if (notice.href.startsWith('/portal/membership/')) return 'Member apps';
 	if (notice.href.startsWith('/portal/meet/')) return 'Meetups';
@@ -110,6 +114,16 @@ export function notices(d: Database, person: Person, now = new Date()): Notice[]
 		})
 	];
 	return all.filter(notice => !(notice.dismiss && person.dismissed?.includes(notice.dismiss)));
+}
+
+/** The MAIA calendars someone has not added or put away, and the address their invites go to. Google does not
+ * say whether a calendar was added, so pressing Add puts its line away. */
+export function calendarPrompts(d: Database, person: Person, calendars: { key: string; name: string; addUrl: string }[]): Omit<Notice, 'kind'>[] {
+	const invited = d.projects.some(p => p.status === 'active' && onProject(p, person.id));
+	return [
+		...calendars.map(c => ({ text: `Add ${c.name} to your Google Calendar`, href: c.addUrl, action: 'Add', dismiss: `calendar:${c.key}` })),
+		...(invited && !person.inviteEmail ? [{ text: 'Choose which email gets your calendar invites', note: `now ${person.email}`, href: INVITES, action: 'Choose', dismiss: 'calendar:invites' }] : [])
+	].filter(item => !person.dismissed?.includes(item.dismiss));
 }
 
 /** Prompts for the dashboard that are not notifications: nice to do, nobody is waiting. */

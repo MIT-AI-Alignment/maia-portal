@@ -552,6 +552,21 @@ test('informational notices can be dismissed; ones that need you cannot', async 
 	assert.ok(before.filter(n => n.kind !== 'newProject').every(n => !n.dismiss));
 });
 
+test('the dashboard asks people to add MAIA calendars until they do, and to choose where invites go', async () => {
+	const { calendarPrompts, groupOf } = await import('../src/lib/portal/notices.ts');
+	const calendars = ['public', 'organizers'].map(key => ({ key, name: key, addUrl: `https://calendar.google.com/calendar/u/0/r?cid=${key}` }));
+	const lead = world.people.find(p => world.projects.some(q => q.status === 'active' && q.leadIds.includes(p.id)));
+	const { inviteEmail: _, ...person } = lead;
+	const keys = (d, p) => calendarPrompts(d, p, calendars).map(item => item.dismiss);
+	assert.deepEqual(keys(world, person), ['calendar:public', 'calendar:organizers', 'calendar:invites']);
+	assert.ok(calendarPrompts(world, person, calendars).every(item => groupOf(world, item) === 'Your calendar'));
+	const after = ACTIONS.dismissNotice(ctx(person, world), 'calendar:public');
+	assert.deepEqual(keys(after, { ...person, dismissed: after.people.find(p => p.id === person.id).dismissed }), ['calendar:organizers', 'calendar:invites']);
+	assert.ok(!keys(world, { ...person, inviteEmail: 'me@example.com' }).includes('calendar:invites'));
+	// Invites only go to people on a project.
+	assert.ok(!keys({ ...world, projects: [] }, person).includes('calendar:invites'));
+});
+
 test('AISF facilitation counts three hours a session, and a covered session goes to whoever covered', async () => {
 	const { activity, hours, isAuto } = await import('../src/lib/portal/activity.ts');
 	const { notices } = await import('../src/lib/portal/notices.ts');

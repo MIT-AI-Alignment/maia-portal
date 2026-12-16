@@ -3,7 +3,7 @@
 	import Fold from '$lib/portal/components/Fold.svelte';
 	import DateField from '$lib/portal/components/DateField.svelte';
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
-	import { groupOf, notices, prompts } from '$lib/portal/notices';
+	import { calendarPrompts, groupOf, notices, prompts } from '$lib/portal/notices';
 	import { activity as entriesOf } from '$lib/portal/activity';
 	import Select from '$lib/portal/components/Select.svelte';
 	import { db, dismissNotice, me, peopleById } from '$lib/portal/store';
@@ -47,7 +47,9 @@
 	// What this person should do next, derived from their role.
 	// Everything waiting on this person, under the project it belongs to.
 	// Open forecasting questions have their own card below, so they are not repeated here.
-	$: todo = [...notices($db, person), ...prompts($db, person)].filter(item => !item.href.startsWith('/portal/forum/?tab=forecasts'));
+	// Adding MAIA's calendars comes first, until it is done or dismissed.
+	$: calendarTodo = calendarPrompts($db, person, data.calendars);
+	$: todo = [...calendarTodo, ...notices($db, person), ...prompts($db, person)].filter(item => !item.href.startsWith('/portal/forum/?tab=forecasts'));
 	$: todoGroups = todo.reduce((groups, item) => {
 		const title = groupOf($db, item);
 		const group = groups.find(g => g.title === title);
@@ -151,7 +153,10 @@
 									<li class="p-row">
 										<span>{item.text}{#if item.note}<span class="p-muted">, {item.note}</span>{/if}</span>
 										<span class="acts">
-											<a class="p-btn small" href={item.href}>{item.action}</a>
+											<!-- The line goes once the link has opened: removing it first would turn the link into the next one. -->
+											{#if item.href.startsWith('https://')}
+												<a title="Opens Google Calendar and asks to add this calendar to your own" class="p-btn small primary" href={item.href} target="_blank" rel="noreferrer" on:click={() => setTimeout(() => dismissNotice(item.dismiss ?? ''))}>{item.action}</a>
+											{:else}<a class="p-btn small" href={item.href}>{item.action}</a>{/if}
 											{#if 'dismiss' in item && item.dismiss}
 												<button title="Hide this notice. Nothing else changes." type="button" class="p-btn small quiet" on:click={() => dismissNotice(item.dismiss ?? '')}>Dismiss</button>
 											{/if}
@@ -249,21 +254,22 @@
 					{@const calendar = data.calendars[0]}
 					<div class="gcal one">
 						<span><strong>{calendar.name} calendar</strong><span class="p-small p-muted">{calendar.who}{calendar.shown ? '' : ', events not shown here yet'}</span></span>
-						<a title="Opens Google Calendar and asks to add this calendar to your own" class="p-btn small" href={calendar.addUrl} target="_blank" rel="noreferrer"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add to my calendar</a>
+						<a title="Opens Google Calendar and asks to add this calendar to your own" class="p-btn small" href={calendar.addUrl} target="_blank" rel="noreferrer"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add</a>
 					</div>
 				{:else if data.calendars.length}
-					<details class="cals">
+					<details class="cals" open={calendarTodo.length > 0}>
 						<summary title="Add a MAIA calendar to your own Google Calendar">MAIA calendars</summary>
 						<ul class="p-list">
 							{#each data.calendars as calendar (calendar.key)}
 								<li class="gcal">
 									<span><strong>{calendar.name}</strong><span class="p-small p-muted">{calendar.who}{calendar.shown ? '' : ', events not shown here yet'}</span></span>
-									<a title="Opens Google Calendar and asks to add this calendar to your own" class="p-btn small" href={calendar.addUrl} target="_blank" rel="noreferrer"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add to my calendar</a>
+									<a title="Opens Google Calendar and asks to add this calendar to your own" class="p-btn small" href={calendar.addUrl} target="_blank" rel="noreferrer"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add</a>
 								</li>
 							{/each}
 						</ul>
 					</details>
 				{/if}
+				<p class="p-small p-muted invites">Calendar invites go to {person.inviteEmail || person.email}. <a class="p-link" href="/portal/account/#invites">Change</a></p>
 			</section>
 			<section class="p-card events">
 				<header>
@@ -317,6 +323,7 @@
 	.gcal strong { font-weight: 600; }
 	.gcal .p-btn { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; }
 	.gcal.one { padding: 10px 16px; }
+	.invites { margin: 0; padding: 4px 16px 12px; overflow-wrap: anywhere; }
 	.cals summary { cursor: pointer; padding: 10px 16px; font-size: 14px; font-weight: 600; }
 	/* Tabs inside a card sit under its heading, inset like the rows below. */
 	.panes { margin: 0; padding: 0 16px; }

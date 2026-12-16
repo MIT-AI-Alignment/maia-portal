@@ -14,7 +14,7 @@
 	import { connect, db, live, me, refresh, resetDemo, syncError } from '$lib/portal/store';
 	import { onProject, otherPages } from '$lib/portal/projects';
 	import { seesMeetings } from '$lib/portal/meetings';
-	import { notices, prompts } from '$lib/portal/notices';
+	import { calendarPrompts, notices, prompts } from '$lib/portal/notices';
 	import { aisfHome, aisfViews, runsAisf } from '$lib/portal/aisf';
 	import { ROLES, can, directsAisf, runsOperations } from '$lib/portal/model';
 	import { theme } from '$lib/stores/theme';
@@ -254,7 +254,7 @@
 	$: waiting = person ? notices($db, person) : [];
 	$: counts = {
 		// The same number as the dashboard's To do list: what is waiting plus its suggestions.
-		'/portal/': waiting.length + (person ? prompts($db, person).length : 0),
+		'/portal/': waiting.length + (person ? prompts($db, person).length + calendarPrompts($db, person, data.calendars).length : 0),
 		'/portal/meet/': waiting.filter(n => n.href === '/portal/meet/').length,
 		'/portal/people/': waiting.filter(n => n.href === '/portal/meet/').length,
 		'/portal/projects/': waiting.filter(n => n.href === '/portal/projects/').length,
