@@ -1,6 +1,7 @@
-// Atlas sends the reminders worked out in lib/portal/atlas.ts as Slack direct messages, to people
-// whose preferred contact is Slack (or who have not chosen one). People who chose email or text are
-// left for the mailer and texting, which are not built yet. Each reminder goes once (portal.atlas_sent).
+// Atlas sends the reminders worked out in lib/portal/atlas.ts as Slack direct messages and by email, on
+// whichever of the two each person leaves checked on their Profile (both, until they uncheck one). Each reminder
+// goes once (portal.atlas_sent), on both at the same time. Email (reminderEmail.ts) needs RESEND_API_KEY and
+// PORTAL_MAIL_FROM, and goes only to people `reached` lets through: a reminder marked `open` stays on Slack.
 //
 // Needs a Slack app named Atlas with a bot token in ATLAS_SLACK_TOKEN (scopes chat:write, users:read,
 // users:read.email). Nothing is sent unless ATLAS_SEND=true: otherwise a run only says what it would send.
@@ -30,7 +31,8 @@ import { randomToken } from './session.ts';
 import { pushTo } from './push.ts';
 import { NEWS, named, reminders, type Reminder } from '../../portal/atlas.ts';
 import type { Deed } from '../../portal/notices.ts';
-import { isExample, type Person } from '../../portal/model.ts';
+import { isExample, notifiedBy, type Person } from '../../portal/model.ts';
+import { reminderEmail } from './reminderEmail.ts';
 import { responsiveness, span } from '../../portal/responsiveness.ts';
 import type { Ask } from '../../portal/responsiveness.ts';
 
@@ -40,8 +42,8 @@ export type AtlasRun = {
 	due: Record<string, number>;
 	/** Messages sent: one per person. */
 	sent: number;
-	/** Left for another channel, or with no Slack account found. */
-	skipped: { otherChannel: number; noSlack: number; failed: number; held: number; later: number; night: number };
+	/** Email and Slack both unchecked, or no way to reach them on the ones that are checked. */
+	skipped: { off: number; noWay: number; failed: number; held: number; later: number; night: number };
 	/** What would go out, for checking a run before sending is switched on. */
 	preview: { to: string; text: string; notes: string[]; buttons: string[] }[];
 };
@@ -94,6 +96,23 @@ const blocks = (person: Person, list: Reminder[], name: (id: string) => string, 
 		])
 	];
 };
+
+/** Whether reminders can be emailed at all. */
+const mails = () => !!env.RESEND_API_KEY && !!env.PORTAL_MAIL_FROM;
+
+/** The same message by email, to the address they would rather be written to. False when it was not sent. */
+async function email(person: Person, list: Reminder[], name: (id: string) => string): Promise<boolean> {
+	const to = person.contactEmail || person.email;
+	if (!to) return false;
+	const response = await fetch('https://api.resend.com/emails', {
+		method: 'POST',
+		headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
+		body: JSON.stringify({ from: env.PORTAL_MAIL_FROM, to, ...reminderEmail({ first: person.name.split(' ')[0], list, name, address, settings: `${origin()}/portal/account/#contact` }) }),
+		signal: AbortSignal.timeout(8000)
+	}).catch(() => undefined);
+	if (!response?.ok) console.error('Reminder email failed', response?.status);
+	return !!response?.ok;
+}
 
 /** Whether Atlas can send Slack DMs at all. */
 export const canMessage = () => !!token();
@@ -299,7 +318,7 @@ export async function runAtlas({ send }: { send: boolean }): Promise<AtlasRun> {
 	// People named in a message are linked to their Slack accounts, each looked up once a run.
 	const book = directory(people);
 	const { plain, slackId } = book;
-	const run: AtlasRun = { sending, due: {}, sent: 0, skipped: { otherChannel: 0, noSlack: 0, failed: 0, held: 0, later: 0, night: 0 }, preview: [] };
+	const run: AtlasRun = { sending, due: {}, sent: 0, skipped: { off: 0, noWay: 0, failed: 0, held: 0, later: 0, night: 0 }, preview: [] };
 	const night = asleep(now);
 
 	if (sending) {
@@ -308,10 +327,8 @@ export async function runAtlas({ send }: { send: boolean }): Promise<AtlasRun> {
 	}
 
 	// Responsiveness: something Atlas asked for that is no longer asked has been done, or its time ran out.
-	// Switching a kind of reminder off does not close it: what is still asked is worked out with nothing muted.
 	if (sending) {
-		const loud = { ...d, people: d.people.map(person => ({ ...person, muted: [] })) };
-		const asked = new Set(reminders(loud, now, person => view(d, person), already).filter(reminder => reminder.ask).map(reminder => `${reminder.personId} ${reminder.ask}`));
+		const asked = new Set(everything.filter(reminder => reminder.ask).map(reminder => `${reminder.personId} ${reminder.ask}`));
 		const open = await sql()<{ person_id: string; ask: string; asked_at: Date; until: Date | null }[]>`
 			select person_id, ask, asked_at, until from portal.atlas_asks where answered_at is null and lapsed_at is null`;
 		for (const row of open) {
@@ -340,8 +357,11 @@ export async function runAtlas({ send }: { send: boolean }): Promise<AtlasRun> {
 	for (const [personId, list] of byPerson) {
 		const person = people.get(personId);
 		if (!person) continue;
-		if ((person.contact ?? 'slack') !== 'slack') {
-			run.skipped.otherChannel++;
+		const [onSlack, byEmail] = [notifiedBy(person, 'slack'), notifiedBy(person, 'email')];
+		if (!onSlack && !byEmail) {
+			// Recorded, not kept: checking one again later does not bring a backlog.
+			if (sending) for (const reminder of list) await sql()`insert into portal.atlas_sent (key, person_id, channel) values (${reminder.key}, ${person.id}, 'off') on conflict (key) do nothing`;
+			run.skipped.off++;
 			continue;
 		}
 		if (!sending) {
@@ -368,23 +388,25 @@ export async function runAtlas({ send }: { send: boolean }): Promise<AtlasRun> {
 			run.skipped.later++;
 			continue;
 		}
-		const channel = await slackId(person.id);
-		if (!channel) {
-			run.skipped.noSlack++;
+		const channel = onSlack ? await slackId(person.id) : undefined;
+		const mailed = byEmail && mails() && reached(person.id);
+		if (!channel && !mailed) {
+			run.skipped.noWay++;
 			continue;
 		}
 		// Each reminder is claimed before it is sent, so two runs at once cannot both send it.
 		const mine: Reminder[] = [];
 		for (const reminder of list) {
-			const [claimed] = await sql()`insert into portal.atlas_sent (key, person_id, channel) values (${reminder.key}, ${person.id}, 'slack') on conflict (key) do nothing returning key`;
+			const [claimed] = await sql()`insert into portal.atlas_sent (key, person_id, channel) values (${reminder.key}, ${person.id}, ${channel ? 'slack' : 'email'}) on conflict (key) do nothing returning key`;
 			if (claimed) mine.push(reminder);
 		}
 		if (!mine.length) continue;
 		list.splice(0, list.length, ...mine);
 		const text = message(person, list, plain);
-		const drawn = blocks(person, list, await book.linked(list));
-		const posted: Awaited<ReturnType<typeof slack>> = await slack('chat.postMessage', { channel, text, blocks: JSON.stringify(drawn), unfurl_links: 'false' }).catch(() => ({ ok: false }));
-		if (!posted.ok) {
+		const drawn = channel ? blocks(person, list, await book.linked(list)) : [];
+		const posted: Awaited<ReturnType<typeof slack>> = channel ? await slack('chat.postMessage', { channel, text, blocks: JSON.stringify(drawn), unfurl_links: 'false' }).catch(() => ({ ok: false })) : { ok: false };
+		const emailed = mailed && (await email(person, list, plain));
+		if (!posted.ok && !emailed) {
 			// Not sent: the claim is given up, so the next run tries again.
 			await sql()`delete from portal.atlas_sent where key in ${sql()(list.map(item => item.key))} and slack_ts is null`;
 			run.skipped.failed++;
@@ -418,7 +440,7 @@ export async function runAtlas({ send }: { send: boolean }): Promise<AtlasRun> {
 			select person_id, ask, asked_at, answered_at, lapsed_at from portal.atlas_asks where asked_at > now() - interval '90 days' order by asked_at`)
 			asks.set(row.person_id, [...(asks.get(row.person_id) ?? []), { ask: row.ask, askedAt: row.asked_at.toISOString(), answeredAt: row.answered_at?.toISOString(), lapsedAt: row.lapsed_at?.toISOString() }]);
 		for (const person of people.values()) {
-			if (isExample(person.id) || (person.contact ?? 'slack') !== 'slack' || !reached(person.id)) continue;
+			if (isExample(person.id) || !notifiedBy(person, 'slack') || !reached(person.id)) continue;
 			if (Date.now() - started > BUDGET) break;
 			if (!(await home(person, everything, now, book, drawnBefore.get(`home:${person.id}`), undefined, asks.get(person.id) ?? []))) continue;
 			await new Promise(resolve => setTimeout(resolve, 1100));

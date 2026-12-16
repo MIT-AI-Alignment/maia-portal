@@ -42,7 +42,7 @@ test('median handles even, odd and empty lists', () => {
 	assert.equal(median([]), undefined);
 });
 
-import { currentWeek, directsAisf, termOver, weekRange } from '../src/lib/portal/model.ts';
+import { currentWeek, directsAisf, notifiedBy, termOver, weekRange } from '../src/lib/portal/model.ts';
 
 test('fellowship weeks run Wednesday to Tuesday across the November clock change', () => {
 	assert.equal(weekRange(1).start.toISOString().slice(0, 10), '2026-09-30');
@@ -851,16 +851,40 @@ test('an earlier membership outcome kept on a person goes to them and to exec, n
 	assert.equal(of(d.people.find(p => p.role === 'fellow' && p.id !== fellow.id)), undefined);
 });
 
-test('profile: a phone number is optional, and contact is email or Slack', () => {
-	const member = { ...as('member'), phone: '(617) 555-0100', contact: 'slack' };
+test('profile: a phone number is optional, and email and Slack are each on until unchecked', () => {
+	const member = { ...as('member'), phone: '(617) 555-0100' };
 	const d = { ...world, people: world.people.map(p => (p.id === member.id ? member : p)) };
 	const mine = db => db.people.find(p => p.id === member.id);
 	const patch = { name: member.name, year: member.year, course: member.course };
-	const cleared = mine(ACTIONS.updateProfile(ctx(member, d), { ...patch, phone: '', contact: 'email' }));
+	const cleared = mine(ACTIONS.updateProfile(ctx(member, d), { ...patch, phone: '', channelsOff: ['slack', 'phone'] }));
 	assert.equal(cleared.phone, undefined);
-	assert.equal(cleared.contact, 'email');
-	// Text message is no longer a way to be reached: asking for it changes nothing.
-	assert.equal(mine(ACTIONS.updateProfile(ctx(member, d), { ...patch, contact: 'phone' })).contact, 'slack');
+	assert.deepEqual(['email', 'slack'].map(channel => notifiedBy(member, channel)), [true, true]);
+	assert.deepEqual(cleared.channelsOff, ['slack']);
+	assert.deepEqual(['email', 'slack'].map(channel => notifiedBy(cleared, channel)), [true, false]);
+	// Saving something else leaves them as they were; checking both again turns both on.
+	assert.deepEqual(mine(ACTIONS.updateProfile(ctx(cleared, d), patch)).channelsOff, ['slack']);
+	assert.deepEqual(mine(ACTIONS.updateProfile(ctx(cleared, d), { ...patch, channelsOff: [] })).channelsOff, []);
+});
+
+test('a phone number goes to the person, organizers and exec, and nobody else', () => {
+	const target = { ...as('member'), phone: '(617) 555-0100', channelsOff: ['email'] };
+	const d = { ...world, people: world.people.map(p => (p.id === target.id ? target : p)) };
+	const sent = viewer => view(d, viewer).people.find(p => p.id === target.id);
+	const other = role => d.people.find(p => p.role === role && p.id !== target.id);
+	for (const viewer of [target, other('organizer'), other('exec')]) assert.equal(sent(viewer).phone, target.phone);
+	for (const role of ['member', 'fellow']) assert.equal(sent(other(role)).phone, undefined);
+	assert.equal(sent(other('organizer')).channelsOff, undefined);
+});
+
+test('a reminder email carries every reminder, its buttons and where to turn email off', async () => {
+	const { reminderEmail } = await import('../src/lib/server/portal/reminderEmail.ts');
+	const one = { text: '@[a] thanked you: “<b>Thanks</b>”', note: 'Small print', action: 'Open', href: '/portal/x/?a=1&b=2', also: { action: 'Not now', href: '/portal/y/' } };
+	const make = list => reminderEmail({ first: 'Sam', list, name: () => 'Alex', address: href => `https://p.example${href}`, settings: 'https://p.example/portal/account/#contact' });
+	const single = make([one]);
+	assert.equal(single.subject, 'Alex thanked you: “<b>Thanks</b>”');
+	assert.ok(single.html.includes('&lt;b&gt;Thanks') && !single.html.includes('<b>Thanks'));
+	for (const part of ['Small print', 'https://p.example/portal/x/?a=1&b=2', 'https://p.example/portal/y/', '/portal/account/#contact']) assert.ok(single.text.includes(part), part);
+	assert.equal(make([one, one, one]).subject, 'MAIA: 3 things for you');
 });
 
 test('projects: marking yourself inactive is noted in the activity, and settings take a Drive folder', async () => {
@@ -1085,7 +1109,7 @@ test('checking in twice changes nothing, and only organizers or the event’s pr
 const { reminders, named } = await import('../src/lib/portal/atlas.ts');
 const { sessionOf } = await import('../src/lib/portal/aisf.ts');
 
-test('Atlas reminds facilitators and fellows the day before a session, and respects muted reminders', () => {
+test('Atlas reminds facilitators and fellows the day before a session', () => {
 	const cohort = world.cohorts.find(c => c.facilitatorIds.length && world.people.some(p => p.cohortId === c.id));
 	const session = sessionOf(world, cohort.id, 3);
 	const before = new Date(new Date(session.start).getTime() - 20 * 3600 * 1000);
@@ -1096,9 +1120,6 @@ test('Atlas reminds facilitators and fellows the day before a session, and respe
 	// Two days before, nothing yet; once it has started, nothing.
 	assert.equal(reminders(world, new Date(new Date(session.start).getTime() - 48 * 3600 * 1000)).filter(r => r.key.startsWith(`session:${cohort.id}:3:`)).length, 0);
 	assert.equal(reminders(world, new Date(new Date(session.start).getTime() + 60000)).filter(r => r.key.startsWith(`session:${cohort.id}:3:`)).length, 0);
-	// Someone who switched session reminders off is left out.
-	const muted = { ...world, people: world.people.map(p => (p.id === fellows[0] ? { ...p, muted: ['sessions'] } : p)) };
-	assert.ok(!reminders(muted, before).some(r => r.personId === fellows[0] && r.kind === 'sessions'));
 	// Keys are stable, so the server sends each once. (The list of fellows who applied carries its day: see its own test.)
 	const steady = (at) => reminders(world, at).map(r => r.key).filter(key => !key.startsWith('fellowapps:'));
 	assert.deepEqual(steady(before), steady(new Date(before.getTime() + 3600 * 1000)).filter(key => steady(before).includes(key)));
@@ -1394,14 +1415,12 @@ test('thanks reach the person thanked without a name unless the sender adds thei
 	assert.equal(seen('mokafor').length, 0);
 	// With a name added, the person thanked is told.
 	assert.equal(view(d, who('kmensah')).thanks.find(t => t.id === 't2').fromId, 'praman');
-	// Atlas tells the person, with the words and no name, and not when they switched thanks off.
+	// Atlas tells the person, with the words and no name.
 	const told = reminders(after, new Date('2026-12-03T12:00:00.000Z')).filter(r => r.key === 'thanks:new');
 	assert.equal(told.length, 1);
 	assert.equal(told[0].personId, 'hsato');
 	assert.match(told[0].text, /^Someone thanked you: “Thanks for covering my session.”$/);
 	assert.equal(told[0].href, '/portal/account/?tab=appreciation');
-	const muted = { ...after, people: after.people.map(p => (p.id === 'hsato' ? { ...p, muted: ['thanks'] } : p)) };
-	assert.equal(reminders(muted, new Date('2026-12-03T12:00:00.000Z')).filter(r => r.key === 'thanks:new').length, 0);
 });
 
 test('a membership application from the newer base shows each answer once, under the question it answers', async () => {

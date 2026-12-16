@@ -10,7 +10,7 @@ import { browser } from '$app/environment';
 import { seed } from './seed';
 import { ACTIONS, ids, isMitEmail, type ActionName, type Ctx } from './actions';
 import type {
-	Annotation, CardStatus, Cell, ChartSpec, ColumnType, Contact, Database, Decision, NoticeKind, PairingKind, Person, Project, ProjectFacts, RegisterStatus, Role,
+	Annotation, CardStatus, Cell, ChartSpec, ColumnType, Contact, Database, Decision, PairingKind, Person, Project, ProjectFacts, RegisterStatus, Role,
 	ReactionKey, Stance, Visibility, WeeklyForm,
 	Standing, PageKind
 } from './model';
@@ -162,7 +162,7 @@ export const setProjectContact = (id: string, personId: string) => void run('set
 export const setProjectFacts = (id: string, facts: ProjectFacts) => run('setProjectFacts', id, facts).error;
 export const requestCard = () => void run('requestCard');
 export const setCard = (personId: string, card: CardStatus) => void run('setCard', personId, card);
-export const updateProfile = (patch: Pick<Person, 'name' | 'year' | 'course'> & { gradYear?: number | null; phone?: string; contact?: Contact; bio?: string; dietary?: string; contactEmail?: string; inviteEmail?: string }) => void run('updateProfile', patch);
+export const updateProfile = (patch: Pick<Person, 'name' | 'year' | 'course'> & { gradYear?: number | null; phone?: string; channelsOff?: Contact[]; bio?: string; dietary?: string; contactEmail?: string; inviteEmail?: string }) => void run('updateProfile', patch);
 
 export const toggleRsvp = (eventId: string) => void run('toggleRsvp', eventId);
 export const saveEvent = (draft: Parameters<typeof ACTIONS.saveEvent>[1]) => run('saveEvent', draft);
@@ -247,7 +247,6 @@ export const editLogEntry = (id: string, entryId: string, entry: { date: string;
 export const removeLogEntry = (id: string, entryId: string) => void run('removeLogEntry', id, entryId);
 /** Returns a message when the change is refused. */
 export const dismissNotice = (key: string) => void run('dismissNotice', key);
-export const setNotice = (kind: NoticeKind | NoticeKind[], on: boolean) => void run('setNotice', kind, on);
 
 export const bookMeeting = (withId: string, at: string, place: string, note: string) => void run('bookMeeting', withId, at, place, note);
 export const proposeTime = (id: string, at: string, place: string) => void run('proposeTime', id, at, place);

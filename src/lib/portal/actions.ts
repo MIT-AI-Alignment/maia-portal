@@ -4,7 +4,7 @@
 // one that counts, so each action checks the actor's permissions itself and
 // treats its arguments as untrusted.
 import { SCORE_FLOOR, scoreOf } from './karma.ts';
-import { AUDIENCES, NUDGE_DAYS, mayAnswer, pollOpen, driveFolder, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, MEASURES, NOTICES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, VISIBILITY, can, directsAisf } from './model.ts';
+import { AUDIENCES, NUDGE_DAYS, mayAnswer, pollOpen, driveFolder, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, MEASURES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, VISIBILITY, can, directsAisf } from './model.ts';
 import { GRACE_DAYS, automatic, canSeeProject, daysQuiet, editsEntry, iconFor, leadsProject, onProject, PROJECT_ICONS } from './projects.ts';
 import { activity } from './activity.ts';
 import { canEditEvent, eventProjects, isKind } from './events.ts';
@@ -13,7 +13,7 @@ import { classOf } from './studies.ts';
 import { dinnerGroups, encode, matchByAvailability, pairFellows, pairUp, sharedSlots, stretches, week } from './pairing.ts';
 import type {
 	Standing,
-	Annotation, Audience, CardStatus, Cell, ChartSpec, Column, ColumnType, Comment, Contact, Database, Decision, LogEntry, Meeting, NoticeKind, PageKind, PairingKind, Person,
+	Annotation, Audience, CardStatus, Cell, ChartSpec, Column, ColumnType, Comment, Contact, Database, Decision, LogEntry, Meeting, PageKind, PairingKind, Person,
 	PortalEvent, Post, Project, ProjectFacts, ProjectPage, Question, ReactionKey, RegisterStatus, Role, Row, Stance, Visibility, WeeklyForm
 } from './model.ts';
 
@@ -177,7 +177,7 @@ export const ACTIONS = {
 		return { ...d, people: d.people.map(p => (p.id === personId && can(p.role, 'card') ? { ...p, card } : p)) };
 	},
 
-	updateProfile({ d, me }: Ctx, patch: Pick<Person, 'name' | 'year' | 'course'> & { gradYear?: number | null; phone?: string; contact?: Contact; bio?: string; dietary?: string; contactEmail?: string; inviteEmail?: string }): Out {
+	updateProfile({ d, me }: Ctx, patch: Pick<Person, 'name' | 'year' | 'course'> & { gradYear?: number | null; phone?: string; channelsOff?: Contact[]; bio?: string; dietary?: string; contactEmail?: string; inviteEmail?: string }): Out {
 		const name = text(patch?.name, 80);
 		if (!name) return;
 		// Year and course come from fixed lists; anything else is ignored and the old value kept.
@@ -190,7 +190,7 @@ export const ACTIONS = {
 			name, year, gradYear: !klass ? undefined : Number.isInteger(grad) && Math.abs(grad - klass) <= 2 ? grad : klass,
 			course: patch.course === me.course ? me.course : courses.join(', '),
 			phone: patch.phone === undefined ? me.phone : text(patch.phone, 24).replace(/[^0-9+() -]/g, '') || undefined,
-			contact: has(CONTACT, patch.contact) ? patch.contact : me.contact,
+			channelsOff: Array.isArray(patch.channelsOff) ? (Object.keys(CONTACT) as Contact[]).filter(channel => patch.channelsOff!.includes(channel)) : me.channelsOff,
 			bio: patch.bio === undefined ? me.bio : text(patch.bio, 500) || undefined,
 			dietary: patch.dietary === undefined ? me.dietary : text(patch.dietary, 200) || undefined,
 			contactEmail: patch.contactEmail === undefined ? me.contactEmail : address(patch.contactEmail),
@@ -971,16 +971,6 @@ export const ACTIONS = {
 	dismissNotice({ d, me }: Ctx, key: string): Out {
 		if (!/^[a-z]+:[\w-]{1,80}$/i.test(key ?? '') || me.dismissed?.includes(key)) return;
 		return { ...d, people: d.people.map(p => (p.id === me.id ? { ...p, dismissed: [...(p.dismissed ?? []).slice(-200), key] } : p)) };
-	},
-
-	/** Switch a kind of notice off or back on. */
-	/** Switches one kind of notice, or several together (a group in NOTICE_GROUPS), on or off. */
-	setNotice({ d, me }: Ctx, kind: NoticeKind | NoticeKind[], on: boolean): Out {
-		const kinds = [kind].flat();
-		if (!kinds.length || !kinds.every(item => has(NOTICES, item))) return;
-		const muted = (me.muted ?? []).filter(item => !kinds.includes(item));
-		const next = on ? muted : [...muted, ...kinds];
-		return { ...d, people: d.people.map(p => (p.id === me.id ? { ...p, muted: next.length ? next : undefined } : p)) };
 	},
 
 	bookMeeting({ d, me, uid, now }: Ctx, withId: string, at: string, place: string, note: string): Out {

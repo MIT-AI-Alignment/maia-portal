@@ -48,7 +48,7 @@ try {
 			}
 			// The person: blanks filled, earlier terms combined, the higher role.
 			const history = [...(k.history ?? []), ...(d.history ?? []).filter(h => !(k.history ?? []).some(x => x.what === h.what && x.when === h.when))];
-			const fill = Object.fromEntries(['photo', 'bio', 'phone', 'dietary', 'year', 'course', 'joined', 'roleSince', 'cohortId', 'card', 'contact'].filter(key => !k[key] && d[key]).map(key => [key, d[key]]));
+			const fill = Object.fromEntries(['photo', 'bio', 'phone', 'dietary', 'year', 'course', 'joined', 'roleSince', 'cohortId', 'card', 'channelsOff'].filter(key => !k[key] && d[key]).map(key => [key, d[key]]));
 			const role = RANK[d.role] > RANK[k.role] ? d.role : k.role;
 			const titles = [...new Set([...(k.titles ?? []), ...(d.titles ?? [])])];
 			await tx`delete from portal.people where id = ${drop}`;

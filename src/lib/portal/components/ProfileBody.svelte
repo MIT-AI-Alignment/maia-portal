@@ -22,6 +22,8 @@
 	// When they last opened the portal: sent to exec only.
 	$: seen = ($page.data.portal as { lastSeen?: Record<string, string> } | null)?.lastSeen;
 	$: leads = can($me?.role, 'register') ? $db.projects.filter(p => p.status === 'active' && p.leadIds.includes(person.id)) : [];
+	// Phone numbers are sent to organizers and exec only.
+	$: phone = can($me?.role, 'register') ? person.phone : undefined;
 </script>
 
 <div class="head">
@@ -44,7 +46,12 @@
 {#if seen}<p class="p-small"><span class="p-muted">Last login</span> {#if seen[person.id]}<span title="{day(seen[person.id])}, {time(seen[person.id])}">{ago(seen[person.id])}</span>{:else}<span class="p-muted">never</span>{/if}</p>{/if}
 {#if can($me?.role, 'approvals') && !hover}<FullHistory {person} />{/if}
 <div class="foot">
-	{#if person.email}<a class="mail" href="mailto:{person.email}">{person.email}</a>{/if}
+	{#if person.email || phone}
+		<span class="reach">
+			{#if person.email}<a class="mail" href="mailto:{person.email}">{person.email}</a>{/if}
+			{#if phone}<a class="mail" href="tel:{phone.replace(/[^0-9+]/g, '')}">{phone}</a>{/if}
+		</span>
+	{/if}
 	{#if $me && person.id !== $me.id}<a class="p-btn small" href="/portal/account/?tab=appreciation&to={person.id}" title="Send {person.name.split(' ')[0]} a note of thanks for their work">Send thanks</a>{/if}
 	{#if person.id === $me?.id}
 		<a class="p-btn small" href="/portal/account/?tab=history" title="Open your projects, sessions and logged activity">History</a>
@@ -59,6 +66,7 @@
 	p.p-small { margin: 10px 0 0; }
 	.past { list-style: none; margin: 10px 0 0; padding: 0; }
 	.foot { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
-	.mail { flex: 1; min-width: 0; font-size: 12.5px; color: var(--maia-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.reach { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+	.mail { font-size: 12.5px; color: var(--maia-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.mail:hover { color: var(--maia-accent); }
 </style>

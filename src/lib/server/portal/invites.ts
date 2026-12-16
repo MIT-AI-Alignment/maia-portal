@@ -69,7 +69,7 @@ async function send(event: PortalEvent, person: Person, method: 'REQUEST' | 'CAN
 	const subject = `${method === 'CANCEL' ? 'Cancelled' : update ? 'Updated invitation' : 'Invitation'}: ${event.title}, ${when(event)}`;
 	const text = method === 'CANCEL'
 		? `${event.title} on ${when(event)} has been cancelled.`
-		: `You're invited to ${event.title}, ${when(event)} (Eastern)${event.location ? ` at ${event.location}` : ''}.\n\n${event.description ? `${event.description}\n\n` : ''}Answer in your calendar. Change where these invitations go on the Notifications tab of your MAIA portal account: ${origin()}/portal/account/?tab=notifications`;
+		: `You're invited to ${event.title}, ${when(event)} (Eastern)${event.location ? ` at ${event.location}` : ''}.\n\n${event.description ? `${event.description}\n\n` : ''}Answer in your calendar. Change where these invitations go on your Account page in the MAIA portal: ${origin()}/portal/account/#contact`;
 	const response = await fetch('https://api.resend.com/emails', {
 		method: 'POST',
 		headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },

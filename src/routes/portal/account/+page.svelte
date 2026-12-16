@@ -4,11 +4,11 @@
 	import { confirm } from '$lib/portal/confirm';
 	import { page } from '$app/stores';
 	import { MEETINGS_PER_MONTH, lastMonths, monthRecord, seesMeetings } from '$lib/portal/meetings';
-	import { applyForMembership, db, me, setNotice, signOut, updateProfile } from '$lib/portal/store';
+	import { applyForMembership, db, me, signOut, updateProfile } from '$lib/portal/store';
 	import { responsiveness } from '$lib/portal/responsiveness';
 	import { timeliness } from '$lib/portal/timeliness';
 	import { promptness } from '$lib/portal/promptness';
-	import { CONTACT, NOTICE_GROUPS, ROLES, standing, type Contact, type PortalEvent } from '$lib/portal/model';
+	import { CONTACT, ROLES, notifiedBy, standing, type Contact, type PortalEvent } from '$lib/portal/model';
 	import { COURSES, COURSE_OPTIONS, YEARS } from '$lib/portal/courses';
 	import { classOf, plainYear } from '$lib/portal/studies';
 	import { execLinksFor, formsFor } from '$lib/portal/forms';
@@ -21,9 +21,6 @@
 	import MyCode from '$lib/portal/components/MyCode.svelte';
 
 	const CONTACTS = Object.entries(CONTACT) as [Contact, string][];
-	// Slack is where reminders go unless someone picks email, which is how Atlas reads an unset choice too.
-	$: contact = person.contact ?? 'slack';
-	$: reminders = !!($page.data.portal as import('../+layout.server').PortalServer | null)?.reminders;
 	// How soon they do what Atlas asks: theirs alone to see.
 	$: asks = ($page.data.portal as import('../+layout.server').PortalServer | null)?.asks ?? [];
 	$: responsive = responsiveness(asks);
@@ -32,11 +29,11 @@
 	$: timely = portalData ? portalData.timeliness : timeliness($db).get(person.id) ?? null;
 	// The two together as one number, in Your status.
 	$: prompt = promptness(asks.length ? responsive : null, timely);
-	const reach = (value: Contact) => updateProfile({ name: person.name, year: person.year, course: person.course, contact: value });
 	$: person = $me!;
 	let profile = { name: '', year: '', grad: '', bio: '', diet: '', dietOther: '' };
-	// Contact details live on the Notifications tab: where to write, where calendar invites go, a phone number.
+	// Contact details: where to write, where calendar invites go, a phone number, and how to be notified.
 	let reachAt = { contactEmail: '', inviteEmail: '', phone: '' };
+	let notify: Record<Contact, boolean> = { email: true, slack: true };
 	let contactSaved = false;
 	// Typed digits fall into (617) 555-0100 as you go. A number starting with + is left as typed.
 	function phoneFormat(value: string) {
@@ -50,7 +47,7 @@
 		reachAt.phone = phoneFormat((event.currentTarget as HTMLInputElement).value);
 		contactSaved = false;
 	}
-	const WHY_PHONE = 'Optional, but recommended. It is only used if MAIA needs to reach you quickly, and only exec can see it.';
+	const WHY_PHONE = 'Optional, but recommended. It is only used if MAIA needs to reach you quickly, and only organizers can see it.';
 	let courses: string[] = [];
 	let loaded = '';
 	$: if (loaded !== person.id) {
@@ -59,13 +56,14 @@
 		const { choice, other } = splitDietary(person.dietary);
 		profile = { name: person.name, year: YEARS.includes(plainYear(person.year)) ? plainYear(person.year) : '', grad: String(person.gradYear ?? classOf(person.year)), bio: person.bio ?? '', diet: choice, dietOther: other };
 		reachAt = { contactEmail: person.contactEmail ?? '', inviteEmail: person.inviteEmail ?? '', phone: phoneFormat(person.phone ?? '') };
+		notify = { email: notifiedBy(person, 'email'), slack: notifiedBy(person, 'slack') };
 		courses = person.course.split(', ').filter(code => Object.hasOwn(COURSES, code));
 	}
 	let saved = false;
 	let timer: ReturnType<typeof setTimeout>;
 	let contactTimer: ReturnType<typeof setTimeout>;
 	function saveContact() {
-		updateProfile({ name: person.name, year: person.year, course: person.course, phone: reachAt.phone, contactEmail: reachAt.contactEmail.trim(), inviteEmail: reachAt.inviteEmail.trim() });
+		updateProfile({ name: person.name, year: person.year, course: person.course, phone: reachAt.phone, contactEmail: reachAt.contactEmail.trim(), inviteEmail: reachAt.inviteEmail.trim(), channelsOff: CONTACTS.map(([channel]) => channel).filter(channel => !notify[channel]) });
 		contactSaved = true;
 		clearTimeout(contactTimer);
 		contactTimer = setTimeout(() => (contactSaved = false), 2000);
@@ -133,11 +131,12 @@
 		}] : [])
 	] as { label: string; value: string; detail: string; tone: Tone; title?: string; links?: { label: string; href: string }[] }[];
 	// ?tab=history opens the History tab (old /portal/history/ links land here). Links sent before the
-	// tabs were renamed (?tab=thanks) still open the right one.
-	const TAB_NAMES = { profile: 'Profile', notifications: 'Notifications', links: 'Links', appreciation: 'Appreciation', history: 'History' } as const;
+	// tabs were renamed (?tab=thanks), or before Notifications
+	// moved onto Profile, still open the right one.
+	const TAB_NAMES = { profile: 'Profile', links: 'Links', appreciation: 'Appreciation', history: 'History' } as const;
 	type Tab = keyof typeof TAB_NAMES;
 	const TABS = Object.keys(TAB_NAMES) as Tab[];
-	const OLD: Record<string, Tab> = { thanks: 'appreciation', account: 'profile', forms: 'links' };
+	const OLD: Record<string, Tab> = { thanks: 'appreciation', account: 'profile', notifications: 'profile', forms: 'links' };
 	$: asked = $page.url.searchParams.get('tab') ?? '';
 	$: tab = (Object.hasOwn(TAB_NAMES, asked) ? asked : OLD[asked] ?? 'profile') as Tab;
 	const show = (to: Tab) => goto(to === 'profile' ? '?' : `?tab=${to}`, { replaceState: true, noScroll: true, keepFocus: true });
@@ -155,7 +154,7 @@
 		<MyCode />
 	</div>
 
-	<!-- The person's details, their reminders, their own history, the handbook and forms, and appreciation. -->
+	<!-- The person's details, the handbook and forms, appreciation, and their own history. -->
 	<div class="p-tabs" role="tablist">
 		{#each TABS as id}
 			<button role="tab" aria-selected={tab === id} on:click={() => show(id)}>{TAB_NAMES[id]}</button>
@@ -203,53 +202,6 @@
 				{/each}
 			</div>
 		{/if}
-	{:else if tab === 'notifications'}
-		<section class="p-card" id="contact">
-			<header><h2>Contact details</h2></header>
-			<form class="p-pad p-stack" on:submit|preventDefault={saveContact}>
-				<p class="p-small p-muted signin">You sign in with <strong>{person.email}</strong>.</p>
-				<div class="pair">
-					<label class="p-field"><span>Preferred contact email</span><input class="p-input" type="email" bind:value={reachAt.contactEmail} on:input={() => (contactSaved = false)} placeholder={person.email} autocomplete="email" /></label>
-					<label class="p-field" title="Sessions added in the portal send their Google Calendar invitation here."><span>Calendar invites go to</span><input class="p-input" type="email" bind:value={reachAt.inviteEmail} on:input={() => (contactSaved = false)} placeholder={person.email} /></label>
-				</div>
-				<label class="p-field half" title={WHY_PHONE}><span>Phone number <span class="p-muted">(optional, recommended)</span></span><input class="p-input" type="tel" inputmode="tel" value={reachAt.phone} on:input={typePhone} autocomplete="tel" pattern={'(\\(\\d{3}\\) \\d{3}-\\d{4}|\\+[0-9 ]{8,19})'} /></label>
-				<div class="save">
-					<button title="Save your contact details" class="p-btn primary" class:done={contactSaved} type="submit" disabled={contactSaved}>
-						{#if contactSaved}<i class="fa-solid fa-check" aria-hidden="true"></i>Saved{:else}Save changes{/if}
-					</button>
-				</div>
-			</form>
-		</section>
-		<section class="p-card" id="notifications">
-			<header><h2>Notifications</h2></header>
-			<ul class="p-list">
-				<li class="p-row reach">
-					<span>
-						<strong>Reach me by</strong>
-						<span class="p-small p-muted">
-							{#if contact === 'email'}Email reminders are not set up yet, so for now these show only on your dashboard.
-							{:else if reminders}Atlas, MAIA’s reminder bot, sends these to you on Slack.
-							{:else}Slack reminders from Atlas are not switched on yet, so for now these show only on your dashboard.{/if}
-						</span>
-					</span>
-					<div class="choice" role="radiogroup" aria-label="Reach me by">
-						{#each CONTACTS as [value, label]}
-							<button type="button" role="radio" aria-checked={contact === value} title="Send reminders by {label}" on:click={() => reach(value)}>{label}</button>
-						{/each}
-					</div>
-				</li>
-				{#each NOTICE_GROUPS as group (group.id)}
-					{@const on = !group.kinds.every(kind => person.muted?.includes(kind))}
-					<li class="p-row">
-						<span id="notice-{group.id}">
-							<strong>{group.name}</strong>
-							<span class="p-small p-muted">{group.about}</span>
-						</span>
-						<button type="button" class="switch" role="switch" aria-checked={on} aria-labelledby="notice-{group.id}" title={on ? 'On. Turn these off.' : 'Off. Turn these on.'} on:click={() => setNotice(group.kinds, !on)}><span></span></button>
-					</li>
-				{/each}
-			</ul>
-		</section>
 	{:else}
 	<div class="p-stack">
 		<section class="p-card">
@@ -322,6 +274,31 @@
 				</div>
 			</form>
 		</section>
+
+		<section class="p-card" id="contact">
+			<header><h2>Contact details</h2></header>
+			<form class="p-pad p-stack" on:submit|preventDefault={saveContact}>
+				<p class="p-small p-muted signin">You sign in with <strong>{person.email}</strong>.</p>
+				<div class="pair">
+					<label class="p-field"><span>Preferred contact email</span><input class="p-input" type="email" bind:value={reachAt.contactEmail} on:input={() => (contactSaved = false)} placeholder={person.email} autocomplete="email" /></label>
+					<label class="p-field" title="Sessions added in the portal send their Google Calendar invitation here."><span>Calendar invites go to</span><input class="p-input" type="email" bind:value={reachAt.inviteEmail} on:input={() => (contactSaved = false)} placeholder={person.email} /></label>
+					<label class="p-field" title={WHY_PHONE}><span>Phone number <span class="p-muted">(optional, recommended)</span></span><input class="p-input" type="tel" inputmode="tel" value={reachAt.phone} on:input={typePhone} autocomplete="tel" pattern={'(\\(\\d{3}\\) \\d{3}-\\d{4}|\\+[0-9 ]{8,19})'} /></label>
+					<div class="p-field" role="group" aria-labelledby="notify">
+						<span id="notify">Notifications</span>
+						<div class="checks">
+							{#each CONTACTS as [channel, label]}
+								<label><input type="checkbox" bind:checked={notify[channel]} on:change={() => (contactSaved = false)} />{label}</label>
+							{/each}
+						</div>
+					</div>
+				</div>
+				<div class="save">
+					<button title="Save your contact details" class="p-btn primary" class:done={contactSaved} type="submit" disabled={contactSaved}>
+						{#if contactSaved}<i class="fa-solid fa-check" aria-hidden="true"></i>Saved{:else}Save changes{/if}
+					</button>
+				</div>
+			</form>
+		</section>
 	</div>
 	{/if}
 
@@ -338,36 +315,21 @@
 	.formcard h3 { font-size: 16px; margin: 0; }
 	.diet { gap: 6px; }
 	.diet .note { margin: 0; }
-	.half { max-width: calc(50% - 6px); }
-	@media (max-width: 640px) { .half { max-width: none; } .pair { grid-template-columns: minmax(0, 1fr); } }
+	@media (max-width: 640px) { .pair { grid-template-columns: minmax(0, 1fr); } }
 	.formcard { display: flex; flex-direction: column; gap: 8px; }
 	.formcard p { margin: 0; flex: 1; }
 	.formcard .p-btn { align-self: flex-start; }
-	#notifications li > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-	#notifications strong { font-size: 14.5px; font-weight: 600; }
-	.choice { display: inline-flex; flex: none; border: 1px solid var(--maia-border); border-radius: 6px; overflow: hidden; }
-	.choice button { min-width: 64px; padding: 5px 12px; font: inherit; font-size: 13px; font-weight: 600; color: var(--maia-muted); background: none; border: 0; cursor: pointer; }
-	.choice button + button { border-left: 1px solid var(--maia-border); }
-	.choice button[aria-checked='true'] { color: var(--maia-ink); background: var(--p-mark); }
-	/* On a phone the two choices sit under their label, across the row, so the text keeps the full width. */
-	@media (max-width: 640px) {
-		.reach { flex-wrap: wrap; }
-		.reach .choice { display: flex; flex: 1 0 100%; }
-		.reach .choice button { flex: 1; padding: 8px 12px; }
-	}
-	.switch { flex: none; position: relative; width: 36px; height: 20px; padding: 0; border: 1px solid var(--maia-border); border-radius: 10px; background: var(--maia-canvas); cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease; }
-	.switch span { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--maia-muted); transition: left 140ms ease, background-color 140ms ease; }
-	.switch[aria-checked='true'] { background: var(--maia-accent); border-color: var(--maia-accent); }
-	.switch[aria-checked='true'] span { left: 18px; background: #fff; }
-	.switch:focus-visible { outline: 2px solid var(--maia-accent); outline-offset: 2px; }
 	.chosen { margin: -8px 0 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 	.pair > * { min-width: 0; }
 	.pair > .wide { grid-column: 1 / -1; }
 	.save { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
 	.need { margin: 0; }
 	.signin { margin: 0; }
-	#contact { margin-bottom: 20px; }
-	#contact .note { margin: -6px 0 0; }
+	/* On a phone the addresses are too long for half the width. */
+	@media (max-width: 640px) { #contact .pair { grid-template-columns: minmax(0, 1fr); } }
+	.checks { display: flex; gap: 24px; min-height: 32px; align-items: center; }
+	.checks label { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+	.checks input { width: 16px; height: 16px; margin: 0; accent-color: var(--maia-accent); }
 	.save .p-btn { min-width: 132px; transition: background-color 200ms ease, border-color 200ms ease, opacity 200ms ease; }
 	.save .p-btn.done { background: var(--p-ok); border-color: var(--p-ok); opacity: 1; }
 	.status { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 12px; align-items: center; }

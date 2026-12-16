@@ -29,7 +29,7 @@
 		'/portal/aisf': { title: 'AI Safety Fundamentals', intro: 'The fellowship: cohorts, sessions, attendance and readings.', sections: ['Taking attendance (facilitators)', 'Missing a session (facilitators)'] },
 		'/portal/membership': { title: 'Member applications', intro: 'Applications to become a member, for exec to review.', sections: ['Reviewing member applications'] },
 		'/portal/applications': { title: 'Application review', intro: 'This term’s AISF applications, with each director’s stance, the AI reviews and scores.' },
-		'/portal/account': { title: 'Account', intro: 'Your status, role and details. The other tabs have your notifications, links to the handbook and forms, appreciation and your record by term.', sections: ['Your profile'] },
+		'/portal/account': { title: 'Account', intro: 'Your status, role, details and notification settings. The other tabs have links to the handbook and forms, appreciation and your record by term.', sections: ['Your profile'] },
 		'/portal/forms/reimbursement': {
 			title: 'Reimbursement', intro: 'For money you spent for MAIA.',
 			notes: ['Send it within 30 days of the expense. Approved requests are paid within 30 days.', 'Receipts need the date, the vendor, what was bought, the total and how it was paid.', 'Put related expenses in one request, such as the rides to and from an event. Send the rest separately.', 'For a bank transfer, our bank, Mercury, emails you to enter your account details.'],

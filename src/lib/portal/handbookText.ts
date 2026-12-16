@@ -310,7 +310,7 @@ export const HANDBOOK: HandbookDoc[] = [
 			{
 				"heading": "Your profile",
 				"text": [
-					"The Profile tab of your Account page has your bio, year, course and contact details. The other tabs have your notifications, links to the handbook and forms, appreciation and your history. Write a short bio: it is what people see when they click your name."
+					"The Profile tab of your Account page has your bio, year, course, contact details and notification settings. The other tabs have links to the handbook and forms, appreciation and your history. Write a short bio: it is what people see when they click your name."
 				]
 			},
 			{

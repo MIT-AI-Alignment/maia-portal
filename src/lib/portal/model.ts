@@ -109,6 +109,7 @@ export type Person = {
 	/** Meeting up: the half-hours of a normal week they are free, each with a place (see pairing.ts), and whether group dinners appeal. */
 	free?: string[];
 	dinners?: boolean;
+	/** Sent to them and to organizers. */
 	phone?: string;
 	/** Where they would rather be written to, when not their sign-in address. */
 	contactEmail?: string;
@@ -116,10 +117,8 @@ export type Person = {
 	inviteEmail?: string;
 	/** What they cannot eat, for whoever orders food. Sent to them, Operations and exec. */
 	dietary?: string;
-	/** How this person prefers to be reached. */
-	contact?: Contact;
-	/** Kinds of notice switched off. */
-	muted?: NoticeKind[];
+	/** Ways of being notified they unchecked on their Profile. Unset is both on. */
+	channelsOff?: Contact[];
 };
 
 // Named responsibilities that carry permissions or a project of their own.
@@ -552,34 +551,30 @@ export type Project = {
 	log: LogEntry[];
 };
 
-// What someone can be told about, and how. Everything is on unless switched off.
-export const NOTICES = {
-	sessions: 'An AISF session or member meeting you are in is tomorrow',
-	projectUpdate: 'You have not logged activity on a project recently',
-	attendanceForm: 'Your weekly AISF form is due',
-	newProject: 'A new project is posted',
-	chat: 'Someone asks you for a one-on-one, or you are paired',
-	requests: 'Something is waiting for your decision',
-	thanks: 'Someone thanks you'
-} as const;
-/** Each kind's short name for the settings list; NOTICES says when it comes. */
-export const NOTICE_NAMES: Record<keyof typeof NOTICES, string> = {
-	sessions: 'Sessions and meetings', projectUpdate: 'Project logbook', attendanceForm: 'Weekly AISF form',
-	newProject: 'New projects', chat: 'One-on-ones', requests: 'Decisions', thanks: 'Appreciation'
-};
-export type NoticeKind = keyof typeof NOTICES;
-/** The three switches people see in their settings, each covering several kinds of notice. */
-export const NOTICE_GROUPS: { id: string; name: string; about: string; kinds: NoticeKind[] }[] = [
-	{ id: 'people', name: 'From people', about: 'Someone thanks you, asks for a one-on-one or pairs with you, or needs your decision', kinds: ['thanks', 'chat', 'requests'] },
-	{ id: 'reminders', name: 'Reminders', about: 'Sessions and meetings the day before, forms that are due, and logging project activity', kinds: ['sessions', 'attendanceForm', 'projectUpdate'] },
-	{ id: 'updates', name: 'Updates', about: 'New projects and other news from MAIA', kinds: ['newProject'] }
-];
+/** What someone can be told about. Everyone is told about all of it, by email and on Slack (`CONTACT`). */
+export type NoticeKind =
+	/** An AISF session or member meeting you are in is tomorrow. */
+	| 'sessions'
+	/** You have not logged activity on a project recently. */
+	| 'projectUpdate'
+	/** Your weekly AISF form is due. */
+	| 'attendanceForm'
+	/** A new project is posted. */
+	| 'newProject'
+	/** Someone asks you for a one-on-one, or you are paired. */
+	| 'chat'
+	/** Something is waiting for your decision. */
+	| 'requests'
+	/** Someone thanks you. */
+	| 'thanks';
 /** A thank-you from one person to another. It carries no name unless the sender adds theirs (`named`): the
  * person thanked is sent `fromId` only then, and nobody else is sent it at all. */
 export type Thanks = { id: string; toId: string; fromId: string; text: string; named?: boolean; at: string };
 
+/** The ways someone is notified: a checkbox each on their Profile, both on until unchecked. */
 export const CONTACT = { email: 'Email', slack: 'Slack' } as const;
 export type Contact = keyof typeof CONTACT;
+export const notifiedBy = (person: Person, channel: Contact) => !person.channelsOff?.includes(channel);
 
 export const PAIRINGS = {
 	weekly: 'Weekly, everyone who opted in',

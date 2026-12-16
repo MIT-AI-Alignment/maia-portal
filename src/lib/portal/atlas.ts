@@ -1,5 +1,5 @@
 // Atlas, MAIA's reminder bot: what each person should be reminded of right now. Pure, like the
-// rest of the portal's rules, so the server can send it on Slack today and a phone app could
+// rest of the portal's rules, so the server can send it on Slack and by email today and a phone app could
 // send the same reminders as push notifications later. Sending is in server/portal/atlas.ts.
 //
 // Two kinds of reminder:
@@ -22,7 +22,7 @@
 // carries what to do (`do`), and Slack does it without opening the portal.
 // Every reminder names the page that deals with it (`action`, `href`), and at most one other (`also`):
 // Slack shows them as buttons.
-// Each reminder has a key, and the server sends a key once. Muted kinds are left out.
+// Each reminder has a key, and the server sends a key once.
 import { WEEKS, WEEK_TOPICS, attended, movement, sessionOf } from './aisf.ts';
 import { running } from './activity.ts';
 import { isMeeting, seesMeetings } from './meetings.ts';
@@ -95,7 +95,7 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 	const people = new Map(d.people.filter(p => !isExample(p.id)).map(p => [p.id, p]));
 	const out: Reminder[] = [];
 	const add = (person: Person | undefined, reminder: Omit<Reminder, 'personId'>) => {
-		if (person && !(person.muted ?? []).includes(reminder.kind)) out.push({ ...reminder, personId: person.id });
+		if (person) out.push({ ...reminder, personId: person.id });
 	};
 	const soon = (start: string) => {
 		const ahead = new Date(start).getTime() - now.getTime();
