@@ -67,7 +67,7 @@
 .portal .p-twist i.shut { transform: rotate(-90deg); }
 .portal .p-twist { position: absolute; top: 4px; right: 4px; }
 .portal .p-sub { display: flex; flex-direction: column; gap: inherit; }
-/* A section's label (Activities, Projects) opens the page listing them all. */
+/* A section's label (Programs, Projects) opens the page listing them all. */
 .portal .p-nav a.p-nav-head {
 	margin-top: 8px; padding: 12px 10px 4px; border-radius: 0; font-size: 13px; color: var(--maia-muted);
 }
@@ -327,7 +327,7 @@
 	.portal .p-nav.more a.extra {
 		display: flex; order: -1; flex: 0 0 100%; flex-direction: row; gap: 12px; padding: 12px 16px; font-size: 15px; border-radius: 0;
 	}
-	/* The menu reads as the sidebar does: Activities and Projects are labels over their entries, and an entry
+	/* The menu reads as the sidebar does: Programs and Projects are labels over their entries, and an entry
 	   with pages of its own shows them as chips beneath it. */
 	.portal .p-nav.more a.p-nav-head { margin: 0; border-top: 0; padding: 16px 16px 4px; font-size: 13px; font-weight: 600; color: var(--maia-muted); }
 	.portal .p-nav.more a.p-nav-head[aria-current='page'] { color: var(--maia-accent); }

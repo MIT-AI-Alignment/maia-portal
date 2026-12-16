@@ -548,7 +548,7 @@ export type Project = {
 	facts?: ProjectFacts;
 	pages: ProjectPage[];
 	/** A built-in workspace that belongs to this project, e.g. the AISF pages. 'activity': a programme people take
-	 *  part in (its leads facilitate, its contributors are the participants), listed under Activities, not Projects. */
+	 *  part in (its leads facilitate, its contributors are the participants), listed under Programs, not Projects. */
 	tool?: 'aisf' | 'membership' | 'applications' | 'activity';
 	proposedBy: string;
 	createdAt: string;

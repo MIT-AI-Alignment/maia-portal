@@ -13,7 +13,7 @@ export const TOURS: Tour[] = [
 			{ at: 'card:To do', title: 'To do', text: 'What is waiting on you. The button on each line takes you to it. Dismiss removes the line.' },
 			{ at: 'card:Activity', title: 'Activity', text: 'Recent forum comments, open polls and open forecasting questions, one tab each. The arrow at the end of a card’s heading collapses it. The Recent tab on Projects has the latest project logs.' },
 			{ at: '[data-tour="schedule"]', title: 'Calendar and events', text: 'What is coming up, with your sessions. Click a day on the calendar to see that day. MAIA calendars adds a calendar to your own.' },
-			{ at: side('/portal/projects/'), title: 'Sidebar', text: 'Shared pages are at the top. Below them, Activities (AISF and member meetings) and Projects, each opening a page that lists them all.' },
+			{ at: side('/portal/projects/'), title: 'Sidebar', text: 'Shared pages are at the top. Below them, Programs (AISF and member meetings) and Projects, each opening a page that lists them all.' },
 			{ at: '.p-user', title: 'Account', text: 'Your bio, year, course and contact details, your check-in QR code, and Sign out at the bottom.' },
 			{ at: '[data-tour="guide"]', title: 'Guide', text: 'Opens this walkthrough for the page you are on.' }
 		]

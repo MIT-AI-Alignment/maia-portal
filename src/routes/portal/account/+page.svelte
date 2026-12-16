@@ -126,7 +126,7 @@
 		},
 		{ label: 'Leading', value: leading.length ? '' : 'No projects', links: linksTo(leading), detail: '', tone: 'muted' },
 		{ label: 'Contributing', value: contributing.length ? '' : 'No projects', links: linksTo(contributing), detail: '', tone: 'muted' },
-		{ label: 'Participating', value: participating.length ? '' : 'No activities', links: participating, detail: '', tone: 'muted' },
+		{ label: 'Participating', value: participating.length ? '' : 'No programs', links: participating, detail: '', tone: 'muted' },
 		...(asks.length || timely ? [{
 			label: 'Promptness', value: prompt.score === null ? 'Not enough yet' : `${prompt.standing}, ${prompt.score.toFixed(2)}`,
 			detail: prompt.detail, tone: (prompt.score === null ? 'muted' : prompt.score >= 0.65 ? 'ok' : 'muted') as Tone, title: prompt.explained

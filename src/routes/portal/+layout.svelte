@@ -174,7 +174,7 @@
 		'/portal/events/': 'Everything on MAIA’s calendars: talks, socials and member meetings. RSVP or register here.',
 		'/portal/forum/': 'Posts to read and discuss, polls, and forecasting questions scored on a leaderboard.',
 		'/portal/projects/': 'Every MAIA project. Join one, propose one, and log the hours you put in.',
-		'/portal/activities/': 'The AISF fellowship, member meetings and the other programmes MAIA runs.',
+		'/portal/programs/': 'The AISF fellowship, member meetings and the other programs MAIA runs.',
 		'/portal/meetings/': 'Upcoming member meetings, and how many you have been to this month.',
 		'/portal/people/': 'The member directory, and meetups: one-on-ones, weekly pairs and dinners.',
 		'/portal/meet/': 'One-on-ones with your facilitators and members, weekly pairs and group dinners.',
@@ -186,7 +186,7 @@
 
 	$: jobs = can($me?.role, 'jobs');
 	$: person = $me;
-	// Below the shared pages, two labelled sections: Activities (AISF for fellows, Member
+	// Below the shared pages, two labelled sections: Programs (AISF for fellows, Member
 	// meetings for active members) and Projects (the ones this person is on, each with its pages).
 	// A view is one of the entry's own (?param=id on its base) or, with `href`, a page elsewhere.
 	type Entry = Item & { id: string; views: { id: string; label: string; href?: string }[]; home: string; base: string; param: string };
@@ -198,11 +198,11 @@
 	$: aisfPages = runs ? aisfViews($db, person!).filter(view => view.id !== 'mine').map(view => ({ ...view, href: `/portal/aisf/?view=${view.id}` })) : [];
 	// Member applications are the exec board's. Facilitators give context on their own fellows under AISF.
 	$: reviews = !!person && can(person.role, 'approvals');
-	// Activities that are kept as projects (Doing Good in the Age of AGI) sit under Activities for the people on them.
+	// Programs that are kept as projects (Doing Good in the Age of AGI) sit under Programs for the people on them.
 	$: joined = person ? $db.projects.filter(p => p.status === 'active' && (onProject(p, person.id) || (runs && p === facilitation))).sort((a, b) => a.name.localeCompare(b.name)) : [];
 	$: mine = joined.filter(p => p.tool !== 'activity');
 	$: membership = $db.projects.find(p => p.tool === 'membership' && p.status === 'active');
-	$: activities = [
+	$: programs = [
 		...(fellow ? [{
 			id: 'aisf', href: '/portal/aisf/', label: 'AISF', icon: 'fa-solid fa-graduation-cap', phone: !jobs,
 			views: [], home: '', base: '', param: ''
@@ -245,10 +245,10 @@
 		setFold({ closed: fold.closed.includes(id) ? fold.closed.filter(item => item !== id) : [...fold.closed, id] });
 	// Each section's label opens a page listing all of them, so an empty section still leads somewhere.
 	$: sections = [
-		{ id: 'activities', href: '/portal/activities/', label: 'Activities', icon: 'fa-solid fa-person-chalkboard', phone: false, entries: activities },
+		{ id: 'programs', href: '/portal/programs/', label: 'Programs', icon: 'fa-solid fa-person-chalkboard', phone: false, entries: programs },
 		...(jobs ? [{ id: 'projects', href: '/portal/projects/', label: 'Projects', icon: 'fa-solid fa-shapes', phone: false, entries: projects }] : [])
 	];
-	$: nav = [...general, ...sections, ...activities, ...projects];
+	$: nav = [...general, ...sections, ...programs, ...projects];
 
 	// A count sits on an entry with something waiting.
 	$: waiting = person ? notices($db, person) : [];
@@ -354,7 +354,7 @@
 							{#if counts[item.href]}<span class="p-count" title="{counts[item.href]} waiting">{counts[item.href]}</span>{/if}
 						</a>
 					{/each}
-					<!-- Activities, then Projects: each a label that opens the full list, then this person's own. -->
+					<!-- Programs, then Projects: each a label that opens the full list, then this person's own. -->
 					{#each sections as section (section.id)}
 						<a href={section.href} class="p-nav-head" class:solo={section.entries.every(entry => entry.phone)} class:extra={!section.phone} class:within={section.phone && $page.url.pathname.startsWith(section.href) && !current(section.href, $page.url.pathname)} aria-current={current(section.href, $page.url.pathname) ? 'page' : undefined} title={ABOUT[section.href] ?? section.label} data-tip-label={section.label} data-tip-side="right">
 							<i class={section.icon} aria-hidden="true"></i><span class="long">{section.label}</span><span class="short">{section.label}</span>
