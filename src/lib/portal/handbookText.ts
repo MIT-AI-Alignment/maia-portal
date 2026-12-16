@@ -54,13 +54,13 @@ export const HANDBOOK: HandbookDoc[] = [
 		"doc": "1xFtMuExXQS3avu-pbN8P0WtRY2TarltCpvQGhxCVFRc",
 		"tab": "t.87acgbw1olq8",
 		"title": "Programming",
-		"summary": "Each program below is a project in the portal. Its page says who leads it and names its Slack channel, and you can ask to join from the Projects page.",
+		"summary": "Each program below has a team in the portal. The team’s page says who leads it and names its Slack channel, and you can ask to join from the Teams page.",
 		"sections": [
 			{
 				"heading": "Member meetings",
 				"text": [
 					"A regular meeting for members. At each meeting we read and discuss a recent paper or reading. No preparation is required.",
-					"Each meeting has a lead who is loosely in charge of facilitating the discussion. The Member meetings project page says who is leading and how readings are chosen."
+					"Each meeting has a lead who is loosely in charge of facilitating the discussion. The Member meetings team page says who is leading and how readings are chosen."
 				]
 			},
 			{
@@ -170,7 +170,7 @@ export const HANDBOOK: HandbookDoc[] = [
 			{
 				"heading": "Reimbursements and conference travel",
 				"text": [
-					"If you spend money on something for MAIA (food for a member meeting, supplies for an event, a book for a reading group), keep the receipt and ask your project's lead how to submit it. Check with your project's lead or an exec before spending if you're unsure it's covered.",
+					"If you spend money on something for MAIA (food for a member meeting, supplies for an event, a book for a reading group), keep the receipt and ask your team's lead how to submit it. Check with your team's lead or an exec before spending if you're unsure it's covered.",
 					"If you're presenting AI safety research at a conference or workshop, or attending one that's clearly relevant to your work, ask an exec whether MAIA can help cover registration, travel and lodging. Send the conference, dates and a rough cost estimate before you book."
 				]
 			}
@@ -264,13 +264,13 @@ export const HANDBOOK: HandbookDoc[] = [
 		"doc": "1xFtMuExXQS3avu-pbN8P0WtRY2TarltCpvQGhxCVFRc",
 		"tab": "t.9h5dqu9oilal",
 		"title": "The portal",
-		"summary": "The MAIA portal is at mitaialignment.org/portal. It keeps MAIA's records: who is on which project, what was done, attendance, applications and decisions. - Using the portal: where things are and how to do the common tasks. - How the portal is run: the rules built into the portal, and what is supposed to match it.",
+		"summary": "The MAIA portal is at mitaialignment.org/portal. It keeps MAIA's records: who is on which team, what was done, attendance, applications and decisions. - Using the portal: where things are and how to do the common tasks. - How the portal is run: the rules built into the portal, and what is supposed to match it.",
 		"sections": [
 			{
 				"heading": "What's our Slack policy?",
 				"text": [
 					"Slack is our primary method of communication, so it's important that you're in it and can receive and send messages. All conversation happens there: questions, planning, announcements and anything that needs a reply.",
-					"The portal is for records. It holds who is on which project, what was done, attendance, applications and decisions. It is not a place to message people, and nothing in it sends messages for you. The forum is for longer writing that people come back to. Each project names its Slack channel at the top of its page, so you know where to ask."
+					"The portal is for records. It holds who is on which team, what was done, attendance, applications and decisions. It is not a place to message people, and nothing in it sends messages for you. The forum is for longer writing that people come back to. Each team names its Slack channel at the top of its page, so you know where to ask."
 				]
 			}
 		]
@@ -287,14 +287,14 @@ export const HANDBOOK: HandbookDoc[] = [
 			{
 				"heading": "The dashboard",
 				"text": [
-					"The dashboard has three parts. Yours is what is waiting on you and the hours you have logged. Schedule is your next two weeks and the MAIA calendars. Around MAIA is recent project activity and forum posts.",
+					"The dashboard has three parts. Yours is what is waiting on you and the hours you have logged. Schedule is your next two weeks and the MAIA calendars. Around MAIA is recent team activity and forum posts.",
 					"The number next to Dashboard in the sidebar is the number of things waiting."
 				]
 			},
 			{
 				"heading": "The sidebar",
 				"items": [
-					"Shared pages are at the top and your projects are below them.",
+					"Shared pages are at the top and your teams are below them.",
 					"Drag the right edge to change the width. Double-click the edge to reset it.",
 					"The switch at the bottom changes between light and dark."
 				]
@@ -330,28 +330,28 @@ export const HANDBOOK: HandbookDoc[] = [
 				]
 			},
 			{
-				"heading": "Working on a project",
+				"heading": "Working on a team",
 				"items": [
-					"A project’s page shows who is on it, leads first, and the hours each person has logged.",
+					"A team’s page shows who is on it, leads first, and the hours each person has logged.",
 					"To log activity, write a short description and enter the hours and date. A few words is enough: “week 7 curriculum”. AISF facilitation is logged automatically.",
-					"Mark yourself inactive if you want to stay on the project without getting reminders."
+					"Mark yourself inactive if you want to stay on the team without getting reminders."
 				]
 			},
 			{
-				"heading": "Project pages",
+				"heading": "Team pages",
 				"items": [
-					"Every project has an Overview page for describing the project and linking its documents. Formatted text you paste keeps its links and lists.",
+					"Every team has an Overview page for describing the team and linking its documents. Formatted text you paste keeps its links and lists.",
 					"Each page shows who can see it. Leads and exec can change that."
 				]
 			},
 			{
-				"heading": "Starting and running a project",
+				"heading": "Starting and running a team",
 				"items": [
-					"Anyone can propose a project. It appears once an exec approves it.",
-					"Leads change people’s roles, the project’s symbol, its visibility and who can join under Settings.",
-					"Leads also set the project’s Slack channel under Settings. It shows at the top of the project once filled in.",
-					"One lead is the point of contact, the person to go to about the project. It is the first lead unless a lead names another.",
-					"Leads and exec can archive a project. It leaves everyone’s sidebar and stays readable under Archived on the Projects page. A lead or exec can restore it."
+					"Anyone can propose a team. It appears once an exec approves it.",
+					"Leads change people’s roles, the team’s symbol, its visibility and who can join under Settings.",
+					"Leads also set the team’s Slack channel under Settings. It shows at the top of the team once filled in.",
+					"One lead is the point of contact, the person to go to about the team. It is the first lead unless a lead names another.",
+					"Leads and exec can archive a team. It leaves everyone’s sidebar and stays readable under Archived on the Teams page. A lead or exec can restore it."
 				]
 			},
 			{
@@ -365,7 +365,7 @@ export const HANDBOOK: HandbookDoc[] = [
 			{
 				"heading": "Missing a session (facilitators)",
 				"text": [
-					"Say so on the session page. The other facilitators are told and one of them can cover it. You get three hours on the AISF facilitation project for every session you run, without logging it."
+					"Say so on the session page. The other facilitators are told and one of them can cover it. You get three hours on the AISF facilitation team for every session you run, without logging it."
 				]
 			},
 			{
@@ -396,7 +396,7 @@ export const HANDBOOK: HandbookDoc[] = [
 				"heading": "Calendars",
 				"text": [
 					"MAIA has two Google Calendars: MAIA Events for everyone, and MAIA Organizers for organizers and exec. Add them to your own Google Calendar from the dashboard.",
-					"Project sessions come as calendar invites by email. If you use Google Calendar with a different address from the one you sign in with, set it under “Calendar invites go to” on your Account page."
+					"Team sessions come as calendar invites by email. If you use Google Calendar with a different address from the one you sign in with, set it under “Calendar invites go to” on your Account page."
 				]
 			}
 		]
@@ -419,20 +419,20 @@ export const HANDBOOK: HandbookDoc[] = [
 			{
 				"heading": "Checks",
 				"text": [
-					"The Checks page lists what is missing or miswired: projects without a lead or a Slack channel, a channel name that does not exist in Slack, cohorts without a facilitator, and handbook chapters without a Google Doc. Only exec can see it.",
+					"The Checks page lists what is missing or miswired: teams without a lead or a Slack channel, a channel name that does not exist in Slack, cohorts without a facilitator, and handbook chapters without a Google Doc. Only exec can see it.",
 					"Checking a channel against Slack needs a Slack connection, which is not set up yet. Until then those lines say “Not checked”."
 				]
 			},
 			{
-				"heading": "Projects come first",
+				"heading": "Teams come first",
 				"text": [
-					"The portal’s list of projects is the reference for how MAIA’s work is organised. Airtable and Google Drive should follow the same structure."
+					"The portal’s list of teams is the reference for how MAIA’s work is organised. Airtable and Google Drive should follow the same structure."
 				]
 			},
 			{
 				"heading": "Google Drive",
 				"text": [
-					"The plan is one folder per project. Everyone on the project can edit the folder, and the people who can see the project can view it. A folder is never set to “anyone with the link”.",
+					"The plan is one folder per team. Everyone on the team can edit the folder, and the people who can see the team can view it. A folder is never set to “anyone with the link”.",
 					"This is not built yet. Until it is, leads share folders by hand to match."
 				]
 			},
@@ -449,11 +449,11 @@ export const HANDBOOK: HandbookDoc[] = [
 				]
 			},
 			{
-				"heading": "Who can see projects",
+				"heading": "Who can see teams",
 				"items": [
-					"A project is visible to members and up, to organizers, or to exec only. The Projects page shows which.",
-					"A project’s people and activity are visible to everyone who can see the project.",
-					"A project’s pages follow the project’s setting. A page can also be limited to leads and exec."
+					"A team is visible to members and up, to organizers, or to exec only. The Teams page shows which.",
+					"A team’s people and activity are visible to everyone who can see the team.",
+					"A team’s pages follow the team’s setting. A page can also be limited to leads and exec."
 				]
 			},
 			{
@@ -480,7 +480,7 @@ export const HANDBOOK: HandbookDoc[] = [
 				"heading": "Hours",
 				"items": [
 					"Each facilitator who runs an AISF session gets three hours for it. If someone covers the session, they get the hours.",
-					"People on a project are reminded to log activity after ten days. Anyone who has logged nothing ten days after the reminder is marked inactive. Inactive people are not reminded."
+					"People on a team are reminded to log activity after ten days. Anyone who has logged nothing ten days after the reminder is marked inactive. Inactive people are not reminded."
 				]
 			},
 			{
@@ -548,7 +548,7 @@ export const HANDBOOK: HandbookDoc[] = [
 					"Internal professor and researcher talks.",
 					"Dinners, reading groups, socials and retreats.",
 					"The opportunity to conduct policy or technical research with other MAIA members and mentors.",
-					"Joining projects in the portal, posting in the forum, and the monthly forecasting questions.",
+					"Joining teams in the portal, posting in the forum, and the monthly forecasting questions.",
 					"The member directory, and one-on-ones with members and organizers."
 				]
 			},
@@ -671,7 +671,7 @@ export const HANDBOOK: HandbookDoc[] = [
 					"Speaker events lead: Hannah Tao"
 				],
 				"text": [
-					"Each program is also a project in the portal with named leads. Titles such as Director of AISF appear under people's names on the People page. The Directors and leads sub-tab says what a title means."
+					"Each program also has a team in the portal with named leads. Titles such as Director of AISF appear under people's names on the People page. The Directors and leads sub-tab says what a title means."
 				]
 			},
 			{
@@ -694,7 +694,7 @@ export const HANDBOOK: HandbookDoc[] = [
 				"heading": "What if I want to join MAIA leadership?",
 				"text": [
 					"Awesome! If you're interested in taking a more active role, tell an exec on Slack. We're especially interested in people with ideas of how they could be useful to MAIA in a leadership position (for example, specific programs they'd like to run).",
-					"Anyone with Projects in the portal can also propose a project. It appears once an exec approves it."
+					"Anyone with Teams in the portal can also propose a team. It appears once an exec approves it."
 				]
 			}
 		]
@@ -719,7 +719,7 @@ export const HANDBOOK: HandbookDoc[] = [
 				"heading": "Time commitment",
 				"text": [
 					"To be confirmed by exec: the expected hours a week for an organizer.",
-					"For now, agree your hours with your project’s lead at the start of term, and log what you actually do so the estimate can be corrected next term."
+					"For now, agree your hours with your team’s lead at the start of term, and log what you actually do so the estimate can be corrected next term."
 				]
 			},
 			{
@@ -727,15 +727,15 @@ export const HANDBOOK: HandbookDoc[] = [
 				"items": [
 					"Card access to the MAIA office",
 					"Organizer meetings and organizer pairing rounds",
-					"Leading projects and proposing new ones",
+					"Leading teams and proposing new ones",
 					"Attendance registers, event check-in and summary feedback from the fellowship"
 				]
 			},
 			{
-				"heading": "Your project",
+				"heading": "Your team",
 				"items": [
 					"You are responsible for it from start to finish. If you can no longer do it, tell your lead or an exec early and hand it over.",
-					"Log what you do in the project’s logbook: a few words and the hours."
+					"Log what you do in the team’s logbook: a few words and the hours."
 				]
 			},
 			{
@@ -766,12 +766,12 @@ export const HANDBOOK: HandbookDoc[] = [
 		"tab": "t.zf1i682dxeby",
 		"under": "leadership",
 		"title": "Directors and leads",
-		"summary": "Titles for organizers who are responsible for a program or a project. To be confirmed by exec.",
+		"summary": "Titles for organizers who are responsible for a program or a team. To be confirmed by exec.",
 		"sections": [
 			{
 				"heading": "What a title is",
 				"text": [
-					"Directors and leads are organizers with a named responsibility. The title tells everyone else who to ask about that program or project. It shows under the person’s name on the People page.",
+					"Directors and leads are organizers with a named responsibility. The title tells everyone else who to ask about that program or team. It shows under the person’s name on the People page.",
 					"A title does not change someone’s role. A few titles come with extra access that the job needs; for example, the Director of AISF can see AISF applications."
 				]
 			},
@@ -789,11 +789,11 @@ export const HANDBOOK: HandbookDoc[] = [
 			{
 				"heading": "Leads",
 				"text": [
-					"A lead is responsible for one project or series inside a program, such as a workshop series, the speaker events or a retreat. The title names it: Speaker events lead."
+					"A lead is responsible for one team or series inside a program, such as a workshop series, the speaker events or a retreat. The title names it: Speaker events lead."
 				],
 				"items": [
 					"The program’s director names its leads. If a program has no director, the exec board does.",
-					"A project’s leads in the portal and the people holding its lead title should be the same people.",
+					"A team’s leads in the portal and the people holding its lead title should be the same people.",
 					"One person should lead at most two things."
 				]
 			},
@@ -812,16 +812,16 @@ export const HANDBOOK: HandbookDoc[] = [
 			{
 				"heading": "What a director or lead does",
 				"items": [
-					"At the start of term, writes a short plan on the project’s Overview page: what will run, when, and who does what.",
+					"At the start of term, writes a short plan on the team’s Overview page: what will run, when, and who does what.",
 					"Keeps the logbook up to date.",
-					"Replies to people on their project within two days.",
+					"Replies to people on their team within two days.",
 					"At the end of term, writes a handover: what happened, what to change, and who is taking over. If nobody is taking over, tells exec before the term ends."
 				]
 			},
 			{
 				"heading": "Limits of a title",
 				"items": [
-					"A lead directs the people on their own project and nobody else.",
+					"A lead directs the people on their own team and nobody else.",
 					"A title ends with the term. Past titles stay on the person’s record with the term they held them."
 				]
 			},

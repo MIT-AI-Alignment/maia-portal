@@ -38,13 +38,13 @@ const INVITES = '/portal/account/#invites';
 
 /** Where a notice belongs on the dashboard: its project by name, or a general heading. */
 export function groupOf(d: Database, notice: Pick<Notice, 'href'>): string {
-	const project = d.projects.find(p => notice.href === `/portal/projects/${p.id}/`);
+	const project = d.projects.find(p => notice.href === `/portal/teams/${p.id}/`);
 	if (project) return project.name;
 	if (notice.href.startsWith('https://calendar.google.com/') || notice.href === INVITES) return 'Your calendar';
 	if (notice.href.startsWith('/portal/aisf/')) return d.projects.find(p => p.tool === 'aisf')?.name ?? 'AISF';
 	if (notice.href.startsWith('/portal/membership/')) return 'Member apps';
 	if (notice.href.startsWith('/portal/meet/')) return 'Meetups';
-	if (notice.href.startsWith('/portal/projects/')) return 'Projects';
+	if (notice.href.startsWith('/portal/teams/')) return 'Teams';
 	return 'Other';
 }
 
@@ -59,20 +59,20 @@ export function notices(d: Database, person: Person, now = new Date()): Notice[]
 		...d.projects.filter(p => p.status === 'active' && !automatic(p) && onProject(p, person.id) && !p.inactiveIds.includes(person.id)).flatMap(project => {
 			const quiet = daysQuiet(project, person.id, now, activity(d, project, now));
 			return quiet >= NUDGE_DAYS
-				? [{ kind: 'projectUpdate' as const, text: `${project.name}: log your activity`, note: `Last entry ${quiet} days ago`, href: `/portal/projects/${project.id}/`, action: 'Log activity', ask: `log:${project.id}`,
-					say: `You have not logged activity on ${project.name} for ${quiet} days. Log your activity, or mark yourself inactive on the project. You will be marked inactive after ${GRACE_DAYS} more days.`,
-					choices: [{ action: 'Log activity', href: `/portal/projects/${project.id}/` },
-						{ action: 'Mark myself inactive', href: `/portal/projects/${project.id}/`, do: { name: 'setProjectActive' as const, args: [project.id, false], done: `You are marked inactive on ${project.name}.` } }] }] : [];
+				? [{ kind: 'projectUpdate' as const, text: `${project.name}: log your activity`, note: `Last entry ${quiet} days ago`, href: `/portal/teams/${project.id}/`, action: 'Log activity', ask: `log:${project.id}`,
+					say: `You have not logged activity on ${project.name} for ${quiet} days. Log your activity, or mark yourself inactive on the team. You will be marked inactive after ${GRACE_DAYS} more days.`,
+					choices: [{ action: 'Log activity', href: `/portal/teams/${project.id}/` },
+						{ action: 'Mark myself inactive', href: `/portal/teams/${project.id}/`, do: { name: 'setProjectActive' as const, args: [project.id, false], done: `You are marked inactive on ${project.name}.` } }] }] : [];
 		}),
 		...d.projects.filter(p => p.status === 'active' && p.requestIds.length && leadsProject(p, person)).map(project => ({
 			kind: 'requests' as const, text: `${project.requestIds.length === 1 ? name(project.requestIds[0]) + ' asks' : project.requestIds.length + ' people ask'} to join ${project.name}`,
-			href: `/portal/projects/${project.id}/`, action: 'Review', ask: `join:${project.id}`
+			href: `/portal/teams/${project.id}/`, action: 'Review', ask: `join:${project.id}`
 		})),
 		...(can(person.role, 'approvals') ? d.projects.filter(p => p.status === 'proposed').map(project => ({
-			kind: 'requests' as const, text: `${name(project.proposedBy)} proposed a project: ${project.name}`, href: '/portal/projects/', action: 'Review', ask: `proposal:${project.id}`
+			kind: 'requests' as const, text: `${name(project.proposedBy)} proposed a team: ${project.name}`, href: '/portal/teams/', action: 'Review', ask: `proposal:${project.id}`
 		})) : []),
 		...d.projects.filter(p => p.status === 'active' && p.createdAt > recent && !onProject(p, person.id) && canSeeProject(p, person)).map(project => ({
-			kind: 'newProject' as const, text: `New project: ${project.name}`, note: project.open ? 'Open to join' : '', href: `/portal/projects/${project.id}/`, action: 'Open', dismiss: `project:${project.id}`
+			kind: 'newProject' as const, text: `New team: ${project.name}`, note: project.open ? 'Open to join' : '', href: `/portal/teams/${project.id}/`, action: 'Open', dismiss: `project:${project.id}`
 		})),
 		// AISF
 		...(person.cohortId && !over && !d.forms.some(f => f.personId === person.id && f.week === week)

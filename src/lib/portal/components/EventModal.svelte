@@ -99,8 +99,8 @@
 		<div class="fields">
 			<label class="p-field wide"><span>{meetingForm ? 'Topic' : 'Name'}</span><input class="p-input" bind:value={draft.title} required maxlength="120" placeholder={meetingForm ? 'For example: scalable oversight' : ''} /></label>
 			{#if !meetingForm}
-			<div class="p-field"><span>Project</span>
-				<Select bind:value={draft.projectId} label="Project" options={projects.map(p => ({ value: p.id, label: p.name }))} on:change={fit} />
+			<div class="p-field"><span>Team</span>
+				<Select bind:value={draft.projectId} label="Team" options={projects.map(p => ({ value: p.id, label: p.name }))} on:change={fit} />
 			</div>
 			<div class="p-field"><span>Kind</span>
 				<Select bind:value={draft.kind} label="Kind" options={Object.entries(EVENT_KINDS).map(([value, label]) => ({ value, label }))} on:change={() => { kindChosen = true; fit(); }} />
@@ -155,7 +155,7 @@
 				<label class="p-field wide"><span>Description</span><textarea class="p-input" bind:value={draft.description} maxlength="2000"></textarea></label>
 				<label class="invite wide" title="Each person gets an email invitation they can accept into their own calendar, and an update or cancellation if this changes.">
 					<input type="checkbox" bind:checked={draft.invite} />
-					<span>Send a calendar invite to everyone on {chosen?.name ?? 'the project'}<span class="p-small p-muted">They answer in Google Calendar, Outlook or Apple Calendar. Changes and cancellations follow.</span></span>
+					<span>Send a calendar invite to everyone on {chosen?.name ?? 'the team'}<span class="p-small p-muted">They answer in Google Calendar, Outlook or Apple Calendar. Changes and cancellations follow.</span></span>
 				</label>
 			{/if}
 		</div>

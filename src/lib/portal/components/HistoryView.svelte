@@ -102,7 +102,7 @@
 						worked[0] ? `${shortDay(worked[0].date)}: ${worked[0].text}` : 'Nothing logged yet',
 						worked.length > 1 ? `${plural(worked.length, 'entry').replace('entrys', 'entries')}, the first ${shortDay(worked.at(-1)?.date ?? '')}` : ''
 					].filter(Boolean),
-					href: `/portal/projects/${project.id}/`, go: 'Go to project page', bars: live ? weekly(log, weeksBack) : undefined,
+					href: `/portal/teams/${project.id}/`, go: 'Go to team page', bars: live ? weekly(log, weeksBack) : undefined,
 					log: log.map(entry => ({ ...entry, project }))
 				});
 			}

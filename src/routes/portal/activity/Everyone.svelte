@@ -55,7 +55,7 @@
 				<tbody>
 					{#each rows as row, r (row.project.id)}
 						<tr class:dim={pick.project && pick.project !== row.project.id}>
-							<th scope="row"><i class={row.project.icon} aria-hidden="true"></i><a href="/portal/projects/{row.project.id}/" title="Open {row.project.name}">{row.project.name}</a></th>
+							<th scope="row"><i class={row.project.icon} aria-hidden="true"></i><a href="/portal/teams/{row.project.id}/" title="Open {row.project.name}">{row.project.name}</a></th>
 							{#each row.cells as item, c (c)}
 								<td>
 									<button type="button" class="cell" class:empty={!item.hours} class:deep={item.hours / top > 0.4} class:on={pick.project === row.project.id && pick.week === weeks[c]}
@@ -69,7 +69,7 @@
 					{/each}
 				</tbody>
 				<tfoot>
-					<tr><th scope="row">All projects</th>{#each totals as value}<td class="p-num">{value ? round(value) : ''}</td>{/each}<td class="sum p-num">{round(totals.reduce((sum, value) => sum + value, 0))}</td></tr>
+					<tr><th scope="row">All teams</th>{#each totals as value}<td class="p-num">{value ? round(value) : ''}</td>{/each}<td class="sum p-num">{round(totals.reduce((sum, value) => sum + value, 0))}</td></tr>
 				</tfoot>
 			</table>
 		</div>
@@ -80,7 +80,7 @@
 			<h2>Logged{pick.week ? `, week of ${shortDay(pick.week)}` : ''}</h2>
 			<div class="filters">
 				{#if pick.week}<button type="button" class="p-btn small" title="Show every week again" on:click={() => (pick = { ...pick, week: '' })}>All weeks</button>{/if}
-				<Select small bind:value={pick.project} label="Project" options={[{ value: '', label: 'All projects' }, ...rows.map(row => ({ value: row.project.id, label: row.project.name }))]} />
+				<Select small bind:value={pick.project} label="Team" options={[{ value: '', label: 'All teams' }, ...rows.map(row => ({ value: row.project.id, label: row.project.name }))]} />
 				<Select small searchable bind:value={pick.who} label="Person" options={[{ value: '', label: 'Everyone' }, ...authors]} />
 			</div>
 		</header>

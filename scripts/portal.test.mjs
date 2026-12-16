@@ -332,8 +332,8 @@ test('projects: proposals need an exec, access follows the project, and the logb
 	assert.deepEqual([top(moved).status, top(moved).text], ['lead', 'became a lead']);
 	moved = ACTIONS.setProjectRole(ctx(member, moved), id, third.id, 'contributor');
 	assert.deepEqual([top(moved).status, top(moved).text], ['contributor', 'became a contributor']);
-	assert.deepEqual([top(ACTIONS.setProjectRole(ctx(member, moved), id, third.id, null)).status, top(ACTIONS.setProjectRole(ctx(member, moved), id, third.id, null)).text], ['left', 'was taken off the project']);
-	assert.deepEqual([top(ACTIONS.leaveProject(ctx(third, moved), id)).authorId, top(ACTIONS.leaveProject(ctx(third, moved), id)).text], [third.id, 'left the project']);
+	assert.deepEqual([top(ACTIONS.setProjectRole(ctx(member, moved), id, third.id, null)).status, top(ACTIONS.setProjectRole(ctx(member, moved), id, third.id, null)).text], ['left', 'was taken off the team']);
+	assert.deepEqual([top(ACTIONS.leaveProject(ctx(third, moved), id)).authorId, top(ACTIONS.leaveProject(ctx(third, moved), id)).text], [third.id, 'left the team']);
 
 	// Ten days after their last entry both are reminded, unless they have stepped back.
 	const later = new Date('2026-12-05T12:00:00Z');
@@ -1233,8 +1233,11 @@ test('Atlas marks news and seats so the sender can tell old from new, and offers
 	// A quiet project: log, or step back.
 	const nudge = reminders(world).find(r => r.kind === 'projectUpdate');
 	if (nudge) {
-		assert.match(nudge.text, /^You have not logged activity on .* for \d+ days\. Log your activity, or mark yourself inactive on the project\. You will be marked inactive after 10 more days\.$/);
+		assert.match(nudge.text, /^You have not logged activity on .* for \d+ days\. Log your activity, or mark yourself inactive on the team\. You will be marked inactive after 10 more days\.$/);
 		assert.deepEqual([nudge.action, nudge.also.action], ['Log activity', 'Mark myself inactive']);
+		// Its page moved to /portal/teams/; its key did not, so reminders already sent are not sent again.
+		assert.match(nudge.href, /^\/portal\/teams\//);
+		assert.match(nudge.key, /^notice:projectUpdate:\/portal\/projects\//);
 	}
 });
 

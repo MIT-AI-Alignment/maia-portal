@@ -98,13 +98,13 @@
 						<tbody>{#each titled as row}<tr><td>{row.title}</td><td><Who id={row.id} /></td></tr>{/each}</tbody>
 					</table>
 				{/if}
-				<h3>Projects</h3>
+				<h3>Teams</h3>
 				<table class="p-table text">
-					<thead><tr><th>Project</th><th>Leads</th></tr></thead>
+					<thead><tr><th>Team</th><th>Leads</th></tr></thead>
 					<tbody>
 						{#each running as project (project.id)}
 							<tr>
-								<td><a class="p-link" href="/portal/projects/{project.id}/">{project.name}</a></td>
+								<td><a class="p-link" href="/portal/teams/{project.id}/">{project.name}</a></td>
 								<td>{#each project.leadIds as lead, i (lead)}{i ? ', ' : ''}<Who id={lead} />{/each}</td>
 							</tr>
 						{/each}

@@ -37,7 +37,7 @@
 </div>
 {#if person.bio}<p class="bio">{person.bio}</p>{/if}
 {#if leads.length}
-	<p class="p-small"><span class="p-muted">Leads</span> {#each leads as project, i}{i ? ', ' : ''}<a class="p-link" href="/portal/projects/{project.id}/">{project.name}</a>{/each}</p>
+	<p class="p-small"><span class="p-muted">Leads</span> {#each leads as project, i}{i ? ', ' : ''}<a class="p-link" href="/portal/teams/{project.id}/">{project.name}</a>{/each}</p>
 {/if}
 {#if counted}<p class="p-small"><span class="p-muted">Member meetings</span> <span class="p-{month.met ? 'ok' : month.behind ? 'warn' : 'muted'}">{month.attended} of {MEETINGS_PER_MONTH} this month</span></p>{/if}
 <ul class="p-small past">
@@ -54,7 +54,7 @@
 	{/if}
 	{#if $me && person.id !== $me.id}<a class="p-btn small" href="/portal/account/?tab=appreciation&to={person.id}" title="Send {person.name.split(' ')[0]} a note of thanks for their work">Send thanks</a>{/if}
 	{#if person.id === $me?.id}
-		<a class="p-btn small" href="/portal/account/?tab=history" title="Open your projects, sessions and logged activity">History</a>
+		<a class="p-btn small" href="/portal/account/?tab=history" title="Open your teams, sessions and logged activity">History</a>
 		<a class="p-btn small" href="/portal/account/" title="Change your bio, year, course and contact details">Edit profile</a>
 	{/if}
 </div>

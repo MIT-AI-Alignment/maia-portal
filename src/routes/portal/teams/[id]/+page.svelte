@@ -93,19 +93,19 @@
 		.filter(fact => fact.value);
 	// Bumped when a change is cancelled, so the dropdown goes back to what is stored.
 	let redo = 0;
-	const SEEN_BY = [{ value: 'all', label: 'Everyone who can see the project' }, { value: 'leads', label: 'Leads and exec only' }];
+	const SEEN_BY = [{ value: 'all', label: 'Everyone who can see the team' }, { value: 'leads', label: 'Leads and exec only' }];
 	// Changing who can read a page takes effect for everyone at once, so it is confirmed first.
 	async function seenBy(item: { id: string; title: string; leadsOnly?: boolean }, to: unknown) {
 		const leadsOnly = to === 'leads';
 		if (leadsOnly === !!item.leadsOnly) return;
 		const ok = await confirm(leadsOnly
-			? { title: `Limit “${item.title}” to leads and exec?`, text: 'Contributors and everyone else who can see the project will no longer be able to open this page.', yes: 'Limit page', danger: true }
-			: { title: `Show “${item.title}” to everyone who can see the project?`, text: 'Everyone who can see the project will be able to open this page and read what is on it.', yes: 'Show page' });
+			? { title: `Limit “${item.title}” to leads and exec?`, text: 'Contributors and everyone else who can see the team will no longer be able to open this page.', yes: 'Limit page', danger: true }
+			: { title: `Show “${item.title}” to everyone who can see the team?`, text: 'Everyone who can see the team will be able to open this page and read what is on it.', yes: 'Show page' });
 		if (ok) updatePage(project!.id, item.id, { leadsOnly });
 		else redo += 1;
 	}
 	async function archive() {
-		if (await confirm({ title: 'Archive this project for everyone?', text: `${project!.name} leaves everyone’s sidebar and its reminders stop. Its activity and pages are kept, and a lead or an exec can restore it.`, yes: 'Archive project', danger: true })) updateProject(project!.id, { status: 'closed' });
+		if (await confirm({ title: 'Archive this team for everyone?', text: `${project!.name} leaves everyone’s sidebar and its reminders stop. Its activity and pages are kept, and a lead or an exec can restore it.`, yes: 'Archive team', danger: true })) updateProject(project!.id, { status: 'closed' });
 	}
 	// Changing a logbook entry in place: yours, or anyone's if you lead the project or are exec.
 	let editing: { id: string; date: string; hours: number; text: string } | null = null;
@@ -118,11 +118,11 @@
 	async function removeEntry(item: LogEntry) {
 		if (!project) return;
 		const theirs = item.authorId !== person.id;
-		if (theirs && !(await confirm({ title: 'Delete this entry?', text: item.status ? `This note about ${name(item.authorId)} leaves the project’s activity.` : `${name(item.authorId)}’s entry and its ${item.hours} h leave the project’s activity.`, yes: 'Delete entry', danger: true }))) return;
+		if (theirs && !(await confirm({ title: 'Delete this entry?', text: item.status ? `This note about ${name(item.authorId)} leaves the team’s activity.` : `${name(item.authorId)}’s entry and its ${item.hours} h leave the team’s activity.`, yes: 'Delete entry', danger: true }))) return;
 		removeLogEntry(project.id, item.id);
 	}
 	async function leave() {
-		if (await confirm({ title: 'Leave this project?', text: `You are removed from ${project!.name}. Your logged activity stays. To return, ask to join again.`, yes: 'Leave project', danger: true })) problem = leaveProject(project!.id) ?? '';
+		if (await confirm({ title: 'Leave this team?', text: `You are removed from ${project!.name}. Your logged activity stays. To return, ask to join again.`, yes: 'Leave team', danger: true })) problem = leaveProject(project!.id) ?? '';
 	}
 	// An entry's words, with any cohort code picked out so it can link to that cohort.
 	$: codes = new Set($db.cohorts.map(c => c.id));
@@ -202,19 +202,19 @@
 		} else problem = setProjectRole(project!.id, id, value === 'remove' ? null : (value as 'lead' | 'contributor')) ?? '';
 	}
 	const see = (value: unknown) => updateProject(project!.id, { visibility: value as Visibility });
-	const ROLES = [{ value: 'lead', label: 'Lead' }, { value: 'contributor', label: 'Contributor' }, { value: 'remove', label: 'Remove from project' }];
+	const ROLES = [{ value: 'lead', label: 'Lead' }, { value: 'contributor', label: 'Contributor' }, { value: 'remove', label: 'Remove from team' }];
 	const CONTACT = { value: 'contact', label: 'Make point of contact' };
 </script>
 
-<svelte:head><title>{project?.name ?? 'Project'} | MAIA portal</title></svelte:head>
+<svelte:head><title>{project?.name ?? 'Team'} | MAIA portal</title></svelte:head>
 
 <div class="p-page">
 	{#if !project || !visible}
-		<p class="p-card p-empty">This project does not exist, or you cannot see it. <a class="p-link" href="/portal/projects/">All projects</a></p>
+		<p class="p-card p-empty">This team does not exist, or you cannot see it. <a class="p-link" href="/portal/teams/">All teams</a></p>
 	{:else}
 		<div class="p-head">
 			<div>
-				<h1><i class="{project.icon} mark" aria-hidden="true"></i>{#if current}<a href="/portal/projects/{project.id}/" title="Open the project’s people and activity">{project.name}</a>{:else}{project.name}{/if}<PageHelp /></h1>
+				<h1><i class="{project.icon} mark" aria-hidden="true"></i>{#if current}<a href="/portal/teams/{project.id}/" title="Open the team’s people and activity">{project.name}</a>{:else}{project.name}{/if}<PageHelp /></h1>
 				<p class="p-muted">
 					{audience(project)}{project.open ? ', open to join' : ''}{project.status !== 'active' ? `, ${project.status === 'closed' ? 'archived' : project.status}` : ''}{stepped ? ', you are inactive' : ''}
 				</p>
@@ -222,16 +222,16 @@
 			<div class="buttons">
 				{#if lead && project.status === 'active'}<button type="button" class="p-btn" title="Add a session to the calendar and send everyone on {project.name} an invite" on:click={() => eventForm.set({ session: project.id })}><i class="fa-solid fa-calendar-plus" aria-hidden="true"></i>Add session</button>{/if}
 				{#if mine}
-					<button type="button" class="p-btn" title={stepped ? 'You get reminders again' : 'You stay on the project but get no reminders'} on:click={() => setProjectActive(project.id, stepped)}>
+					<button type="button" class="p-btn" title={stepped ? 'You get reminders again' : 'You stay on the team but get no reminders'} on:click={() => setProjectActive(project.id, stepped)}>
 						{stepped ? 'Mark myself active' : 'Mark myself inactive'}
 					</button>
-					<button title="Take yourself off this project. Your logged activity stays." type="button" class="p-btn danger" on:click={leave}><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>Leave project</button>
+					<button title="Take yourself off this team. Your logged activity stays." type="button" class="p-btn danger" on:click={leave}><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>Leave team</button>
 				{/if}
 				{#if !mine && inside && project.status === 'active' && project.open}
 					{#if asked}
 						<button title="Take back your request to join" type="button" class="p-btn" aria-pressed="true" on:click={() => askToJoin(project.id)}>Withdraw request</button>
 					{:else}
-						<button title="Ask the leads to add you to this project" type="button" class="p-btn primary" on:click={() => askToJoin(project.id)}>Ask to join</button>
+						<button title="Ask the leads to add you to this team" type="button" class="p-btn primary" on:click={() => askToJoin(project.id)}>Ask to join</button>
 					{/if}
 				{/if}
 			</div>
@@ -239,7 +239,7 @@
 		{#if problem}<p class="p-error problem" role="alert">{problem}</p>{/if}
 
 		{#if current}
-			{#key current.id}<PageView {project} page={current} edit={mine || lead} {lead} onRemoved={() => goto(`/portal/projects/${project.id}/`)} />{/key}
+			{#key current.id}<PageView {project} page={current} edit={mine || lead} {lead} onRemoved={() => goto(`/portal/teams/${project.id}/`)} />{/key}
 		{:else}
 			<!-- The Overview: what the project is, where it talks and keeps its files, and its notes. Open to start with. -->
 			<section class="p-card overview">
@@ -259,26 +259,26 @@
 								<label class="p-field"><span>Description</span><textarea class="p-input" bind:value={about.summary} required></textarea></label>
 								{#if overview}<label class="p-field"><span>Notes</span><textarea class="p-input notes" bind:value={about.notes} on:paste={pasteNotes} title="Shown under the description. Formatting pasted from a document is kept."></textarea></label>{/if}
 								<label class="p-field"><span>Slack channel</span>
-									<input class="p-input" bind:value={about.slackId} maxlength="300" placeholder="Paste the channel’s link" title="In Slack, open the channel and choose Copy link, then paste it here. People added to the project are added to the channel." on:input={lookUp} />
+									<input class="p-input" bind:value={about.slackId} maxlength="300" placeholder="Paste the channel’s link" title="In Slack, open the channel and choose Copy link, then paste it here. People added to the team are added to the channel." on:input={lookUp} />
 								</label>
 								{#if channel && named === channel && about.slack}
 									<p class="p-small p-muted found">#{about.slack}</p>
 								{:else if (channel && !looking) || (!channel && about.slack)}
 									<label class="p-field"><span>Channel name</span><input class="p-input" bind:value={about.slack} maxlength="90" title="The channel’s name as Slack shows it, for example aisf-facilitators" /></label>
 								{/if}
-								<label class="p-field"><span>Google Drive folder</span><input class="p-input" type="url" bind:value={about.drive} maxlength="300" placeholder="Paste the folder’s address" title="The address of the project’s Drive folder, linked from the Overview." /></label>
-								<div class="auto" title="When someone is added to the project they are added to the Slack channel. Leaving the project does not take them out of it.">
+								<label class="p-field"><span>Google Drive folder</span><input class="p-input" type="url" bind:value={about.drive} maxlength="300" placeholder="Paste the folder’s address" title="The address of the team’s Drive folder, linked from the Overview." /></label>
+								<div class="auto" title="When someone is added to the team they are added to the Slack channel. Leaving the team does not take them out of it.">
 									<span class="p-small p-muted">Added automatically</span>
 									<span class="p-tag" class:on={links.slack}>Slack {links.slack ? 'connected' : 'not connected'}</span>
 								</div>
 								<div class="p-field"><span>Symbol</span>
-									<button type="button" class="p-btn pick" aria-expanded={picking} title="Choose the symbol shown beside the project’s name" on:click={() => (picking = !picking)}>
+									<button type="button" class="p-btn pick" aria-expanded={picking} title="Choose the symbol shown beside the team’s name" on:click={() => (picking = !picking)}>
 										<i class={project.icon} aria-hidden="true"></i><span>Change symbol</span><i class="fa-solid fa-chevron-down small turn" class:up={picking} aria-hidden="true"></i>
 									</button>
 									{#if picking}
 										<div class="icons" role="radiogroup" aria-label="Symbol" style:grid-template-columns="repeat({ICON_COLUMNS}, 34px)" transition:slide={{ duration: 200, easing: cubicOut }}>
 											{#each PROJECT_ICONS as icon}
-												<button type="button" role="radio" aria-checked={project.icon === icon} class:on={project.icon === icon} title="Use this symbol for the project" on:click={() => { updateProject(project.id, { icon }); picking = false; }}><i class={icon} aria-hidden="true"></i></button>
+												<button type="button" role="radio" aria-checked={project.icon === icon} class:on={project.icon === icon} title="Use this symbol for the team" on:click={() => { updateProject(project.id, { icon }); picking = false; }}><i class={icon} aria-hidden="true"></i></button>
 											{/each}
 										</div>
 									{/if}
@@ -318,7 +318,7 @@
 								<span class="state p-muted">{member.inactive ? 'Inactive' : ''}</span>
 								<span class="p-num sum">{byPerson.get(member.id) ?? 0} h</span>
 								{#if lead}
-									{#key redo}<Select small value={member.place} options={member.place === 'lead' && member.id !== contact ? [ROLES[0], CONTACT, ...ROLES.slice(1)] : ROLES} label="Place of {name(member.id)} on the project" on:change={event => role(member.id, event.detail)} />{/key}
+									{#key redo}<Select small value={member.place} options={member.place === 'lead' && member.id !== contact ? [ROLES[0], CONTACT, ...ROLES.slice(1)] : ROLES} label="Place of {name(member.id)} on the team" on:change={event => role(member.id, event.detail)} />{/key}
 								{:else}
 									<span class="p-muted place">{PLACE[member.place]}</span>
 								{/if}
@@ -328,14 +328,14 @@
 							<li class="member">
 								<Avatar name={name(id)} small />
 								<span class="grow"><Who {id} /><span class="p-muted">, asked to join</span></span>
-								<button title="Add them to the project as a contributor" type="button" class="p-btn small primary" on:click={() => reviewJoin(project.id, id, true)}>Accept</button>
+								<button title="Add them to the team as a contributor" type="button" class="p-btn small primary" on:click={() => reviewJoin(project.id, id, true)}>Accept</button>
 								<button title="Turn the request down. They are not added." type="button" class="p-btn small" on:click={() => reviewJoin(project.id, id, false)}>Decline</button>
 							</li>
 						{/each}
 					</ul>
 					{#if lead}
 						<div class="p-pad add">
-							<Select small searchable value="" placeholder="Add someone" label="Add someone to the project" options={candidates.map(p => ({ value: p.id, label: p.name }))} on:change={event => role(String(event.detail), 'contributor')} />
+							<Select small searchable value="" placeholder="Add someone" label="Add someone to the team" options={candidates.map(p => ({ value: p.id, label: p.name }))} on:change={event => role(String(event.detail), 'contributor')} />
 						</div>
 					{/if}
 				</section>
@@ -370,9 +370,9 @@
 								</div>
 								<div class="ends">
 									{#if project.status === 'closed'}
-										<button title="Make the project active again. It returns to people’s sidebars." type="button" class="p-btn" on:click={() => updateProject(project.id, { status: 'active' })}>Restore project</button>
+										<button title="Make the team active again. It returns to people’s sidebars." type="button" class="p-btn" on:click={() => updateProject(project.id, { status: 'active' })}>Restore team</button>
 									{:else}
-										<button title="Archive the project for everyone. Its activity and pages are kept. You are asked to confirm." type="button" class="p-btn danger" on:click={archive}><i class="fa-solid fa-box-archive" aria-hidden="true"></i>Archive project</button>
+										<button title="Archive the team for everyone. Its activity and pages are kept. You are asked to confirm." type="button" class="p-btn danger" on:click={archive}><i class="fa-solid fa-box-archive" aria-hidden="true"></i>Archive team</button>
 									{/if}
 								</div>
 							</div>
@@ -411,7 +411,7 @@
 									<label class="p-field"><span>Hours</span><input class="p-input" type="number" min="0" max="100" step="0.25" bind:value={entry.hours} required /></label>
 									<div class="p-field"><span>Date</span><DateField max={today} bind:value={entry.date} label="Date" /></div>
 								</div>
-								<button title="Add this to the project’s activity with the hours it took" type="submit" class="p-btn primary save" class:done={logged} disabled={logged || !entry.text.trim()}>
+								<button title="Add this to the team’s activity with the hours it took" type="submit" class="p-btn primary save" class:done={logged} disabled={logged || !entry.text.trim()}>
 									{#if logged}<i class="fa-solid fa-check" aria-hidden="true"></i>Logged{:else}Log activity{/if}
 								</button>
 							</div>

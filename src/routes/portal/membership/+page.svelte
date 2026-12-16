@@ -19,7 +19,7 @@
 		<div>
 			<h1>Member applications<PageHelp /></h1>
 		</div>
-		{#if project}<a title="Open this project’s people and logged activity" class="p-btn" href="/portal/projects/{project.id}/">Project page</a>{/if}
+		{#if project}<a title="Open this team’s people and logged activity" class="p-btn" href="/portal/teams/{project.id}/">Team page</a>{/if}
 	</div>
 	{#if allowed}<Applications />{:else}<p class="p-card p-empty">Only exec review member applications.</p>{/if}
 </div>

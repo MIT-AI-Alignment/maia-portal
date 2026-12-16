@@ -109,7 +109,7 @@
 	$: active = $db.projects.filter(p => p.status === 'active');
 	$: leading = active.filter(p => p.leadIds.includes(person.id));
 	$: contributing = active.filter(p => p.contributorIds.includes(person.id) && !p.leadIds.includes(person.id));
-	const linksTo = (list: { id: string; name: string }[]) => list.map(p => ({ label: p.name, href: `/portal/projects/${p.id}/` }));
+	const linksTo = (list: { id: string; name: string }[]) => list.map(p => ({ label: p.name, href: `/portal/teams/${p.id}/` }));
 	$: where = standing(person);
 	// Every activity they take part in: their AISF cohort and, for active members, member meetings.
 	$: participating = [
@@ -125,8 +125,8 @@
 				: `${where === 'alum' ? 'Alum, fellow' : where === 'inactive' ? 'Inactive fellow' : 'Fellow'}${application ? `, membership application ${application.status === 'pending' ? `submitted ${shortDay(application.at)}` : MEMBERSHIP[application.status].toLowerCase()}` : ''}`,
 			tone: where === 'active' ? 'ok' : 'muted'
 		},
-		{ label: 'Leading', value: leading.length ? '' : 'No projects', links: linksTo(leading), tone: 'muted' },
-		{ label: 'Contributing', value: contributing.length ? '' : 'No projects', links: linksTo(contributing), tone: 'muted' },
+		{ label: 'Leading', value: leading.length ? '' : 'No teams', links: linksTo(leading), tone: 'muted' },
+		{ label: 'Contributing', value: contributing.length ? '' : 'No teams', links: linksTo(contributing), tone: 'muted' },
 		{ label: 'Participating', value: participating.length ? '' : 'No programs', links: participating, tone: 'muted' }
 	] as { label: string; value: string; tone: Tone; links?: { label: string; href: string }[] }[];
 	// ?tab=history opens the History tab (old /portal/history/ links land here). Links sent before the
