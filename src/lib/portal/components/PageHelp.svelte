@@ -6,7 +6,7 @@
 	import { fade } from 'svelte/transition';
 	import { HANDBOOK } from '$lib/portal/handbook';
 
-	type Help = { title: string; intro: string; notes?: string[]; sections?: string[] };
+	type Help = { title: string; intro: string; notes?: string[]; sections?: string[]; more?: string };
 	// Own words where the handbook has no section for a page; handbook headings otherwise.
 	const PAGES: Record<string, Help> = {
 		'/portal': { title: 'Dashboard', intro: 'What is waiting on you, your hours and what is coming up.', sections: ['The dashboard', 'Calendars'] },
@@ -30,19 +30,30 @@
 		'/portal/membership': { title: 'Member applications', intro: 'Applications to become a member, for exec to review.', sections: ['Reviewing member applications'] },
 		'/portal/applications': { title: 'Application review', intro: 'This term’s AISF applications, with each director’s stance, the AI reviews and scores.' },
 		'/portal/account': { title: 'Account', intro: 'Your status, role and details. The other tabs have your notifications, links to the handbook and forms, appreciation and your record by term.', sections: ['Your profile'] },
+		'/portal/forms/reimbursement': {
+			title: 'Reimbursement', intro: 'For money you spent for MAIA.',
+			notes: ['Send it within 30 days of the expense. Approved requests are paid within 30 days.', 'Receipts need the date, the vendor, what was bought, the total and how it was paid.', 'Put related expenses in one request, such as the rides to and from an event. Send the rest separately.', 'For a bank transfer, our bank, Mercury, emails you to enter your account details.'],
+			more: '/portal/handbook/#office/reimbursements-and-conference-travel'
+		},
 		'/portal/checks': { title: 'Checks', intro: 'Whether everything the MAIA portal relies on is connected: handbook docs and Slack channels. Exec only.' },
 		'/portal/handbook': { title: 'Handbook', intro: 'MAIA’s member handbook, in three documents. Its text is refreshed from their Google Docs.' }
 	};
 
 	const using = HANDBOOK.find(doc => doc.id === 'using');
 	const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-	$: help = PAGES[($page.route.id ?? '').replace(/\/$/, '')];
+	// Each form has its own words, though they share a route.
+	$: help = PAGES[($page.route.id ?? '').replace(/\/$/, '')] ?? PAGES[$page.url.pathname.replace(/\/$/, '')];
 	$: found = (help?.sections ?? []).map(heading => using?.sections.find(s => s.heading === heading)).filter(Boolean) as NonNullable<typeof using>['sections'];
 	$: points = [...(help?.notes ?? []), ...found.flatMap(s => s.items ?? s.text ?? [])].slice(0, 5);
-	$: more = found.length ? `/portal/handbook/#using/${slug(found[0].heading)}` : '/portal/handbook/#using';
+	$: more = help?.more ?? (found.length ? `/portal/handbook/#using/${slug(found[0].heading)}` : '/portal/handbook/#using');
 
 	let open = false;
 	let root: HTMLElement;
+	// After a long title on a phone the panel moves left, so all of it is on screen.
+	function fit(panel: HTMLElement) {
+		const over = root.getBoundingClientRect().left - 10 + panel.offsetWidth + 16 - document.documentElement.clientWidth;
+		if (over > 0) panel.style.left = `${-10 - over}px`;
+	}
 	const outside = (event: MouseEvent) => open && !root.contains(event.target as Node) && (open = false);
 </script>
 
@@ -52,7 +63,7 @@
 	<span class="p-help" bind:this={root}>
 		<button type="button" class="q" aria-expanded={open} aria-label="What is this page?" on:click|stopPropagation={() => (open = !open)}>?</button>
 		{#if open}
-			<div class="p-pop panel" role="dialog" aria-label="About {help.title}" transition:fade={{ duration: 140 }}>
+			<div class="p-pop panel" role="dialog" aria-label="About {help.title}" use:fit transition:fade={{ duration: 140 }}>
 				<strong>{help.title}</strong>
 				<p>{help.intro}</p>
 				{#if points.length}<ul>{#each points as point}<li>{point}</li>{/each}</ul>{/if}

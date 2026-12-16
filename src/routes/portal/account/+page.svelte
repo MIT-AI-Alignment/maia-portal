@@ -171,7 +171,11 @@
 				<section class="p-card p-pad formcard">
 					<h3>{form.label}</h3>
 					<p class="p-small p-muted">{form.about}</p>
-					<a class="p-btn small" href={form.url} target="_blank" rel="noopener" title="Open the {form.label.toLowerCase()} form in a new tab">Open form</a>
+					{#if form.url.startsWith('/')}
+						<a class="p-btn small" href={form.url} title="Open the {form.label.toLowerCase()} form">Open form</a>
+					{:else}
+						<a class="p-btn small" href={form.url} target="_blank" rel="noopener" title="Open the {form.label.toLowerCase()} form in a new tab">Open form</a>
+					{/if}
 				</section>
 			{/each}
 		</div>

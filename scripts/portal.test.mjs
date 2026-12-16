@@ -1579,3 +1579,25 @@ test('timeliness: grace, the first check-in as anchor, and the percentile', () =
 	// One check-in is not enough for a score.
 	assert.equal(timeliness({ ...world, register: register.slice(0, 1) }).get(fellows[0].id).score, null);
 });
+
+const { PORTAL_FORMS, asked, fileType, money, problems } = await import('../src/lib/portal/portalForms.ts');
+test('an amount of money is read as people type it', () => {
+	assert.deepEqual(['42.50', '$1,234.5', '.75', ' 12 '].map(money), [42.5, 1234.5, 0.75, 12]);
+	assert.deepEqual(['', '0', '-4', '1,23', '4.999', 'ten', '$', '€20', '100000'].map(money), Array(9).fill(null));
+});
+test('the reimbursement form asks for a PayPal address only for PayPal, and checks every answer', () => {
+	const form = PORTAL_FORMS.reimbursement;
+	const good = { amount: '42.50', date: '2026-12-01', event: 'Speaker Event', what: 'Boba', pay: 'Bank transfer' };
+	const ids = answers => asked(form, answers).map(field => field.id);
+	assert.ok(!ids(good).includes('paypal'));
+	assert.deepEqual(problems(form, good, '2026-12-16'), {});
+	assert.deepEqual(Object.keys(problems(form, { ...good, pay: 'PayPal' }, '2026-12-16')), ['paypal']);
+	assert.deepEqual(Object.keys(problems(form, {}, '2026-12-16')), ['amount', 'date', 'event', 'what', 'pay']);
+	for (const change of [{ date: '2026-12-17' }, { date: '2026-02-31' }, { event: 'Party' }, { pay: 'Cash' }]) assert.equal(Object.keys(problems(form, { ...good, ...change }, '2026-12-16')).length, 1);
+});
+test('a receipt is a photo or a PDF', () => {
+	assert.equal(fileType('a.PDF', ''), 'application/pdf');
+	assert.equal(fileType('IMG_1.heic', ''), 'image/heic');
+	assert.equal(fileType('a.html', 'text/html'), null);
+	assert.equal(fileType('a.svg', 'image/svg+xml'), null);
+});

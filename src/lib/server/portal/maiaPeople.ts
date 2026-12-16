@@ -110,9 +110,8 @@ export async function decisionEmails(): Promise<DecisionEmails> {
 /** One row of MAIA People's History table: something that happened to a person, from the old bases or since. */
 export type HistoryRow = { kind: string; program?: string; term?: string; date?: string; detail?: string; source?: string; link?: string };
 
-/** Everything the History table holds for the MAIA People record that has this address, oldest first.
- * Null when that address matches no record, or matches more than one. */
-export async function personHistory(email: string): Promise<{ maiaId: string; rows: HistoryRow[] } | null> {
+/** The MAIA ID of the MAIA People record that has this address. Null when it matches no record, or more than one. */
+export async function maiaIdOf(email: string): Promise<string | null> {
 	if (!env.PORTAL_PEOPLE_TOKEN) return null;
 	const address = email.toLowerCase();
 	const kerberos = address.endsWith('@mit.edu') ? address.split('@')[0] : '';
@@ -123,7 +122,14 @@ export async function personHistory(email: string): Promise<{ maiaId: string; ro
 	// An address listed as someone's own beats the same address among another record's other emails.
 	const own = match.filter(row => [row.fields['MIT Email'], row.fields['Personal Email']].some(value => value?.toLowerCase() === address));
 	const one = match.length === 1 ? match : own.length === 1 ? own : [];
-	const maiaId = one[0]?.fields['MAIA ID'];
+	return one[0]?.fields['MAIA ID'] ?? null;
+}
+
+/** Everything the History table holds for the MAIA People record that has this address, oldest first.
+ * Null when that address matches no record, or matches more than one. */
+export async function personHistory(email: string): Promise<{ maiaId: string; rows: HistoryRow[] } | null> {
+	if (!env.PORTAL_PEOPLE_TOKEN) return null;
+	const maiaId = await maiaIdOf(email);
 	if (!maiaId) return null;
 	const found: HistoryRow[] = [];
 	let offset: string | undefined;
