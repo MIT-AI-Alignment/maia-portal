@@ -3,8 +3,10 @@
 // address or Kerberos, never from a record that merely has the same name: two different people share one.
 // Lines that cannot be theirs, or that nobody has confirmed, are held back and listed for exec on Checks.
 
+import { classYear } from './studies.ts';
+
 /** The fields of a People record and of a History row that are read here. */
-export type PersonFields = { 'MAIA ID'?: string; 'Degree Type'?: string; 'Expected Grad Year'?: number; [key: string]: unknown };
+export type PersonFields = { 'MAIA ID'?: string; 'Degree Type'?: string; 'Class Year'?: number; 'Expected Grad Year'?: number; [key: string]: unknown };
 export type HistoryFields = { Kind?: string; Program?: string; Term?: string; Date?: string; Detail?: string; 'Source Key'?: string; Person?: string[]; [key: string]: unknown };
 export type PersonRecord = { id: string; fields: PersonFields };
 export type PastLine = { what: string; when: string; note?: string };
@@ -88,12 +90,12 @@ function termRank(code: string): number | undefined {
 	return season ? (2000 + Number(year)) * 4 + SEASONS.indexOf(season) : undefined;
 }
 
-/** Why a term cannot be this person's, if it cannot: an undergraduate graduating in year Y arrives in the fall of
+/** Why a term cannot be this person's, if it cannot: an undergraduate in the class of Y arrives in the fall of
  * Y-4, so the summer before is the earliest MAIA could have met them. Other degrees, or no class year, say nothing. */
 export function beforeTheirTime(person: PersonFields | undefined, code: string): string | undefined {
-	const year = Number(person?.['Expected Grad Year']);
+	const year = classYear(person);
 	const rank = termRank(code);
-	if (person?.['Degree Type'] !== 'Bachelors' || !year || rank === undefined) return undefined;
+	if (!year || rank === undefined) return undefined;
 	return rank < (year - 4) * 4 + SEASONS.indexOf('SU') ? `Before a class of ${year} undergraduate would have started.` : undefined;
 }
 

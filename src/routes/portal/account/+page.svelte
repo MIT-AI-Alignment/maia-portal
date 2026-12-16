@@ -10,6 +10,7 @@
 	import { promptness } from '$lib/portal/promptness';
 	import { CONTACT, NOTICE_GROUPS, ROLES, standing, type Contact, type PortalEvent } from '$lib/portal/model';
 	import { COURSES, COURSE_OPTIONS, YEARS } from '$lib/portal/courses';
+	import { classOf, plainYear } from '$lib/portal/studies';
 	import { execLinksFor, formsFor } from '$lib/portal/forms';
 	import { BOOKS, HANDBOOK, chaptersOf } from '$lib/portal/handbook';
 	import Select from '$lib/portal/components/Select.svelte';
@@ -33,7 +34,7 @@
 	$: prompt = promptness(asks.length ? responsive : null, timely);
 	const reach = (value: Contact) => updateProfile({ name: person.name, year: person.year, course: person.course, contact: value });
 	$: person = $me!;
-	let profile = { name: '', year: '', bio: '', diet: '', dietOther: '' };
+	let profile = { name: '', year: '', grad: '', bio: '', diet: '', dietOther: '' };
 	// Contact details live on the Notifications tab: where to write, where calendar invites go, a phone number.
 	let reachAt = { contactEmail: '', inviteEmail: '', phone: '' };
 	let contactSaved = false;
@@ -56,7 +57,7 @@
 		loaded = person.id;
 		// Only values from the lists are editable; anything older stays on file until replaced.
 		const { choice, other } = splitDietary(person.dietary);
-		profile = { name: person.name, year: YEARS.includes(person.year) ? person.year : '', bio: person.bio ?? '', diet: choice, dietOther: other };
+		profile = { name: person.name, year: YEARS.includes(plainYear(person.year)) ? plainYear(person.year) : '', grad: String(person.gradYear ?? classOf(person.year)), bio: person.bio ?? '', diet: choice, dietOther: other };
 		reachAt = { contactEmail: person.contactEmail ?? '', inviteEmail: person.inviteEmail ?? '', phone: phoneFormat(person.phone ?? '') };
 		courses = person.course.split(', ').filter(code => Object.hasOwn(COURSES, code));
 	}
@@ -69,9 +70,20 @@
 		clearTimeout(contactTimer);
 		contactTimer = setTimeout(() => (contactSaved = false), 2000);
 	}
+	// The class someone entered with, and beside it the year they finish: the same year unless they say otherwise.
+	$: klass = Number(classOf(profile.year || person.year));
+	function pickYear() {
+		profile.grad = classOf(profile.year);
+		saved = false;
+	}
 	function save() {
 		if (!courses.length) return;
-		updateProfile({ name: profile.name.trim() || person.name, year: profile.year || person.year, course: courses.join(', '), bio: profile.bio, dietary: joinDietary(profile.diet, profile.dietOther) });
+		const was = plainYear(person.year);
+		const year = profile.year || was;
+		const gradYear = klass ? Number(profile.grad) || klass : null;
+		// Sent only when it changed, since what is sent is also written to MAIA People.
+		const studies = year !== was || gradYear !== (person.gradYear ?? (Number(classOf(person.year)) || null)) ? { gradYear } : {};
+		updateProfile({ name: profile.name.trim() || person.name, year, ...studies, course: courses.join(', '), bio: profile.bio, dietary: joinDietary(profile.diet, profile.dietOther) });
 		// The button itself confirms: it settles into "Saved" for two seconds, then comes back.
 		saved = true;
 		clearTimeout(timer);
@@ -281,9 +293,14 @@
 				<label class="p-field"><span>Name</span><input class="p-input" bind:value={profile.name} on:input={() => (saved = false)} required /></label>
 				<div class="pair">
 					<div class="p-field"><span>Degree and class year</span>
-						<Select bind:value={profile.year} label="Degree and class year" placeholder={person.year || 'Choose'} options={YEARS.map(year => ({ value: year, label: year }))} on:change={() => (saved = false)} />
+						<Select bind:value={profile.year} label="Degree and class year" placeholder={person.year || 'Choose'} options={YEARS.map(year => ({ value: year, label: year }))} on:change={pickYear} />
 					</div>
-					<div class="p-field"><span>Course <span class="p-muted">(required; pick two for a double major)</span></span>
+					{#if klass}
+						<div class="p-field"><span>Expected graduation</span>
+							<Select bind:value={profile.grad} label="Expected graduation" options={[-2, -1, 0, 1, 2].map(by => ({ value: String(klass + by), label: String(klass + by) }))} on:change={() => (saved = false)} />
+						</div>
+					{/if}
+					<div class="p-field" class:wide={klass}><span>Course <span class="p-muted">(required; pick two for a double major)</span></span>
 						<Select multiple searchable bind:value={courses} label="Course" placeholder="Choose your course" options={COURSE_OPTIONS} on:change={() => (saved = false)} />
 					</div>
 				</div>
@@ -345,6 +362,7 @@
 	.switch:focus-visible { outline: 2px solid var(--maia-accent); outline-offset: 2px; }
 	.chosen { margin: -8px 0 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 	.pair > * { min-width: 0; }
+	.pair > .wide { grid-column: 1 / -1; }
 	.save { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
 	.need { margin: 0; }
 	.signin { margin: 0; }
@@ -353,7 +371,7 @@
 	.save .p-btn { min-width: 132px; transition: background-color 200ms ease, border-color 200ms ease, opacity 200ms ease; }
 	.save .p-btn.done { background: var(--p-ok); border-color: var(--p-ok); opacity: 1; }
 	.status { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
-	.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+	.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px 12px; }
 	.with-help { display: inline-flex; align-items: center; gap: 8px; }
 	.help { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border: 1px solid var(--maia-muted); border-radius: 50%; font-size: 11px; font-weight: 600; line-height: 1; color: var(--maia-muted); }
 	.help:hover { color: var(--maia-accent); border-color: var(--maia-accent); }

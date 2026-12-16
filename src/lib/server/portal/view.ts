@@ -47,7 +47,7 @@ export function view(all: Database, me: Person): Database {
 			const kept = operations && dietary ? { ...open, dietary } : open;
 			// How someone attended in earlier terms goes, like the register, to them and to organizers.
 			const rest = organizer || !kept.history ? kept : { ...kept, history: kept.history.map(({ status: _status, sessions: _sessions, weeks: _weeks, ...line }) => line) };
-			return member || facilitators.has(p.id) ? rest : { ...rest, email: '', contactEmail: undefined, year: '', course: '' };
+			return member || facilitators.has(p.id) ? rest : { ...rest, email: '', contactEmail: undefined, year: '', gradYear: undefined, course: '' };
 		}),
 		// Operations sets up every event, so is sent every one.
 		events: d.events.filter(event => operations || canSee(event.kind === 'meeting' ? 'members' : event.audience, me.role)),

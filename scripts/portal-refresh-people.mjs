@@ -38,6 +38,7 @@ const ops = fields(read('tmp/airtable-opshub.json').people);
 const memberships = read('tmp/ops-memberships.json').map(row => row.fields);
 const programs = read('tmp/ops-program-history.json').map(row => row.fields);
 const { TERM } = await import('../src/lib/portal/model.ts');
+const { studiesOf } = await import('../src/lib/portal/studies.ts');
 
 const mail = value => String(value ?? '').trim().toLowerCase();
 const nameKey = value => String(value ?? '').normalize('NFD').replace(/[^a-zA-Z ]/g, '').toLowerCase().trim();
@@ -145,7 +146,7 @@ const heldByMaiaPeople = (emails, item) => {
 
 const sql = postgres(url, { onnotice: () => {} });
 await sql.begin(async tx => {
-	const people = await tx`select id, name, email, role, joined, history, active, year, course, titles from portal.people`;
+	const people = await tx`select id, name, email, role, joined, history, active, year, "gradYear", course, titles from portal.people`;
 	const facilitators = new Set((await tx`select unnest("facilitatorIds") as id from portal.cohorts`).map(row => row.id));
 	const stillOrganizers = new Set();
 	const changed = [];
@@ -176,10 +177,10 @@ await sql.begin(async tx => {
 			ids.add(id);
 			found = {
 				id, name: String(person['Full Name'] ?? '').trim(), email, role: organizer ? 'organizer' : 'member', joined: approved, history: null, active: null, fresh: true,
-				year: [person['Degree Type'], person['Expected Grad Year']].filter(Boolean).join(' '), course: String(person['Field of Study'] ?? '')
+				...studiesOf(person), course: String(person['Field of Study'] ?? '')
 			};
 			if (!found.name) continue;
-			if (write) await tx`insert into portal.people (id, name, email, role, year, course, joined) values (${found.id}, ${found.name}, ${found.email}, ${found.role}, ${found.year}, ${found.course}, ${found.joined})`;
+			if (write) await tx`insert into portal.people (id, name, email, role, year, "gradYear", course, joined) values (${found.id}, ${found.name}, ${found.email}, ${found.role}, ${found.year}, ${found.gradYear}, ${found.course}, ${found.joined})`;
 			tally.added += 1;
 		}
 		if (!found) continue;
@@ -235,11 +236,13 @@ await sql.begin(async tx => {
 		for (const { fields: person } of read('tmp/gt-people.json')) {
 			const found = emailsOf(person).map(address => byEmail.get(address)).find(Boolean);
 			if (!found) continue;
-			const year = [person['Degree Type'], person['Expected Grad Year']].filter(Boolean).join(' ') || found.year || '';
+			const said = studiesOf(person);
+			const year = said.year || found.year || '';
+			const gradYear = said.year ? said.gradYear : found.gradYear ?? null;
 			const course = String(person['Field of Study'] ?? '').trim() || found.course || '';
-			if (year === (found.year ?? '') && course === (found.course ?? '')) continue;
+			if (year === (found.year ?? '') && gradYear === (found.gradYear ?? null) && course === (found.course ?? '')) continue;
 			tally.profile += 1;
-			if (write || profileOnly) await tx`update portal.people set year = ${year}, course = ${course} where id = ${found.id}`;
+			if (write || profileOnly) await tx`update portal.people set year = ${year}, "gradYear" = ${gradYear}, course = ${course} where id = ${found.id}`;
 		}
 	}
 	// Everyone the MAIA People base has in a program in an earlier term is in the portal. Someone the portal does not
@@ -271,11 +274,11 @@ await sql.begin(async tx => {
 				ids.add(id);
 				found = {
 					id, name, email: emails[0], role: rows.some(row => row.role !== 'Fellow') ? 'member' : 'fellow', history: [], fresh: true,
-					year: [person['Degree Type'], person['Expected Grad Year']].filter(Boolean).join(' '), course: String(person['Field of Study'] ?? '')
+					...studiesOf(person), course: String(person['Field of Study'] ?? '')
 				};
 				byEmail.set(found.email, found);
 				tally.past += 1;
-				if (write || pastOnly) await tx`insert into portal.people (id, name, email, role, year, course, joined, active, alum) values (${found.id}, ${found.name}, ${found.email}, ${found.role}, ${found.year}, ${found.course}, '', false, ${alum ? true : null})`;
+				if (write || pastOnly) await tx`insert into portal.people (id, name, email, role, year, "gradYear", course, joined, active, alum) values (${found.id}, ${found.name}, ${found.email}, ${found.role}, ${found.year}, ${found.gradYear}, ${found.course}, '', false, ${alum ? true : null})`;
 			} else if (alum && (write || pastOnly)) await tx`update portal.people set alum = true where id = ${found.id}`;
 			const history = [...(found.history ?? [])];
 			for (const item of past) {

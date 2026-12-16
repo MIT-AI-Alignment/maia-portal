@@ -1,6 +1,7 @@
 <script lang="ts">
 	// What a profile card says about someone: who they are, what they do at MAIA, their bio.
 	// The same body is shown when a name is clicked (ProfileCard) and when it is hovered (HoverCard).
+	import { studiesLine } from '$lib/portal/studies';
 	import { page } from '$app/stores';
 	import { db, me } from '../store';
 	import { ago, day, time } from '../format';
@@ -28,7 +29,7 @@
 	<div>
 		<strong>{person.name}</strong>
 		{#if person.titles?.length}<div class="p-small">{person.titles.join(', ')}</div>{/if}
-		<div class="p-small p-muted">{[person.year, person.course].filter(Boolean).join(', ')}</div>
+		<div class="p-small p-muted">{[studiesLine(person), person.course].filter(Boolean).join(', ')}</div>
 	</div>
 	<RoleTag role={person.role} standing={standing(person)} />
 </div>

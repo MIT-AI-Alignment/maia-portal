@@ -6,7 +6,7 @@ import { sessionPerson } from '$lib/server/portal/session';
 import { Refused, perform } from '$lib/server/portal/act';
 import { runAtlas } from '$lib/server/portal/atlas';
 import { waitUntil } from '$lib/server/portal/later';
-import { pushDietary } from '$lib/server/portal/maiaPeople';
+import { pushProfile } from '$lib/server/portal/maiaPeople';
 import { isExample } from '$lib/portal/model';
 
 // Changes that can make something due for someone else: Atlas runs straight after them, so a request for cover
@@ -27,7 +27,8 @@ export async function POST({ request, cookies }) {
 		throw problem;
 	});
 	if (changed && PROMPT.has(name) && !isExample(personId)) waitUntil(runAtlas({ send: true }).catch(problem => console.error('Atlas run after a change failed', problem)));
-	// MAIA People holds dietary restrictions; a change made here goes there too.
-	if (changed && name === 'updateProfile' && (args[0] as { dietary?: string } | undefined)?.dietary !== undefined) waitUntil(pushDietary(personId));
+	// MAIA People holds dietary restrictions, class year and graduation year; a change made here goes there too.
+	const profile = name === 'updateProfile' ? (args[0] as { dietary?: string; gradYear?: number | null } | undefined) : undefined;
+	if (changed && profile?.dietary !== undefined) waitUntil(pushProfile(personId, profile.gradYear !== undefined));
 	return json({ state });
 }

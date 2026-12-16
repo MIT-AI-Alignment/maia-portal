@@ -9,6 +9,7 @@ import { GRACE_DAYS, automatic, canSeeProject, daysQuiet, editsEntry, iconFor, l
 import { activity } from './activity.ts';
 import { canEditEvent, eventProjects, isKind } from './events.ts';
 import { COURSES, YEARS } from './courses.ts';
+import { classOf } from './studies.ts';
 import { dinnerGroups, encode, matchByAvailability, pairFellows, pairUp, sharedSlots, stretches, week } from './pairing.ts';
 import type {
 	Standing,
@@ -176,13 +177,17 @@ export const ACTIONS = {
 		return { ...d, people: d.people.map(p => (p.id === personId && can(p.role, 'card') ? { ...p, card } : p)) };
 	},
 
-	updateProfile({ d, me }: Ctx, patch: Pick<Person, 'name' | 'year' | 'course'> & { phone?: string; contact?: Contact; bio?: string; dietary?: string; contactEmail?: string; inviteEmail?: string }): Out {
+	updateProfile({ d, me }: Ctx, patch: Pick<Person, 'name' | 'year' | 'course'> & { gradYear?: number | null; phone?: string; contact?: Contact; bio?: string; dietary?: string; contactEmail?: string; inviteEmail?: string }): Out {
 		const name = text(patch?.name, 80);
 		if (!name) return;
 		// Year and course come from fixed lists; anything else is ignored and the old value kept.
 		const courses = text(patch.course, 80).split(', ').filter(code => Object.hasOwn(COURSES, code));
+		const year = YEARS.includes(text(patch.year, 40)) ? text(patch.year, 40) : me.year;
+		// Only an undergraduate has a graduation year beside their class; within a few years of it, or it is the class year.
+		const klass = Number(classOf(year));
+		const grad = Number(patch.gradYear === undefined ? me.gradYear : patch.gradYear);
 		const next = {
-			name, year: YEARS.includes(text(patch.year, 40)) ? text(patch.year, 40) : me.year,
+			name, year, gradYear: !klass ? undefined : Number.isInteger(grad) && Math.abs(grad - klass) <= 2 ? grad : klass,
 			course: patch.course === me.course ? me.course : courses.join(', '),
 			phone: patch.phone === undefined ? me.phone : text(patch.phone, 24).replace(/[^0-9+() -]/g, '') || undefined,
 			contact: has(CONTACT, patch.contact) ? patch.contact : me.contact,

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { classOf, studiesLine } from '$lib/portal/studies';
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import Select from '$lib/portal/components/Select.svelte';
@@ -21,10 +22,9 @@
 	const STATUS = [{ value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }, { value: 'alum', label: 'Alums' }, { value: 'all', label: 'Everyone' }];
 	const ACTIVE = [{ value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }, { value: 'alum', label: 'Alum' }];
 
-	// Degree and class are read off the year as the roster gives it ("Bachelors 2028", "PhD").
+	// Degree and class are read off the year as the roster gives it ("Bachelor's 2028", "PhD").
 	const DEGREES: [string, RegExp][] = [['Undergraduate', /^bachelor/i], ['MEng', /^meng/i], ['Master’s', /^master/i], ['PhD', /^phd/i], ['Postdoc', /^postdoc/i]];
 	const degreeOf = (year: string) => DEGREES.find(([, test]) => test.test(year.trim()))?.[0] ?? 'Other';
-	const classOf = (year: string) => year.match(/\b(20\d\d)\b/)?.[1] ?? '';
 	let degree = 'all';
 	let grad = 'all';
 	$: DEGREE_OPTIONS = [{ value: 'all', label: 'Any degree' }, ...[...DEGREES.map(([name]) => name), 'Other'].map(name => ({ value: name, label: name }))];
@@ -119,7 +119,7 @@
 								<Avatar name={p.name} />
 								<div class="ident">
 									<span class="name"><Who id={p.id} />{p.id === person.id ? ' (you)' : ''}</span>
-									<span class="p-small p-muted cut" title={[p.year, p.course].filter(Boolean).join(', ')}>{[p.year, p.course].filter(Boolean).join(', ')}</span>
+									<span class="p-small p-muted cut" title={[studiesLine(p), p.course].filter(Boolean).join(', ')}>{[p.year, p.course].filter(Boolean).join(', ')}</span>
 								</div>
 							</div>
 							{#if p.titles?.length}<p class="titles p-small">{p.titles.join(', ')}</p>{/if}
@@ -150,7 +150,7 @@
 									<span class="who"><Avatar name={p.name} small /><span class="name"><Who id={p.id} />{p.id === person.id ? ' (you)' : ''}</span></span>
 									<!-- Titles (Operations, leads and so on) are hidden here for now; they are still kept on each person. -->
 								</td>
-								<td class="cut" title={p.year}>{p.year}</td>
+								<td class="cut" title={studiesLine(p)}>{p.year}</td>
 								<td class="cut" title={p.course}>{p.course}</td>
 								<td class="mid">
 									{#if editing && canEdit && p.id !== person.id}

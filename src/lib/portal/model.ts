@@ -69,7 +69,10 @@ export type Person = {
 	name: string;
 	email: string;
 	role: Role;
+	/** Degree and class year ("Bachelor's 2029"); for other degrees the year is when they finish. See studies.ts. */
 	year: string;
+	/** When an undergraduate expects to finish, which can differ from their class year. */
+	gradYear?: number;
 	course: string;
 	cohortId?: string;
 	joined: string;
