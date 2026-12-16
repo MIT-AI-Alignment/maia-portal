@@ -1,11 +1,11 @@
-// MAIA's Google Calendars, one per circle: public, members, organizers, exec. Each
+// MAIA's two shared Google Calendars: MAIA Events, open to everyone, and MAIA Organizers. Each
 // person is sent the ones their role may see: a link to add the calendar to their own
 // Google Calendar, and its events, which join the portal's own on the dashboard.
 //
-// The public calendar needs nothing. For each of the others (MEMBERS, ORGANIZERS, EXEC):
-//   PORTAL_CALENDAR_<NAME>_ID   the calendar's id, for the "add to my calendar" link
-//   PORTAL_CALENDAR_<NAME>_ICS  its "secret address in iCal format", so the portal can
-//                               read the events; without it only the link is shown
+// MAIA Events needs nothing. For MAIA Organizers:
+//   PORTAL_CALENDAR_ORGANIZERS_ID   the calendar's id, for the "add to my calendar" link
+//   PORTAL_CALENDAR_ORGANIZERS_ICS  its "secret address in iCal format", so the portal can
+//                                   read the events; without it only the link is shown
 import { env } from '$env/dynamic/private';
 import { CONFIG } from '$lib/config';
 import { can, type Audience, type Capability, type PortalEvent, type Role } from '$lib/portal/model';
@@ -16,10 +16,8 @@ export type CalendarLink = { key: string; name: string; who: string; addUrl: str
 
 const PUBLIC_ID = decodeURIComponent(CONFIG.events.calendarIcalLink.split('/ical/')[1].split('/')[0]);
 const list = (): { key: string; name: string; who: string; audience: Audience; needs?: Capability; id?: string; ics?: string }[] => [
-	{ key: 'public', name: 'MAIA public', who: 'Open to everyone', audience: 'everyone', id: PUBLIC_ID, ics: CONFIG.events.calendarIcalLink },
-	{ key: 'members', name: 'MAIA members', who: 'Members', audience: 'members', needs: 'memberEvents', id: env.PORTAL_CALENDAR_MEMBERS_ID, ics: env.PORTAL_CALENDAR_MEMBERS_ICS },
-	{ key: 'organizers', name: 'MAIA organizers', who: 'Organizers', audience: 'organizers', needs: 'organizerEvents', id: env.PORTAL_CALENDAR_ORGANIZERS_ID, ics: env.PORTAL_CALENDAR_ORGANIZERS_ICS },
-	{ key: 'exec', name: 'MAIA exec', who: 'Exec only', audience: 'exec', needs: 'approvals', id: env.PORTAL_CALENDAR_EXEC_ID, ics: env.PORTAL_CALENDAR_EXEC_ICS }
+	{ key: 'public', name: 'MAIA Events', who: 'Open to everyone', audience: 'everyone', id: PUBLIC_ID, ics: CONFIG.events.calendarIcalLink },
+	{ key: 'organizers', name: 'MAIA Organizers', who: 'Organizers', audience: 'organizers', needs: 'organizerEvents', id: env.PORTAL_CALENDAR_ORGANIZERS_ID, ics: env.PORTAL_CALENDAR_ORGANIZERS_ICS }
 ];
 
 const TTL = 10 * 60 * 1000;
