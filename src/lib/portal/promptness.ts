@@ -1,24 +1,24 @@
-// One number for how promptly someone shows up for things: answering what Atlas asks (responsiveness.ts) and
-// arriving on time to AISF sessions (timeliness.ts). The mean of whichever of the two has enough to go on.
-// Shown only to the person, in Your status on their Account page. Nothing acts on it.
-import { ENOUGH as ENOUGH_ASKS, explained as explainAsks, span, type Responsiveness } from './responsiveness.ts';
-import { ENOUGH as ENOUGH_CHECKINS, explained as explainCheckIns, type Timeliness } from './timeliness.ts';
+// One number out of 100 for how promptly someone shows up for things: answering what Atlas asks
+// (responsiveness.ts) and arriving on time to AISF sessions (timeliness.ts). Each of those is 0 to 1; this is
+// the mean of whichever has enough to go on, times 100. Exec see everyone's in Admin > Promptness; nobody is
+// shown their own anywhere else. Nothing acts on it.
+import { responsiveness, type Ask } from './responsiveness.ts';
+import type { Timeliness } from './timeliness.ts';
 
-export const STANDINGS = [[0.85, 'Great'], [0.65, 'Good'], [0.4, 'Fair'], [0, 'Room to grow']] as const;
+export type Promptness = {
+	/** 0 to 100, or null with too little to go on. */
+	score: number | null;
+	/** Median hours to answer Atlas, or null with nothing answered. */
+	hours: number | null;
+	/** AISF sessions checked in to, and how many of those late. */
+	sessions: number; late: number;
+};
 
-export type Promptness = { score: number | null; standing: string; detail: string; explained: string };
-
-export function promptness(asks: Responsiveness | null, checkIns: Timeliness | null): Promptness {
-	const scores = [asks?.score, checkIns?.score].filter((value): value is number => typeof value === 'number');
-	const score = scores.length ? scores.reduce((sum, value) => sum + value, 0) / scores.length : null;
-	const detail = [
-		asks && asks.median !== null ? `answers in ${span(asks.median)}` : '',
-		checkIns ? (checkIns.late ? `late to ${checkIns.late} of ${checkIns.counted} sessions` : `on time to all ${checkIns.counted} sessions`) : ''
-	].filter(Boolean).join(', ');
-	const explained = [
-		asks ? (asks.score === null ? `Answering Atlas: a score needs ${ENOUGH_ASKS} things it has asked of you.` : `Answering Atlas: ${explainAsks(asks)}`) : '',
-		checkIns ? (checkIns.score === null ? `Arriving on time: a score needs ${ENOUGH_CHECKINS} AISF check-ins.` : `Arriving on time: ${explainCheckIns(checkIns)}`) : '',
-		scores.length > 1 ? 'The number is the mean of the two.' : ''
-	].filter(Boolean).join('\n');
-	return { score, standing: score === null ? '' : STANDINGS.find(([floor]) => score >= floor)![1], detail, explained };
+export function promptness(asks: Ask[], checkIns: Timeliness | undefined, now = new Date()): Promptness {
+	const answers = responsiveness(asks, now);
+	const scores = [answers.score, checkIns?.score].filter((value): value is number => typeof value === 'number');
+	return {
+		score: scores.length ? Math.round((scores.reduce((sum, value) => sum + value, 0) / scores.length) * 100) : null,
+		hours: answers.median, sessions: checkIns?.counted ?? 0, late: checkIns?.late ?? 0
+	};
 }

@@ -15,9 +15,9 @@ import { isExample } from '$lib/portal/model';
 import { personKey } from '$lib/portal/qr';
 import { env } from '$env/dynamic/private';
 import { waitUntil } from '$lib/server/portal/later';
-import { asksOf, canMessage } from '$lib/server/portal/atlas';
-import type { Ask } from '$lib/portal/responsiveness';
-import { timeliness, type Timeliness } from '$lib/portal/timeliness';
+import { asksByPerson, canMessage } from '$lib/server/portal/atlas';
+import { promptness, type Promptness } from '$lib/portal/promptness';
+import { timeliness } from '$lib/portal/timeliness';
 import { world } from '$lib/server/portal/worlds';
 import { lastSeen, markSeen } from '$lib/server/portal/seen';
 import { can } from '$lib/portal/model';
@@ -32,10 +32,6 @@ export type PortalServer = {
 	slack: string[] | null;
 	/** Whether the portal can add people to a project's Slack channel. */
 	connected: { slack: boolean };
-	/** What Atlas asked this person and when they did it, for the responsiveness on their Account page. */
-	asks: Ask[];
-	/** How on time this person is to AISF sessions, from their check-in times against everyone's (timeliness.ts). */
-	timeliness: Timeliness | null;
 	/** This person's check-in key, for drawing their QR code (qr.ts); null when QR check-in is not set up. */
 	qrKey: string | null;
 	/** Set while an exec looks through another account (Admin > View as): that account's id. */
@@ -48,9 +44,18 @@ export type PortalServer = {
 	viewAsAnyone: boolean;
 	/** For exec: when each person last opened the portal while signed in, by person id. */
 	lastSeen?: Record<string, string>;
+	/** For exec: how promptly each person answers Atlas and arrives to AISF sessions, by person id. */
+	promptness?: Record<string, Promptness>;
 	/** On localhost with PORTAL_DEV_LOGIN: everyone on the roster, to sign in as. */
 	devPeople?: { id: string; name: string; role: Role }[];
 };
+
+/** Everyone Atlas has asked something of or who has checked in to an AISF session, example accounts aside. */
+async function everyonesPromptness(d: Database): Promise<Record<string, Promptness>> {
+	const asks = await asksByPerson();
+	const checkIns = timeliness(world(d, false));
+	return Object.fromEntries([...new Set([...asks.keys(), ...checkIns.keys()])].filter(id => !isExample(id)).map(id => [id, promptness(asks.get(id) ?? [], checkIns.get(id))]));
+}
 
 /** Null when the site has no portal database: the portal then runs as a browser-only demo. */
 async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): Promise<PortalServer | null> {
@@ -69,6 +74,7 @@ async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): P
 	const person = d.people.find(p => p.id === id);
 	// The person themselves is on the portal, whichever account they are looking through.
 	if (own && d.people.some(p => p.id === own)) await markSeen(own);
+	const execHere = !!person && !isExample(person.id) && can(person.role, 'approvals');
 	return {
 		state: person ? view(d, person) : EMPTY,
 		meId: person?.id ?? null,
@@ -77,14 +83,13 @@ async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): P
 		// MAIA's real Slack channels are not for example accounts.
 		slack: seesChecks(person) && !isExample(person?.id) ? await slackChannels() : null,
 		connected: connected(),
-		asks: person && !isExample(person.id) ? await asksOf(person.id) : [],
-		timeliness: person ? timeliness(world(d, isExample(person.id))).get(person.id) ?? null : null,
 		qrKey: person && env.PORTAL_QR_SECRET ? await personKey(env.PORTAL_QR_SECRET, person.id) : null,
 		viewingAs: as,
 		readOnly: !!as && !isExample(as),
 		viewAs: !as && (await maySwitch(own)),
 		viewAsAnyone: !as && (await mayViewAnyone(own)),
-		lastSeen: person && !isExample(person.id) && can(person.role, 'approvals') ? await lastSeen() : undefined,
+		lastSeen: execHere ? await lastSeen() : undefined,
+		promptness: execHere ? await everyonesPromptness(d) : undefined,
 		devPeople: !person && devLogin(url) ? d.people.filter(p => !isExample(p.id)).map(({ id, name, role }) => ({ id, name, role })) : undefined
 	};
 }

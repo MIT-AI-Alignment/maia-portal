@@ -1,4 +1,4 @@
-// How on time someone is to AISF sessions, as one number from 0 to 1 and a word for it, worked out from
+// How on time someone is to AISF sessions, as one number from 0 to 1, worked out from
 // when they were checked in (register entries with `at`, set by the Check in dialog). Absences and marks
 // made by hand do not count: attendance is tracked on its own.
 //
@@ -14,7 +14,6 @@ export const LATEST = 30;
 /** Fewer check-ins than this say too little to score. */
 export const ENOUGH = 2;
 const OWN = 0.7;
-export const STANDINGS = [[0.85, 'On time'], [0.65, 'Mostly on time'], [0.4, 'Often late'], [0, 'Usually late']] as const;
 
 export type CheckIn = { personId: string; week: number; cohortId: string; at: string; start: string; anchor: string; late: number };
 
@@ -49,7 +48,6 @@ export function checkIns(d: Database): CheckIn[] {
 export type Timeliness = {
 	/** 0 to 1, or null with too little to go on. */
 	score: number | null;
-	standing: string;
 	/** Average credit, 0 to 1, and the share of others this person is at least as punctual as. */
 	own: number | null; percentile: number | null;
 	counted: number; late: number;
@@ -72,22 +70,12 @@ export function timeliness(d: Database): Map<string, Timeliness> {
 		const score = own === null ? null : OWN * own + (1 - OWN) * percentile!;
 		const minutes = items.map(item => item.late).sort((a, b) => a - b);
 		out.set(id, {
-			score, standing: score === null ? '' : STANDINGS.find(([floor]) => score >= floor)![1], own, percentile,
+			score, own, percentile,
 			counted: items.length, late: items.filter(item => item.late > GRACE).length,
 			median: (minutes[Math.floor((minutes.length - 1) / 2)] + minutes[Math.ceil((minutes.length - 1) / 2)]) / 2
 		});
 	}
 	return out;
-}
-
-/** The detail behind the number, for a tooltip. */
-export function explained(t: Timeliness): string {
-	return [
-		`Checked in late (over ${GRACE} minutes) at ${t.late} of ${t.counted} sessions.`,
-		t.median !== null && t.median > GRACE ? `Median ${Math.round(t.median)} minutes late.` : '',
-		t.percentile !== null ? `More on time than ${Math.round(t.percentile * 100)}% of fellows.` : '',
-		`Within ${GRACE} minutes of the start counts in full; ${LATEST} minutes late counts for nothing.`
-	].filter(Boolean).join(' ');
 }
 
 /** "6 min late" for one check-in, or '' when on time. */

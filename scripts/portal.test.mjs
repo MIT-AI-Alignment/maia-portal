@@ -1239,7 +1239,7 @@ test('Atlas marks news and seats so the sender can tell old from new, and offers
 });
 
 test('responsiveness: prompt answers build the score, slow ones, lapses and quiet projects wear it down', async () => {
-	const { responsiveness, worth, explained } = await import('../src/lib/portal/responsiveness.ts');
+	const { responsiveness, worth } = await import('../src/lib/portal/responsiveness.ts');
 	const t0 = new Date('2026-12-01T12:00:00Z');
 	const later = hours => new Date(t0.getTime() + hours * 3600 * 1000).toISOString();
 	const ask = (name, answered, extra = {}) => ({ ask: name, askedAt: t0.toISOString(), ...(answered === undefined ? {} : { answeredAt: later(answered) }), ...extra });
@@ -1255,10 +1255,10 @@ test('responsiveness: prompt answers build the score, slow ones, lapses and quie
 
 	assert.equal(responsiveness([ask('a', 1), ask('b', 2)]).score, null);
 	const great = responsiveness([ask('a', 1), ask('b', 2), ask('c', 6)]);
-	assert.deepEqual([great.score, great.standing, great.median], [1, 'Great', 2]);
+	assert.deepEqual([great.score, great.median], [1, 2]);
 	const slow = responsiveness([ask('a', 200), ask('form:1', undefined, { lapsedAt: later(60) }), ask('log:x', 100)]);
-	assert.equal(slow.standing, 'Slow');
-	assert.match(explained(slow), /^Median response: 6 days\. 2 of 3 answered, 1 ran out of time, over the last 90 days\. 1 was a project left quiet/);
+	assert.ok(slow.score < 0.4);
+	assert.deepEqual([slow.median, slow.answered, slow.lapsed, slow.quiet], [150, 2, 1, 1]);
 });
 
 test('Atlas asks for the week’s form once the session is over, and tells whoever added an event how many came', () => {
@@ -1604,6 +1604,16 @@ test('timeliness: grace, the first check-in as anchor, and the percentile', () =
 	assert.equal(second.late, 1);
 	// One check-in is not enough for a score.
 	assert.equal(timeliness({ ...world, register: register.slice(0, 1) }).get(fellows[0].id).score, null);
+});
+
+test('promptness: the mean of answering and arriving on time, out of 100', async () => {
+	const { promptness } = await import('../src/lib/portal/promptness.ts');
+	const asks = ['a', 'b', 'c'].map(ask => ({ ask, askedAt: '2026-12-01T12:00:00Z', answeredAt: '2026-12-01T14:00:00Z' }));
+	const checkIns = { score: 0.49, own: 0.7, percentile: 0, counted: 2, late: 1, median: 11 };
+	assert.deepEqual(promptness(asks, checkIns), { score: 75, hours: 2, sessions: 2, late: 1 });
+	assert.equal(promptness(asks, undefined).score, 100);
+	assert.equal(promptness([], checkIns).score, 49);
+	assert.equal(promptness(asks.slice(0, 2), undefined).score, null);
 });
 
 const { PORTAL_FORMS, asked, fileType, mayFill, money, problems } = await import('../src/lib/portal/portalForms.ts');

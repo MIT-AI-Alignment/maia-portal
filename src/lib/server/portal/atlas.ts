@@ -33,7 +33,6 @@ import { NEWS, named, reminders, type Reminder } from '../../portal/atlas.ts';
 import type { Deed } from '../../portal/notices.ts';
 import { isExample, notifiedBy, type Person } from '../../portal/model.ts';
 import { reminderEmail } from './reminderEmail.ts';
-import { responsiveness, span } from '../../portal/responsiveness.ts';
 import type { Ask } from '../../portal/responsiveness.ts';
 
 export type AtlasRun = {
@@ -136,11 +135,13 @@ export const codeBlocks = (code: string, link: string, minutes: number) => [
 	{ type: 'actions', elements: [{ type: 'button', text: { type: 'plain_text', text: 'Sign in' }, url: link }] }
 ];
 
-/** What Atlas asked one person over the last 90 days and when each was done, for their own Account page. */
-export async function asksOf(personId: string): Promise<Ask[]> {
-	const rows = await sql()<{ ask: string; asked_at: Date; answered_at: Date | null; lapsed_at: Date | null }[]>`
-		select ask, asked_at, answered_at, lapsed_at from portal.atlas_asks where person_id = ${personId} and asked_at > now() - interval '90 days' order by asked_at`;
-	return rows.map(row => ({ ask: row.ask, askedAt: row.asked_at.toISOString(), answeredAt: row.answered_at?.toISOString(), lapsedAt: row.lapsed_at?.toISOString() }));
+/** What Atlas asked each person over the last 90 days and when each was done, by person id. */
+export async function asksByPerson(): Promise<Map<string, Ask[]>> {
+	const asks = new Map<string, Ask[]>();
+	for (const row of await sql()<{ person_id: string; ask: string; asked_at: Date; answered_at: Date | null; lapsed_at: Date | null }[]>`
+		select person_id, ask, asked_at, answered_at, lapsed_at from portal.atlas_asks where asked_at > now() - interval '90 days' order by asked_at`)
+		asks.set(row.person_id, [...(asks.get(row.person_id) ?? []), { ask: row.ask, askedAt: row.asked_at.toISOString(), answeredAt: row.answered_at?.toISOString(), lapsedAt: row.lapsed_at?.toISOString() }]);
+	return asks;
 }
 
 /** The hours reminders are held, Eastern: from 9 in the evening until 9 in the morning. */
@@ -206,17 +207,15 @@ function directory(people: Map<string, Person>) {
 
 /** One person's Home tab in Slack: what is waiting on them now. Redrawn only when it differs from `before`, the
  * mark of what was drawn last. True when it was drawn. */
-async function home(person: Person, everything: Reminder[], now: Date, book: ReturnType<typeof directory>, before?: string, user?: string, asks?: Ask[]) {
+async function home(person: Person, everything: Reminder[], now: Date, book: ReturnType<typeof directory>, before?: string, user?: string) {
 	// News was said once and is not waiting on anyone.
 	const list = everything.filter(reminder => reminder.personId === person.id && !reminder.silent && !reminder.news).slice(0, 20);
-	const standing = responsiveness(asks ?? (await asksOf(person.id)), now);
 	const view = (name: (id: string) => string) => ({
 		type: 'home',
 		blocks: [
 			{ type: 'header', text: { type: 'plain_text', text: list.length ? 'Waiting on you' : 'Nothing is waiting on you' } },
 			...blocks(person, list, name, false),
 			{ type: 'divider' },
-			...(standing.score === null ? [] : [{ type: 'context', elements: [{ type: 'mrkdwn', text: `Responsiveness: ${standing.standing}, ${standing.score.toFixed(2)}.${standing.median === null ? '' : ` Median response ${span(standing.median)}.`}` }] }]),
 			{ type: 'actions', elements: [{ type: 'button', text: { type: 'plain_text', text: 'Open the portal' }, url: `${origin()}/portal/` }] }
 		]
 	});
@@ -435,14 +434,10 @@ export async function runAtlas({ send }: { send: boolean }): Promise<AtlasRun> {
 	// Each person's Home tab in Slack: what is waiting on them now, redrawn only when it has changed.
 	if (sending) {
 		const drawnBefore = new Map((await sql()<{ key: string; channel: string }[]>`select key, channel from portal.atlas_sent where key like 'home:%'`).map(row => [row.key, row.channel]));
-		const asks = new Map<string, Ask[]>();
-		for (const row of await sql()<{ person_id: string; ask: string; asked_at: Date; answered_at: Date | null; lapsed_at: Date | null }[]>`
-			select person_id, ask, asked_at, answered_at, lapsed_at from portal.atlas_asks where asked_at > now() - interval '90 days' order by asked_at`)
-			asks.set(row.person_id, [...(asks.get(row.person_id) ?? []), { ask: row.ask, askedAt: row.asked_at.toISOString(), answeredAt: row.answered_at?.toISOString(), lapsedAt: row.lapsed_at?.toISOString() }]);
 		for (const person of people.values()) {
 			if (isExample(person.id) || !notifiedBy(person, 'slack') || !reached(person.id)) continue;
 			if (Date.now() - started > BUDGET) break;
-			if (!(await home(person, everything, now, book, drawnBefore.get(`home:${person.id}`), undefined, asks.get(person.id) ?? []))) continue;
+			if (!(await home(person, everything, now, book, drawnBefore.get(`home:${person.id}`)))) continue;
 			await new Promise(resolve => setTimeout(resolve, 1100));
 		}
 	}

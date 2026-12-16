@@ -10,6 +10,8 @@
 	import { DIETARY, splitDietary } from '$lib/portal/dietary';
 	import { WEEKDAYS, ago, clock, day, time } from '$lib/portal/format';
 	import ChecksView from './ChecksView.svelte';
+	import PromptnessView from './PromptnessView.svelte';
+	import type { Promptness } from '$lib/portal/promptness';
 
 	$: person = $me!;
 	$: if (!runsOperations(person)) goto('/portal/', { replaceState: true });
@@ -24,7 +26,9 @@
 	// When each person last opened the portal, newest first: sent to exec only (seen.ts).
 	$: seen = ($page.data.portal as { lastSeen?: Record<string, string> } | null)?.lastSeen;
 	$: logins = $db.people.filter(p => seen?.[p.id]).sort((a, b) => seen![b.id].localeCompare(seen![a.id]));
-	$: tabs = [{ id: 'food', label: 'Food' }, ...(seesChecks(person) ? [{ id: 'checks', label: 'Checks' }] : []), ...(seen ? [{ id: 'logins', label: 'Logins' }] : []), ...(viewAs ? [{ id: 'view', label: 'View as' }] : [])];
+	// How promptly each person answers Atlas and arrives to AISF sessions: exec only (promptness.ts).
+	$: prompt = ($page.data.portal as { promptness?: Record<string, Promptness> } | null)?.promptness;
+	$: tabs = [{ id: 'food', label: 'Food' }, ...(seesChecks(person) ? [{ id: 'checks', label: 'Checks' }] : []), ...(seen ? [{ id: 'logins', label: 'Logins' }] : []), ...(prompt ? [{ id: 'promptness', label: 'Promptness' }] : []), ...(viewAs ? [{ id: 'view', label: 'View as' }] : [])];
 
 	// One example account per role. They belong to nobody and see only example records (worlds.ts).
 	const AS = [
@@ -105,6 +109,8 @@
 				</table>
 			</div>
 		</section>
+	{:else if tab === 'promptness' && prompt}
+		<PromptnessView scores={prompt} />
 	{:else if tab === 'view'}
 		<section class="p-card">
 			<header><h2>View the portal as another role</h2></header>

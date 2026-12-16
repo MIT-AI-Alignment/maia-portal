@@ -6,9 +6,6 @@
 	import { page } from '$app/stores';
 	import { MEETINGS_PER_MONTH, lastMonths, monthRecord, seesMeetings } from '$lib/portal/meetings';
 	import { applyForMembership, db, me, signOut, updateProfile } from '$lib/portal/store';
-	import { responsiveness } from '$lib/portal/responsiveness';
-	import { timeliness } from '$lib/portal/timeliness';
-	import { promptness } from '$lib/portal/promptness';
 	import { CONTACT, ROLES, notifiedBy, standing, type Contact, type PortalEvent } from '$lib/portal/model';
 	import { COURSES, COURSE_OPTIONS, YEARS } from '$lib/portal/courses';
 	import { classOf, plainYear } from '$lib/portal/studies';
@@ -22,14 +19,6 @@
 	import MyCode from '$lib/portal/components/MyCode.svelte';
 
 	const CONTACTS = Object.entries(CONTACT) as [Contact, string][];
-	// How soon they do what Atlas asks: theirs alone to see.
-	$: asks = ($page.data.portal as import('../+layout.server').PortalServer | null)?.asks ?? [];
-	$: responsive = responsiveness(asks);
-	// How on time they are to AISF sessions. The server works it out against everyone; the demo from what it has.
-	$: portalData = $page.data.portal as import('../+layout.server').PortalServer | null;
-	$: timely = portalData ? portalData.timeliness : timeliness($db).get(person.id) ?? null;
-	// The two together as one number, in Your status.
-	$: prompt = promptness(asks.length ? responsive : null, timely);
 	$: person = $me!;
 	let profile = { name: '', year: '', grad: '', bio: '', diet: '', dietOther: '' };
 	// Contact details: where to write, where calendar invites go, a phone number, and how to be notified.
@@ -134,17 +123,12 @@
 			value: person.role !== 'fellow'
 				? `${where === 'alum' ? 'Alum, ' : where === 'inactive' ? 'Inactive ' : ''}${where === 'active' ? ROLES[person.role].label : ROLES[person.role].label.toLowerCase()}${since ? ` since ${shortDay(since)}` : ''}`
 				: `${where === 'alum' ? 'Alum, fellow' : where === 'inactive' ? 'Inactive fellow' : 'Fellow'}${application ? `, membership application ${application.status === 'pending' ? `submitted ${shortDay(application.at)}` : MEMBERSHIP[application.status].toLowerCase()}` : ''}`,
-			detail: '',
 			tone: where === 'active' ? 'ok' : 'muted'
 		},
-		{ label: 'Leading', value: leading.length ? '' : 'No projects', links: linksTo(leading), detail: '', tone: 'muted' },
-		{ label: 'Contributing', value: contributing.length ? '' : 'No projects', links: linksTo(contributing), detail: '', tone: 'muted' },
-		{ label: 'Participating', value: participating.length ? '' : 'No programs', links: participating, detail: '', tone: 'muted' },
-		...(asks.length || timely ? [{
-			label: 'Promptness', value: prompt.score === null ? 'Not enough yet' : `${prompt.standing}, ${prompt.score.toFixed(2)}`,
-			detail: prompt.detail, tone: (prompt.score === null ? 'muted' : prompt.score >= 0.65 ? 'ok' : 'muted') as Tone, title: prompt.explained
-		}] : [])
-	] as { label: string; value: string; detail: string; tone: Tone; title?: string; links?: { label: string; href: string }[] }[];
+		{ label: 'Leading', value: leading.length ? '' : 'No projects', links: linksTo(leading), tone: 'muted' },
+		{ label: 'Contributing', value: contributing.length ? '' : 'No projects', links: linksTo(contributing), tone: 'muted' },
+		{ label: 'Participating', value: participating.length ? '' : 'No programs', links: participating, tone: 'muted' }
+	] as { label: string; value: string; tone: Tone; links?: { label: string; href: string }[] }[];
 	// ?tab=history opens the History tab (old /portal/history/ links land here). Links sent before the
 	// tabs were renamed (?tab=thanks), or before Notifications
 	// moved onto Profile, still open the right one.
@@ -223,10 +207,10 @@
 			<header><h2 class="with-help">Your status <a class="help" href="/portal/handbook/" title="Open the handbook" aria-label="Open the handbook">?</a></h2></header>
 			<ul class="p-list">
 				{#each status as row}
-					<li class="status" title={row.title}>
+					<li class="status">
 						<span class="p-muted p-small">{row.label}</span>
 						<span>
-							{#if row.links?.length}{#each row.links as link, i (link.href)}{i ? ', ' : ''}<a class="p-link" href={link.href}>{link.label}</a>{/each}{:else}<span class="p-{row.tone}">{row.value}</span>{/if}{#if row.detail}<span class="p-small p-muted">, {row.detail}</span>{/if}
+							{#if row.links?.length}{#each row.links as link, i (link.href)}{i ? ', ' : ''}<a class="p-link" href={link.href}>{link.label}</a>{/each}{:else}<span class="p-{row.tone}">{row.value}</span>{/if}
 						</span>
 					</li>
 				{/each}
