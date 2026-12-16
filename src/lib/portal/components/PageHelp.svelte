@@ -35,6 +35,16 @@
 			notes: ['Send it within 30 days of the expense. Approved requests are paid within 30 days.', 'Receipts need the date, the vendor, what was bought, the total and how it was paid.', 'Put related expenses in one request, such as the rides to and from an event. Send the rest separately.', 'For a bank transfer, our bank, Mercury, emails you to enter your account details.'],
 			more: '/portal/handbook/#office/reimbursements-and-conference-travel'
 		},
+		'/portal/forms/travel': {
+			title: 'Conference travel', intro: 'For MAIA funding to attend an AI safety conference.',
+			notes: ['Ask before you book. Rough dates and costs are fine.', 'If you can’t pay upfront, MAIA may be able to give you a card for booking.'],
+			more: '/portal/handbook/#office/reimbursements-and-conference-travel'
+		},
+		'/portal/forms/compute': {
+			title: 'Compute', intro: 'GPUs and API credits for AI safety research, paid for by CBAI.',
+			notes: ['Name a RunPod instance LastNameFirstName_Month_Day_Description, such as BeaverTim_Oct_1_AlignmentExp. Others are deleted.', 'Don’t keep an instance for more than a month. Storage costs money even when it is idle, and access ends on the date you give.', 'Research that used more than $1,000 credits CBAI.'],
+			more: '/portal/handbook/#office'
+		},
 		'/portal/checks': { title: 'Checks', intro: 'Whether everything the MAIA portal relies on is connected: handbook docs and Slack channels. Exec only.' },
 		'/portal/handbook': { title: 'Handbook', intro: 'MAIA’s member handbook, in three documents. Its text is refreshed from their Google Docs.' }
 	};

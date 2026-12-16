@@ -10,17 +10,23 @@
 	import DateField from '$lib/portal/components/DateField.svelte';
 	import { dayKey } from '$lib/portal/format';
 	import { me, signOut } from '$lib/portal/store';
-	import { asked, FILE_LIMIT, FILES_MOST, fileType, mayFill, money, PORTAL_FORMS, problems, type Answers, type PortalForm } from '$lib/portal/portalForms';
+	import { asked, FILE_LIMIT, FILES_MOST, fileType, mayFill, money, PORTAL_FORMS, problems, ticked, type Answers, type FormField, type PortalForm } from '$lib/portal/portalForms';
 
 	type Attached = { key: number; name: string; size: number; blob: Blob; type: string; preview: string; sent: boolean; problem: string };
 
 	const formOf = (name: string) => (Object.hasOwn(PORTAL_FORMS, name) ? PORTAL_FORMS[name] : null);
 	$: id = $page.params.form ?? '';
 	$: form = formOf(id);
-	$: open = form && $me && mayFill(form, $me.role) ? form : null;
+	$: open = form && mayFill(form, $me?.role) ? form : null;
+	$: guest = !$me;
 
 	const blank = (of: PortalForm | null): Answers => Object.fromEntries((of?.fields ?? []).map(field => [field.id, field.start ?? '']));
 	let answers: Answers = blank(formOf($page.params.form ?? ''));
+	// The email saying an address has no account links here with that address after the #.
+	const typed = new URLSearchParams($page.url.hash.slice(1)).get('email');
+	if (typed && 'email' in answers) answers.email = typed;
+	// Hidden from people; see api/form.
+	let site = '';
 	let files: Attached[] = [];
 	let wrong: Record<string, string> = {};
 	let failed = '';
@@ -87,7 +93,7 @@
 		failed = '';
 		const fileField = open.fields.find(field => field.type === 'files');
 		if (!record) {
-			wrong = problems(open, answers, today);
+			wrong = problems(open, answers, today, guest);
 			if (fileField && !fileField.optional && !files.length) wrong = { ...wrong, [fileField.id]: 'Add a receipt' };
 			if (Object.keys(wrong).length) {
 				await tick();
@@ -100,7 +106,7 @@
 		sending = true;
 		try {
 			if (!record) {
-				const response = await fetch(`/portal/api/form/${id}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(answers) });
+				const response = await fetch(`/portal/api/form/${id}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...answers, site }) });
 				if (!response.ok) {
 					failed = (await said(response)) ?? 'It could not be sent. Try again.';
 					return;
@@ -114,7 +120,7 @@
 				file.problem = file.sent ? '' : 'Not sent';
 				files = files;
 			}
-			if (files.some(file => !file.sent)) failed = 'Your request is saved, but some files were not sent.';
+			if (files.some(file => !file.sent)) failed = 'Your answers are saved, but some files were not sent.';
 			else {
 				done = true;
 				scrollTo({ top: 0 });
@@ -134,43 +140,62 @@
 		failed = '';
 		done = false;
 	}
-	$: total = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(money(answers.amount ?? '') ?? 0);
+	function toggle(field: string, options: string[], option: string) {
+		const on = ticked(answers[field]);
+		answers[field] = options.filter(item => (item === option ? !on.includes(item) : on.includes(item))).join('\n');
+		clear(field);
+	}
+	const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+	const day = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+	/** An answer as the page after sending shows it; empty for one left out. */
+	function shown(field: FormField): string {
+		const answer = (answers[field.id] ?? '').trim();
+		if (field.type === 'files') return files.length ? String(files.length) : '';
+		if (!answer || field.type === 'agree') return '';
+		if (field.type === 'money') return dollars.format(money(answer) ?? 0);
+		if (field.type === 'date') return day.format(new Date(`${answer}T00:00:00Z`));
+		if (field.type === 'checks') return ticked(answer).join(', ');
+		return answer === 'Bank transfer' ? `Bank transfer, set up by email to ${address}` : named(answer);
+	}
+	/** "My name" reads as the name it stands for. */
+	const named = (option: string) => (option === 'My name' ? $me?.name ?? option : option);
 </script>
 
 <svelte:head><title>{form?.title ?? 'Form'} | MAIA portal</title></svelte:head>
 
 <div class="p-page narrow">
-	<a class="p-back" href="/portal/account/?tab=links"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Forms</a>
+	<a class="p-back" href={guest ? '/portal/login/' : '/portal/account/?tab=links'}><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>{guest ? 'Sign in' : 'Forms'}</a>
 	{#if !open}
 		<div class="p-head"><h1>{form?.title ?? 'No such form'}</h1></div>
 		<p class="p-muted">{form ? 'This form is for members.' : 'There is no form at this address.'}</p>
 	{:else if done}
-		<div class="p-head"><h1>Request sent</h1></div>
+		<div class="p-head"><h1>{form?.sent}</h1></div>
 		<section class="p-card" aria-live="polite">
 			<dl>
-				<div><dt>Amount</dt><dd class="p-num">{total}</dd></div>
-				<div><dt>Event</dt><dd>{answers.event}</dd></div>
-				<div><dt>What you paid for</dt><dd>{answers.what}</dd></div>
-				<div><dt>Receipts</dt><dd>{files.length}</dd></div>
-				<div><dt>Payment</dt><dd>{answers.pay === 'PayPal' ? `PayPal, ${answers.paypal}` : `Bank transfer, set up by email to ${address}`}</dd></div>
+				{#each asked(open, answers, guest).map(field => ({ field, text: shown(field) })).filter(row => row.text) as { field, text } (field.id)}
+					<div><dt>{field.label}</dt><dd class:p-num={field.type === 'money'}>{text}</dd></div>
+				{/each}
 			</dl>
 		</section>
-		<div class="after"><button type="button" class="p-btn" title="Start another request" on:click={again}>Send another</button></div>
+		<div class="after"><button type="button" class="p-btn" title="Start another one" on:click={again}>Send another</button></div>
 	{:else}
 		<div class="p-head"><h1>{open.title}<PageHelp /></h1></div>
 		<form class="p-card" bind:this={node} on:submit|preventDefault={send} novalidate>
-			<!-- Whose name and email go with the answers. -->
-			<div class="account">
+			<!-- Whose name and email go with the answers. A form that can be unsigned asks at the end instead. -->
+			{#if $me && !open.unsigned}<div class="account">
 				<Avatar name={$me?.name ?? ''} />
 				<span class="who"><strong>{$me?.name}</strong><span class="p-small p-muted p-cut">{address}</span></span>
 				{#if !record}<button type="button" class="p-btn quiet small" title="Sign out and send this as someone else" disabled={sending} on:click={() => signOut($page.url.pathname)}>Switch account</button>{/if}
-			</div>
+			</div>{/if}
 			<fieldset disabled={sending || !!record}>
-				{#each asked(open, answers) as field (field.id)}
+				{#each asked(open, answers, guest) as field (field.id)}
 					{@const error = wrong[field.id]}
-					<div class="p-field" class:half={field.half} class:bad={error}>
-						{#if field.type === 'pick' || field.type === 'date' || field.type === 'files' || field.type === 'switch'}
-							<span id="label-{field.id}">{field.label}</span>
+					{#if field.part}<h2>{field.part}</h2>{/if}
+					<div class="p-field" class:half={field.half} class:short={field.type === 'date' || field.type === 'money'} class:bad={error}>
+						{#if field.type === 'agree'}
+							<label class="box"><input type="checkbox" checked={answers[field.id] === 'yes'} on:change={event => { answers[field.id] = event.currentTarget.checked ? 'yes' : ''; clear(field.id); }} />{field.label}</label>
+						{:else if field.type === 'pick' || field.type === 'date' || field.type === 'files' || field.type === 'switch' || field.type === 'checks'}
+							<span id="label-{field.id}">{field.label}{#if field.optional}<span class="p-muted opt">(optional)</span>{/if}</span>
 						{:else}
 							<label class="p-label" for="field-{field.id}">{field.label}{#if field.optional}<span class="p-muted">(optional)</span>{/if}</label>
 						{/if}
@@ -178,22 +203,28 @@
 						{#if field.type === 'money'}
 							<div class="money"><span aria-hidden="true">$</span><input id="field-{field.id}" class="p-input p-num" type="text" inputmode="decimal" autocomplete="off" aria-invalid={!!error} bind:value={answers[field.id]} on:input={() => clear(field.id)} /></div>
 						{:else if field.type === 'date'}
-							<DateField label={field.label} max={field.past ? today : ''} bind:value={answers[field.id]} on:change={() => clear(field.id)} />
+							<DateField label={field.label} max={field.past ? today : ''} min={field.from === 'today' ? today : field.from ? answers[field.from] || today : ''} bind:value={answers[field.id]} on:change={() => clear(field.id)} />
 						{:else if field.type === 'pick'}
-							<Select label={field.label} searchable options={(field.options ?? []).map(value => ({ value, label: value }))} bind:value={answers[field.id]} on:change={() => clear(field.id)} />
+							<Select label={field.label} searchable={(field.options ?? []).length > 10} options={(field.options ?? []).map(value => ({ value, label: value }))} bind:value={answers[field.id]} on:change={() => clear(field.id)} />
 						{:else if field.type === 'switch'}
 							<div class="switch" role="radiogroup" aria-labelledby="label-{field.id}">
 								{#each field.options ?? [] as option}
-									<label class:on={answers[field.id] === option}><input type="radio" name={field.id} value={option} bind:group={answers[field.id]} />{option}</label>
+									<label class:on={answers[field.id] === option}><input type="radio" name={field.id} value={option} bind:group={answers[field.id]} />{named(option)}</label>
+								{/each}
+							</div>
+						{:else if field.type === 'checks'}
+							<div class="checks" role="group" aria-labelledby="label-{field.id}">
+								{#each field.options ?? [] as option}
+									<label class="box"><input type="checkbox" checked={ticked(answers[field.id]).includes(option)} on:change={() => toggle(field.id, field.options ?? [], option)} />{option}</label>
 								{/each}
 							</div>
 						{:else if field.type === 'text'}
 							<textarea id="field-{field.id}" class="p-input" maxlength="4000" aria-invalid={!!error} bind:value={answers[field.id]} on:input={() => clear(field.id)}></textarea>
 						{:else if field.type === 'email'}
-							<input id="field-{field.id}" class="p-input" type="email" autocomplete="email" maxlength="300" aria-invalid={!!error} bind:value={answers[field.id]} on:input={() => clear(field.id)} />
-						{:else if field.type === 'line'}
-							<input id="field-{field.id}" class="p-input" type="text" maxlength="300" aria-invalid={!!error} bind:value={answers[field.id]} on:input={() => clear(field.id)} />
-						{:else}
+							<input id="field-{field.id}" class="p-input" type="email" autocomplete={field.guest || field.id === 'paypal' ? 'email' : 'off'} maxlength="300" aria-invalid={!!error} bind:value={answers[field.id]} on:input={() => clear(field.id)} />
+						{:else if field.type === 'line' || field.type === 'link'}
+							<input id="field-{field.id}" class="p-input" type="text" inputmode={field.type === 'link' ? 'url' : 'text'} autocomplete={field.guest ? 'name' : 'off'} maxlength="300" aria-invalid={!!error} bind:value={answers[field.id]} on:input={() => clear(field.id)} />
+						{:else if field.type === 'files'}
 							{#if files.length}
 								<ul class="files">
 									{#each files as file (file.key)}
@@ -220,6 +251,7 @@
 					</div>
 				{/each}
 			</fieldset>
+			{#if guest}<div class="trap" aria-hidden="true"><input type="text" name="site" tabindex="-1" autocomplete="off" bind:value={site} /></div>{/if}
 			<footer>
 				{#if failed}<p class="p-error" role="alert">{failed}</p>{/if}
 				<button type="submit" class="p-btn primary" disabled={sending || !!reading}>{sending ? 'Sending…' : record ? 'Try the files again' : open.send}</button>
@@ -242,12 +274,20 @@
 	.p-field.bad :global(.p-input), .p-field.bad .drop { border-color: var(--p-bad) !important; }
 	.p-label .p-muted { font-weight: 400; margin-left: 0.4em; }
 	.p-error { margin: 0; }
+	fieldset h2 { grid-column: 1 / -1; margin: 12px 0 -6px; font-size: 16px; }
+	fieldset h2:first-child { margin-top: 0; }
+	.p-field .opt { font-weight: 400; margin-left: 0.4em; }
+	.checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 16px; }
+	.box { display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; font-size: 14px; font-weight: 400; line-height: 20px; cursor: pointer; }
+	.box input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--maia-accent); cursor: pointer; }
+	.bad .box input { outline: 1px solid var(--p-bad); outline-offset: 1px; }
+	.trap { position: absolute; left: -9999px; }
 	.money { position: relative; }
 	.money > span { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--maia-muted); }
 	.money .p-input { padding-left: 25px; }
 
 	.switch { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--maia-border); border-radius: 6px; overflow: hidden; background: var(--maia-canvas); }
-	.switch label { position: relative; display: flex; align-items: center; justify-content: center; min-height: 38px; font-size: 14px; font-weight: 600; color: var(--maia-muted); cursor: pointer; transition: background-color 140ms ease, color 140ms ease; }
+	.switch label { position: relative; display: flex; align-items: center; justify-content: center; min-height: 38px; padding: 6px 10px; text-align: center; font-size: 14px; font-weight: 600; color: var(--maia-muted); cursor: pointer; transition: background-color 140ms ease, color 140ms ease; }
 	.switch label + label { border-left: 1px solid var(--maia-border); }
 	.switch label:hover { color: var(--maia-ink); }
 	.switch label.on { background: var(--p-mark); color: var(--maia-ink); }
@@ -271,12 +311,16 @@
 	dl { margin: 0; padding: 6px 20px; }
 	dl div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 12px; padding: 9px 0; }
 	dt { color: var(--maia-muted); }
-	dd { margin: 0; overflow-wrap: anywhere; }
+	dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
 	.after { margin-top: 16px; }
 
 	@media (max-width: 640px) {
 		.account { padding: 12px 16px 0; }
 		fieldset { padding: 16px; }
+		.p-field.half:not(.short) { grid-column: 1 / -1; }
+		.p-field.short { justify-content: flex-end; }
+		.checks { grid-template-columns: 1fr; }
+		.box { padding: 10px 0; }
 		footer { flex-direction: column; align-items: stretch; padding: 0 16px 16px; }
 		footer .p-btn { height: 44px; }
 		dl { padding: 6px 16px; }

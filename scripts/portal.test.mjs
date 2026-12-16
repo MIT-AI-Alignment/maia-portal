@@ -1606,7 +1606,7 @@ test('timeliness: grace, the first check-in as anchor, and the percentile', () =
 	assert.equal(timeliness({ ...world, register: register.slice(0, 1) }).get(fellows[0].id).score, null);
 });
 
-const { PORTAL_FORMS, asked, fileType, money, problems } = await import('../src/lib/portal/portalForms.ts');
+const { PORTAL_FORMS, asked, fileType, mayFill, money, problems } = await import('../src/lib/portal/portalForms.ts');
 test('an amount of money is read as people type it', () => {
 	assert.deepEqual(['42.50', '$1,234.5', '.75', ' 12 '].map(money), [42.5, 1234.5, 0.75, 12]);
 	assert.deepEqual(['', '0', '-4', '1,23', '4.999', 'ten', '$', '€20', '100000'].map(money), Array(9).fill(null));
@@ -1620,6 +1620,33 @@ test('the reimbursement form asks for a PayPal address only for PayPal, and chec
 	assert.deepEqual(Object.keys(problems(form, { ...good, pay: 'PayPal' }, '2026-12-16')), ['paypal']);
 	assert.deepEqual(Object.keys(problems(form, {}, '2026-12-16')), ['amount', 'date', 'event', 'what', 'pay']);
 	for (const change of [{ date: '2026-12-17' }, { date: '2026-02-31' }, { event: 'Party' }, { pay: 'Cash' }]) assert.equal(Object.keys(problems(form, { ...good, ...change }, '2026-12-16')).length, 1);
+});
+test('every form can be answered, and only support is open to someone signed out', () => {
+	const day = '2026-12-16';
+	const answer = { money: '10', date: day, line: 'A', text: 'A', email: 'a@example.com', link: 'example.com/x', agree: 'yes' };
+	for (const [id, form] of Object.entries(PORTAL_FORMS)) {
+		const full = Object.fromEntries(form.fields.map(f => [f.id, f.options ? f.options[0] : answer[f.type] ?? '']));
+		assert.deepEqual(problems(form, full, day, true), {}, id);
+		assert.equal(mayFill(form, undefined), id === 'support', id);
+		assert.ok(mayFill(form, 'member'), id);
+	}
+	assert.ok(!mayFill(PORTAL_FORMS['member-referral'], 'fellow'));
+	assert.ok(mayFill(PORTAL_FORMS.travel, 'fellow'));
+});
+test('questions follow the answers before them, and dates and ticks are checked', () => {
+	const { compute, travel, support, feedback } = PORTAL_FORMS;
+	const ids = (form, answers, guest) => asked(form, answers, guest).map(f => f.id);
+	assert.ok(!ids(compute, { access: 'Claude API', cost: '1,000' }).some(id => ['key', 'credit'].includes(id)));
+	assert.ok(['key', 'credit'].every(id => ids(compute, { access: 'Claude API\nRunPod GPUs', cost: '1,000.50' }).includes(id)));
+	assert.ok(!ids(support, {}).includes('email') && ids(support, {}, true).includes('email'));
+	assert.ok(ids(support, { request: "I should have an account but don't" }).includes('involvement') && !ids(support, { request: 'Something is broken' }).includes('involvement'));
+	const wrong = (form, answers, ...rest) => problems(form, answers, '2026-12-16', ...rest);
+	assert.ok(wrong(travel, { start: '2026-12-15' }).start && !wrong(travel, { start: '2026-12-15' }, false, '2026-12-15').start);
+	assert.ok(wrong(travel, { start: '2027-01-05', end: '2027-01-04' }).end);
+	assert.ok(wrong(travel, { covers: 'Accommodation\nA boat' }).covers);
+	for (const link of ['javascript:alert(1)', 'nope', 'a b.com']) assert.ok(wrong(travel, { link }).link, link);
+	assert.ok(!wrong(travel, { link: 'https://neurips.cc/2026' }).link);
+	assert.ok(feedback.unsigned({ from: 'Anonymous' }) && feedback.unsigned({}) && !feedback.unsigned({ from: 'My name' }));
 });
 test('a receipt is a photo or a PDF', () => {
 	assert.equal(fileType('a.PDF', ''), 'application/pdf');

@@ -162,7 +162,7 @@
 		<section class="help">
 			<h2>Think you should have an account?</h2>
 			<p class="p-small p-muted">If you've been part of MAIA but the portal doesn't know your email, tell us who you are and what you've done with MAIA, and we'll set you up. Use the same form for anything else that isn't working.</p>
-			<a class="p-btn small" href={SUPPORT_FORM} target="_blank" rel="noopener">Ask for an account</a>
+			<a class="p-btn small" href={SUPPORT_FORM}>Ask for an account</a>
 		</section>
 
 		{#if server.devPeople}

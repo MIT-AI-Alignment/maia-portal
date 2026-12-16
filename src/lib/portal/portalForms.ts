@@ -1,30 +1,52 @@
 // The forms people fill in inside the portal (/portal/forms/<id>/): their questions and what counts as an
 // answer. The page draws a form from this, and the server checks the answers against it again before writing
 // them to Airtable (src/lib/server/portal/forms.ts, which says where each answer goes). Name and email are
-// never asked: the portal knows who is signed in.
+// not asked of anyone signed in. Support is also open to people who are not, and asks them.
 import { can, type Role } from './model.ts';
 
 export type FormField = {
 	id: string;
 	label: string;
-	type: 'money' | 'date' | 'pick' | 'switch' | 'line' | 'email' | 'text' | 'files';
+	/** `checks` takes several options, kept one to a line; `agree` is a box to tick, kept as "yes". */
+	type: 'money' | 'date' | 'pick' | 'switch' | 'checks' | 'agree' | 'line' | 'email' | 'link' | 'text' | 'files';
 	options?: string[];
 	/** What it holds before anyone touches it. */
 	start?: string;
 	optional?: boolean;
 	/** Takes half the row on a wide screen. */
 	half?: boolean;
-	/** Asked only when another question has this answer. */
-	when?: { id: string; is: string };
+	/** Asked only when the other answers call for it. */
+	when?: (answers: Answers) => boolean;
+	/** Asked only of someone who is not signed in. */
+	guest?: boolean;
 	/** For a date: cannot be after today. */
 	past?: boolean;
+	/** For a date: no earlier than today, or than another question's answer. */
+	from?: string;
+	/** A heading above it, where a long form starts a new part. */
+	part?: string;
 };
-export type PortalForm = { title: string; members?: boolean; fields: FormField[]; send: string };
+export type PortalForm = {
+	title: string; send: string; sent: string; fields: FormField[];
+	members?: boolean;
+	/** Open to people who are not signed in. */
+	open?: boolean;
+	/** Whether these answers are kept without saying whose they are. */
+	unsigned?: (answers: Answers) => boolean;
+};
 export type Answers = Record<string, string>;
+
+/** What was ticked in a `checks` answer. */
+export const ticked = (answer = '') => answer.split('\n').filter(Boolean);
+
+// Support's first two requests are about records MAIA is missing, so they come with when and what.
+const NO_ACCOUNT = "I should have an account but don't";
+const EARLIER = 'Earlier involvement is missing';
+const missing = (answers: Answers) => [NO_ACCOUNT, EARLIER].some(request => ticked(answers.request).includes(request));
 
 export const PORTAL_FORMS: Record<string, PortalForm> = {
 	reimbursement: {
-		title: 'Reimbursement', members: true, send: 'Send request',
+		title: 'Reimbursement', members: true, send: 'Send request', sent: 'Request sent',
 		fields: [
 			{ id: 'amount', label: 'Amount (USD)', type: 'money', half: true },
 			{ id: 'date', label: 'Expense date', type: 'date', half: true, past: true },
@@ -40,16 +62,114 @@ export const PORTAL_FORMS: Record<string, PortalForm> = {
 			{ id: 'what', label: 'What you paid for', type: 'line' },
 			{ id: 'receipts', label: 'Receipts', type: 'files' },
 			{ id: 'pay', label: 'Payment', type: 'switch', options: ['Bank transfer', 'PayPal'], start: 'Bank transfer' },
-			{ id: 'paypal', label: 'PayPal email', type: 'email', when: { id: 'pay', is: 'PayPal' } },
+			{ id: 'paypal', label: 'PayPal email', type: 'email', when: answers => answers.pay === 'PayPal' },
 			{ id: 'notes', label: 'Notes', type: 'text', optional: true }
+		]
+	},
+	travel: {
+		title: 'Conference travel', send: 'Send request', sent: 'Request sent',
+		fields: [
+			{ id: 'conference', label: 'Conference', type: 'line' },
+			{ id: 'link', label: 'Website', type: 'link', optional: true, half: true },
+			{ id: 'place', label: 'City and country', type: 'line', half: true },
+			{ id: 'start', label: 'First day', type: 'date', from: 'today', half: true },
+			{ id: 'end', label: 'Last day', type: 'date', from: 'start', half: true },
+			{
+				id: 'status', label: 'Your registration', type: 'pick',
+				options: ['Planning to apply or register', 'Applied; awaiting a decision', 'Accepted; not yet registered', 'Registered', 'No application or registration required', 'Other / unsure']
+			},
+			{ id: 'why', label: 'Why you want to go, and whether you are presenting', type: 'text' },
+			{ id: 'covers', label: 'What MAIA would pay for', type: 'checks', options: ['Transportation', 'Accommodation', 'Conference registration', 'Other'], part: 'Costs' },
+			{ id: 'total', label: 'Whole trip (USD)', type: 'money', half: true },
+			{ id: 'amount', label: 'Amount from MAIA (USD)', type: 'money', half: true },
+			{ id: 'costs', label: 'Cost breakdown', type: 'text' },
+			{ id: 'funding', label: 'Other funding, with amounts', type: 'text', optional: true },
+			{ id: 'upfront', label: 'Can you pay upfront?', type: 'switch', options: ['Yes, I can pay and get reimbursed', "No, I'd need MAIA to pay upfront"], start: 'Yes, I can pay and get reimbursed' },
+			{ id: 'by', label: 'Decision needed by', type: 'date', from: 'today', optional: true, half: true, part: 'Anything else' },
+			{ id: 'travel', label: 'Travel dates, where from, and room sharing', type: 'text', optional: true },
+			{ id: 'more', label: 'Notes', type: 'text', optional: true },
+			{ id: 'wait', label: 'I will wait for an email from MAIA before counting on any funding', type: 'agree' }
+		]
+	},
+	compute: {
+		title: 'Compute', members: true, send: 'Send request', sent: 'Request sent',
+		fields: [
+			{ id: 'access', label: 'Access to', type: 'checks', options: ['RunPod GPUs', 'Claude API', 'OpenAI API', 'OpenRouter', 'Something else'] },
+			{ id: 'use', label: 'What you will use it for', type: 'text' },
+			{ id: 'cost', label: 'Estimated cost (USD)', type: 'money', half: true },
+			{ id: 'until', label: 'Needed until', type: 'date', from: 'today', half: true },
+			{ id: 'key', label: 'Public SSH key', type: 'text', when: answers => ticked(answers.access).includes('RunPod GPUs') },
+			{ id: 'credit', label: 'I will credit CBAI’s support in any research this produces', type: 'agree', when: answers => (money(answers.cost ?? '') ?? 0) > 1000 },
+			{ id: 'notes', label: 'Notes', type: 'line', optional: true }
+		]
+	},
+	feedback: {
+		title: 'Feedback', send: 'Send feedback', sent: 'Feedback sent', unsigned: answers => answers.from !== 'My name',
+		fields: [
+			{ id: 'about', label: 'About', type: 'pick', options: ['AISF', 'Events', 'Member meetings', 'Projects', 'Organizers and exec', 'Office', 'Portal or website', 'Something else'] },
+			{ id: 'subject', label: 'Subject', type: 'line' },
+			{ id: 'feedback', label: 'Feedback', type: 'text' },
+			{ id: 'change', label: 'What you would change', type: 'text', optional: true },
+			{ id: 'from', label: 'Send as', type: 'switch', options: ['Anonymous', 'My name'], start: 'Anonymous' }
+		]
+	},
+	'check-in': {
+		title: 'Member check-in', members: true, send: 'Send check-in', sent: 'Check-in sent',
+		fields: [
+			{ id: 'now', label: 'What are you working on in AI safety right now?', type: 'text' },
+			{ id: 'plan', label: 'How do you plan to be involved in MAIA this year?', type: 'text' },
+			{ id: 'help', label: 'What is one thing MAIA could do for you this year?', type: 'text' }
+		]
+	},
+	'aisf-referral': {
+		title: 'Refer someone to AISF', send: 'Send referral', sent: 'Referral sent',
+		fields: [
+			{ id: 'name', label: 'Their full name', type: 'line', half: true },
+			{ id: 'email', label: 'Their email', type: 'email', half: true },
+			{ id: 'how', label: 'How you know them', type: 'line' },
+			{ id: 'why', label: 'Why AISF would be a good fit', type: 'text' }
+		]
+	},
+	'fellow-referral': {
+		title: 'Suggest a next step for a fellow', members: true, send: 'Send suggestion', sent: 'Suggestion sent',
+		fields: [
+			{ id: 'name', label: 'Fellow’s full name', type: 'line', half: true },
+			{ id: 'email', label: 'Fellow’s email', type: 'email', half: true },
+			{ id: 'offer', label: 'What you would offer them next', type: 'text' }
+		]
+	},
+	'member-referral': {
+		title: 'Refer someone for membership', members: true, send: 'Send referral', sent: 'Referral sent',
+		fields: [
+			{ id: 'name', label: 'Their full name', type: 'line', half: true },
+			{ id: 'email', label: 'Their email', type: 'email', half: true },
+			{ id: 'how', label: 'How you know them', type: 'line' },
+			{ id: 'why', label: 'Why they would make a good member', type: 'text' }
+		]
+	},
+	support: {
+		title: 'Portal support', open: true, send: 'Send', sent: 'Message sent',
+		fields: [
+			{ id: 'name', label: 'Name', type: 'line', guest: true, half: true },
+			{ id: 'email', label: 'Email', type: 'email', guest: true, half: true },
+			{ id: 'request', label: 'What you need help with', type: 'checks', options: [NO_ACCOUNT, EARLIER, 'My details are wrong', 'Something is broken', 'Something else'] },
+			{
+				id: 'involvement', label: 'What you did with MAIA', type: 'checks', when: missing,
+				options: ['AISF fellow', 'AISF facilitator', 'Member', 'Organizer or exec', 'Project or research', 'Events or workshops', 'Other']
+			},
+			{ id: 'term', label: 'When, such as Spring 2025', type: 'line', when: missing, half: true },
+			{ id: 'others', label: 'Other emails you have used', type: 'line', when: missing, optional: true, half: true },
+			{ id: 'details', label: 'Details', type: 'text' },
+			{ id: 'screenshot', label: 'Screenshots', type: 'files', optional: true }
 		]
 	}
 };
 
-export const mayFill = (form: PortalForm, role: Role) => !form.members || can(role, 'jobs');
+/** Whether someone may send it: their role, or undefined when they are not signed in. */
+export const mayFill = (form: PortalForm, role: Role | undefined) => (role ? !form.members || can(role, 'jobs') : !!form.open);
 
-/** The questions asked, given the answers so far. */
-export const asked = (form: PortalForm, answers: Answers) => form.fields.filter(field => !field.when || answers[field.when.id] === field.when.is);
+/** The questions asked, given the answers so far. `guest`: they are not signed in. */
+export const asked = (form: PortalForm, answers: Answers, guest = false) => form.fields.filter(field => (guest || !field.guest) && (!field.when || field.when(answers)));
 
 export const FILE_LIMIT = 4 * 1024 * 1024;
 export const FILES_MOST = 10;
@@ -71,18 +191,22 @@ export function money(text: string): number | null {
 
 const realDate = (text: string) => /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(text)) && new Date(text).toISOString().startsWith(text);
 
-/** What is wrong with the answers, by question. `today` is YYYY-MM-DD; files are checked where they are. */
-export function problems(form: PortalForm, answers: Answers, today: string): Record<string, string> {
+/** What is wrong with the answers, by question. `today` is YYYY-MM-DD; files are checked where they are.
+ * `earliest` is the first day that counts as today, for a server that cannot tell which day it is for them. */
+export function problems(form: PortalForm, answers: Answers, today: string, guest = false, earliest = today): Record<string, string> {
 	const found: Record<string, string> = {};
-	for (const field of asked(form, answers)) {
+	for (const field of asked(form, answers, guest)) {
 		if (field.type === 'files') continue;
 		const answer = (answers[field.id] ?? '').trim();
+		const from = field.from === 'today' ? earliest : field.from ? answers[field.from] ?? '' : '';
 		if (!answer) {
-			if (!field.optional) found[field.id] = field.type === 'pick' || field.type === 'date' ? `Choose ${field.type === 'date' ? 'a date' : 'one'}` : 'Fill this in';
+			if (!field.optional) found[field.id] = { date: 'Choose a date', pick: 'Choose one', checks: 'Choose at least one', agree: 'Tick this to send' }[field.type as string] ?? 'Fill this in';
 		} else if (field.type === 'money' && money(answer) === null) found[field.id] = 'Enter an amount, such as 42.50';
 		else if (field.type === 'date' && (!realDate(answer) || (field.past && answer > today))) found[field.id] = 'Choose a date up to today';
+		else if (field.type === 'date' && answer < from) found[field.id] = field.from === 'today' ? 'Choose a date from today on' : 'This is before the first day';
 		else if (field.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(answer)) found[field.id] = 'Enter an email address';
-		else if (field.options && !field.options.includes(answer)) found[field.id] = 'Choose one';
+		else if (field.type === 'link' && !/^(https?:\/\/)?[^\s/:]+\.[^\s/:]+(\/\S*)?$/i.test(answer)) found[field.id] = 'Enter a web address';
+		else if (field.type === 'checks' ? !ticked(answer).every(one => field.options!.includes(one)) : field.options && !field.options.includes(answer)) found[field.id] = 'Choose one';
 		else if (answer.length > (field.type === 'text' ? 4000 : 300)) found[field.id] = 'Too long';
 	}
 	return found;

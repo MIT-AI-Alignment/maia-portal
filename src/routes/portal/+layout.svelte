@@ -17,6 +17,7 @@
 	import { calendarPrompts, notices, prompts } from '$lib/portal/notices';
 	import { aisfHome, aisfViews, runsAisf } from '$lib/portal/aisf';
 	import { ROLES, can, directsAisf, runsOperations } from '$lib/portal/model';
+	import { SUPPORT_FORM } from '$lib/portal/forms';
 	import { theme } from '$lib/stores/theme';
 	import { tips } from '$lib/portal/tips';
 	import { inApp, offerPush, platform, ready, startApp, tick } from '$lib/portal/native';
@@ -157,8 +158,8 @@
 		};
 	});
 
-	// Pages open without signing in: sign-in itself, and the privacy note Google's sign-in screen links to.
-	$: onLogin = $page.route.id === '/portal/login' || $page.route.id === '/portal/privacy';
+	// Pages open without signing in: sign-in itself, the privacy note Google's sign-in screen links to, and Portal support.
+	$: onLogin = $page.route.id === '/portal/login' || $page.route.id === '/portal/privacy' || (!$me && $page.url.pathname.startsWith(SUPPORT_FORM));
 	// In the phone app, once signed in to the real portal: offer push notifications (once).
 	$: if ($me && $live) offerPush();
 	// Signed out on some page (a button in a Slack message opened it): sign-in brings them back to it.

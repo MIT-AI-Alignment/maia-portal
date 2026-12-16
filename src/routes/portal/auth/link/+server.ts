@@ -61,8 +61,9 @@ export async function POST({ request, url }) {
 // Held back while PORTAL_ONLY is set, like everything else the portal sends (gate.ts).
 async function noAccount(address: string, url: URL) {
 	if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address)) return;
-	const form = new URL(SUPPORT_FORM);
-	form.searchParams.set('prefill_Email', address);
+	const form = new URL(SUPPORT_FORM, url);
+	// After the #, which browsers keep to themselves, so the address is not in any server's log.
+	form.hash = `email=${encodeURIComponent(address)}`;
 	if (!env.RESEND_API_KEY || !env.PORTAL_MAIL_FROM || !emailsStrangers()) {
 		if (local(url)) console.log(`Portal sign-in for ${address}: no account; would email ${form}`);
 		return;
