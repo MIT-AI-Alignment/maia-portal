@@ -3,7 +3,7 @@ import { can, isExample, type Role } from './model.ts';
 
 export type FormLink = { label: string; about: string; url: string; members?: boolean };
 
-/** Portal support (MAIA Operations AY 26-27, Portal Support): no account, missing records, wrong details, bugs. Linked from the sign-in page too. */
+/** Portal support (MAIA Operations 2026-27, Portal Support): no account, missing records, wrong details, bugs. Linked from the sign-in page too. */
 export const SUPPORT_FORM = 'https://airtable.com/app1M6JuPzwIFSo00/pagpdJlRE1Y2xEMfh/form';
 
 export const FORMS: FormLink[] = [

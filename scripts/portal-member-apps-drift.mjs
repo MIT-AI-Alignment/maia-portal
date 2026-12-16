@@ -3,7 +3,7 @@
 // All zeros (apart from rows and applications) means the two are in step.
 //
 //   AIRTABLE_TOKEN=… node --experimental-strip-types scripts/portal-member-apps-drift.mjs
-// PORTAL_DATABASE_URL is read from the environment or .env.local. The token must read the AY 26-27 base;
+// PORTAL_DATABASE_URL is read from the environment or .env.local. The token must read the MAIA Operations 2026-27 base;
 // PORTAL_REVIEW_TOKEN and PORTAL_AIRTABLE_TOKEN are tried when AIRTABLE_TOKEN is unset.
 // The hosted portal answers the same from /portal/api/applications-sync?drift=1 (with the cron secret).
 import { existsSync, readFileSync } from 'node:fs';
