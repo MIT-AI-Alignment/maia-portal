@@ -273,7 +273,7 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 		if (isExample(event.id) || !takesPhotos(event) || over < 0 || over > 3 * DAY) continue;
 		for (const id of organizersOf(d, event)) {
 			add(people.get(id), {
-				key: `photos:${event.id}:${id}`, kind: 'sessions', href: photoFolder(event), action: 'Add photos',
+				key: `photos:${event.id}:${id}`, kind: 'sessions', open: true, href: photoFolder(event), action: 'Add photos',
 				text: `Did anyone take photos at ${event.title}? Please add them to MAIA’s drive.`,
 				note: 'Make a folder with the event’s name and date, and put them in it.'
 			});

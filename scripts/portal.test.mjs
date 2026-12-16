@@ -1274,6 +1274,7 @@ test('Once an event is over, the people who ran it are asked for photos', () => 
 	const asked = (events, calendar, at = '2030-01-06T00:00:00Z') => reminders({ ...d, events }, new Date(at), undefined, undefined, calendar).filter(r => r.key.startsWith('photos:'));
 	// Whoever added it and the project's lead, from its end until three days after.
 	assert.deepEqual(asked([event]).map(r => r.personId).sort(), [helper.id, lead.id].sort());
+	assert.ok(asked([event]).every(r => r.open), 'it goes out while other reminders are held');
 	assert.equal(asked([event], [], '2030-01-05T22:00:00Z').length, 0);
 	assert.equal(asked([event], [], '2030-01-09T00:00:00Z').length, 0);
 	// A calendar event goes by its title; a project with no lead is everyone on it who is an organizer.
