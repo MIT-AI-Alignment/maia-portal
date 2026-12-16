@@ -103,6 +103,20 @@
 		height: var(--navbar-height);
 		transition: background-color 160ms ease, border-color 160ms ease;
 	}
+	.site-brand { gap: 10px; min-height: 44px; color: var(--maia-ink); }
+	.site-brand-mark {
+		flex: none; width: 32px; height: 21px; background: var(--maia-accent);
+		-webkit-mask: url(/images/brand/maia-mark.svg) center / contain no-repeat;
+		mask: url(/images/brand/maia-mark.svg) center / contain no-repeat;
+	}
+	.site-brand-name { font-size: 16px; line-height: 1.15; white-space: nowrap; }
+	/* Phones: the capitals run wide, so the name tightens to keep the menu button in view. */
+	@media (max-width: 480px) {
+		.site-brand { gap: 8px; margin-right: 10px; }
+		.site-brand-mark { width: 26px; height: 17px; }
+		.site-brand-name { font-size: 12.5px; letter-spacing: 0.04em !important; }
+	}
+	@media (max-width: 340px) { .site-brand-name { display: none; } }
 </style>
 
 <div
@@ -122,12 +136,10 @@
 			<div class="flex items-center justify-between h-full">
 				<!-- Logo -->
 				<div class="flex-shrink-0 flex items-center">
-					<a href="/" class="flex items-center">
-						<img 
-							src={$theme === 'dark' ? "/images/brand/maia-horizontal-size-5-dark-transparent.svg" : "/images/brand/maia-horizontal-size-5-light-transparent.svg"}
-							alt="MAIA logo" 
-							class="h-10 sm:h-12 w-auto"
-						/>
+					<!-- The mark in the accent colour with the name set beside it, as in the portal's sidebar. -->
+					<a href="/" class="site-brand flex items-center" aria-label="MIT AI Alignment home">
+						<span class="site-brand-mark" aria-hidden="true"></span>
+						<span class="site-brand-name">MIT AI Alignment</span>
 					</a>
 				</div>
 				
