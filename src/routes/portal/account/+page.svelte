@@ -48,6 +48,7 @@
 		contactSaved = false;
 	}
 	const WHY_PHONE = 'Optional, but recommended. It is only used if MAIA needs to reach you quickly, and only organizers can see it.';
+	const listed = (course: string) => course.split(', ').filter(code => Object.hasOwn(COURSES, code));
 	let courses: string[] = [];
 	let loaded = '';
 	$: if (loaded !== person.id) {
@@ -57,7 +58,7 @@
 		profile = { name: person.name, year: YEARS.includes(plainYear(person.year)) ? plainYear(person.year) : '', grad: String(person.gradYear ?? classOf(person.year)), bio: person.bio ?? '', diet: choice, dietOther: other };
 		reachAt = { contactEmail: person.contactEmail ?? '', inviteEmail: person.inviteEmail ?? '', phone: phoneFormat(person.phone ?? '') };
 		notify = { email: notifiedBy(person, 'email'), slack: notifiedBy(person, 'slack') };
-		courses = person.course.split(', ').filter(code => Object.hasOwn(COURSES, code));
+		courses = listed(person.course);
 	}
 	let saved = false;
 	let timer: ReturnType<typeof setTimeout>;
@@ -75,13 +76,14 @@
 		saved = false;
 	}
 	function save() {
-		if (!courses.length) return;
 		const was = plainYear(person.year);
 		const year = profile.year || was;
 		const gradYear = klass ? Number(profile.grad) || klass : null;
 		// Sent only when it changed, since what is sent is also written to MAIA People.
 		const studies = year !== was || gradYear !== (person.gradYear ?? (Number(classOf(person.year)) || null)) ? { gradYear } : {};
-		updateProfile({ name: profile.name.trim() || person.name, year, ...studies, course: courses.join(', '), bio: profile.bio, dietary: joinDietary(profile.diet, profile.dietOther) });
+		// A course written in before there was a list stays on file until one from the list replaces it.
+		const course = courses.join() === listed(person.course).join() ? person.course : courses.join(', ');
+		updateProfile({ name: profile.name.trim() || person.name, year, ...studies, course, bio: profile.bio, dietary: joinDietary(profile.diet, profile.dietOther) });
 		// The button itself confirms: it settles into "Saved" for two seconds, then comes back.
 		saved = true;
 		clearTimeout(timer);
@@ -252,8 +254,8 @@
 							<Select bind:value={profile.grad} label="Expected graduation" options={[-2, -1, 0, 1, 2].map(by => ({ value: String(klass + by), label: String(klass + by) }))} on:change={() => (saved = false)} />
 						</div>
 					{/if}
-					<div class="p-field" class:wide={klass}><span>Course <span class="p-muted">(required; pick two for a double major)</span></span>
-						<Select multiple searchable bind:value={courses} label="Course" placeholder="Choose your course" options={COURSE_OPTIONS} on:change={() => (saved = false)} />
+					<div class="p-field" class:wide={klass}><span>Course <span class="p-muted">(optional; pick two for a double major)</span></span>
+						<Select multiple searchable bind:value={courses} label="Course" placeholder={person.course || 'Choose your course'} options={COURSE_OPTIONS} on:change={() => (saved = false)} />
 					</div>
 				</div>
 				<div class="p-stack diet">
@@ -267,8 +269,7 @@
 				<label class="p-field"><span>Bio</span><textarea class="p-input" bind:value={profile.bio} on:input={() => (saved = false)} maxlength="500"></textarea></label>
 				{#if courses.length}<p class="p-small p-muted chosen">{courses.map(code => (COURSES[code] === code ? code : `${code} ${COURSES[code]}`)).join(', ')}</p>{/if}
 				<div class="save">
-					{#if !courses.length}<p class="p-small p-bad need">Choose your course to save.</p>{/if}
-					<button title={courses.length ? 'Save your profile' : 'Choose your course first'} class="p-btn primary" class:done={saved} type="submit" disabled={saved || !courses.length}>
+					<button title="Save your profile" class="p-btn primary" class:done={saved} type="submit" disabled={saved}>
 						{#if saved}<i class="fa-solid fa-check" aria-hidden="true"></i>Saved{:else}Save changes{/if}
 					</button>
 				</div>
@@ -323,7 +324,6 @@
 	.pair > * { min-width: 0; }
 	.pair > .wide { grid-column: 1 / -1; }
 	.save { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
-	.need { margin: 0; }
 	.signin { margin: 0; }
 	/* On a phone the addresses are too long for half the width. */
 	@media (max-width: 640px) { #contact .pair { grid-template-columns: minmax(0, 1fr); } }
