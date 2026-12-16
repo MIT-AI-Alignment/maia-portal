@@ -799,7 +799,7 @@ export const ACTIONS = {
 			// The change is noted in the project's activity; setting the place someone already has notes nothing.
 			const was = p.leadIds.includes(personId) ? 'lead' : p.contributorIds.includes(personId) ? 'contributor' : null;
 			const note = was === role ? undefined
-				: !role ? placed(ctx, personId, 'left', 'was taken off the team')
+				: !role ? placed(ctx, personId, 'left', 'was taken off the project')
 				: !was ? placed(ctx, personId, 'joined', `joined as a ${role}`)
 				: placed(ctx, personId, role, `became a ${role}`);
 			return {
@@ -815,7 +815,7 @@ export const ACTIONS = {
 		const { d, me } = ctx;
 		const project = d.projects.find(p => p.id === id);
 		if (!project || !onProject(project, me.id)) return;
-		return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, leadIds: p.leadIds.filter(i => i !== me.id), contributorIds: p.contributorIds.filter(i => i !== me.id), inactiveIds: p.inactiveIds.filter(i => i !== me.id), log: [placed(ctx, me.id, 'left', 'left the team'), ...p.log] } : p)) };
+		return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, leadIds: p.leadIds.filter(i => i !== me.id), contributorIds: p.contributorIds.filter(i => i !== me.id), inactiveIds: p.inactiveIds.filter(i => i !== me.id), log: [placed(ctx, me.id, 'left', 'left the project'), ...p.log] } : p)) };
 	},
 
 	/** The logbook: what you did, when, and how many hours it took. Anyone on the project writes in it, unless

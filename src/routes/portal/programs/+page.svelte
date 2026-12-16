@@ -14,7 +14,7 @@
 		{
 			id: 'aisf', label: 'AISF', icon: 'fa-solid fa-graduation-cap',
 			about: 'The AI Safety Fundamentals fellowship: eight weeks of weekly cohort sessions on the curriculum, each led by a facilitator.',
-			yours: cohort ? `You are in cohort ${cohort.id}.` : runs ? 'You run sessions. The fellowship’s pages are under AISF facilitation in Teams.' : '',
+			yours: cohort ? `You are in cohort ${cohort.id}.` : runs ? 'You run sessions. The fellowship’s pages are under AISF facilitation in Projects.' : '',
 			href: cohort ? '/portal/aisf/' : runs ? '/portal/aisf/?view=attendance' : '/aisf/',
 			go: cohort ? 'Open your cohort' : runs ? 'Open attendance' : 'Read about AISF'
 		},
@@ -27,7 +27,7 @@
 		},
 		...$db.projects.filter(p => p.tool === 'activity' && p.status === 'active' && listsProject(p, person)).map(project => {
 			const role = project.leadIds.includes(person.id) ? 'You facilitate.' : project.contributorIds.includes(person.id) ? 'You take part.' : '';
-			return { id: project.id, label: project.name, icon: project.icon, about: project.summary, yours: role, href: `/portal/teams/${project.id}/`, go: role ? 'Open' : 'Read more' };
+			return { id: project.id, label: project.name, icon: project.icon, about: project.summary, yours: role, href: `/portal/projects/${project.id}/`, go: role ? 'Open' : 'Read more' };
 		})
 	];
 </script>

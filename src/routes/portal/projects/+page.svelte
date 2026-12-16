@@ -16,9 +16,9 @@
 
 	$: person = $me!;
 	// Two views of the same work: the projects themselves and what is being logged on them.
-	const VIEWS = [{ id: '', label: 'Teams' }, { id: 'activity', label: 'Summary' }, { id: 'recent', label: 'Recent' }];
+	const VIEWS = [{ id: '', label: 'Projects' }, { id: 'activity', label: 'Summary' }, { id: 'recent', label: 'Recent' }];
 	$: view = VIEWS.find(item => item.id === $page.url.searchParams.get('view'))?.id ?? '';
-	const show = (id: string) => goto(id ? `?view=${id}` : '/portal/teams/', { noScroll: true, keepFocus: true });
+	const show = (id: string) => goto(id ? `?view=${id}` : '/portal/projects/', { noScroll: true, keepFocus: true });
 	$: allowed = can(person.role, 'jobs');
 	$: exec = can(person.role, 'approvals');
 	$: name = (id: string) => $peopleById.get(id)?.name ?? 'Someone';
@@ -65,18 +65,18 @@
 		const id = proposeProject(draft);
 		proposing = false;
 		draft = blank();
-		if (id && exec) goto(`/portal/teams/${id}/`);
+		if (id && exec) goto(`/portal/projects/${id}/`);
 	}
 </script>
 
-<svelte:head><title>Teams | MAIA portal</title></svelte:head>
+<svelte:head><title>Projects | MAIA portal</title></svelte:head>
 
 <div class="p-page">
 	<div class="p-head">
 		<div>
-			<h1>Teams<PageHelp /></h1>
+			<h1>Projects<PageHelp /></h1>
 		</div>
-		{#if allowed && !proposing && !view}<button title="Suggest a new team. An exec approves it before it goes live." type="button" class="p-btn primary" on:click={() => (proposing = true)}>Propose a team</button>{/if}
+		{#if allowed && !proposing && !view}<button title="Suggest a new project. An exec approves it before it goes live." type="button" class="p-btn primary" on:click={() => (proposing = true)}>Propose a project</button>{/if}
 	</div>
 
 	{#if allowed}
@@ -94,7 +94,7 @@
 	{:else}
 		{#if proposing}
 			<form class="p-card new" on:submit|preventDefault={propose}>
-				<header><h2>Propose a team</h2><span class="p-small p-muted">{exec ? 'Starts straight away' : 'An exec approves it before it goes live'}</span></header>
+				<header><h2>Propose a project</h2><span class="p-small p-muted">{exec ? 'Starts straight away' : 'An exec approves it before it goes live'}</span></header>
 				<div class="p-pad p-stack">
 					<label class="p-field"><span>Name</span><input class="p-input" bind:value={draft.name} required maxlength="80" /></label>
 					<label class="p-field"><span>What is it, and why now?</span><textarea class="p-input" bind:value={draft.summary} required></textarea></label>
@@ -107,8 +107,8 @@
 						</div>
 					</div>
 					<div class="actions">
-						<button title="Close without proposing a team" type="button" class="p-btn" on:click={() => (proposing = false)}>Cancel</button>
-						<button title={exec ? 'Create the team and make it live' : 'Send the proposal to exec to approve'} type="submit" class="p-btn primary">{exec ? 'Create team' : 'Send proposal'}</button>
+						<button title="Close without proposing a project" type="button" class="p-btn" on:click={() => (proposing = false)}>Cancel</button>
+						<button title={exec ? 'Create the project and make it live' : 'Send the proposal to exec to approve'} type="submit" class="p-btn primary">{exec ? 'Create project' : 'Send proposal'}</button>
 					</div>
 				</div>
 			</form>
@@ -124,7 +124,7 @@
 						<p class="p-small p-muted">Proposed by <Who id={project.proposedBy} />, {ago(project.createdAt)}. {VISIBILITY[project.visibility]}.</p>
 						{#if exec}
 							<div class="actions left">
-								<button title="Make this team live, with the proposer as its lead" type="button" class="p-btn small primary" on:click={() => reviewProject(project.id, true)}>Approve</button>
+								<button title="Make this project live, with the proposer as its lead" type="button" class="p-btn small primary" on:click={() => reviewProject(project.id, true)}>Approve</button>
 								<button title="Turn this proposal down" type="button" class="p-btn small" on:click={() => reviewProject(project.id, false)}>Decline</button>
 							</div>
 						{:else}
@@ -135,14 +135,14 @@
 			</ul>
 		{/if}
 
-		<h2 class="section">Active teams</h2>
+		<h2 class="section">Active projects</h2>
 		<ul class="cards">
 			{#each active as project (project.id)}
 				{@const mine = onProject(project, person.id)}
 				{@const contact = contactOf(project)}
 				<li class="p-card p-pad card">
 					<div class="p-row top">
-						<h3><i class={project.icon} aria-hidden="true"></i><a class="title" href="/portal/teams/{project.id}/">{project.name}</a><span class="p-tag see" title="Who can see this team">{audience(project)}</span></h3>
+						<h3><i class={project.icon} aria-hidden="true"></i><a class="title" href="/portal/projects/{project.id}/">{project.name}</a><span class="p-tag see" title="Who can see this project">{audience(project)}</span></h3>
 						{#if mine}<span class="p-tag organizer">{project.inactiveIds.includes(person.id) ? 'Joined, inactive' : 'Joined'}</span>{/if}
 					</div>
 					<p>{project.summary}</p>
@@ -158,11 +158,11 @@
 					{/if}
 					<p class="p-small p-muted foot">
 						<span>{project.open ? 'Open to join, ' : ''}{last(project) ? `${project.open ? 'updated' : 'Updated'} ${ago(last(project) ?? '')}` : project.open ? 'no updates yet' : 'No updates yet'}</span>
-						<span class="tally"><Spark values={bars(project)} label="Hours on {project.name}" /><span class="p-num" title="Hours logged on this team">{hours(project)} h</span></span>
+						<span class="tally"><Spark values={bars(project)} label="Hours on {project.name}" /><span class="p-num" title="Hours logged on this project">{hours(project)} h</span></span>
 					</p>
 				</li>
 			{:else}
-				<li class="p-card p-empty">No teams yet. Propose the first one.</li>
+				<li class="p-card p-empty">No projects yet. Propose the first one.</li>
 			{/each}
 		</ul>
 
@@ -171,7 +171,7 @@
 			<ul class="p-card p-list">
 				{#each closed as project (project.id)}
 					<li class="p-row old">
-						<span><a class="p-link" href="/portal/teams/{project.id}/">{project.name}</a>{#if onProject(project, person.id)}<span class="p-tag organizer">You were on it</span>{/if}</span>
+						<span><a class="p-link" href="/portal/projects/{project.id}/">{project.name}</a>{#if onProject(project, person.id)}<span class="p-tag organizer">You were on it</span>{/if}</span>
 						<span class="p-small p-muted">{#each project.leadIds as id, i (id)}{i ? ', ' : ''}<Who {id} />{/each}, {hours(project)} h logged</span>
 					</li>
 				{/each}

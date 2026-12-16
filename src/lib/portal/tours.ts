@@ -11,39 +11,39 @@ export const TOURS: Tour[] = [
 		id: 'dashboard', on: path => path === '/portal/',
 		steps: [
 			{ at: 'card:To do', title: 'To do', text: 'What is waiting on you. The button on each line takes you to it. Dismiss removes the line.' },
-			{ at: 'card:Activity', title: 'Activity', text: 'Recent forum comments, open polls and open forecasting questions, one tab each. The arrow at the end of a card’s heading collapses it. The Recent tab on Teams has the latest team logs.' },
+			{ at: 'card:Activity', title: 'Activity', text: 'Recent forum comments, open polls and open forecasting questions, one tab each. The arrow at the end of a card’s heading collapses it. The Recent tab on Projects has the latest project logs.' },
 			{ at: '[data-tour="schedule"]', title: 'Calendar and events', text: 'What is coming up, with your sessions. Click a day on the calendar to see that day. MAIA calendars adds one to your own Google Calendar, and Change sets which email gets your calendar invites.' },
-			{ at: side('/portal/teams/'), title: 'Sidebar', text: 'Shared pages are at the top. Below them, Programs (AISF and member meetings) and Teams, each opening a page that lists them all.' },
+			{ at: side('/portal/projects/'), title: 'Sidebar', text: 'Shared pages are at the top. Below them, Programs (AISF and member meetings) and Projects, each opening a page that lists them all.' },
 			{ at: '.p-user', title: 'Account', text: 'Your bio, year, course and contact details, your check-in QR code, and Sign out at the bottom.' },
 			{ at: '[data-tour="guide"]', title: 'Guide', text: 'Opens this walkthrough for the page you are on.' }
 		]
 	},
 	{
-		id: 'projects', on: (path, search) => path === '/portal/teams/' && !search.get('view'),
+		id: 'projects', on: (path, search) => path === '/portal/projects/' && !search.get('view'),
 		steps: [
-			{ at: '.p-main .cards li, .p-main ul li .card', title: 'Team card', text: 'Leads, contributors, hours logged and the last eight weeks. Click the name to open the team.' },
-			{ at: '.p-main .see', title: 'Visibility', text: 'Who can see the team: members, organizers, or exec only.' },
-			{ at: '.p-head .p-btn.primary', title: 'Propose a team', text: 'Anyone can propose one. An exec approves it before it appears.' }
+			{ at: '.p-main .cards li, .p-main ul li .card', title: 'Project card', text: 'Leads, contributors, hours logged and the last eight weeks. Click the name to open the project.' },
+			{ at: '.p-main .see', title: 'Visibility', text: 'Who can see the project: members, organizers, or exec only.' },
+			{ at: '.p-head .p-btn.primary', title: 'Propose a project', text: 'Anyone can propose one. An exec approves it before it appears.' }
 		]
 	},
 	{
-		id: 'activity', on: (path, search) => path === '/portal/teams/' && search.get('view') === 'activity',
+		id: 'activity', on: (path, search) => path === '/portal/projects/' && search.get('view') === 'activity',
 		steps: [
-			{ at: '[data-tour="hours"]', title: 'Hours by week', text: 'A row per team and a column per week. Darker means more hours. Click a cell to see its entries.' },
-			{ at: '[data-tour="log"]', title: 'All entries', text: 'Every entry from every team, newest first. Filter by team or person.' },
-			{ at: '.p-main .p-tabs', title: 'Tabs', text: 'Teams lists the teams. Summary is this page. Recent is every new entry, newest first.' }
+			{ at: '[data-tour="hours"]', title: 'Hours by week', text: 'A row per project and a column per week. Darker means more hours. Click a cell to see its entries.' },
+			{ at: '[data-tour="log"]', title: 'All entries', text: 'Every entry from every project, newest first. Filter by project or person.' },
+			{ at: '.p-main .p-tabs', title: 'Tabs', text: 'Projects lists the projects. Summary is this page. Recent is every new entry, newest first.' }
 		]
 	},
 	{
-		id: 'project', on: (path, search) => /^\/portal\/teams\/[^/]+\/$/.test(path) && !search.get('page'),
+		id: 'project', on: (path, search) => /^\/portal\/projects\/[^/]+\/$/.test(path) && !search.get('page'),
 		steps: [
-			{ at: '.p-main .p-head', title: 'Team', text: 'Its name and who can see it.' },
-			{ at: 'card:Overview', title: 'Overview', text: 'What the team does, its Slack channel and Drive folder, and its notes. Its Edit button changes the name, description, notes, symbol and links. Talk about the team in that channel.' },
+			{ at: '.p-main .p-head', title: 'Project', text: 'Its name and who can see it.' },
+			{ at: 'card:Overview', title: 'Overview', text: 'What the project is, its Slack channel and Drive folder, and its notes. Its Edit button changes the name, description, notes, symbol and links. Talk about the project in that channel.' },
 			{ at: 'card:People', title: 'People', text: 'Leads, then contributors, with hours logged. Click a name for their profile.' },
 			{ at: 'card:Log activity', title: 'Log activity', text: 'A few words, the hours and the date. “week 7 curriculum” is enough. AISF facilitation has no form: its hours are counted automatically.' },
-			{ at: 'card:Activity', title: 'Activity', text: 'Everything logged on this team, newest first.' },
-			{ at: 'card:Pages', title: 'Pages', text: 'The team’s other pages. They are also under the team in the sidebar.' },
-			{ at: 'card:Settings', title: 'Settings', text: 'Leads choose who can see the team, who can join, and who can open each page.' }
+			{ at: 'card:Activity', title: 'Activity', text: 'Everything logged on this project, newest first.' },
+			{ at: 'card:Pages', title: 'Pages', text: 'The project’s other pages. They are also under the project in the sidebar.' },
+			{ at: 'card:Settings', title: 'Settings', text: 'Leads choose who can see the project, who can join, and who can open each page.' }
 		]
 	},
 	{
@@ -122,7 +122,7 @@ export const TOURS: Tour[] = [
 		id: 'history', on: (path, search) => path === '/portal/account/' && search.get('tab') === 'history',
 		steps: [
 			{ at: '.p-main .term', title: 'Terms', text: 'Newest first. The current term is marked “now”.' },
-			{ at: '.p-main .entry', title: 'Entries', text: 'One for each team, role or term of AISF. Click one to see its details and a button that opens its page.' }
+			{ at: '.p-main .entry', title: 'Entries', text: 'One for each project, role or term of AISF. Click one to see its details and a button that opens its page.' }
 		]
 	},
 	{

@@ -48,7 +48,7 @@
 			<h1>Application review<PageHelp /></h1>
 			<p class="p-muted">{counts.map(([label, n]) => `${n} ${label.toLowerCase()}`).join(', ')}</p>
 		</div>
-		{#if project}<a title="Open this team’s people and logged activity" class="p-btn" href="/portal/teams/{project.id}/">AISF logistics</a>{/if}
+		{#if project}<a title="Open this project’s people and logged activity" class="p-btn" href="/portal/projects/{project.id}/">AISF logistics</a>{/if}
 	</div>
 
 	{#if !allowed}

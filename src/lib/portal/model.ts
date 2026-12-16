@@ -22,7 +22,7 @@ export const ROLES: Record<Role, { label: string; rank: number; summary: string;
 			'Member meetings and member-only discussion',
 			'Member-only events: dinners, reading groups, retreats',
 			'Start forum posts as well as comment',
-			'Member directory, teams (join one or propose one) and one-on-ones'
+			'Member directory, projects (join one or propose one) and one-on-ones'
 		]
 	},
 	organizer: {
@@ -31,7 +31,7 @@ export const ROLES: Record<Role, { label: string; rank: number; summary: string;
 		summary: 'Runs programs or facilitates an AISF cohort. Every facilitator is an organizer.',
 		grants: [
 			'Card access to the MAIA office',
-			'Lead teams and see organizer-level ones',
+			'Lead projects and see organizer-level ones',
 			'Attendance register for cohorts and event check-in',
 			'Aggregate weekly feedback (three or more responses)',
 			'Organizer-only planning events'

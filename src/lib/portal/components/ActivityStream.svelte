@@ -25,7 +25,7 @@
 		<li style:--i={Math.min(index, 14)} class:note={!!item.status}>
 			<span class="when">{shortDay(item.date)}</span>
 			<span class="what">{#if named}<Who id={item.authorId} /> {/if}{#each words(item.text) as part}{#if part.cohort}<a class="p-link" href="/portal/aisf/?view=attendance&cohort={part.text}" title="This cohort’s attendance">{part.text}</a>{:else}{part.text}{/if}{/each}
-				<a class="where" href="/portal/teams/{item.project.id}/" title="Open this team"><i class={item.project.icon} aria-hidden="true"></i>{item.project.name}</a></span>
+				<a class="where" href="/portal/projects/{item.project.id}/" title="Open this project"><i class={item.project.icon} aria-hidden="true"></i>{item.project.name}</a></span>
 			<span class="hours" title="Hours logged">{item.status ? '' : `${item.hours} h`}</span>
 		</li>
 	{:else}

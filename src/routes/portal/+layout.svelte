@@ -174,7 +174,7 @@
 		'/portal/': 'Your to-do list, what is coming up and your hours.',
 		'/portal/events/': 'Everything on MAIA’s calendars: talks, socials and member meetings. RSVP or register here.',
 		'/portal/forum/': 'Posts to read and discuss, polls, and forecasting questions scored on a leaderboard.',
-		'/portal/teams/': 'Every MAIA team. Join one, propose one, and log the hours you put in.',
+		'/portal/projects/': 'Every MAIA project. Join one, propose one, and log the hours you put in.',
 		'/portal/programs/': 'The AISF fellowship, member meetings and the other programs MAIA runs.',
 		'/portal/meetings/': 'Upcoming member meetings, and how many you have been to this month.',
 		'/portal/people/': 'The member directory, and meetups: one-on-ones, weekly pairs and dinners.',
@@ -210,23 +210,23 @@
 		} as Entry] : []),
 		...(seesMeetings($me) ? [{ id: 'meetings', href: '/portal/meetings/', label: 'Member meetings', short: 'Meetings', icon: 'fa-solid fa-calendar-check', phone: false, views: [], home: '', base: '', param: '' } as Entry] : []),
 		...joined.filter(p => p.tool === 'activity').map((project): Entry => ({
-			id: project.id, href: `/portal/teams/${project.id}/`, label: project.name, icon: project.icon, phone: false,
-			views: otherPages(project, person!).map(item => ({ id: item.id, label: item.title })), home: '', base: `/portal/teams/${project.id}/`, param: 'page'
+			id: project.id, href: `/portal/projects/${project.id}/`, label: project.name, icon: project.icon, phone: false,
+			views: otherPages(project, person!).map(item => ({ id: item.id, label: item.title })), home: '', base: `/portal/projects/${project.id}/`, param: 'page'
 		}))
 	];
 	$: projects = [
 		...mine.map((project): Entry => ({
-			id: project.id, href: `/portal/teams/${project.id}/`, label: project.name, icon: project.icon, phone: false,
+			id: project.id, href: `/portal/projects/${project.id}/`, label: project.name, icon: project.icon, phone: false,
 			// Beneath a project: its own pages (the Overview is on the project's page), and for the
 			// applications projects, the applications.
 			views: [...(project === facilitation ? aisfPages : []), ...otherPages(project, person!).map(item => ({ id: item.id, label: item.title })), ...(project.tool === 'membership' ? [{ id: 'applications', label: 'Applications', href: '/portal/membership/' }] : []), ...(project.tool === 'applications' && directsAisf($db, person!) ? [{ id: 'applications', label: 'Application review', href: '/portal/applications/' }] : [])],
-			home: '', base: `/portal/teams/${project.id}/`, param: 'page'
+			home: '', base: `/portal/projects/${project.id}/`, param: 'page'
 		})),
 		// Reviewers who are not on the applications project still get it: the project's page
 		// (its people and activity are open to everyone with Projects), with the applications beneath.
 		...(reviews && !mine.some(p => p.tool === 'membership') ? [{
-			id: 'membership', href: membership ? `/portal/teams/${membership.id}/` : '/portal/membership/', label: membership?.name ?? 'Member apps', short: 'Members', icon: membership?.icon ?? 'fa-solid fa-user-check', phone: false,
-			views: membership ? [{ id: 'applications', label: 'Applications', href: '/portal/membership/' }] : [], home: '', base: membership ? `/portal/teams/${membership.id}/` : '', param: 'page'
+			id: 'membership', href: membership ? `/portal/projects/${membership.id}/` : '/portal/membership/', label: membership?.name ?? 'Member apps', short: 'Members', icon: membership?.icon ?? 'fa-solid fa-user-check', phone: false,
+			views: membership ? [{ id: 'applications', label: 'Applications', href: '/portal/membership/' }] : [], home: '', base: membership ? `/portal/projects/${membership.id}/` : '', param: 'page'
 		} as Entry] : [])
 	];
 	$: general = [
@@ -247,7 +247,7 @@
 	// Each section's label opens a page listing all of them, so an empty section still leads somewhere.
 	$: sections = [
 		{ id: 'programs', href: '/portal/programs/', label: 'Programs', icon: 'fa-solid fa-person-chalkboard', phone: false, entries: programs },
-		...(jobs ? [{ id: 'projects', href: '/portal/teams/', label: 'Teams', icon: 'fa-solid fa-shapes', phone: false, entries: projects }] : [])
+		...(jobs ? [{ id: 'projects', href: '/portal/projects/', label: 'Projects', icon: 'fa-solid fa-shapes', phone: false, entries: projects }] : [])
 	];
 	$: nav = [...general, ...sections, ...programs, ...projects];
 
@@ -258,10 +258,10 @@
 		'/portal/': waiting.length + (person ? prompts($db, person).length + calendarPrompts($db, person, data.calendars).length : 0),
 		'/portal/meet/': waiting.filter(n => n.href === '/portal/meet/').length,
 		'/portal/people/': waiting.filter(n => n.href === '/portal/meet/').length,
-		'/portal/teams/': waiting.filter(n => n.href === '/portal/teams/').length,
+		'/portal/projects/': waiting.filter(n => n.href === '/portal/projects/').length,
 		'/portal/membership/': waiting.filter(n => n.href === '/portal/membership/').length,
-		...(membership ? { [`/portal/teams/${membership.id}/`]: waiting.filter(n => n.href === '/portal/membership/').length } : {}),
-		...Object.fromEntries(joined.map(p => [`/portal/teams/${p.id}/`, waiting.filter(n => n.href === `/portal/teams/${p.id}/` || (p.tool === 'membership' && n.href === '/portal/membership/') || (p === facilitation && n.href.startsWith('/portal/aisf/?view='))).length]))
+		...(membership ? { [`/portal/projects/${membership.id}/`]: waiting.filter(n => n.href === '/portal/membership/').length } : {}),
+		...Object.fromEntries(joined.map(p => [`/portal/projects/${p.id}/`, waiting.filter(n => n.href === `/portal/projects/${p.id}/` || (p.tool === 'membership' && n.href === '/portal/membership/') || (p === facilitation && n.href.startsWith('/portal/aisf/?view='))).length]))
 	} as Record<string, number>;
 
 	// Remembered per browser: whether the sidebar is folded down to icons (`rail`), how
@@ -311,7 +311,7 @@
 		item.href?.startsWith('/portal/aisf/?view=') ? url.pathname === '/portal/aisf/' && (url.searchParams.get('view') ?? (person ? aisfHome($db, person) : '')) === item.id :
 		item.href ? url.pathname + url.search === item.href : current(entry.base, url.pathname) && (url.searchParams.get(entry.param) ?? entry.home) === item.id;
 	const current = (href: string, path: string) =>
-		href === '/portal/' || href === '/portal/teams/' ? path === href : path.startsWith(href) || (href === '/portal/events/' && path.startsWith('/portal/attendance/')) || (href === '/portal/people/' && path.startsWith('/portal/meet/'));
+		href === '/portal/' || href === '/portal/projects/' ? path === href : path.startsWith(href) || (href === '/portal/events/' && path.startsWith('/portal/attendance/')) || (href === '/portal/people/' && path.startsWith('/portal/meet/'));
 
 </script>
 
@@ -373,7 +373,7 @@
 										{#if counts[project.href]}<span class="p-count" title="{counts[project.href]} waiting">{counts[project.href]}</span>{/if}
 									</a>
 									{#if project.views.length > 0 && !phone}
-										<button title="Show or hide this team’s pages" type="button" class="p-twist" aria-label="{open ? 'Hide' : 'Show'} {project.label} pages" aria-expanded={open} on:click={() => toggleProject(project.id)}>
+										<button title="Show or hide this project’s pages" type="button" class="p-twist" aria-label="{open ? 'Hide' : 'Show'} {project.label} pages" aria-expanded={open} on:click={() => toggleProject(project.id)}>
 											<i class="fa-solid fa-chevron-down" class:shut={!open} aria-hidden="true"></i>
 										</button>
 									{/if}

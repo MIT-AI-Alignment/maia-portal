@@ -75,7 +75,7 @@
 		</div>
 		<div class="top">
 			<a title="See which events you were checked in to" class="p-btn" href="/portal/attendance/">Your attendance</a>
-			{#if adds}<button type="button" class="p-btn primary" title="Put an event on the schedule for one of your teams" on:click={() => editing.set('new')}>Add event</button>{/if}
+			{#if adds}<button type="button" class="p-btn primary" title="Put an event on the schedule for one of your projects" on:click={() => editing.set('new')}>Add event</button>{/if}
 		</div>
 	</div>
 

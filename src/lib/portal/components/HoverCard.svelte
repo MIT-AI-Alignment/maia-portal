@@ -33,7 +33,7 @@
 		const personId = el.getAttribute('data-peek-person');
 		if (personId) return { el, peek: { kind: 'person', id: personId } };
 		const url = new URL((el as HTMLAnchorElement).href, location.href);
-		const project = url.pathname.match(/^\/portal\/teams\/([^/]+)\/$/);
+		const project = url.pathname.match(/^\/portal\/projects\/([^/]+)\/$/);
 		// A link to the page you are on tells you nothing new.
 		if (project && !url.searchParams.get('page') && url.pathname !== location.pathname) return { el, peek: { kind: 'project', id: decodeURIComponent(project[1]) } };
 		const cohort = url.pathname === '/portal/aisf/' && url.searchParams.get('cohort');

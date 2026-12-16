@@ -237,7 +237,7 @@
 						<ul class="p-list">
 							{#each myHours as row (row.project.id)}
 								<li class="p-row">
-									<a class="p-link" href="/portal/teams/{row.project.id}/">{row.project.name}</a>
+									<a class="p-link" href="/portal/projects/{row.project.id}/">{row.project.name}</a>
 									<span class="p-small p-muted">{row.hours} h{row.updates ? `, ${row.updates} ${row.updates === 1 ? 'entry' : 'entries'}` : ', nothing logged'}</span>
 								</li>
 							{/each}

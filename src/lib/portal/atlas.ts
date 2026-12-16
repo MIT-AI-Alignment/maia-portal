@@ -313,7 +313,7 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 		for (const id of project.contributorIds) {
 			if (id === project.proposedBy) continue;
 			add(people.get(id), {
-				key: `joined:${project.id}:${id}`, news: true, kind: 'requests', href: `/portal/teams/${project.id}/`, action: 'Open team',
+				key: `joined:${project.id}:${id}`, news: true, kind: 'requests', href: `/portal/projects/${project.id}/`, action: 'Open project',
 				text: `You are now on ${project.name}${project.leadIds.length ? `, led by ${listed(project.leadIds)}` : ''}.`
 			});
 		}
@@ -325,9 +325,9 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 		for (const entry of project.log) {
 			if (!entry.id.startsWith('quiet-') || !project.inactiveIds.includes(entry.authorId)) continue;
 			add(people.get(entry.authorId), {
-				key: `quiet:${entry.id}`, news: true, kind: 'projectUpdate', href: `/portal/teams/${project.id}/`, action: 'Mark myself active',
+				key: `quiet:${entry.id}`, news: true, kind: 'projectUpdate', href: `/portal/projects/${project.id}/`, action: 'Mark myself active',
 				do: { name: 'setProjectActive', args: [project.id, true], done: `You are active on ${project.name} again.` },
-				also: { action: 'Open team', href: `/portal/teams/${project.id}/` },
+				also: { action: 'Open project', href: `/portal/projects/${project.id}/` },
 				text: `You were marked inactive on ${project.name}: no activity logged for ${entry.text.match(/\d+/)?.[0] ?? 'many'} days.`
 			});
 		}
@@ -369,11 +369,11 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 		const joined = [...people.values()].filter(p => p.role === 'member' && (p.roleSince ?? '') > since).map(p => p.id);
 		const lines = [
 			...(waiting ? [`${count(waiting, 'member application')} ${waiting === 1 ? 'is' : 'are'} waiting for review.`] : []),
-			...(proposed.length ? [`${count(proposed.length, 'team proposal')} ${proposed.length === 1 ? 'is' : 'are'} undecided: ${proposed.map(p => p.name).join(', ')}.`] : []),
+			...(proposed.length ? [`${count(proposed.length, 'project proposal')} ${proposed.length === 1 ? 'is' : 'are'} undecided: ${proposed.map(p => p.name).join(', ')}.`] : []),
 			...uncovered,
 			...(joined.length ? [`${count(joined.length, 'new member')} this past week: ${listed(joined)}.`] : [])
 		];
-		const pages = [...(waiting ? [{ action: 'Review applications', href: '/portal/membership/' }] : []), ...(proposed.length ? [{ action: 'Review proposals', href: '/portal/teams/' }] : []), { action: 'Open the portal', href: '/portal/' }];
+		const pages = [...(waiting ? [{ action: 'Review applications', href: '/portal/membership/' }] : []), ...(proposed.length ? [{ action: 'Review proposals', href: '/portal/projects/' }] : []), { action: 'Open the portal', href: '/portal/' }];
 		for (const person of people.values()) {
 			if (!lines.length || !can(person.role, 'approvals')) continue;
 			add(person, { key: `brief:${day(now)}:${person.id}`, news: true, kind: 'requests', ...pages[0], also: pages[1], text: `This week at MAIA:\n${lines.map(line => `• ${line}`).join('\n')}` });
@@ -412,8 +412,7 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 				if (session && now.getTime() < new Date(session.end ?? session.start).getTime() + (what === 'form' ? HOUR : 0)) continue;
 			}
 			add(person, {
-				// Teams were at /portal/projects/ when the first of these went out; a key keeps that address, or each would be sent again.
-				key: `notice:${notice.kind}:${notice.href.replace('/portal/teams/', '/portal/projects/')}:${notice.text}${notice.kind === 'projectUpdate' ? `:${weekOf(now)}` : ''}`,
+				key: `notice:${notice.kind}:${notice.href}:${notice.text}${notice.kind === 'projectUpdate' ? `:${weekOf(now)}` : ''}`,
 				kind: notice.kind, href: notice.choices?.[0].href ?? notice.href, action: notice.choices?.[0].action ?? notice.action, do: notice.choices?.[0].do, also: notice.choices?.[1], ask: notice.ask, until: notice.until,
 				text: notice.say ?? `${notice.text}.${notice.note ? ` ${notice.note}.` : ''}`
 			});

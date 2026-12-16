@@ -25,7 +25,7 @@
 	export let bare = false;
 
 	const TYPES = Object.entries(COLUMN_TYPES).map(([value, label]) => ({ value, label }));
-	const AUDIENCE = [{ value: 'all', label: 'everyone who can see the team' }, { value: 'leads', label: 'leads and exec' }];
+	const AUDIENCE = [{ value: 'all', label: 'everyone who can see the project' }, { value: 'leads', label: 'leads and exec' }];
 	$: name = (id?: string) => $peopleById.get(id ?? '')?.name ?? '';
 	$: form = page.kind === 'form';
 	$: thing = form ? 'question' : 'column';
@@ -38,13 +38,13 @@
 		const leadsOnly = to === 'leads';
 		if (leadsOnly === !!page.leadsOnly) return;
 		const ok = await confirm(leadsOnly
-			? { title: `Limit “${page.title}” to leads and exec?`, text: 'Contributors and everyone else who can see the team will no longer be able to open this page.', yes: 'Limit page', danger: true }
-			: { title: `Show “${page.title}” to everyone who can see the team?`, text: 'Everyone who can see the team will be able to open this page and read what is on it.', yes: 'Show page' });
+			? { title: `Limit “${page.title}” to leads and exec?`, text: 'Contributors and everyone else who can see the project will no longer be able to open this page.', yes: 'Limit page', danger: true }
+			: { title: `Show “${page.title}” to everyone who can see the project?`, text: 'Everyone who can see the project will be able to open this page and read what is on it.', yes: 'Show page' });
 		if (ok) updatePage(project.id, page.id, { leadsOnly });
 		else redo += 1;
 	}
 	async function remove() {
-		if (!(await confirm({ title: `Delete “${page.title}”?`, text: 'The page and everything on it is removed for everyone on the team. This cannot be undone.', yes: 'Delete page', danger: true }))) return;
+		if (!(await confirm({ title: `Delete “${page.title}”?`, text: 'The page and everything on it is removed for everyone on the project. This cannot be undone.', yes: 'Delete page', danger: true }))) return;
 		removePage(project.id, page.id);
 		onRemoved();
 	}
@@ -179,7 +179,7 @@
 			{#key `${page.leadsOnly}${redo}`}<Select small value={page.leadsOnly ? 'leads' : 'all'} label="Who sees this page" options={AUDIENCE} on:change={event => seenBy(event.detail)} />{/key}
 			<button title="Remove this page and everything on it. You are asked to confirm first." type="button" class="p-btn small quiet" on:click={remove}>Delete page</button>
 		{:else}
-			<span class="p-muted">Visible to {page.leadsOnly ? 'leads and exec' : 'everyone who can see the team'}</span>
+			<span class="p-muted">Visible to {page.leadsOnly ? 'leads and exec' : 'everyone who can see the project'}</span>
 		{/if}
 	</div>
 
@@ -234,7 +234,7 @@
 					</div>
 					{#if source && page.chart && !measurable.length}<p class="p-pad p-small p-muted hint">Totals and averages need a number column in “{source.title}”.</p>{/if}
 				{:else}
-					<p class="p-empty">A chart counts the rows of a table or the answers to a form. Add one of those to this team first.</p>
+					<p class="p-empty">A chart counts the rows of a table or the answers to a form. Add one of those to this project first.</p>
 				{/if}
 			</section>
 		{/if}
