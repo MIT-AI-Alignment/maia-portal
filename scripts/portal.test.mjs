@@ -894,9 +894,9 @@ test('projects: marking yourself inactive is noted in the activity, and settings
 	const later = project(ACTIONS.setProjectActive({ ...ctx(exec, d), now: () => '2026-11-25T12:00:00.000Z' }, id, true));
 	assert.deepEqual([later.log[0].status, later.log.length], ['active', 3]);
 
-	assert.equal(driveFolder('https://drive.google.com/drive/folders/1tJ_o7dHHuXQ96USZI9oz_XV4dyd9PVzl?usp=sharing'), '1tJ_o7dHHuXQ96USZI9oz_XV4dyd9PVzl');
+	assert.equal(driveFolder('https://drive.google.com/drive/folders/1ExampleFolderId_0123456789abcdef?usp=sharing'), '1ExampleFolderId_0123456789abcdef');
 	assert.equal(typeof ACTIONS.setProjectFacts(ctx(exec, d), id, { slack: 'banner', drive: 'https://example.com/folder' }), 'string');
-	const saved = project(ACTIONS.setProjectFacts(ctx(exec, d), id, { slack: 'banner', drive: 'https://drive.google.com/drive/folders/1tJ_o7dHHuXQ96USZI9oz_XV4dyd9PVzl' }));
+	const saved = project(ACTIONS.setProjectFacts(ctx(exec, d), id, { slack: 'banner', drive: 'https://drive.google.com/drive/folders/1ExampleFolderId_0123456789abcdef' }));
 	assert.deepEqual(Object.keys(saved.facts), ['slack', 'drive']);
 });
 
@@ -950,11 +950,11 @@ test('cohort Slack channels: facilitators get both, fellows only their own cohor
 
 test('a Slack channel link gives its id', async () => {
 	const { slackId, slackUrl } = await import('../src/lib/portal/model.ts');
-	assert.equal(slackId('https://maia.slack.com/archives/C0C5W762TLG'), 'C0C5W762TLG');
-	assert.equal(slackId('https://maia.slack.com/archives/C0C5W762TLG/p1700000000'), 'C0C5W762TLG');
-	assert.equal(slackId('C0C5W762TLG'), 'C0C5W762TLG');
+	assert.equal(slackId('https://maia.slack.com/archives/C0000000003'), 'C0000000003');
+	assert.equal(slackId('https://maia.slack.com/archives/C0000000003/p1700000000'), 'C0000000003');
+	assert.equal(slackId('C0000000003'), 'C0000000003');
 	assert.equal(slackId('aisf-facilitators'), '');
-	assert.equal(slackUrl('C0C5W762TLG'), 'https://slack.com/app_redirect?channel=C0C5W762TLG');
+	assert.equal(slackUrl('C0000000003'), 'https://slack.com/app_redirect?channel=C0000000003');
 });
 
 test('button labels sit centred: no button gets different padding above and below its label', async () => {
@@ -1492,21 +1492,21 @@ test('someone reminded about a quiet project and still silent is marked inactive
 test('a Slack account is matched by address, or by a full name only one person and one account hold', async () => {
 	const { slackMatch, sameName } = await import('../src/lib/portal/slackMatch.ts');
 	const roster = [
-		{ id: 'a', name: 'April Sun', email: 'aprilsun@mit.edu' },
-		{ id: 'b', name: 'Paul Aleknavičius', email: 'paul@mit.edu' },
-		{ id: 'c', name: 'Ray Zhang', email: 'rayz@mit.edu' },
-		{ id: 'd', name: 'Ray Zhang', email: 'rz2@mit.edu' },
-		{ id: 'e', name: 'Linda Xue', email: 'lexue28@mit.edu' },
-		{ id: 'f', name: 'Angela Ho', email: 'angela_h@mit.edu' },
+		{ id: 'a', name: 'Ines Varga', email: 'ines@mit.edu' },
+		{ id: 'b', name: 'Petr Dvořák', email: 'petr@mit.edu' },
+		{ id: 'c', name: 'Noor Haddad', email: 'noorh@mit.edu' },
+		{ id: 'd', name: 'Noor Haddad', email: 'nh2@mit.edu' },
+		{ id: 'e', name: 'Hana Sato', email: 'hsato@mit.edu' },
+		{ id: 'f', name: 'Maya Okafor', email: 'mokafor@mit.edu' },
 		{ id: 'g', name: 'Sam Lee', email: 'sam@mit.edu' },
 		{ id: 'h', name: 'Dana Wu', email: 'dana@mit.edu' }
 	];
 	const members = [
-		{ id: 'U1', email: 'aprilsun326@gmail.com', names: ['April Sun'] },
-		{ id: 'U2', email: 'ray@gmail.com', names: ['Ray Zhang'] },
-		{ id: 'U3', email: 'lexue28@mit.edu', names: ['Linda'] },
-		{ id: 'U4', email: 'a@gmail.com', names: ['Angela Ho'] },
-		{ id: 'U5', email: 'b@gmail.com', names: ['Angela Ho'] },
+		{ id: 'U1', email: 'ines@gmail.com', names: ['Ines Varga'] },
+		{ id: 'U2', email: 'noor@gmail.com', names: ['Noor Haddad'] },
+		{ id: 'U3', email: 'hsato@mit.edu', names: ['Hana'] },
+		{ id: 'U4', email: 'a@gmail.com', names: ['Maya Okafor'] },
+		{ id: 'U5', email: 'b@gmail.com', names: ['Maya Okafor'] },
 		{ id: 'U6', email: 'dana@mit.edu', names: ['Sam Lee'] }
 	];
 	const by = id => slackMatch(roster.find(p => p.id === id), roster, members);
@@ -1517,8 +1517,8 @@ test('a Slack account is matched by address, or by a full name only one person a
 	assert.equal(by('f'), undefined, 'two Slack accounts share the name');
 	assert.equal(by('g'), undefined, 'the account is someone else’s by its address');
 	assert.deepEqual(by('h'), { id: 'U6', how: 'email' });
-	assert.equal(sameName('Weian (Andrew) Xie'), 'weian xie');
-	assert.equal(sameName('Aleknavičius'), 'aleknavicius');
+	assert.equal(sameName('Wenjun (Alex) Zhao'), 'wenjun zhao');
+	assert.equal(sameName('Dvořák'), 'dvorak');
 });
 
 test('a member application joins the first and last name the form asks for apart', async () => {

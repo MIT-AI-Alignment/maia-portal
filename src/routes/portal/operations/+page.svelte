@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Operations: what whoever orders the food needs (the Operations title, Sid's), and for exec
+	// Operations: what whoever orders the food needs (the Operations title), and for exec
 	// the setup checks and View as. Exec see every tab; the Operations title sees Food only.
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
