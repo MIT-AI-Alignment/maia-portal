@@ -242,6 +242,30 @@ test('Big/Little: people ask and offer, exec matches, and a Big and Little can a
 	assert.equal(typeof ACTIONS.assignBig(ctx(as('exec'), d), big.id, little.id), 'string');
 });
 
+test('projects: a private project is seen and changed only by the people on it, exec included', async () => {
+	const { canSeeProject, listsProject } = await import('../src/lib/portal/projects.ts');
+	const exec = as('exec');
+	const member = as('member');
+	const outside = { ...exec, id: 'other-exec' };
+	const base = { ...world, people: [...world.people, outside] };
+	let d = ACTIONS.proposeProject(ctx(exec, base), { name: 'Quiet work', summary: 'For two people', visibility: 'private', open: false });
+	const id = d.projects[0].id;
+	assert.equal(d.projects[0].status, 'active');
+	for (const person of [outside, member]) {
+		assert.equal(canSeeProject(d.projects[0], person), false);
+		assert.equal(listsProject(d.projects[0], person), false);
+		assert.ok(!view(d, person).projects.some(p => p.id === id));
+		assert.equal(ACTIONS.updateProject(ctx(person, d), id, { visibility: 'members' }), undefined);
+		assert.equal(ACTIONS.logUpdate(ctx(person, d), id, { date: '2026-11-24', hours: 1, text: 'Hello' }), undefined);
+	}
+	assert.ok(view(d, exec).projects.some(p => p.id === id));
+	d = { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, contributorIds: [member.id] } : p)) };
+	assert.ok(view(d, member).projects.some(p => p.id === id));
+	// A proposal still reaches the exec who decide on it.
+	const proposal = ACTIONS.proposeProject(ctx(member, base), { name: 'Quiet idea', summary: 'An idea', visibility: 'private' });
+	assert.equal(canSeeProject(proposal.projects[0], outside), true);
+});
+
 test('projects: proposals need an exec, access follows the project, and the logbook belongs to people on it', async () => {
 	const { canSeeProject, iconFor, overdue } = await import('../src/lib/portal/projects.ts');
 	assert.equal(iconFor('Group dinners'), 'fa-solid fa-utensils');

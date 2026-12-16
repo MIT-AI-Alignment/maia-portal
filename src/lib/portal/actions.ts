@@ -111,7 +111,7 @@ const entryOf = ({ d, now }: Ctx, project: Project, entryId: string) =>
 /** Applies a change to one project if the actor is on it (or, with `leadOnly`, leads it or is exec). */
 function editProject({ d, me }: Ctx, id: string, leadOnly: boolean, change: (project: Project) => Project): Database | void {
 	const project = d.projects.find(p => p.id === id);
-	if (!project || !(leadOnly ? leadsProject(project, me) : onProject(project, me.id) || can(me.role, 'approvals'))) return;
+	if (!project || !(leadsProject(project, me) || (!leadOnly && onProject(project, me.id)))) return;
 	return { ...d, projects: d.projects.map(p => (p.id === id ? change(p) : p)) };
 }
 /** Changes one page. A page only leads can see can only be changed by leads. */

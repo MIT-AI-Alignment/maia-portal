@@ -6,7 +6,8 @@ export const onProject = (project: Project, personId: string) =>
 	project.leadIds.includes(personId) || project.contributorIds.includes(personId);
 /** People who added themselves to follow the project without being on it. */
 export const viewersOf = (project: Project) => project.viewerIds ?? [];
-export const leadsProject = (project: Project, person: Person) => project.leadIds.includes(person.id) || can(person.role, 'approvals');
+/** Its leads, and exec; a private project is run by its leads alone. */
+export const leadsProject = (project: Project, person: Person) => project.leadIds.includes(person.id) || (can(person.role, 'approvals') && canSeeProject(project, person));
 
 /** Who can change or delete an entry in a project's activity. Its leads and exec: every entry, the notes (joined,
  * became a lead, went inactive) and the automatic ones included. Whoever wrote an entry: their own logged work. */
@@ -22,10 +23,14 @@ export const contactOf = (project: Project) => (project.contactId && project.lea
 export const pagesFor = (project: Project, person: Person) =>
 	leadsProject(project, person) ? project.pages : project.pages.filter(page => !page.leadsOnly);
 
-/** Layers of access: exec sees everything, people on a project always see it, the rest by the project's setting. */
+/** Layers of access: people on a project always see it, exec sees every project but private ones, the rest by the project's setting.
+ * A proposal is seen by exec whatever its setting, so that they can decide on it. */
 export function canSeeProject(project: Project, person: Person): boolean {
-	if (can(person.role, 'approvals') || onProject(project, person.id)) return true;
-	if (project.status === 'proposed' || project.status === 'declined') return project.proposedBy === person.id;
+	if (onProject(project, person.id)) return true;
+	const undecided = project.status === 'proposed' || project.status === 'declined';
+	if (can(person.role, 'approvals')) return undecided || project.visibility !== 'private';
+	if (undecided) return project.proposedBy === person.id;
+	if (project.visibility === 'private') return false;
 	if (project.visibility === 'exec') return false;
 	return project.visibility === 'organizers' ? can(person.role, 'register') : can(person.role, 'jobs');
 }
@@ -35,9 +40,9 @@ export const overviewOf = (project: Project) => project.pages.find(page => page.
 /** The pages this person is shown besides the Overview: what is listed under the project in the sidebar. */
 export const otherPages = (project: Project, person: Person) => pagesFor(project, person).filter(page => page !== overviewOf(project));
 
-/** Whether a project is listed for this person at all. A live project is named to everyone with Projects, unless it is for exec only. */
+/** Whether a project is listed for this person at all. A live project is named to everyone with Projects, unless it is for exec only or private. */
 export const listsProject = (project: Project, person: Person) =>
-	canSeeProject(project, person) || (project.status === 'active' && project.visibility !== 'exec' && can(person.role, 'jobs'));
+	canSeeProject(project, person) || (project.status === 'active' && project.visibility !== 'exec' && project.visibility !== 'private' && can(person.role, 'jobs'));
 
 /** Who a project is for, in words. */
 export const audience = (project: Project) => VISIBILITY[project.visibility];

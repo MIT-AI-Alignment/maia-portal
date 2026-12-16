@@ -445,7 +445,7 @@ export type Reflection = {
 
 // A project: a piece of MAIA's work with people on it. Leads run it; contributors
 // help. Everyone on it keeps the logbook, which is how the rest of MAIA sees progress.
-export const VISIBILITY = { members: 'Members', organizers: 'Organizers', exec: 'Exec only' } as const;
+export const VISIBILITY = { members: 'Members', organizers: 'Organizers', exec: 'Exec only', private: 'Only people on it' } as const;
 export type Visibility = keyof typeof VISIBILITY;
 
 export type LogEntry = {
