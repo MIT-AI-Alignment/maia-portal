@@ -2,11 +2,13 @@
 	// The portal's dropdown: a button that opens the site's own list, in place of the
 	// operating system's menu. Works with the keyboard (arrows, Enter, Escape, typing a
 	// letter). `multiple` keeps the list open and ticks each choice; `searchable` adds a
-	// filter box for long lists.
+	// filter box for long lists. An option with `personId` shows that person's photo, and
+	// `detail` under the name, to tell people with the same name apart.
 	import { createEventDispatcher, tick } from 'svelte';
+	import Avatar from './Avatar.svelte';
 
 	type Value = string | number;
-	type Option = { value: Value; label: string; disabled?: boolean };
+	type Option = { value: Value; label: string; disabled?: boolean; personId?: string; detail?: string };
 
 	export let options: Option[];
 	export let value: Value | Value[] = '';
@@ -30,12 +32,14 @@
 	$: shown = query.trim() ? options.filter(o => o.label.toLowerCase().includes(query.trim().toLowerCase())) : options;
 	$: picked = options.filter(o => chosen.includes(o.value));
 	$: text = picked.length ? picked.map(o => o.label).join(', ') : placeholder;
+	$: face = !multiple && picked[0]?.personId ? picked[0] : undefined;
 
 	async function show() {
 		const box = button.getBoundingClientRect();
 		const below = innerHeight - box.bottom;
 		// Fixed to the viewport so tables and cards cannot clip it; opens upward near the bottom edge.
-		place = `left:${Math.min(box.left, innerWidth - 248)}px;min-width:${box.width}px;` +
+		const left = Math.min(box.left, innerWidth - 248);
+		place = `left:${left}px;min-width:${box.width}px;max-width:min(360px, ${innerWidth - left - 8}px);` +
 			(below < 260 && box.top > below ? `bottom:${innerHeight - box.top + 4}px;max-height:${Math.min(320, box.top - 16)}px` : `top:${box.bottom + 4}px;max-height:${Math.min(320, below - 16)}px`);
 		query = '';
 		active = Math.max(0, options.findIndex(o => chosen.includes(o.value)));
@@ -98,11 +102,13 @@
 
 <button
 	bind:this={button} type="button" class="p-input p-select {tone}" class:small class:empty={!picked.length}
-	aria-haspopup="listbox" aria-expanded={open} aria-label={label ? `${label}: ${text}` : undefined}
+	aria-haspopup="listbox" aria-expanded={open} aria-label={label ? `${label}: ${text}${face?.detail ? `, ${face.detail}` : ''}` : undefined}
 	on:click={() => (open ? close() : show())}
 	on:keydown={event => { if (!open && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) { event.preventDefault(); show(); } }}
 >
-	<span class="text">{text}</span>
+	{#if face}
+		<span class="person"><Avatar name={face.label} id={face.personId} /><span class="text">{face.label}{#if face.detail}<span class="p-small p-muted detail">{face.detail}</span>{/if}</span></span>
+	{:else}<span class="text">{text}</span>{/if}
 	<i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
 </button>
 
@@ -117,7 +123,9 @@
 					role="option" aria-selected={chosen.includes(option.value)} aria-disabled={option.disabled}
 					class:active={index === active} on:click={() => pick(option)} on:pointermove={() => (active = index)}
 				>
-					<span>{option.label}</span>
+					{#if option.personId}
+						<span class="person"><Avatar name={option.label} id={option.personId} /><span class="text">{option.label}{#if option.detail}<span class="p-small p-muted detail">{option.detail}</span>{/if}</span></span>
+					{:else}<span>{option.label}</span>{/if}
 					{#if chosen.includes(option.value)}<i class="fa-solid fa-check" aria-hidden="true"></i>{/if}
 				</li>
 			{:else}
@@ -126,3 +134,9 @@
 		</ul>
 	</div>
 {/if}
+
+<style>
+	.person { display: flex; align-items: center; gap: 10px; min-width: 0; }
+	.person .text { min-width: 0; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.detail { display: block; font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
+</style>

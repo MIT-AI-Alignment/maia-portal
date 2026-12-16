@@ -1,10 +1,12 @@
 <script lang="ts">
 	// A person's photo when the roster has one for that name and it loads, their initials otherwise.
-	import { photoByName } from '$lib/portal/store';
+	// With `id`, the photo is that person's own, never that of someone with the same name.
+	import { peopleById, photoByName } from '$lib/portal/store';
 	export let name: string;
+	export let id: string | undefined = undefined;
 	export let small = false;
 	$: initials = name.split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase();
-	$: photo = $photoByName.get(name);
+	$: photo = id ? $peopleById.get(id)?.photo : $photoByName.get(name);
 	// A photo that will not load (a file missing from the deployment, say) falls back to the initials too.
 	let failed = false;
 	$: photo, (failed = false);

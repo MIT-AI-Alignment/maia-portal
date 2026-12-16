@@ -5,13 +5,20 @@
 	import { page } from '$app/stores';
 	import { db, me, thank } from '../store';
 	import { ago } from '../format';
+	import { ROLES } from '../model';
+	import { studiesLine } from '../studies';
 	import Select from './Select.svelte';
 	import Who from './Who.svelte';
 
 	$: person = $me!;
 	$: received = $db.thanks.filter(t => t.toId === person.id);
-	$: sent = $db.thanks.filter(t => t.fromId === person.id);
-	$: options = $db.people.filter(p => p.id !== person.id && !p.alum).sort((a, b) => a.name.localeCompare(b.name)).map(p => ({ value: p.id, label: p.name }));
+	$: given = $db.thanks.filter(t => t.fromId === person.id);
+	let pane: 'received' | 'given' = 'received';
+	// A few old records have a mailing-list address for a name ("[Mailinglist] someone@mit.edu"); they are left out.
+	// Whoever a profile's Send thanks opened the form on is always listed, so the form never sends to someone it does not show.
+	// Year and course tell people with the same name apart; fellows are not sent those, so they see the role.
+	$: options = $db.people.filter(p => p.id !== person.id && (p.id === toId || (!p.alum && !p.name.includes('@')))).sort((a, b) => a.name.localeCompare(b.name))
+		.map(p => ({ value: p.id, label: p.name, personId: p.id, detail: [studiesLine(p), p.course].filter(Boolean).join(', ') || ROLES[p.role].label }));
 
 	let open = false;
 	let toId = '';
@@ -36,6 +43,7 @@
 		words = '';
 		named = false;
 		open = false;
+		pane = 'given';
 	}
 </script>
 
@@ -63,10 +71,13 @@
 	</form>
 {/if}
 
-<div class="p-grid two">
-	<section class="p-card">
-		<header><h2>Appreciation for you</h2><span class="p-muted">{received.length}</span></header>
-		<ul class="p-list">
+<section class="p-card">
+	<div class="p-tabs panes" role="tablist" aria-label="Appreciation">
+		<button role="tab" type="button" aria-selected={pane === 'received'} on:click={() => (pane = 'received')}>Received ({received.length})</button>
+		<button role="tab" type="button" aria-selected={pane === 'given'} on:click={() => (pane = 'given')}>Given ({given.length})</button>
+	</div>
+	<ul class="p-list">
+		{#if pane === 'received'}
 			{#each received as item (item.id)}
 				<li class="item">
 					<p>{item.text}</p>
@@ -75,12 +86,8 @@
 			{:else}
 				<li class="p-muted">Nobody has thanked you here yet.</li>
 			{/each}
-		</ul>
-	</section>
-	<section class="p-card">
-		<header><h2>Appreciation you sent</h2><span class="p-muted">{sent.length}</span></header>
-		<ul class="p-list">
-			{#each sent as item (item.id)}
+		{:else}
+			{#each given as item (item.id)}
 				<li class="item">
 					<p>{item.text}</p>
 					<span class="p-small p-muted">To <Who id={item.toId} />, {item.named ? 'with your name' : 'without your name'}, {ago(item.at)}</span>
@@ -88,9 +95,9 @@
 			{:else}
 				<li class="p-muted">You have not thanked anyone here yet.</li>
 			{/each}
-		</ul>
-	</section>
-</div>
+		{/if}
+	</ul>
+</section>
 
 <style>
 	.top { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-bottom: 16px; }
@@ -98,6 +105,8 @@
 	.write { max-width: 560px; margin-bottom: 16px; }
 	.check { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
 	.buttons { display: flex; gap: 8px; }
+	/* Tabs inside a card, inset like the rows below. */
+	.panes { margin: 0; padding: 0 16px; }
 	.item { display: flex; flex-direction: column; gap: 4px; }
 	.item p { margin: 0; white-space: pre-line; }
 </style>
