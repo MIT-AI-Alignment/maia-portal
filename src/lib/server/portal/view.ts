@@ -78,8 +78,8 @@ export function view(all: Database, me: Person): Database {
 		// Anyone with Projects sees every live project's name, people and logbook. Its links,
 		// pages and join requests go only to those the project's own setting lets in.
 		projects: d.projects.flatMap(project => {
-			// Pages marked for leads go only to the project's leads, and to exec.
-			if (canSeeProject(project, me)) return [{ ...project, pages: pagesFor(project, me) }];
+			// Pages marked for leads go only to the project's leads, and to exec. Links marked for organizers go only to organizers and exec.
+			if (canSeeProject(project, me)) return [{ ...project, pages: pagesFor(project, me), links: project.links.filter(link => organizer || !link.organizersOnly) }];
 			// The Drive folder's address goes with the links: not to people the project keeps out.
 			return listsProject(project, me) ? [{ ...project, links: [], pages: [], requestIds: [], facts: project.facts?.slack ? { slack: project.facts.slack } : undefined }] : [];
 		}),

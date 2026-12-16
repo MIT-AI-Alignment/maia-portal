@@ -539,7 +539,8 @@ export type Project = {
 	requestIds: string[];
 	/** People on the project who are marked inactive: no reminders. */
 	inactiveIds: string[];
-	links: { label: string; url: string }[];
+	/** `organizersOnly`: sent to organizers and exec only, whoever else can see the project. */
+	links: { label: string; url: string; organizersOnly?: boolean }[];
 	/** Standing facts shown on the project page. An empty one is not shown. */
 	facts?: ProjectFacts;
 	pages: ProjectPage[];

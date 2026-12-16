@@ -382,6 +382,12 @@ test('projects: proposals need an exec, access follows the project, and the logb
 	assert.equal(ACTIONS.updatePage(ctx(other, d), id, budget.id, { body: 'Mine now' }).projects[0].pages[2].body, undefined);
 	assert.equal(ACTIONS.updatePage(ctx(other, d), id, table.id, { leadsOnly: true }).projects[0].pages[0].leadsOnly, undefined);
 	assert.equal(ACTIONS.removePage(ctx(other, d), id, table.id), undefined);
+	// A link for organizers is not sent to a member, even one on the project.
+	const linked = { ...d, projects: d.projects.map(p => ({ ...p, links: [{ label: 'Page', url: 'https://example.com' }, { label: 'Invite', url: 'https://example.com/invite', organizersOnly: true }] })) };
+	const linksSeen = person => view(linked, person).projects.find(p => p.id === id).links.map(link => link.label);
+	assert.deepEqual(linksSeen(member), ['Page']);
+	assert.deepEqual(linksSeen(as('organizer')), ['Page', 'Invite']);
+	assert.deepEqual(linksSeen(exec), ['Page', 'Invite']);
 	// Leads set anyone's place on the project, other leads included.
 	d = ACTIONS.setProjectRole(ctx(member, d), id, other.id, 'lead');
 	assert.ok(d.projects[0].leadIds.includes(other.id));
