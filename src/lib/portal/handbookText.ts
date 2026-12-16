@@ -395,7 +395,7 @@ export const HANDBOOK: HandbookDoc[] = [
 			{
 				"heading": "Calendars",
 				"text": [
-					"MAIA has two Google Calendars: MAIA Events for everyone, and MAIA Organizers for organizers and exec. Add them to your own Google Calendar from the dashboard.",
+					"MAIA has three Google Calendars: MAIA Events for everyone, MAIA Members for members, and MAIA Organizers for organizers and exec. Add them to your own Google Calendar from the dashboard.",
 					"Team sessions come as calendar invites by email. If you use Google Calendar with a different address from the one you sign in with, set it under “Calendar invites go to” on your Account page."
 				]
 			}
