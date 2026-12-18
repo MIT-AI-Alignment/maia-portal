@@ -670,36 +670,16 @@ test('a comment cannot be voted below the floor, and karma adds up a person\'s v
 	assert.equal(karma(d).get(author.id) - (karma(world).get(author.id) ?? 0), SCORE_FLOOR + 2);
 });
 
-import { BOOKS, CHAPTERS, HANDBOOK, fromMarkdown, movedTo, toMarkdown } from '../src/lib/portal/handbook.ts';
+import { BOOKS, bookUrl } from '../src/lib/portal/handbook.ts';
 
-test('the handbook is four documents, each with chapters, and every chapter is in one of them', () => {
-	assert.deepEqual(BOOKS.map(book => book.id), ['logistics', 'programs', 'roles', 'community']);
-	for (const book of BOOKS) assert.ok(CHAPTERS.some(chapter => chapter.book === book.id), `${book.title} has chapters`);
-	assert.deepEqual(HANDBOOK.map(doc => doc.id), CHAPTERS.map(chapter => chapter.id));
-	for (const doc of HANDBOOK) assert.equal(doc.doc, BOOKS.find(book => book.id === doc.book)?.doc, `${doc.title} is in its document`);
-});
-
-test('old handbook addresses land on a chapter and section that exist', () => {
-	const slug = text => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-	for (const old of ['research', 'research/spar', 'operations', 'office/reimbursements-and-conference-travel', 'using/your-profile', 'using/starting-and-running-a-project']) {
-		const [chapter, section] = movedTo(old).split('/');
-		const doc = HANDBOOK.find(item => item.id === chapter);
-		assert.ok(doc, `${old} lands on a chapter`);
-		if (section) assert.ok(doc.sections.some(item => slug(item.heading) === section), `${old} lands on a section`);
-	}
-	assert.equal(movedTo('office/guests'), 'office/guests');
-});
-
-test('every handbook chapter survives the trip to Markdown and back', () => {
-	for (const { title, summary, sections, doc } of HANDBOOK) {
-		assert.ok(doc, `${title} has a Google Doc`);
-		assert.deepEqual(fromMarkdown(toMarkdown({ title, summary, sections })), { title, summary, sections });
-	}
-});
-
-test('a Google Docs export reads as a chapter', () => {
-	const chapter = fromMarkdown('# Title\n\nA summary.\n\n## First\n\nA score of \\-5.\n\n* one\n* two\n');
-	assert.deepEqual(chapter, { title: 'Title', summary: 'A summary.', sections: [{ heading: 'First', text: ['A score of -5.'], items: ['one', 'two'] }] });
+test('the handbook is four public Google Docs', () => {
+	assert.deepEqual(BOOKS.map(book => [book.id, book.doc]), [
+		['logistics', '1uwaLVeoZYuz8FF6u7ZEf278lvmBSADLevm5a5UXQdpk'],
+		['programs', '1V7rFV6HxKscAyxNcQkebS-oeKM7v9Zz8yvSpKKMEO3w'],
+		['roles', '1S34-eK8pU2RRdfkINcdarnfB_wZTVMLe5U5hsd19dz0'],
+		['community', '1njonEc6jThBOg9mmkZzRKpIzcwA0-R9ykAiudOLZsXs']
+	]);
+	assert.equal(bookUrl('roles'), 'https://docs.google.com/document/d/1S34-eK8pU2RRdfkINcdarnfB_wZTVMLe5U5hsd19dz0/edit');
 });
 
 test('only exec give titles, only organizers hold them, and a demotion drops them', () => {
@@ -966,11 +946,6 @@ test('member meetings: two a month, counted from check-ins at meetings held so f
 	assert.equal(seesMeetings({ role: 'member' }), true);
 	assert.equal(seesMeetings({ role: 'member', active: false }), false);
 	assert.equal(seesMeetings({ role: 'fellow' }), false);
-});
-
-test('a handbook tab with a table, a numbered list, bold and a link reads as plain lists', () => {
-	const chapter = fromMarkdown('# T\n\n## People\n\n| **Role** | **Person** |\n| --- | --- |\n| Exec | A B |\n\n### Steps\n\n1. First\n2. See [the page](https://example.org)\n    - nested\n');
-	assert.deepEqual(chapter.sections, [{ heading: 'People', items: ['Exec: A B'] }, { heading: 'Steps', items: ['First', 'See the page', 'nested'] }]);
 });
 
 test('an AISF director gives their own stance on an application; a refresh keeps it', () => {

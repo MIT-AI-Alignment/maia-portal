@@ -10,7 +10,7 @@
 	import { COURSES, COURSE_OPTIONS, YEARS } from '$lib/portal/courses';
 	import { classOf, plainYear } from '$lib/portal/studies';
 	import { formsFor } from '$lib/portal/forms';
-	import { BOOKS, HANDBOOK, chaptersOf } from '$lib/portal/handbook';
+	import { BOOKS, bookUrl, docUrl } from '$lib/portal/handbook';
 	import Select from '$lib/portal/components/Select.svelte';
 	import { shortDay } from '$lib/portal/format';
 	import { DIETARY, joinDietary, splitDietary } from '$lib/portal/dietary';
@@ -170,7 +170,7 @@
 				<section class="p-card p-pad formcard">
 					<h3>{book.title}</h3>
 					<p class="p-small p-muted">{book.about}</p>
-					<a class="p-btn small" href="/portal/handbook/#{chaptersOf(HANDBOOK, book.id)[0].id}" title="Read {book.title} in the handbook">Read</a>
+					<a class="p-btn small" href={docUrl(book.doc)} target="_blank" rel="noopener" title="Open {book.title} in Google Docs in a new tab">Open</a>
 				</section>
 			{/each}
 		</div>
@@ -191,7 +191,7 @@
 	{:else}
 	<div class="p-stack">
 		<section class="p-card">
-			<header><h2 class="with-help">Your status <a class="help" href="/portal/handbook/" title="Open the handbook" aria-label="Open the handbook">?</a></h2></header>
+			<header><h2 class="with-help">Your status <a class="help" href={bookUrl('roles')} target="_blank" rel="noopener" title="Open Roles and responsibilities" aria-label="Open Roles and responsibilities">?</a></h2></header>
 			<ul class="p-list">
 				{#each status as row}
 					<li class="status">

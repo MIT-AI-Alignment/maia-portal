@@ -1,7 +1,6 @@
 // Things that should be true of the portal's records, worked out fresh each time so
 // someone can see at a glance what is missing or miswired. Shown on /portal/checks/.
 import { can, isExample, type Database, type Person } from './model.ts';
-import { HANDBOOK } from './handbook.ts';
 
 export type Check = { state: 'ok' | 'bad' | 'unknown'; what: string; detail: string; href?: string };
 
@@ -33,10 +32,7 @@ export function checks(d: Database, channels: string[] | null): Check[] {
 		...memberApplicationChecks(d),
 		...heldBackChecks(d),
 		...d.cohorts.filter(c => !c.facilitatorIds.some(id => people.has(id))).map((c): Check => ({ state: 'bad', what: `Cohort ${c.id} has no facilitator`, detail: 'Nobody can take its attendance.', href: `/portal/aisf/?view=attendance&cohort=${c.id}` })),
-		...d.people.filter(p => p.titles?.length && !can(p.role, 'card')).map((p): Check => ({ state: 'bad', what: `${p.name} has a title without being an organizer`, detail: p.titles!.join(', '), href: '/portal/people/' })),
-		...HANDBOOK.map((chapter): Check => chapter.doc
-			? { state: 'ok', what: `Handbook: “${chapter.title}” has a Google Doc`, detail: 'The text here is refreshed from it.', href: `/portal/handbook/#${chapter.id}` }
-			: { state: 'bad', what: `Handbook: “${chapter.title}” has no Google Doc`, detail: 'Its text can only be changed in the code.', href: `/portal/handbook/#${chapter.id}` })
+		...d.people.filter(p => p.titles?.length && !can(p.role, 'card')).map((p): Check => ({ state: 'bad', what: `${p.name} has a title without being an organizer`, detail: p.titles!.join(', '), href: '/portal/people/' }))
 	];
 }
 
