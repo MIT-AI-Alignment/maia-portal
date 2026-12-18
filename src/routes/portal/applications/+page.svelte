@@ -4,6 +4,7 @@
 	// project. Each application opens to everything the form and its reviewers recorded:
 	// the answers, each director's stance, the AI reviews and scores, whether they applied
 	// before, and the résumé. A director gives their own stance and sets the final decision.
+	import { onMount } from 'svelte';
 	import Select from '$lib/portal/components/Select.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import { db, me, peopleById, rateApplication, setDecision } from '$lib/portal/store';
@@ -38,6 +39,22 @@
 	const decide = (id: string, value: unknown) => setDecision(id, (value || undefined) as Decision | undefined);
 	const fileUrl = (a: Application, name: string) => `/portal/api/file/${a.id}/${encodeURIComponent(name)}`;
 	const href = (url: string) => (/^https?:/.test(url) ? url : `https://${url}`);
+	// The résumé (and any other file a browser can show) beside the answers, held in view while they scroll,
+	// as on the membership review. The same preference of this browser, so switching it off sticks for both.
+	const SHOWN = /\.(pdf|png|jpe?g|txt)$/i;
+	const SIDE_KEY = 'maia-portal:resume-beside';
+	let beside = true;
+	let sheet = 0;
+	onMount(() => {
+		try { beside = localStorage.getItem(SIDE_KEY) !== '0'; } catch { /* storage refused */ }
+	});
+	function setBeside(on: boolean) {
+		beside = on;
+		try { on ? localStorage.removeItem(SIDE_KEY) : localStorage.setItem(SIDE_KEY, '0'); } catch { /* storage refused */ }
+	}
+	const sheets = (a: Application) => (a.detail?.files ?? []).map(file => ({ name: file.name, src: file.url ?? fileUrl(a, file.name), shows: SHOWN.test(file.name) }));
+	// Résumés first, so the one opened is the résumé when there is one.
+	const ordered = (a: Application) => { const all = sheets(a); return [...all.filter(f => /r[eé]sum[eé]|cv\b/i.test(f.name)), ...all.filter(f => !/r[eé]sum[eé]|cv\b/i.test(f.name))]; };
 </script>
 
 <svelte:head><title>Application review | MAIA portal</title></svelte:head>
@@ -68,7 +85,7 @@
 					{@const expanded = open === a.id}
 					{@const d = a.detail}
 					<li>
-						<button title="Show or hide this application" type="button" class="row" aria-expanded={expanded} on:click={() => (open = expanded ? '' : a.id)}>
+						<button title="Show or hide this application" type="button" class="row" aria-expanded={expanded} on:click={() => { open = expanded ? '' : a.id; sheet = 0; }}>
 							<span class="who">
 								<strong>{a.name}</strong>
 								<span class="p-small p-muted">{[a.year, a.course, d?.university !== 'MIT' ? d?.university : '', applied(a) ? 'applied before' : ''].filter(Boolean).join(', ')}</span>
@@ -82,7 +99,25 @@
 						</button>
 
 						{#if expanded}
-							<div class="detail">
+							{@const files = ordered(a)}
+							{@const viewing = beside && files.some(file => file.shows) ? files[sheet] ?? files[0] : null}
+							<div class="detail" class:split={!!viewing}>
+								{#if viewing}
+									<div class="viewer">
+										<div class="viewer-bar">
+											<span class="sheets">
+												{#each files as file, index}<button type="button" class="sheet p-small" class:on={file === viewing} title={file.name} on:click={() => (sheet = index)}>{file.name}</button>{/each}
+											</span>
+											<a class="p-link p-small" href={viewing.src} target="_blank" rel="noreferrer" title="Open in a new tab">Open</a>
+											<button type="button" class="p-link p-small" title="Stop showing résumés beside the answers" on:click={() => setBeside(false)}>Hide</button>
+										</div>
+										{#if viewing.shows}
+											<iframe src={viewing.src} title="{viewing.name}, from {a.name}"></iframe>
+										{:else}
+											<p class="p-small p-muted unshown">This file cannot be shown here. <a class="p-link" href={viewing.src} target="_blank" rel="noreferrer">Download {viewing.name}</a></p>
+										{/if}
+									</div>
+								{/if}
 								<dl>
 									{#each d?.answers ?? [] as answer}
 										<dt>{answer.label}</dt>
@@ -112,7 +147,8 @@
 										<p class="p-small">{[a.year, a.course, d?.university].filter(Boolean).join(', ')}</p>
 										<p class="p-small">{a.track} track, applied {shortDay(a.submittedAt)}{a.cohortId ? `, cohort ${a.cohortId}` : ''}</p>
 										{#if d?.previous}<p class="p-small"><span class="p-muted">Applied before</span> {d.previous}</p>{/if}
-										{#each d?.files ?? [] as file}<p class="p-small"><a class="p-link" href={fileUrl(a, file.name)} target="_blank" rel="noreferrer" title="Open this file">{file.name}</a></p>{/each}
+										{#each d?.files ?? [] as file}<p class="p-small"><a class="p-link" href={file.url ?? fileUrl(a, file.name)} target="_blank" rel="noreferrer" title="Open this file">{file.name}</a></p>{/each}
+										{#if !beside && files.some(file => file.shows)}<p class="p-small"><button type="button" class="p-link" on:click={() => setBeside(true)}><i class="fa-solid fa-table-columns" aria-hidden="true"></i> Show the résumé side by side</button></p>{/if}
 										{#each d?.links ?? [] as link}<p class="p-small"><a class="p-link" href={href(link.url)} target="_blank" rel="noreferrer">{link.label}</a></p>{/each}
 										{#if d?.notes}<p class="p-small notes">{d.notes}</p>{/if}
 									</div>
@@ -189,9 +225,23 @@
 	.ai { padding: 8px 0; }
 	.ai:first-of-type { border-top: 0; padding-top: 0; }
 	.ai p { display: flex; align-items: center; gap: 8px; }
+	/* With the résumé beside them, the answers and the boxes share the left column and the résumé keeps to
+	   the right, held in view while the left side scrolls. */
+	.detail.split { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+	.detail.split > dl, .detail.split > .aside { grid-column: 1; }
+	.viewer { grid-column: 2; grid-row: 1 / span 2; align-self: start; position: sticky; top: 12px; display: flex; flex-direction: column; height: calc(100vh - 24px); min-height: 480px; margin-top: 12px; border: 1px solid var(--maia-border); border-radius: 8px; overflow: hidden; }
+	.viewer-bar { display: flex; align-items: center; gap: 12px; padding: 6px 10px; border-bottom: 1px solid var(--maia-border); }
+	.sheets { flex: 1; display: flex; gap: 4px; min-width: 0; overflow-x: auto; }
+	.sheet { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 8px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--maia-muted); cursor: pointer; }
+	.sheet.on { border-color: var(--maia-border); color: var(--maia-ink); font-weight: 600; }
+	.viewer-bar a { white-space: nowrap; }
+	.viewer iframe { flex: 1; width: 100%; border: 0; background: #fff; }
+	.unshown { padding: 16px; }
 	@media (max-width: 900px) {
 		.row { grid-template-columns: minmax(0, 1fr) auto 16px; }
 		.side { display: none; }
-		.detail { grid-template-columns: 1fr; gap: 8px; }
+		.detail, .detail.split { grid-template-columns: 1fr; gap: 8px; }
+		.detail.split > dl, .detail.split > .aside, .viewer { grid-column: 1; }
+		.viewer { grid-row: auto; position: static; height: 75vh; }
 	}
 </style>

@@ -221,10 +221,10 @@ const applicant = (id: string, name: string, year: string, course: string, track
 
 const applications: Application[] = [
 	...fellows.map(f => applicant(f.id, f.name, f.year, f.course, f.cohortId === 'G01' ? 'Graduate' : 'Undergraduate', 1 + Math.floor(unit('ml' + f.id) * 5), unit('wa' + f.id) < 0.25 ? 'Advanced' : 'Accept', f.cohortId)),
-	applicant('pdubois', 'Pascal Dubois', 'Junior', '6-3', 'Undergraduate', 4, 'Spring accept'),
+	{ ...applicant('pdubois', 'Pascal Dubois', 'Junior', '6-3', 'Undergraduate', 4, 'Spring accept'), detail: { university: 'MIT', files: [{ name: 'Pascal Dubois résumé.pdf', url: '/portal-demo/sample-resume-1.pdf' }], answers: [{ label: 'Why do you want to join AISF?', text: 'I have been reading about interpretability and want a structured way to go deeper with others.' }, { label: 'What do you hope to get out of it?', text: 'A clearer sense of which open problems I could work on next summer.' }] } },
 	applicant('skhan', 'Sana Khan', 'First-year', 'Undeclared', 'Undergraduate', 1, 'Spring accept'),
 	applicant('jwright', 'Jordan Wright', 'Senior', '15', 'Undergraduate', 2, 'Reapply'),
-	applicant('mtanaka', 'Mei Tanaka', 'PhD', 'Math', 'Graduate', 5, 'Distance'),
+	{ ...applicant('mtanaka', 'Mei Tanaka', 'PhD', 'Math', 'Graduate', 5, 'Distance'), detail: { university: 'MIT', files: [{ name: 'Mei Tanaka CV.pdf', url: '/portal-demo/sample-resume-2.pdf' }], answers: [{ label: 'Why do you want to join AISF?', text: 'My thesis is on optimization, and I want to understand where it meets alignment research.' }] } },
 	applicant('dolsen', 'Dag Olsen', 'Sophomore', '6-4', 'Undergraduate', 3),
 	applicant('vcastro', 'Valeria Castro', 'MEng', '6-3', 'Graduate', 4)
 ];

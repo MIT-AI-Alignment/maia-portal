@@ -317,7 +317,8 @@ export type Application = {
 };
 
 /** A file copied over from an application form: kept outside the site and served only to people allowed to read the application. */
-export type FileRef = { name: string; size?: number };
+/** `url` is only for example data: a file under the site, shown as is in place of the copied file. */
+export type FileRef = { name: string; size?: number; url?: string };
 export type ApplicationDetail = {
 	university?: string;
 	/** Whether they said they had applied before, in their words. */
