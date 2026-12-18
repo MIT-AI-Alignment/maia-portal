@@ -56,14 +56,14 @@
 	let order = START.order;
 	const reset = () => ({ review, status, feedback, order } = START);
 	$: filtered = review !== START.review || status !== START.status || feedback !== START.feedback || order !== START.order || !!query.trim();
-	// Hide what other reviewers said, to rate without being swayed; show the résumé beside the answers.
+	// Hide what other reviewers said, to rate without being swayed; show the résumé beside the answers (off until turned on).
 	// Preferences of this browser only.
 	const HIDE_KEY = 'maia-portal:hide-others-reviews';
-	const SIDE_KEY = 'maia-portal:resume-beside';
+	const SIDE_KEY = 'maia-portal:resume-beside-on';
 	let hideOthers = false;
-	let beside = true;
+	let beside = false;
 	onMount(() => {
-		try { hideOthers = localStorage.getItem(HIDE_KEY) === '1'; beside = localStorage.getItem(SIDE_KEY) !== '0'; } catch { /* storage refused */ }
+		try { hideOthers = localStorage.getItem(HIDE_KEY) === '1'; beside = localStorage.getItem(SIDE_KEY) === '1'; } catch { /* storage refused */ }
 	});
 	function setHideOthers(on: boolean) {
 		hideOthers = on;
@@ -71,7 +71,7 @@
 	}
 	function setBeside(on: boolean) {
 		beside = on;
-		try { on ? localStorage.removeItem(SIDE_KEY) : localStorage.setItem(SIDE_KEY, '0'); } catch { /* storage refused */ }
+		try { on ? localStorage.setItem(SIDE_KEY, '1') : localStorage.removeItem(SIDE_KEY); } catch { /* storage refused */ }
 	}
 
 	// How many applications each exec has reviewed this academic year (from August 1), and how many in the last week.

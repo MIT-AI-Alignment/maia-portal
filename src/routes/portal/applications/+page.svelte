@@ -40,17 +40,17 @@
 	const fileUrl = (a: Application, name: string) => `/portal/api/file/${a.id}/${encodeURIComponent(name)}`;
 	const href = (url: string) => (/^https?:/.test(url) ? url : `https://${url}`);
 	// The résumé (and any other file a browser can show) beside the answers, held in view while they scroll,
-	// as on the membership review. The same preference of this browser, so switching it off sticks for both.
+	// as on the membership review. Off until turned on; the same preference of this browser serves both pages.
 	const SHOWN = /\.(pdf|png|jpe?g|txt)$/i;
-	const SIDE_KEY = 'maia-portal:resume-beside';
-	let beside = true;
+	const SIDE_KEY = 'maia-portal:resume-beside-on';
+	let beside = false;
 	let sheet = 0;
 	onMount(() => {
-		try { beside = localStorage.getItem(SIDE_KEY) !== '0'; } catch { /* storage refused */ }
+		try { beside = localStorage.getItem(SIDE_KEY) === '1'; } catch { /* storage refused */ }
 	});
 	function setBeside(on: boolean) {
 		beside = on;
-		try { on ? localStorage.removeItem(SIDE_KEY) : localStorage.setItem(SIDE_KEY, '0'); } catch { /* storage refused */ }
+		try { on ? localStorage.setItem(SIDE_KEY, '1') : localStorage.removeItem(SIDE_KEY); } catch { /* storage refused */ }
 	}
 	const sheets = (a: Application) => (a.detail?.files ?? []).map(file => ({ name: file.name, src: file.url ?? fileUrl(a, file.name), shows: SHOWN.test(file.name) }));
 	// Résumés first, so the one opened is the résumé when there is one.
