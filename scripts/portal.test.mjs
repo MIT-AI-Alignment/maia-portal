@@ -670,7 +670,25 @@ test('a comment cannot be voted below the floor, and karma adds up a person\'s v
 	assert.equal(karma(d).get(author.id) - (karma(world).get(author.id) ?? 0), SCORE_FLOOR + 2);
 });
 
-import { HANDBOOK, fromMarkdown, toMarkdown } from '../src/lib/portal/handbook.ts';
+import { BOOKS, CHAPTERS, HANDBOOK, fromMarkdown, movedTo, toMarkdown } from '../src/lib/portal/handbook.ts';
+
+test('the handbook is four documents, each with chapters, and every chapter is in one of them', () => {
+	assert.deepEqual(BOOKS.map(book => book.id), ['logistics', 'programs', 'roles', 'community']);
+	for (const book of BOOKS) assert.ok(CHAPTERS.some(chapter => chapter.book === book.id), `${book.title} has chapters`);
+	assert.deepEqual(HANDBOOK.map(doc => doc.id), CHAPTERS.map(chapter => chapter.id));
+	for (const doc of HANDBOOK) assert.equal(doc.doc, BOOKS.find(book => book.id === doc.book)?.doc, `${doc.title} is in its document`);
+});
+
+test('old handbook addresses land on a chapter and section that exist', () => {
+	const slug = text => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+	for (const old of ['research', 'research/spar', 'operations', 'office/reimbursements-and-conference-travel', 'using/your-profile', 'using/starting-and-running-a-project']) {
+		const [chapter, section] = movedTo(old).split('/');
+		const doc = HANDBOOK.find(item => item.id === chapter);
+		assert.ok(doc, `${old} lands on a chapter`);
+		if (section) assert.ok(doc.sections.some(item => slug(item.heading) === section), `${old} lands on a section`);
+	}
+	assert.equal(movedTo('office/guests'), 'office/guests');
+});
 
 test('every handbook chapter survives the trip to Markdown and back', () => {
 	for (const { title, summary, sections, doc } of HANDBOOK) {

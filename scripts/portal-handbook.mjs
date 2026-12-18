@@ -1,4 +1,4 @@
-// Refreshes the handbook text from its three Google Docs, each with a tab per chapter (BOOKS
+// Refreshes the handbook text from its four Google Docs, each with a tab per chapter (BOOKS
 // and CHAPTERS in src/lib/portal/handbook.ts). Save a chapter's tab as Markdown to
 // tmp/handbook/<chapter id>.md and run this to rewrite the text the portal shows.
 // Chapters with no file are left as they are.

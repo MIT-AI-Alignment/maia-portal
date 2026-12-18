@@ -1,10 +1,10 @@
-// Handbook text shown at /portal/handbook/. The handbook is three Google Docs (BOOKS), each
+// Handbook text shown at /portal/handbook/. The handbook is four Google Docs (BOOKS), each
 // with a tab per chapter: edit a doc, save each changed tab as Markdown to
 // tmp/handbook/<chapter id>.md, then run scripts/portal-handbook.mjs to refresh handbookText.ts.
 
 export type HandbookDoc = {
 	id: string;
-	/** Which of the three documents it is in, and that document's Google Doc. */
+	/** Which of the four documents it is in, and that document's Google Doc. */
 	book: string;
 	doc?: string;
 	/** The chapter's tab in that doc. */
@@ -20,31 +20,54 @@ export { HANDBOOK } from './handbookText.ts';
 
 export const docUrl = (id: string, tab?: string) => `https://docs.google.com/document/d/${id}/edit${tab ? `?tab=${tab}` : ''}`;
 
-/** The handbook's three documents, each a Google Doc. */
+/** The handbook's four documents, each a Google Doc. */
 export const BOOKS: { id: string; title: string; about: string; doc: string }[] = [
-	{ id: 'operations', title: 'Operations', about: 'Programs, the office, research and the MAIA portal', doc: '1xFtMuExXQS3avu-pbN8P0WtRY2TarltCpvQGhxCVFRc' },
-	{ id: 'roles', title: 'Roles and expectations', about: 'What members, organizers, facilitators and leadership take on', doc: '1pruB8B8ZGNoKz4Xr1zjOJBQKNJ1uD3KW_4VK9aybqRQ' },
-	{ id: 'community', title: 'Community health', about: 'What MAIA is for and how we treat each other', doc: '1C9Uv5kOBPROB2vWx2kQ_mFQOglADRJ8bU1v7yxO7vbs' }
+	{ id: 'logistics', title: 'Logistics and operations', about: 'The office, card access, reimbursements, Slack and the portal', doc: '1v_V7BHxg880uQd-bsVtYw6fs-zbYPHa3zi9QX-Ztn9k' },
+	{ id: 'programs', title: 'Programs and events', about: 'AISF, member meetings, events, projects and signing up', doc: '1oBUY6UN695kKfQkNXhQTdNMB5GpUUlJn0Z1WDJ0a5ls' },
+	{ id: 'roles', title: 'Roles and expectations', about: 'What members, organizers, facilitators and leadership take on', doc: '13qIvlAKHTX3WdIt1PuhYaOdalj_JV-FMlSfT8n5bNuo' },
+	{ id: 'community', title: 'Community health', about: 'What MAIA is for and how we treat each other', doc: '1Cy8_mGMlDdtZOg0uYvTQhneywArtZLXCxqFc2__OOpE' }
 ];
 
 /** Every chapter in order: its document, its tab there, and the chapter it is a sub-tab of. */
 export const CHAPTERS: { id: string; book: string; tab: string; under?: string }[] = [
-	{ id: 'welcome', book: 'operations', tab: 't.lr9zwtxil8c0' },
-	{ id: 'programming', book: 'operations', tab: 't.87acgbw1olq8' },
-	{ id: 'office', book: 'operations', tab: 't.tnkjf1q3chaa' },
-	{ id: 'card', book: 'operations', tab: 't.y3ec68zf10nd', under: 'office' },
-	{ id: 'research', book: 'operations', tab: 't.jg5g80fablk4' },
-	{ id: 'portal', book: 'operations', tab: 't.9h5dqu9oilal' },
-	{ id: 'using', book: 'operations', tab: 't.t2ocekidhaki', under: 'portal' },
-	{ id: 'decisions', book: 'operations', tab: 't.gf4vssq90srx', under: 'portal' },
-	{ id: 'membership', book: 'roles', tab: 't.93o6ab4maocs' },
-	{ id: 'leadership', book: 'roles', tab: 't.x7u8xmevd096' },
-	{ id: 'organizer', book: 'roles', tab: 't.12xcixukn87t', under: 'leadership' },
-	{ id: 'titles', book: 'roles', tab: 't.zf1i682dxeby', under: 'leadership' },
-	{ id: 'facilitator', book: 'roles', tab: 't.l9ufdlmiljgh' },
-	{ id: 'mission', book: 'community', tab: 't.z9fvsdzd5nna' },
-	{ id: 'community', book: 'community', tab: 't.8uua4mucna5y' }
+	{ id: 'welcome', book: 'logistics', tab: 't.0' },
+	{ id: 'office', book: 'logistics', tab: 't.4jnjqt9q0r79' },
+	{ id: 'card', book: 'logistics', tab: 't.no9epgw1m0p3', under: 'office' },
+	{ id: 'travel', book: 'logistics', tab: 't.jfw7w77dkl5w' },
+	{ id: 'portal', book: 'logistics', tab: 't.sz5enz5lcous' },
+	{ id: 'using', book: 'logistics', tab: 't.9om0g1xjnbtl', under: 'portal' },
+	{ id: 'decisions', book: 'logistics', tab: 't.1y12tthic0ir', under: 'portal' },
+	{ id: 'programming', book: 'programs', tab: 't.0' },
+	{ id: 'aisf', book: 'programs', tab: 't.wn7otrl8xcfa' },
+	{ id: 'meetings', book: 'programs', tab: 't.ch1vaitusp5u' },
+	{ id: 'programs', book: 'programs', tab: 't.kyikrack897f' },
+	{ id: 'projects', book: 'programs', tab: 't.3e5sgkxnh5lf' },
+	{ id: 'signup', book: 'programs', tab: 't.ng4j3fan693' },
+	{ id: 'membership', book: 'roles', tab: 't.0' },
+	{ id: 'leadership', book: 'roles', tab: 't.369fcv8r1nto' },
+	{ id: 'organizer', book: 'roles', tab: 't.2w4phycysntl', under: 'leadership' },
+	{ id: 'titles', book: 'roles', tab: 't.jthxb85k0c8o', under: 'leadership' },
+	{ id: 'facilitator', book: 'roles', tab: 't.12y30546qme8' },
+	{ id: 'mission', book: 'community', tab: 't.0' },
+	{ id: 'community', book: 'community', tab: 't.xq1rlictgwtv' }
 ];
+
+// Addresses of chapters and sections that have moved, so old links still land on the right text.
+const MOVED: Record<string, string> = {
+	operations: 'welcome',
+	logistics: 'welcome',
+	research: 'programs/research',
+	'office/reimbursements-and-conference-travel': 'travel',
+	'using/your-profile': 'using/your-account',
+	'using/reading-and-posting-in-the-forum': 'using/the-forum',
+	'using/reactions-votes-and-karma': 'using/the-forum',
+	'using/working-on-a-project': 'projects/working-on-a-project',
+	'using/project-pages': 'projects/working-on-a-project',
+	'using/starting-and-running-a-project': 'projects/running-a-project'
+};
+
+/** Where a handbook address (chapter or chapter/section, without the #) points now. A section of a chapter that is gone goes to where the chapter went. */
+export const movedTo = (hash: string) => MOVED[hash] ?? MOVED[hash.split('/')[0]] ?? hash;
 
 /** A book's chapters, in order. */
 export const chaptersOf = <T extends { book: string }>(chapters: T[], book: string) => chapters.filter(chapter => chapter.book === book);

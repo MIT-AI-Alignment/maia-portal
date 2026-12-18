@@ -8,7 +8,7 @@
 	import { db, me } from '$lib/portal/store';
 	import Who from '$lib/portal/components/Who.svelte';
 	import { ROLES, type Role } from '$lib/portal/model';
-	import { BOOKS, HANDBOOK, chaptersOf, docUrl } from '$lib/portal/handbook';
+	import { BOOKS, HANDBOOK, chaptersOf, docUrl, movedTo } from '$lib/portal/handbook';
 	import RoleTag from '$lib/portal/components/RoleTag.svelte';
 
 	const ROLE_KEYS = Object.keys(ROLES) as Role[];
@@ -20,12 +20,13 @@
 	};
 	const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-	// The address names a chapter, and optionally a section of it: #member/what-you-get
-	$: hash = decodeURIComponent($page.url.hash.slice(1));
+	// The address names a chapter, and optionally a section of it: #membership/what-members-get.
+	// Addresses of chapters that have moved, such as #research, land where the text is now.
+	$: hash = movedTo(decodeURIComponent($page.url.hash.slice(1)));
 	$: id = hash.split('/')[0];
 	$: doc = HANDBOOK.find(item => item.id === id) ?? HANDBOOK[0];
 	$: live = LIVE[id];
-	// The three documents are tabs; the contents list the open one's chapters, sub-tabs under their chapter.
+	// The four documents are tabs; the contents list the open one's chapters, sub-tabs under their chapter.
 	$: book = live?.book ?? doc.book;
 	$: tops = chaptersOf(HANDBOOK, book).filter(item => !item.under);
 	$: subs = (parent: string) => [...HANDBOOK.filter(item => item.under === parent), ...Object.entries(LIVE).filter(([, item]) => item.under === parent).map(([key, item]) => ({ id: key, title: item.title, sections: [] }))];
