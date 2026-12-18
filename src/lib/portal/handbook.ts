@@ -24,7 +24,7 @@ export const docUrl = (id: string, tab?: string) => `https://docs.google.com/doc
 export const BOOKS: { id: string; title: string; about: string; doc: string }[] = [
 	{ id: 'logistics', title: 'Logistics and operations', about: 'The office, card access, reimbursements, Slack and the portal', doc: '1v_V7BHxg880uQd-bsVtYw6fs-zbYPHa3zi9QX-Ztn9k' },
 	{ id: 'programs', title: 'Programs and events', about: 'AISF, member meetings, events, projects and signing up', doc: '1oBUY6UN695kKfQkNXhQTdNMB5GpUUlJn0Z1WDJ0a5ls' },
-	{ id: 'roles', title: 'Roles and expectations', about: 'What members, organizers, facilitators and leadership take on', doc: '13qIvlAKHTX3WdIt1PuhYaOdalj_JV-FMlSfT8n5bNuo' },
+	{ id: 'roles', title: 'Roles and responsibilities', about: 'What members, organizers, facilitators and leadership take on', doc: '13qIvlAKHTX3WdIt1PuhYaOdalj_JV-FMlSfT8n5bNuo' },
 	{ id: 'community', title: 'Community health', about: 'What MAIA is for and how we treat each other', doc: '1Cy8_mGMlDdtZOg0uYvTQhneywArtZLXCxqFc2__OOpE' }
 ];
 

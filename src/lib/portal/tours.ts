@@ -141,7 +141,7 @@ export const TOURS: Tour[] = [
 	{
 		id: 'handbook', on: path => path === '/portal/handbook/',
 		steps: [
-			{ at: '.p-main .p-tabs', title: 'Documents', text: 'The handbook is four documents: Logistics and operations, Programs and events, Roles and expectations, and Community health.' },
+			{ at: '.p-main .p-tabs', title: 'Documents', text: 'The handbook is four documents: Logistics and operations, Programs and events, Roles and responsibilities, and Community health.' },
 			{ at: '.p-main nav', title: 'Chapters', text: 'The chapters of the open document. The open chapter lists its sections.' },
 			{ at: '.p-main article', title: 'Chapter', text: 'The open chapter. Its sections are listed beside it.' },
 			{ at: '.p-main .top .p-btn', title: 'Open in Google Docs', text: 'Each document is a Google Doc. Edits made there are copied here when the handbook is refreshed.' }

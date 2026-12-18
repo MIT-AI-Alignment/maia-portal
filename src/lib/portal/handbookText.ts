@@ -15,7 +15,7 @@ export const HANDBOOK: HandbookDoc[] = [
 				"items": [
 					"Logistics and Operations: the office, card access, reimbursements and travel, Slack and the portal.",
 					"Programs and Events: AI Safety Fundamentals, member meetings, the kinds of events we run, projects, and how to sign up.",
-					"Roles and Expectations: fellows, members, organizers, facilitators and the exec board, and what each takes on.",
+					"Roles and Responsibilities: fellows, members, organizers, facilitators and the exec board, and what each takes on.",
 					"Community Health: what MAIA is for and how we treat each other."
 				],
 				"text": [
@@ -403,13 +403,13 @@ export const HANDBOOK: HandbookDoc[] = [
 			{
 				"heading": "After AISF",
 				"text": [
-					"Everyone who finishes AISF is a fellow and stays one. Fellows can come to fellow events and explainers, and can apply for membership. The Membership chapter in Roles and Expectations says how."
+					"Everyone who finishes AISF is a fellow and stays one. Fellows can come to fellow events and explainers, and can apply for membership. The Membership chapter in Roles and Responsibilities says how."
 				]
 			},
 			{
 				"heading": "Facilitating",
 				"text": [
-					"Facilitators are organizers for the term they facilitate. Facilitating AISF, in Roles and Expectations, covers the role."
+					"Facilitators are organizers for the term they facilitate. Facilitating AISF, in Roles and Responsibilities, covers the role."
 				]
 			}
 		]
@@ -573,7 +573,7 @@ export const HANDBOOK: HandbookDoc[] = [
 			{
 				"heading": "For membership",
 				"text": [
-					"Fellows can apply from their Account page in the portal. Membership, in Roles and Expectations, says what we look for."
+					"Fellows can apply from their Account page in the portal. Membership, in Roles and Responsibilities, says what we look for."
 				]
 			},
 			{
@@ -945,7 +945,7 @@ export const HANDBOOK: HandbookDoc[] = [
 			{
 				"heading": "CBAI",
 				"text": [
-					"CBAI is a nonprofit that supports research and programs on reducing risks from advanced AI. It is the parent organization of both MAIA and AISST, and employs the staff listed under Leadership in Roles and Expectations."
+					"CBAI is a nonprofit that supports research and programs on reducing risks from advanced AI. It is the parent organization of both MAIA and AISST, and employs the staff listed under Leadership in Roles and Responsibilities."
 				]
 			},
 			{
