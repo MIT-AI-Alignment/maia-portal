@@ -67,6 +67,8 @@
 .portal .p-twist i.shut { transform: rotate(-90deg); }
 .portal .p-twist { position: absolute; top: 4px; right: 4px; }
 .portal .p-sub { display: flex; flex-direction: column; gap: inherit; }
+/* Applications and Admin, below the sections. */
+.portal .p-nav-end { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--maia-border); }
 /* A section's label (Programs, Projects) opens the page listing them all. */
 .portal .p-nav a.p-nav-head {
 	margin-top: 8px; padding: 12px 10px 4px; border-radius: 0; font-size: 13px; color: var(--maia-muted);

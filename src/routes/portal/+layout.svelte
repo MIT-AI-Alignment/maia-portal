@@ -231,9 +231,12 @@
 		can($me?.role, 'directory')
 			? { href: '/portal/people/', label: 'Community', icon: 'fa-solid fa-user-group', phone: true }
 			: { href: '/portal/meet/', label: 'Meetups', icon: 'fa-solid fa-mug-hot', phone: true },
+	] as Item[];
+	// Below Programs and Projects, what only exec and Operations use: Applications, then Admin last.
+	$: tools = [
+		...(reviews ? [{ href: '/portal/membership/', label: 'Applications', short: 'Apps', icon: 'fa-solid fa-user-check', phone: false }] : []),
 		// One entry for Operations (Food, for the Operations title and exec) and, for exec, its Checks tab.
-		...(runsOperations($me ?? undefined) ? [{ href: '/portal/operations/', label: 'Admin', icon: 'fa-solid fa-clipboard-check', phone: true }] : []),
-		...(reviews ? [{ href: '/portal/membership/', label: 'Applications', short: 'Apps', icon: 'fa-solid fa-user-check', phone: false }] : [])
+		...(runsOperations($me ?? undefined) ? [{ href: '/portal/operations/', label: 'Admin', icon: 'fa-solid fa-clipboard-check', phone: true }] : [])
 	] as Item[];
 	// On a phone the menu under More shows every project's pages as buttons, whatever the sidebar remembers.
 	let phone = false;
@@ -244,7 +247,7 @@
 		{ id: 'programs', href: '/portal/programs/', label: 'Programs', icon: 'fa-solid fa-person-chalkboard', phone: false, entries: programs },
 		...(jobs ? [{ id: 'projects', href: '/portal/projects/', label: 'Projects', icon: 'fa-solid fa-shapes', phone: false, entries: projects }] : [])
 	];
-	$: nav = [...general, ...sections, ...programs, ...projects];
+	$: nav = [...general, ...sections, ...programs, ...projects, ...tools];
 
 	// A count sits on an entry with something waiting.
 	$: waiting = person ? notices($db, person) : [];
@@ -389,6 +392,17 @@
 							{#if !section.entries.length}<span class="p-nav-none">None</span>{/if}
 						</div>
 					{/each}
+					{#if tools.length}
+						<div class="p-sub p-nav-end">
+							{#each tools as item}
+								<a href={item.href} class:extra={!item.phone} aria-current={current(item.href, $page.url.pathname) ? 'page' : undefined} title={ABOUT[item.href] ?? item.label} data-tip-label={item.label} data-tip-side="right">
+									{#if current(item.href, $page.url.pathname)}<span class="p-pill" in:receive={{ key: 'nav' }} out:send={{ key: 'nav' }}></span>{/if}
+									<i class={item.icon} aria-hidden="true"></i><span class="long">{item.label}</span><span class="short">{item.short ?? item.label}</span>
+									{#if counts[item.href]}<span class="p-count" title="{counts[item.href]} waiting">{counts[item.href]}</span>{/if}
+								</a>
+							{/each}
+						</div>
+					{/if}
 					<button title="Show the rest of the menu" type="button" class="more-toggle" aria-expanded={more} class:active={moreActive || more} on:click={() => (more = !more)}>
 						<i class="fa-solid fa-ellipsis" aria-hidden="true"></i><span>More</span>
 					</button>
