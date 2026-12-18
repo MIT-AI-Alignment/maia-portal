@@ -17,7 +17,9 @@ import type {
 
 export { canMeet, canSee, cohortSessions, cohortSize, isMitEmail, pairingPool } from './actions';
 
-const DB_KEY = 'maia-portal:db:v2';
+// Raised when the example data gains records an older copy in the browser would hide (v3: résumés to review).
+const DB_KEY = 'maia-portal:db:v3';
+if (browser) try { localStorage.removeItem('maia-portal:db:v2'); } catch { /* storage refused */ }
 const SESSION_KEY = 'maia-portal:session';
 const API = '/portal/api';
 
