@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Who from '$lib/portal/components/Who.svelte';
+	import { splitScreen } from '$lib/portal/split';
 	// Membership applications, synced from the application form. Exec sees all of them: each
 	// saves one decision with a comment and sees what the other reviewers said. A fellow's
 	// facilitators see the application and its status and say what they know of the fellow
@@ -333,7 +334,7 @@
 					{@const viewing = beside && files.some(file => file.shows) ? files[sheet] ?? files[0] : null}
 					<div class="detail" class:split={!!viewing}>
 						{#if viewing}
-							<div class="viewer">
+							<div class="viewer" use:splitScreen>
 								<div class="viewer-bar">
 									<span class="sheets">
 										{#each files as file, index}<button type="button" class="sheet p-small" class:on={file === viewing} title={file.name} on:click={() => (sheet = index)}>{file.name}</button>{/each}
@@ -658,9 +659,12 @@
 	}
 	/* With the résumé beside them, the answers and the review boxes share the left column and the résumé
 	   keeps to the right, held in view while the left side scrolls. */
-	.detail.split { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
-	.detail.split > dl, .detail.split > .aside { grid-column: 1; }
-	.viewer { grid-column: 2; grid-row: 1 / span 2; align-self: start; position: sticky; top: 12px; display: flex; flex-direction: column; height: calc(100vh - 24px); min-height: 480px; margin-top: 12px; border: 1px solid var(--maia-border); border-radius: 8px; overflow: hidden; }
+	.detail.split { grid-template-columns: minmax(0, 1fr); }
+	.viewer { display: flex; flex-direction: column; height: 75vh; margin-top: 12px; border: 1px solid var(--maia-border); border-radius: 8px; overflow: hidden; }
+	/* Moved by splitScreen to the right half of the window, full height. */
+	.viewer:global(.split-screen) { position: fixed; top: 0; right: 0; bottom: 0; width: 50vw; height: auto; margin: 0; z-index: 1000; border: 0; border-left: 1px solid var(--maia-border); border-radius: 0; background: var(--maia-canvas); }
+	/* Open and Hide at the left of its bar there, clear of anything floating at the window's top right. */
+	:global(.split-screen) .viewer-bar > :is(a, button) { order: -1; }
 	.viewer-bar { display: flex; align-items: center; gap: 12px; padding: 6px 10px; border-bottom: 1px solid var(--maia-border); }
 	.sheets { flex: 1; display: flex; gap: 4px; min-width: 0; overflow-x: auto; }
 	.sheet { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 8px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--maia-muted); cursor: pointer; }
@@ -674,7 +678,5 @@
 	.ticks { display: inline-flex; flex-wrap: wrap; gap: 6px 16px; }
 	@media (max-width: 900px) {
 		.detail, .detail.split { grid-template-columns: 1fr; gap: 8px; }
-		.detail.split > dl, .detail.split > .aside, .viewer { grid-column: 1; }
-		.viewer { grid-row: auto; position: static; height: 75vh; }
 	}
 </style>

@@ -552,3 +552,12 @@ html.p-app .portal .p-table tbody tr:active { background: var(--p-hover); }
 	html.p-app .portal .p-guide span { display: none; }
 }
 @keyframes p-sheet-in { from { opacity: 0; transform: translateY(12px); } }
+
+/* A résumé open beside an application takes the right half of the window and the application the left,
+   with the sidebar put away while it is open (split.ts). */
+@media (min-width: 901px) {
+	html.resume-split .portal .p-shell { grid-template-columns: minmax(0, 1fr); }
+	html.resume-split .portal .p-side { display: none; }
+	html.resume-split .portal .p-main { padding-right: 50vw; }
+	html.resume-split .portal .p-main .p-page { padding-left: 24px; padding-right: 24px; }
+}
