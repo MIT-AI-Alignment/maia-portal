@@ -166,7 +166,7 @@
 <div class="p-page narrow">
 	<!-- A draft is opened from Applications, to see it as members will. -->
 	{#if form?.draft}<a class="p-back" href="/portal/membership/?tab=check-in"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Applications</a>
-	{:else}<a class="p-back" href={guest ? '/portal/login/' : '/portal/account/?tab=links'}><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>{guest ? 'Sign in' : 'Forms'}</a>{/if}
+	{:else}<a class="p-back" href={guest ? '/portal/login/' : '/portal/account/?tab=forms'}><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>{guest ? 'Sign in' : 'Forms'}</a>{/if}
 	{#if !open}
 		<div class="p-head"><h1>{form?.title ?? 'No such form'}</h1></div>
 		<p class="p-muted">{form ? 'This form is for members.' : 'There is no form at this address.'}</p>

@@ -1477,13 +1477,6 @@ test('projects: leads change or delete the hours the portal counts on its own', 
 	assert.equal(ACTIONS.editLogEntry(ctx(lead, d), project(d).id, auto.id, { date: auto.date, hours: 3, text: 'back' }).projects.find(p => p.tool === 'aisf').log.filter(entry => !entry.hidden).length, project(world).log.length);
 });
 
-test('exec links are shown to real exec only', async () => {
-	const { execLinksFor } = await import('../src/lib/portal/forms.ts');
-	assert.equal(execLinksFor({ id: 'p1', role: 'exec' }).length, 1);
-	assert.equal(execLinksFor({ id: 'p1', role: 'organizer' }).length, 0);
-	assert.equal(execLinksFor({ id: 'example-exec', role: 'exec' }).length, 0);
-});
-
 test('someone reminded about a quiet project and still silent is marked inactive, told, and can undo it', async () => {
 	const { autoInactive } = await import('../src/lib/portal/actions.ts');
 	const { GRACE_DAYS, daysQuiet, automatic } = await import('../src/lib/portal/projects.ts');

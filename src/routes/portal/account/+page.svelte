@@ -9,7 +9,7 @@
 	import { CONTACT, ROLES, notifiedBy, standing, type Contact, type PortalEvent } from '$lib/portal/model';
 	import { COURSES, COURSE_OPTIONS, YEARS } from '$lib/portal/courses';
 	import { classOf, plainYear } from '$lib/portal/studies';
-	import { execLinksFor, formsFor } from '$lib/portal/forms';
+	import { formsFor } from '$lib/portal/forms';
 	import { BOOKS, HANDBOOK, chaptersOf } from '$lib/portal/handbook';
 	import Select from '$lib/portal/components/Select.svelte';
 	import { shortDay } from '$lib/portal/format';
@@ -130,12 +130,12 @@
 		{ label: 'Participating', value: participating.length ? '' : 'No programs', links: participating, tone: 'muted' }
 	] as { label: string; value: string; tone: Tone; links?: { label: string; href: string }[] }[];
 	// ?tab=history opens the History tab (old /portal/history/ links land here). Links sent before the
-	// tabs were renamed (?tab=thanks), or before Notifications
-	// moved onto Profile, still open the right one.
-	const TAB_NAMES = { profile: 'Profile', links: 'Links', appreciation: 'Appreciation', history: 'History' } as const;
+	// tabs were renamed (?tab=thanks), before Notifications moved onto Profile, or to the old Links tab
+	// (now Handbook and Forms), still open the right one.
+	const TAB_NAMES = { profile: 'Profile', handbook: 'Handbook', forms: 'Forms', appreciation: 'Appreciation', history: 'History' } as const;
 	type Tab = keyof typeof TAB_NAMES;
 	const TABS = Object.keys(TAB_NAMES) as Tab[];
-	const OLD: Record<string, Tab> = { thanks: 'appreciation', account: 'profile', notifications: 'profile', forms: 'links' };
+	const OLD: Record<string, Tab> = { thanks: 'appreciation', account: 'profile', notifications: 'profile', links: 'forms' };
 	$: asked = $page.url.searchParams.get('tab') ?? '';
 	$: tab = (Object.hasOwn(TAB_NAMES, asked) ? asked : OLD[asked] ?? 'profile') as Tab;
 	const show = (to: Tab) => goto(to === 'profile' ? '?' : `?tab=${to}`, { replaceState: true, noScroll: true, keepFocus: true });
@@ -164,8 +164,7 @@
 		<HistoryView />
 	{:else if tab === 'appreciation'}
 		<ThanksView />
-	{:else if tab === 'links'}
-		<h2 class="set">Handbook</h2>
+	{:else if tab === 'handbook'}
 		<div class="forms">
 			{#each BOOKS as book (book.id)}
 				<section class="p-card p-pad formcard">
@@ -175,7 +174,7 @@
 				</section>
 			{/each}
 		</div>
-		<h2 class="set">Forms</h2>
+	{:else if tab === 'forms'}
 		<div class="forms">
 			{#each formsFor(person.role) as form (form.url)}
 				<section class="p-card p-pad formcard">
@@ -189,18 +188,6 @@
 				</section>
 			{/each}
 		</div>
-		{#if execLinksFor(person).length}
-			<h2 class="set">Exec</h2>
-			<div class="forms">
-				{#each execLinksFor(person) as link (link.url)}
-					<section class="p-card p-pad formcard">
-						<h3>{link.label}</h3>
-						<p class="p-small p-muted">{link.about}</p>
-						<a class="p-btn small" href={link.url} target="_blank" rel="noopener" title="Open {link.label} in a new tab">Open</a>
-					</section>
-				{/each}
-			</div>
-		{/if}
 	{:else}
 	<div class="p-stack">
 		<section class="p-card">
@@ -311,8 +298,6 @@
 <style>
 	.out { display: flex; justify-content: flex-end; margin-top: 24px; }
 	.forms { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
-	.set { font-size: 15px; margin: 0 0 10px; }
-	.forms + .set { margin-top: 28px; }
 	.formcard h3 { font-size: 16px; margin: 0; }
 	.diet { gap: 6px; }
 	.diet .note { margin: 0; }

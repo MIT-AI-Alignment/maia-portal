@@ -1,6 +1,6 @@
 // Forms listed on the Account page. Each is a page of the portal (portalForms.ts), except Compute: its page is built
 // (/portal/forms/compute/), and CBAI's own form stays linked until the portal's token can write to their base.
-import { can, isExample, type Role } from './model.ts';
+import { can, type Role } from './model.ts';
 
 export type FormLink = { label: string; about: string; url: string; members?: boolean };
 
@@ -22,10 +22,3 @@ export const FORMS: FormLink[] = [
 /** The forms this role is shown: some are for members and up. */
 export const formsFor = (role: Role) => FORMS.filter(form => !form.members || can(role, 'jobs'));
 
-/** Documents only exec are shown. Each is in the shared drive, which decides who can open it. */
-export const EXEC_LINKS: FormLink[] = [
-	{ label: 'MAIA exec accounts', about: 'Spreadsheet of MAIA’s accounts', url: 'https://docs.google.com/spreadsheets/d/1fTjIBnUK42SKnJ6xliQ3p8bsTfBLH6KVC_MwBbq6JCU/edit' }
-];
-
-/** Exec's links, for a real exec: example accounts are shown none. */
-export const execLinksFor = (person: { id: string; role: Role }) => (person.role === 'exec' && !isExample(person.id) ? EXEC_LINKS : []);
