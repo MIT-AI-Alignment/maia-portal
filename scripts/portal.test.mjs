@@ -1638,10 +1638,18 @@ test('every form can be answered, and only support is open to someone signed out
 		const full = Object.fromEntries(form.fields.map(f => [f.id, f.options ? f.options[0] : answer[f.type] ?? '']));
 		assert.deepEqual(problems(form, full, day, true), {}, id);
 		assert.equal(mayFill(form, undefined), id === 'support', id);
-		assert.ok(mayFill(form, 'member'), id);
+		assert.equal(mayFill(form, 'member'), !form.draft, id);
+		assert.ok(mayFill(form, 'exec'), id);
 	}
 	assert.ok(!mayFill(PORTAL_FORMS['member-referral'], 'fellow'));
 	assert.ok(mayFill(PORTAL_FORMS.travel, 'fellow'));
+});
+test('the spring check-in asks the rest only of members who are staying', () => {
+	const form = PORTAL_FORMS['spring-check-in'];
+	const ids = answers => asked(form, answers).map(f => f.id);
+	assert.deepEqual(ids({ staying: 'Leaving MAIA' }), ['staying', 'why']);
+	assert.ok(['campus', 'section', 'facilitate', 'now'].every(id => ids({ staying: 'Yes' }).includes(id)));
+	assert.deepEqual(Object.keys(problems(form, { staying: 'Taking the semester off' }, '2026-12-16')), []);
 });
 test('questions follow the answers before them, and dates and ticks are checked', () => {
 	const { compute, travel, support, feedback } = PORTAL_FORMS;

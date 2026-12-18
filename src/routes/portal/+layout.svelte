@@ -182,7 +182,7 @@
 		'/portal/operations/': 'What people cannot eat, by AISF cohort and for everyone; for exec, the setup checks and View as.',
 		'/portal/checks/': 'Setup checks: what is connected and what still needs attention.',
 		'/portal/aisf/': 'Your AISF cohort: sessions, readings and attendance.',
-		'/portal/membership/': 'Membership applications waiting for review.'
+		'/portal/membership/': 'Membership applications and the spring check-in.'
 	};
 
 	$: jobs = can($me?.role, 'jobs');
@@ -197,12 +197,12 @@
 	$: runs = !!person && runsAisf($db, person);
 	$: facilitation = $db.projects.find(p => p.tool === 'aisf' && p.status === 'active');
 	$: aisfPages = runs ? aisfViews($db, person!).filter(view => view.id !== 'mine').map(view => ({ ...view, href: `/portal/aisf/?view=${view.id}` })) : [];
-	// Member applications are the exec board's. Facilitators give context on their own fellows under AISF.
+	// Applications (membership and the spring check-in) are the exec board's own entry. Facilitators give
+	// context on their own fellows under AISF.
 	$: reviews = !!person && can(person.role, 'approvals');
 	// Programs that are kept as projects (Doing Good in the Age of AGI) sit under Programs for the people on them.
 	$: joined = person ? $db.projects.filter(p => p.status === 'active' && (onProject(p, person.id) || (runs && p === facilitation))).sort((a, b) => a.name.localeCompare(b.name)) : [];
 	$: mine = joined.filter(p => p.tool !== 'activity');
-	$: membership = $db.projects.find(p => p.tool === 'membership' && p.status === 'active');
 	$: programs = [
 		...(fellow ? [{
 			id: 'aisf', href: '/portal/aisf/', label: 'AISF', icon: 'fa-solid fa-graduation-cap', phone: !jobs,
@@ -218,16 +218,10 @@
 		...mine.map((project): Entry => ({
 			id: project.id, href: `/portal/projects/${project.id}/`, label: project.name, icon: project.icon, phone: false,
 			// Beneath a project: its own pages (the Overview is on the project's page), and for the
-			// applications projects, the applications.
-			views: [...(project === facilitation ? aisfPages : []), ...otherPages(project, person!).map(item => ({ id: item.id, label: item.title })), ...(project.tool === 'membership' ? [{ id: 'applications', label: 'Applications', href: '/portal/membership/' }] : []), ...(project.tool === 'applications' && directsAisf($db, person!) ? [{ id: 'applications', label: 'Application review', href: '/portal/applications/' }] : [])],
+			// AISF logistics project, the AISF application review.
+			views: [...(project === facilitation ? aisfPages : []), ...otherPages(project, person!).map(item => ({ id: item.id, label: item.title })), ...(project.tool === 'applications' && directsAisf($db, person!) ? [{ id: 'applications', label: 'Application review', href: '/portal/applications/' }] : [])],
 			home: '', base: `/portal/projects/${project.id}/`, param: 'page'
-		})),
-		// Reviewers who are not on the applications project still get it: the project's page
-		// (its people and activity are open to everyone with Projects), with the applications beneath.
-		...(reviews && !mine.some(p => p.tool === 'membership') ? [{
-			id: 'membership', href: membership ? `/portal/projects/${membership.id}/` : '/portal/membership/', label: membership?.name ?? 'Member apps', short: 'Members', icon: membership?.icon ?? 'fa-solid fa-user-check', phone: false,
-			views: membership ? [{ id: 'applications', label: 'Applications', href: '/portal/membership/' }] : [], home: '', base: membership ? `/portal/projects/${membership.id}/` : '', param: 'page'
-		} as Entry] : [])
+		}))
 	];
 	$: general = [
 		{ href: '/portal/', label: 'Dashboard', short: 'Home', icon: 'fa-solid fa-house', phone: true },
@@ -238,7 +232,8 @@
 			? { href: '/portal/people/', label: 'Community', icon: 'fa-solid fa-user-group', phone: true }
 			: { href: '/portal/meet/', label: 'Meetups', icon: 'fa-solid fa-mug-hot', phone: true },
 		// One entry for Operations (Food, for the Operations title and exec) and, for exec, its Checks tab.
-		...(runsOperations($me ?? undefined) ? [{ href: '/portal/operations/', label: 'Admin', icon: 'fa-solid fa-clipboard-check', phone: true }] : [])
+		...(runsOperations($me ?? undefined) ? [{ href: '/portal/operations/', label: 'Admin', icon: 'fa-solid fa-clipboard-check', phone: true }] : []),
+		...(reviews ? [{ href: '/portal/membership/', label: 'Applications', short: 'Apps', icon: 'fa-solid fa-user-check', phone: false }] : [])
 	] as Item[];
 	// On a phone the menu under More shows every project's pages as buttons, whatever the sidebar remembers.
 	let phone = false;
@@ -260,8 +255,7 @@
 		'/portal/people/': waiting.filter(n => n.href === '/portal/meet/').length,
 		'/portal/projects/': waiting.filter(n => n.href === '/portal/projects/').length,
 		'/portal/membership/': waiting.filter(n => n.href === '/portal/membership/').length,
-		...(membership ? { [`/portal/projects/${membership.id}/`]: waiting.filter(n => n.href === '/portal/membership/').length } : {}),
-		...Object.fromEntries(joined.map(p => [`/portal/projects/${p.id}/`, waiting.filter(n => n.href === `/portal/projects/${p.id}/` || (p.tool === 'membership' && n.href === '/portal/membership/') || (p === facilitation && n.href.startsWith('/portal/aisf/?view='))).length]))
+		...Object.fromEntries(joined.map(p => [`/portal/projects/${p.id}/`, waiting.filter(n => n.href === `/portal/projects/${p.id}/` || (p === facilitation && n.href.startsWith('/portal/aisf/?view='))).length]))
 	} as Record<string, number>;
 
 	// Remembered per browser: whether the sidebar is folded down to icons (`rail`), how

@@ -445,8 +445,6 @@ const projects = [
 		{ leadIds: directors, pages: [{ id: 'aisf-curriculum-overview', title: 'Overview', kind: 'notes', columns: [], rows: [], body: `Choosing and editing the weekly readings, and writing the facilitator guide for each session.\n\n[Public curriculum](https://mitaialignment.org/aisf/)` }] }),
 	project('aisf-facilitation', 'AISF facilitation', 'Running the weekly cohort sessions: attendance, make-ups, and keeping fellows engaged.',
 		{ leadIds: directors, contributorIds: facilitatorIds.filter(id => !directors.includes(id)), tool: 'aisf' }),
-	project('member-applications', 'Member apps', 'Reading applications to become a MAIA member and deciding on them.',
-		{ leadIds: execIds, visibility: 'exec', open: false, tool: 'membership' }),
 	project('speaker-events', 'Speaker events', 'Guest talks: inviting speakers, booking rooms and getting people in the door.',
 		{ leadIds: titled('Speaker events lead'), visibility: 'members' }),
 	// More projects found by hand (tmp/projects.json: [{ id, name, summary, leads: [names], contributors: [names], visibility, tool }]).

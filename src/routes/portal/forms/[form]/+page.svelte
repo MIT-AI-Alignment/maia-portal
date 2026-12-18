@@ -89,7 +89,7 @@
 
 	const said = async (response: Response) => ((await response.json().catch(() => null)) as { message?: string } | null)?.message;
 	async function send() {
-		if (!open || sending || reading) return;
+		if (!open || open.draft || sending || reading) return;
 		failed = '';
 		const fileField = open.fields.find(field => field.type === 'files');
 		if (!record) {
@@ -164,7 +164,9 @@
 <svelte:head><title>{form?.title ?? 'Form'} | MAIA portal</title></svelte:head>
 
 <div class="p-page narrow">
-	<a class="p-back" href={guest ? '/portal/login/' : '/portal/account/?tab=links'}><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>{guest ? 'Sign in' : 'Forms'}</a>
+	<!-- A draft is opened from Applications, to see it as members will. -->
+	{#if form?.draft}<a class="p-back" href="/portal/membership/?tab=check-in"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Applications</a>
+	{:else}<a class="p-back" href={guest ? '/portal/login/' : '/portal/account/?tab=links'}><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>{guest ? 'Sign in' : 'Forms'}</a>{/if}
 	{#if !open}
 		<div class="p-head"><h1>{form?.title ?? 'No such form'}</h1></div>
 		<p class="p-muted">{form ? 'This form is for members.' : 'There is no form at this address.'}</p>
@@ -254,7 +256,7 @@
 			{#if guest}<div class="trap" aria-hidden="true"><input type="text" name="site" tabindex="-1" autocomplete="off" bind:value={site} /></div>{/if}
 			<footer>
 				{#if failed}<p class="p-error" role="alert">{failed}</p>{/if}
-				<button type="submit" class="p-btn primary" disabled={sending || !!reading}>{sending ? 'Sending…' : record ? 'Try the files again' : open.send}</button>
+				<button type="submit" class="p-btn primary" disabled={sending || !!reading || open.draft} title={open.draft ? 'Not open to members yet' : undefined}>{sending ? 'Sending…' : record ? 'Try the files again' : open.send}</button>
 			</footer>
 		</form>
 	{/if}
@@ -286,7 +288,7 @@
 	.money > span { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--maia-muted); }
 	.money .p-input { padding-left: 25px; }
 
-	.switch { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--maia-border); border-radius: 6px; overflow: hidden; background: var(--maia-canvas); }
+	.switch { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border: 1px solid var(--maia-border); border-radius: 6px; overflow: hidden; background: var(--maia-canvas); }
 	.switch label { position: relative; display: flex; align-items: center; justify-content: center; min-height: 38px; padding: 6px 10px; text-align: center; font-size: 14px; font-weight: 600; color: var(--maia-muted); cursor: pointer; transition: background-color 140ms ease, color 140ms ease; }
 	.switch label + label { border-left: 1px solid var(--maia-border); }
 	.switch label:hover { color: var(--maia-ink); }

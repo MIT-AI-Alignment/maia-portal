@@ -42,7 +42,7 @@ export function groupOf(d: Database, notice: Pick<Notice, 'href'>): string {
 	if (project) return project.name;
 	if (notice.href.startsWith('https://calendar.google.com/') || notice.href === INVITES) return 'Your calendar';
 	if (notice.href.startsWith('/portal/aisf/')) return d.projects.find(p => p.tool === 'aisf')?.name ?? 'AISF';
-	if (notice.href.startsWith('/portal/membership/')) return 'Member apps';
+	if (notice.href.startsWith('/portal/membership/')) return 'Applications';
 	if (notice.href.startsWith('/portal/meet/')) return 'Meetups';
 	if (notice.href.startsWith('/portal/projects/')) return 'Projects';
 	return 'Other';

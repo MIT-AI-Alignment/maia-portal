@@ -27,7 +27,8 @@
 		'/portal/meet': { title: 'Meetups', intro: 'Getting to know people: one-on-ones, weekly pairs, group dinners and Bigs and Littles.', sections: ['Meetups'] },
 		'/portal/meet/availability': { title: 'When you can meet', intro: 'Mark the times you are usually free. Pairings and dinners are scheduled from them.', sections: ['Meetups'] },
 		'/portal/aisf': { title: 'AI Safety Fundamentals', intro: 'The fellowship: cohorts, sessions, attendance and readings.', sections: ['Taking attendance (facilitators)', 'Missing a session (facilitators)'] },
-		'/portal/membership': { title: 'Member applications', intro: 'Applications to become a member, for exec to review.', sections: ['Reviewing member applications'] },
+		'/portal/membership': { title: 'Applications', intro: 'Membership applications and the spring check-in, for exec to review.', sections: ['Reviewing member applications'] },
+		'/portal/forms/spring-check-in': { title: 'Spring check-in', intro: 'Asked of every active member at the start of spring term. Not open to members yet.' },
 		'/portal/applications': { title: 'Application review', intro: 'This term’s AISF applications, with each director’s stance, the AI reviews and scores.' },
 		'/portal/account': { title: 'Account', intro: 'Your status, role, details and notification settings. The other tabs have links to the handbook and forms, appreciation and your record by term.', sections: ['Your profile'] },
 		'/portal/forms/reimbursement': {

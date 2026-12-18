@@ -8,7 +8,8 @@ import { allowVisitor, sender } from '$lib/server/portal/formSender';
 
 export async function POST({ params, request, cookies, getClientAddress }) {
 	const form = Object.hasOwn(PORTAL_FORMS, params.form) ? PORTAL_FORMS[params.form] : null;
-	if (!form || !formsConnected()) error(404, 'This form is not connected.');
+	// A draft has nowhere to go yet.
+	if (!form || form.draft || !formsConnected()) error(404, 'This form is not connected.');
 	const person = await sender(cookies, form);
 	if (!mayFill(form, person?.role)) error(403, 'This form is for members.');
 	const raw = await request.text();

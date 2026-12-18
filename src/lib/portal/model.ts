@@ -545,6 +545,7 @@ export type Project = {
 	pages: ProjectPage[];
 	/** A built-in workspace that belongs to this project, e.g. the AISF pages. 'activity': a programme people take
 	 *  part in (its leads facilitate, its contributors are the participants), listed under Programs, not Projects. */
+	/** `membership` was the old Member apps project; member applications are exec's Applications page now, and view.ts sends no such project. */
 	tool?: 'aisf' | 'membership' | 'applications' | 'activity';
 	proposedBy: string;
 	createdAt: string;

@@ -251,11 +251,6 @@ const drafts: Project[] = [
 		log: [{ id: 'l5', authorId: 'kmensah', date: '2026-11-12', hours: 1, text: 'followed up with fellows who missed two weeks', at: '2026-11-12T23:00:00.000Z' }]
 	},
 	{
-		...base, id: 'p-membership', name: 'Member apps', visibility: 'exec', open: false, tool: 'membership', proposedBy: 'mokafor', createdAt: '2026-09-01T15:00:00.000Z',
-		summary: 'Reading applications to become a MAIA member and deciding on them.',
-		leadIds: ['mokafor', 'dreyes'], contributorIds: [], log: []
-	},
-	{
 		...base, id: 'p-speakers', name: 'Speaker events', visibility: 'members', proposedBy: 'kmensah', createdAt: '2026-09-11T18:00:00.000Z',
 		summary: 'Guest talks: inviting speakers, booking rooms and getting people in the door.',
 		leadIds: ['kmensah'], contributorIds: ['lferrei'], requestIds: ['praman'],

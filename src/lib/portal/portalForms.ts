@@ -29,6 +29,8 @@ export type FormField = {
 export type PortalForm = {
 	title: string; send: string; sent: string; fields: FormField[];
 	members?: boolean;
+	/** Still being written: only exec can open it, and it cannot be sent. */
+	draft?: boolean;
 	/** Open to people who are not signed in. */
 	open?: boolean;
 	/** Whether these answers are kept without saying whose they are. */
@@ -43,6 +45,13 @@ export const ticked = (answer = '') => answer.split('\n').filter(Boolean);
 const NO_ACCOUNT = "I should have an account but don't";
 const EARLIER = 'Earlier involvement is missing';
 const missing = (answers: Answers) => [NO_ACCOUNT, EARLIER].some(request => ticked(answers.request).includes(request));
+
+// The spring check-in asks the rest only of members who are staying.
+export const STAYING = ['Yes', 'Taking the semester off', 'Leaving MAIA'];
+export const SECTIONS = ['In the office', 'On campus', 'Either'];
+export const HELP = ['Speaker events', 'Socials', 'AISF curriculum', 'Research projects', 'Outreach and recruiting', 'Operations'];
+const staying = (answers: Answers) => answers.staying === 'Yes';
+const leaving = (answers: Answers) => !!answers.staying && answers.staying !== 'Yes';
 
 export const PORTAL_FORMS: Record<string, PortalForm> = {
 	reimbursement: {
@@ -121,6 +130,20 @@ export const PORTAL_FORMS: Record<string, PortalForm> = {
 			{ id: 'help', label: 'What is one thing MAIA could do for you this year?', type: 'text' }
 		]
 	},
+	// Asked of every active member at the start of spring term. Exec read the answers under Applications.
+	'spring-check-in': {
+		title: 'Spring check-in', members: true, draft: true, send: 'Send check-in', sent: 'Check-in sent',
+		fields: [
+			{ id: 'staying', label: 'Are you staying a member this spring?', type: 'switch', options: STAYING, start: 'Yes' },
+			{ id: 'why', label: 'Anything you want exec to know?', type: 'text', optional: true, when: leaving },
+			{ id: 'campus', label: 'Will you be in Cambridge this spring?', type: 'switch', options: ['Yes', 'No'], start: 'Yes', when: staying },
+			{ id: 'section', label: 'Which member meeting section suits you?', type: 'pick', options: SECTIONS, when: staying, half: true },
+			{ id: 'facilitate', label: 'Do you want to facilitate AISF?', type: 'pick', options: ['Yes', 'Maybe', 'No'], when: staying, half: true },
+			{ id: 'projects', label: 'What do you want to help with?', type: 'checks', options: HELP, optional: true, when: staying },
+			{ id: 'now', label: 'What are you working on in AI safety right now?', type: 'text', when: staying },
+			{ id: 'help', label: 'What could MAIA do for you this spring?', type: 'text', optional: true, when: staying }
+		]
+	},
 	'aisf-referral': {
 		title: 'Refer someone to AISF', send: 'Send referral', sent: 'Referral sent',
 		fields: [
@@ -166,7 +189,8 @@ export const PORTAL_FORMS: Record<string, PortalForm> = {
 };
 
 /** Whether someone may send it: their role, or undefined when they are not signed in. */
-export const mayFill = (form: PortalForm, role: Role | undefined) => (role ? !form.members || can(role, 'jobs') : !!form.open);
+export const mayFill = (form: PortalForm, role: Role | undefined) =>
+	form.draft ? can(role, 'approvals') : role ? !form.members || can(role, 'jobs') : !!form.open;
 
 /** The questions asked, given the answers so far. `guest`: they are not signed in. */
 export const asked = (form: PortalForm, answers: Answers, guest = false) => form.fields.filter(field => (guest || !field.guest) && (!field.when || field.when(answers)));
