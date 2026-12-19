@@ -9,6 +9,7 @@ export const SUPPORT_FORM = '/portal/forms/support/';
 
 export const FORMS: FormLink[] = [
 	{ label: 'Portal support', about: 'Something missing or wrong in the portal, such as an earlier term not shown, or a bug', url: SUPPORT_FORM },
+	{ label: 'Ask Exec', about: 'A call, a question or feedback for exec, sent in Slack', url: 'https://slack.com/shortcuts/Ft0CTPPNL5BR/321aef3ecdadcd7aa3df7d17a4d1ff96' },
 	{ label: 'Compute', about: 'GPUs or API credits for AI safety research, funded through CBAI', url: 'https://airtable.com/appTt9u5DVOpinDbq/pagUVhyhAV7K0nwyq/form', members: true },
 	{ label: 'Reimbursement', about: 'Repayment for MAIA expenses', url: '/portal/forms/reimbursement/', members: true },
 	{ label: 'Conference travel', about: 'MAIA funding to attend an AI safety conference', url: '/portal/forms/travel/' },
