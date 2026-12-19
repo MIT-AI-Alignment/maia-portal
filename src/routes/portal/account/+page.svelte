@@ -6,7 +6,7 @@
 	import { page } from '$app/stores';
 	import { MEETINGS_PER_MONTH, lastMonths, monthRecord, seesMeetings } from '$lib/portal/meetings';
 	import { applyForMembership, db, me, signOut, updateProfile } from '$lib/portal/store';
-	import { CONTACT, ROLES, notifiedBy, standing, type Contact, type PortalEvent } from '$lib/portal/model';
+	import { CONTACT, ROLES, isAffiliate, notifiedBy, standing, type Contact, type PortalEvent } from '$lib/portal/model';
 	import { COURSES, COURSE_OPTIONS, YEARS } from '$lib/portal/courses';
 	import { classOf, plainYear } from '$lib/portal/studies';
 	import { formsFor } from '$lib/portal/forms';
@@ -121,8 +121,10 @@
 		{
 			label: 'Role',
 			value: person.role !== 'fellow'
-				? `${where === 'alum' ? 'Alum, ' : where === 'inactive' ? 'Inactive ' : ''}${where === 'active' ? ROLES[person.role].label : ROLES[person.role].label.toLowerCase()}${since ? ` since ${shortDay(since)}` : ''}`
-				: `${where === 'alum' ? 'Alum, fellow' : where === 'inactive' ? 'Inactive fellow' : 'Fellow'}${application ? `, membership application ${application.status === 'pending' ? `submitted ${shortDay(application.at)}` : MEMBERSHIP[application.status].toLowerCase()}` : ''}`,
+				? isAffiliate(person.role, where)
+					? `Affiliate, past ${ROLES[person.role].label.toLowerCase()}`
+					: `${where === 'alum' ? 'Alum, ' : where === 'inactive' ? 'Inactive ' : ''}${where === 'active' ? ROLES[person.role].label : ROLES[person.role].label.toLowerCase()}${since ? ` since ${shortDay(since)}` : ''}`
+				: `${where === 'alum' ? 'Alum, fellow' : where === 'inactive' ? 'Affiliate, past fellow' : 'Fellow'}${application ? `, membership application ${application.status === 'pending' ? `submitted ${shortDay(application.at)}` : MEMBERSHIP[application.status].toLowerCase()}` : ''}`,
 			tone: where === 'active' ? 'ok' : 'muted'
 		},
 		{ label: 'Leading', value: leading.length ? '' : 'No projects', links: linksTo(leading), tone: 'muted' },

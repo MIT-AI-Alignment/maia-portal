@@ -5,7 +5,7 @@
 	import Select from '$lib/portal/components/Select.svelte';
 	import { db, me, setRole, setStanding } from '$lib/portal/store';
 	import PeopleTabs from '$lib/portal/components/PeopleTabs.svelte';
-	import { ROLES, can, standing, type Role, type Standing } from '$lib/portal/model';
+	import { ROLES, can, isAffiliate, standing, type Role, type Standing } from '$lib/portal/model';
 	const ORDER: Standing[] = ['active', 'inactive', 'alum'];
 	const stand = (id: string, to: unknown) => setStanding(id, to as Standing);
 	import { involvement } from '$lib/portal/history';
@@ -19,8 +19,9 @@
 	let filter: Role | 'all' = 'all';
 	// People who have moved on are left out until asked for.
 	let status: 'all' | Standing = 'active';
-	const STATUS = [{ value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }, { value: 'alum', label: 'Alums' }, { value: 'all', label: 'Everyone' }];
-	const ACTIVE = [{ value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }, { value: 'alum', label: 'Alum' }];
+	// Inactive fellows, members and organizers are affiliates; only exec on leave are called inactive.
+	const STATUS = [{ value: 'active', label: 'Active' }, { value: 'inactive', label: 'Affiliates' }, { value: 'alum', label: 'Alums' }, { value: 'all', label: 'Everyone' }];
+	const standings = (role: Role) => [{ value: 'active', label: 'Active' }, { value: 'inactive', label: isAffiliate(role, 'inactive') ? 'Affiliate' : 'Inactive' }, { value: 'alum', label: 'Alum' }];
 
 	// Degree and class are read off the year as the roster gives it ("Bachelor's 2028", "PhD").
 	const DEGREES: [string, RegExp][] = [['Undergraduate', /^bachelor/i], ['MEng', /^meng/i], ['Master’s', /^master/i], ['PhD', /^phd/i], ['Postdoc', /^postdoc/i]];
@@ -79,7 +80,7 @@
 	<div class="p-head">
 		<div>
 			<h1>Community<PageHelp /></h1>
-			<p class="p-muted">{ROLE_KEYS.map(key => plural(counted.filter(p => p.role === key).length, ROLES[key].label.toLowerCase())).join(', ')}, {counted.filter(p => standing(p) === 'inactive').length} inactive, {plural(counted.filter(p => p.alum).length, 'alum')}</p>
+			<p class="p-muted">{ROLE_KEYS.map(key => plural(counted.filter(p => p.role === key && !isAffiliate(p.role, standing(p)) && !p.alum).length, ROLES[key].label.toLowerCase())).join(', ')}, {plural(counted.filter(p => isAffiliate(p.role, standing(p))).length, 'affiliate')}, {plural(counted.filter(p => p.alum).length, 'alum')}</p>
 		</div>
 		{#if canEdit}
 			{#if editing}
@@ -127,7 +128,7 @@
 							<div class="foot">
 								{#if editing && canEdit && p.id !== person.id}
 									<span class="set"><Select small value={p.role} options={ROLE_OPTIONS} label="Role for {p.name}" on:change={event => change(p.id, event.detail)} />
-									<Select small value={standing(p)} options={ACTIVE} label="Whether {p.name} is active, inactive or an alum" on:change={event => stand(p.id, event.detail)} /></span>
+									<Select small value={standing(p)} options={standings(p.role)} label="Whether {p.name} is active, an affiliate or an alum" on:change={event => stand(p.id, event.detail)} /></span>
 								{:else}
 									<RoleTag role={p.role} standing={standing(p)} />
 								{/if}
@@ -155,7 +156,7 @@
 								<td class="mid">
 									{#if editing && canEdit && p.id !== person.id}
 										<span class="set"><Select small value={p.role} options={ROLE_OPTIONS} label="Role for {p.name}" on:change={event => change(p.id, event.detail)} />
-										<Select small value={standing(p)} options={ACTIVE} label="Whether {p.name} is active, inactive or an alum" on:change={event => stand(p.id, event.detail)} /></span>
+										<Select small value={standing(p)} options={standings(p.role)} label="Whether {p.name} is active, an affiliate or an alum" on:change={event => stand(p.id, event.detail)} /></span>
 									{:else}
 										<RoleTag role={p.role} standing={standing(p)} />
 									{/if}

@@ -90,7 +90,7 @@ export const TOURS: Tour[] = [
 	{
 		id: 'people', on: path => path === '/portal/people/',
 		steps: [
-			{ at: '.p-main .tools', title: 'Search and filters', text: 'Search by name, course or bio. Filter by role, and by active, inactive or alum.' },
+			{ at: '.p-main .tools', title: 'Search and filters', text: 'Search by name, course or bio. Filter by role, and by active, affiliate or alum.' },
 			{ at: '.p-main .p-who', title: 'Names', text: 'Click a name, here or on any page, for the person’s bio, titles and roles.' },
 			{ at: '.p-main .unlock', title: 'Edit roles', text: 'Exec only. Press Edit roles to change roles and titles, then Done editing.' }
 		]

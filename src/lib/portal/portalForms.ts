@@ -130,11 +130,11 @@ export const PORTAL_FORMS: Record<string, PortalForm> = {
 			{ id: 'help', label: 'What is one thing MAIA could do for you this year?', type: 'text' }
 		]
 	},
-	// Asked of every active member at the start of spring term. Exec read the answers under Applications.
+	// Asked of every member and every past member (affiliate) at the start of spring term. Exec read the answers under Applications.
 	'spring-check-in': {
 		title: 'Spring check-in', members: true, draft: true, send: 'Send check-in', sent: 'Check-in sent',
 		fields: [
-			{ id: 'staying', label: 'Are you staying a member this spring?', type: 'switch', options: STAYING, start: 'Yes' },
+			{ id: 'staying', label: 'Will you be a member this spring?', type: 'switch', options: STAYING, start: 'Yes' },
 			{ id: 'why', label: 'Anything you want exec to know?', type: 'text', optional: true, when: leaving },
 			{ id: 'campus', label: 'Will you be in Cambridge this spring?', type: 'switch', options: ['Yes', 'No'], start: 'Yes', when: staying },
 			{ id: 'section', label: 'Which member meeting section suits you?', type: 'pick', options: SECTIONS, when: staying, half: true },

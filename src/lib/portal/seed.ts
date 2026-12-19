@@ -47,6 +47,9 @@ const people: Person[] = [
 	person('lpetrov', 'Lena Petrova', 'fellow', 'PhD', 'Physics', 'G01')
 ];
 
+// A past member who sat out the fall: an affiliate until the spring check-in brings them back.
+for (const p of people) if (p.id === 'lferrei') p.active = false;
+
 // Organizers hold office card access; two are still part-way through the process.
 const cards: Record<string, CardStatus> = { mokafor: 'active', dreyes: 'active', tlindq: 'active', hsato: 'active', kmensah: 'approved', ivarga: 'requested' };
 for (const p of people) if (cards[p.id]) p.card = cards[p.id];

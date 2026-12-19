@@ -78,7 +78,7 @@ export type Person = {
 	joined: string;
 	/** Office card access, organizers only. Unset means never requested. */
 	card?: CardStatus;
-	/** False once someone has moved on: still listed, marked inactive. Unset counts as active. */
+	/** False once someone has moved on: still listed, as an affiliate. Unset counts as active. */
 	active?: boolean;
 	/** Someone who has left: graduated, or no longer around. Shown greyed, as Alum. */
 	alum?: boolean;
@@ -663,10 +663,18 @@ export const termOver = (now = new Date()) => termDay(now) >= TERM.weeks * 7;
 /** Where someone stands: around and taking part, around and not, or gone. */
 export type Standing = 'active' | 'inactive' | 'alum';
 export const standing = (person: Person): Standing => (person.alum ? 'alum' : person.active === false ? 'inactive' : 'active');
+/** An affiliate is a past fellow, member or organizer who is not active this semester: a tier below fellow and
+ * member. Exec on leave stay exec. A past member is a member again once they say on the spring check-in that they
+ * are staying; a past fellow who was never a member applies for membership like any other fellow. */
+export const isAffiliate = (role: Role, where: Standing) => where === 'inactive' && role !== 'exec';
+/** The name a role goes by for someone with this standing: Affiliate, Alum, Inactive exec, or the role itself. */
+export const roleLabel = (role: Role, where: Standing) =>
+	where === 'alum' ? 'Alum' : isAffiliate(role, where) ? 'Affiliate' : where === 'inactive' ? `Inactive ${ROLES[role].label.toLowerCase()}` : ROLES[role].label;
 /** What a standing means for a role, for the hover text on its badge. */
 export function standingNote(role: Role, where: Standing): string {
 	if (where === 'alum') return 'Has graduated or left MAIA.';
-	if (role === 'fellow') return where === 'active' ? 'An active fellow: said at the start of the semester that they want to stay involved.' : 'An inactive fellow: did not say at the start of the semester that they want to stay involved.';
-	if (role === 'member') return where === 'active' ? 'An active member: expected at two member meetings a month.' : 'An inactive member: not taking part this semester.';
-	return where === 'active' ? '' : `Not active as ${role === 'exec' ? 'exec' : 'an organizer'} this semester.`;
+	if (role === 'fellow') return where === 'active' ? 'An active fellow: said at the start of the semester that they want to stay involved.' : 'A past fellow who is not active this semester. Becoming a member takes a membership application.';
+	if (role === 'member') return where === 'active' ? 'An active member: expected at two member meetings a month.' : 'A past member who is not active this semester. Saying they are staying on the spring check-in makes them a member again.';
+	if (role === 'organizer') return where === 'active' ? '' : 'A past organizer who is not active this semester. Saying they are staying on the spring check-in makes them a member again.';
+	return where === 'active' ? '' : 'Not active as exec this semester.';
 }

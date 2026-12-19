@@ -5,7 +5,7 @@
 	import { page } from '$app/stores';
 	import Who from '$lib/portal/components/Who.svelte';
 	import { db, me } from '$lib/portal/store';
-	import { ROLES, TERM, isExample, runsOperations, standing, type Person } from '$lib/portal/model';
+	import { ROLES, TERM, roleLabel, isExample, runsOperations, standing, type Person } from '$lib/portal/model';
 	import { seesChecks } from '$lib/portal/checks';
 	import { DIETARY, splitDietary } from '$lib/portal/dietary';
 	import { WEEKDAYS, ago, clock, day, time } from '$lib/portal/format';
@@ -137,7 +137,7 @@
 						<li class="p-row as">
 							<div>
 								<strong>{p.name}</strong>
-								<p class="p-small p-muted">{ROLES[p.role].label}{standing(p) === 'active' ? '' : `, ${standing(p)}`}</p>
+								<p class="p-small p-muted">{standing(p) === 'active' ? ROLES[p.role].label : roleLabel(p.role, standing(p))}</p>
 							</div>
 							<button title="Open the portal as {p.name} sees it" type="button" class="p-btn small" disabled={!!switching} on:click={() => viewAsRole(p.id)}>{switching === p.id ? 'Opening…' : 'View as'}</button>
 						</li>

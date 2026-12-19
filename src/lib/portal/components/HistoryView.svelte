@@ -10,7 +10,7 @@
 	import Spark from '$lib/portal/components/Spark.svelte';
 	import ActivityStream from '$lib/portal/components/ActivityStream.svelte';
 	import { db, me, peopleById } from '$lib/portal/store';
-	import { ROLES, TERM, can, standing, type LogEntry, type PortalEvent, type Project } from '$lib/portal/model';
+	import { ROLES, TERM, can, isAffiliate, standing, type LogEntry, type PortalEvent, type Project } from '$lib/portal/model';
 	import { SESSION_HOURS, activity, hours, lastWeeks, weekly } from '$lib/portal/activity';
 	import { WEEK_TOPICS } from '$lib/portal/aisf';
 	import { facilitated, fellowWeeks, pastAisf, rank, shortTerm, termOf } from '$lib/portal/history';
@@ -112,7 +112,7 @@
 			const since = termOf(p.roleSince ?? p.joined ?? '');
 			list.push({
 				id: 'role', term: now, icon: 'fa-solid fa-id-badge', title: p.titles?.join(', ') || ROLES[p.role].label,
-				lines: [`${ROLES[p.role].label}${since ? ` since ${shortTerm(since)}` : ''}${standing(p) === 'inactive' ? ', inactive' : standing(p) === 'alum' ? ', alum' : ''}`]
+				lines: [isAffiliate(p.role, standing(p)) ? `Affiliate, past ${ROLES[p.role].label.toLowerCase()}` : `${ROLES[p.role].label}${since ? ` since ${shortTerm(since)}` : ''}${standing(p) === 'inactive' ? ', inactive' : standing(p) === 'alum' ? ', alum' : ''}`]
 			});
 		}
 
