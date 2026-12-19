@@ -449,7 +449,7 @@
 								{:else}
 								{#each others as review}
 									<div class="review">
-										<Avatar name={reviewer(review.by)} small />
+										<Avatar id={review.by} name={reviewer(review.by)} small />
 										<div>
 											<p><strong><Who id={review.by} fallback={review.by} /></strong>{#if aisf?.facilitators.has(review.by)}<span class="p-small p-muted">their facilitator</span>{/if}<span class="chip" style:background={color(review.stance)}>{review.stance}</span></p>
 											{#if review.note}<div class="p-small p-answer">{@html answerHtml(review.note)}</div>{/if}
@@ -478,7 +478,7 @@
 								<h3>Facilitator feedback <span class="p-muted">{(application.context ?? []).length}</span></h3>
 								{#each application.context ?? [] as entry}
 									<div class="review">
-										<Avatar name={reviewer(entry.by)} small />
+										<Avatar id={entry.by} name={reviewer(entry.by)} small />
 										<div>
 											<p><strong><Who id={entry.by} fallback={entry.by} /></strong></p>
 											{#each AXES.filter(([axis]) => entry.ratings[axis]) as [axis, label]}<p class="p-small rating"><span>{label}</span><strong>{standingOf(entry.ratings[axis])}</strong></p>{/each}

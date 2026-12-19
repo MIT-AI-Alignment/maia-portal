@@ -7,15 +7,29 @@
 	export let small = false;
 	$: initials = name.split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase();
 	$: photo = id ? $peopleById.get(id)?.photo : $photoByName.get(name);
-	// A photo that will not load (a file missing from the deployment, say) falls back to the initials too.
+	// The initials are always there underneath, and the photo covers them only once it has loaded. A photo that
+	// is still loading, never arrives or fails (a file missing from the deployment, say) leaves the initials showing
+	// rather than an empty square.
+	let loaded = false;
 	let failed = false;
-	$: photo, (failed = false);
-	// It may already have failed before the page's scripts ran, when no error handler was there to hear it.
-	const check = (img: HTMLImageElement) => { if (img.complete && !img.naturalWidth) failed = true; };
+	$: photo, (loaded = false), (failed = false);
+	// It may have loaded or failed before the page's scripts ran, when no handler was there to hear it.
+	const check = (img: HTMLImageElement) => {
+		if (img.complete) img.naturalWidth ? (loaded = true) : (failed = true);
+	};
 </script>
 
-{#if photo && !failed}
-	<img class="p-avatar" class:small src={photo} alt="" loading="lazy" on:error={() => (failed = true)} use:check />
-{:else}
-	<span class="p-avatar" class:small aria-hidden="true">{initials}</span>
-{/if}
+<span class="p-avatar" class:small aria-hidden="true">
+	{initials}
+	{#if photo && !failed}
+		{#key photo}
+			<img class:loaded src={photo} alt="" loading="lazy" on:load={() => (loaded = true)} on:error={() => (failed = true)} use:check />
+		{/key}
+	{/if}
+</span>
+
+<style>
+	.p-avatar { position: relative; overflow: hidden; }
+	img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+	img.loaded { opacity: 1; }
+</style>
