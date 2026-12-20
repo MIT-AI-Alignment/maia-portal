@@ -48,7 +48,7 @@
 <style>
 	.full { margin-top: 10px; }
 	.full p { margin: 8px 0 0; }
-	.rows { list-style: none; margin: 8px 0 0; padding: 0; max-height: 320px; overflow-y: auto; font-size: 12.5px; }
+	.rows { list-style: none; margin: 8px 0 0; padding: 0; font-size: 12.5px; }
 	.rows li { display: grid; grid-template-columns: 78px 1fr; gap: 8px; padding: 4px 0; border-top: 1px solid var(--maia-line, #eee); }
 	.when { font-variant-numeric: tabular-nums; }
 	.src { display: block; font-size: 11.5px; }

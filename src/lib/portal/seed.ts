@@ -20,30 +20,30 @@ const person = (id: string, name: string, role: Person['role'], year: string, co
 	({ id, name, email: `${id}@mit.edu`, role, year, course, cohortId, joined: role === 'fellow' ? '2026-09-28' : '2025-09-10' });
 
 const people: Person[] = [
-	person('mokafor', 'Maya Okafor', 'exec', 'Senior', '6-4'),
+	person('mokafor', 'Maya Okafor', 'exec', "Bachelor's 2027", '6-4'),
 	person('dreyes', 'Daniel Reyes', 'exec', 'PhD', 'EECS'),
-	person('tlindq', 'Theo Lindqvist', 'organizer', 'Junior', '18-C'),
-	person('hsato', 'Hana Sato', 'organizer', 'Senior', '6-3'),
-	person('kmensah', 'Kofi Mensah', 'organizer', 'Junior', '6-4'),
+	person('tlindq', 'Theo Lindqvist', 'organizer', "Bachelor's 2028", '18-C'),
+	person('hsato', 'Hana Sato', 'organizer', "Bachelor's 2027", '6-3'),
+	person('kmensah', 'Kofi Mensah', 'organizer', "Bachelor's 2028", '6-4'),
 	person('ivarga', 'Ines Varga', 'organizer', 'PhD', 'BCS'),
-	person('praman', 'Priya Raman', 'member', 'Sophomore', '6-4'),
-	person('jabiola', 'Jonah Abiola', 'member', 'Junior', '8'),
-	person('wzhao', 'Wen Zhao', 'member', 'MEng', '6-3'),
-	person('nhaddad', 'Noor Haddad', 'member', 'Senior', '17'),
-	person('lferrei', 'Lucas Ferreira', 'member', 'Sophomore', '18'),
-	person('swhit', 'Sam Whitlock', 'fellow', 'First-year', 'Undeclared', 'U01'),
-	person('emarch', 'Elena Marchetti', 'fellow', 'Sophomore', '6-3', 'U01'),
-	person('aosei', 'Abena Osei', 'fellow', 'First-year', '6-4', 'U01'),
-	person('rgupta', 'Rohan Gupta', 'fellow', 'Junior', '18', 'U01'),
-	person('cnguyen', 'Chloe Nguyen', 'fellow', 'Sophomore', '6-9', 'U02'),
-	person('mbauer', 'Matthias Bauer', 'fellow', 'First-year', '8', 'U02'),
-	person('tadeyem', 'Tolu Adeyemi', 'fellow', 'Junior', '6-4', 'U02'),
-	person('ykim', 'Yuna Kim', 'fellow', 'Sophomore', '14', 'U03'),
-	person('fromero', 'Felipe Romero', 'fellow', 'First-year', '6-3', 'U03'),
-	person('gsingh', 'Gurleen Singh', 'fellow', 'Senior', '2', 'U03'),
-	person('bcohen', 'Ben Cohen', 'fellow', 'First-year', '18-C', 'U03'),
+	person('praman', 'Priya Raman', 'member', "Bachelor's 2029", '6-4'),
+	person('jabiola', 'Jonah Abiola', 'member', "Bachelor's 2028", '8'),
+	person('wzhao', 'Wen Zhao', 'member', 'MEng 2027', '6-3'),
+	person('nhaddad', 'Noor Haddad', 'member', "Bachelor's 2027", '17'),
+	person('lferrei', 'Lucas Ferreira', 'member', "Bachelor's 2029", '18'),
+	person('swhit', 'Sam Whitlock', 'fellow', "Bachelor's 2030", 'Undeclared', 'U01'),
+	person('emarch', 'Elena Marchetti', 'fellow', "Bachelor's 2029", '6-3', 'U01'),
+	person('aosei', 'Abena Osei', 'fellow', "Bachelor's 2030", '6-4', 'U01'),
+	person('rgupta', 'Rohan Gupta', 'fellow', "Bachelor's 2028", '18', 'U01'),
+	person('cnguyen', 'Chloe Nguyen', 'fellow', "Bachelor's 2029", '6-9', 'U02'),
+	person('mbauer', 'Matthias Bauer', 'fellow', "Bachelor's 2030", '8', 'U02'),
+	person('tadeyem', 'Tolu Adeyemi', 'fellow', "Bachelor's 2028", '6-4', 'U02'),
+	person('ykim', 'Yuna Kim', 'fellow', "Bachelor's 2029", '14', 'U03'),
+	person('fromero', 'Felipe Romero', 'fellow', "Bachelor's 2030", '6-3', 'U03'),
+	person('gsingh', 'Gurleen Singh', 'fellow', "Bachelor's 2027", '2', 'U03'),
+	person('bcohen', 'Ben Cohen', 'fellow', "Bachelor's 2030", '18-C', 'U03'),
 	person('azhou', 'Alice Zhou', 'fellow', 'PhD', 'EECS', 'G01'),
-	person('omartin', 'Oscar Martin', 'fellow', 'MEng', '6-4', 'G01'),
+	person('omartin', 'Oscar Martin', 'fellow', 'MEng 2027', '6-4', 'G01'),
 	person('lpetrov', 'Lena Petrova', 'fellow', 'PhD', 'Physics', 'G01')
 ];
 
@@ -57,6 +57,22 @@ for (const p of people) if (cards[p.id]) p.card = cards[p.id];
 const dietary: Record<string, string> = { hsato: 'Vegetarian', praman: 'Vegetarian, no eggs', swhit: 'Peanut allergy', aosei: 'Halal', tadeyem: 'Gluten-free', gsingh: 'Vegetarian', azhou: 'Shellfish allergy' };
 for (const p of people) if (dietary[p.id]) p.dietary = dietary[p.id];
 people.find(p => p.id === 'kmensah')!.titles = [OPERATIONS];
+// The terms some of them held each role, as MAIA People lists them.
+const terms: Record<string, Person['terms']> = {
+	mokafor: { exec: ['Fall 2026'], organizer: ['Spring 2026', 'Fall 2025'], member: ['Spring 2025'] },
+	hsato: { organizer: ['Fall 2026', 'Spring 2026'], member: ['Fall 2025'] },
+	jabiola: { member: ['Fall 2026', 'Fall 2025'] },
+	lferrei: { member: ['Spring 2026'] }
+};
+for (const p of people) if (terms[p.id]) p.terms = terms[p.id];
+const bios: Record<string, string> = {
+	mokafor: 'Working on evaluations for long-horizon agents. Happy to talk about getting into research as an undergraduate.',
+	dreyes: 'PhD student in EECS working on mechanistic interpretability of small language models.',
+	hsato: 'Runs the Tuesday reading group. Interested in scalable oversight and debate.',
+	jabiola: 'Physics major curious about how training dynamics shape what models learn.',
+	praman: 'Building tools for red-teaming chat models.'
+};
+for (const p of people) if (bios[p.id]) p.bio = bios[p.id];
 
 const cohorts: Cohort[] = [
 	{ id: 'U01', day: 1, time: '19:00', room: '26-142', track: 'Undergraduate', facilitatorIds: ['tlindq'], capacity: 6 },
@@ -224,12 +240,12 @@ const applicant = (id: string, name: string, year: string, course: string, track
 
 const applications: Application[] = [
 	...fellows.map(f => applicant(f.id, f.name, f.year, f.course, f.cohortId === 'G01' ? 'Graduate' : 'Undergraduate', 1 + Math.floor(unit('ml' + f.id) * 5), unit('wa' + f.id) < 0.25 ? 'Advanced' : 'Accept', f.cohortId)),
-	{ ...applicant('pdubois', 'Pascal Dubois', 'Junior', '6-3', 'Undergraduate', 4, 'Spring accept'), detail: { university: 'MIT', files: [{ name: 'Pascal Dubois résumé.pdf', url: '/portal-demo/sample-resume-1.pdf' }], answers: [{ label: 'Why do you want to join AISF?', text: 'I have been reading about interpretability and want a structured way to go deeper with others.' }, { label: 'What do you hope to get out of it?', text: 'A clearer sense of which open problems I could work on next summer.' }] } },
-	applicant('skhan', 'Sana Khan', 'First-year', 'Undeclared', 'Undergraduate', 1, 'Spring accept'),
-	applicant('jwright', 'Jordan Wright', 'Senior', '15', 'Undergraduate', 2, 'Reapply'),
+	{ ...applicant('pdubois', 'Pascal Dubois', "Bachelor's 2028", '6-3', 'Undergraduate', 4, 'Spring accept'), detail: { university: 'MIT', files: [{ name: 'Pascal Dubois résumé.pdf', url: '/portal-demo/sample-resume-1.pdf' }], answers: [{ label: 'Why do you want to join AISF?', text: 'I have been reading about interpretability and want a structured way to go deeper with others.' }, { label: 'What do you hope to get out of it?', text: 'A clearer sense of which open problems I could work on next summer.' }] } },
+	applicant('skhan', 'Sana Khan', "Bachelor's 2030", 'Undeclared', 'Undergraduate', 1, 'Spring accept'),
+	applicant('jwright', 'Jordan Wright', "Bachelor's 2027", '15', 'Undergraduate', 2, 'Reapply'),
 	{ ...applicant('mtanaka', 'Mei Tanaka', 'PhD', 'Math', 'Graduate', 5, 'Distance'), detail: { university: 'MIT', files: [{ name: 'Mei Tanaka CV.pdf', url: '/portal-demo/sample-resume-2.pdf' }], answers: [{ label: 'Why do you want to join AISF?', text: 'My thesis is on optimization, and I want to understand where it meets alignment research.' }] } },
-	applicant('dolsen', 'Dag Olsen', 'Sophomore', '6-4', 'Undergraduate', 3),
-	applicant('vcastro', 'Valeria Castro', 'MEng', '6-3', 'Graduate', 4)
+	applicant('dolsen', 'Dag Olsen', "Bachelor's 2029", '6-4', 'Undergraduate', 3),
+	applicant('vcastro', 'Valeria Castro', 'MEng 2027', '6-3', 'Graduate', 4)
 ];
 
 const base = { requestIds: [], inactiveIds: [], links: [], pages: [], open: true, status: 'active' as const, icon: '' };
@@ -379,7 +395,7 @@ export function seed(): Database {
 					{ label: 'What do you want to work on or learn as a member?', text: 'Compute governance. I would like to join the policy reading group and help with the forecasting questions.' },
 					{ label: 'What did you take from AISF?', text: 'That most of the open problems are empirical, and that economists have tools for some of them.' }
 				],
-				airtable: { school: 'MIT', year: 'Sophomore', major: '14', took: '0:45', resume: [{ name: 'Yuna Kim résumé.pdf', url: '/portal-demo/sample-resume-1.pdf' }] },
+				airtable: { school: 'MIT', year: "Bachelor's 2029", major: '14', took: '0:45', resume: [{ name: 'Yuna Kim résumé.pdf', url: '/portal-demo/sample-resume-1.pdf' }] },
 				context: [{ by: 'kmensah', ratings: { understanding: 10 }, note: 'Asks the sharpest questions in the room.', at: '2026-11-21' }]
 			},
 			{
@@ -389,7 +405,7 @@ export function seed(): Database {
 					{ by: 'dreyes', stance: 'Accept', at: '2026-11-22' }
 				],
 				answers: [{ label: 'What do you want to work on or learn as a member?', text: 'Sparse autoencoders on small models, and mentoring fellows who want to start on interpretability.' }],
-				airtable: { school: 'MIT', year: 'Senior', major: '8', took: '1:10', resume: [{ name: 'Gurleen Singh résumé.pdf', url: '/portal-demo/sample-resume-2.pdf' }] }
+				airtable: { school: 'MIT', year: "Bachelor's 2027", major: '8', took: '1:10', resume: [{ name: 'Gurleen Singh résumé.pdf', url: '/portal-demo/sample-resume-2.pdf' }] }
 			},
 			{
 				id: 'm4', personId: 'fromero', name: 'Felipe Romero', email: 'fromero@mit.edu', status: 'pending', at: '2026-11-17', reviews: [],

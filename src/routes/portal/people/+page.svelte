@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { classOf, studiesLine } from '$lib/portal/studies';
+	import { classOf, studiesLine, yearLabel } from '$lib/portal/studies';
+	import { majorCodes, majorLabel } from '$lib/portal/courses';
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import Select from '$lib/portal/components/Select.svelte';
@@ -26,10 +27,19 @@
 	// Degree and class are read off the year as the roster gives it ("Bachelor's 2028", "PhD").
 	const DEGREES: [string, RegExp][] = [['Undergraduate', /^bachelor/i], ['MEng', /^meng/i], ['Master’s', /^master/i], ['PhD', /^phd/i], ['Postdoc', /^postdoc/i]];
 	const degreeOf = (year: string) => DEGREES.find(([, test]) => test.test(year.trim()))?.[0] ?? 'Other';
-	let degree = 'all';
-	let grad = 'all';
-	$: DEGREE_OPTIONS = [{ value: 'all', label: 'Any degree' }, ...[...DEGREES.map(([name]) => name), 'Other'].map(name => ({ value: name, label: name }))];
-	$: CLASS_OPTIONS = [{ value: 'all', label: 'Any class' }, ...[...new Set($db.people.map(p => classOf(p.year)).filter(Boolean))].sort().reverse().map(year => ({ value: year, label: `Class of ${year}` }))];
+	// One year filter: a degree, or an undergraduate class.
+	let year = 'all';
+	$: YEAR_OPTIONS = [
+		{ value: 'all', label: 'Any year' },
+		...[...new Set($db.people.map(p => classOf(p.year)).filter(Boolean))].sort().reverse().map(year => ({ value: `class:${year}`, label: `Class of ${year}` })),
+		...[...DEGREES.map(([name]) => name), 'Other'].map(name => ({ value: `degree:${name}`, label: name === 'Undergraduate' ? 'Any undergraduate' : name }))
+	];
+	const yearMatches = (p: { year: string }, chosen: string) =>
+		chosen === 'all' || (chosen.startsWith('class:') ? classOf(p.year) === chosen.slice(6) : degreeOf(p.year) === chosen.slice(7));
+	// Majors by course number, in course order: 2, 6-3, 6-4, 18, 18-C.
+	let major = 'all';
+	const courseOrder = (a: string, b: string) => parseInt(a) - parseInt(b) || a.localeCompare(b, 'en', { numeric: true });
+	$: MAJOR_OPTIONS = [{ value: 'all', label: 'Any major' }, ...[...new Set($db.people.flatMap(p => majorCodes(p.course)))].sort(courseOrder).map(code => ({ value: code, label: code }))];
 
 	// List or cards, kept in the address so a link opens the same view.
 	$: view = $page.url.searchParams.get('view') === 'cards' ? 'cards' : 'list';
@@ -47,8 +57,8 @@
 	$: rows = $db.people
 		.filter(p => filter === 'all' || p.role === filter)
 		.filter(p => status === 'all' || standing(p) === status)
-		.filter(p => degree === 'all' || degreeOf(p.year) === degree)
-		.filter(p => grad === 'all' || classOf(p.year) === grad)
+		.filter(p => yearMatches(p, year))
+		.filter(p => major === 'all' || majorCodes(p.course).includes(major))
 		.filter(p => !query.trim() || `${p.name} ${p.email} ${p.course} ${p.bio ?? ''} ${involved.get(p.id)!.map(item => item.what + ' ' + item.when).join(' ')}`.toLowerCase().includes(query.trim().toLowerCase()))
 		// By role, and within a role the active people first.
 		.sort((a, b) => ROLES[b.role].rank - ROLES[a.role].rank || ORDER.indexOf(standing(a)) - ORDER.indexOf(standing(b)) || a.name.localeCompare(b.name));
@@ -59,7 +69,7 @@
 	// and adds more as the end comes into view. Searching looks through everyone regardless.
 	const STEP = 60;
 	let shown = STEP;
-	$: query, filter, status, degree, grad, view, (shown = STEP);
+	$: query, filter, status, year, major, view, (shown = STEP);
 	function more(node: HTMLElement) {
 		const seen = new IntersectionObserver(entries => entries.some(entry => entry.isIntersecting) && (shown += STEP), { rootMargin: '600px' });
 		seen.observe(node);
@@ -69,6 +79,7 @@
 	// A refused change leaves the stored role as it was, and the dropdown shows the stored role.
 	const change = (id: string, role: unknown) => (problem = setRole(id, role as Role) ?? '');
 	const ROLE_OPTIONS = ROLE_KEYS.map(key => ({ value: key as string, label: ROLES[key].label }));
+	const ROLE_FILTER = [{ value: 'all', label: 'All roles' }, ...ROLE_OPTIONS];
 	// The counts leave out example people.
 	$: counted = $db.people;
 	const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -101,10 +112,13 @@
 			<header>
 				<div class="tools">
 					<input class="p-input" type="search" bind:value={query} placeholder="Search people" aria-label="Search people" />
-					<Select bind:value={filter} label="Filter by role" options={[{ value: 'all', label: 'All roles' }, ...ROLE_OPTIONS]} />
-					<Select bind:value={status} label="Filter by whether they are active" options={STATUS} />
-					<Select bind:value={degree} label="Filter by degree" options={DEGREE_OPTIONS} />
-					<Select bind:value={grad} label="Filter by class year" options={CLASS_OPTIONS} />
+					<!-- In the list the filters sit under the column each one narrows; cards have no columns, so they stay up here. -->
+					{#if view === 'cards'}
+						<Select bind:value={filter} label="Filter by role" options={ROLE_FILTER} />
+						<Select bind:value={status} label="Filter by whether they are active" options={STATUS} />
+						<Select bind:value={year} label="Filter by year" options={YEAR_OPTIONS} />
+						<Select bind:value={major} label="Filter by major" options={MAJOR_OPTIONS} />
+					{/if}
 					<span class="p-muted p-small found">{rows.length} {rows.length === 1 ? 'person' : 'people'}</span>
 					<div class="choice" role="radiogroup" aria-label="Show people as">
 						<button type="button" role="radio" aria-checked={view === 'list'} title="Show people as a list" on:click={() => showView('list')}><i class="fa-solid fa-list" aria-hidden="true"></i>List</button>
@@ -120,7 +134,7 @@
 								<Avatar name={p.name} />
 								<div class="ident">
 									<span class="name"><Who id={p.id} />{p.id === person.id ? ' (you)' : ''}</span>
-									<span class="p-small p-muted cut" title={[studiesLine(p), p.course].filter(Boolean).join(', ')}>{[p.year, p.course].filter(Boolean).join(', ')}</span>
+									<span class="p-small p-muted cut" title={[studiesLine(p), p.course].filter(Boolean).join(', ')}>{[yearLabel(p.year), majorLabel(p.course)].filter(Boolean).join(', ')}</span>
 								</div>
 							</div>
 							{#if p.titles?.length}<p class="titles p-small">{p.titles.join(', ')}</p>{/if}
@@ -142,25 +156,34 @@
 			{:else}
 			<div class="p-table-wrap">
 				<table class="p-table text list" class:editing>
-					<colgroup><col class="c-name" /><col class="c-year" /><col /><col class="c-role" /></colgroup>
-					<thead><tr><th>Name</th><th>Year</th><th>Course</th><th class="mid">Role</th></tr></thead>
+					<colgroup><col class="c-name" /><col class="c-year" /><col class="c-major" /><col /></colgroup>
+					<thead>
+						<tr><th>Name</th><th>Year</th><th>Major</th><th>Bio</th></tr>
+						<tr class="filters">
+							<th><span class="set"><Select small bind:value={filter} label="Filter by role" options={ROLE_FILTER} /><Select small bind:value={status} label="Filter by whether they are active" options={STATUS} /></span></th>
+							<th><Select small bind:value={year} label="Filter by year" options={YEAR_OPTIONS} /></th>
+							<th><Select small bind:value={major} label="Filter by major" options={MAJOR_OPTIONS} /></th>
+							<th></th>
+						</tr>
+					</thead>
 					<tbody>
 						{#each rows.slice(0, shown) as p (p.id)}
 							<tr class:off={standing(p) !== 'active'}>
 								<td>
-									<span class="who"><Avatar name={p.name} small /><span class="name"><Who id={p.id} />{p.id === person.id ? ' (you)' : ''}</span></span>
+									<span class="who">
+										<Avatar name={p.name} small /><span class="name"><Who id={p.id} />{p.id === person.id ? ' (you)' : ''}</span>
+										{#if editing && canEdit && p.id !== person.id}
+											<span class="set"><Select small value={p.role} options={ROLE_OPTIONS} label="Role for {p.name}" on:change={event => change(p.id, event.detail)} />
+											<Select small value={standing(p)} options={standings(p.role)} label="Whether {p.name} is active, an affiliate or an alum" on:change={event => stand(p.id, event.detail)} /></span>
+										{:else}
+											<RoleTag role={p.role} standing={standing(p)} />
+										{/if}
+									</span>
 									<!-- Titles (Operations, leads and so on) are hidden here for now; they are still kept on each person. -->
 								</td>
-								<td class="cut" title={studiesLine(p)}>{p.year}</td>
-								<td class="cut" title={p.course}>{p.course}</td>
-								<td class="mid">
-									{#if editing && canEdit && p.id !== person.id}
-										<span class="set"><Select small value={p.role} options={ROLE_OPTIONS} label="Role for {p.name}" on:change={event => change(p.id, event.detail)} />
-										<Select small value={standing(p)} options={standings(p.role)} label="Whether {p.name} is active, an affiliate or an alum" on:change={event => stand(p.id, event.detail)} /></span>
-									{:else}
-										<RoleTag role={p.role} standing={standing(p)} />
-									{/if}
-								</td>
+								<td class="cut" title={studiesLine(p)}>{yearLabel(p.year)}</td>
+								<td class="cut" title={p.course}>{majorLabel(p.course)}</td>
+								<td class="cut p-muted" title={p.bio}>{p.bio ?? ''}</td>
 							</tr>
 						{/each}
 					</tbody>
@@ -173,7 +196,7 @@
 </div>
 
 <style>
-	.tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+	.tools { flex: 1; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 	.found { margin-left: auto; white-space: nowrap; }
 	.choice { display: inline-flex; flex: none; border: 1px solid var(--maia-border); border-radius: 6px; overflow: hidden; }
 	.choice button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; font: inherit; font-size: 13px; font-weight: 600; color: var(--maia-muted); background: none; border: 0; cursor: pointer; }
@@ -191,14 +214,15 @@
 	.none { grid-column: 1 / -1; }
 	.set { display: inline-flex; align-items: center; gap: 6px; }
 	.tools input { width: 240px; }
-	.tools select { width: auto; }
 	/* One line per person. Columns hold their width; long text is cut with an ellipsis and the card has the rest. */
 	.list { table-layout: fixed; }
-	.c-name { width: 38%; }
-	.c-year { width: 170px; }
-	.c-role { width: 150px; }
-	table.list :is(th, td).mid { text-align: center; }
-	.editing .c-role { width: 250px; }
+	.c-name { width: 36%; }
+	.c-year { width: 150px; }
+	.c-major { width: 140px; }
+	.editing .c-name { width: 52%; }
+	.filters th { padding-top: 0; font-weight: 400; }
+	.filters :global(button) { max-width: 100%; }
+	.who :global(.p-tag), .who .set { flex: none; }
 	.list :is(th, td) { text-align: left; }
 	.list td { padding-top: 6px; padding-bottom: 6px; }
 	.cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -210,11 +234,10 @@
 	tr.off :global(.p-who) { color: var(--maia-muted); text-decoration-color: transparent; }
 	.unlock { color: var(--p-bad); border-color: color-mix(in srgb, var(--p-bad) 45%, transparent); }
 	.p-error { margin: 0 0 12px; }
-	/* On a phone the table keeps the name and the role; year and course are on the person's card. */
+	/* On a phone the table keeps the name and the role; year, major and bio are on the person's card. */
 	@media (max-width: 640px) {
-		.c-year, .list col:nth-child(3), .list :is(th, td):nth-child(2), .list :is(th, td):nth-child(3) { display: none; }
-		.c-name { width: auto; }
-		.c-role, .editing .c-role { width: 132px; }
+		.list col:not(.c-name), .list :is(th, td):not(:first-child) { display: none; }
+		.c-name, .editing .c-name { width: auto; }
 		.editing .set { flex-direction: column; align-items: stretch; }
 		.tools input { width: 100%; }
 		.found { margin-left: 0; }

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { majorLabel } from '$lib/portal/courses';
+	import { yearLabel } from '$lib/portal/studies';
 	import Who from '$lib/portal/components/Who.svelte';
 	import { splitScreen } from '$lib/portal/split';
 	// Membership applications, synced from the application form. Exec sees all of them: each
@@ -105,7 +107,7 @@
 	$: background = (m: MembershipApplication) => {
 		const p = $peopleById.get(m.personId ?? '');
 		const applied = $db.applications.find(a => a.email === m.email);
-		return [p?.year || applied?.year, p?.course || applied?.course].filter(Boolean).join(', ');
+		return [p?.year ? yearLabel(p.year) : applied?.year, p?.course ? majorLabel(p.course) : applied?.course].filter(Boolean).join(', ');
 	};
 	// Earlier involvement grouped by term, in the order given (newest first). "FA'26" reads as "Fall 2026".
 	const SEASONS: Record<string, string> = { IAP: 'IAP', SP: 'Spring', SU: 'Summer', FA: 'Fall' };

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { majorLabel } from '$lib/portal/courses';
+	import { yearLabel } from '$lib/portal/studies';
 	import Who from '$lib/portal/components/Who.svelte';
 	import Select from '$lib/portal/components/Select.svelte';
 	import { db } from '$lib/portal/store';
@@ -45,7 +47,7 @@
 			<tbody>
 				{#each fellows as fellow (fellow.id)}
 					<tr>
-						<td class="who"><Who id={fellow.id} /><div class="p-small p-muted" title={fellow.course}>{[fellow.year, fellow.course].filter(Boolean).join(', ')}</div></td>
+						<td class="who"><Who id={fellow.id} /><div class="p-small p-muted" title={fellow.course}>{[yearLabel(fellow.year), majorLabel(fellow.course)].filter(Boolean).join(', ')}</div></td>
 						<td><a class="p-link" href="?view=attendance&cohort={fellow.cohortId}" title="This cohort’s attendance">{fellow.cohortId}</a></td>
 						{#each WEEKS as n}
 							{@const value = marks.get(`${fellow.id}:${n}`)}

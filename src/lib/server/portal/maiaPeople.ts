@@ -127,6 +127,16 @@ export async function maiaIdOf(email: string): Promise<string | null> {
 	return one[0]?.fields['MAIA ID'] ?? null;
 }
 
+/** A History row's detail without where the row was copied from ("from Ops Hub Program History"). */
+export const plainDetail = (detail?: string) =>
+	detail?.replace(/,?\s*\b(?:copied |taken )?from (?:the )?(?:Ops Hub|MAIA People|Permanent Tables|Program History|Involvement)\b[^,.;]*/gi, '').replace(/\s+([,.;])/g, '$1').trim() || undefined;
+
+/** The name of the Drive document a History row came from ("[AISF FA26] Cohort"); empty for a row from a base. */
+const docName = (f: Record<string, string | undefined>) => {
+	const said = [f['Source Base'], f['Source Table']].filter(Boolean).join(' / ');
+	return /^Drive\b/i.test(said) ? said.replace(/^Drive\s*[:/]?\s*(?:\/\s*)?/i, '') || 'Document' : '';
+};
+
 /** Everything the History table holds for the MAIA People record that has this address, oldest first.
  * Null when that address matches no record, or matches more than one. */
 export async function personHistory(email: string): Promise<{ maiaId: string; rows: HistoryRow[] } | null> {
@@ -144,8 +154,9 @@ export async function personHistory(email: string): Promise<{ maiaId: string; ro
 		if (!response.ok) throw new Error(`Airtable responded ${response.status}`);
 		const page = (await response.json()) as { records: { fields: Record<string, string | undefined> }[]; offset?: string };
 		for (const { fields: f } of page.records) found.push({
-			kind: f.Kind ?? 'Other', program: f.Program, term: f.Term, date: f.Date, detail: f.Detail,
-			source: [f['Source Base'], f['Source Table']].filter(Boolean).join(' / ') || undefined, link: f['Source Record']
+			kind: f.Kind ?? 'Other', program: f.Program, term: f.Term, date: f.Date, detail: plainDetail(f.Detail),
+			// Which base or table a row came from is not shown; a document it points to is, by its name.
+			...(docName(f) && f['Source Record'] ? { source: docName(f), link: f['Source Record'] } : {})
 		});
 		offset = page.offset;
 	} while (offset);

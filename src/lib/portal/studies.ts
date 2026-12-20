@@ -37,6 +37,9 @@ export const plainYear = (year: string) => year.replace(/^(Bachelor|Master)s\b/,
 /** The class in a portal `year`, for undergraduates: "2029" from "Bachelor's 2029". */
 export const classOf = (year: string) => year.match(/^bachelor\S* (20\d\d)$/i)?.[1] ?? '';
 
+/** A `year` as people read it: undergraduates by class ("Class of 2029"), everyone else by degree ("PhD 2027"). */
+export const yearLabel = (year: string) => classOf(year) ? `Class of ${classOf(year)}` : year;
+
 /** Degree and class as shown on a profile, with the graduation year where it is a different one. */
 export const studiesLine = (p: { year: string; gradYear?: number | null }) =>
-	p.gradYear && classOf(p.year) && Number(classOf(p.year)) !== p.gradYear ? `${p.year}, graduating ${p.gradYear}` : p.year;
+	p.gradYear && classOf(p.year) && Number(classOf(p.year)) !== p.gradYear ? `${yearLabel(p.year)}, graduating ${p.gradYear}` : yearLabel(p.year);

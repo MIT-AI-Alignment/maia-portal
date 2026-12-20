@@ -86,6 +86,8 @@ export type Person = {
 	roleSince?: string;
 	/** When they first became a member, an organizer and exec, from MAIA People's Involvement rows (scripts/portal-sync-people.mjs). */
 	since?: Partial<Record<'member' | 'organizer' | 'exec', string>>;
+	/** The terms they were a member, an organizer and exec ("Fall 2026"), one Involvement row each in MAIA People. */
+	terms?: Partial<Record<'member' | 'organizer' | 'exec', string[]>>;
 	/** Involvement from earlier terms that the roster cannot show: what it was, and the term when known. */
 	/** Earlier terms. An AISF line can carry the cohort, how the records mark it (Attended, Completed) and the sessions counted. */
 	history?: { what: string; when?: string; cohort?: string; status?: string; sessions?: number; weeks?: number[] }[];

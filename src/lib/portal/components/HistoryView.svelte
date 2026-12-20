@@ -13,7 +13,7 @@
 	import { ROLES, TERM, can, isAffiliate, standing, type LogEntry, type PortalEvent, type Project } from '$lib/portal/model';
 	import { SESSION_HOURS, activity, hours, lastWeeks, weekly } from '$lib/portal/activity';
 	import { WEEK_TOPICS } from '$lib/portal/aisf';
-	import { facilitated, fellowWeeks, pastAisf, rank, shortTerm, termOf } from '$lib/portal/history';
+	import { facilitated, fellowWeeks, pastAisf, rank, roleTerms, shortTerm, termOf } from '$lib/portal/history';
 	import { MEETINGS_PER_MONTH, lastMonths, monthRecord } from '$lib/portal/meetings';
 	import { onProject } from '$lib/portal/projects';
 	import { WEEKDAYS, ago, clock, dayKey, shortDay } from '$lib/portal/format';
@@ -109,10 +109,10 @@
 		}
 
 		if (p.role !== 'fellow' || p.titles?.length) {
-			const since = termOf(p.roleSince ?? p.joined ?? '');
+			const terms = roleTerms(p).find(line => line.what === ROLES[p.role].label)?.when ?? '';
 			list.push({
 				id: 'role', term: now, icon: 'fa-solid fa-id-badge', title: p.titles?.join(', ') || ROLES[p.role].label,
-				lines: [isAffiliate(p.role, standing(p)) ? `Affiliate, past ${ROLES[p.role].label.toLowerCase()}` : `${ROLES[p.role].label}${since ? ` since ${shortTerm(since)}` : ''}${standing(p) === 'inactive' ? ', inactive' : standing(p) === 'alum' ? ', alum' : ''}`]
+				lines: [isAffiliate(p.role, standing(p)) ? `Affiliate, past ${ROLES[p.role].label.toLowerCase()}` : `${ROLES[p.role].label}${terms ? `, ${terms}` : ''}${standing(p) === 'inactive' ? ', inactive' : standing(p) === 'alum' ? ', alum' : ''}`]
 			});
 		}
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-	// A person's name. Clicking it opens their profile card (ProfileCard, in the portal layout).
+	// A person's name. Clicking it opens their profile in the side panel (ProfileCard, in the portal layout).
 	import { peopleById } from '../store';
 	import { profile } from '../profile';
 	export let id: string | undefined;

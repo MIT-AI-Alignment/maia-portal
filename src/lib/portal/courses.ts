@@ -27,3 +27,32 @@ export const YEARS = [
 	...CLASSES.map(year => `Bachelor's ${year}`), ...CLASSES.map(year => `MEng ${year}`), ...CLASSES.map(year => `Master's ${year}`),
 	'PhD', 'Postdoc', 'Alum', 'Staff or researcher', 'Not at MIT'
 ];
+
+// Majors as people typed them ("6-4 and 18", "18 (Mathematics) + 6-4 (AI & Decision Making)", "Math and CS")
+// shortened to MIT course numbers: "6-4 + 18". Text that names no course is left as it was.
+const NAMED: Record<string, string> = {
+	...Object.fromEntries(Object.entries(COURSES).filter(([code]) => /^\d/.test(code)).map(([code, name]) => [name.toLowerCase(), code])),
+	math: '18', maths: '18', mathematics: '18', 'applied math': '18', 'applied mathematics': '18', physics: '8', eecs: '6', cs: '6-3',
+	'computer science': '6-3', 'computer science and engineering': '6-3', 'computer science & engineering': '6-3',
+	'ai and decision making': '6-4', 'ai & decision making': '6-4', 'ai&decision making': '6-4', 'ai + decision making': '6-4',
+	'artificial intelligence & decision making': '6-4', economics: '14', econ: '14', philosophy: '24', aeroastro: '16',
+	'mathematics with computer science': '18-C', 'math with cs': '18-C'
+};
+const known = (code: string) => Object.hasOwn(COURSES, code) || (/^\d+$/.test(code) && Number(code) >= 1 && Number(code) <= 24);
+
+/** The MIT course numbers a major names, in the order written. */
+export function majorCodes(course: string): string[] {
+	const text = course.replace(/[–—]/g, '-');
+	const found = [...text.matchAll(/(?<![\d.])(\d{1,2})(?:-([0-9]{1,2}|[A-C])\b|([A-C])\b)?(?![\d])/g)]
+		.map(([, base, sub, letter]) => (sub || letter ? `${base}-${sub ?? letter}` : base))
+		.filter(known);
+	if (found.length) return [...new Set(found)];
+	const whole = NAMED[text.toLowerCase().trim()];
+	if (whole) return [whole];
+	const parts = text.toLowerCase().split(/\s*(?:,|;|\+|\/|&(?! ?decision)|\band\b(?! decision| engineering)| or )\s*/).map(part => part.trim()).filter(Boolean);
+	const named = parts.map(part => NAMED[part]);
+	return parts.length && named.every(Boolean) ? [...new Set(named)] : [];
+}
+
+/** A major as the directory shows it: course numbers where they can be read ("6-4 + 18"), else the text as written. */
+export const majorLabel = (course: string) => majorCodes(course).join(' + ') || course.trim();

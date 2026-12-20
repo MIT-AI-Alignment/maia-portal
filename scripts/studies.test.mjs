@@ -10,8 +10,8 @@ const early = { 'Degree Type': 'Bachelors', 'Class Year': 2029, 'Expected Grad Y
 test('someone finishing early keeps their class, and the graduation year is said beside it', () => {
 	const person = studiesOf(early);
 	assert.deepEqual(person, { year: "Bachelor's 2029", gradYear: 2028 });
-	assert.equal(studiesLine(person), "Bachelor's 2029, graduating 2028");
-	assert.equal(studiesLine({ year: "Bachelor's 2029", gradYear: 2029 }), "Bachelor's 2029");
+	assert.equal(studiesLine(person), 'Class of 2029, graduating 2028');
+	assert.equal(studiesLine({ year: "Bachelor's 2029", gradYear: 2029 }), 'Class of 2029');
 	assert.deepEqual(studyFields(person.year, person.gradYear), early, 'and goes back to MAIA People unchanged');
 });
 

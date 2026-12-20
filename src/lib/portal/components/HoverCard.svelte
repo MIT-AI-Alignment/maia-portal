@@ -29,7 +29,7 @@
 	/** What an element previews, if anything. Menus, tabs and a page's own title are left out. */
 	function target(from: EventTarget | null): { el: Element; peek: Peek } | null {
 		const el = (from as Element | null)?.closest?.('[data-peek-person], a[href]');
-		if (!el || el.closest('.p-side, .p-tabs, .p-peek, h1') || el.classList.contains('title')) return null;
+		if (!el || el.closest('.p-side, .p-tabs, .p-peek, .p-panel, h1') || el.classList.contains('title')) return null;
 		const personId = el.getAttribute('data-peek-person');
 		if (personId) return { el, peek: { kind: 'person', id: personId } };
 		const url = new URL((el as HTMLAnchorElement).href, location.href);

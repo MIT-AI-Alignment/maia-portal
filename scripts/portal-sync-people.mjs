@@ -7,7 +7,8 @@
 //              the portal's role, and is listed.
 //   roleSince  the Started date of this term's Exec or Organizer row (its Term Start when undated)
 //   since      when they first became a member, an organizer and exec: the earliest Started (or Term Start)
-//              of any row at that role or higher, shown on their profile
+//              of any row at that role or higher
+//   terms      the terms of their Member, Organizer and Exec rows ("Fall 2026"), newest first, listed on their profile
 //   active     whether they have any Involvement row this term
 //   alum       People's Standing is Alum
 //   dietary    People's Dietary Restrictions and Other Dietary Restrictions, where filled
@@ -20,6 +21,7 @@
 //
 //   PORTAL_PEOPLE_TOKEN=… node --experimental-strip-types scripts/portal-sync-people.mjs [--write] [--add] [--not-local]
 // Without --write it only prints what would change. --add also puts this term's people the portal lacks into it.
+// --terms changes only `terms` and leaves everything else as it is.
 import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
 import { joinDietary } from '../src/lib/portal/dietary.ts';
@@ -34,6 +36,7 @@ const local = /@(127\.0\.0\.1|localhost)[:/]/.test(url);
 if (!local && !process.argv.includes('--not-local')) throw new Error('That is not a local database. Pass --not-local to change it anyway.');
 const write = process.argv.includes('--write');
 const add = process.argv.includes('--add');
+const termsOnly = process.argv.includes('--terms');
 
 // MIT terms as MAIA People names them: IAP in January, spring to May, summer to August, fall to December.
 const now = new Date();
@@ -71,7 +74,21 @@ function derive(personId) {
 	const now = rows.filter(r => r.Term === TERM);
 	const lead = now.find(r => r.Role === 'Exec') ?? now.find(r => r.Role === 'Organizer');
 	const role = lead ? lead.Role.toLowerCase() : rows.some(r => r.Role !== 'Fellow') ? 'member' : 'fellow';
-	return { role, roleSince: lead ? started(lead) : null, active: now.length > 0, since: firstDates(rows) };
+	return { role, roleSince: lead ? started(lead) : null, active: now.length > 0, since: firstDates(rows), terms: termsOf(rows) };
+}
+
+// A term as MAIA People writes it ("FA26") as the portal does ("Fall 2026"); IAP counts as Winter.
+const TERM_NAME = { FA: 'Fall', SP: 'Spring', SU: 'Summer', IAP: 'Winter' };
+const termName = term => { const [, season, yy] = String(term ?? '').match(/^(FA|SP|SU|IAP)(\d\d)$/) ?? []; return season ? `${TERM_NAME[season]} 20${yy}` : ''; };
+const termRank = term => Number(term.slice(-4)) * 10 + ['Winter', 'Spring', 'Summer', 'Fall'].indexOf(term.split(' ')[0]);
+// The terms of each role someone held. Null when they held none.
+function termsOf(rows) {
+	const out = {};
+	for (const role of ['Member', 'Organizer', 'Exec']) {
+		const terms = [...new Set(rows.filter(r => r.Role === role).map(r => termName(r.Term)).filter(Boolean))].sort((a, b) => termRank(b) - termRank(a));
+		if (terms.length) out[role.toLowerCase()] = terms;
+	}
+	return Object.keys(out).length ? out : null;
 }
 
 // A row's date: Started, or its term's start when undated (a lookup can come back as a list).
@@ -91,7 +108,7 @@ function firstDates(rows) {
 }
 
 const sql = postgres(url, { ssl: local ? false : 'require', max: 1 });
-const portal = await sql`select id, name, lower(email) as email, role, titles, active, alum, "roleSince", since, dietary, history, year, "gradYear" from portal.people where id not like 'example-%'`;
+const portal = await sql`select id, name, lower(email) as email, role, titles, active, alum, "roleSince", since, terms, dietary, history, year, "gradYear" from portal.people where id not like 'example-%'`;
 const changes = [];
 // "Fall 2024" as MAIA People writes it, FA24.
 const SEASON = { Spring: 'SP', Summer: 'SU', Fall: 'FA', Winter: 'IAP' };
@@ -119,10 +136,11 @@ for (const p of portal) {
 	if (!derived) noRows.push(`${p.name} (${p.id}, ${f['MAIA ID']})`);
 	else if (!p.titles?.includes('Operations')) Object.assign(next, { role: derived.role, roleSince: derived.roleSince, active: derived.active ? null : false });
 	else next.active = derived.active ? null : false;
-	if (derived) next.since = derived.since;
+	if (derived) Object.assign(next, { since: derived.since, terms: derived.terms });
 	if (p.history?.some(item => !backed(personId, item))) next.history = p.history.filter(item => backed(personId, item));
 	// An alum is shown as Alum whatever active says; it is left as it is.
 	if (next.alum) delete next.active;
+	if (termsOnly) for (const key of Object.keys(next)) if (key !== 'terms') delete next[key];
 	const diff = Object.entries(next).filter(([key, value]) => JSON.stringify(p[key] ?? null) !== JSON.stringify(value ?? null));
 	if (diff.length) changes.push({ p, diff: Object.fromEntries(diff) });
 }
@@ -145,7 +163,7 @@ if (missing.length) console.log(`In MAIA People this term (${TERM}), not in the 
 
 // This term's people the portal lacks, as the portal would hold them: id from Kerberos or the address.
 const ids = new Set(portal.map(p => p.id));
-const fresh = !add ? [] : missing.flatMap(([id]) => {
+const fresh = !add || termsOnly ? [] : missing.flatMap(([id]) => {
 	const f = record.get(id);
 	const email = (f['MIT Email'] ?? f['Personal Email'] ?? '').toLowerCase();
 	if (!email || !f['Full Name']) return [];
@@ -153,7 +171,7 @@ const fresh = !add ? [] : missing.flatMap(([id]) => {
 	while (ids.has(pid)) pid += '2';
 	ids.add(pid);
 	const derived = derive(id);
-	return [{ id: pid, name: f['Full Name'].trim(), email, role: derived.role, roleSince: derived.roleSince, since: derived.since ? sql.json(derived.since) : null, ...studiesOf(f), course: String(f['Field of Study'] ?? ''), joined: '' }];
+	return [{ id: pid, name: f['Full Name'].trim(), email, role: derived.role, roleSince: derived.roleSince, since: derived.since ? sql.json(derived.since) : null, terms: derived.terms ? sql.json(derived.terms) : null, ...studiesOf(f), course: String(f['Field of Study'] ?? ''), joined: '' }];
 });
 if (fresh.length) console.log(`${write ? 'Adding' : 'Would add'}: ${fresh.map(p => `${p.name} (${p.id}, ${p.role})`).join(', ')}`);
 
@@ -161,7 +179,7 @@ if (write) {
 	await sql.begin(async tx => {
 		for (const p of fresh) await tx`insert into portal.people ${tx(p)}`;
 		for (const { p, diff } of changes) {
-			for (const [key, value] of Object.entries(diff)) await tx`update portal.people set ${tx(key)} = ${(key === 'since' || key === 'history') && value ? tx.json(value) : value} where id = ${p.id}`;
+			for (const [key, value] of Object.entries(diff)) await tx`update portal.people set ${tx(key)} = ${(key === 'since' || key === 'terms' || key === 'history') && value ? tx.json(value) : value} where id = ${p.id}`;
 		}
 	});
 	console.log(`Wrote ${changes.length} people.`);

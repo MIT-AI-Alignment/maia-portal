@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { majorLabel } from '../courses';
 	// Appreciation, a tab of the Account page: what people thanked you for, what you thanked others for, and
 	// the form to thank someone. A thank-you carries no name unless its sender adds theirs.
 	// ?to=<id> opens the form on that person, ?new=1 opens it empty.
@@ -18,7 +19,7 @@
 	// Whoever a profile's Send thanks opened the form on is always listed, so the form never sends to someone it does not show.
 	// Year and course tell people with the same name apart; fellows are not sent those, so they see the role.
 	$: options = $db.people.filter(p => p.id !== person.id && (p.id === toId || (!p.alum && !p.name.includes('@')))).sort((a, b) => a.name.localeCompare(b.name))
-		.map(p => ({ value: p.id, label: p.name, personId: p.id, detail: [studiesLine(p), p.course].filter(Boolean).join(', ') || ROLES[p.role].label }));
+		.map(p => ({ value: p.id, label: p.name, personId: p.id, detail: [studiesLine(p), majorLabel(p.course)].filter(Boolean).join(', ') || ROLES[p.role].label }));
 
 	let open = false;
 	let toId = '';
