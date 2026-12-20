@@ -140,6 +140,10 @@ const docName = (f: Record<string, string | undefined>) => {
 	return /^Drive\b/i.test(said) ? said.replace(/^Drive\s*[:/]?\s*(?:\/\s*)?/i, '') || 'Document' : '';
 };
 
+/** Slack channel membership is not history, and Ops Hub enrollments repeat the AISF base's own rows. */
+const leftOut = (f: Record<string, string | undefined>) =>
+	(f['Source Base'] ?? '').startsWith('Slack') || (f['Source Base'] === 'MAIA Ops Hub' && f['Source Table'] === 'Enrollments');
+
 /** Everything the History table holds for the MAIA People record that has this address, oldest first.
  * Null when that address matches no record, or matches more than one. */
 export async function personHistory(email: string): Promise<{ maiaId: string; rows: HistoryRow[] } | null> {
@@ -156,7 +160,7 @@ export async function personHistory(email: string): Promise<{ maiaId: string; ro
 		const response = await fetch(url, { headers: headers(), signal: AbortSignal.timeout(15000) });
 		if (!response.ok) throw new Error(`Airtable responded ${response.status}`);
 		const page = (await response.json()) as { records: { fields: Record<string, string | undefined> }[]; offset?: string };
-		for (const { fields: f } of page.records) found.push({
+		for (const { fields: f } of page.records) if (!leftOut(f)) found.push({
 			kind: f.Kind ?? 'Other', program: f.Program, term: f.Term, date: f.Date, detail: plainDetail(f.Detail),
 			// Which base or table a row came from is not shown; a document it points to is, by its name.
 			...(docName(f) && f['Source Record'] ? { source: docName(f), link: f['Source Record'] } : {})
