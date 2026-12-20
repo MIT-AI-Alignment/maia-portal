@@ -161,8 +161,7 @@
 
 		<section class="help">
 			<h2>Think you should have an account?</h2>
-			<p class="p-small p-muted">Tell us who you are and we'll set you up.</p>
-			<a class="p-btn small" href={SUPPORT_FORM}>Ask for an account</a>
+			<a class="p-btn small" href={SUPPORT_FORM}>Request an account</a>
 		</section>
 
 		{#if server.devPeople}
@@ -237,7 +236,6 @@
 	.examples p { margin: 0; }
 	.help { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 	.help h2 { margin: 0; font-size: 15px; }
-	.help p { margin: 0; }
 	.who { display: flex; align-items: center; gap: 8px; min-width: 0; }
 	strong { font-weight: 600; }
 </style>
