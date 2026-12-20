@@ -21,7 +21,7 @@ const person = (id: string, name: string, role: Person['role'], year: string, co
 
 const people: Person[] = [
 	person('mokafor', 'Maya Okafor', 'exec', "Bachelor's 2027", '6-4'),
-	person('dreyes', 'Daniel Reyes', 'exec', 'PhD', 'EECS'),
+	person('dreyes', 'Daniel Reyes', 'exec', 'PhD 2028', 'EECS'),
 	person('tlindq', 'Theo Lindqvist', 'organizer', "Bachelor's 2028", '18-C'),
 	person('hsato', 'Hana Sato', 'organizer', "Bachelor's 2027", '6-3'),
 	person('kmensah', 'Kofi Mensah', 'organizer', "Bachelor's 2028", '6-4'),
@@ -65,6 +65,8 @@ const terms: Record<string, Person['terms']> = {
 	lferrei: { member: ['Spring 2026'] }
 };
 for (const p of people) if (terms[p.id]) p.terms = terms[p.id];
+// Finishing a year early: class of 2028, graduating 2027.
+people.find(p => p.id === 'kmensah')!.gradYear = 2027;
 const bios: Record<string, string> = {
 	mokafor: 'Working on evaluations for long-horizon agents. Happy to talk about getting into research as an undergraduate.',
 	dreyes: 'PhD student in EECS working on mechanistic interpretability of small language models.',

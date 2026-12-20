@@ -37,8 +37,18 @@ export const plainYear = (year: string) => year.replace(/^(Bachelor|Master)s\b/,
 /** The class in a portal `year`, for undergraduates: "2029" from "Bachelor's 2029". */
 export const classOf = (year: string) => year.match(/^bachelor\S* (20\d\d)$/i)?.[1] ?? '';
 
-/** A `year` as people read it: undergraduates by class ("Class of 2029"), everyone else by degree ("PhD 2027"). */
-export const yearLabel = (year: string) => classOf(year) ? `Class of ${classOf(year)}` : year;
+/** The year in any portal `year`: an undergraduate's class, or the year a graduate student expects to finish. */
+export const yearIn = (year: string) => year.match(/\b(20\d\d)$/)?.[1] ?? '';
+
+/** A `year` as people read it, "Class of" for everyone: "Class of 2029", "Class of 2027 (PhD)". A degree with no year stays as it is ("PhD"). */
+export const yearLabel = (year: string) => {
+	if (classOf(year)) return `Class of ${classOf(year)}`;
+	const degree = year.replace(/\s*\b20\d\d$/, '').trim();
+	return yearIn(year) ? `Class of ${yearIn(year)}${degree ? ` (${degree})` : ''}` : year;
+};
+
+/** When someone expects to graduate: an undergraduate's Expected Grad Year (their class when none is on file), a graduate student's year. */
+export const graduates = (p: { year: string; gradYear?: number | null }) => (classOf(p.year) ? String(p.gradYear ?? classOf(p.year)) : yearIn(p.year));
 
 /** Degree and class as shown on a profile, with the graduation year where it is a different one. */
 export const studiesLine = (p: { year: string; gradYear?: number | null }) =>

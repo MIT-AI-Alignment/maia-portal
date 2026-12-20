@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { majorLabel } from '../src/lib/portal/courses.ts';
-import { yearLabel } from '../src/lib/portal/studies.ts';
+import { graduates, yearLabel } from '../src/lib/portal/studies.ts';
 
 test('a major is shown as its course numbers', () => {
 	assert.equal(majorLabel('18 + 6-4, Mathematics + AI and Decision Making'), '18 + 6-4');
@@ -18,8 +18,15 @@ test('a major that names no course, and numbers that are not courses, are left a
 	assert.equal(majorLabel('Applied ethics (Duke University 2027 class)'), 'Applied ethics (Duke University 2027 class)');
 });
 
-test('undergraduates are shown by class', () => {
+test('everyone is shown by class, with the degree for graduate students', () => {
 	assert.equal(yearLabel("Bachelor's 2028"), 'Class of 2028');
+	assert.equal(yearLabel('MEng 2027'), 'Class of 2027 (MEng)');
 	assert.equal(yearLabel('PhD'), 'PhD');
-	assert.equal(yearLabel('MEng 2027'), 'MEng 2027');
+});
+
+test('graduation is the expected year, the class standing in when there is none', () => {
+	assert.equal(graduates({ year: "Bachelor's 2029", gradYear: 2028 }), '2028');
+	assert.equal(graduates({ year: "Bachelor's 2029" }), '2029');
+	assert.equal(graduates({ year: 'PhD 2030' }), '2030');
+	assert.equal(graduates({ year: 'PhD' }), '');
 });

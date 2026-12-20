@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { classOf, studiesLine, yearLabel } from '$lib/portal/studies';
+	import { graduates, studiesLine, yearIn, yearLabel } from '$lib/portal/studies';
 	import { majorCodes, majorLabel } from '$lib/portal/courses';
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
@@ -27,15 +27,15 @@
 	// Degree and class are read off the year as the roster gives it ("Bachelor's 2028", "PhD").
 	const DEGREES: [string, RegExp][] = [['Undergraduate', /^bachelor/i], ['MEng', /^meng/i], ['Master’s', /^master/i], ['PhD', /^phd/i], ['Postdoc', /^postdoc/i]];
 	const degreeOf = (year: string) => DEGREES.find(([, test]) => test.test(year.trim()))?.[0] ?? 'Other';
-	// One year filter: a degree, or an undergraduate class.
+	// One class filter: a class (an undergraduate's, or the year a graduate student finishes), or a degree.
 	let year = 'all';
 	$: YEAR_OPTIONS = [
-		{ value: 'all', label: 'Any year' },
-		...[...new Set($db.people.map(p => classOf(p.year)).filter(Boolean))].sort().reverse().map(year => ({ value: `class:${year}`, label: `Class of ${year}` })),
+		{ value: 'all', label: 'Any class' },
+		...[...new Set($db.people.map(p => yearIn(p.year)).filter(Boolean))].sort().reverse().map(year => ({ value: `class:${year}`, label: `Class of ${year}` })),
 		...[...DEGREES.map(([name]) => name), 'Other'].map(name => ({ value: `degree:${name}`, label: name === 'Undergraduate' ? 'Any undergraduate' : name }))
 	];
 	const yearMatches = (p: { year: string }, chosen: string) =>
-		chosen === 'all' || (chosen.startsWith('class:') ? classOf(p.year) === chosen.slice(6) : degreeOf(p.year) === chosen.slice(7));
+		chosen === 'all' || (chosen.startsWith('class:') ? yearIn(p.year) === chosen.slice(6) : degreeOf(p.year) === chosen.slice(7));
 	// Majors by course number, in course order: 2, 6-3, 6-4, 18, 18-C.
 	let major = 'all';
 	const courseOrder = (a: string, b: string) => parseInt(a) - parseInt(b) || a.localeCompare(b, 'en', { numeric: true });
@@ -116,7 +116,7 @@
 					{#if view === 'cards'}
 						<Select bind:value={filter} label="Filter by role" options={ROLE_FILTER} />
 						<Select bind:value={status} label="Filter by whether they are active" options={STATUS} />
-						<Select bind:value={year} label="Filter by year" options={YEAR_OPTIONS} />
+						<Select bind:value={year} label="Filter by class" options={YEAR_OPTIONS} />
 						<Select bind:value={major} label="Filter by major" options={MAJOR_OPTIONS} />
 					{/if}
 					<span class="p-muted p-small found">{rows.length} {rows.length === 1 ? 'person' : 'people'}</span>
@@ -156,12 +156,13 @@
 			{:else}
 			<div class="p-table-wrap">
 				<table class="p-table text list" class:editing>
-					<colgroup><col class="c-name" /><col class="c-year" /><col class="c-major" /><col /></colgroup>
+					<colgroup><col class="c-name" /><col class="c-year" /><col class="c-grad" /><col class="c-major" /><col /></colgroup>
 					<thead>
-						<tr><th>Name</th><th>Year</th><th>Major</th><th>Bio</th></tr>
+						<tr><th>Name</th><th>Class</th><th>Graduates</th><th>Major</th><th>Bio</th></tr>
 						<tr class="filters">
 							<th><span class="set"><Select small bind:value={filter} label="Filter by role" options={ROLE_FILTER} /><Select small bind:value={status} label="Filter by whether they are active" options={STATUS} /></span></th>
-							<th><Select small bind:value={year} label="Filter by year" options={YEAR_OPTIONS} /></th>
+							<th><Select small bind:value={year} label="Filter by class" options={YEAR_OPTIONS} /></th>
+							<th></th>
 							<th><Select small bind:value={major} label="Filter by major" options={MAJOR_OPTIONS} /></th>
 							<th></th>
 						</tr>
@@ -182,6 +183,7 @@
 									<!-- Titles (Operations, leads and so on) are hidden here for now; they are still kept on each person. -->
 								</td>
 								<td class="cut" title={studiesLine(p)}>{yearLabel(p.year)}</td>
+								<td>{graduates(p)}</td>
 								<td class="cut" title={p.course}>{majorLabel(p.course)}</td>
 								<td class="cut p-muted" title={p.bio}>{p.bio ?? ''}</td>
 							</tr>
@@ -217,9 +219,10 @@
 	/* One line per person. Columns hold their width; long text is cut with an ellipsis and the card has the rest. */
 	.list { table-layout: fixed; }
 	.c-name { width: 36%; }
-	.c-year { width: 150px; }
+	.c-year { width: 170px; }
+	.c-grad { width: 100px; }
 	.c-major { width: 140px; }
-	.editing .c-name { width: 52%; }
+	.editing .c-name { width: 44%; }
 	.filters th { padding-top: 0; font-weight: 400; }
 	.filters :global(button) { max-width: 100%; }
 	.who :global(.p-tag), .who .set { flex: none; }
