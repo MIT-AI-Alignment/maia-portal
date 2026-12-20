@@ -117,6 +117,8 @@ const backed = (personId, item) => {
 	if (!season || !/fellow/i.test(item.what)) return true;
 	return (rowsOf.get(personId) ?? []).some(r => r.Term === SEASON[season] + year && (r.Role === 'Fellow' || r.Program));
 };
+// Postgres keeps a JSON object's keys in its own order, so objects are compared with their keys sorted.
+const same = value => JSON.stringify(value, (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b))) : v));
 const unmatched = [], noRows = [], twice = new Map();
 const matched = new Set();
 for (const p of portal) {
@@ -141,7 +143,7 @@ for (const p of portal) {
 	// An alum is shown as Alum whatever active says; it is left as it is.
 	if (next.alum) delete next.active;
 	if (termsOnly) for (const key of Object.keys(next)) if (key !== 'terms') delete next[key];
-	const diff = Object.entries(next).filter(([key, value]) => JSON.stringify(p[key] ?? null) !== JSON.stringify(value ?? null));
+	const diff = Object.entries(next).filter(([key, value]) => same(p[key] ?? null) !== same(value ?? null));
 	if (diff.length) changes.push({ p, diff: Object.fromEntries(diff) });
 }
 
