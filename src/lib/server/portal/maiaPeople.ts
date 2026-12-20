@@ -4,7 +4,7 @@
 //   PORTAL_PEOPLE_TOKEN  a personal access token that can read and write records in MAIA People
 // Without it nothing is sent or read, and the portal keeps what people typed.
 import { env } from '$env/dynamic/private';
-import { joinDietary, splitDietary } from '$lib/portal/dietary';
+import { airtableChoices, joinDietary, splitDietary } from '$lib/portal/dietary';
 import { isExample } from '$lib/portal/model';
 import { studyFields } from '$lib/portal/studies';
 import type { DecisionEmails } from '$lib/portal/memberApps';
@@ -12,7 +12,7 @@ import { sql } from './db';
 
 const PEOPLE = 'https://api.airtable.com/v0/appsXTn00J4MHSPWb/tblNp7yj8b90SOEXk';
 const FIELDS = ['Kerberos', 'MIT Email', 'Personal Email', 'Other Emails', 'Dietary Restrictions', 'Other Dietary Restrictions'];
-type Row = { id: string; fields: Record<string, string | undefined> };
+type Row = { id: string; fields: Record<string, string | undefined> & { 'Dietary Restrictions'?: string | string[] } };
 
 const headers = () => ({ Authorization: `Bearer ${env.PORTAL_PEOPLE_TOKEN}`, 'Content-Type': 'application/json' });
 const quote = (value: string) => `'${value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
@@ -48,11 +48,15 @@ export async function pushProfile(personId: string, studies: boolean): Promise<v
 			console.error(`Profile not written to MAIA People: ${match.length} records match ${person.id}`);
 			return;
 		}
-		const { choice, other } = splitDietary(person.dietary ?? '');
-		const response = await fetch(`${PEOPLE}/${match[0].id}`, {
+		const { choices, other } = splitDietary(person.dietary ?? '');
+		const write = (choice: string[] | string | null, rest: string) => fetch(`${PEOPLE}/${match[0].id}`, {
 			method: 'PATCH', headers: headers(), signal: AbortSignal.timeout(15000),
-			body: JSON.stringify({ fields: { 'Dietary Restrictions': choice || null, 'Other Dietary Restrictions': other, ...(studies ? studyFields(person.year, person.gradYear) : {}) } })
+			// typecast adds a choice the field does not list yet.
+			body: JSON.stringify({ typecast: true, fields: { 'Dietary Restrictions': choice, 'Other Dietary Restrictions': rest, ...(studies ? studyFields(person.year, person.gradYear) : {}) } })
 		});
+		let response = await write(choices, other);
+		// While the field still takes one choice, the first goes there and the others join the line for anything else.
+		if (response.status === 422) response = await write(choices[0] ?? null, [...choices.slice(1), other].filter(Boolean).join(', '));
 		if (!response.ok) throw new Error(`Airtable responded ${response.status}`);
 	} catch (problem) {
 		console.error('Writing a profile to MAIA People failed', problem);
@@ -69,7 +73,7 @@ export function pullDietary(): Promise<void> | undefined {
 	last = Date.now();
 	running = (async () => {
 		try {
-			const said = await rows(`OR({Dietary Restrictions} != '', {Other Dietary Restrictions} != '')`);
+			const said = await rows(`OR({Dietary Restrictions}, {Other Dietary Restrictions})`);
 			const db = sql();
 			const people = await db<{ id: string; email: string; dietary: string | null }[]>`select id, lower(email) as email, dietary from portal.people where id not like 'example-%'`;
 			const byKey = new Map<string, (typeof people)[number]>();
@@ -80,8 +84,7 @@ export function pullDietary(): Promise<void> | undefined {
 			}
 			for (const row of said) {
 				const person = [row.fields.Kerberos?.toLowerCase(), ...addresses(row)].map(key => key && byKey.get(key)).find(Boolean);
-				const choice = row.fields['Dietary Restrictions'] === 'None' ? '' : row.fields['Dietary Restrictions'] ?? '';
-				const line = joinDietary(choice, row.fields['Other Dietary Restrictions'] ?? '');
+				const line = joinDietary(airtableChoices(row.fields['Dietary Restrictions']), row.fields['Other Dietary Restrictions'] ?? '');
 				if (person && line && line !== (person.dietary ?? '')) await db`update portal.people set dietary = ${line} where id = ${person.id}`;
 			}
 		} catch (problem) {

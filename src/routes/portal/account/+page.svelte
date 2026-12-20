@@ -20,7 +20,7 @@
 
 	const CONTACTS = Object.entries(CONTACT) as [Contact, string][];
 	$: person = $me!;
-	let profile = { name: '', year: '', grad: '', bio: '', diet: '', dietOther: '' };
+	let profile = { name: '', year: '', grad: '', bio: '', diet: [] as string[], dietOther: '' };
 	// Contact details: where to write, where calendar invites go, a phone number, and how to be notified.
 	let reachAt = { contactEmail: '', inviteEmail: '', phone: '' };
 	let notify: Record<Contact, boolean> = { email: true, slack: true };
@@ -44,8 +44,8 @@
 	$: if (loaded !== person.id) {
 		loaded = person.id;
 		// Only values from the lists are editable; anything older stays on file until replaced.
-		const { choice, other } = splitDietary(person.dietary);
-		profile = { name: person.name, year: YEARS.includes(plainYear(person.year)) ? plainYear(person.year) : '', grad: String(person.gradYear ?? classOf(person.year)), bio: person.bio ?? '', diet: choice, dietOther: other };
+		const { choices, other } = splitDietary(person.dietary);
+		profile = { name: person.name, year: YEARS.includes(plainYear(person.year)) ? plainYear(person.year) : '', grad: String(person.gradYear ?? classOf(person.year)), bio: person.bio ?? '', diet: choices, dietOther: other };
 		reachAt = { contactEmail: person.contactEmail ?? '', inviteEmail: person.inviteEmail ?? '', phone: phoneFormat(person.phone ?? '') };
 		notify = { email: notifiedBy(person, 'email'), slack: notifiedBy(person, 'slack') };
 		courses = listed(person.course);
@@ -244,14 +244,15 @@
 						<Select multiple searchable bind:value={courses} label="Course" placeholder={person.course || 'Choose your course'} options={COURSE_OPTIONS} on:change={() => (saved = false)} />
 					</div>
 				</div>
-				<div class="p-stack diet">
-					<div class="pair">
-						<div class="p-field"><span>Dietary restrictions</span>
-							<Select bind:value={profile.diet} label="Dietary restrictions" options={[{ value: '', label: 'None' }, ...DIETARY.map(item => ({ value: item, label: item }))]} on:change={() => (saved = false)} />
-						</div>
-						<label class="p-field"><span>Allergies or anything else <span class="p-muted">(optional)</span></span><input class="p-input" type="text" bind:value={profile.dietOther} on:input={() => (saved = false)} maxlength="180" /></label>
+				<div class="p-field diet" role="group" aria-labelledby="diet">
+					<span id="diet">Dietary restrictions</span>
+					<div class="diets">
+						{#each DIETARY as choice}
+							<label><input type="checkbox" value={choice} bind:group={profile.diet} on:change={() => (saved = false)} />{choice}</label>
+						{/each}
 					</div>
 				</div>
+				<label class="p-field"><span>Allergies or anything else <span class="p-muted">(optional)</span></span><input class="p-input" type="text" bind:value={profile.dietOther} on:input={() => (saved = false)} maxlength="180" /></label>
 				<div class="p-field">
 					<span class="bio"><label for="bio">Bio</label>{#if !profile.bio.trim()}<button type="button" class="p-btn small" title="Start your bio from a few lines to finish" on:click={useTemplate}>Use template</button>{/if}</span>
 					<textarea id="bio" class="p-input" rows="4" bind:this={bioBox} bind:value={profile.bio} on:input={() => (saved = false)} maxlength="500"></textarea>
@@ -301,8 +302,9 @@
 	.out { display: flex; justify-content: flex-end; margin-top: 24px; }
 	.forms { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
 	.formcard h3 { font-size: 16px; margin: 0; }
-	.diet { gap: 6px; }
-	.diet .note { margin: 0; }
+	.diets { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 4px 16px; }
+	.diets label { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font-size: 14px; cursor: pointer; }
+	.diets input { width: 16px; height: 16px; margin: 0; accent-color: var(--maia-accent); }
 	@media (max-width: 640px) { .pair { grid-template-columns: minmax(0, 1fr); } }
 	.formcard { display: flex; flex-direction: column; gap: 8px; }
 	.formcard p { margin: 0; flex: 1; }

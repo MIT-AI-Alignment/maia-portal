@@ -57,7 +57,7 @@
 	const need = (p: Person) => splitDietary(p.dietary);
 	// How many of a group need each choice, most common first, and who wrote something else.
 	function tally(people: Person[]) {
-		const counts = DIETARY.map(choice => ({ choice, n: people.filter(p => need(p).choice === choice).length })).filter(c => c.n).sort((a, b) => b.n - a.n);
+		const counts = DIETARY.map(choice => ({ choice, n: people.filter(p => need(p).choices.includes(choice)).length })).filter(c => c.n).sort((a, b) => b.n - a.n);
 		return { counts, notes: people.filter(p => need(p).other).sort(byName) };
 	}
 	// A cohort's session feeds its fellows and its facilitators.
@@ -74,7 +74,7 @@
 	let only = '';
 	$: everyone = $db.people
 		.filter(p => p.dietary && p.name.toLowerCase().includes(search.trim().toLowerCase()))
-		.filter(p => !only || (only === 'other' ? need(p).other : need(p).choice === only))
+		.filter(p => !only || (only === 'other' ? need(p).other : need(p).choices.includes(only)))
 		.sort(byName);
 </script>
 
@@ -202,7 +202,7 @@
 						<thead><tr><th>Person</th><th>Role</th><th>Restriction</th><th class="l">Anything else</th></tr></thead>
 						<tbody>
 							{#each everyone as p (p.id)}
-								<tr><td><Who id={p.id} /></td><td class="p-muted">{ROLES[p.role].label}</td><td>{need(p).choice}</td><td class="l fill">{need(p).other}</td></tr>
+								<tr><td><Who id={p.id} /></td><td class="p-muted">{ROLES[p.role].label}</td><td>{need(p).choices.join(', ')}</td><td class="l fill">{need(p).other}</td></tr>
 							{:else}
 								<tr><td colspan="4" class="p-muted">Nobody matches.</td></tr>
 							{/each}
