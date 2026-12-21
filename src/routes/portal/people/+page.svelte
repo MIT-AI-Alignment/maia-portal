@@ -129,7 +129,7 @@
 			{#if view === 'cards'}
 				<ul class="cards">
 					{#each rows.slice(0, shown) as p (p.id)}
-						<li class="card" class:off={standing(p) !== 'active'}>
+						<li class="card">
 							<div class="top">
 								<Avatar name={p.name} />
 								<div class="ident">
@@ -169,7 +169,7 @@
 					</thead>
 					<tbody>
 						{#each rows.slice(0, shown) as p (p.id)}
-							<tr class:off={standing(p) !== 'active'}>
+							<tr>
 								<td>
 									<span class="who">
 										<Avatar name={p.name} small /><span class="name"><Who id={p.id} />{p.id === person.id ? ' (you)' : ''}</span>
@@ -211,8 +211,6 @@
 	.card .bio { margin: 0; color: var(--maia-muted); display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 	.card .titles { margin: 0; }
 	.card .foot { margin-top: auto; }
-	.card.off { opacity: 0.6; }
-	.card.off :global(.p-avatar) { filter: grayscale(1); }
 	.none { grid-column: 1 / -1; }
 	.set { display: inline-flex; align-items: center; gap: 6px; }
 	.tools input { width: 240px; }
@@ -231,10 +229,7 @@
 	.cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.who { display: flex; align-items: center; gap: 8px; min-width: 0; }
 	.name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	/* Inactive people are greyed back; the role tag carries the colour. */
-	tr.off td { color: var(--maia-muted); }
-	tr.off :global(.p-avatar) { opacity: 0.5; filter: grayscale(1); }
-	tr.off :global(.p-who) { color: var(--maia-muted); text-decoration-color: transparent; }
+	/* Affiliates and alums look like everyone else; only their role tag is grey. */
 	.unlock { color: var(--p-bad); border-color: color-mix(in srgb, var(--p-bad) 45%, transparent); }
 	.p-error { margin: 0 0 12px; }
 	/* On a phone the table keeps the name and the role; year, major and bio are on the person's card. */
