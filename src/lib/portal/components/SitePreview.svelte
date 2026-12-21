@@ -61,7 +61,7 @@
 	.tag {
 		position: fixed; z-index: 1000; left: 14px; bottom: 14px; display: flex; align-items: center; gap: 10px; padding: 7px 12px;
 		font: 500 12.5px/1.3 system-ui, sans-serif; color: #eceaf4; background: rgba(18, 16, 26, 0.85); border: 1px solid rgba(255, 255, 255, 0.16);
-		border-radius: 999px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+		border-radius: 999px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.6);
 	}
 	.tag i { color: #b69cff; }
 	.tag a, .tag button { color: #c9b6ff; font: inherit; text-decoration: none; background: none; border: 0; cursor: pointer; padding: 0; }

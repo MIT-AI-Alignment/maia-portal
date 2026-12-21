@@ -195,6 +195,7 @@
 		position: fixed; z-index: 81; left: 50%; top: 50%; translate: -50% -50%; width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; padding: 20px 22px;
 		border-radius: 12px; border: 1px solid color-mix(in srgb, var(--maia-ink) 14%, transparent);
 		background: color-mix(in srgb, var(--maia-card) 88%, transparent); backdrop-filter: blur(18px) saturate(1.6); -webkit-backdrop-filter: blur(18px) saturate(1.6);
+		box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 18%, transparent), 0 8px 28px rgba(0, 0, 0, 0.28);
 	}
 	h2 { font-size: 17px; margin-bottom: 14px; }
 	.fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 14px; }
