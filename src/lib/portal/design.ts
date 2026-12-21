@@ -203,7 +203,7 @@ export const CURRENT: Design = {
 		ink: '#f7f3fa', accent: '#9a70d6', btn2: '#3dc0f5', flag: '#151020', brandInk: '#f7f3fa', count: '#9a70d6'
 	},
 	light: {
-		bg: '#f1f0f6', glow1: '#47f592', glow2: '#3dc0f5', glow3: '#735ff2', glowStrength: 55,
+		bg: '#f1f0f6', glow1: '#a58be8', glow2: '#8f9cf0', glow3: '#735ff2', glowStrength: 55,
 		side: '#ffffff', sideAlpha: 45, sideRim: 75, card: '#ffffff', cardAlpha: 50, rim: 75, shadow: 14,
 		ink: '#120d1c', accent: '#6b43b8', btn2: '#1d9fd1', flag: '#ffffff', brandInk: '#120d1c', count: '#6b43b8'
 	},
@@ -226,7 +226,7 @@ export const LAYOUTS: Record<Backdrop, Light[]> = {
 };
 
 export const PRESETS: { name: string; note: string; design: Design | null }[] = [
-	{ name: 'Current version', note: 'Saved Nov 26: grid, green and cyan light, Chakra Petch', design: CURRENT },
+	{ name: 'Current version', note: 'Grid, green and cyan light (purple in light mode), Chakra Petch', design: CURRENT },
 	{ name: 'Site default', note: 'The MAIA portal as it ships', design: null }
 ];
 export const DEFAULT = CURRENT;

@@ -71,3 +71,19 @@ export function signupOf(event: PortalEvent, personId: string): { section: Event
 }
 
 export const isKind = (value: unknown): value is EventKind => typeof value === 'string' && Object.hasOwn(EVENT_KINDS, value);
+
+/** Who is invited to an event, so its check-in lists only them: the people with a seat in a section, everyone on
+ * the event's project (or every member it is open to, for an all-members event) when it sends invitations, and
+ * otherwise whoever said they are going. Anyone else checked in is shown as having joined. */
+export function invitedTo(d: Pick<Database, 'people' | 'projects' | 'rsvps'>, event: PortalEvent): string[] {
+	const ids = new Set<string>();
+	for (const section of event.sections ?? []) for (const id of seats(event, section).in) ids.add(id);
+	if (event.invite && event.projectId === ALL_MEMBERS) {
+		for (const p of d.people) if (can(p.role, 'memberEvents') && (event.audience === 'organizers' ? can(p.role, 'organizerEvents') : event.audience === 'exec' ? can(p.role, 'approvals') : true)) ids.add(p.id);
+	} else if (event.invite) {
+		const project = d.projects.find(p => p.id === event.projectId);
+		if (project) for (const id of [...project.leadIds, ...project.contributorIds]) if (!project.inactiveIds.includes(id)) ids.add(id);
+	}
+	for (const id of d.rsvps[event.id] ?? []) ids.add(id);
+	return [...ids].filter(id => d.people.some(p => p.id === id));
+}
