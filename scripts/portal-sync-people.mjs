@@ -192,7 +192,7 @@ const dupes = [...twice].filter(([, ids]) => ids.length > 1);
 if (dupes.length) console.log(`One MAIA People record, more than one portal account: ${dupes.length}\n  ${dupes.map(([id, ids]) => `${record.get(id)['MAIA ID']}: ${ids.join(', ')}`).join('\n  ')}`);
 if (unmatched.length) console.log(`In the portal, not found in MAIA People: ${unmatched.length}\n  ${unmatched.join('\n  ')}`);
 if (noRows.length) console.log(`In MAIA People with no Involvement rows (portal role kept): ${noRows.length}\n  ${noRows.join('\n  ')}`);
-const missing = [...rowsOf].filter(([id, rows]) => !matched.has(id) && rows.some(r => r.Term === TERM) && record.get(id) && !record.get(id)['Merged Into']?.length);
+const missing = [...rowsOf].filter(([id, rows]) => !matched.has(id) && rows.some(r => r.Term === TERM) && record.get(id) && !record.get(id)['Merged Into']?.length && !['Removed', 'Banned'].includes(record.get(id).Standing));
 if (missing.length) console.log(`In MAIA People this term (${TERM}), not in the portal: ${missing.length}\n  ${missing.map(([id]) => `${record.get(id)['Full Name']} (${record.get(id)['MAIA ID']})`).join('\n  ')}`);
 
 // This term's people the portal lacks, as the portal would hold them: id from Kerberos or the address.

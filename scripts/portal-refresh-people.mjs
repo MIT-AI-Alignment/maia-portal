@@ -144,6 +144,11 @@ const heldByMaiaPeople = (emails, item) => {
 	return emails.some(address => involved.get(address)?.has(TERM_CODE[season] + year));
 };
 
+// Whoever MAIA People marks Removed or Banned is never added to the portal, by any address it has for them.
+const OUT = ['Removed', 'Banned'];
+const keptOut = new Set(!existsSync('tmp/gt-people.json') ? [] : read('tmp/gt-people.json').filter(({ fields: person }) => OUT.includes(person.Standing))
+	.flatMap(({ fields: person }) => [...emailsOf(person), ...String(person['Other Emails'] ?? '').split(/[\s,;]+/).map(mail), person.Kerberos ? `${mail(person.Kerberos)}@mit.edu` : ''].filter(Boolean)));
+
 const sql = postgres(url, { onnotice: () => {} });
 await sql.begin(async tx => {
 	const people = await tx`select id, name, email, role, joined, history, active, year, "gradYear", course, titles from portal.people`;
@@ -165,6 +170,7 @@ await sql.begin(async tx => {
 			|| String(person['Membership History'] ?? '').match(/accepted by (\d{4}-\d{2}-\d{2})/)?.[1] || day(person['Member Since']?.[0]) || '';
 
 		const organizer = [person['Internal Role'] ?? []].flat().some(role => role === 'Organizer' || role === 'Exec');
+		if (!found && emails.some(address => keptOut.has(address))) continue;
 		if (!found && (membership || organizer)) {
 			const email = emails[0] ?? '';
 			// The portal knows people by their email address; a member with none on file is listed and left out.
@@ -262,7 +268,7 @@ await sql.begin(async tx => {
 			const rows = rowsOf.get(recordId) ?? [];
 			// Being a member is the role itself, so only programs and organizing are written as history.
 			const past = rows.filter(row => row.role !== 'Member').map(line).filter(item => item.when !== TERM.label);
-			if (!rows.some(row => line(row).when !== TERM.label) || person.Standing === 'Removed') continue;
+			if (!rows.some(row => line(row).when !== TERM.label) || OUT.includes(person.Standing)) continue;
 			const emails = [...emailsOf(person), ...String(person['Other Emails'] ?? '').split(/[\s,;]+/).map(mail), person.Kerberos ? `${mail(person.Kerberos)}@mit.edu` : ''].filter(Boolean);
 			let found = emails.map(address => byEmail.get(address)).find(Boolean);
 			const alum = person.Standing === 'Alum';
