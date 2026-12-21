@@ -4,7 +4,6 @@
 import { can } from './model.ts';
 import { COURSES } from './courses.ts';
 import { dayKey } from './format.ts';
-import { onProject } from './projects.ts';
 import type { Database, Person } from './model.ts';
 
 export type Step = {
@@ -17,20 +16,22 @@ export type Step = {
 	external?: boolean;
 	/** The notice key that marks it done, for steps the portal cannot check (adding a calendar). */
 	confirm?: string;
+	/** Asks for an address on the page itself, filled with this, and is done once the person confirms it. */
+	email?: string;
 };
 
 const SNOOZE_DAYS = 7;
 
 export function setupSteps(d: Database, person: Person, calendars: { key: string; name: string; addUrl: string }[]): Step[] {
 	const dismissed = new Set(person.dismissed ?? []);
-	const invited = d.projects.some(p => p.status === 'active' && onProject(p, person.id));
 	return [
 		{ key: 'photo', title: 'Profile photo', done: !!person.photo, action: 'Add', href: '/portal/account/' },
 		{ key: 'major', title: 'Your major', done: person.course.split(', ').some(code => Object.hasOwn(COURSES, code)), action: 'Add', href: '/portal/account/' },
 		{ key: 'bio', title: 'A short bio', done: !!person.bio?.trim(), action: 'Write', href: '/portal/account/' },
 		{ key: 'phone', title: 'Phone number', done: !!person.phone, action: 'Add', href: '/portal/account/#contact' },
+		// Where session invites go, confirmed on purpose before the calendars, even when it is the sign-in address.
+		{ key: 'invites', title: 'Calendar invites go to', done: dismissed.has('calendar:invites'), action: 'Confirm', href: '/portal/account/#invites', confirm: 'calendar:invites', email: person.inviteEmail || person.email },
 		...calendars.map((c): Step => ({ key: `calendar-${c.key}`, title: `${c.name} on your Google Calendar`, done: dismissed.has(`calendar:${c.key}`), action: 'Add', href: c.addUrl, external: true, confirm: `calendar:${c.key}` })),
-		...(invited ? [{ key: 'invites', title: 'Where your calendar invites go', done: !!person.inviteEmail, action: 'Choose', href: '/portal/account/#invites' }] : []),
 		...(can(person.role, 'card') ? [{ key: 'card', title: 'Card access to the office', done: !!person.card, action: 'Request', href: '/portal/account/' }] : [])
 	];
 }

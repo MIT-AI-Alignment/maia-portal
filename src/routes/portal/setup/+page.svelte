@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Setting up an account, on a page of its own after sign-in (setup.ts). Later puts it off for a week.
 	import { goto } from '$app/navigation';
-	import { db, dismissNotice, me } from '$lib/portal/store';
+	import { db, dismissNotice, me, updateProfile } from '$lib/portal/store';
 	import { laterKey, setupSteps } from '$lib/portal/setup';
 	import { theme } from '$lib/stores/theme';
 
@@ -13,6 +13,17 @@
 	$: first = person.name.split(/\s+/)[0];
 	// A calendar link opened here: its row then asks whether it worked.
 	let opened = new Set<string>();
+
+	// The invite address as typed; starts from the saved one.
+	let invite = '';
+	$: if (!invite && steps) invite = steps.find(step => step.email)?.email ?? '';
+	$: inviteOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(invite.trim());
+
+	function confirmInvite(step: { confirm?: string }) {
+		if (!inviteOk) return;
+		updateProfile({ name: person.name, year: person.year, course: person.course, inviteEmail: invite.trim() });
+		dismissNotice(step.confirm ?? '');
+	}
 
 	function later() {
 		if (done < steps.length) dismissNotice(laterKey());
@@ -34,8 +45,13 @@
 			{#each steps as step (step.key)}
 				<li class:done={step.done}>
 					<span class="tick" aria-hidden="true">{#if step.done}<i class="fa-solid fa-check"></i>{/if}</span>
-					<span class="title">{step.title}<span class="sr-only">{step.done ? ', done' : ''}</span></span>
-					{#if !step.done}
+					<span class="title">{step.title}{#if step.email && step.done}<span class="p-muted"> {person.inviteEmail || person.email}</span>{/if}<span class="sr-only">{step.done ? ', done' : ''}</span></span>
+					{#if step.email && !step.done}
+						<form class="acts invite" on:submit|preventDefault={() => confirmInvite(step)}>
+							<input class="p-input" type="email" aria-label="Email for calendar invites" bind:value={invite} />
+							<button type="submit" class="p-btn small primary" disabled={!inviteOk}>{step.action}</button>
+						</form>
+					{:else if !step.done}
 						<span class="acts">
 							{#if step.external}
 								<a class="p-btn small" class:primary={!opened.has(step.key)} href={step.href} target="_blank" rel="noreferrer" title="Opens Google Calendar and asks to add this calendar to your own" on:click={() => (opened = new Set([...opened, step.key]))}>{step.action}</a>
@@ -75,12 +91,16 @@
 	.title { flex: 1; min-width: 0; font-size: 15px; }
 	.done .title { color: var(--maia-muted); }
 	.acts { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+	.invite { align-items: center; flex-wrap: nowrap; }
+	.invite .p-input { width: 220px; height: 30px; }
 	.go { display: flex; justify-content: flex-end; margin-top: 20px; }
 	.go .p-btn { height: 44px; padding: 0 22px; font-size: 15px; }
 	.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 	@media (max-width: 520px) {
 		.steps li { flex-wrap: wrap; }
 		.acts { margin-left: auto; }
+		.invite { width: 100%; }
+		.invite .p-input { flex: 1; width: auto; min-width: 0; }
 		.go .p-btn { width: 100%; }
 	}
 </style>

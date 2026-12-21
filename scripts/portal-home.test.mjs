@@ -35,3 +35,13 @@ test('Later puts the setup page off for a week, and a calendar is done only once
 	assert.equal(setupSteps(d, { ...someone, dismissed: [] }, cal).find(s => s.key === 'calendar-public').done, false);
 	assert.equal(setupSteps(d, { ...someone, dismissed: ['calendar:public'] }, cal).find(s => s.key === 'calendar-public').done, true);
 });
+
+test('the invite address comes before the calendars and stays open until confirmed, even when already set', () => {
+	const cal = [{ key: 'public', name: '[MAIA] Events', addUrl: 'https://calendar.google.com/' }];
+	const keys = setupSteps(d, { ...someone, dismissed: [] }, cal).map(s => s.key);
+	assert.ok(keys.indexOf('invites') < keys.indexOf('calendar-public'));
+	const set = setupSteps(d, { ...someone, inviteEmail: 'me@example.com', dismissed: [] }, cal).find(s => s.key === 'invites');
+	assert.equal(set.done, false);
+	assert.equal(set.email, 'me@example.com');
+	assert.equal(setupSteps(d, { ...someone, dismissed: ['calendar:invites'] }, cal).find(s => s.key === 'invites').done, true);
+});
