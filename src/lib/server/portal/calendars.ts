@@ -14,9 +14,7 @@ import { can, type Audience, type Capability, type PortalEvent, type Role } from
 import { readCalendarEvents } from '$lib/server/calendar';
 import { waitUntil } from './later';
 
-// A calendar that is not public can't be added from a cid link: Google opens Calendar and offers nothing.
-// For those, Add opens Subscribe to calendar and the portal shows the id to paste there.
-export type CalendarLink = { key: string; name: string; who: string; addUrl: string; shown: boolean; subscribeId?: string };
+export type CalendarLink = { key: string; name: string; who: string; addUrl: string; shown: boolean };
 
 const PUBLIC_ID = decodeURIComponent(CONFIG.events.calendarIcalLink.split('/ical/')[1].split('/')[0]);
 const list = (): { key: string; name: string; who: string; audience: Audience; needs?: Capability; id?: string; ics?: string }[] => [
@@ -81,8 +79,7 @@ export async function calendarsFor(fetch: typeof globalThis.fetch, role: Role | 
 		calendarFailed: read.some(result => result.failed),
 		calendars: mine.filter(calendar => calendar.id).map((calendar): CalendarLink => ({
 			key: calendar.key, name: calendar.name, who: calendar.who, shown: !!calendar.ics,
-			addUrl: calendar.audience === 'everyone' ? `https://calendar.google.com/calendar/u/0/r?cid=${encodeURIComponent(calendar.id!)}` : 'https://calendar.google.com/calendar/u/0/r/settings/addcalendar',
-			...(calendar.audience === 'everyone' ? {} : { subscribeId: calendar.id })
+			addUrl: `https://calendar.google.com/calendar/u/0/r?cid=${encodeURIComponent(calendar.id!)}`
 		}))
 	};
 }
