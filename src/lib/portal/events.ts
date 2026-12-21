@@ -4,6 +4,13 @@ import { EVENT_KINDS, PLACES, can, isExample } from './model.ts';
 import type { Database, EventKind, EventSection, Person, PortalEvent, Project } from './model.ts';
 import { onProject } from './projects.ts';
 
+/** Stands in for a project on an event meant for every member rather than one project. Organizers and exec can
+ * add these; its invitations go to every member who can come (invites.ts). */
+export const ALL_MEMBERS = 'all-members';
+export const addsForAll = (person: Person) => can(person.role, 'organizerEvents');
+/** Whether this person can add any event: for a project they are on, or for all members. */
+export const addsEvents = (d: Database, person: Person) => addsForAll(person) || eventProjects(d, person).length > 0;
+
 /** The projects this person can add events for: the ones they are on. Exec can add for any. */
 export const eventProjects = (d: Database, person: Person): Project[] =>
 	d.projects.filter(p => p.status === 'active' && (can(person.role, 'approvals') || onProject(p, person.id))).sort((a, b) => a.name.localeCompare(b.name));

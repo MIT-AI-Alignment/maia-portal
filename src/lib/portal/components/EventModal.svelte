@@ -10,8 +10,8 @@
 	import { editing } from '../eventEdit';
 	import { confirm } from '../confirm';
 	import { db, me, removeEvent, saveEvent } from '../store';
-	import { EVENT_KINDS, PLACES, type EventKind } from '../model';
-	import { eventProjects, kindFor } from '../events';
+	import { EVENT_KINDS, PLACES, can, type EventKind } from '../model';
+	import { ALL_MEMBERS, addsForAll, eventProjects, kindFor } from '../events';
 	import { AUDIENCE_LABEL } from '../schedule';
 	import { clock24, dayKey, easternIso } from '../format';
 
@@ -27,6 +27,13 @@
 	type Reading = { title: string; url: string };
 	let readings: Reading[] = [];
 	$: projects = $me ? eventProjects($db, $me) : [];
+	// Organizers and exec can also add an event for all members, listed first.
+	$: forAll = !!$me && addsForAll($me);
+	$: projectOptions = [...(forAll || draft.projectId === ALL_MEMBERS ? [{ value: ALL_MEMBERS, label: 'All members' }] : []), ...projects.map(p => ({ value: p.id, label: p.name }))];
+	$: toAll = draft.projectId === ALL_MEMBERS;
+	// Who an event for all members reaches: every member it is open to (the same rule as invites.ts).
+	$: reach = $db.people.filter(p => can(p.role, 'memberEvents') && (draft.audience === 'organizers' ? can(p.role, 'organizerEvents') : draft.audience === 'exec' ? can(p.role, 'approvals') : true)).length;
+	$: everyone = draft.audience === 'organizers' ? 'all organizers' : draft.audience === 'exec' ? 'all of exec' : 'all members';
 	let draft = blank();
 	let problem = '';
 	let kindChosen = false;
@@ -57,7 +64,7 @@
 			kindChosen = true;
 			readings = [];
 		} else if ($editing) {
-			draft = { ...blank(), projectId: projects[0]?.id ?? '' };
+			draft = { ...blank(), projectId: projects[0]?.id ?? (forAll ? ALL_MEMBERS : '') };
 			readings = [];
 			fit();
 		}
@@ -68,7 +75,20 @@
 		if (draft.kind === 'meeting' && !draft.sections.length) draft.sections = [{ ...section(), name: 'Office' }];
 	}
 	const close = () => editing.set(null);
-	function save() {
+	async function save() {
+		// An event for all members reaches everyone, so say so and ask first: when it is added, when an event is
+		// moved to all members, and whenever it sends invitations (a change sends everyone an update).
+		if (toAll && (!old || old.projectId !== ALL_MEMBERS || draft.invite)) {
+			const people = `${reach} ${reach === 1 ? 'person' : 'people'}`;
+			const ok = await confirm({
+				title: `This goes out to ${everyone}`,
+				text: draft.invite
+					? `Each of the ${people} gets a calendar invite by email${old?.invite ? ' or an update' : ''}, and another email if you change or cancel it.`
+					: `It goes on the schedule of ${everyone}, ${people}. Nobody gets an email.`,
+				yes: draft.invite ? `Send to ${everyone}` : old ? 'Save for everyone' : `Add for ${everyone}`
+			});
+			if (!ok) return;
+		}
 		const start = easternIso(draft.day, draft.from);
 		const meeting = draft.kind === 'meeting';
 		problem = saveEvent({
@@ -100,7 +120,7 @@
 			<label class="p-field wide"><span>{meetingForm ? 'Topic' : 'Name'}</span><input class="p-input" bind:value={draft.title} required maxlength="120" placeholder={meetingForm ? 'For example: scalable oversight' : ''} /></label>
 			{#if !meetingForm}
 			<div class="p-field"><span>Project</span>
-				<Select bind:value={draft.projectId} label="Project" options={projects.map(p => ({ value: p.id, label: p.name }))} on:change={fit} />
+				<Select bind:value={draft.projectId} label="Project" options={projectOptions} on:change={fit} />
 			</div>
 			<div class="p-field"><span>Kind</span>
 				<Select bind:value={draft.kind} label="Kind" options={Object.entries(EVENT_KINDS).map(([value, label]) => ({ value, label }))} on:change={() => { kindChosen = true; fit(); }} />
@@ -155,7 +175,7 @@
 				<label class="p-field wide"><span>Description</span><textarea class="p-input" bind:value={draft.description} maxlength="2000"></textarea></label>
 				<label class="invite wide" title="Each person gets an email invitation they can accept into their own calendar, and an update or cancellation if this changes.">
 					<input type="checkbox" bind:checked={draft.invite} />
-					<span>Send a calendar invite to everyone on {chosen?.name ?? 'the project'}<span class="p-small p-muted">They answer in Google Calendar, Outlook or Apple Calendar. Changes and cancellations follow.</span></span>
+					<span>{toAll ? `Send a calendar invite to ${everyone} (${reach})` : `Send a calendar invite to everyone on ${chosen?.name ?? 'the project'}`}<span class="p-small p-muted">They answer in Google Calendar, Outlook or Apple Calendar. Changes and cancellations follow.</span></span>
 				</label>
 			{/if}
 		</div>

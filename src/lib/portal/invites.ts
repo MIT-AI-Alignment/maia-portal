@@ -1,15 +1,21 @@
 // Who is sent what when sessions with calendar invitations change (the sending is in server/portal/invites.ts).
-import { isExample, type Database, type Person, type PortalEvent } from './model.ts';
+import { ALL_MEMBERS } from './events.ts';
+import { can, isExample, type Database, type Person, type PortalEvent } from './model.ts';
 
 export type Mailing = { event: PortalEvent; person: Person; method: 'REQUEST' | 'CANCEL'; sequence: number; update: boolean };
 
-/** Who an event's invitations go to: everyone on its project who is active there, and reachable. */
+/** Who an event's invitations go to: everyone on its project who is active there, and reachable. An event for all
+ * members goes to every member the event is open to. */
 export function invitees(d: Database, event: PortalEvent, reached: (id: string) => boolean): Person[] {
+	if (event.projectId === ALL_MEMBERS) return d.people.filter(p => can(p.role, 'memberEvents') && opensTo(event, p) && !isExample(p.id) && reached(p.id));
 	const project = d.projects.find(p => p.id === event.projectId);
 	if (!project) return [];
 	const ids = new Set([...project.leadIds, ...project.contributorIds].filter(id => !project.inactiveIds.includes(id)));
 	return d.people.filter(p => ids.has(p.id) && !isExample(p.id) && reached(p.id));
 }
+
+const opensTo = (event: PortalEvent, person: Person) =>
+	event.audience === 'organizers' ? can(person.role, 'organizerEvents') : event.audience === 'exec' ? can(person.role, 'approvals') : true;
 
 const changed = (a: PortalEvent, b: PortalEvent) =>
 	a.title !== b.title || a.start !== b.start || a.end !== b.end || a.location !== b.location || a.description !== b.description;

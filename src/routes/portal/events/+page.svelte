@@ -14,7 +14,7 @@
 	import MonthCalendar from '$lib/portal/components/MonthCalendar.svelte';
 	import EventRow from '$lib/portal/components/EventRow.svelte';
 	import RoleTag from '$lib/portal/components/RoleTag.svelte';
-	import { eventProjects } from '$lib/portal/events';
+	import { addsEvents } from '$lib/portal/events';
 	import { editing } from '$lib/portal/eventEdit';
 
 	export let data;
@@ -55,7 +55,7 @@
 	// On a meeting with sections, registering for one counts as the RSVP.
 	$: sectionOf = new Map((sheet?.signups ?? []).map(item => [item.personId, sheet?.sections?.find(section => section.id === item.sectionId)?.name ?? '']));
 	$: rsvped = new Set([...($db.rsvps[checkinEvent] ?? []), ...sectionOf.keys()]);
-	$: adds = eventProjects($db, person).length > 0;
+	$: adds = addsEvents($db, person);
 
 	// Group the upcoming list by month.
 	$: months = upcoming.reduce((groups, event) => {
@@ -76,7 +76,7 @@
 		</div>
 		<div class="top">
 			<a title="See which events you were checked in to" class="p-btn" href="/portal/attendance/">Your attendance</a>
-			{#if adds}<button type="button" class="p-btn primary" title="Put an event on the schedule for one of your projects" on:click={() => editing.set('new')}>Add event</button>{/if}
+			{#if adds}<button type="button" class="p-btn primary" title="Put an event on the schedule for one of your projects, or for all members" on:click={() => editing.set('new')}>Add event</button>{/if}
 		</div>
 	</div>
 

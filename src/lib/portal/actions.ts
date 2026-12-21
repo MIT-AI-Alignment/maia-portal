@@ -7,7 +7,7 @@ import { SCORE_FLOOR, scoreOf } from './karma.ts';
 import { AUDIENCES, NUDGE_DAYS, mayAnswer, pollOpen, driveFolder, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, REVIEW_STAGES, MEASURES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, VISIBILITY, can, directsAisf } from './model.ts';
 import { GRACE_DAYS, automatic, canSeeProject, daysQuiet, editsEntry, iconFor, leadsProject, onProject, PROJECT_ICONS } from './projects.ts';
 import { activity } from './activity.ts';
-import { canEditEvent, eventProjects, isKind } from './events.ts';
+import { ALL_MEMBERS, addsForAll, canEditEvent, eventProjects, isKind } from './events.ts';
 import { COURSES, YEARS } from './courses.ts';
 import { classOf } from './studies.ts';
 import { dinnerGroups, encode, matchByAvailability, pairFellows, pairUp, sharedSlots, stretches, week } from './pairing.ts';
@@ -223,7 +223,9 @@ export const ACTIONS = {
 		readings?: { title: string; url?: string }[]; invite?: boolean;
 	}): Out {
 		const old = draft?.id ? d.events.find(event => event.id === draft.id) : undefined;
-		if (draft?.id ? !old || !canEditEvent(d, me, old) : !eventProjects(d, me).some(p => p.id === draft?.projectId)) return;
+		// Organizers and exec can also add an event for all members, in place of one project.
+		const allowed = (id?: string) => (id === ALL_MEMBERS ? addsForAll(me) : eventProjects(d, me).some(p => p.id === id));
+		if (draft?.id ? !old || !canEditEvent(d, me, old) : !allowed(draft?.projectId)) return;
 		const title = text(draft.title, 120);
 		const start = Number.isNaN(Date.parse(draft.start)) ? '' : new Date(draft.start).toISOString();
 		const end = draft.end && !Number.isNaN(Date.parse(draft.end)) ? new Date(draft.end).toISOString() : undefined;
@@ -254,7 +256,7 @@ export const ACTIONS = {
 			audience: kind === 'meeting' ? 'members' : (['everyone', 'fellows', 'members', 'organizers', 'exec'] as const).find(value => value === draft.audience) ?? old?.audience ?? 'members',
 			url: url || undefined, kind,
 			// An event stays with a project its editor is on; otherwise it keeps the one it had.
-			projectId: eventProjects(d, me).some(p => p.id === draft.projectId) ? draft.projectId : old?.projectId,
+			projectId: allowed(draft.projectId) ? draft.projectId : old?.projectId,
 			createdBy: old?.createdBy ?? me.id,
 			sections: sections.length ? sections : undefined,
 			signups: sections.length ? (old?.signups ?? []).filter(item => sections.some(section => section.id === item.sectionId)) : undefined,
