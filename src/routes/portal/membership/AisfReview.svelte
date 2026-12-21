@@ -1,8 +1,6 @@
 <script lang="ts">
-	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import { splitScreen } from '$lib/portal/split';
-	// Reviewing AISF applications, for whoever directs AISF. It sits under the AISF logistics
-	// project. Each application opens to everything the form and its reviewers recorded:
+	// Reviewing AISF applications, for whoever directs AISF: the AISF tab of Applications. Each application opens to everything the form and its reviewers recorded:
 	// the answers, each director's stance, the AI reviews and scores, whether they applied
 	// before, and the résumé. A director gives their own stance and sets the final decision.
 	import { onMount } from 'svelte';
@@ -24,7 +22,6 @@
 
 	$: person = $me!;
 	$: allowed = directsAisf($db, person);
-	$: project = $db.projects.find(p => p.tool === 'applications');
 	let query = '';
 	let filter = 'all';
 	let before = 'any';
@@ -58,16 +55,8 @@
 	const ordered = (a: Application) => { const all = sheets(a); return [...all.filter(f => /r[eé]sum[eé]|cv\b/i.test(f.name)), ...all.filter(f => !/r[eé]sum[eé]|cv\b/i.test(f.name))]; };
 </script>
 
-<svelte:head><title>Application review | MAIA portal</title></svelte:head>
-
-<div class="p-page">
-	<div class="p-head">
-		<div>
-			<h1>Application review<PageHelp /></h1>
-			<p class="p-muted">{counts.map(([label, n]) => `${n} ${label.toLowerCase()}`).join(', ')}</p>
-		</div>
-		{#if project}<a title="Open this project’s people and logged activity" class="p-btn" href="/portal/projects/{project.id}/">AISF logistics</a>{/if}
-	</div>
+<div class="p-stack">
+	<p class="p-muted">{counts.map(([label, n]) => `${n} ${label.toLowerCase()}`).join(', ')}</p>
 
 	{#if !allowed}
 		<p class="p-card p-empty">Only the directors of AISF review its applications.</p>

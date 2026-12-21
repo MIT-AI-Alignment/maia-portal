@@ -13,7 +13,6 @@
 	import Roster from './Roster.svelte';
 	import Term from './Term.svelte';
 	import Feedback from './Feedback.svelte';
-	import MemberApps from '../membership/Applications.svelte';
 	import Insights from './Insights.svelte';
 
 	// Fellows see their own cohort. Facilitators and exec see the whole fellowship: Attendance,
@@ -28,6 +27,8 @@
 	$: wanted = ['cohorts', 'people', 'sessions'].includes(asked) ? 'attendance' : asked;
 	$: lead = leadsAisf($db, person);
 	$: tab = tabs.some(item => item.id === wanted) ? wanted : aisfHome($db, person);
+	// Facilitators' view of their fellows' membership applications moved to Applications.
+	$: if (asked === 'membership') goto('/portal/membership/', { replaceState: true });
 	const show = (id: string) => goto(`?view=${id}`, { replaceState: true, noScroll: true, keepFocus: true });
 
 	// Attendance: Fellows (one session to mark, with its cohort's term below), Facilitators (who can make each
@@ -97,7 +98,6 @@
 				</div>
 				{#if feedbackPart === 'sessions'}<Feedback />{:else}<Term bind:cohortId />{/if}
 			{:else if tab === 'insights'}<Insights />
-			{:else if tab === 'membership'}<MemberApps as="facilitator" />
 			{:else}
 				<div class="p-card p-pad">
 					<p>You are not in a cohort this term. The <a class="p-link" href="/aisf/">curriculum</a> is public.</p>

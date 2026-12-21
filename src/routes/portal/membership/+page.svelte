@@ -1,19 +1,26 @@
 <script lang="ts">
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
-	// Applications, exec's own sidebar entry: membership applications to review, and the answers to the
-	// spring check-in. Facilitators give context on applicants from their own cohorts under AISF (the
-	// Membership view there).
+	// Applications, by role: exec review membership applications and read the spring check-in,
+	// facilitators say what they know of their own fellows who applied for membership, and
+	// AISF directors review applications to AISF.
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
-	import { me } from '$lib/portal/store';
-	import { can } from '$lib/portal/model';
+	import { db, me } from '$lib/portal/store';
+	import { can, directsAisf } from '$lib/portal/model';
 	import Applications from './Applications.svelte';
 	import CheckIns from './CheckIns.svelte';
+	import AisfReview from './AisfReview.svelte';
 
-	const TABS = [{ id: 'members', label: 'Membership' }, { id: 'check-in', label: 'Spring check-in' }];
 	$: person = $me!;
-	$: allowed = can(person.role, 'approvals');
-	$: tab = TABS.some(item => item.id === $page.url.searchParams.get('tab')) ? $page.url.searchParams.get('tab')! : 'members';
+	$: exec = can(person.role, 'approvals');
+	$: facilitates = $db.cohorts.some(c => c.facilitatorIds.includes(person.id));
+	$: TABS = [
+		...(exec || facilitates ? [{ id: 'members', label: 'Membership' }] : []),
+		...(directsAisf($db, person) ? [{ id: 'aisf', label: 'AISF' }] : []),
+		...(exec ? [{ id: 'check-in', label: 'Spring check-in' }] : [])
+	];
+	$: allowed = TABS.length > 0;
+	$: tab = TABS.some(item => item.id === $page.url.searchParams.get('tab')) ? $page.url.searchParams.get('tab')! : TABS[0]?.id;
 	const show = (id: string) => goto(id === 'members' ? '/portal/membership/' : `/portal/membership/?tab=${id}`, { replaceState: true, noScroll: true, keepFocus: true });
 </script>
 
@@ -26,11 +33,11 @@
 		</div>
 	</div>
 	{#if allowed}
-		<div class="p-tabs" role="tablist">
+		{#if TABS.length > 1}<div class="p-tabs" role="tablist">
 			{#each TABS as item}<button role="tab" aria-selected={tab === item.id} on:click={() => show(item.id)}>{item.label}</button>{/each}
-		</div>
-		{#if tab === 'check-in'}<CheckIns />{:else}<Applications />{/if}
+		</div>{/if}
+		{#if tab === 'check-in'}<CheckIns />{:else if tab === 'aisf'}<AisfReview />{:else}<Applications as={exec ? 'exec' : 'facilitator'} />{/if}
 	{:else}
-		<p class="p-card p-empty">Only exec review applications.</p>
+		<p class="p-card p-empty">Applications are reviewed by exec, AISF facilitators and AISF directors.</p>
 	{/if}
 </div>

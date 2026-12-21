@@ -184,7 +184,7 @@
 		'/portal/operations/': 'What people cannot eat, by AISF cohort and for everyone; for exec, the setup checks and View as.',
 		'/portal/checks/': 'Setup checks: what is connected and what still needs attention.',
 		'/portal/aisf/': 'Your AISF cohort: sessions, readings and attendance.',
-		'/portal/membership/': 'Membership applications and the spring check-in.'
+		'/portal/membership/': 'Membership and AISF applications.'
 	};
 
 	$: jobs = can($me?.role, 'jobs');
@@ -201,7 +201,8 @@
 	$: aisfPages = runs ? aisfViews($db, person!).filter(view => view.id !== 'mine').map(view => ({ ...view, href: `/portal/aisf/?view=${view.id}` })) : [];
 	// Applications (membership and the spring check-in) are the exec board's own entry. Facilitators give
 	// context on their own fellows under AISF.
-	$: reviews = !!person && can(person.role, 'approvals');
+	// Exec, facilitators (their fellows' membership applications) and AISF directors (AISF applications).
+	$: reviews = !!person && (can(person.role, 'approvals') || $db.cohorts.some(c => c.facilitatorIds.includes(person.id)) || directsAisf($db, person));
 	// Programs that are kept as projects (Doing Good in the Age of AGI) sit under Programs for the people on them.
 	$: joined = person ? $db.projects.filter(p => p.status === 'active' && onProject(p, person.id)).sort((a, b) => a.name.localeCompare(b.name)) : [];
 	$: mine = joined.filter(p => p.tool !== 'activity');
@@ -221,7 +222,7 @@
 			id: project.id, href: `/portal/projects/${project.id}/`, label: project.name, icon: project.icon, phone: false,
 			// Beneath a project: its own pages (the Overview is on the project's page), and for the
 			// AISF logistics project, the AISF application review.
-			views: [...otherPages(project, person!).map(item => ({ id: item.id, label: item.title })), ...(project.tool === 'applications' && directsAisf($db, person!) ? [{ id: 'applications', label: 'Application review', href: '/portal/applications/' }] : [])],
+			views: otherPages(project, person!).map(item => ({ id: item.id, label: item.title })),
 			home: '', base: `/portal/projects/${project.id}/`, param: 'page'
 		}))
 	];

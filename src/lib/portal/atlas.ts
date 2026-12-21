@@ -293,7 +293,7 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 		const fresh = waiting.filter(m => !told.has(m.id));
 		if (!fresh.length || earlier.some(parts => parts[2] === day(now))) continue;
 		add(people.get(id), {
-			key: `fellowapps:${id}:${day(now)}:${fresh.map(m => m.id).join('+')}`, kind: 'requests', open: true, href: '/portal/aisf/?view=membership', action: 'Give feedback',
+			key: `fellowapps:${id}:${day(now)}:${fresh.map(m => m.id).join('+')}`, kind: 'requests', open: true, href: '/portal/membership/', action: 'Give feedback',
 			text: `Your fellows who applied for membership and are waiting on your feedback:\n${waiting.map(m => `• ${m.name}`).join('\n')}`
 		});
 	}

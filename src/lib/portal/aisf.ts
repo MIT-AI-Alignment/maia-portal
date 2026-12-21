@@ -61,8 +61,6 @@ export function aisfViews(d: Database, person: Person): { id: string; label: str
 		// Feedback: facilitators see their own cohorts', directors and exec everyone's.
 		// Insights, the term's numbers and charts, is for whoever directs the fellowship. Reviewing AISF applications is under AISF logistics.
 		...(runsAisf(d, person) || can(person.role, 'approvals') ? [{ id: 'feedback', label: 'Feedback' }] : []),
-		// Facilitators read their own fellows' membership applications and say what they know of them.
-		...(d.cohorts.some(c => c.facilitatorIds.includes(person.id)) ? [{ id: 'membership', label: 'Membership' }] : []),
 		...(directsAisf(d, person) ? [{ id: 'insights', label: 'Insights' }] : [])
 	];
 }
