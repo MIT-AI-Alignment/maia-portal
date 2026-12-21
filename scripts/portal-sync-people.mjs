@@ -44,11 +44,11 @@ const now = new Date();
 const yy = String(now.getFullYear()).slice(2);
 const TERM = [['IAP', 0], ['SP', 4], ['SU', 7], ['FA', 11]].find(([, last]) => now.getMonth() <= last)[0] + yy;
 
-async function all(table) {
+async function all(table, formula) {
 	const rows = [];
 	let offset;
 	do {
-		const page = await fetch(`${BASE}/${table}?pageSize=100${offset ? `&offset=${offset}` : ''}`, { headers: { Authorization: `Bearer ${token}` } }).then(r => {
+		const page = await fetch(`${BASE}/${table}?pageSize=100${formula ? `&filterByFormula=${encodeURIComponent(formula)}` : ''}${offset ? `&offset=${offset}` : ''}`, { headers: { Authorization: `Bearer ${token}` } }).then(r => {
 			if (!r.ok) throw new Error(`Airtable responded ${r.status}`);
 			return r.json();
 		});
@@ -57,7 +57,18 @@ async function all(table) {
 	} while (offset);
 	return rows;
 }
-const [people, involvement] = await Promise.all([all('tblNp7yj8b90SOEXk'), all('tblJ6u9Y7XQgLeXni')]);
+const [people, involvement, accepted] = await Promise.all([
+	all('tblNp7yj8b90SOEXk'), all('tblJ6u9Y7XQgLeXni'),
+	// When someone was accepted as a member: Involvement has Member rows for only some terms, so membership
+	// is counted from the acceptance in the History table as well.
+	all('History', `AND({Program} = 'Membership', OR({Kind} = 'Accepted', {Kind} = 'Membership decision email'))`)
+]);
+const acceptedBy = new Map();
+for (const { fields: f } of accepted) {
+	if (f.Kind === 'Membership decision email' && !/Accepted/.test(f.Detail ?? '')) continue;
+	const term = f.Date ? termOfDate(f.Date) : f.Term;
+	if (f['MAIA ID'] && term) acceptedBy.set(f['MAIA ID'], [...(acceptedBy.get(f['MAIA ID']) ?? []), term]);
+}
 
 const byKey = new Map();
 for (const { id, fields: f } of people) {
@@ -75,20 +86,41 @@ function derive(personId) {
 	const now = rows.filter(r => r.Term === TERM);
 	const lead = now.find(r => r.Role === 'Exec') ?? now.find(r => r.Role === 'Organizer');
 	const role = lead ? lead.Role.toLowerCase() : rows.some(r => r.Role !== 'Fellow') ? 'member' : 'fellow';
-	return { role, roleSince: lead ? started(lead) : null, active: now.length > 0, since: firstDates(rows), terms: termsOf(rows) };
+	return { role, roleSince: lead ? started(lead) : null, active: now.length > 0, since: firstDates(rows), terms: termsOf(rows, acceptedBy.get(record.get(personId)?.['MAIA ID']) ?? []) };
 }
 
 // A term as MAIA People writes it ("FA26") as the portal does ("Fall 2026"); IAP counts as Winter.
 const TERM_NAME = { FA: 'Fall', SP: 'Spring', SU: 'Summer', IAP: 'Winter' };
 const termName = term => { const [, season, yy] = String(term ?? '').match(/^(FA|SP|SU|IAP)(\d\d)$/) ?? []; return season ? `${TERM_NAME[season]} 20${yy}` : ''; };
 const termRank = term => Number(term.slice(-4)) * 10 + ['Winter', 'Spring', 'Summer', 'Fall'].indexOf(term.split(' ')[0]);
-// The terms of each role someone held. Null when they held none.
-function termsOf(rows) {
+// The MAIA People term a date falls in ("2024-11-21" is FA24): January IAP, to May spring, to August summer, then fall.
+function termOfDate(date) {
+	const month = Number(String(date).slice(5, 7));
+	return month ? `${month === 1 ? 'IAP' : month <= 5 ? 'SP' : month <= 8 ? 'SU' : 'FA'}${String(date).slice(2, 4)}` : '';
+}
+// Spring and fall terms from one term to another, newest first: membership runs through the school year, not IAP or summer.
+function schoolTerms(first, last) {
+	const out = [];
+	for (let year = Number(last.slice(-4)); year >= Number(first.slice(-4)); year--)
+		for (const season of ['Fall', 'Spring']) { const term = `${season} ${year}`; if (termRank(term) <= termRank(last) && termRank(term) >= termRank(first)) out.push(term); }
+	return out;
+}
+// The terms of each role someone held, newest first, leaving out IAP (a role is held through a school term). Organizer and
+// exec are their own rows. Member runs from their acceptance, or their first row at member level or higher, to their last
+// such row, every fall and spring between, since Involvement lists members for only some terms. Null when they held none.
+function termsOf(rows, acceptedTerms = []) {
 	const out = {};
-	for (const role of ['Member', 'Organizer', 'Exec']) {
-		const terms = [...new Set(rows.filter(r => r.Role === role).map(r => termName(r.Term)).filter(Boolean))].sort((a, b) => termRank(b) - termRank(a));
+	const named = role => [...new Set(rows.filter(r => r.Role === role).map(r => termName(r.Term)).filter(term => term && !term.startsWith('Winter')))];
+	for (const role of ['Organizer', 'Exec']) {
+		const terms = named(role).sort((a, b) => termRank(b) - termRank(a));
 		if (terms.length) out[role.toLowerCase()] = terms;
 	}
+	const held = [...named('Member'), ...named('Organizer'), ...named('Exec')].filter(term => !term.startsWith('Summer')).sort((a, b) => termRank(a) - termRank(b));
+	const started = acceptedTerms.map(termName).filter(Boolean).map(term => (term.startsWith('Winter') ? term.replace('Winter', 'Spring') : term.startsWith('Summer') ? term.replace('Summer', 'Fall') : term));
+	const first = [...started, ...held].sort((a, b) => termRank(a) - termRank(b))[0];
+	const last = held.at(-1) ?? first;
+	if (first && last && (held.length || named('Member').length || started.length) && rows.some(r => ['Member', 'Organizer', 'Exec'].includes(r.Role)))
+		out.member = schoolTerms(first, termRank(last) >= termRank(first) ? last : first);
 	return Object.keys(out).length ? out : null;
 }
 

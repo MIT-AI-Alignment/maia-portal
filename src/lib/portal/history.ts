@@ -1,12 +1,12 @@
 // A person's involvement with MAIA, newest first: what they are doing this term, worked
 // out from the roster, then what the records hold from before (`person.history`).
-// Terms are written short: FA'26, SP'26, SU'26.
+// Terms are written short: FA'26, SP'26, SU'26, and IAP'26 for January (kept as "Winter 2026").
 import { ROLES, TERM, type Database, type Person, type RegisterStatus } from './model.ts';
 import { WEEKS, sessionOf } from './aisf.ts';
 import { running } from './activity.ts';
 
-const SEASON: Record<string, string> = { Spring: 'SP', Summer: 'SU', Fall: 'FA', Winter: 'WI' };
-/** "Fall 2026" as "FA'26". Anything else is left as it is. */
+const SEASON: Record<string, string> = { Spring: 'SP', Summer: 'SU', Fall: 'FA', Winter: 'IAP' };
+/** "Fall 2026" as "FA'26", "Winter 2026" as "IAP'26". Anything else is left as it is. */
 export const shortTerm = (term: string) => term.replace(/\b(Spring|Summer|Fall|Winter) (?:\d\d)?(\d\d)\b/g, (_, season, year) => `${SEASON[season]}'${year}`);
 
 /** The term a date falls in: January to May is Spring, June to August Summer, the rest Fall. */
@@ -18,12 +18,16 @@ export function termOf(date: string): string {
 const ORDER = ['Spring', 'Summer', 'Fall'];
 export const rank = (term = '') => Number(term.slice(-4)) * 10 + ORDER.indexOf(term.split(' ')[0]);
 
+const ROLE_LABELS = new Set(['Fellow', 'Member', 'Organizer', 'Exec', 'Alum']);
+
 /** The terms someone held each role, highest role first: "Organizer, FA'26, SP'26". Read from MAIA People's
- * Involvement rows, and from organizing and exec terms in their history. The current role is listed even with no terms on file. */
+ * Involvement rows, and from organizing and exec terms in their history. IAP is not a term anyone holds a role in,
+ * so it is left out. The current role is listed even with no terms on file. */
 export function roleTerms(person: Person): { what: string; when: string }[] {
 	return (['exec', 'organizer', 'member'] as const).flatMap(role => {
 		const label = ROLES[role].label;
 		const terms = [...new Set([...(person.terms?.[role] ?? []), ...(person.history ?? []).filter(item => item.what === label && item.when).map(item => item.when!)])]
+			.filter(term => !term.startsWith('Winter'))
 			.sort((a, b) => rank(b) - rank(a));
 		return terms.length || role === person.role ? [{ what: label, when: terms.map(shortTerm).join(', ') }] : [];
 	});
@@ -35,12 +39,20 @@ export function involvement(d: Database, person: Person): { what: string; when: 
 		...(d.cohorts.some(c => c.facilitatorIds.includes(person.id)) ? [{ what: 'AISF facilitator', when: shortTerm(TERM.label) }] : []),
 		...(person.cohortId ? [{ what: 'AISF fellow', when: shortTerm(TERM.label) }] : []),
 		...roleTerms(person),
-		...[...(person.history ?? [])].sort((a, b) => rank(b.when) - rank(a.when)).map(item => ({ what: item.what, when: shortTerm(item.when ?? '') }))
+		// Roles are listed above from their own terms, and Alum is the person's tag, so neither is repeated from history.
+		...[...(person.history ?? [])].filter(item => !ROLE_LABELS.has(item.what)).sort((a, b) => rank(b.when) - rank(a.when)).map(item => ({ what: item.what, when: shortTerm(item.when ?? '') }))
 	];
-	// The same thing done in several terms is one line, with its terms listed newest first.
+	// The same thing done in several terms is one line, with each term once, newest first.
 	const merged = new Map<string, string[]>();
-	for (const line of lines) merged.set(line.what, [...(merged.get(line.what) ?? []), ...(line.when && !merged.get(line.what)?.includes(line.when) ? [line.when] : [])]);
-	return [...merged].map(([what, when]) => ({ what, when: when.join(', ') }));
+	for (const line of lines) {
+		const terms = merged.get(line.what) ?? [];
+		for (const term of line.when.split(', ').filter(Boolean)) if (!terms.includes(term)) terms.push(term);
+		merged.set(line.what, terms);
+	}
+	// Someone facilitating AISF in a term is on that term's roster too; they were not a fellow then.
+	const ran = merged.get('AISF facilitator') ?? [];
+	if (merged.has('AISF fellow')) merged.set('AISF fellow', merged.get('AISF fellow')!.filter(term => !ran.includes(term)));
+	return [...merged].filter(([what, when]) => when.length || !/^AISF fellow$/.test(what)).map(([what, when]) => ({ what, when: when.join(', ') }));
 }
 
 /** Earlier terms of AISF and the intro fellowships someone took or ran, newest first. */
