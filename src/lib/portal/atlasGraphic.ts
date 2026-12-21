@@ -6,7 +6,8 @@ import { CURRENT } from './design.ts';
 
 export type Graphic = { kind: 'parts' | 'days' | 'compare'; title: string; items: { label: string; value: number }[] };
 
-export const WIDTH = 460;
+const WIDTH = 440;
+const CANVAS = 540;
 const LIMITS: Record<Graphic['kind'], [number, number]> = { parts: [2, 4], days: [5, 14], compare: [3, 6] };
 
 const { ink, accent, bg } = CURRENT.light;
@@ -34,13 +35,15 @@ export function graphic(asked: Graphic): Graphic | string {
 /** The same in words, for people who can't see it and for Slack's notifications. */
 export const inWords = (g: Graphic) => `${g.title}: ${g.items.map(item => `${item.label} ${number(item.value)}`).join(', ')}`;
 
+/** The title is not in the picture: Slack writes it above. Slack stretches a wide picture to its own column, so clear
+ * space on the right (CANVAS) keeps the strip from growing with it. */
 export function svg(g: Graphic): string {
-	const pad = 16;
+	const pad = 14;
 	const inner = WIDTH - pad * 2;
-	const text = (x: number, y: number, words: string, size: number, fill: string, more = '') => `<text x="${x.toFixed(1)}" y="${y}" font-size="${size}" fill="${fill}" ${more}>${safe(words)}</text>`;
+	const text = (x: number, y: number, words: string, size: number, fill: string, more = '') => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${size}" fill="${fill}" ${more}>${safe(words)}</text>`;
 	const strong = 'font-weight="600"';
-	const out = [text(pad, 25, g.title, 13, muted)];
-	const top = 38;
+	const out: string[] = [];
+	const most = Math.max(...g.items.map(item => item.value));
 	let height = 0;
 	if (g.kind === 'parts') {
 		const total = g.items.reduce((sum, item) => sum + item.value, 0);
@@ -51,41 +54,39 @@ export function svg(g: Graphic): string {
 		g.items.forEach((item, i) => {
 			if (!item.value) return;
 			const w = (item.value / total) * (inner - gaps);
-			out.push(`<rect x="${x.toFixed(1)}" y="${top}" width="${w.toFixed(1)}" height="12" fill="${shade(i)}"/>`);
+			out.push(`<rect x="${x.toFixed(1)}" y="${pad}" width="${w.toFixed(1)}" height="8" fill="${shade(i)}"/>`);
 			x += w + 2;
 		});
 		const column = inner / g.items.length;
 		g.items.forEach((item, i) => {
 			const at = pad + column * i;
-			out.push(`<rect x="${at.toFixed(1)}" y="${top + 26}" width="3" height="30" fill="${shade(i)}"/>`);
-			out.push(text(at + 10, top + 39, number(item.value), 16, ink, strong), text(at + 10, top + 55, item.label, 12, muted));
+			out.push(`<rect x="${at.toFixed(1)}" y="${pad + 19}" width="8" height="8" fill="${shade(i)}"/>`);
+			out.push(`<text x="${(at + 14).toFixed(1)}" y="${pad + 28}" font-size="13" fill="${muted}"><tspan fill="${ink}" ${strong}>${number(item.value)}</tspan> ${safe(cut(item.label, Math.floor((column - 40) / 7)))}</text>`);
 		});
-		height = top + 72;
+		height = pad + 28 + 14;
 	} else if (g.kind === 'days') {
-		const most = Math.max(...g.items.map(item => item.value));
 		const column = inner / g.items.length;
-		const tall = 34;
-		const base = top + 14 + tall;
+		const tall = 24;
+		const base = pad + 12 + tall;
 		g.items.forEach((item, i) => {
 			const middle = pad + column * (i + 0.5);
 			const h = item.value ? Math.max(2, (item.value / most) * tall) : 1;
-			const w = Math.min(column - 6, 34);
+			const w = Math.min(column - 6, 30);
 			out.push(`<rect x="${(middle - w / 2).toFixed(1)}" y="${(base - h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${item.value ? accent : mix(ink, 0.2)}"/>`);
-			if (item.value) out.push(text(middle, +(base - h - 5).toFixed(1), number(item.value), 12, ink, `${strong} text-anchor="middle"`));
-			out.push(text(middle, base + 16, item.label, g.items.length > 8 ? 9 : 11.5, muted, 'text-anchor="middle"'));
+			if (item.value) out.push(text(middle, base - h - 4, number(item.value), 12, ink, `${strong} text-anchor="middle"`));
+			out.push(text(middle, base + 15, item.label, g.items.length > 8 ? 9 : 11.5, muted, 'text-anchor="middle"'));
 		});
-		height = base + 28;
+		height = base + 25;
 	} else {
-		const most = Math.max(...g.items.map(item => item.value));
 		const names = 150;
 		g.items.forEach((item, i) => {
-			const y = top + i * 21;
-			const w = (item.value / most) * (inner - names - 40);
-			out.push(text(pad, y + 12, item.label, 12.5, ink));
-			out.push(`<rect x="${pad + names}" y="${y + 3}" width="${Math.max(w, 1).toFixed(1)}" height="10" fill="${item.value ? accent : mix(ink, 0.2)}"/>`);
-			out.push(text(pad + names + Math.max(w, 1) + 8, y + 12, number(item.value), 12.5, ink, strong));
+			const y = pad + i * 19;
+			const w = Math.max((item.value / most) * (inner - names - 40), 1);
+			out.push(text(pad, y + 10, item.label, 12.5, ink));
+			out.push(`<rect x="${pad + names}" y="${y + 2}" width="${w.toFixed(1)}" height="8" fill="${item.value ? accent : mix(ink, 0.2)}"/>`);
+			out.push(text(pad + names + w + 8, y + 10, number(item.value), 12.5, ink, strong));
 		});
-		height = top + g.items.length * 21 + 10;
+		height = pad + g.items.length * 19 + 8;
 	}
-	return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${height}" viewBox="0 0 ${WIDTH} ${height}" font-family="Chakra Petch" font-weight="500"><rect x="0.5" y="0.5" width="${WIDTH - 1}" height="${height - 1}" rx="4" fill="${bg}" stroke="${mix(ink, 0.12)}"/>${out.join('')}</svg>`;
+	return `<svg xmlns="http://www.w3.org/2000/svg" width="${CANVAS}" height="${height}" viewBox="0 0 ${CANVAS} ${height}" font-family="Chakra Petch" font-weight="500"><rect x="0.5" y="0.5" width="${WIDTH - 1}" height="${height - 1}" rx="4" fill="${bg}" stroke="${mix(ink, 0.12)}"/>${out.join('')}</svg>`;
 }

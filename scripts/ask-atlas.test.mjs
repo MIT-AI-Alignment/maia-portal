@@ -110,9 +110,9 @@ test('graphics are drawn only when there is something to compare', () => {
 	const items = values => values.map((value, i) => ({ label: `Part <${i}>`, value }));
 	const drawn = graphic({ kind: 'parts', title: 'Open & waiting', items: items([1, 0, 2]) });
 	const picture = svg(drawn);
-	assert.match(picture, /Open &amp; waiting/);
+	assert.match(picture, /Part &lt;0&gt;/);
 	assert.ok(!picture.includes('<0>') && !picture.includes('NaN'));
-	assert.ok(Number(picture.match(/height="(\d+)" viewBox/)[1]) <= 120, 'a strip, not a poster');
+	assert.ok(Number(picture.match(/height="(\d+)" viewBox/)[1]) <= 70, 'a strip, not a poster');
 	assert.deepEqual(graphic({ kind: 'compare', title: 'Hours', items: items([1, 3, 2]) }).items.map(item => item.value), [3, 2, 1]);
 	assert.equal(inWords(drawn), 'Open & waiting: Part <0> 1, Part <1> 0, Part <2> 2');
 	for (const bad of [{ kind: 'pie', title: 'x', items: items([1, 2]) }, { kind: 'parts', title: 'x', items: items([4, 0]) }, { kind: 'days', title: 'x', items: items([1, 2]) }, { kind: 'parts', title: 'x', items: items([1, NaN]) }, { kind: 'parts', title: 'x' }])

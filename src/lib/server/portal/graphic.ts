@@ -7,8 +7,7 @@ import { join } from 'node:path';
 import { env } from '$env/dynamic/private';
 import { Resvg } from '@resvg/resvg-js';
 import { svg, type Graphic } from '../../portal/atlasGraphic.ts';
-import medium from './fonts/ChakraPetch-Medium.ttf?inline';
-import semibold from './fonts/ChakraPetch-SemiBold.ttf?inline';
+import { CHAKRA } from './fonts/chakra.ts';
 
 const sign = (data: string) => createHmac('sha256', env.ATLAS_SIGNING_SECRET!).update(`graphic:${data}`).digest('base64url');
 
@@ -28,9 +27,9 @@ export function signedGraphic(data: string, signature: string): Graphic | undefi
 
 // The drawing library reads fonts from files only, so the two weights are written out once for each server.
 let fonts: Promise<string[]> | undefined;
-const fontFiles = () => (fonts ??= Promise.all([medium, semibold].map(async (font, i) => {
-	const path = join(tmpdir(), `atlas-chakra-${i}.ttf`);
-	await writeFile(path, Buffer.from(font.slice(font.indexOf(',') + 1), 'base64'));
+const fontFiles = () => (fonts ??= Promise.all(CHAKRA.map(async (font, i) => {
+	const path = join(tmpdir(), `atlas-chakra-latin-${i}.ttf`);
+	await writeFile(path, Buffer.from(font, 'base64'));
 	return path;
 })));
 

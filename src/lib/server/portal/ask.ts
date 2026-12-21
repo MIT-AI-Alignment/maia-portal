@@ -292,7 +292,7 @@ export async function answer(event: SlackEvent) {
 				if (typeof drawn === 'string') return drawn;
 				const image = graphicUrl(origin(), drawn);
 				if (!image) return 'Graphics are not available. Say it in words.';
-				visuals.push({ type: 'image', image_url: image, alt_text: inWords(drawn) });
+				visuals.push({ type: 'image', title: { type: 'plain_text', text: drawn.title }, image_url: image, alt_text: inWords(drawn) });
 			}
 			return 'It will be shown under your reply. Do not repeat its numbers in words.';
 		}
