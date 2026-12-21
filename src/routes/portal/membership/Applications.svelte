@@ -444,7 +444,8 @@
 								<Select label="Review status of {application.name}" placeholder="Not set" value={stageOf(application)} options={stageOptions(application)} on:change={event => restage(application, String(event.detail))} />
 								<h3 class="then">Final decision</h3>
 								<Select label="Final decision on {application.name}" placeholder="Not set" value={finalOf(application)} options={decisionOptions(application)} on:change={event => decide(application, String(event.detail))} />
-								<p class="p-small p-muted emailed-line">{#if application.airtable?.emailedAt}Decision email sent {shortDay(application.airtable.emailedAt)}{:else}Decision email not sent{/if}</p>
+								<h3 class="then">Decision email</h3>
+								<p class="email-state" class:p-ok={!!application.airtable?.emailedAt} class:p-muted={!application.airtable?.emailedAt}>{#if application.airtable?.emailedAt}<i class="fa-solid fa-check" aria-hidden="true"></i> Sent {shortDay(application.airtable.emailedAt)}{:else}Not sent{/if}</p>
 							</div>
 
 							<div class="box">
@@ -637,7 +638,7 @@
 	.past li { display: flex; gap: 0 12px; padding: 1px 0 !important; }
 	.past li > span:first-child { flex: 1 1 50%; min-width: 50%; overflow-wrap: anywhere; }
 	.past li > span:last-child:not(:first-child) { flex: 0 1 auto; max-width: 50%; text-align: right; overflow-wrap: anywhere; }
-	.emailed-line { margin-top: 10px !important; }
+	.box p.email-state { margin: 0; }
 	.box h3.then { margin-top: 16px; }
 	.decisions { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px !important; color: var(--maia-muted); }
 	/* One box per week, sharing the full width. */
