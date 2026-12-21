@@ -1,0 +1,94 @@
+// What Atlas may say and change, by who asks and where (src/lib/portal/askAtlas.ts).
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { seed } from '../src/lib/portal/seed.ts';
+import { view } from '../src/lib/server/portal/view.ts';
+import { formLines, lookUp, narrow, propose, scopeOf } from '../src/lib/portal/askAtlas.ts';
+
+const ORIGIN = 'https://portal.example';
+const now = new Date('2026-11-24T17:00:00Z');
+const all = seed();
+const exec = all.people.find(p => p.role === 'exec');
+const fellow = all.people.find(p => p.role === 'fellow' && !all.membership.some(m => m.personId === p.id));
+const project = all.projects.find(p => p.status === 'active' && !p.tool && p.contributorIds.length);
+project.visibility = 'members';
+const other = all.projects.find(p => p.status === 'active' && p.id !== project.id && !p.tool);
+project.facts = { slack: 'team-one', slackId: 'C0000TEAM' };
+project.pages = [...project.pages, { id: 'pl', title: 'Leads only', kind: 'notes', body: 'SECRET PLAN', leadsOnly: true, columns: [], rows: [] }];
+const on = all.people.find(p => p.id === project.contributorIds[0]);
+
+const DM = { id: 'D1', dm: true };
+const EXEC = { id: 'G1', name: 'exec-fall-26', private: true };
+const TEAM = { id: 'C0000TEAM', name: 'team-one', private: true };
+const GENERAL = { id: 'C2', name: 'general', private: false };
+const ask = (person, channel, what, name) => {
+	const scope = scopeOf(all, person, channel);
+	return lookUp(narrow(view(all, person), person, scope), person, scope, { what, name }, ORIGIN, now);
+};
+const change = (person, channel, asked) => {
+	const scope = scopeOf(all, person, channel);
+	const full = view(all, person);
+	return propose(all, full, narrow(full, person, scope), person, scope, asked, now);
+};
+
+test('where a question is asked decides what may be said', () => {
+	assert.equal(scopeOf(all, fellow, DM).kind, 'own');
+	assert.equal(scopeOf(all, exec, EXEC).kind, 'exec');
+	assert.equal(scopeOf(all, fellow, EXEC).kind, 'public', 'only exec get exec answers in the exec channel');
+	assert.equal(scopeOf(all, exec, { ...EXEC, private: false }).kind, 'public', 'a public channel is never exec');
+	assert.equal(scopeOf(all, exec, { ...EXEC, name: 'executive-fans' }).kind, 'public');
+	assert.deepEqual(scopeOf(all, exec, TEAM), { kind: 'project', ids: [project.id], open: false });
+	assert.equal(scopeOf(all, exec, GENERAL).kind, 'public');
+	assert.equal(scopeOf(all, undefined, TEAM).kind, 'public');
+});
+
+test('exec get the state of membership applications in their channel, and nobody gets it elsewhere', () => {
+	const text = ask(exec, EXEC, 'membership_applications');
+	assert.match(text, /Awaiting a decision: 4/);
+	assert.match(text, /accepted 1, not accepted 1/);
+	assert.match(text, /https:\/\/portal\.example\/portal\/membership\//);
+	for (const channel of [TEAM, GENERAL]) assert.doesNotMatch(ask(exec, channel, 'membership_applications'), /\d/);
+	assert.match(ask(exec, EXEC, 'membership_applications', 'Yuna'), /Accept/);
+	assert.doesNotMatch(ask(fellow, DM, 'membership_applications'), /Awaiting a decision|Yuna/);
+});
+
+test('a project channel gives that project alone, without what is for its leads', () => {
+	const text = ask(exec, TEAM, 'projects');
+	assert.ok(text.includes(project.name));
+	assert.ok(!text.includes('SECRET PLAN'));
+	assert.ok(!ask(exec, TEAM, 'projects', other.name).includes(other.summary));
+	assert.match(ask(exec, TEAM, 'aisf'), /not looked up/);
+	assert.ok(!ask(exec, { ...TEAM, private: false }, 'projects').includes('Page "'), 'a public project channel gets no pages');
+});
+
+test('a public channel gets nothing but public events', () => {
+	const seen = narrow(view(all, exec), exec, { kind: 'public' });
+	for (const key of ['people', 'projects', 'membership', 'applications', 'register', 'forms', 'cohorts', 'thanks', 'meetings', 'posts']) assert.equal(seen[key].length, 0, key);
+	assert.ok(seen.events.every(e => e.audience === 'everyone'));
+});
+
+test('hours are proposed for a project the asker is on, and refused otherwise', () => {
+	const entry = { change: 'log_hours', project: project.name, hours: 2.5, date: '2026-11-23', text: 'Booked the room' };
+	const made = change(on, DM, entry);
+	assert.equal(made.name, 'logUpdate');
+	assert.deepEqual(made.args, [project.id, { date: '2026-11-23', hours: 2.5, text: 'Booked the room' }]);
+	assert.equal(change(on, TEAM, { ...entry, project: undefined }).name, 'logUpdate', 'the channel says which project');
+	assert.equal(typeof change(on, TEAM, { ...entry, project: other.name }), 'string');
+	assert.equal(typeof change(on, GENERAL, entry), 'string');
+	assert.equal(typeof change(fellow, DM, entry), 'string');
+	assert.equal(typeof change(on, DM, { ...entry, date: '2026-12-25' }), 'string', 'no future dates');
+	assert.equal(typeof change(on, DM, { ...entry, hours: undefined }), 'string');
+});
+
+test('changes need the asker to be allowed to make them', () => {
+	const add = { change: 'set_project_role', project: project.name, person: fellow.name, role: 'contributor' };
+	assert.equal(change(exec, DM, add).name, 'setProjectRole');
+	assert.equal(typeof change(on, DM, add), 'string', 'a contributor cannot add people');
+	assert.equal(typeof change(fellow, DM, { change: 'mark_attendance', person: fellow.name, week: 1, status: 'present' }), 'string');
+});
+
+test('the forms are listed with their links and questions', () => {
+	const text = formLines(ORIGIN);
+	assert.match(text, /https:\/\/portal\.example\/portal\/forms\/reimbursement\/\n\s+It asks for: .*Receipts/);
+	assert.match(text, /https:\/\/portal\.example\/portal\/forms\/travel\//);
+});

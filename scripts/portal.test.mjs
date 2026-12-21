@@ -1228,7 +1228,7 @@ test('Atlas marks news and seats so the sender can tell old from new, and offers
 	// A quiet project: log, or step back.
 	const nudge = reminders(world).find(r => r.kind === 'projectUpdate');
 	if (nudge) {
-		assert.match(nudge.text, /^You have not logged activity on .* for \d+ days\. Log your activity, or mark yourself inactive on the project\. You will be marked inactive after 10 more days\.$/);
+		assert.match(nudge.text, /^You have not logged activity on .* for \d+ days\. Log your activity, or mark yourself inactive on the project\. If nothing is logged in \d+ days, you will be marked inactive\.$/);
 		assert.deepEqual([nudge.action, nudge.also.action], ['Log activity', 'Mark myself inactive']);
 	}
 });

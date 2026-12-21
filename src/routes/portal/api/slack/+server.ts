@@ -11,6 +11,9 @@ import { pressed, type Press } from '$lib/server/portal/atlas';
 import { waitUntil } from '$lib/server/portal/later';
 import { answer, type SlackEvent } from '$lib/server/portal/ask';
 
+// An answer can take a few look-ups, and it is worked out after Slack has been answered, within this function's time.
+export const config = { maxDuration: 60 };
+
 const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map(byte => byte.toString(16).padStart(2, '0')).join('');
 
 export async function POST({ request }) {

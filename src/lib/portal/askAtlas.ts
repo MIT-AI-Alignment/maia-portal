@@ -1,0 +1,321 @@
+// What Atlas may look up and change when someone asks it something in Slack (server/portal/ask.ts holds the
+// conversation). Everything starts from the asker's own view of the portal (view.ts) and is cut down again by
+// where they asked (`narrow`), because a reply in a channel is read by everyone in it:
+//   own      a direct message: everything the portal shows them
+//   exec     exec's private channel, asked by an exec: everything exec share, without what is only the asker's
+//   project  a channel linked to a project: that project and nothing else
+//   public   any other channel: public events, the forms and the handbook
+// A change is never made by Claude. `propose` checks it against the portal's own rules and gives back a button;
+// the change happens when the asker presses it (atlas.ts, `pressed`).
+import { ACTIONS, type Ctx } from './actions.ts';
+import { activity } from './activity.ts';
+import { WEEKS, attended, undecidedApplications } from './aisf.ts';
+import { clock, day, dayKey, shortDay, when, WEEKDAYS } from './format.ts';
+import { FORMS } from './forms.ts';
+import { decided } from './memberApps.ts';
+import { ROLES, can, currentWeek, directsAisf, isExample, slackUrl, roleLabel, standing, type Database, type Person, type PortalEvent, type Project } from './model.ts';
+import { PORTAL_FORMS } from './portalForms.ts';
+import { canSeeProject, leadsProject, onProject } from './projects.ts';
+import type { Deed } from './notices.ts';
+
+export type Scope = { kind: 'own' } | { kind: 'exec' } | { kind: 'project'; ids: string[]; open: boolean } | { kind: 'public' };
+export type Channel = { id: string; name?: string; private?: boolean; dm?: boolean };
+
+/** Where a question was asked, as what may be said there. Exec's channel is a private one named exec or exec-…;
+ * asked by anyone who is not exec, it counts as any other channel. */
+export function scopeOf(all: Database, person: Person | undefined, channel: Channel): Scope {
+	if (channel.dm) return { kind: 'own' };
+	if (person && channel.private && /^exec(-|$)/.test(channel.name ?? '') && can(person.role, 'approvals')) return { kind: 'exec' };
+	const linked = all.projects.filter(p => p.status === 'active' && !isExample(p.id) && (p.facts?.slackId ? p.facts.slackId === channel.id : !!channel.name && p.facts?.slack === channel.name));
+	return person && linked.length ? { kind: 'project', ids: linked.map(p => p.id), open: !channel.private } : { kind: 'public' };
+}
+
+/** The asker's view, cut down to what may be said where they asked. */
+export function narrow(d: Database, person: Person, scope: Scope): Database {
+	if (scope.kind === 'own') return d;
+	// Never said in a channel, whoever asks: what is only the asker's.
+	const shared: Database = { ...d, thanks: [], meetings: [], rounds: [], forecasts: [], polls: [], people: d.people.map(({ phone: _phone, dietary: _dietary, card: _card, dismissed: _dismissed, inviteEmail: _invite, ...p }) => p) };
+	if (scope.kind === 'exec') return { ...shared, projects: d.projects.filter(p => p.visibility !== 'private') };
+	const none: Database = {
+		...shared, people: [], events: d.events.filter(e => e.audience === 'everyone'), rsvps: {}, checkins: {}, posts: [], annotations: [], comments: [], questions: [],
+		cohorts: [], applications: [], forms: [], register: [], standouts: [], reflections: [], switches: [], membership: [], projects: []
+	};
+	if (scope.kind === 'public') return none;
+	const projects = d.projects.filter(p => scope.ids.includes(p.id) && (!scope.open || p.visibility === 'members')).map(p => ({
+		...p,
+		// Pages for the leads alone stay out of the channel, and so do links for organizers. A public channel gets neither pages nor links.
+		pages: scope.open ? [] : p.pages.filter(page => !page.leadsOnly),
+		links: scope.open ? [] : p.links.filter(link => !link.organizersOnly),
+		requestIds: [], facts: p.facts && { slack: p.facts.slack, slackId: p.facts.slackId, ...(scope.open ? {} : { drive: p.facts.drive }) }
+	}));
+	const on = new Set(projects.flatMap(p => [...p.leadIds, ...p.contributorIds, ...p.log.map(entry => entry.authorId)]));
+	const events = scope.open ? none.events : d.events.filter(e => e.audience === 'everyone' || (scope.ids.includes(e.projectId ?? '') && e.audience !== 'exec'));
+	return { ...none, projects, events, people: shared.people.filter(p => on.has(p.id)).map(p => ({ ...p, bio: undefined, history: undefined, contactEmail: undefined })) };
+}
+
+/** The portal's forms and what each asks for, for anyone. Read from the forms themselves, so it is always current. */
+export const formLines = (origin: string) => FORMS.map(form => {
+	const url = form.url.startsWith('/') ? `${origin}${form.url}` : form.url;
+	const asks = PORTAL_FORMS[form.url.match(/^\/portal\/forms\/([\w-]+)\/$/)?.[1] ?? '']?.fields.filter(field => !field.guest).map(field => {
+		const options = field.options && field.options.length <= 6 ? ` (${field.options.join(' / ')})` : '';
+		return `${field.label}${options}${field.optional ? ' [optional]' : ''}`;
+	});
+	return `- ${form.label}: ${form.about}. ${form.members ? 'For members, organizers and exec.' : 'For anyone in the portal.'} ${url}${asks?.length ? `\n  It asks for: ${asks.join('; ')}` : ''}`;
+}).join('\n');
+
+const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
+const names = (d: Database) => (id: string) => d.people.find(p => p.id === id)?.name ?? 'someone';
+const count = (list: string[]) => Object.entries(list.reduce<Record<string, number>>((all, item) => ({ ...all, [item]: (all[item] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1]).map(([item, n]) => `${item} ${n}`).join(', ');
+
+/** The one thing a name means: the one called exactly that, or the only one whose name holds it. Otherwise says why not. */
+function pick<T extends { name: string }>(list: T[], wanted: unknown, what: string): T | string {
+	const query = typeof wanted === 'string' ? wanted.trim().replace(/^[#@]/, '').toLowerCase() : '';
+	if (!query) return `Say which ${what}.`;
+	const exact = list.filter(item => item.name.toLowerCase() === query);
+	const found = exact.length ? exact : list.filter(item => item.name.toLowerCase().includes(query));
+	if (found.length === 1) return found[0];
+	return found.length ? `More than one ${what} fits: ${found.slice(0, 8).map(item => item.name).join(', ')}. Ask which.` : `No ${what} called that can be seen from here.`;
+}
+
+// --- Looking things up -----------------------------------------------------------
+
+/** Membership applications: how the whole round stands, or one applicant. */
+function membership(d: Database, person: Person, scope: Scope, origin: string, wanted?: string, now = new Date()): string {
+	const list = d.membership.filter(m => !isExample(m.id) && !isExample(m.personId));
+	if (scope.kind !== 'own' && scope.kind !== 'exec') return 'Membership applications are not discussed in this channel. Exec can ask in the exec channel, anyone in a direct message.';
+	const exec = can(person.role, 'approvals');
+	const name = names(d);
+	const cohort = (id?: string) => d.people.find(p => p.id === id)?.cohortId;
+	if (wanted?.trim()) {
+		const m = pick(list, wanted, 'applicant');
+		if (typeof m === 'string') return m;
+		const lines = [`${m.name}: applied ${shortDay(m.at)}, ${m.status === 'pending' ? 'awaiting a decision' : m.status === 'approved' ? 'accepted' : 'not accepted'}.`];
+		if (exec) {
+			lines.push(`Stage: ${m.airtable?.stage ?? 'none set'}. Final decision: ${m.airtable?.final ?? 'none'}. Decision email: ${m.airtable?.emailedAt ? `sent ${shortDay(m.airtable.emailedAt)}` : 'not sent'}.`);
+			lines.push(m.reviews.length ? `Exec reviews: ${m.reviews.map(r => `${name(r.by)}: ${r.stance}${r.note ? ` (${cut(r.note, 300)})` : ''}`).join('; ')}` : 'No exec reviews yet.');
+			if (m.airtable?.flag) lines.push(`Flagged: ${m.airtable.flag}`);
+		}
+		if (m.personId !== person.id && m.context?.length) lines.push(`Facilitator feedback: ${m.context.map(c => `${name(c.by)}: ${cut(c.note ?? 'ratings only', 300)}`).join('; ')}`);
+		lines.push(`Page: ${origin}/portal/membership/${exec ? '' : '?tab=fellows'}`);
+		return lines.join('\n');
+	}
+	if (!exec) {
+		const own = list.find(m => m.personId === person.id);
+		const fellows = list.filter(m => m.personId !== person.id);
+		return [
+			'The asker is not exec, so they can only see their own application and those of fellows in a cohort they facilitate.',
+			own ? `Their own application: ${own.status === 'pending' ? 'awaiting a decision' : own.status === 'approved' ? 'accepted' : 'not accepted'}.` : 'They have no application of their own on record.',
+			...(fellows.length ? [`Their fellows' applications: ${fellows.map(m => `${m.name} (${m.status === 'pending' ? (m.context?.length ? 'feedback given, awaiting exec' : 'waiting on their feedback') : m.status === 'approved' ? 'accepted' : 'not accepted'})`).join('; ')}. ${origin}/portal/membership/?tab=fellows`] : [])
+		].join('\n');
+	}
+	const pending = list.filter(m => m.status === 'pending');
+	const set = pending.filter(m => decided(m.airtable?.final ?? '') !== 'pending');
+	const open = pending.filter(m => !set.includes(m));
+	const awaited = open.filter(m => cohort(m.personId) && !m.context?.length);
+	const facilitators = d.cohorts.map(c => ({ c, n: awaited.filter(m => cohort(m.personId) === c.id).length })).filter(row => row.n);
+	const weekAgo = new Date(now.getTime() - 7 * 864e5).toISOString();
+	const oldest = open.map(m => m.at).sort()[0];
+	const decidedOnes = list.filter(m => m.status !== 'pending');
+	return [
+		`Applications on record: ${list.length}. Sent in the last 7 days: ${list.filter(m => m.at >= weekAgo.slice(0, 10)).length}.`,
+		`Awaiting a decision: ${open.length}${oldest ? `, the oldest from ${shortDay(oldest)}` : ''}.`,
+		`- No exec review yet: ${open.filter(m => !m.reviews.length).length}. One review: ${open.filter(m => m.reviews.length === 1).length}. Two or more: ${open.filter(m => m.reviews.length > 1).length}.`,
+		`- Not yet reviewed by the asker: ${undecidedApplications({ ...d, membership: open }, person)}.`,
+		`- By review stage: ${count(open.map(m => m.airtable?.stage ?? 'no stage set')) || 'none'}.`,
+		`- Waiting on facilitator feedback: ${awaited.length}${facilitators.length ? ` (${facilitators.map(({ c, n }) => `${c.id}, ${c.facilitatorIds.map(name).join(' and ')}: ${n}`).join('; ')})` : ''}.`,
+		`Decision set but email not sent: ${set.length}${set.length ? ` (${count(set.map(m => m.airtable?.final ?? ''))})` : ''}.`,
+		`Decided and closed: ${decidedOnes.length} (accepted ${list.filter(m => m.status === 'approved').length}, not accepted ${list.filter(m => m.status === 'declined').length}).`,
+		`Flagged for exec to look at again: ${list.filter(m => m.airtable?.flag).length}.`,
+		`Reviews by each exec, on applications awaiting a decision: ${d.people.filter(p => p.role === 'exec' && !isExample(p.id)).map(p => `${p.name} ${open.filter(m => m.reviews.some(r => r.by === p.id)).length} of ${open.length}`).join('; ')}.`,
+		`Links: review applications ${origin}/portal/membership/ ; the Airtable table https://airtable.com/app1M6JuPzwIFSo00/tblwEYXTh6rv378Ga`
+	].join('\n');
+}
+
+/** The projects that can be seen from here, or one in full. */
+function projects(d: Database, person: Person, scope: Scope, origin: string, wanted?: string, now = new Date()): string {
+	const name = names(d);
+	const live = d.projects.filter(p => p.status === 'active' || (p.status === 'proposed' && canSeeProject(p, person)));
+	const url = (p: Project) => `${origin}/portal/projects/${p.id}/`;
+	if (!wanted?.trim() && live.length !== 1) return live.length ? live.map(p =>
+		`${p.name}${p.status === 'proposed' ? ' (proposed, waiting for exec)' : ''}: ${cut(p.summary, 160)} Leads: ${p.leadIds.map(name).join(', ') || 'none'}. ${p.contributorIds.length} others on it. ${url(p)}`).join('\n') : 'No projects can be seen from here.';
+	const p = wanted?.trim() ? pick(live, wanted, 'project') : live[0];
+	if (typeof p === 'string') return p;
+	const entries = activity(d, p, now);
+	const total = new Map<string, number>();
+	for (const entry of entries) total.set(entry.authorId, (total.get(entry.authorId) ?? 0) + entry.hours);
+	const lines = [
+		`${p.name}: ${p.summary}`, `Page: ${url(p)}`,
+		`Leads: ${p.leadIds.map(name).join(', ') || 'none'}. Contributors: ${p.contributorIds.map(name).join(', ') || 'none'}.${p.inactiveIds.length ? ` Marked inactive: ${p.inactiveIds.map(name).join(', ')}.` : ''}`,
+		...(p.facts?.slack ? [`Slack: #${p.facts.slack}${p.facts.slackId ? ` ${slackUrl(p.facts.slackId)}` : ''}`] : []),
+		...(p.facts?.drive ? [`Drive folder: ${p.facts.drive}`] : []),
+		...(p.links.length ? [`Links: ${p.links.map(link => `${link.label} ${link.url}`).join('; ')}`] : []),
+		...(scope.kind !== 'project' && leadsProject(p, person) && p.requestIds.length ? [`Asked to join: ${p.requestIds.map(name).join(', ')}`] : []),
+		`Hours logged since the project started: ${[...total].filter(([, n]) => n).sort((a, b) => b[1] - a[1]).map(([id, n]) => `${name(id)} ${n}`).join(', ') || 'none'}.`,
+		'Latest activity:', ...entries.slice(0, 15).map(entry => `- [entry ${entry.id}] ${entry.date}, ${name(entry.authorId)}${entry.hours ? `, ${entry.hours} h` : ''}: ${cut(entry.text, 200)}`)
+	];
+	for (const page of p.pages.slice(0, 8)) lines.push(page.kind === 'notes' ? `Page "${page.title}": ${cut(page.body ?? '', 2500)}` : `Page "${page.title}" (${page.kind}, ${page.rows.length} rows)`);
+	return lines.join('\n');
+}
+
+/** People by name, role or title. */
+function people(d: Database, origin: string, wanted = ''): string {
+	if (!d.people.length) return 'The directory is not looked up in this channel. Ask in a direct message.';
+	const roster = d.people.filter(p => !isExample(p.id) && !p.name.includes('@'));
+	const query = wanted.trim().toLowerCase();
+	const label = (p: Person) => roleLabel(p.role, standing(p));
+	if (!query) return `${roster.length} people: ${count(roster.map(label))}. ${origin}/portal/people/`;
+	const found = roster.filter(p => p.name.toLowerCase().includes(query) || ROLES[p.role].label.toLowerCase() === query || p.titles?.some(title => title.toLowerCase().includes(query)));
+	return found.length ? [
+		`${found.length} found${found.length > 40 ? ', the first 40 listed' : ''}.`,
+		...found.slice(0, 40).map(p => [`${p.name}: ${label(p)}`, p.titles?.join(', '), p.year, p.course && `course ${p.course}`, p.contactEmail || p.email].filter(Boolean).join(', '))
+	].join('\n') : 'Nobody by that name, role or title can be seen from here.';
+}
+
+const eventLine = (d: Database, e: PortalEvent) => {
+	const going = d.rsvps[e.id]?.length ?? 0;
+	return `- [event ${e.id}] ${e.title}, ${when(e.start, e.end)} Eastern${e.location ? `, ${e.location}` : ''}${e.url ? `, RSVP at ${e.url}` : going ? `, ${going} said they are going` : ''}${e.description ? `. ${cut(e.description.replace(/<[^>]+>/g, ' '), 200)}` : ''}`;
+};
+/** Events: the next 60 days, or the last 60. */
+function events(d: Database, origin: string, past: boolean, now = new Date()): string {
+	const [at, span] = [now.getTime(), 60 * 864e5];
+	const list = d.events.filter(e => { const t = Date.parse(e.start); return past ? t < at && t > at - span : t >= at - 3 * 36e5 && t < at + span; })
+		.sort((a, b) => (past ? b.start.localeCompare(a.start) : a.start.localeCompare(b.start))).slice(0, 25);
+	return `${list.map(e => eventLine(d, e)).join('\n') || 'None.'}\nAll events: ${origin}/portal/events/`;
+}
+
+/** AI Safety Fundamentals this term: cohorts, who came each week, and for its directors the applications. */
+function aisf(d: Database, person: Person, origin: string): string {
+	if (!d.cohorts.length) return 'AISF is not looked up in this channel. The public page is https://mitaialignment.org/aisf/ . Anything more can be asked in a direct message.';
+	const name = names(d);
+	const organizer = can(person.role, 'register');
+	const weeks = WEEKS.filter(week => week <= currentWeek());
+	const lines = d.cohorts.filter(c => !isExample(c.id)).map(c => {
+		const fellows = d.people.filter(p => p.cohortId === c.id).length;
+		return `${c.id}: ${WEEKDAYS[c.day]}s ${clock(c.time)}, ${c.room}, ${c.facilitatorIds.map(name).join(' and ')}${organizer ? `, ${fellows} fellows, came by week: ${weeks.map(week => attended(d, c.id, week).size).join(', ')}` : ''}`;
+	});
+	const asked = d.applications.filter(a => !isExample(a.id));
+	if (directsAisf(d, person) && asked.length) lines.push(`AISF applications: ${asked.length} (${count(asked.map(a => a.decision ?? 'no decision'))}). ${origin}/portal/membership/?tab=aisf`);
+	return `${lines.join('\n')}\nPage: ${origin}/portal/aisf/`;
+}
+
+export type LookUp = { what: 'membership_applications' | 'projects' | 'people' | 'events' | 'past_events' | 'aisf'; name?: string };
+/** Answers one look-up, from a view already narrowed to where the question was asked. */
+export function lookUp(d: Database, person: Person, scope: Scope, asked: LookUp, origin: string, now = new Date()): string {
+	switch (asked.what) {
+		case 'membership_applications': return membership(d, person, scope, origin, asked.name, now);
+		case 'projects': return projects(d, person, scope, origin, asked.name, now);
+		case 'people': return people(d, origin, asked.name);
+		case 'events': return events(d, origin, false, now);
+		case 'past_events': return events(d, origin, true, now);
+		case 'aisf': return aisf(d, person, origin);
+		default: return 'There is nothing to look up by that name.';
+	}
+}
+
+// --- Changing things ---------------------------------------------------------------
+
+export const CHANGES = ['log_hours', 'change_log_entry', 'delete_log_entry', 'join_project', 'set_active_on_project', 'set_project_role', 'answer_join_request', 'rsvp', 'mark_attendance'] as const;
+/** The portal actions those come down to: the only ones a button from an answer may carry. */
+export const ASKED_DEEDS = ['logUpdate', 'editLogEntry', 'removeLogEntry', 'askToJoin', 'setProjectActive', 'setProjectRole', 'reviewJoin', 'toggleRsvp', 'setRegister'] as const;
+export type AskedDeed = { name: (typeof ASKED_DEEDS)[number]; args: unknown[]; summary: string; done: string; then?: Deed['then'] };
+export type Change = {
+	change: (typeof CHANGES)[number]; project?: string; person?: string; entry_id?: string; event_id?: string;
+	hours?: number; date?: string; text?: string; active?: boolean; accept?: boolean; going?: boolean;
+	role?: 'lead' | 'contributor' | 'remove'; week?: number; status?: 'present' | 'absent' | 'makeup' | 'excused' | 'clear';
+};
+
+const same = (a: Database, b: Database) => (Object.keys(b) as (keyof Database)[]).every(key => a[key] === b[key] || JSON.stringify(a[key]) === JSON.stringify(b[key]));
+
+/** A change someone asked for, as the button that would make it, or why it can't be. Projects, events and
+ * entries are looked up in `d`, the narrowed view, and people in `full`, the asker's whole view, so that a lead can
+ * add someone from the project's channel. The change is tried on `all`, their side of the database, with the portal's own rules. */
+export function propose(all: Database, full: Database, d: Database, person: Person, scope: Scope, asked: Change, now = new Date()): AskedDeed | string {
+	if (scope.kind === 'public') return 'Changes are not made from this channel. Ask in a direct message, or in the project\'s own channel.';
+	if (scope.kind === 'project' && ['rsvp', 'mark_attendance'].includes(asked.change)) return 'Only changes to this project are made from this channel. Ask in a direct message.';
+	const deed = work(full, d, person, asked, now);
+	if (typeof deed === 'string') return deed;
+	if (deed.args.some(arg => JSON.stringify(arg ?? null).length > 1200)) return 'That text is too long for Slack. Shorten it, or log it in the portal.';
+	const action = ACTIONS[deed.name] as (ctx: Ctx, ...args: unknown[]) => Database | string | void;
+	let made = 0;
+	const out = action({ d: all, me: person, uid: () => `try${made++}`, now: () => now.toISOString() }, ...deed.args);
+	if (typeof out === 'string') return out;
+	if (!out || same(all, out)) return 'The portal would not make that change: the asker is not allowed to, or it is already so.';
+	return deed;
+}
+
+function work(full: Database, d: Database, person: Person, asked: Change, now: Date): AskedDeed | string {
+	const live = d.projects.filter(p => p.status === 'active');
+	const project = () => (!asked.project?.trim() && live.length === 1 ? live[0] : pick(live, asked.project, 'project'));
+	const someone = () => pick(full.people.filter(p => isExample(p.id) === isExample(person.id)), asked.person, 'person');
+	const today = dayKey(now);
+	const entry = (hours: number | undefined, date: string, text: string | undefined) => {
+		if (typeof hours !== 'number' || !(hours >= 0) || hours > 100) return 'Ask how many hours it took.';
+		if (!text?.trim()) return 'Ask what they did, in a few words.';
+		if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today) return 'The date has to be today or earlier.';
+		return { date, hours: Math.round(hours * 4) / 4, text: cut(text.trim(), 500) };
+	};
+	const span = (hours: number) => `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
+	const page = (p: Project): Deed['then'] => ({ action: 'Open project', href: `/portal/projects/${p.id}/` });
+
+	if (asked.change === 'rsvp') {
+		const event = d.events.find(e => e.id === asked.event_id);
+		if (!event) return 'Look up events first and pass the event id.';
+		if (event.url) return `RSVPs for this one are at ${event.url}, not in the portal.`;
+		const going = !!d.rsvps[event.id]?.includes(person.id);
+		if (going === (asked.going !== false)) return going ? 'They are already down as going.' : 'They are not down as going.';
+		return { name: 'toggleRsvp', args: [event.id], summary: going ? `Take back your RSVP to ${event.title}, ${day(event.start)}` : `RSVP to ${event.title}, ${day(event.start)}`, done: going ? 'RSVP taken back.' : 'You are down as going.' };
+	}
+	if (asked.change === 'mark_attendance') {
+		const who = pick(d.people.filter(p => p.cohortId && !isExample(p.id)), asked.person, 'fellow');
+		if (typeof who === 'string') return who;
+		if (!WEEKS.includes(asked.week ?? 0)) return 'Ask which week of AISF it was.';
+		const status = asked.status === 'clear' ? null : asked.status;
+		if (status === undefined) return 'Ask whether they were present, excused or at a make-up.';
+		return { name: 'setRegister', args: [who.id, asked.week, status], summary: status ? `Mark ${who.name} as ${status === 'makeup' ? 'a make-up' : status} for AISF week ${asked.week}` : `Clear ${who.name}'s mark for AISF week ${asked.week}`, done: 'Attendance saved.' };
+	}
+
+	const p = project();
+	if (typeof p === 'string') return p;
+	switch (asked.change) {
+		case 'log_hours': {
+			if (!onProject(p, person.id) && !leadsProject(p, person)) return `They are not on ${p.name}, so they can't log hours there. They can ask to join it.`;
+			if (p.tool === 'aisf') return 'AISF facilitation hours are counted by the portal: three hours for each session run. Nobody logs them.';
+			const kept = entry(asked.hours, asked.date ?? today, asked.text);
+			if (typeof kept === 'string') return kept;
+			return { name: 'logUpdate', args: [p.id, kept], summary: `Log ${span(kept.hours)} on ${p.name} for ${day(kept.date)}: ${kept.text}`, done: `Logged ${span(kept.hours)} on ${p.name}.`, then: page(p) };
+		}
+		case 'change_log_entry':
+		case 'delete_log_entry': {
+			const found = activity(d, p, now).find(item => item.id === asked.entry_id);
+			if (!found) return 'Look up the project first and pass the id of the entry.';
+			const whose = found.authorId === person.id ? 'your' : `${names(d)(found.authorId)}'s`;
+			if (asked.change === 'delete_log_entry') return { name: 'removeLogEntry', args: [p.id, found.id], summary: `Delete ${whose} entry on ${p.name} from ${day(found.date)}, ${span(found.hours)}: ${cut(found.text, 200)}`, done: 'Entry deleted.', then: page(p) };
+			const kept = entry(asked.hours ?? found.hours, asked.date ?? found.date, asked.text ?? found.text);
+			if (typeof kept === 'string') return kept;
+			return { name: 'editLogEntry', args: [p.id, found.id, kept], summary: `Change ${whose} entry on ${p.name} from ${day(found.date)} to ${span(kept.hours)}, ${day(kept.date)}: ${kept.text}`, done: 'Entry changed.', then: page(p) };
+		}
+		case 'join_project': {
+			if (onProject(p, person.id)) return 'They are already on it.';
+			// Asking twice would take the request back.
+			if (full.projects.find(one => one.id === p.id)?.requestIds.includes(person.id)) return 'They have already asked to join, and a lead has not answered yet.';
+			return { name: 'askToJoin', args: [p.id], summary: p.anyoneJoins ? `Join ${p.name}` : `Ask to join ${p.name}`, done: p.anyoneJoins ? `You are on ${p.name}.` : `Asked to join ${p.name}. A lead will answer.`, then: page(p) };
+		}
+		case 'set_active_on_project': {
+			const active = asked.active !== false;
+			return { name: 'setProjectActive', args: [p.id, active], summary: active ? `Mark yourself active on ${p.name}` : `Mark yourself inactive on ${p.name}`, done: active ? `You are active on ${p.name}.` : `You are inactive on ${p.name}, and won't be reminded about it.`, then: page(p) };
+		}
+		case 'set_project_role': {
+			const who = someone();
+			if (typeof who === 'string') return who;
+			if (!asked.role) return 'Ask whether they should be a lead, a contributor or taken off.';
+			return { name: 'setProjectRole', args: [p.id, who.id, asked.role === 'remove' ? null : asked.role], summary: asked.role === 'remove' ? `Take ${who.name} off ${p.name}` : `Make ${who.name} a ${asked.role} on ${p.name}`, done: asked.role === 'remove' ? `${who.name} is off ${p.name}.` : `${who.name} is a ${asked.role} on ${p.name}.`, then: page(p) };
+		}
+		case 'answer_join_request': {
+			const who = someone();
+			if (typeof who === 'string') return who;
+			if (typeof asked.accept !== 'boolean') return 'Ask whether to accept or turn down the request.';
+			return { name: 'reviewJoin', args: [p.id, who.id, asked.accept], summary: `${asked.accept ? 'Accept' : 'Turn down'} ${who.name}'s request to join ${p.name}`, done: asked.accept ? `${who.name} is on ${p.name}.` : 'Request turned down.', then: page(p) };
+		}
+		default: return 'Atlas can\'t make that change.';
+	}
+}

@@ -31,6 +31,7 @@ import { randomToken } from './session.ts';
 import { pushTo } from './push.ts';
 import { NEWS, named, reminders, type Reminder } from '../../portal/atlas.ts';
 import type { Deed } from '../../portal/notices.ts';
+import { ASKED_DEEDS } from '../../portal/askAtlas.ts';
 import { isExample, notifiedBy, type Person } from '../../portal/model.ts';
 import { reminderEmail } from './reminderEmail.ts';
 import type { Ask } from '../../portal/responsiveness.ts';
@@ -54,7 +55,7 @@ const address = (href: string) => (href.startsWith('https://') ? href : `${origi
 /** Whether Slack can tell the portal a button was pressed (api/slack checks each call against this secret). */
 const interactive = () => !!env.ATLAS_SIGNING_SECRET;
 /** The changes a button in Slack may make. */
-const DEEDS: Deed['name'][] = ['answerSession', 'coverSession', 'setProjectActive', 'respondMeeting', 'registerSection'];
+const DEEDS: string[] = ['answerSession', 'coverSession', 'setProjectActive', 'respondMeeting', 'registerSection'] satisfies Deed['name'][];
 
 async function slack(method: string, body: Record<string, string>) {
 	const response = await fetch(`https://slack.com/api/${method}`, {
@@ -241,12 +242,17 @@ export type Press = {
  * Home tab is redrawn. A change the portal refuses is said to them alone. */
 export async function pressed(press: Press) {
 	const action = press.actions?.[0];
-	if (press.type !== 'block_actions' || !press.user || !action?.action_id.startsWith('do:') || !action.value) return;
-	const deed = JSON.parse(action.value) as { n: Deed['name']; a: unknown[]; d: string; t?: Deed['then'] };
-	if (!DEEDS.includes(deed.n) || !Array.isArray(deed.a)) return;
+	if (press.type !== 'block_actions' || !press.user || !/^(do|ask|drop):/.test(action?.action_id ?? '') || !action?.value) return;
+	// `u` is set on a change someone asked Atlas for (ask.ts): the Slack account of whoever asked, the only one who may
+	// confirm it, since in a channel everyone sees the button.
+	const deed = JSON.parse(action.value) as { n: string; a: unknown[]; d: string; t?: Deed['then']; u?: string };
+	const asked = action.action_id.startsWith('ask:');
+	const dropped = action.action_id.startsWith('drop:');
+	if (!dropped && (!(asked ? ASKED_DEEDS as readonly string[] : DEEDS).includes(deed.n) || !Array.isArray(deed.a))) return;
 	const say = async (text: string) => {
 		if (press.response_url) await fetch(press.response_url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ response_type: 'ephemeral', replace_original: false, text }), signal: AbortSignal.timeout(8000) }).catch(() => {});
 	};
+	if ((asked || dropped) && deed.u !== press.user.id) return say('Only the person who asked for this can answer it.');
 	const info = await slack('users.info', { user: press.user.id }).catch(() => ({ ok: false }) as Awaited<ReturnType<typeof slack>>);
 	const mine = await personOfSlack(press.user.id, info.user?.profile?.email);
 	const me = mine ? { id: mine } : undefined;
@@ -254,7 +260,7 @@ export async function pressed(press: Press) {
 	// While Atlas is limited to a few people for testing, so is what its buttons do.
 	if (!reached(me.id)) return say('Atlas is not switched on for you yet.');
 	let words = deed.d;
-	try {
+	if (!dropped) try {
 		const { changed } = await perform(me.id, deed.n, deed.a, randomToken(4));
 		if (!changed) words = 'Nothing needed changing.';
 	} catch (problem) {
@@ -269,6 +275,7 @@ export async function pressed(press: Press) {
 		const next = press.message.blocks.flatMap(block => (block.block_id === action.block_id ? after : [block]));
 		const text = press.message.text ?? '';
 		const edited = await slack('chat.update', { channel, ts, text, blocks: JSON.stringify(next) }).catch(() => ({ ok: false }));
+		if (dropped) return;
 		if (edited.ok) await sql()`update portal.atlas_messages set blocks = ${sql().json(next as never)} where slack_channel = ${channel} and slack_ts = ${ts}`;
 		// Later runs leave this message alone from here, and what was asked is answered now.
 		const [sent] = await sql()<{ ask: string | null }[]>`
