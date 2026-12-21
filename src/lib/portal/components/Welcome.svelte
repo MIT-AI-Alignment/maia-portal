@@ -1,7 +1,7 @@
 <script lang="ts">
 	// The first time someone opens a project or a program: what it is and their part in it, then
 	// where it talks, keeps its files and its documents, then the page guide. Guide shows it again.
-	import { cubicOut, quintOut } from 'svelte/easing';
+	import { cubicOut } from 'svelte/easing';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { db, me } from '../store';
@@ -19,8 +19,6 @@
 	let shown: Space | null = null;
 	let step = 0;
 	let sheet: HTMLElement;
-	/** Leaving for the page guide: the screen opens up into the page instead of just fading. */
-	let into = false;
 	const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 	export function open() {
@@ -32,10 +30,9 @@
 		setTimeout(() => sheet?.focus({ preventScroll: true }));
 	}
 	function close(then?: () => void) {
-		into = !!then;
 		if (shown) markWelcomed(shown.id);
 		shown = null;
-		if (then) setTimeout(then, calm ? 0 : 520);
+		if (then) setTimeout(then, calm ? 0 : 200);
 	}
 	const next = () => (step === 0 && shown?.places.length ? (step = 1) : close(tours ? onTour : undefined));
 	function go(place: Place) {
@@ -60,173 +57,74 @@
 		setTimeout(() => { if (space && !welcomed(space.id)) open(); }, 450);
 	});
 
-	// Each line arrives out of a soft blur, a little after the one above it.
-	const appear = (node: Element, { delay = 0, rise = 14, duration = 700 } = {}) => ({
-		delay: calm ? 0 : delay, duration: calm ? 0 : duration, easing: quintOut,
-		css: (t: number) => `opacity: ${t}; filter: blur(${(1 - t) * 14}px); transform: translateY(${(1 - t) * rise}px) scale(${0.97 + 0.03 * t})`
-	});
-	const leave = (node: Element) => ({ duration: calm ? 0 : 260, easing: cubicOut, css: (t: number) => `opacity: ${t}; filter: blur(${(1 - t) * 10}px); transform: translateY(${(t - 1) * 10}px)` });
-	const layer = (node: Element, { out = false } = {}) => ({
-		duration: calm ? 0 : out ? 520 : 600, easing: cubicOut,
-		css: (t: number) => (out && into ? `opacity: ${t}; transform: scale(${1.06 - 0.06 * t}); filter: blur(${(1 - t) * 18}px)` : `opacity: ${t}`)
-	});
-	const tick = (i: number) => 160 + i * 55;
+	// Plain fades: the screen and each step.
+	const fade = (node: Element, { duration = 180 } = {}) => ({ duration: calm ? 0 : duration, easing: cubicOut, css: (t: number) => `opacity: ${t}` });
 </script>
 
 <svelte:window on:keydown={key} />
 
 {#if shown}
-	<div class="welcome" role="dialog" aria-modal="true" aria-label={shown.name} tabindex="-1" bind:this={sheet} in:layer out:layer={{ out: true }}>
-		<div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
-
+	<div class="welcome" role="dialog" aria-modal="true" aria-label={shown.name} tabindex="-1" bind:this={sheet} transition:fade>
 		<header class="top">
-			<div class="bars" aria-label="Step {step + 1} of {shown.places.length ? 2 : 1}">
-				<span class:on={step >= 0}></span>{#if shown.places.length}<span class:on={step >= 1}></span>{/if}
-			</div>
-			<button type="button" class="skip" title="Close. Guide in the sidebar shows this again." on:click={() => close()}>{step === 0 ? 'Skip' : 'Close'}</button>
+			{#if shown.places.length}<span class="p-small p-muted">Step {step + 1} of 2</span>{/if}
+			<button type="button" class="p-btn quiet" title="Close. Guide in the sidebar shows this again." on:click={() => close()}>{step === 0 ? 'Skip' : 'Close'}</button>
 		</header>
 
 		<div class="stage">
 			{#key step}
-				<div class="screen" out:leave>
+				<div class="screen" in:fade={{ duration: 220 }}>
 					{#if step === 0}
-						<div class="hello">
-							<div class="mark" in:appear={{ delay: 120, rise: 0, duration: 1000 }}>
-								<span class="halo" aria-hidden="true"></span>
-								<span class="tile"><i class={shown.icon} aria-hidden="true"></i></span>
-							</div>
-							<h2 in:appear={{ delay: 380 }}>{shown.name}</h2>
-							{#if shown.about}<p class="about" in:appear={{ delay: 520 }}>{shown.about}</p>{/if}
-							{#if shown.role}<p class="role" in:appear={{ delay: 660 }}>{shown.role}</p>{/if}
-						</div>
+						<span class="mark"><i class={shown.icon} aria-hidden="true"></i></span>
+						<h1>{shown.name}</h1>
+						{#if shown.about}<p class="about">{shown.about}</p>{/if}
+						{#if shown.role}<p class="role">{shown.role}</p>{/if}
 					{:else}
-						<div class="where">
-							<h2 in:appear={{ delay: 60 }}>Where things are</h2>
-							<ul>
-								{#each shown.places as place, i}
-									<li in:appear={{ delay: tick(i), rise: 10 }}>
-										<a href={place.href} target={external(place) ? '_blank' : undefined} rel="noopener" on:click|preventDefault={() => go(place)} title="Open {place.title}">
-											<span class="glyph"><i class={place.icon} aria-hidden="true"></i></span>
-											<span class="words"><strong>{place.title}</strong><span class="p-cut">{place.detail}</span></span>
-											{#if i < 9}<kbd aria-hidden="true">{i + 1}</kbd>{/if}
-										</a>
-									</li>
-								{/each}
-							</ul>
-						</div>
+						<h1>Where things are</h1>
+						<ul class="places">
+							{#each shown.places as place}
+								<li>
+									<a href={place.href} target={external(place) ? '_blank' : undefined} rel="noopener" on:click|preventDefault={() => go(place)} title="Open {place.title}">
+										<i class={place.icon} aria-hidden="true"></i>
+										<span class="words"><strong>{place.title}</strong><span class="p-cut">{place.detail}</span></span>
+									</a>
+								</li>
+							{/each}
+						</ul>
 					{/if}
+					<button type="button" class="p-btn primary go" on:click={next}>{step === 0 && shown.places.length ? 'Continue' : tours ? 'Show me around' : 'Done'}</button>
 				</div>
 			{/key}
 		</div>
-
-		<footer class="foot">
-			{#key step}
-				<div class="act" in:appear={{ delay: step === 0 ? 820 : tick(shown.places.length), rise: 8 }}>
-					<button type="button" class="go" on:click={next}>{step === 0 && shown.places.length ? 'Continue' : tours ? 'Show me around' : 'Done'}<kbd class="enter" aria-hidden="true">Return</kbd></button>
-				</div>
-			{/key}
-		</footer>
 	</div>
 {/if}
 
 <style>
-	/* The whole screen, not a box: the page goes soft and dark behind, light drifts through it. */
+	/* The whole screen, plain: the page's own background, one column of text. */
 	.welcome {
 		position: fixed; inset: 0; z-index: 120; outline: none; overflow: hidden;
-		display: grid; grid-template-rows: auto 1fr auto;
-		background: color-mix(in srgb, var(--maia-canvas) 90%, transparent);
-		-webkit-backdrop-filter: blur(36px) saturate(1.5); backdrop-filter: blur(36px) saturate(1.5);
+		display: grid; grid-template-rows: auto 1fr; background: var(--maia-canvas);
 	}
-	.aurora { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
-	.aurora span { position: absolute; width: 60vmax; height: 60vmax; border-radius: 50%; filter: blur(90px); opacity: 0.32; will-change: transform; }
-	.aurora span:nth-child(1) { left: -18vmax; top: -24vmax; background: var(--maia-accent); animation: drift-a 26s ease-in-out infinite alternate; }
-	.aurora span:nth-child(2) { right: -22vmax; top: 8vmax; background: var(--p-s1); opacity: 0.2; animation: drift-b 32s ease-in-out infinite alternate; }
-	.aurora span:nth-child(3) { left: 12vmax; bottom: -34vmax; background: #d8609f; opacity: 0.18; animation: drift-c 38s ease-in-out infinite alternate; }
-	@keyframes drift-a { to { transform: translate(14vmax, 10vmax) scale(1.1); } }
-	@keyframes drift-b { to { transform: translate(-12vmax, 14vmax) scale(0.9); } }
-	@keyframes drift-c { to { transform: translate(10vmax, -12vmax) scale(1.15); } }
-
-	.top { position: relative; display: flex; justify-content: center; align-items: center; padding: 22px 24px 0; min-height: 40px; }
-	.bars { display: flex; gap: 6px; }
-	.bars span { width: 36px; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--maia-ink) 16%, transparent); overflow: hidden; position: relative; }
-	.bars span::after { content: ''; position: absolute; inset: 0; background: var(--maia-ink); transform: scaleX(0); transform-origin: left; transition: transform 600ms cubic-bezier(0.2, 0.8, 0.2, 1); }
-	.bars span.on::after { transform: scaleX(1); }
-	.skip {
-		position: absolute; right: 20px; top: 16px; padding: 6px 12px; border: 0; border-radius: 999px; background: none;
-		font: inherit; font-size: 14px; color: var(--maia-muted); cursor: pointer;
+	.top { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px 0 24px; min-height: 48px; }
+	.top .p-btn { margin-left: auto; }
+	.stage { display: grid; place-items: center; min-height: 0; overflow-y: auto; padding: 24px 24px max(40px, env(safe-area-inset-bottom)); }
+	.screen { width: 100%; max-width: 460px; display: flex; flex-direction: column; align-items: flex-start; }
+	.mark {
+		display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 24px;
+		border: 1px solid var(--maia-border); border-radius: var(--p-radius, 4px); color: var(--maia-accent); font-size: 20px;
 	}
-	.skip:hover { color: var(--maia-ink); background: var(--p-hover); }
-
-	.stage { display: grid; place-items: center; min-height: 0; overflow-y: auto; padding: 0 24px; }
-	.stage > .screen { grid-area: 1 / 1; width: 100%; max-width: 560px; }
-
-	.hello { display: flex; flex-direction: column; align-items: center; text-align: center; }
-	.mark { position: relative; width: 104px; height: 104px; margin-bottom: 36px; }
-	/* The one flourish: the symbol sits on a slow turning ring of light. */
-	.halo {
-		position: absolute; inset: -30px; border-radius: 50%; filter: blur(26px); opacity: 0.9;
-		background: conic-gradient(from 0deg, var(--maia-accent), var(--p-s1), #e46fb0, var(--maia-accent));
-		animation: turn 9s linear infinite;
-	}
-	.tile {
-		position: relative; display: grid; place-items: center; width: 100%; height: 100%; border-radius: 30px;
-		background: linear-gradient(155deg, color-mix(in srgb, var(--maia-accent) 66%, #fff) 0%, var(--maia-accent) 55%, color-mix(in srgb, var(--maia-accent) 68%, #000) 100%);
-		box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 18px 40px -12px color-mix(in srgb, var(--maia-accent) 70%, transparent);
-		color: #fff; font-size: 42px;
-	}
-	@keyframes turn { to { transform: rotate(1turn); } }
-	@media (prefers-reduced-motion: reduce) { .halo, .aurora span { animation: none; } }
-	.hello h2 { margin: 0; font-size: clamp(34px, 6vw, 56px); line-height: 1.05; font-weight: 600; letter-spacing: -0.02em; text-transform: none; text-wrap: balance; }
-	.about { margin: 18px 0 0; max-width: 38ch; color: var(--maia-muted); font-size: 18px; line-height: 1.5; text-wrap: pretty; }
-	.role {
-		margin: 26px 0 0; padding: 6px 14px; border-radius: 999px; font-size: 14px;
-		background: color-mix(in srgb, var(--maia-accent) 14%, transparent); color: var(--maia-accent);
-	}
-	:global(.dark) .role { color: color-mix(in srgb, var(--maia-accent) 55%, #fff); }
-
-	.where h2 { margin: 0 0 22px; text-align: center; font-size: clamp(28px, 4.4vw, 40px); line-height: 1.1; font-weight: 600; letter-spacing: -0.02em; text-transform: none; }
-	.where ul { list-style: none; margin: 0 auto; padding: 0; max-width: 460px; display: flex; flex-direction: column; gap: 4px; }
-	.where a {
-		display: flex; align-items: center; gap: 14px; padding: 10px 12px; border-radius: 14px;
-		color: inherit; text-decoration: none; transition: background 140ms, transform 140ms;
-	}
-	.where a:hover, .where a:focus-visible { background: color-mix(in srgb, var(--maia-card) 70%, transparent); outline: none; }
-	.where a:active { transform: scale(0.985); }
-	.where a:focus-visible { box-shadow: 0 0 0 2px var(--maia-accent); }
-	.glyph {
-		flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; font-size: 17px;
-		background: color-mix(in srgb, var(--maia-card) 80%, transparent); color: var(--maia-ink);
-		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--maia-border) 60%, transparent);
-	}
-	.words { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+	h1 { margin: 0; font-size: clamp(28px, 5vw, 36px); line-height: 1.15; text-wrap: balance; }
+	.about { margin: 14px 0 0; color: var(--maia-muted); font-size: 16px; line-height: 1.55; text-wrap: pretty; }
+	.role { margin: 14px 0 0; font-size: 15px; }
+	.places { list-style: none; margin: 20px 0 0; padding: 0; width: 100%; border: 1px solid var(--maia-border); border-radius: var(--p-radius, 4px); }
+	.places li + li { border-top: 1px solid var(--maia-border); }
+	.places a { display: flex; align-items: center; gap: 14px; padding: 10px 14px; color: inherit; text-decoration: none; }
+	.places a:hover { background: var(--p-hover); }
+	.places i { flex: none; width: 18px; text-align: center; color: var(--maia-muted); font-size: 15px; }
+	.words { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35; }
 	.words strong { font-size: 15px; font-weight: 600; }
 	.words span { font-size: 13px; color: var(--maia-muted); }
-	kbd {
-		flex: none; min-width: 22px; height: 22px; padding: 0 6px; display: inline-grid; place-items: center; border-radius: 6px; font: inherit; font-size: 12px;
-		color: var(--maia-muted); border: 1px solid color-mix(in srgb, var(--maia-border) 80%, transparent);
-	}
-
-	.foot { display: flex; justify-content: center; padding: 20px 24px max(36px, env(safe-area-inset-bottom)); }
-	.act { display: flex; flex-direction: column; align-items: center; gap: 12px; }
-	.go {
-		min-width: 220px; height: 48px; padding: 0 28px; border: 0; border-radius: 999px; cursor: pointer;
-		font: inherit; font-size: 16px; font-weight: 600; color: #fff; background: var(--maia-action);
-		box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 10px 30px -10px color-mix(in srgb, var(--maia-action) 80%, transparent);
-		transition: transform 140ms, filter 140ms;
-	}
-	.go:hover { filter: brightness(1.08); }
-	.go:active { transform: scale(0.97); }
-	.go:focus-visible { outline: 2px solid var(--maia-accent); outline-offset: 3px; }
-	.go { display: inline-flex; align-items: center; justify-content: center; gap: 12px; }
-	.go .enter { color: rgba(255, 255, 255, 0.75); border-color: rgba(255, 255, 255, 0.3); font-weight: 500; }
-
+	.go { margin-top: 32px; min-width: 140px; }
 	@media (max-width: 640px) {
-		.mark { width: 88px; height: 88px; margin-bottom: 28px; }
-		.tile { border-radius: 26px; font-size: 36px; }
-		.about { font-size: 16px; }
-		.go { width: 100%; min-width: 0; }
-		.act { width: 100%; }
-		kbd { display: none; }
+		.go { width: 100%; }
 	}
-	@media (hover: none) { kbd { display: none; } }
 </style>

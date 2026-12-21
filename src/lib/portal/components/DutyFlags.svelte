@@ -86,7 +86,7 @@
 		background: var(--fl-bg, color-mix(in srgb, var(--maia-card) 82%, transparent)); color: var(--maia-ink);
 		border: 1px solid var(--fl-border, color-mix(in srgb, var(--maia-accent) 45%, var(--maia-border))); border-radius: var(--fl-radius, max(var(--p-radius, 8px), 6px));
 		-webkit-backdrop-filter: var(--fl-blur, blur(18px) saturate(1.4)); backdrop-filter: var(--fl-blur, blur(18px) saturate(1.4));
-		box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 12px 32px -14px rgba(0, 0, 0, 0.55), var(--fl-glow, 0 0 22px -10px color-mix(in srgb, var(--maia-accent) 60%, transparent));
+		box-shadow: 0 12px 32px -14px rgba(0, 0, 0, 0.55);
 	}
 	/* The flag's pole: a bar of the accent down its left edge. */
 	.flag::before { display: var(--fl-pole, block); content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--maia-accent); }
