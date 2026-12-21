@@ -10,6 +10,7 @@
 	const ORDER: Standing[] = ['active', 'inactive', 'alum'];
 	const stand = (id: string, to: unknown) => setStanding(id, to as Standing);
 	import { involvement } from '$lib/portal/history';
+	import { oneLine } from '$lib/portal/format';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import RoleTag from '$lib/portal/components/RoleTag.svelte';
 	import { goto } from '$app/navigation';
@@ -129,7 +130,7 @@
 								</div>
 							</div>
 							{#if p.titles?.length}<p class="titles p-small">{p.titles.join(', ')}</p>{/if}
-							{#if p.bio}<p class="bio p-small">{p.bio}</p>{/if}
+							{#if p.bio}<p class="bio p-small">{oneLine(p.bio)}</p>{/if}
 							<div class="foot">
 								{#if editing && canEdit && p.id !== person.id}
 									<span class="set"><Select small value={p.role} options={ROLE_OPTIONS} label="Role for {p.name}" on:change={event => change(p.id, event.detail)} />
@@ -168,7 +169,7 @@
 								</td>
 								<td class="cut" title={studiesLine(p)}>{classAndGraduation(p)}</td>
 								<td class="cut" title={p.course}>{majorLabel(p.course)}</td>
-								<td class="cut p-muted" title={p.bio}>{p.bio ?? ''}</td>
+								<td class="cut p-muted" title={oneLine(p.bio ?? '')}>{oneLine(p.bio ?? '')}</td>
 							</tr>
 						{/each}
 					</tbody>
