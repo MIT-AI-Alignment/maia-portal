@@ -15,6 +15,7 @@
 	import { shortDay } from '$lib/portal/format';
 	import { DIETARY, joinDietary, splitDietary } from '$lib/portal/dietary';
 	import HistoryView from '$lib/portal/components/HistoryView.svelte';
+	import { roleTerms } from '$lib/portal/history';
 	import ThanksView from '$lib/portal/components/ThanksView.svelte';
 	import MyCode from '$lib/portal/components/MyCode.svelte';
 
@@ -96,8 +97,8 @@
 		timer = setTimeout(() => (saved = false), 2000);
 	}
 
-	// When they took their current role, as far as the portal knows.
-	$: since = person.roleSince ?? person.joined;
+	// The terms they held their current role, from MAIA People: "FA'26, SP'26".
+	$: terms = roleTerms(person).find(line => line.what === ROLES[person.role].label)?.when ?? '';
 	let why = '';
 	// An application from before fall 2026 is no longer a record: its outcome is kept on the person.
 	$: application = $db.membership.find(m => m.personId === person.id) ?? person.applied;
@@ -120,14 +121,14 @@
 		...(person.cohortId ? [{ label: `AISF, cohort ${person.cohortId}`, href: '/portal/aisf/' }] : []),
 		...(seesMeetings(person) ? [{ label: `Member meetings (${month.attended} of ${MEETINGS_PER_MONTH} this month)`, href: '/portal/meetings/' }] : [])
 	];
-	// Their role and since when, then what they lead, contribute to and take part in.
+	// Their role and the terms they held it, then what they lead, contribute to and take part in.
 	$: status = [
 		{
 			label: 'Role',
 			value: person.role !== 'fellow'
 				? isAffiliate(person.role, where)
 					? `Affiliate, past ${ROLES[person.role].label.toLowerCase()}`
-					: `${where === 'alum' ? 'Alum, ' : where === 'inactive' ? 'Inactive ' : ''}${where === 'active' ? ROLES[person.role].label : ROLES[person.role].label.toLowerCase()}${since ? ` since ${shortDay(since)}` : ''}`
+					: `${where === 'alum' ? 'Alum, ' : where === 'inactive' ? 'Inactive ' : ''}${where === 'active' ? ROLES[person.role].label : ROLES[person.role].label.toLowerCase()}${terms ? `, ${terms}` : ''}`
 				: `${where === 'alum' ? 'Alum, fellow' : where === 'inactive' ? 'Affiliate, past fellow' : 'Fellow'}${application ? `, membership application ${application.status === 'pending' ? `submitted ${shortDay(application.at)}` : MEMBERSHIP[application.status].toLowerCase()}` : ''}`,
 			tone: where === 'active' ? 'ok' : 'muted'
 		},
