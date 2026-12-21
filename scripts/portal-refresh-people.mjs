@@ -144,6 +144,17 @@ const heldByMaiaPeople = (emails, item) => {
 	return emails.some(address => involved.get(address)?.has(TERM_CODE[season] + year));
 };
 
+// Every address MAIA People has for one person, so someone the Ops Hub knows by one address and the portal by
+// another is still found as the same person. A row merged into another is left out: the survivor holds its addresses.
+const gtPeople = existsSync('tmp/gt-people.json') ? read('tmp/gt-people.json').filter(({ fields: person }) => !person['Merged Into']?.length) : [];
+const addressesOf = person => [...emailsOf(person), ...String(person['Other Emails'] ?? '').split(/[\s,;]+/).map(mail), person.Kerberos ? `${mail(person.Kerberos)}@mit.edu` : ''].filter(Boolean);
+const sameAs = new Map();
+for (const { fields: person } of gtPeople) {
+	const all = addressesOf(person);
+	for (const address of all) sameAs.set(address, all);
+}
+const expand = emails => [...new Set(emails.flatMap(address => [address, ...(sameAs.get(address) ?? [])]))];
+
 // Whoever MAIA People marks Removed or Banned is never added to the portal, by any address it has for them.
 const OUT = ['Removed', 'Banned'];
 const keptOut = new Set(!existsSync('tmp/gt-people.json') ? [] : read('tmp/gt-people.json').filter(({ fields: person }) => OUT.includes(person.Standing))
@@ -163,8 +174,8 @@ await sql.begin(async tx => {
 	for (const [recordId, person] of ops) {
 		const membership = membershipOf.get(recordId);
 		const emails = emailsOf(person);
-		// By address only: two people can share a name.
-		let found = emails.map(address => byEmail.get(address)).find(Boolean);
+		// By address only: two people can share a name. Any address MAIA People has for them counts.
+		let found = expand(emails).map(address => byEmail.get(address)).find(Boolean);
 		// The date they were approved: the Memberships record, else the welcome email noted in their history.
 		const approved = day(membership?.['Approved At']) || day(membership?.['Acceptance Email Sent At'])
 			|| String(person['Membership History'] ?? '').match(/accepted by (\d{4}-\d{2}-\d{2})/)?.[1] || day(person['Member Since']?.[0]) || '';
@@ -268,8 +279,8 @@ await sql.begin(async tx => {
 			const rows = rowsOf.get(recordId) ?? [];
 			// Being a member is the role itself, so only programs and organizing are written as history.
 			const past = rows.filter(row => row.role !== 'Member').map(line).filter(item => item.when !== TERM.label);
-			if (!rows.some(row => line(row).when !== TERM.label) || OUT.includes(person.Standing)) continue;
-			const emails = [...emailsOf(person), ...String(person['Other Emails'] ?? '').split(/[\s,;]+/).map(mail), person.Kerberos ? `${mail(person.Kerberos)}@mit.edu` : ''].filter(Boolean);
+			if (!rows.some(row => line(row).when !== TERM.label) || OUT.includes(person.Standing) || person['Merged Into']?.length) continue;
+			const emails = addressesOf(person);
 			let found = emails.map(address => byEmail.get(address)).find(Boolean);
 			const alum = person.Standing === 'Alum';
 			if (!found) {

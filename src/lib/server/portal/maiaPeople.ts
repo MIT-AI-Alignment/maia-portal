@@ -36,6 +36,18 @@ async function rows(formula: string, fields = FIELDS) {
 	return found;
 }
 
+/** The MAIA People records for a portal account: by Kerberos, MIT Email, Personal Email or any of its Other Emails,
+ * leaving out rows merged into another. An address that is a record's own beats the same address among another's other emails. */
+async function recordsOf(person: { id: string; email: string }) {
+	const kerberos = (person.email.endsWith('@mit.edu') ? person.email.split('@')[0] : person.id).toLowerCase();
+	const found = (await rows(
+		`OR(LOWER({Kerberos}) = ${quote(kerberos)}, LOWER({MIT Email}) = ${quote(person.email)}, LOWER({Personal Email}) = ${quote(person.email)}, FIND(${quote(person.email)}, LOWER({Other Emails} & '')))`,
+		[...FIELDS, 'Merged Into']
+	)).filter(row => !row.fields['Merged Into']?.length && (row.fields.Kerberos?.toLowerCase() === kerberos || addresses(row).includes(person.email)));
+	const own = found.filter(row => row.fields.Kerberos?.toLowerCase() === kerberos || [row.fields['MIT Email'], row.fields['Personal Email']].some(value => value?.toLowerCase() === person.email));
+	return found.length > 1 && own.length === 1 ? own : found;
+}
+
 /** Write one person's dietary restrictions to their MAIA People record, found by Kerberos or email, and with
  * `studies` their degree, class year and graduation year, which they have just changed. */
 export async function pushProfile(personId: string, studies: boolean): Promise<void> {
@@ -43,8 +55,7 @@ export async function pushProfile(personId: string, studies: boolean): Promise<v
 	try {
 		const [person] = await sql()<{ id: string; email: string; dietary: string | null; year: string; gradYear: number | null; gradTerm: 'December' | null }[]>`select id, lower(email) as email, dietary, year, "gradYear", "gradTerm" from portal.people where id = ${personId}`;
 		if (!person) return;
-		const kerberos = person.email.endsWith('@mit.edu') ? person.email.split('@')[0] : person.id;
-		const match = await rows(`OR(LOWER({Kerberos}) = ${quote(kerberos.toLowerCase())}, LOWER({MIT Email}) = ${quote(person.email)}, LOWER({Personal Email}) = ${quote(person.email)})`);
+		const match = await recordsOf(person);
 		if (match.length !== 1) {
 			console.error(`Profile not written to MAIA People: ${match.length} records match ${person.id}`);
 			return;
@@ -71,8 +82,7 @@ export async function pushNotifications(personId: string): Promise<void> {
 	try {
 		const [person] = await sql()<{ id: string; email: string; channelsOff: string[] | null }[]>`select id, lower(email) as email, "channelsOff" from portal.people where id = ${personId}`;
 		if (!person) return;
-		const kerberos = person.email.endsWith('@mit.edu') ? person.email.split('@')[0] : person.id;
-		const match = await rows(`OR(LOWER({Kerberos}) = ${quote(kerberos.toLowerCase())}, LOWER({MIT Email}) = ${quote(person.email)}, LOWER({Personal Email}) = ${quote(person.email)})`);
+		const match = await recordsOf(person);
 		if (match.length !== 1) {
 			console.error(`Notifications not written to MAIA People: ${match.length} records match ${person.id}`);
 			return;
@@ -146,9 +156,9 @@ export async function maiaIdOf(email: string): Promise<string | null> {
 	const address = email.toLowerCase();
 	const kerberos = address.endsWith('@mit.edu') ? address.split('@')[0] : '';
 	const match = (await rows(
-		`OR(LOWER({MIT Email}) = ${quote(address)}, LOWER({Personal Email}) = ${quote(address)}, FIND(${quote(address)}, LOWER({Other Emails}))${kerberos ? `, LOWER({Kerberos}) = ${quote(kerberos)}` : ''})`,
+		`OR(LOWER({MIT Email}) = ${quote(address)}, LOWER({Personal Email}) = ${quote(address)}, FIND(${quote(address)}, LOWER({Other Emails} & ''))${kerberos ? `, LOWER({Kerberos}) = ${quote(kerberos)}` : ''})`,
 		[...FIELDS, 'MAIA ID', 'Merged Into']
-	)).filter(row => !row.fields['Merged Into']);
+	)).filter(row => !row.fields['Merged Into']?.length && ((kerberos && row.fields.Kerberos?.toLowerCase() === kerberos) || addresses(row).includes(address)));
 	// An address listed as someone's own beats the same address among another record's other emails.
 	const own = match.filter(row => [row.fields['MIT Email'], row.fields['Personal Email']].some(value => value?.toLowerCase() === address));
 	const one = match.length === 1 ? match : own.length === 1 ? own : [];

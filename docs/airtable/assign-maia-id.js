@@ -5,6 +5,7 @@
 //   recordId    the submission's Airtable record ID
 //   table       the name of the table this automation watches
 //   email       the email the person typed in
+//   otherEmail  optional: a second address the form asks for (a personal one next to an MIT one)
 //   firstName   optional
 //   lastName    optional
 //   name        optional: a full name, for forms that ask for it in one field
@@ -14,9 +15,10 @@
 // The submission's table needs a single line text field called "MAIA ID" (or idField), which this fills in.
 //
 // It looks the person up in MAIA People by every email on file, and an @mit.edu address by its
-// Kerberos too. Someone who merged into another row gets the surviving row's ID. Someone
-// new is added to MAIA People with the next ID. Nothing in MAIA People is ever changed
-// for someone already there.
+// Kerberos too, using both addresses when the form gives two. Someone who merged into another row
+// gets the surviving row's ID. Someone already there who typed an address MAIA People doesn't have
+// yet gets it saved on their row (MIT Email, else Personal Email, else Other Emails), so one person
+// keeps one row. Someone new is added to MAIA People with the next ID. Names are never used to match.
 //
 // The token is an Airtable secret named maia-people-token (Builder Hub, Secrets: airtable.com/create/secrets),
 // so it is never written in the script. It can only read and write records in MAIA People.
@@ -27,7 +29,7 @@ const PEOPLE = 'tblNp7yj8b90SOEXk';
 
 // Airtable allows input.config() to be called only once.
 const config = input.config();
-const { recordId, table, email, name = '', idField = 'MAIA ID', lookupOnly = '' } = config;
+const { recordId, table, email, otherEmail = '', name = '', idField = 'MAIA ID', lookupOnly = '' } = config;
 let { firstName = '', lastName = '' } = config;
 if (!firstName && !lastName && name) [firstName, ...lastName] = String(name).trim().split(/\s+/);
 if (Array.isArray(lastName)) lastName = lastName.join(' ');
@@ -47,22 +49,50 @@ const quoted = text => `'${text.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 
 // Wrapped in a function so that it can stop early.
 await (async () => {
-	const address = String(email ?? '').trim().toLowerCase().replace(/\s+/g, '');
-	if (!/^[^@]+@[^@]+\.[^@]+$/.test(address)) {
+	const clean = value => String(value ?? '').trim().toLowerCase().replace(/\s+/g, '');
+	const isAddress = value => /^[^@]+@[^@]+\.[^@]+$/.test(value);
+	const address = clean(email);
+	if (!isAddress(address)) {
 		if (lookupOnly) return console.log(`Not an email address, nothing to look up: "${email}"`);
 		throw new Error(`Not an email address: "${email}"`);
 	}
-	const kerberos = address.endsWith('@mit.edu') ? address.slice(0, -'@mit.edu'.length) : '';
+	const given = [...new Set([address, clean(otherEmail)].filter(isAddress))];
+	const kerberosOf = value => (value.endsWith('@mit.edu') ? value.slice(0, -'@mit.edu'.length) : '');
+	const kerberos = kerberosOf(address);
+	const others = fields => String(fields['Other Emails'] ?? '').toLowerCase().split(/[\s,;]+/).filter(Boolean);
+	const onFile = fields => [fields['MIT Email'], fields['Personal Email']].map(value => String(value ?? '').toLowerCase()).filter(Boolean).concat(others(fields));
+	const holds = (fields, value) => onFile(fields).includes(value) || (kerberosOf(value) && String(fields.Kerberos ?? '').toLowerCase() === kerberosOf(value));
 
-	// 1. Someone already there.
-	const matches = await find(
-		`OR(${kerberos ? `LOWER({Kerberos}) = ${quoted(kerberos)}, ` : ''}LOWER({MIT Email}) = ${quoted(address)}, LOWER({Personal Email}) = ${quoted(address)}, FIND(${quoted(address)}, LOWER({Other Emails} & '')))`
-	);
-	let person = matches[0];
-	// A row merged into another stands for that one.
+	// 1. Someone already there, by any address the form gives. Other Emails is checked word by word, so
+	// one address that contains another doesn't match.
+	const matches = (await find(`OR(${given.flatMap(value => [
+		...(kerberosOf(value) ? [`LOWER({Kerberos}) = ${quoted(kerberosOf(value))}`] : []),
+		`LOWER({MIT Email}) = ${quoted(value)}`, `LOWER({Personal Email}) = ${quoted(value)}`, `FIND(${quoted(value)}, LOWER({Other Emails} & ''))`
+	]).join(', ')})`)).filter(row => given.some(value => holds(row.fields, value)));
+	// The address typed first decides between rows; a row merged into another stands for that one.
+	let person = matches.find(row => holds(row.fields, address)) ?? matches[0];
 	for (let hops = 0; person?.fields['Merged Into']?.length && hops < 5; hops++)
 		person = await call(`${api}/${person.fields['Merged Into'][0]}`);
-	if (matches.length > 1) console.log(`More than one row matched ${address}; used ${person.fields['MAIA ID']}. Worth merging.`);
+	if (new Set(matches.map(row => row.fields['MAIA ID'])).size > 1)
+		console.log(`More than one row matched ${given.join(' and ')}: ${matches.map(row => row.fields['MAIA ID']).join(', ')}; used ${person.fields['MAIA ID']}. Worth merging.`);
+
+	// Save any address they typed that their row doesn't have yet.
+	if (person) {
+		const add = {};
+		const kept = [...others(person.fields)];
+		for (const value of given.filter(value => !holds(person.fields, value))) {
+			if (kerberosOf(value) && !person.fields['MIT Email'] && !add['MIT Email']) {
+				add['MIT Email'] = value;
+				if (!person.fields.Kerberos) add.Kerberos = kerberosOf(value);
+			} else if (!person.fields['Personal Email'] && !add['Personal Email']) add['Personal Email'] = value;
+			else kept.push(value);
+		}
+		if (kept.length > others(person.fields).length) add['Other Emails'] = kept.join('\n');
+		if (Object.keys(add).length) {
+			person = await call(`${api}/${person.id}`, { method: 'PATCH', body: JSON.stringify({ fields: add }) });
+			console.log(`Saved ${Object.values(add).join(', ')} on ${person.fields['MAIA ID']}.`);
+		}
+	}
 
 	// 2. Someone new: the next ID, checked afterwards in case two forms were submitted at once.
 	if (!person && lookupOnly) return console.log(`${address} is not in MAIA People; ${idField} left empty.`);
@@ -76,6 +106,10 @@ await (async () => {
 			'Full Name': `${String(firstName).trim()} ${String(lastName).trim()}`.trim(),
 			...(kerberos ? { Kerberos: kerberos, 'MIT Email': address } : { 'Personal Email': address })
 		};
+		const second = given.find(value => value !== address);
+		if (second && kerberosOf(second) && !fields['MIT Email']) Object.assign(fields, { Kerberos: kerberosOf(second), 'MIT Email': second });
+		else if (second && !fields['Personal Email']) fields['Personal Email'] = second;
+		else if (second) fields['Other Emails'] = second;
 		person = (await call(api, { method: 'POST', body: JSON.stringify({ records: [{ fields }], typecast: true }) })).records[0];
 		for (let tries = 0; tries < 5; tries++) {
 			const same = await find(`{MAIA ID} = ${quoted(person.fields['MAIA ID'])}`);
