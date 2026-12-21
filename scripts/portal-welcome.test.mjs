@@ -32,3 +32,9 @@ test('a fellow gets the AISF welcome with their cohort', () => {
 	assert.equal(space?.id, 'aisf');
 	assert.match(space.role, /^Cohort /);
 });
+
+test('the welcome lists who is on the project, leads first, and the notes without the description again', () => {
+	const space = spaceFor(d, person('tlindq'), at('/portal/projects/p-speakers/'));
+	assert.deepEqual(space.people.map(p => [p.id, p.part]), [['kmensah', 'Lead'], ['lferrei', 'Contributor']]);
+	assert.ok(!space.notes.startsWith(d.projects.find(p => p.id === 'p-speakers').summary));
+});
