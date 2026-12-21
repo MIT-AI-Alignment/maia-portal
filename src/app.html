@@ -13,7 +13,26 @@
 				: 'dark';
 			document.documentElement.classList.toggle('dark', initialTheme === 'dark');
 			document.documentElement.style.colorScheme = initialTheme;
+			// The portal draws nothing until its data arrives. A thin bar along the top shows it is on its way;
+			// the portal's layout takes it away once it is drawn (src/routes/portal/+layout.svelte).
+			if (location.pathname.startsWith('/portal')) {
+				document.documentElement.classList.add('p-booting');
+				// An error page never takes it away, so it stops by itself.
+				setTimeout(() => document.documentElement.classList.remove('p-booting'), 30000);
+			}
 		</script>
+		<style>
+			html.p-booting::before {
+				content: ''; position: fixed; z-index: 9999; top: 0; left: 0; height: 2px; width: 40%;
+				background: #9a70d6; opacity: 0; animation: p-boot 1.1s ease-in-out 0.4s infinite;
+			}
+			html.p-booting:not(.dark)::before { background: #6b43b8; }
+			@keyframes p-boot { 0% { opacity: 1; transform: translateX(-100%); } 100% { opacity: 1; transform: translateX(250%); } }
+			@keyframes p-boot-still { to { opacity: 0.6; } }
+			@media (prefers-reduced-motion: reduce) {
+				html.p-booting::before { width: 100%; animation: p-boot-still 0s 0.4s forwards; }
+			}
+		</style>
 		<link rel="icon" href="%sveltekit.assets%/favicon.png" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta property="og:site_name" content="MIT AI Alignment (MAIA)" />

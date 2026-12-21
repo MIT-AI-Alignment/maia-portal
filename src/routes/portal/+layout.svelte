@@ -93,8 +93,9 @@
 	onMount(() => {
 		// Inside the MAIA phone app: safe-area padding, and Google sign-in coming back from the system browser.
 		startApp();
-		// The first screen is drawn: the app's splash can go.
+		// The first screen is drawn: the app's splash and the loading bar (app.html) can go.
 		requestAnimationFrame(() => ready());
+		document.documentElement.classList.remove('p-booting');
 		// The first time this browser opens the demo with the local Slack file present, the real
 		// data loads by itself. After that it is the button (Reset brings back the examples).
 		hasLocalData().then(found => {
