@@ -1,10 +1,10 @@
-// MAIA's shared Google Calendars: MAIA Events, open to everyone, and MAIA Organizers. Each
+// MAIA's shared Google Calendars: [MAIA] Events, open to everyone, and [MAIA] Organizers. Each
 // person is sent the ones their role may see: a link to add the calendar to their own
 // Google Calendar, and its events, which join the portal's own on the dashboard.
-// Members-only events go on MAIA Events with a title that starts "Members only:". The
+// Members-only events go on [MAIA] Events with a title that starts "Members only:". The
 // portal shows those to members and up only, without the prefix.
 //
-// MAIA Events needs nothing. For MAIA Organizers (ORGANIZERS):
+// [MAIA] Events needs nothing. For [MAIA] Organizers (ORGANIZERS):
 //   PORTAL_CALENDAR_<NAME>_ID   the calendar's id, for the "add to my calendar" link
 //   PORTAL_CALENDAR_<NAME>_ICS  its "secret address in iCal format", so the portal can
 //                               read the events; without it only the link is shown
@@ -18,8 +18,8 @@ export type CalendarLink = { key: string; name: string; who: string; addUrl: str
 
 const PUBLIC_ID = decodeURIComponent(CONFIG.events.calendarIcalLink.split('/ical/')[1].split('/')[0]);
 const list = (): { key: string; name: string; who: string; audience: Audience; needs?: Capability; id?: string; ics?: string }[] => [
-	{ key: 'public', name: 'MAIA Events', who: 'Open to everyone', audience: 'everyone', id: PUBLIC_ID, ics: CONFIG.events.calendarIcalLink },
-	{ key: 'organizers', name: 'MAIA Organizers', who: 'Organizers', audience: 'organizers', needs: 'organizerEvents', id: env.PORTAL_CALENDAR_ORGANIZERS_ID, ics: env.PORTAL_CALENDAR_ORGANIZERS_ICS }
+	{ key: 'public', name: '[MAIA] Events', who: 'Open to everyone', audience: 'everyone', id: PUBLIC_ID, ics: CONFIG.events.calendarIcalLink },
+	{ key: 'organizers', name: '[MAIA] Organizers', who: 'Organizers', audience: 'organizers', needs: 'organizerEvents', id: env.PORTAL_CALENDAR_ORGANIZERS_ID, ics: env.PORTAL_CALENDAR_ORGANIZERS_ICS }
 ];
 
 const MEMBERS_ONLY = /^\s*members[ -]only\s*[:\-–]\s*/i;
