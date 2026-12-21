@@ -206,13 +206,15 @@ function directory(people: Map<string, Person>) {
 }
 
 /** One person's Home tab in Slack: what is waiting on them now. Redrawn only when it differs from `before`, the
- * mark of what was drawn last. True when it was drawn. */
-async function home(person: Person, everything: Reminder[], now: Date, book: ReturnType<typeof directory>, before?: string, user?: string) {
+ * mark of what was drawn last. `said` goes above the list: what a press on the tab just did, or why it did
+ * nothing. True when it was drawn. */
+async function home(person: Person, everything: Reminder[], now: Date, book: ReturnType<typeof directory>, before?: string, user?: string, said: Block[] = []) {
 	// News was said once and is not waiting on anyone.
 	const list = everything.filter(reminder => reminder.personId === person.id && !reminder.silent && !reminder.news).slice(0, 20);
 	const view = (name: (id: string) => string) => ({
 		type: 'home',
 		blocks: [
+			...said,
 			{ type: 'header', text: { type: 'plain_text', text: list.length ? 'Waiting on you' : 'Nothing is waiting on you' } },
 			...blocks(person, list, name, false),
 			{ type: 'divider' },
@@ -223,9 +225,21 @@ async function home(person: Person, everything: Reminder[], now: Date, book: Ret
 	if (before === mark) return false;
 	const to = user ?? (await book.slackId(person.id));
 	if (!to) return false;
-	const published = await slack('views.publish', { user_id: to, view: JSON.stringify(view(await book.linked(list))) }).catch(() => ({ ok: false }));
+	const published = await slack('views.publish', { user_id: to, view: JSON.stringify(view(await book.linked(list))) }).catch((problem: unknown) => ({ ok: false, error: String(problem) }));
+	if (!published.ok) console.error('Atlas could not draw a Home tab', published.error);
 	if (published.ok) await sql()`insert into portal.atlas_sent (key, person_id, channel) values (${`home:${person.id}`}, ${person.id}, ${mark}) on conflict (key) do update set channel = excluded.channel, sent_at = now()`;
-	return true;
+	return !!published.ok;
+}
+
+/** Redraws one person's Home tab from the database as it is now, whatever was drawn before. True when it was drawn. */
+async function redraw(personId: string, user: string, said: Block[] = []): Promise<boolean> {
+	const d = await load(sql());
+	const person = d.people.find(p => p.id === personId);
+	if (!person) return false;
+	const now = new Date();
+	const already = new Set((await sql()<{ key: string }[]>`select key from portal.atlas_sent`).map(row => row.key));
+	const { calendar } = await calendarsFor(fetch, null);
+	return home(person, reminders(d, now, one => view(d, one), already, calendar), now, directory(new Map(d.people.map(p => [p.id, p]))), undefined, user, said);
 }
 
 /** What Slack sends when a button is pressed (api/slack has checked it came from Slack). */
@@ -234,34 +248,54 @@ export type Press = {
 	actions?: { action_id: string; block_id: string; value?: string }[];
 	container?: { type: string; channel_id?: string; message_ts?: string };
 	message?: { text?: string; blocks?: Block[] };
+	/** The Home tab as it stood when the button was pressed. */
+	view?: { blocks?: Block[] };
 };
 
 /** A button was pressed in Slack. Where it carries a change, the change is made as the person who pressed it,
- * through the same rules as the portal; the message then says what happened in the buttons' place, and their
- * Home tab is redrawn. A change the portal refuses is said to them alone. */
+ * through the same rules as the portal; the message then says what happened in the buttons' place. On the Home
+ * tab, which has no message to edit or answer, the tab is redrawn at once with what happened at the top. A change
+ * the portal refuses is said to them alone. */
 export async function pressed(press: Press) {
 	const action = press.actions?.[0];
 	if (press.type !== 'block_actions' || !press.user || !action?.action_id.startsWith('do:') || !action.value) return;
 	const deed = JSON.parse(action.value) as { n: Deed['name']; a: unknown[]; d: string; t?: Deed['then'] };
 	if (!DEEDS.includes(deed.n) || !Array.isArray(deed.a)) return;
+	const onHome = press.container?.type === 'view';
+	const user = press.user.id;
+	const small = (text: string): Block => ({ type: 'context', elements: [{ type: 'mrkdwn', text }] });
 	const say = async (text: string) => {
+		// The Home tab gives no address to answer at, so the words go on the tab itself.
+		if (onHome) {
+			await saving;
+			if (me && !isExample(me.id) && reached(me.id)) await redraw(me.id, user, [small(text)]);
+			else await slack('views.publish', { user_id: user, view: JSON.stringify({ type: 'home', blocks: [small(text)] }) });
+			return;
+		}
 		if (press.response_url) await fetch(press.response_url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ response_type: 'ephemeral', replace_original: false, text }), signal: AbortSignal.timeout(8000) }).catch(() => {});
 	};
-	const info = await slack('users.info', { user: press.user.id }).catch(() => ({ ok: false }) as Awaited<ReturnType<typeof slack>>);
-	const mine = await personOfSlack(press.user.id, info.user?.profile?.email);
+	// Something changes on the tab at once: the pressed buttons give way to "Saving…" until it is redrawn below.
+	const saving = onHome && press.view?.blocks
+		? slack('views.publish', { user_id: user, view: JSON.stringify({ type: 'home', blocks: press.view.blocks.map(block => (block.block_id === action.block_id ? small('Saving…') : block)) }) }).catch(() => undefined)
+		: undefined;
+	// Slack is asked for their address only when the account is not known yet.
+	const mine = (await personOfSlack(user)) ?? (await personOfSlack(user, (await slack('users.info', { user }).catch(() => ({ ok: false }) as Awaited<ReturnType<typeof slack>>)).user?.profile?.email));
 	const me = mine ? { id: mine } : undefined;
 	if (!me || isExample(me.id)) return say('Atlas could not find you in the MAIA portal.');
 	// While Atlas is limited to a few people for testing, so is what its buttons do.
 	if (!reached(me.id)) return say('Atlas is not switched on for you yet.');
+	// The tab no longer shows what was drawn last, so if drawing it fails below, the next run draws it.
+	if (onHome) await sql()`update portal.atlas_sent set channel = '' where key = ${`home:${me.id}`}`;
 	let words = deed.d;
 	try {
 		const { changed } = await perform(me.id, deed.n, deed.a, randomToken(4));
 		if (!changed) words = 'Nothing needed changing.';
 	} catch (problem) {
+		if (!(problem instanceof Refused)) console.error('Atlas could not make a change', deed.n, problem);
 		return say(problem instanceof Refused && problem.status === 409 ? problem.message : 'That did not work. Try it in the portal.');
 	}
 	const after: Block[] = [
-		{ type: 'context', elements: [{ type: 'mrkdwn', text: words }] },
+		small(words),
 		...(deed.t ? [{ type: 'actions', elements: [{ type: 'button', text: { type: 'plain_text', text: deed.t.action }, url: `${origin()}${deed.t.href}` }] }] : [])
 	];
 	const [channel, ts] = [press.container?.channel_id, press.container?.message_ts];
@@ -273,11 +307,20 @@ export async function pressed(press: Press) {
 		// Later runs leave this message alone from here, and what was asked is answered now.
 		const [sent] = await sql()<{ ask: string | null }[]>`
 			update portal.atlas_sent set resolved_at = now() where slack_channel = ${channel} and slack_ts = ${ts} and block_id = ${action.block_id} returning ask`;
-		if (sent?.ask) await sql()`update portal.atlas_asks set answered_at = now() where person_id = ${me.id} and ask = ${sent.ask} and answered_at is null and lapsed_at is null`;
+		if (sent?.ask) {
+			await sql()`update portal.atlas_asks set answered_at = now() where person_id = ${me.id} and ask = ${sent.ask} and answered_at is null and lapsed_at is null`;
+			// The same thing asked in earlier messages (a weekly nudge) is done there too.
+			await settle(await sql()`
+				select key, slack_channel, slack_ts, block_id from portal.atlas_sent
+				where person_id = ${me.id} and ask = ${sent.ask} and resolved_at is null and slack_ts is not null`, 'Done.');
+		}
 	}
-	// What the change makes due for other people goes now (someone took the session: whoever asked hears), and
-	// this person's Home tab is redrawn with it.
-	await runAtlas({ send: true });
+	// Slack is done with "Saving…" first, so it cannot land on top of the finished tab.
+	await saving;
+	const drawn = await redraw(me.id, user, onHome ? after : []).catch(problem => (console.error('Atlas could not redraw a Home tab', problem), false));
+	// What the change makes due for other people goes now (someone took the session: whoever asked hears). This
+	// person's Home tab was just drawn, and keeps saying what happened until the next run.
+	await runAtlas({ send: true, drawn: drawn ? me.id : undefined });
 }
 
 /** People Atlas reminded to log activity at least GRACE_DAYS ago who have still logged nothing are marked inactive
@@ -300,7 +343,7 @@ export async function markQuiet() {
 /** How long one run keeps sending, in milliseconds: inside the five minutes its address is allowed (api/atlas). */
 const BUDGET = 240_000;
 
-export async function runAtlas({ send }: { send: boolean }): Promise<AtlasRun> {
+export async function runAtlas({ send, drawn }: { send: boolean; drawn?: string }): Promise<AtlasRun> {
 	const started = Date.now();
 	const sending = send && env.ATLAS_SEND === 'true' && !!token();
 	const d = await load(sql());
@@ -433,12 +476,21 @@ export async function runAtlas({ send }: { send: boolean }): Promise<AtlasRun> {
 		await new Promise(resolve => setTimeout(resolve, 1100));
 	}
 	// Each person's Home tab in Slack: what is waiting on them now, redrawn only when it has changed.
+	// Messages can take minutes to send, so what is waiting is worked out again first: a tab drawn from the copy this
+	// run began with would bring back what someone has done since. A tab another run or a press drew after the
+	// fresh copy was read is left as it is.
 	if (sending) {
-		const drawnBefore = new Map((await sql()<{ key: string; channel: string }[]>`select key, channel from portal.atlas_sent where key like 'home:%'`).map(row => [row.key, row.channel]));
-		for (const person of people.values()) {
+		const [{ read }] = await sql()<{ read: Date }[]>`select now() as read`;
+		const fresh = await load(sql());
+		const at = new Date();
+		const waiting = reminders(fresh, at, person => view(fresh, person), already, calendar);
+		for (const person of fresh.people) {
+			if (person.id === drawn) continue;
 			if (isExample(person.id) || !notifiedBy(person, 'slack') || !reached(person.id)) continue;
 			if (Date.now() - started > BUDGET) break;
-			if (!(await home(person, everything, now, book, drawnBefore.get(`home:${person.id}`)))) continue;
+			const [last] = await sql()<{ channel: string; sent_at: Date }[]>`select channel, sent_at from portal.atlas_sent where key = ${`home:${person.id}`}`;
+			if (last && last.sent_at > read) continue;
+			if (!(await home(person, waiting, at, book, last?.channel))) continue;
 			await new Promise(resolve => setTimeout(resolve, 1100));
 		}
 	}

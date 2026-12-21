@@ -18,7 +18,8 @@ const config = {
 		version: { pollInterval: 60000 },
 		adapter: adapter({
 			runtime: 'nodejs22.x',
-			maxDuration: 30
+			// Atlas can go on sending for minutes after a page or a Slack button is answered (server/portal/atlas.ts).
+			maxDuration: 300
 		}),
 		prerender: {
 			handleHttpError: ({ path, message }) => {

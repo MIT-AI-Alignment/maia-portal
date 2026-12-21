@@ -10,9 +10,11 @@ import { pushNotifications, pushProfile } from '$lib/server/portal/maiaPeople';
 import { isExample } from '$lib/portal/model';
 
 // Changes that can make something due for someone else: Atlas runs straight after them, so a request for cover
-// or a seat that opened reaches people in seconds, not at the next scheduled run.
+// or a seat that opened reaches people in seconds, not at the next scheduled run. So do changes that settle what
+// Atlas asked of the person themselves (the last line): their Slack messages and Home tab show it done at once.
 const PROMPT = new Set(['requestCover', 'coverSession', 'answerSession', 'setAway', 'registerSection', 'requestMakeup', 'cancelMakeup', 'reviewSwitch', 'setRegister',
-	'reviewMembership', 'askToJoin', 'reviewJoin', 'setProjectRole', 'proposeProject', 'reviewProject', 'thank', 'bookMeeting', 'proposeTime', 'respondMeeting', 'runPairing']);
+	'reviewMembership', 'askToJoin', 'reviewJoin', 'setProjectRole', 'proposeProject', 'reviewProject', 'thank', 'bookMeeting', 'proposeTime', 'respondMeeting', 'runPairing',
+	'logUpdate', 'setProjectActive', 'leaveProject', 'submitWeeklyForm', 'giveContext', 'weighIn', 'decideMembership', 'markEvent', 'checkIn', 'toggleCheckin']);
 
 export async function POST({ request, cookies }) {
 	if (!configured()) error(404);
