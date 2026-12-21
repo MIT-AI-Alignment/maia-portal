@@ -14,6 +14,7 @@
 	import MonthCalendar from '$lib/portal/components/MonthCalendar.svelte';
 	import EventRow from '$lib/portal/components/EventRow.svelte';
 	import RoleTag from '$lib/portal/components/RoleTag.svelte';
+	import { notOpen, notOpenFor } from '$lib/portal/opening';
 
 	export let data;
 
@@ -49,7 +50,7 @@
 	// Open forecasting questions have their own card below, so they are not repeated here.
 	// Adding MAIA's calendars comes first, until it is done or dismissed.
 	$: calendarTodo = calendarPrompts($db, person, data.calendars);
-	$: todo = [...calendarTodo, ...notices($db, person), ...prompts($db, person)].filter(item => !item.href.startsWith('/portal/forum/?tab=forecasts'));
+	$: todo = [...calendarTodo, ...notices($db, person), ...prompts($db, person)].filter(item => !item.href.startsWith('/portal/forum/?tab=forecasts') && !notOpen(person.role, item.href.split(/[?#]/)[0]));
 	$: todoGroups = todo.reduce((groups, item) => {
 		const title = groupOf($db, item);
 		const group = groups.find(g => g.title === title);
@@ -168,6 +169,8 @@
 					{/if}
 				</section>
 			{/if}
+			<!-- Forum activity, polls and forecasts: not open yet to fellows and members (opening.ts). -->
+			{#if !notOpenFor(person.role)}
 			<section class="p-card" class:folded={folded.activity}>
 				<header>
 					<h2>Activity</h2>
@@ -220,6 +223,7 @@
 					</div>
 				{/if}
 			</section>
+			{/if}
 			{#if myProjects.length}
 				<section class="p-card" class:folded={folded.hours}>
 					<header>

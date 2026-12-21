@@ -25,7 +25,7 @@
 // --terms changes only `terms` and leaves everything else as it is.
 import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
-import { joinDietary } from '../src/lib/portal/dietary.ts';
+import { airtableChoices, joinDietary } from '../src/lib/portal/dietary.ts';
 import { gradTermOf, studiesOf } from '../src/lib/portal/studies.ts';
 
 const BASE = 'https://api.airtable.com/v0/appsXTn00J4MHSPWb';
@@ -130,8 +130,7 @@ for (const p of portal) {
 	matched.add(personId);
 	const f = record.get(personId);
 	const next = { alum: f.Standing === 'Alum' ? true : null };
-	const choice = f['Dietary Restrictions'] === 'None' ? '' : f['Dietary Restrictions'] ?? '';
-	const dietary = joinDietary(choice, f['Other Dietary Restrictions'] ?? '');
+	const dietary = joinDietary(airtableChoices(f['Dietary Restrictions']), f['Other Dietary Restrictions'] ?? '');
 	if (dietary) next.dietary = dietary;
 	const studies = studiesOf(f);
 	if (studies.year) Object.assign(next, studies, { gradTerm: gradTermOf(f) });

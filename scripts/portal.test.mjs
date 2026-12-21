@@ -1677,3 +1677,20 @@ test('calendar invitations follow the session and who is on its project', () => 
 	assert.deepEqual(sent(d, { ...d, events: [] }).map(m => m[1]), ['CANCEL', 'CANCEL']);
 	assert.deepEqual(sent(d, { ...d, events: [{ ...event, invite: undefined }] }).map(m => m[1]), ['CANCEL', 'CANCEL']);
 });
+
+test('dietary restrictions: any number of choices from the list, and anything else as written', async () => {
+	const { splitDietary, joinDietary, airtableChoices } = await import('../src/lib/portal/dietary.ts');
+	// What people wrote on past forms fills the boxes where a part is exactly a choice.
+	assert.deepEqual(splitDietary('vegetarian, no eggs'), { choices: ['Vegetarian'], other: 'no eggs' });
+	assert.deepEqual(splitDietary('Halal; pescetarian; gluten free'), { choices: ['Pescatarian', 'Halal', 'Gluten-Free'], other: '' });
+	assert.deepEqual(splitDietary('Vegetarian (no eggs)'), { choices: [], other: 'Vegetarian (no eggs)' });
+	assert.deepEqual(splitDietary(undefined), { choices: [], other: '' });
+	assert.equal(joinDietary(['Vegan', 'Vegetarian'], ' Peanut allergy '), 'Vegetarian, Vegan, Peanut allergy');
+	assert.equal(joinDietary(['Made up'], ''), '');
+	const line = joinDietary(['Kosher', 'Dairy-Free'], 'no shellfish');
+	assert.equal(joinDietary(splitDietary(line).choices, splitDietary(line).other), line);
+	// MAIA People's field held one choice before it held several.
+	assert.deepEqual(airtableChoices('Vegan'), ['Vegan']);
+	assert.deepEqual(airtableChoices('None'), []);
+	assert.deepEqual(airtableChoices(['Halal', 'Kosher']), ['Halal', 'Kosher']);
+});

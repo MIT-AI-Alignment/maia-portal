@@ -18,6 +18,7 @@
 	import { aisfHome, aisfViews, runsAisf } from '$lib/portal/aisf';
 	import { ROLES, can, directsAisf, runsOperations } from '$lib/portal/model';
 	import { SUPPORT_FORM } from '$lib/portal/forms';
+	import { notOpen } from '$lib/portal/opening';
 	import { theme } from '$lib/stores/theme';
 	import { tips } from '$lib/portal/tips';
 	import { inApp, offerPush, platform, ready, startApp, tick } from '$lib/portal/native';
@@ -168,7 +169,7 @@
 	// The sidebar has two parts: what everyone uses, then one entry per project the
 	// person is involved in, each opening to its pages. `phone` marks the entries that
 	// sit in the phone tab bar.
-	type Item = { href: string; label: string; short?: string; icon: string; phone?: boolean };
+	type Item = { href: string; label: string; short?: string; icon: string; phone?: boolean; closed?: boolean };
 	// What each page holds, shown beside a sidebar entry on hover.
 	const ABOUT: Record<string, string> = {
 		'/portal/': 'Your to-do list, what is coming up and your hours.',
@@ -235,7 +236,9 @@
 		...(reviews ? [{ href: '/portal/membership/', label: 'Applications', short: 'Apps', icon: 'fa-solid fa-user-check', phone: false }] : []),
 		// One entry for Operations (Food, for the Operations title and exec) and, for exec, its Checks tab.
 		...(runsOperations($me ?? undefined) ? [{ href: '/portal/operations/', label: 'Admin', icon: 'fa-solid fa-clipboard-check', phone: true }] : [])
-	] as Item[];
+	].map(item => ({ ...item, closed: notOpen($me?.role, item.href) })) as Item[];
+	// A page that isn't open to this person yet (opening.ts) goes to the dashboard.
+	$: if ($me && notOpen($me.role, $page.url.pathname)) goto('/portal/', { replaceState: true });
 	// On a phone the menu under More shows every project's pages as buttons, whatever the sidebar remembers.
 	let phone = false;
 	const toggleProject = (id: string) =>
@@ -251,7 +254,7 @@
 	$: waiting = person ? notices($db, person) : [];
 	$: counts = {
 		// The same number as the dashboard's To do list: what is waiting plus its suggestions.
-		'/portal/': waiting.length + (person ? prompts($db, person).length + calendarPrompts($db, person, data.calendars).length : 0),
+		'/portal/': [...waiting, ...(person ? [...prompts($db, person), ...calendarPrompts($db, person, data.calendars)] : [])].filter(n => !notOpen(person?.role, n.href.split(/[?#]/)[0])).length,
 		'/portal/meet/': waiting.filter(n => n.href === '/portal/meet/').length,
 		'/portal/people/': waiting.filter(n => n.href === '/portal/meet/').length,
 		'/portal/projects/': waiting.filter(n => n.href === '/portal/projects/').length,
@@ -344,11 +347,18 @@
 				<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-noninteractive-element-interactions -->
 				<nav class="p-nav" class:more aria-label="MAIA portal" on:click={tabTap}>
 					{#each general as item}
+						{#if item.closed}
+							<!-- No href: a grayed entry that can't be opened. -->
+							<a class="p-closed" class:extra={!item.phone} role="link" aria-disabled="true" title="{item.label} isn't open yet" data-tip-label="{item.label} isn't open yet" data-tip-side="right">
+								<i class={item.icon} aria-hidden="true"></i><span class="long">{item.label}</span><span class="short">{item.short ?? item.label}</span>
+							</a>
+						{:else}
 						<a href={item.href} class:extra={!item.phone} aria-current={current(item.href, $page.url.pathname) ? 'page' : undefined} title={ABOUT[item.href] ?? item.label} data-tip-label={item.label} data-tip-side="right">
 							{#if current(item.href, $page.url.pathname)}<span class="p-pill" in:receive={{ key: 'nav' }} out:send={{ key: 'nav' }}></span>{/if}
 							<i class={item.icon} aria-hidden="true"></i><span class="long">{item.label}</span><span class="short">{item.short ?? item.label}</span>
 							{#if counts[item.href]}<span class="p-count" title="{counts[item.href]} waiting">{counts[item.href]}</span>{/if}
 						</a>
+						{/if}
 					{/each}
 					<!-- Programs, then Projects: each a label that opens the full list, then this person's own. -->
 					{#each sections as section (section.id)}
