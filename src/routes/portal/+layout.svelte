@@ -192,22 +192,22 @@
 	// meetings for active members) and Projects (the ones this person is on, each with its pages).
 	// A view is one of the entry's own (?param=id on its base) or, with `href`, a page elsewhere.
 	type Entry = Item & { id: string; views: { id: string; label: string; href?: string }[]; home: string; base: string; param: string };
-	// AISF is the fellow's entry, their cohort. Facilitators and directors get the fellowship's
-	// pages beneath the AISF facilitation project instead, whether or not they are on it.
+	// AISF sits under Programs for everyone in it, shown by role: fellows see their cohort, and
+	// facilitators and directors get the fellowship's pages beneath it. The AISF facilitation
+	// project stays under Projects for the people on it, for logging hours.
 	$: fellow = !!person?.cohortId;
 	$: runs = !!person && runsAisf($db, person);
-	$: facilitation = $db.projects.find(p => p.tool === 'aisf' && p.status === 'active');
 	$: aisfPages = runs ? aisfViews($db, person!).filter(view => view.id !== 'mine').map(view => ({ ...view, href: `/portal/aisf/?view=${view.id}` })) : [];
 	// Applications (membership and the spring check-in) are the exec board's own entry. Facilitators give
 	// context on their own fellows under AISF.
 	$: reviews = !!person && can(person.role, 'approvals');
 	// Programs that are kept as projects (Doing Good in the Age of AGI) sit under Programs for the people on them.
-	$: joined = person ? $db.projects.filter(p => p.status === 'active' && (onProject(p, person.id) || (runs && p === facilitation))).sort((a, b) => a.name.localeCompare(b.name)) : [];
+	$: joined = person ? $db.projects.filter(p => p.status === 'active' && onProject(p, person.id)).sort((a, b) => a.name.localeCompare(b.name)) : [];
 	$: mine = joined.filter(p => p.tool !== 'activity');
 	$: programs = [
-		...(fellow ? [{
+		...(fellow || runs ? [{
 			id: 'aisf', href: '/portal/aisf/', label: 'AISF', icon: 'fa-solid fa-graduation-cap', phone: !jobs,
-			views: [], home: '', base: '', param: ''
+			views: aisfPages, home: '', base: '', param: ''
 		} as Entry] : []),
 		...(seesMeetings($me) ? [{ id: 'meetings', href: '/portal/meetings/', label: 'Member meetings', short: 'Meetings', icon: 'fa-solid fa-calendar-check', phone: false, views: [], home: '', base: '', param: '' } as Entry] : []),
 		...joined.filter(p => p.tool === 'activity').map((project): Entry => ({
@@ -220,7 +220,7 @@
 			id: project.id, href: `/portal/projects/${project.id}/`, label: project.name, icon: project.icon, phone: false,
 			// Beneath a project: its own pages (the Overview is on the project's page), and for the
 			// AISF logistics project, the AISF application review.
-			views: [...(project === facilitation ? aisfPages : []), ...otherPages(project, person!).map(item => ({ id: item.id, label: item.title })), ...(project.tool === 'applications' && directsAisf($db, person!) ? [{ id: 'applications', label: 'Application review', href: '/portal/applications/' }] : [])],
+			views: [...otherPages(project, person!).map(item => ({ id: item.id, label: item.title })), ...(project.tool === 'applications' && directsAisf($db, person!) ? [{ id: 'applications', label: 'Application review', href: '/portal/applications/' }] : [])],
 			home: '', base: `/portal/projects/${project.id}/`, param: 'page'
 		}))
 	];
@@ -259,7 +259,8 @@
 		'/portal/people/': waiting.filter(n => n.href === '/portal/meet/').length,
 		'/portal/projects/': waiting.filter(n => n.href === '/portal/projects/').length,
 		'/portal/membership/': waiting.filter(n => n.href === '/portal/membership/').length,
-		...Object.fromEntries(joined.map(p => [`/portal/projects/${p.id}/`, waiting.filter(n => n.href === `/portal/projects/${p.id}/` || (p === facilitation && n.href.startsWith('/portal/aisf/?view='))).length]))
+		'/portal/aisf/': waiting.filter(n => n.href.startsWith('/portal/aisf/')).length,
+		...Object.fromEntries(joined.map(p => [`/portal/projects/${p.id}/`, waiting.filter(n => n.href === `/portal/projects/${p.id}/`).length]))
 	} as Record<string, number>;
 
 	// Remembered per browser: whether the sidebar is folded down to icons (`rail`), how
