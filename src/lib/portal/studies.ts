@@ -6,7 +6,7 @@
 // Labels, class filters and when someone could first have met MAIA go by Class Year; alum status goes by Expected Grad Year.
 
 /** The MAIA People fields these are read from. */
-export type StudyFields = { 'Degree Type'?: string; 'Class Year'?: number; 'Expected Grad Year'?: number };
+export type StudyFields = { 'Degree Type'?: string; 'Class Year'?: number; 'Expected Grad Year'?: number; 'Expected Grad Term'?: string | null };
 
 const DEGREE: Record<string, string> = { Bachelors: 'Bachelor\'s', Masters: 'Master\'s', None: '' };
 
@@ -21,13 +21,17 @@ export function studiesOf(f: StudyFields): { year: string; gradYear: number | nu
 	return { year: degree && [degree, f['Expected Grad Year']].filter(Boolean).join(' '), gradYear: null };
 }
 
-/** The portal's `year` and `gradYear` as MAIA People fields, or undefined for a line that names no degree. */
-export function studyFields(year: string, gradYear?: number | null): StudyFields | undefined {
+/** Whether an undergraduate finishes in December (a fall term) rather than May. MIT gives that degree in February. */
+export const gradTermOf = (f: StudyFields | undefined): 'December' | null => (f?.['Degree Type'] === 'Bachelors' && f['Expected Grad Term'] === 'December' ? 'December' : null);
+
+/** The portal's `year` and `gradYear` as MAIA People fields, or undefined for a line that names no degree.
+ * With `gradTerm` given, also whether an undergraduate finishes in December. */
+export function studyFields(year: string, gradYear?: number | null, gradTerm?: 'December' | null): StudyFields | undefined {
 	const [, degree, digits] = year.match(/^(Bachelor's|Master's|MEng|PhD|Postdoc)(?: (20\d\d))?$/) ?? [];
 	if (!degree) return undefined;
 	const type = Object.keys(DEGREE).find(key => DEGREE[key] === degree) ?? degree;
 	const said = digits ? Number(digits) : undefined;
-	if (type === 'Bachelors') return { 'Degree Type': type, ...(said ? { 'Class Year': said, 'Expected Grad Year': gradYear ?? said } : {}) };
+	if (type === 'Bachelors') return { 'Degree Type': type, ...(said ? { 'Class Year': said, 'Expected Grad Year': gradYear ?? said } : {}), ...(gradTerm !== undefined ? { 'Expected Grad Term': gradTerm === 'December' ? 'December' : null } : {}) };
 	return { 'Degree Type': type, ...(said ? { 'Expected Grad Year': said } : {}) };
 }
 
@@ -47,9 +51,15 @@ export const yearLabel = (year: string) => {
 	return yearIn(year) ? `Class of ${yearIn(year)}${degree ? ` (${degree})` : ''}` : year;
 };
 
-/** When someone expects to graduate: an undergraduate's Expected Grad Year (their class when none is on file), a graduate student's year. */
-export const graduates = (p: { year: string; gradYear?: number | null }) => (classOf(p.year) ? String(p.gradYear ?? classOf(p.year)) : yearIn(p.year));
+/** When someone expects to graduate: the year, which means May, or "Dec 2027" for an undergraduate finishing at the end
+ * of a fall term. An undergraduate's Expected Grad Year (their class when none is on file), a graduate student's year. */
+export const graduates = (p: Studies) => {
+	const year = classOf(p.year) ? String(p.gradYear ?? classOf(p.year)) : yearIn(p.year);
+	return year && classOf(p.year) && p.gradTerm === 'December' ? `Dec ${year}` : year;
+};
 
-/** Degree and class as shown on a profile, with the graduation year where it is a different one. */
-export const studiesLine = (p: { year: string; gradYear?: number | null }) =>
-	p.gradYear && classOf(p.year) && Number(classOf(p.year)) !== p.gradYear ? `${yearLabel(p.year)}, graduating ${p.gradYear}` : yearLabel(p.year);
+type Studies = { year: string; gradYear?: number | null; gradTerm?: 'December' | null };
+
+/** Degree and class as shown on a profile, with when they graduate where it is not May of their class year. */
+export const studiesLine = (p: Studies) =>
+	classOf(p.year) && (p.gradTerm === 'December' || (p.gradYear && Number(classOf(p.year)) !== p.gradYear)) ? `${yearLabel(p.year)}, graduating ${graduates(p)}` : yearLabel(p.year);

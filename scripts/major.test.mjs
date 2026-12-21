@@ -29,4 +29,5 @@ test('graduation is the expected year, the class standing in when there is none'
 	assert.equal(graduates({ year: "Bachelor's 2029" }), '2029');
 	assert.equal(graduates({ year: 'PhD 2030' }), '2030');
 	assert.equal(graduates({ year: 'PhD' }), '');
+	assert.equal(graduates({ year: "Bachelor's 2028", gradYear: 2027, gradTerm: 'December' }), 'Dec 2027');
 });

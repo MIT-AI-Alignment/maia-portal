@@ -28,7 +28,7 @@ export async function POST({ request, cookies }) {
 	});
 	if (changed && PROMPT.has(name) && !isExample(personId)) waitUntil(runAtlas({ send: true }).catch(problem => console.error('Atlas run after a change failed', problem)));
 	// MAIA People holds dietary restrictions, class year and graduation year; a change made here goes there too.
-	const profile = name === 'updateProfile' ? (args[0] as { dietary?: string; gradYear?: number | null } | undefined) : undefined;
-	if (changed && profile?.dietary !== undefined) waitUntil(pushProfile(personId, profile.gradYear !== undefined));
+	const profile = name === 'updateProfile' ? (args[0] as { dietary?: string; gradYear?: number | null; gradTerm?: 'December' | null } | undefined) : undefined;
+	if (changed && profile?.dietary !== undefined) waitUntil(pushProfile(personId, profile.gradYear !== undefined || profile.gradTerm !== undefined));
 	return json({ state });
 }

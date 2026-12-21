@@ -40,7 +40,7 @@ async function rows(formula: string, fields = FIELDS) {
 export async function pushProfile(personId: string, studies: boolean): Promise<void> {
 	if (!env.PORTAL_PEOPLE_TOKEN || isExample(personId)) return;
 	try {
-		const [person] = await sql()<{ id: string; email: string; dietary: string | null; year: string; gradYear: number | null }[]>`select id, lower(email) as email, dietary, year, "gradYear" from portal.people where id = ${personId}`;
+		const [person] = await sql()<{ id: string; email: string; dietary: string | null; year: string; gradYear: number | null; gradTerm: 'December' | null }[]>`select id, lower(email) as email, dietary, year, "gradYear", "gradTerm" from portal.people where id = ${personId}`;
 		if (!person) return;
 		const kerberos = person.email.endsWith('@mit.edu') ? person.email.split('@')[0] : person.id;
 		const match = await rows(`OR(LOWER({Kerberos}) = ${quote(kerberos.toLowerCase())}, LOWER({MIT Email}) = ${quote(person.email)}, LOWER({Personal Email}) = ${quote(person.email)})`);
@@ -51,7 +51,7 @@ export async function pushProfile(personId: string, studies: boolean): Promise<v
 		const { choice, other } = splitDietary(person.dietary ?? '');
 		const response = await fetch(`${PEOPLE}/${match[0].id}`, {
 			method: 'PATCH', headers: headers(), signal: AbortSignal.timeout(15000),
-			body: JSON.stringify({ fields: { 'Dietary Restrictions': choice || null, 'Other Dietary Restrictions': other, ...(studies ? studyFields(person.year, person.gradYear) : {}) } })
+			body: JSON.stringify({ fields: { 'Dietary Restrictions': choice || null, 'Other Dietary Restrictions': other, ...(studies ? studyFields(person.year, person.gradYear, person.gradTerm) : {}) } })
 		});
 		if (!response.ok) throw new Error(`Airtable responded ${response.status}`);
 	} catch (problem) {

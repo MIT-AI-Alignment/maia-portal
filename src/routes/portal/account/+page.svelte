@@ -45,7 +45,7 @@
 		loaded = person.id;
 		// Only values from the lists are editable; anything older stays on file until replaced.
 		const { choice, other } = splitDietary(person.dietary);
-		profile = { name: person.name, year: YEARS.includes(plainYear(person.year)) ? plainYear(person.year) : '', grad: String(person.gradYear ?? classOf(person.year)), bio: person.bio ?? '', diet: choice, dietOther: other };
+		profile = { name: person.name, year: YEARS.includes(plainYear(person.year)) ? plainYear(person.year) : '', grad: gradValue(person.gradYear ?? Number(classOf(person.year)), person.gradTerm), bio: person.bio ?? '', diet: choice, dietOther: other };
 		reachAt = { contactEmail: person.contactEmail ?? '', inviteEmail: person.inviteEmail ?? '', phone: phoneFormat(person.phone ?? '') };
 		notify = { email: notifiedBy(person, 'email'), slack: notifiedBy(person, 'slack') };
 		courses = listed(person.course);
@@ -72,16 +72,20 @@
 	}
 	// The class someone entered with, and beside it the year they finish: the same year unless they say otherwise.
 	$: klass = Number(classOf(profile.year || person.year));
+	// Expected graduation is a year and a month: May, or December for someone finishing at the end of a fall term.
+	const gradValue = (year: number, term?: 'December' | null) => (year ? `${year}-${term === 'December' ? 12 : 5}` : '');
+	$: GRAD_OPTIONS = klass ? [-2, -1, 0, 1, 2].flatMap(by => [klass + by - 1, klass + by].map((year, i) => ({ value: gradValue(year, i ? null : 'December'), label: i ? `May ${year}` : `December ${year}` }))).slice(1) : [];
 	function pickYear() {
-		profile.grad = classOf(profile.year);
+		profile.grad = gradValue(Number(classOf(profile.year)));
 		saved = false;
 	}
 	function save() {
 		const was = plainYear(person.year);
 		const year = profile.year || was;
-		const gradYear = klass ? Number(profile.grad) || klass : null;
+		const gradYear = klass ? Number(profile.grad.slice(0, 4)) || klass : null;
+		const gradTerm = klass && profile.grad.endsWith('-12') ? 'December' as const : null;
 		// Sent only when it changed, since what is sent is also written to MAIA People.
-		const studies = year !== was || gradYear !== (person.gradYear ?? (Number(classOf(person.year)) || null)) ? { gradYear } : {};
+		const studies = year !== was || gradYear !== (person.gradYear ?? (Number(classOf(person.year)) || null)) || gradTerm !== (person.gradTerm ?? null) ? { gradYear, gradTerm } : {};
 		// A course written in before there was a list stays on file until one from the list replaces it.
 		const course = courses.join() === listed(person.course).join() ? person.course : courses.join(', ');
 		profile.bio = written(profile.bio);
@@ -237,7 +241,7 @@
 					</div>
 					{#if klass}
 						<div class="p-field"><span>Expected graduation</span>
-							<Select bind:value={profile.grad} label="Expected graduation" options={[-2, -1, 0, 1, 2].map(by => ({ value: String(klass + by), label: String(klass + by) }))} on:change={() => (saved = false)} />
+							<Select bind:value={profile.grad} label="Expected graduation" options={GRAD_OPTIONS} on:change={() => (saved = false)} />
 						</div>
 					{/if}
 					<div class="p-field" class:wide={klass}><span>Course <span class="p-muted">(optional; pick two for a double major)</span></span>

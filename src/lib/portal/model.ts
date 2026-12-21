@@ -73,6 +73,8 @@ export type Person = {
 	year: string;
 	/** When an undergraduate expects to finish, which can differ from their class year. */
 	gradYear?: number;
+	/** 'December' for an undergraduate who finishes at the end of a fall term; otherwise they finish in May. */
+	gradTerm?: 'December' | null;
 	course: string;
 	cohortId?: string;
 	joined: string;

@@ -65,8 +65,8 @@ const terms: Record<string, Person['terms']> = {
 	lferrei: { member: ['Spring 2026'] }
 };
 for (const p of people) if (terms[p.id]) p.terms = terms[p.id];
-// Finishing a year early: class of 2028, graduating 2027.
-people.find(p => p.id === 'kmensah')!.gradYear = 2027;
+// Finishing a semester early: class of 2028, graduating in December 2027.
+Object.assign(people.find(p => p.id === 'kmensah')!, { gradYear: 2027, gradTerm: 'December' });
 const bios: Record<string, string> = {
 	mokafor: 'Working on evaluations for long-horizon agents. Happy to talk about getting into research as an undergraduate.',
 	dreyes: 'PhD student in EECS working on mechanistic interpretability of small language models.',

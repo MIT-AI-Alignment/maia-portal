@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { beforeTheirTime } from '../src/lib/portal/applicantPast.ts';
 import { ACTIONS } from '../src/lib/portal/actions.ts';
-import { classOf, plainYear, studiesLine, studiesOf, studyFields } from '../src/lib/portal/studies.ts';
+import { classOf, gradTermOf, plainYear, studiesLine, studiesOf, studyFields } from '../src/lib/portal/studies.ts';
 
 // Started in fall 2025 and finishes in three years.
 const early = { 'Degree Type': 'Bachelors', 'Class Year': 2029, 'Expected Grad Year': 2028 };
@@ -40,4 +40,14 @@ test('a profile saves the graduation year for undergraduates only', () => {
 	assert.equal(save({}), 2029, 'the class year until they say otherwise');
 	assert.equal(save({ gradYear: 1999 }), 2029);
 	assert.equal(save({ year: 'PhD', gradYear: null }), undefined);
+});
+
+test('finishing a semester early is December of the year before, and goes back to MAIA People', () => {
+	assert.equal(studiesLine({ year: "Bachelor's 2028", gradYear: 2027, gradTerm: 'December' }), 'Class of 2028, graduating Dec 2027');
+	assert.deepEqual(studyFields("Bachelor's 2028", 2027, 'December'), { 'Degree Type': 'Bachelors', 'Class Year': 2028, 'Expected Grad Year': 2027, 'Expected Grad Term': 'December' });
+	assert.equal(gradTermOf({ 'Degree Type': 'Bachelors', 'Expected Grad Term': 'December' }), 'December');
+	assert.equal(gradTermOf({ 'Degree Type': 'PhD', 'Expected Grad Term': 'December' }), null);
+	const me = { id: 'x', name: 'X', year: "Bachelor's 2028", course: '6-3' };
+	const after = ACTIONS.updateProfile({ d: { people: [me] }, me }, { name: 'X', year: me.year, course: '6-3', gradYear: 2027, gradTerm: 'December' }).people[0];
+	assert.equal(after.gradTerm, 'December');
 });

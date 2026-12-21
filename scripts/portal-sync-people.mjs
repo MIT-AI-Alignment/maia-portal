@@ -12,7 +12,8 @@
 //   active     whether they have any Involvement row this term
 //   alum       People's Standing is Alum
 //   dietary    People's Dietary Restrictions and Other Dietary Restrictions, where filled
-//   year       degree and class year, and gradYear, when an undergraduate finishes (src/lib/portal/studies.ts), where filled
+//   year       degree and class year, and gradYear and gradTerm, when an undergraduate finishes (a year, and December or May;
+//              src/lib/portal/studies.ts), where filled
 //   history    a fellowship in an earlier term stays only if an Involvement row has this person in a program that
 //              term. The Ops Hub's Program History, where these lines first came from, linked some people by name;
 //              where the two disagree MAIA People wins.
@@ -25,7 +26,7 @@
 import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
 import { joinDietary } from '../src/lib/portal/dietary.ts';
-import { studiesOf } from '../src/lib/portal/studies.ts';
+import { gradTermOf, studiesOf } from '../src/lib/portal/studies.ts';
 
 const BASE = 'https://api.airtable.com/v0/appsXTn00J4MHSPWb';
 const token = process.env.PORTAL_PEOPLE_TOKEN;
@@ -108,7 +109,7 @@ function firstDates(rows) {
 }
 
 const sql = postgres(url, { ssl: local ? false : 'require', max: 1 });
-const portal = await sql`select id, name, lower(email) as email, role, titles, active, alum, "roleSince", since, terms, dietary, history, year, "gradYear" from portal.people where id not like 'example-%'`;
+const portal = await sql`select id, name, lower(email) as email, role, titles, active, alum, "roleSince", since, terms, dietary, history, year, "gradYear", "gradTerm" from portal.people where id not like 'example-%'`;
 const changes = [];
 // "Fall 2024" as MAIA People writes it, FA24.
 const SEASON = { Spring: 'SP', Summer: 'SU', Fall: 'FA', Winter: 'IAP' };
@@ -133,7 +134,7 @@ for (const p of portal) {
 	const dietary = joinDietary(choice, f['Other Dietary Restrictions'] ?? '');
 	if (dietary) next.dietary = dietary;
 	const studies = studiesOf(f);
-	if (studies.year) Object.assign(next, studies);
+	if (studies.year) Object.assign(next, studies, { gradTerm: gradTermOf(f) });
 	const derived = derive(personId);
 	if (!derived) noRows.push(`${p.name} (${p.id}, ${f['MAIA ID']})`);
 	else if (!p.titles?.includes('Operations')) Object.assign(next, { role: derived.role, roleSince: derived.roleSince, active: derived.active ? null : false });
