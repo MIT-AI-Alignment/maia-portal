@@ -6,8 +6,7 @@ import { CURRENT } from './design.ts';
 
 export type Graphic = { kind: 'parts' | 'days' | 'compare'; title: string; items: { label: string; value: number }[] };
 
-const WIDTH = 440;
-const CANVAS = 540;
+const WIDTH = 540;
 const LIMITS: Record<Graphic['kind'], [number, number]> = { parts: [2, 4], days: [5, 14], compare: [3, 6] };
 
 const { ink, accent, bg } = CURRENT.light;
@@ -35,8 +34,8 @@ export function graphic(asked: Graphic): Graphic | string {
 /** The same in words, for people who can't see it and for Slack's notifications. */
 export const inWords = (g: Graphic) => `${g.title}: ${g.items.map(item => `${item.label} ${number(item.value)}`).join(', ')}`;
 
-/** The title is not in the picture: Slack writes it above. Slack stretches a wide picture to its own column, so clear
- * space on the right (CANVAS) keeps the strip from growing with it. */
+/** The title is not in the picture: Slack writes it above, outlines the picture and rounds its corners. Slack shows it
+ * up to 600 wide, so WIDTH is close to that and the strip stays as low as its words allow. */
 export function svg(g: Graphic): string {
 	const pad = 14;
 	const inner = WIDTH - pad * 2;
@@ -78,7 +77,7 @@ export function svg(g: Graphic): string {
 		});
 		height = base + 25;
 	} else {
-		const names = 150;
+		const names = 160;
 		g.items.forEach((item, i) => {
 			const y = pad + i * 19;
 			const w = Math.max((item.value / most) * (inner - names - 40), 1);
@@ -88,5 +87,5 @@ export function svg(g: Graphic): string {
 		});
 		height = pad + g.items.length * 19 + 8;
 	}
-	return `<svg xmlns="http://www.w3.org/2000/svg" width="${CANVAS}" height="${height}" viewBox="0 0 ${CANVAS} ${height}" font-family="Chakra Petch" font-weight="500"><rect x="0.5" y="0.5" width="${WIDTH - 1}" height="${height - 1}" rx="4" fill="${bg}" stroke="${mix(ink, 0.12)}"/>${out.join('')}</svg>`;
+	return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${height}" viewBox="0 0 ${WIDTH} ${height}" font-family="Chakra Petch" font-weight="500"><rect width="${WIDTH}" height="${height}" fill="${bg}"/>${out.join('')}</svg>`;
 }
