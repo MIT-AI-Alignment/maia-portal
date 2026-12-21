@@ -15,8 +15,8 @@ const PEOPLE = 'https://api.airtable.com/v0/appsXTn00J4MHSPWb/tblNp7yj8b90SOEXk'
 const FIELDS = ['Kerberos', 'MIT Email', 'Personal Email', 'Other Emails', 'Dietary Restrictions', 'Other Dietary Restrictions'];
 type Row = { id: string; fields: Record<string, string | undefined> & { 'Dietary Restrictions'?: string | string[] } };
 
-const headers = () => ({ Authorization: `Bearer ${env.PORTAL_PEOPLE_TOKEN}`, 'Content-Type': 'application/json' });
-const quote = (value: string) => `'${value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+export const headers = () => ({ Authorization: `Bearer ${env.PORTAL_PEOPLE_TOKEN}`, 'Content-Type': 'application/json' });
+export const quote = (value: string) => `'${value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 const addresses = (row: Row) => [row.fields['MIT Email'], row.fields['Personal Email'], ...(row.fields['Other Emails'] ?? '').split(/[\s,;]+/)].filter(Boolean).map(address => address!.toLowerCase());
 
 async function rows(formula: string, fields = FIELDS) {
@@ -38,11 +38,11 @@ async function rows(formula: string, fields = FIELDS) {
 
 /** The MAIA People records for a portal account: by Kerberos, MIT Email, Personal Email or any of its Other Emails,
  * leaving out rows merged into another. An address that is a record's own beats the same address among another's other emails. */
-async function recordsOf(person: { id: string; email: string }) {
+export async function recordsOf(person: { id: string; email: string }, extra: string[] = []) {
 	const kerberos = (person.email.endsWith('@mit.edu') ? person.email.split('@')[0] : person.id).toLowerCase();
 	const found = (await rows(
 		`OR(LOWER({Kerberos}) = ${quote(kerberos)}, LOWER({MIT Email}) = ${quote(person.email)}, LOWER({Personal Email}) = ${quote(person.email)}, FIND(${quote(person.email)}, LOWER({Other Emails} & '')))`,
-		[...FIELDS, 'Merged Into']
+		[...FIELDS, 'Merged Into', ...extra]
 	)).filter(row => !row.fields['Merged Into']?.length && (row.fields.Kerberos?.toLowerCase() === kerberos || addresses(row).includes(person.email)));
 	const own = found.filter(row => row.fields.Kerberos?.toLowerCase() === kerberos || [row.fields['MIT Email'], row.fields['Personal Email']].some(value => value?.toLowerCase() === person.email));
 	return found.length > 1 && own.length === 1 ? own : found;
