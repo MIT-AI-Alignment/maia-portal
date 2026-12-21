@@ -46,7 +46,7 @@
 		problem = done = '';
 		const ok = await confirm({
 			title: `Make ${person.name} ${role === 'exec' ? 'exec' : 'an organizer'}?`,
-			text: `This adds an ${ROLES[role].label} row for ${term} to MAIA People, starting ${long(started)}, with your name on it. Old rows stay as they are. To undo it, delete the row in Airtable.`,
+			text: `This adds an ${ROLES[role].label} row for ${term} to MAIA People, starting ${long(started)}, with your name on it. Old rows stay as they are. To undo it, delete the row in Airtable and change their role back in Community.`,
 			yes: verb
 		});
 		if (!ok) return;
