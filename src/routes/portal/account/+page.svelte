@@ -1,7 +1,6 @@
 <script lang="ts">
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import { goto } from '$app/navigation';
-	import { tick } from 'svelte';
 	import { confirm } from '$lib/portal/confirm';
 	import { page } from '$app/stores';
 	import { MEETINGS_PER_MONTH, lastMonths, monthRecord, seesMeetings } from '$lib/portal/meetings';
@@ -53,17 +52,10 @@
 		notify = { email: notifiedBy(person, 'email'), slack: notifiedBy(person, 'slack') };
 		courses = listed(person.course);
 	}
-	// Starter lines for an empty bio. One left as it is says nothing, so it is dropped on saving.
-	const BIO = ["I'm working on ", 'I want to learn more about ', 'Ask me about ', 'Outside of MAIA, I '];
-	const written = (bio: string) => bio.split('\n').filter(line => !line.trim() || !BIO.some(start => start.trim() === line.trim())).join('\n').trim();
-	let bioBox: HTMLTextAreaElement;
-	async function useTemplate() {
-		profile.bio = BIO.join('\n');
-		saved = false;
-		await tick();
-		bioBox.focus();
-		bioBox.setSelectionRange(BIO[0].length, BIO[0].length);
-	}
+	// Shown in gray in an empty bio. Older bios may still hold these lines from the template button; one left as it is says nothing, so it is dropped on saving.
+	const BIO = ["I'm working on…", 'I want to learn more about…', 'Ask me about…', 'Outside of MAIA, I…'];
+	const starts = ["I'm working on", 'I want to learn more about', 'Ask me about', 'Outside of MAIA, I'];
+	const written = (bio: string) => bio.split('\n').filter(line => !line.trim() || !starts.includes(line.trim())).join('\n').trim();
 	let saved = false;
 	let timer: ReturnType<typeof setTimeout>;
 	let contactTimer: ReturnType<typeof setTimeout>;
@@ -258,10 +250,7 @@
 					</div>
 				</div>
 				<label class="p-field"><span>Allergies or anything else <span class="p-muted">(optional)</span></span><input class="p-input" type="text" bind:value={profile.dietOther} on:input={() => (saved = false)} maxlength="180" /></label>
-				<div class="p-field">
-					<span class="bio"><label for="bio">Bio</label>{#if !profile.bio.trim()}<button type="button" class="p-btn small" title="Start your bio from a few lines to finish" on:click={useTemplate}>Use template</button>{/if}</span>
-					<textarea id="bio" class="p-input" rows="4" bind:this={bioBox} bind:value={profile.bio} on:input={() => (saved = false)} maxlength="500"></textarea>
-				</div>
+				<label class="p-field"><span>Bio</span><textarea class="p-input" rows="4" bind:value={profile.bio} on:input={() => (saved = false)} maxlength="500" placeholder={BIO.join('\n')}></textarea></label>
 				{#if courses.length}<p class="p-small p-muted chosen">{courses.map(code => (COURSES[code] === code ? code : `${code} ${COURSES[code]}`)).join(', ')}</p>{/if}
 				<div class="save">
 					<button title="Save your profile" class="p-btn primary" class:done={saved} type="submit" disabled={saved}>
@@ -324,7 +313,6 @@
 	.pair > * { min-width: 0; }
 	.pair > .wide { grid-column: 1 / -1; }
 	.save { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
-	.bio { display: flex; align-items: center; justify-content: space-between; min-height: 30px; }
 	.signin { margin: 0; }
 	/* On a phone the addresses are too long for half the width. */
 	@media (max-width: 640px) { #contact .pair { grid-template-columns: minmax(0, 1fr); } }
