@@ -38,14 +38,14 @@
 	$: start = time(event.start);
 	$: hours = start ? start + (event.end ? '–' + time(event.end) : '') : 'All day';
 	$: details = [
-		lead === 'date' ? `${day(event.start).split(',')[0]} ${hours}` : event.end && start ? `until ${time(event.end)}` : '',
+		lead === 'date' ? `${day(event.start).split(',')[0]} ${hours}` : chips ? hours : event.end && start ? `until ${time(event.end)}` : '',
 		event.location,
 		!chips && event.audience !== 'everyone' && event.source !== 'aisf' ? AUDIENCE_LABEL[event.audience] : ''
 	].filter(Boolean);
 	$: tags = chips ? [host, event.audience !== 'everyone' && event.source !== 'aisf' ? AUDIENCE_LABEL[event.audience] : ''].filter(Boolean) : [];
 </script>
 
-<div class="fit"><div class="event" class:past class:bare={lead === 'none'}>
+<div class="fit"><div class="event" class:past class:bare={lead === 'none'} class:chips>
 	{#if lead === 'none'}{:else if lead === 'date'}
 		<div class="lead date" aria-hidden="true"><span>{monthShort(event.start)}</span><strong class="p-num">{dayNumber(event.start)}</strong></div>
 	{:else}
@@ -138,7 +138,9 @@
 	/* In a narrow box (a phone, the dashboard's side column) the RSVP or check-in goes under the details,
 	   so the title and details get the full width. */
 	.fit { container-type: inline-size; }
-	@container (max-width: 480px) { .event { grid-template-columns: 44px minmax(0, 1fr); row-gap: 6px; } .event > .side, .event > .state { grid-column: 2; justify-self: start; } .side .pen { order: 2; } .event.bare { grid-template-columns: minmax(0, 1fr); } .event.bare > .side, .event.bare > .state { grid-column: 1; } }
+	@container (max-width: 480px) { .event { grid-template-columns: 44px minmax(0, 1fr); row-gap: 6px; } .event > .side, .event > .state { grid-column: 2; justify-self: start; } .side .pen { order: 2; } .event.bare:not(.chips) { grid-template-columns: minmax(0, 1fr); } .event.bare:not(.chips) > .side, .event.bare:not(.chips) > .state { grid-column: 1; } .event.chips > .side, .event.chips > .state { grid-column: 2; justify-self: end; } }
+	/* Home's list keeps the button beside the title until the row is phone-narrow. */
+	@container (max-width: 340px) { .event.bare.chips { grid-template-columns: minmax(0, 1fr); } .event.bare.chips > .side, .event.bare.chips > .state { grid-column: 1; justify-self: start; } }
 	.past .date strong { color: var(--maia-muted); }
 	.event :global(.p-btn) { margin-top: 1px; }
 </style>
