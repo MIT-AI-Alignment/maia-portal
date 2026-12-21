@@ -19,7 +19,8 @@ import { personOfSlack } from './slackPeople.ts';
 import { BOOKS, docUrl } from '../../portal/handbook.ts';
 import { notices } from '../../portal/notices.ts';
 import { CHANGES, formLines, lookUp, narrow, propose, scopeOf, type AskedDeed, type Change, type Channel, type LookUp, type Scope } from '../../portal/askAtlas.ts';
-import { VOICE, visual, type Visual } from '../../portal/atlasVoice.ts';
+import { WHY_ATLAS } from '../../portal/atlas.ts';
+import { linkButtons, VOICE, visual, type LinkButton, type Visual } from '../../portal/atlasVoice.ts';
 import { dayKey, longDay } from '../../portal/format.ts';
 import { isExample, type Database, type Person } from '../../portal/model.ts';
 
@@ -102,7 +103,7 @@ function portalFacts(all: Database, person: Person, now = new Date()): string {
 
 const SYSTEM = (handbookText: string) => `You are Atlas, the Slack assistant of MIT AI Alignment (MAIA), a student group at MIT. People ask you about how MAIA works (programs, events, the office, reimbursements, conference travel, roles), about what is in the MAIA portal, and to do things in the portal for them.
 
-When someone asks who or what you are, or about your name, say you are Atlas, MAIA's Slack bot, and what you can do for them in one sentence, and add: "In Greek mythology, Maia is the daughter of Atlas, the Titan who holds up the sky." Use that line as it is, with nothing added to it, and only when they ask about you or the name.
+When someone asks who or what you are, or about your name, say you are Atlas, MAIA's Slack bot, and what you can do for them in one sentence, and add: "${WHY_ATLAS}" Use that line as it is, with nothing added to it, and only when they ask about you or the name.
 
 Where answers come from, in this order:
 1. The look_up tool and the portal facts given with the question: what the portal holds right now, limited to what the asker may see in this place. Use look_up for anything about applications, projects, hours, people, events or AISF. Do not guess a number.
@@ -154,6 +155,16 @@ const TOOLS: Anthropic.Tool[] = [
 		}
 	},
 	{
+		name: 'add_buttons',
+		description: 'Puts one to four buttons under your reply, each opening a page: a portal page or form, an event to RSVP to, a handbook document, Airtable, a Slack channel. The first is drawn as the main one. Call it once.',
+		input_schema: {
+			type: 'object', additionalProperties: false, required: ['buttons'],
+			properties: { buttons: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['label', 'url'], properties: {
+				label: { type: 'string', description: 'What pressing it does, starting with a verb, up to 30 characters.' }, url: { type: 'string', description: 'A full https address you were given. Never make one up.' }
+			} } } }
+		}
+	},
+	{
 		name: 'propose_change',
 		description: 'Puts a change to the portal under your reply for the asker to confirm. Call it once for each change. log_hours: project, hours, text (what they did), date (YYYY-MM-DD, today unless they say). change_log_entry and delete_log_entry: project and entry_id from look_up. join_project: project. set_active_on_project: project, active. set_project_role: project, person, role (leads and exec only). answer_join_request: project, person, accept. rsvp: event_id from look_up, going. mark_attendance: person, week of AISF, status (organizers only).',
 		input_schema: {
@@ -180,11 +191,12 @@ const PLACE: Record<Scope['kind'], string> = {
 
 const escaped = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 /** The reply with its charts and tables under it, then its changes, each with the buttons that make it or drop it. */
-function laidOut(text: string, visuals: object[], deeds: AskedDeed[], asker: string) {
+function laidOut(text: string, visuals: object[], links: object[], deeds: AskedDeed[], asker: string) {
 	const button = (label: string, id: string, value: object, primary = false) => ({ type: 'button', text: { type: 'plain_text', text: label }, action_id: id, value: JSON.stringify(value), ...(primary ? { style: 'primary' } : {}) });
 	return [
 		...(text.match(/[\s\S]{1,2900}/g) ?? []).map(part => ({ type: 'section', text: { type: 'mrkdwn', text: part } })),
 		...visuals,
+		...(links.length ? [{ type: 'actions', block_id: 'links', elements: links }] : []),
 		...deeds.flatMap((deed, index) => [
 			{ type: 'section', text: { type: 'mrkdwn', text: `*${escaped(deed.summary).replace(/\*/g, '')}*` } },
 			{ type: 'actions', block_id: `asked${index}`, elements: [
@@ -253,9 +265,16 @@ export async function answer(event: SlackEvent) {
 	lastTurn.content = `<portal_facts>\n${lines.join('\n')}\n</portal_facts>\n\n${lastTurn.content}`;
 
 	const deeds: AskedDeed[] = [];
+	let links: object[] = [];
 	const visuals: { kind: string; block: object }[] = [];
 	/** Runs one tool Claude asked for, and gives back what it is told. */
 	const run = (call: Anthropic.ToolUseBlock): string => {
+		if (call.name === 'add_buttons') {
+			const made = linkButtons((call.input as { buttons: LinkButton[] }).buttons);
+			if (typeof made === 'string') return made;
+			links = made;
+			return 'They will be under your reply. Do not link the same pages in words.';
+		}
 		if (call.name === 'show_visual') {
 			const asked = call.input as Visual;
 			// Slack takes two charts and one table in a message.
@@ -293,13 +312,13 @@ export async function answer(event: SlackEvent) {
 			}
 			const text = response.content.flatMap(block => (block.type === 'text' ? [block.text] : [])).join('\n').trim();
 			if (response.stop_reason === 'refusal') await reply(`I can't help with that one. You can email ${EXEC}.`);
-			else if (deeds.length || visuals.length) {
+			else if (deeds.length || visuals.length || links.length) {
 				const words = text || (deeds.length ? 'Ready when you are.' : 'Here it is.');
-				const sent = await reply(words, laidOut(words, visuals.map(one => one.block), deeds, event.user));
+				const sent = await reply(words, laidOut(words, visuals.map(one => one.block), links, deeds, event.user));
 				// A chart Slack will not take must not lose the answer: it goes again without.
 				if (!sent.ok && visuals.length) {
 					console.error('Slack refused a chart or table', sent.error);
-					await reply(words, deeds.length ? laidOut(words, [], deeds, event.user) : undefined);
+					await reply(words, laidOut(words, [], links, deeds, event.user));
 				}
 			}
 			else await reply(text || `I couldn't work that one out. Try asking it another way, or email ${EXEC}.`);

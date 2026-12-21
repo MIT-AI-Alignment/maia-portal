@@ -4,7 +4,7 @@ import test from 'node:test';
 import { seed } from '../src/lib/portal/seed.ts';
 import { view } from '../src/lib/server/portal/view.ts';
 import { formLines, lookUp, narrow, propose, scopeOf } from '../src/lib/portal/askAtlas.ts';
-import { visual } from '../src/lib/portal/atlasVoice.ts';
+import { linkButtons, visual } from '../src/lib/portal/atlasVoice.ts';
 
 const ORIGIN = 'https://portal.example';
 const now = new Date('2026-11-24T17:00:00Z');
@@ -116,4 +116,12 @@ test('charts and tables keep to what Slack takes', () => {
 		{ kind: 'line', title: 'Same', labels: ['a', 'a'], series: [{ name: 'n', values: [1, 2] }] }, { kind: 'table', title: 'Uneven', columns: ['a', 'b'], rows: [['1']] }
 	]) assert.equal(typeof visual(bad), 'string', bad.title);
 	assert.equal(visual({ kind: 'table', title: 'T', columns: ['a', 'b'], rows: [['1', '']] }).rows[1][1].text, '-');
+});
+
+test('buttons open full https addresses only', () => {
+	const [first, second] = linkButtons([{ label: 'Review Applications', url: 'https://a.example/x/' }, { label: 'Open Airtable', url: 'https://b.example/y' }]);
+	assert.equal(first.style, 'primary');
+	assert.equal(second.style, undefined);
+	for (const url of ['/portal/', 'http://a.example/', 'javascript:alert(1)']) assert.equal(typeof linkButtons([{ label: 'Go', url }]), 'string', url);
+	assert.equal(typeof linkButtons([]), 'string');
 });
