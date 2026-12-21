@@ -203,18 +203,20 @@
 		open = open === m.id ? '' : m.id;
 		sheet = 0;
 		draft = { stance: m.reviews.find(r => r.by === person.id)?.stance ?? '', note: m.reviews.find(r => r.by === person.id)?.note ?? '' };
-		final = finalOf(m);
 		about = { ratings: { ...(said(m)?.ratings ?? {}) }, note: said(m)?.note ?? '' };
 	}
 	const mineOn = (m: MembershipApplication) => m.reviews.find(r => r.by === person.id);
 	const unchanged = (m: MembershipApplication) => draft.stance === (mineOn(m)?.stance ?? '') && draft.note.trim() === (mineOn(m)?.note ?? '');
 	const onOffer = (stance: string): stance is (typeof STANCES)[number] => (STANCES as readonly string[]).includes(stance);
 	const save = (m: MembershipApplication) => onOffer(draft.stance) && weighIn(m.id, draft.stance, draft.note);
-	// The final decision being picked. Picking the chosen one again leaves none; nothing is kept until Save.
-	let final = '';
+	// The final decision, picked from a dropdown and written to Airtable as soon as it is picked.
 	const finalOf = (m: MembershipApplication) => m.airtable?.final ?? '';
-	const onList = (option: string) => (FINAL_DECISIONS as readonly string[]).includes(option);
-	const decide = (m: MembershipApplication) => decideMembership(m.id, final || null);
+	const decisionOptions = (m: MembershipApplication) => {
+		const current = finalOf(m);
+		const listed: string[] = [...FINAL_DECISIONS];
+		return [{ value: '', label: 'Not set' }, ...(current && !listed.includes(current) ? [current] : []).concat(listed).map(option => ({ value: option, label: option }))];
+	};
+	const decide = (m: MembershipApplication, option: string) => option !== finalOf(m) && decideMembership(m.id, option || null);
 
 	// A link from the facilitator view (?open=<application>) opens that application here, in exec mode.
 	onMount(async () => {
@@ -429,20 +431,11 @@
 								</div>
 							</form>
 
-							<form class="box" on:submit|preventDefault={() => decide(application)}>
+							<div class="box">
 								<h3>Final decision</h3>
-								<div class="options" role="radiogroup" aria-label="Final decision on {application.name}">
-									{#each FINAL_DECISIONS as option}
-										<button type="button" role="radio" class="chip" class:on={final === option} aria-checked={final === option} style:background={color(option)} on:click={() => (final = final === option ? '' : option)}>{option}</button>
-									{/each}
-								</div>
-								{#if finalOf(application) && !onList(finalOf(application))}<p class="p-small earlier">Airtable has <span class="chip" style:background={color(finalOf(application))}>{finalOf(application)}</span></p>{/if}
-								<p class="p-small p-muted">{#if application.airtable?.emailedAt}Decision email sent {shortDay(application.airtable.emailedAt)}{:else}Decision email not sent{/if}</p>
-								<div class="save">
-									<button title="Write this to the Decision column in Airtable. No email is sent." type="submit" class="p-btn primary" disabled={final === finalOf(application) || (!!final && !onList(final))}>{final || !finalOf(application) ? 'Save decision' : 'Clear decision'}</button>
-									{#if finalOf(application) && final === finalOf(application)}<span class="p-small p-ok"><i class="fa-solid fa-check" aria-hidden="true"></i> Saved</span>{/if}
-								</div>
-							</form>
+								<Select label="Final decision on {application.name}" placeholder="Not set" value={finalOf(application)} options={decisionOptions(application)} on:change={event => decide(application, String(event.detail))} />
+								<p class="p-small p-muted emailed-line">{#if application.airtable?.emailedAt}Decision email sent {shortDay(application.airtable.emailedAt)}{:else}Decision email not sent{/if}</p>
+							</div>
 
 							<div class="box">
 								<h3>Other reviews {#if !hideOthers}<span class="p-muted">{others.length}</span>{/if}</h3>
@@ -476,6 +469,7 @@
 								{/if}
 							</div>
 
+							{#if aisf || (application.context ?? []).length}
 							<div class="box">
 								<h3>Facilitator feedback <span class="p-muted">{(application.context ?? []).length}</span></h3>
 								{#each application.context ?? [] as entry}
@@ -492,28 +486,26 @@
 								{/each}
 							</div>
 							{/if}
+							{/if}
 
+							{#if aisf}
 							<div class="box">
-								{#if aisf}
-									<h3>{#if canFollow}<a class="p-link" href="/portal/aisf/?view=attendance&cohort={aisf.cohortId}" title="This cohort’s attendance">AISF {shortTerm(TERM.label)}</a>{:else}AISF {shortTerm(TERM.label)}{/if}</h3>
-									<p class="p-small">{aisf.cohortId} with {#each [...aisf.facilitators] as id, i (id)}{i ? ', ' : ''}<Who {id} />{/each}</p>
-									<p class="p-small">Attended <strong>{aisf.came}</strong> {aisf.came === 1 ? 'session' : 'sessions'}{#if aisf.makeups}, {aisf.makeups} as a make-up{/if}.</p>
-									<ol class="weeks" aria-label="Attendance by week">
-										{#each weeks as n}
-											{@const value = aisf.marks.get(n)}
-											<li class={value ?? ''} title="Week {n}: {value ? MARK_NAME[value] : 'Not marked'}"><span class="p-muted">W{n}</span>{value ? MARK[value] : '–'}</li>
-										{/each}
-									</ol>
-									{#each aisf.standouts as standout}
-										<p class="p-small"><i class="fa-solid fa-star star" aria-hidden="true"></i><strong>Stood out in week {standout.week}</strong>{#if $peopleById.has(standout.by)}, marked by <Who id={standout.by} />{/if}{#if standout.note}: “{standout.note}”{/if}</p>
-									{:else}
-										<p class="p-small p-muted">No facilitator has marked them as standing out.</p>
+								<h3>{#if canFollow}<a class="p-link" href="/portal/aisf/?view=attendance&cohort={aisf.cohortId}" title="This cohort’s attendance">AISF {shortTerm(TERM.label)}</a>{:else}AISF {shortTerm(TERM.label)}{/if}</h3>
+								<p class="p-small">{aisf.cohortId} with {#each [...aisf.facilitators] as id, i (id)}{i ? ', ' : ''}<Who {id} />{/each}</p>
+								<p class="p-small">Attended <strong>{aisf.came}</strong> {aisf.came === 1 ? 'session' : 'sessions'}{#if aisf.makeups}, {aisf.makeups} as a make-up{/if}.</p>
+								<ol class="weeks" aria-label="Attendance by week">
+									{#each weeks as n}
+										{@const value = aisf.marks.get(n)}
+										<li class={value ?? ''} title="Week {n}: {value ? MARK_NAME[value] : 'Not marked'}"><span class="p-muted">W{n}</span>{value ? MARK[value] : '–'}</li>
 									{/each}
+								</ol>
+								{#each aisf.standouts as standout}
+									<p class="p-small"><i class="fa-solid fa-star star" aria-hidden="true"></i><strong>Stood out in week {standout.week}</strong>{#if $peopleById.has(standout.by)}, marked by <Who id={standout.by} />{/if}{#if standout.note}: “{standout.note}”{/if}</p>
 								{:else}
-									<h3>AISF</h3>
-									<p class="p-small p-muted">Not in an AISF cohort this term.</p>
-								{/if}
+									<p class="p-small p-muted">No facilitator has marked them as standing out.</p>
+								{/each}
 							</div>
+							{/if}
 
 							<div class="box">
 								<h3>AI detection</h3>
@@ -635,6 +627,7 @@
 	.past li { display: flex; gap: 0 12px; padding: 1px 0 !important; }
 	.past li > span:first-child { flex: 1 1 50%; min-width: 50%; overflow-wrap: anywhere; }
 	.past li > span:last-child:not(:first-child) { flex: 0 1 auto; max-width: 50%; text-align: right; overflow-wrap: anywhere; }
+	.emailed-line { margin-top: 10px !important; }
 	.decisions { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px !important; color: var(--maia-muted); }
 	/* One box per week, sharing the full width. */
 	.weeks { list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin: 8px 0; padding: 0; }
