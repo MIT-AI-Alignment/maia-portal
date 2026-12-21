@@ -82,7 +82,7 @@ export function notices(d: Database, person: Person, now = new Date()): Notice[]
 			const marked = d.register.filter(r => r.week === week && fellows.some(f => f.id === r.personId)).length;
 			// Fellows who simply did not come stay unmarked, so the reminder goes once anyone is marked.
 			return !marked
-				? [{ kind: 'requests' as const, text: `Mark week ${week} attendance for cohort ${cohort.id}`, href: '/portal/aisf/?view=attendance', action: 'Open session', ask: `mark:${cohort.id}:${week}`, until: weekRange(week).end.toISOString() }] : [];
+				? [{ kind: 'requests' as const, text: `Mark week ${week} attendance for cohort ${cohort.id}`, href: `/portal/aisf/?view=attendance&tab=fellows&cohort=${cohort.id}&week=${week}`, action: 'Take attendance', ask: `mark:${cohort.id}:${week}`, until: weekRange(week).end.toISOString() }] : [];
 		})),
 		// A facilitator's own sessions in the coming week that they have not said they can or cannot run.
 		// Arranging cover happens on Slack; this is what a reminder bot would send.

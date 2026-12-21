@@ -3,6 +3,8 @@
 	import Who from '$lib/portal/components/Who.svelte';
 	import Select from '$lib/portal/components/Select.svelte';
 	import Scanner from '$lib/portal/components/Scanner.svelte';
+	import TakeAttendance from '$lib/portal/components/TakeAttendance.svelte';
+	import { page } from '$app/stores';
 	import { db, me, peopleById, noteStandout, setRegister, toggleStandout } from '$lib/portal/store';
 	import { type RegisterStatus } from '$lib/portal/model';
 	import { WEEKS, movement, sessionOf, weekLabel } from '$lib/portal/aisf';
@@ -45,7 +47,8 @@
 	const mark = (personId: string, value: RegisterStatus) => setRegister(personId, week, shown(status(personId)) === value ? null : value);
 	// Checking in with the camera or by name: present for the cohort's own fellows and expected visitors,
 	// a make-up for anyone else let in.
-	let scanning = false;
+	// ?scan=1 (from the dashboard's Take attendance) opens the camera straight away.
+	let scanning = $page.url.searchParams.get('scan') === '1';
 	// Register marks say who and which week, not where, so people let in from outside the list are remembered here.
 	let joined: string[] = [];
 	$: present = new Set([...rows.map(row => row.id), ...joined].filter(id => ['present', 'makeup'].includes(status(id))));
@@ -76,9 +79,8 @@
 	<section class="p-card">
 		<header>
 			<h2>Attendance</h2>
-			<span class="p-small p-muted count">{marked} of {expected.length} marked</span>
-			<button type="button" class="p-btn small scan" title="Check fellows in by scanning their QR codes, or by name" on:click={() => (scanning = true)}><i class="fa-solid fa-qrcode" aria-hidden="true"></i>Check in</button>
 		</header>
+		<TakeAttendance here={expected.filter(row => present.has(row.id)).length} of={expected.length} on:scan={() => (scanning = true)} />
 		<ul class="people">
 			{#each rows as row (row.id)}
 				{@const value = status(row.id)}
