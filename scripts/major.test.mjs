@@ -22,8 +22,11 @@ test('a major that names no course, and numbers that are not courses, are left a
 
 test('everyone is shown by class, with the degree for graduate students', () => {
 	assert.equal(yearLabel("Bachelor's 2028"), 'Class of 2028');
-	assert.equal(yearLabel('MEng 2027'), 'Class of 2027 (MEng)');
+	assert.equal(yearLabel('MEng 2027'), 'MEng 2027');
 	assert.equal(yearLabel('PhD'), 'PhD');
+	assert.equal(yearLabel('Not at MIT'), '');
+	assert.equal(yearLabel("Bachelor's"), '');
+	assert.equal(yearLabel('Staff or researcher'), '');
 });
 
 test('graduation is the expected year, the class standing in when there is none', () => {
@@ -34,11 +37,3 @@ test('graduation is the expected year, the class standing in when there is none'
 	assert.equal(graduates({ year: "Bachelor's 2028", gradYear: 2027, gradTerm: 'December' }), 'Dec 2027');
 });
 
-test('the Community class column names the graduation month', async () => {
-	const { classAndGraduation } = await import('../src/lib/portal/studies.ts');
-	assert.equal(classAndGraduation({ year: "Bachelor's 2027" }), 'Class of 2027 (May)');
-	assert.equal(classAndGraduation({ year: "Bachelor's 2028", gradYear: 2027, gradTerm: 'December' }), 'Class of 2028 (Dec 2027)');
-	assert.equal(classAndGraduation({ year: "Bachelor's 2029", gradYear: 2028 }), 'Class of 2029 (May 2028)');
-	assert.equal(classAndGraduation({ year: 'PhD 2028' }), 'Class of 2028 (PhD, May)');
-	assert.equal(classAndGraduation({ year: 'PhD' }), 'PhD');
-});

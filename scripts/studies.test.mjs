@@ -10,8 +10,10 @@ const early = { 'Degree Type': 'Bachelors', 'Class Year': 2029, 'Expected Grad Y
 test('someone finishing early keeps their class, and the graduation year is said beside it', () => {
 	const person = studiesOf(early);
 	assert.deepEqual(person, { year: "Bachelor's 2029", gradYear: 2028 });
-	assert.equal(studiesLine(person), 'Class of 2029, graduating May 2028');
-	assert.equal(studiesLine({ year: "Bachelor's 2029", gradYear: 2029 }), 'Class of 2029');
+	assert.equal(studiesLine(person), 'Class of 2029, expected May 2028');
+	assert.equal(studiesLine({ year: "Bachelor's 2029", gradYear: 2029 }), 'Class of 2029, expected May 2029');
+	assert.equal(studiesLine({ year: 'MEng 2027' }), 'MEng, expected May 2027');
+	assert.equal(studiesLine({ year: 'Not at MIT' }), '');
 	assert.deepEqual(studyFields(person.year, person.gradYear), early, 'and goes back to MAIA People unchanged');
 });
 
@@ -43,7 +45,7 @@ test('a profile saves the graduation year for undergraduates only', () => {
 });
 
 test('finishing a semester early is December of the year before, and goes back to MAIA People', () => {
-	assert.equal(studiesLine({ year: "Bachelor's 2028", gradYear: 2027, gradTerm: 'December' }), 'Class of 2028, graduating Dec 2027');
+	assert.equal(studiesLine({ year: "Bachelor's 2028", gradYear: 2027, gradTerm: 'December' }), 'Class of 2028, expected Dec 2027');
 	assert.deepEqual(studyFields("Bachelor's 2028", 2027, 'December'), { 'Degree Type': 'Bachelors', 'Class Year': 2028, 'Expected Grad Year': 2027, 'Expected Grad Term': 'December' });
 	assert.equal(gradTermOf({ 'Degree Type': 'Bachelors', 'Expected Grad Term': 'December' }), 'December');
 	assert.equal(gradTermOf({ 'Degree Type': 'PhD', 'Expected Grad Term': 'December' }), null);
