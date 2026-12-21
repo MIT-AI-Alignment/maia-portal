@@ -10,11 +10,12 @@
 	import { ROLES, TERM, can, currentWeek, pollOpen, termOver } from '$lib/portal/model';
 	import type { PortalEvent } from '$lib/portal/model';
 	import { scheduleFor } from '$lib/portal/schedule';
-	import { ago, dayKey, longDay, percent, relativeDay, shortDay, when } from '$lib/portal/format';
+	import { ago, dayKey, longDay, percent, relativeDay, shortDay, time, when } from '$lib/portal/format';
 	import MonthCalendar from '$lib/portal/components/MonthCalendar.svelte';
 	import EventRow from '$lib/portal/components/EventRow.svelte';
 	import RoleTag from '$lib/portal/components/RoleTag.svelte';
 	import { notOpen, notOpenFor } from '$lib/portal/opening';
+	import { attendanceNow } from '$lib/portal/attendanceNow';
 
 	export let data;
 
@@ -49,6 +50,8 @@
 	// Everything waiting on this person, under the project it belongs to.
 	// Open forecasting questions have their own card below, so they are not repeated here.
 	// Adding MAIA's calendars comes first, until it is done or dismissed.
+	// A session or event they take attendance at, on now or within the hour: one large button at the top.
+	$: taking = attendanceNow($db, person, now);
 	$: calendarTodo = calendarPrompts($db, person, data.calendars);
 	$: todo = [...calendarTodo, ...notices($db, person), ...prompts($db, person)].filter(item => !item.href.startsWith('/portal/forum/?tab=forecasts') && !notOpen(person.role, item.href.split(/[?#]/)[0]));
 	$: todoGroups = todo.reduce((groups, item) => {
@@ -119,6 +122,20 @@
 			</p>
 		</div>
 	</div>
+
+	{#if taking.length}
+		<div class="taking">
+			{#each taking as item (item.key)}
+				<section class="p-card take">
+					<div>
+						<h2>{item.title}</h2>
+						<p class="p-muted">{time(item.start)} – {time(item.end)}{#if item.place}, {item.place}{/if}{#if item.of}, {item.here} of {item.of} checked in{/if}</p>
+					</div>
+					<a class="p-btn primary" href={item.href} title="Open the camera to scan QR codes, or mark people by hand"><i class="fa-solid fa-qrcode" aria-hidden="true"></i>Take attendance</a>
+				</section>
+			{/each}
+		</div>
+	{/if}
 
 	<div class="p-grid two">
 		<div class="p-stack">
@@ -298,6 +315,14 @@
 </div>
 
 <style>
+	.taking { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+	.p-card.take { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px 18px; border-color: var(--maia-action); background: color-mix(in srgb, var(--maia-action) 10%, var(--maia-card)); }
+	.take > div { min-width: 0; }
+	.take h2 { margin: 0 0 4px; font-size: 17px; }
+	.take p { margin: 0; font-size: 14px; }
+	.take .p-btn { height: 44px; padding: 0 20px; font-size: 15px; gap: 10px; }
+	.take .p-btn i { font-size: 18px; }
+	@media (max-width: 560px) { .p-card.take { align-items: stretch; } .take .p-btn { width: 100%; } }
 	.applied { list-style: none; margin: 0; padding: 10px 16px 12px; display: flex; flex-direction: column; gap: 10px; font-size: 14.5px; }
 	.answers { padding-top: 4px; font-size: 14.5px; }
 	.answers summary { cursor: pointer; color: var(--maia-accent); width: fit-content; }

@@ -4,6 +4,7 @@
 	import Select from '$lib/portal/components/Select.svelte';
 	import { db, me, canSee, checkIn, toggleCheckin } from '$lib/portal/store';
 	import Scanner from '$lib/portal/components/Scanner.svelte';
+	import TakeAttendance from '$lib/portal/components/TakeAttendance.svelte';
 	import { isMeeting } from '$lib/portal/meetings';
 	import { runsCheckin } from '$lib/portal/actions';
 	import { page } from '$app/stores';
@@ -44,7 +45,7 @@
 		checkinEvent = $page.url.searchParams.get('event') ?? '';
 	}
 	let opened = false;
-	let scanning = false;
+	let scanning = $page.url.searchParams.get('scan') === '1';
 	$: if (!checkinEvent && portalEvents.length) {
 		checkinEvent = (portalEvents.find(event => dayKey(event.start) >= dayKey(new Date())) ?? portalEvents[portalEvents.length - 1]).id;
 	}
@@ -120,10 +121,9 @@
 					<span class="p-label">Event</span>
 					<Select bind:value={checkinEvent} label="Event" options={portalEvents.map(event => ({ value: event.id, label: `${shortDay(event.start)}, ${event.title}` }))} />
 				</label>
-				<span class="p-small p-muted p-num">{present.size} checked in, {rsvped.size} RSVPs</span>
-				<button type="button" class="p-btn small" title="Check people in by scanning their QR codes, or by name" on:click={() => (scanning = true)}><i class="fa-solid fa-qrcode" aria-hidden="true"></i>Check in</button>
+				<span class="p-small p-muted">{when(sheet.start, sheet.end)}{#if sheet.location}, {sheet.location}{/if}</span>
 			</header>
-			<p class="p-pad p-small p-muted">{when(sheet.start, sheet.end)}{#if sheet.location}, {sheet.location}{/if}</p>
+			<TakeAttendance here={present.size} of={rsvped.size} on:scan={() => (scanning = true)} />
 			<div class="p-table-wrap">
 				<table class="p-table">
 					<thead><tr><th>Name</th><th>Role</th><th>RSVP</th><th class="center">Checked in</th></tr></thead>

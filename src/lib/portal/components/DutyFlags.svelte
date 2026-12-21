@@ -37,7 +37,7 @@
 		{ id: 'sample-aisf', role: 'Facilitating', icon: 'fa-solid fa-chalkboard-user', title: 'AISF week 7, cohort U01', start: inHours(3), end: inHours(5), place: '26-142', href: '/portal/aisf/' },
 		{ id: 'sample-dinner', role: 'Going', icon: 'fa-solid fa-calendar-check', title: 'Member dinner', start: inHours(26), end: inHours(28), place: 'MAIA office', href: '/portal/events/' }
 	] : [];
-	$: flags = [...samples, ...real];
+	$: flags = [...samples, ...real].map(item => (takes(item) ? { ...item, href: item.href + '&scan=1' } : item));
 
 	function close(item: Duty) {
 		closed = [...closed, item.id];
@@ -47,6 +47,8 @@
 			// Hidden for this page only.
 		}
 	}
+	// From an hour before a session they run, the flag opens its attendance with the camera ready.
+	const takes = (item: Duty) => ['Facilitating', 'Covering'].includes(item.role) && Date.parse(item.start) - 36e5 <= now.getTime();
 	const started = (item: Duty) => Date.parse(item.start) <= now.getTime();
 	const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 </script>
@@ -62,6 +64,7 @@
 					<span class="when">
 						{started(item) ? 'Happening now' : `${relativeDay(dayKey(item.start), now)}, ${time(item.start)}${item.end ? '–' + time(item.end) : ''}`}{#if item.place}<span class="place">, {item.place}</span>{/if}
 					</span>
+					{#if takes(item)}<span class="p-btn small primary take"><i class="fa-solid fa-qrcode" aria-hidden="true"></i>Take attendance</span>{/if}
 				</a>
 				<button type="button" class="x" title="Hide this until you next open the MAIA portal" aria-label="Hide {item.title}" on:click={() => close(item)}>
 					<i class="fa-solid fa-xmark" aria-hidden="true"></i>
@@ -98,6 +101,7 @@
 	strong { font-size: 14px; font-weight: 600; line-height: 1.3; }
 	.body:hover strong { color: var(--maia-accent); }
 	.when { font-size: 12.5px; color: var(--maia-muted); }
+	.take { align-self: flex-start; margin-top: 8px; gap: 8px; }
 	.x { position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 6px; color: var(--maia-muted); font-size: 12px; }
 	.x:hover { background: color-mix(in srgb, var(--maia-ink) 8%, transparent); color: var(--maia-ink); }
 	@media (max-width: 860px) { .flags { top: 10px; right: 10px; left: 10px; width: auto; } }
