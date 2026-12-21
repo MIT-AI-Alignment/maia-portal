@@ -1,7 +1,7 @@
 <script lang="ts">
 	// A small line chart: one y axis, a legend when there is more than one line, the
 	// name at the end of each line, and a readout that glides after the pointer. Lines are
-	// drawn as smooth curves over a soft wash of their own colour.
+	// drawn as smooth curves.
 	export let labels: string[];
 	export let series: { name: string; values: (number | null)[] }[];
 	/** The y axis runs from `min` to `max`; left out, it fits the data from zero. */
@@ -15,7 +15,6 @@
 	/** `order` says which colour each line takes, for a chart that wants a line to keep its colour from elsewhere. */
 	export let order: ('purple' | 'teal' | 'amber')[] = ['purple', 'teal', 'amber'];
 	$: COLORS = order.map(name => ({ purple: PURPLE, teal: TEAL, amber: AMBER })[name]);
-	const uid = `c${Math.random().toString(36).slice(2, 8)}`;
 	let width = 480;
 	let hover: number | null = null;
 	// Where the readout last was, so it glides from there and fades in place when the pointer leaves.
@@ -59,9 +58,6 @@
 		}, `M${points[0].x.toFixed(1)},${points[0].y.toFixed(1)}`);
 	};
 	$: path = (values: (number | null)[]) => runs(values).map(curve).join(' ');
-	// The same curves closed down to the axis, for the wash under each line.
-	$: area = (values: (number | null)[]) => runs(values).filter(run => run.length > 1)
-		.map(run => `${curve(run)} L${run.at(-1)!.x.toFixed(1)},${floor} L${run[0].x.toFixed(1)},${floor} Z`).join(' ');
 	$: floor = height - pad.bottom;
 	// Names at the line ends, pushed apart so they never sit on top of each other.
 	$: ends = (() => {
@@ -96,15 +92,6 @@
 		{#each labels as label, index}
 			{#if index % every === 0 || index === labels.length - 1 && every === 1}<text x={x(index)} y={height - 6} text-anchor="middle">{label}</text>{/if}
 		{/each}
-		<defs>
-			{#each shown as _, index}
-				<linearGradient id="{uid}-{index}" x1="0" y1="0" x2="0" y2="1">
-					<stop offset="0" stop-color={COLORS[index]} stop-opacity={[0.28, 0.18, 0.09][shown.length - 1] ?? 0.09} />
-					<stop offset="1" stop-color={COLORS[index]} stop-opacity="0" />
-				</linearGradient>
-			{/each}
-		</defs>
-		{#each shown as line, index}<path class="wash" d={area(line.values)} fill="url(#{uid}-{index})" />{/each}
 		<line class="cross" class:on={hover !== null} x1="0" x2="0" y1={pad.top} y2={floor} style:transform="translateX({x(at)}px)" />
 		{#each shown as line, index}
 			<path class="line" d={path(line.values)} stroke={COLORS[index]} pathLength="1" style:animation-delay="{index * 120}ms" />
@@ -132,23 +119,18 @@
 	.grid { stroke: var(--maia-border); stroke-width: 1; stroke-dasharray: 2 4; }
 	.cross { stroke: color-mix(in srgb, var(--maia-ink) 35%, transparent); stroke-width: 1; opacity: 0; transition: transform var(--glide), opacity 200ms ease; }
 	.cross.on { opacity: 1; }
-	/* Each line draws itself in from the left, then its wash fades up underneath. */
-	.line { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 900ms cubic-bezier(0.22, 1, 0.36, 1) forwards; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.18)); }
-	.wash { stroke: none; opacity: 0; animation: rise 700ms ease 350ms forwards; }
+	/* Each line draws itself in from the left. */
+	.line { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 900ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 	.dot { stroke: var(--maia-card); stroke-width: 2.5; opacity: 0; transition: transform var(--glide), opacity 200ms ease; }
 	.dot.on { opacity: 1; }
 	@keyframes draw { to { stroke-dashoffset: 0; } }
-	@keyframes rise { to { opacity: 1; } }
 	.legend { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 8px; padding: 0; font-size: 13px; }
 	.legend li, .tip span { display: flex; align-items: center; gap: 6px; }
 	.key { flex: none; width: 10px; height: 10px; border-radius: 50%; }
-	/* The readout: tinted glass that follows the pointer from week to week. */
+	/* The readout that follows the pointer from week to week. */
 	.tip {
-		position: absolute; top: 28px; left: 0; z-index: 2; min-width: 150px; display: flex; flex-direction: column; gap: 3px; padding: 9px 12px; border-radius: 10px;
-		border: 1px solid color-mix(in srgb, #fff 22%, transparent);
-		background: linear-gradient(150deg, color-mix(in srgb, var(--maia-accent) 16%, transparent), transparent 70%), color-mix(in srgb, var(--maia-card) 66%, transparent);
-		backdrop-filter: blur(14px) saturate(1.6); -webkit-backdrop-filter: blur(14px) saturate(1.6);
-		box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 26%, transparent), 0 6px 20px rgba(0, 0, 0, 0.18);
+		position: absolute; top: 28px; left: 0; z-index: 2; min-width: 150px; display: flex; flex-direction: column; gap: 3px; padding: 9px 12px; border-radius: var(--p-radius, 4px);
+		border: 1px solid var(--maia-border); background: var(--maia-card);
 		font-size: 13px; pointer-events: none; opacity: 0; transition: transform var(--glide), opacity 200ms ease;
 	}
 	.tip.on { opacity: 1; }
@@ -156,7 +138,6 @@
 	.tip b { margin-left: auto; padding-left: 12px; font-weight: 600; }
 	@media (prefers-reduced-motion: reduce) {
 		.line { animation: none; stroke-dashoffset: 0; }
-		.wash { animation: none; opacity: 1; }
 		.cross, .dot, .tip { transition: opacity 200ms ease; }
 	}
 </style>

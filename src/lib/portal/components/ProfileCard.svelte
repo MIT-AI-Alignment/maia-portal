@@ -32,7 +32,6 @@
 	.p-panel {
 		position: fixed; z-index: 61; top: 12px; right: 12px; width: 380px; max-width: calc(100vw - 24px); max-height: calc(100vh - 24px);
 		padding: 18px 20px 20px; overflow-y: auto; overscroll-behavior: contain;
-		box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
 	}
 	.shut {
 		position: sticky; top: 0; float: right; margin: -6px -8px 0 8px; z-index: 1;

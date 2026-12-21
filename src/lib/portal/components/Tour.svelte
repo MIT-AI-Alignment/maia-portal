@@ -130,7 +130,6 @@
 	.card {
 		position: fixed; left: 0; top: 0; z-index: 82; padding: 14px 16px 12px; border-radius: 10px; will-change: transform;
 		border: 1px solid var(--maia-border); background: var(--maia-card);
-		box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
 	}
 	.stack { display: grid; }
 	.stack > :global(*) { grid-area: 1 / 1; }
