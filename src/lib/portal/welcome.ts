@@ -1,0 +1,85 @@
+// The welcome shown the first time someone opens a project or a program: what it is, where it talks and
+// keeps its files, its documents, and then the page guide. Pressing Guide on the page shows it again.
+import { slackUrl, type Database, type Person, type Project } from './model.ts';
+import { canSeeProject, otherPages, overviewOf } from './projects.ts';
+import { runsAisf } from './aisf.ts';
+import { MEETINGS_PER_MONTH, seesMeetings } from './meetings.ts';
+import { WEEKDAYS, clock } from './format.ts';
+import { bookUrl } from './handbook.ts';
+
+export type Place = { icon: string; title: string; detail: string; href: string };
+export type Space = { id: string; icon: string; name: string; about: string; role: string; places: Place[] };
+
+const PAGE_ICONS: Record<string, string> = { notes: 'fa-regular fa-file-lines', table: 'fa-solid fa-table', form: 'fa-regular fa-rectangle-list', chart: 'fa-solid fa-chart-simple' };
+const host = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } };
+const linkIcon = (url: string) =>
+	/docs\.google\.com\/spreadsheets/.test(url) ? 'fa-solid fa-table' : /docs\.google\.com/.test(url) ? 'fa-regular fa-file-lines' : /airtable\.com/.test(url) ? 'fa-solid fa-table-cells' : 'fa-solid fa-link';
+const handbook = (id: 'programs' | 'roles' | 'logistics', detail: string): Place => ({ icon: 'fa-solid fa-book', title: 'Handbook', detail, href: bookUrl(id) });
+const slack = (name: string, id?: string): Place => ({ icon: 'fa-brands fa-slack', title: 'Slack', detail: '#' + name, href: id ? slackUrl(id) : 'https://slack.com/app_redirect?channel=' + encodeURIComponent(name) });
+
+function project(d: Database, person: Person, item: Project): Space {
+	const program = item.tool === 'activity';
+	const lead = item.leadIds.includes(person.id);
+	const on = item.contributorIds.includes(person.id);
+	const role = program ? (lead ? 'You facilitate' : on ? 'You take part' : '') : lead ? 'You lead this project' : on ? 'You’re on this project' : '';
+	const places: Place[] = [];
+	if (item.facts?.slack) places.push(slack(item.facts.slack, item.facts.slackId));
+	if (item.facts?.drive) places.push({ icon: 'fa-brands fa-google-drive', title: 'Drive', detail: `${item.name} folder`, href: item.facts.drive });
+	// Links kept on the project, and the documents its Overview notes link to.
+	const notes = overviewOf(item)?.body ?? '';
+	const linked = [...item.links, ...[...notes.matchAll(/\[([^\]\n]{1,80})\]\((https?:\/\/[^)\s]+)\)/g)].map(([, label, url]) => ({ label, url }))];
+	for (const link of linked) places.push({ icon: linkIcon(link.url), title: link.label, detail: host(link.url), href: link.url });
+	for (const page of otherPages(item, person)) places.push({ icon: PAGE_ICONS[page.kind] ?? 'fa-regular fa-file', title: page.title, detail: 'Page', href: `/portal/projects/${item.id}/?page=${page.id}` });
+	places.push(handbook('programs', 'Programs and events'));
+	const about = item.summary || notes.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[#*_>`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 240);
+	return { id: item.id, icon: item.icon, name: item.name, about, role, places: [...new Map(places.map(p => [p.href, p])).values()] };
+}
+
+function aisf(d: Database, person: Person): Space {
+	const cohort = d.cohorts.find(c => c.id === person.cohortId);
+	const runs = d.cohorts.filter(c => c.facilitatorIds.includes(person.id));
+	const places: Place[] = [];
+	if (cohort?.channels?.cohort) places.push(slack(cohort.channels.cohort.name, cohort.channels.cohort.id));
+	for (const c of runs) {
+		if (c.channels?.cohort) places.push(slack(c.channels.cohort.name, c.channels.cohort.id));
+		if (c.channels?.facilitators) places.push(slack(c.channels.facilitators.name, c.channels.facilitators.id));
+	}
+	const team = runsAisf(d, person) ? d.projects.find(p => p.tool === 'aisf' && canSeeProject(p, person)) : undefined;
+	if (team?.facts?.slack) places.push(slack(team.facts.slack, team.facts.slackId));
+	if (team?.facts?.drive) places.push({ icon: 'fa-brands fa-google-drive', title: 'Drive', detail: 'AISF folder', href: team.facts.drive });
+	places.push({ icon: 'fa-solid fa-book-open', title: 'Curriculum', detail: 'mitaialignment.org', href: '/aisf/' });
+	places.push(handbook('programs', 'Programs and events'));
+	const role = cohort ? `Cohort ${cohort.id}, ${WEEKDAYS[cohort.day]}s at ${clock(cohort.time)}${cohort.room ? ', ' + cohort.room : ''}` : runs.length ? `You facilitate ${runs.length === 1 ? 'cohort ' + runs[0].id : 'cohorts ' + runs.map(c => c.id).join(' and ')}` : '';
+	return { id: 'aisf', icon: 'fa-solid fa-graduation-cap', name: 'AI Safety Fundamentals', about: 'Eight weeks of readings and weekly cohort sessions, each led by a facilitator.', role, places: [...new Map(places.map(p => [p.href, p])).values()] };
+}
+
+const meetings = (): Space => ({
+	id: 'meetings', icon: 'fa-solid fa-calendar-check', name: 'Member meetings',
+	about: `Discussion meetings for active members, ${['', 'one', 'two', 'three', 'four'][MEETINGS_PER_MONTH] ?? MEETINGS_PER_MONTH} a month, in the office or a room on campus.`,
+	role: '', places: [{ icon: 'fa-regular fa-calendar', title: 'Events', detail: 'Register for a section', href: '/portal/events/' }, handbook('programs', 'Programs and events')]
+});
+
+/** The project or program the page belongs to, or nothing on any other page. */
+export function spaceFor(d: Database, person: Person, url: URL): Space | null {
+	const path = url.pathname;
+	const match = path.match(/^\/portal\/projects\/([^/]+)\/$/);
+	if (match && !url.searchParams.get('page')) {
+		const item = d.projects.find(p => p.id === match[1]);
+		return item && item.status === 'active' && canSeeProject(item, person) ? project(d, person, item) : null;
+	}
+	if (path === '/portal/aisf/' && (person.cohortId || runsAisf(d, person))) return aisf(d, person);
+	if (path === '/portal/meetings/' && seesMeetings(person)) return meetings();
+	return null;
+}
+
+const KEY = 'maia-portal:welcomed';
+export function welcomed(id: string): boolean {
+	try { return (JSON.parse(localStorage.getItem(KEY) || '[]') as string[]).includes(id); } catch { return true; }
+}
+export function markWelcomed(id: string) {
+	try {
+		const seen = new Set(JSON.parse(localStorage.getItem(KEY) || '[]') as string[]);
+		seen.add(id);
+		localStorage.setItem(KEY, JSON.stringify([...seen]));
+	} catch { /* not remembered */ }
+}

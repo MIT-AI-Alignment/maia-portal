@@ -26,6 +26,7 @@
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import ProfileCard from '$lib/portal/components/ProfileCard.svelte';
 	import Tour from '$lib/portal/components/Tour.svelte';
+	import Welcome from '$lib/portal/components/Welcome.svelte';
 	import ConfirmModal from '$lib/portal/components/ConfirmModal.svelte';
 	import EventModal from '$lib/portal/components/EventModal.svelte';
 	import HoverCard from '$lib/portal/components/HoverCard.svelte';
@@ -300,6 +301,8 @@
 	let more = false;
 	let tour: Tour;
 	let guided = false;
+	let welcome: Welcome;
+	let welcomes = false;
 	afterNavigate(() => (more = false));
 	// Inside a tab (a project's page under Projects) that tab is lit, not More.
 	$: moreActive = nav.some(item => !item.phone && current(item.href, $page.url.pathname)) && !sections.some(section => section.phone && $page.url.pathname.startsWith(section.href));
@@ -330,6 +333,7 @@
 		<DutyFlags />
 		<ConfirmModal />
 		<Tour bind:this={tour} bind:available={guided} />
+		<Welcome bind:this={welcome} bind:available={welcomes} canTour={() => tour.ready()} onTour={() => tour.start()} />
 		{#if app}<PullRefresh />{/if}
 		<div class="p-shell" class:rail={fold.rail} class:dragging style:--p-side-w="{Math.max(WIDTH.min, Math.min(WIDTH.max, fold.width || WIDTH.start))}px">
 			<aside class="p-side">
@@ -423,8 +427,8 @@
 					</a>
 					<div class="p-tools">
 						<ThemeSwitch />
-						{#if guided}
-							<button title="Walk through this page, one part at a time" type="button" class="p-guide" data-tour="guide" on:click={() => tour.start()}>
+						{#if guided || welcomes}
+							<button title="Walk through this page, one part at a time" type="button" class="p-guide" data-tour="guide" on:click={() => (welcomes ? welcome.open() : tour.start())}>
 								<i class="fa-regular fa-circle-question" aria-hidden="true"></i><span>Guide</span>
 							</button>
 						{/if}

@@ -7,7 +7,7 @@
 	import { spring } from 'svelte/motion';
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/stores';
-	import { tourFor, type Step } from '../tours';
+	import { toursFor, type Step } from '../tours';
 
 	const SEEN = 'maia-portal:guided';
 	const PAD = 6;
@@ -24,9 +24,9 @@
 	const note = spring({ x: 0, y: 0 }, { stiffness: 0.05, damping: 0.46 });
 	let placed = false;
 
-	$: tour = tourFor($page.url.pathname, $page.url.searchParams);
+	$: tours = toursFor($page.url.pathname, $page.url.searchParams);
 	export let available = false;
-	$: available = !!tour;
+	$: available = tours.length > 0;
 
 	const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 	const part = (step: Step): HTMLElement | null => {
@@ -36,9 +36,12 @@
 	};
 	const seen = (element: HTMLElement) => element.getClientRects().length > 0;
 
+	// Only the parts that are on the screen for this person, from the first guide that has any.
+	const shown = () => tours.map(tour => tour.steps.filter(step => { const element = part(step); return !!element && seen(element); })).find(list => list.length) ?? [];
+	/** Whether the page on show has anything to walk through. */
+	export const ready = () => shown().length > 0;
 	export function start() {
-		// Only the parts that are on the screen for this person.
-		steps = (tour?.steps ?? []).filter(step => { const element = part(step); return !!element && seen(element); });
+		steps = shown();
 		if (steps.length) show(0);
 	}
 	async function show(index: number) {

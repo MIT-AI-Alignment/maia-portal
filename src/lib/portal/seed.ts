@@ -275,6 +275,7 @@ const drafts: Project[] = [
 		...base, id: 'p-speakers', name: 'Speaker events', visibility: 'members', proposedBy: 'kmensah', createdAt: '2026-09-11T18:00:00.000Z',
 		summary: 'Guest talks: inviting speakers, booking rooms and getting people in the door.',
 		leadIds: ['kmensah'], contributorIds: ['lferrei'], requestIds: ['praman'],
+		facts: { slack: 'team-speakers', drive: 'https://drive.google.com/drive/folders/0SpeakerEventsFolder' },
 		links: [{ label: 'Speaker wishlist', url: 'https://example.com/speaker-wishlist' }],
 		log: [
 			{ id: 'l6', authorId: 'kmensah', date: '2026-11-20', hours: 1.5, text: 'Confirmed the January speaker and booked 32-155.', at: '2026-11-20T17:00:00.000Z' },

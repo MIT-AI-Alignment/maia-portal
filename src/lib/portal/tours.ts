@@ -47,6 +47,15 @@ export const TOURS: Tour[] = [
 		]
 	},
 	{
+		id: 'fellowship', on: (path, search) => path === '/portal/aisf/' && !search.get('view'),
+		steps: [
+			{ at: 'card:Weekly attendance and feedback', title: 'Each week', text: 'After each session, rate it and say what you took away. Pick the week at the top to answer for an earlier one.' },
+			{ at: 'card:Cohort', title: 'Your cohort', text: 'When and where it meets, and who runs it.' },
+			{ at: 'card:Going to another session', title: 'Another session', text: 'If you can’t make your own session, pick another cohort’s that week. Its facilitators are told.' },
+			{ at: '.p-main a.out[href="/aisf/"]', title: 'Curriculum', text: 'The readings for every week.' }
+		]
+	},
+	{
 		id: 'board', on: (path, search) => path === '/portal/aisf/' && search.get('view') === 'attendance' && search.get('tab') === 'facilitators',
 		steps: [
 			{ at: '.p-main .board', title: 'Sessions this week', text: 'Each card is a session: its facilitators, whether each has said they can make it, and who is covering the session.' },
@@ -145,3 +154,5 @@ export const TOURS: Tour[] = [
 ];
 
 export const tourFor = (path: string, search: URLSearchParams) => TOURS.find(tour => tour.on(path, search));
+/** Every guide that fits the address. The page shown decides which of them has parts on the screen. */
+export const toursFor = (path: string, search: URLSearchParams) => TOURS.filter(tour => tour.on(path, search));
