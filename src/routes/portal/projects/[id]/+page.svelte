@@ -403,7 +403,7 @@
 						</section>
 					{/if}
 					{#if mine && project.status === 'active' && !automatic(project)}
-						<form class="p-card" on:submit|preventDefault={log}>
+						<form id="log" class="p-card log-form" on:submit|preventDefault={log}>
 							<header><h2>Log activity</h2></header>
 							<div class="p-pad p-stack">
 								<label class="p-field"><span>Short description</span><input class="p-input" bind:value={entry.text} required maxlength="2000" /></label>

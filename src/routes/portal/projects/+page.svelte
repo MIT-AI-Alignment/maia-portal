@@ -10,8 +10,8 @@
 	import Recent from './Recent.svelte';
 	import Select from '$lib/portal/components/Select.svelte';
 	import { db, me, peopleById, proposeProject, reviewProject } from '$lib/portal/store';
-	import { VISIBILITY, can, type Project, type Visibility } from '$lib/portal/model';
-	import { audience, contactOf, onProject } from '$lib/portal/projects';
+	import { TERM, VISIBILITY, can, type Project, type Visibility } from '$lib/portal/model';
+	import { audience, automatic, contactOf, onProject } from '$lib/portal/projects';
 	import { ago, dayKey } from '$lib/portal/format';
 
 	$: person = $me!;
@@ -27,6 +27,12 @@
 	// Alphabetical, whether or not you are on them; the Joined mark shows which are yours. Programs kept as
 	// projects (tool 'activity') are on the Programs page instead.
 	$: active = $db.projects.filter(p => p.status === 'active' && p.tool !== 'activity').sort((a, b) => a.name.localeCompare(b.name));
+	// Yours first, as larger cards with your own hours; then the rest.
+	$: yours = active.filter(p => onProject(p, person.id));
+	$: rest = active.filter(p => !onProject(p, person.id));
+	$: myEntries = (project: Project) => activity($db, project).filter(entry => entry.authorId === person.id && !entry.status);
+	$: myBars = (project: Project) => weekly(myEntries(project), weeks);
+	$: myLast = (project: Project) => myEntries(project).map(entry => entry.date).sort().at(-1);
 	$: proposed = $db.projects.filter(p => p.status === 'proposed');
 	$: closed = $db.projects.filter(p => p.status === 'closed');
 	// Logged hours plus the ones counted automatically (facilitated sessions).
@@ -114,6 +120,36 @@
 			</form>
 		{/if}
 
+		{#if yours.length}
+			<h2 class="section">Yours</h2>
+			<ul class="cards mine">
+				{#each yours as project (project.id)}
+					<li class="p-card yours">
+						<a class="head" href="/portal/projects/{project.id}/">
+							<i class={project.icon} aria-hidden="true"></i>
+							<h3>{project.name}</h3>
+							{#if project.leadIds.includes(person.id)}<span class="p-tag organizer">Lead</span>{/if}
+						</a>
+						<div class="figures">
+							<div class="stat">
+								<strong class="p-num">{total(myEntries(project), TERM.start)}<small>h</small></strong>
+								<span class="p-small p-muted">Yours, {TERM.label}</span>
+							</div>
+							<div class="stat">
+								<strong class="p-num quiet">{hours(project)}<small>h</small></strong>
+								<span class="p-small p-muted">Everyone</span>
+							</div>
+							<Spark values={myBars(project)} label="Your hours on {project.name}" />
+						</div>
+						<div class="foot2">
+							<span class="p-small p-muted">{myLast(project) ? `Last logged ${ago(myLast(project) + 'T12:00:00')}` : 'Nothing logged yet'}</span>
+							{#if !automatic(project) && !project.inactiveIds.includes(person.id)}<a class="p-btn small primary" href="/portal/projects/{project.id}/#log" title="Open the project and log what you did">Log hours</a>{/if}
+						</div>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+
 		{#if proposed.length}
 			<h2 class="section">Waiting for approval</h2>
 			<ul class="cards">
@@ -135,9 +171,9 @@
 			</ul>
 		{/if}
 
-		<h2 class="section">Active projects</h2>
+		<h2 class="section">{yours.length ? 'Other projects' : 'Active projects'}</h2>
 		<ul class="cards">
-			{#each active as project (project.id)}
+			{#each rest as project (project.id)}
 				{@const mine = onProject(project, person.id)}
 				{@const contact = contactOf(project)}
 				<li class="p-card p-pad card">
@@ -162,7 +198,7 @@
 					</p>
 				</li>
 			{:else}
-				<li class="p-card p-empty">No projects yet. Propose the first one.</li>
+				<li class="p-card p-empty">{yours.length ? 'No other projects.' : 'No projects yet. Propose the first one.'}</li>
 			{/each}
 		</ul>
 
@@ -186,6 +222,20 @@
 	.cols > * { min-width: 0; }
 	.actions { display: flex; justify-content: flex-end; gap: 8px; }
 	.actions.left { justify-content: flex-start; margin-top: 12px; }
+	.mine { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+	.yours { display: flex; flex-direction: column; gap: 16px; padding: 16px 18px; border-color: color-mix(in srgb, var(--maia-accent) 45%, var(--maia-border)); }
+	.yours .head { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; min-width: 0; }
+	.yours .head:hover h3 { color: var(--maia-accent); }
+	.yours .head i { color: var(--maia-accent); font-size: 16px; flex: none; }
+	.yours h3 { margin: 0; font-size: 17px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.yours .head .p-tag { margin-left: auto; }
+	.figures { display: flex; align-items: flex-end; gap: 28px; }
+	.figures :global(.spark) { margin-left: auto; margin-bottom: 4px; }
+	.stat { display: flex; flex-direction: column; gap: 2px; }
+	.stat strong { font-size: 32px; font-weight: 600; line-height: 1; }
+	.stat strong.quiet { font-size: 22px; color: var(--maia-muted); }
+	.stat small { font-size: 0.5em; margin-left: 2px; font-weight: 500; }
+	.foot2 { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; }
 	.section { font-size: 15px; margin: 28px 0 10px; }
 	.section:first-of-type { margin-top: 0; }
 	.cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }

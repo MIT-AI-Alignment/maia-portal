@@ -176,7 +176,7 @@
 		'/portal/': 'Your to-do list, what is coming up and your hours.',
 		'/portal/events/': 'Everything on MAIA’s calendars: talks, socials and member meetings. RSVP or register here.',
 		'/portal/forum/': 'Posts to read and discuss, polls, and forecasting questions scored on a leaderboard.',
-		'/portal/projects/': 'Every MAIA project. Join one, propose one, and log the hours you put in.',
+		'/portal/projects/': 'Your projects, where you log hours, and every other MAIA project.',
 		'/portal/programs/': 'The AISF fellowship, member meetings and the other programs MAIA runs.',
 		'/portal/meetings/': 'Upcoming member meetings, and how many you have been to this month.',
 		'/portal/people/': 'The member directory, and meetups: one-on-ones, weekly pairs and dinners.',
@@ -205,7 +205,6 @@
 	$: reviews = !!person && (can(person.role, 'approvals') || $db.cohorts.some(c => c.facilitatorIds.includes(person.id)) || directsAisf($db, person));
 	// Programs that are kept as projects (Doing Good in the Age of AGI) sit under Programs for the people on them.
 	$: joined = person ? $db.projects.filter(p => p.status === 'active' && onProject(p, person.id)).sort((a, b) => a.name.localeCompare(b.name)) : [];
-	$: mine = joined.filter(p => p.tool !== 'activity');
 	$: programs = [
 		...(fellow || runs ? [{
 			id: 'aisf', href: '/portal/aisf/', label: 'AISF', icon: 'fa-solid fa-graduation-cap', phone: !jobs,
@@ -217,15 +216,6 @@
 			views: otherPages(project, person!).map(item => ({ id: item.id, label: item.title })), home: '', base: `/portal/projects/${project.id}/`, param: 'page'
 		}))
 	];
-	$: projects = [
-		...mine.map((project): Entry => ({
-			id: project.id, href: `/portal/projects/${project.id}/`, label: project.name, icon: project.icon, phone: false,
-			// Beneath a project: its own pages (the Overview is on the project's page), and for the
-			// AISF logistics project, the AISF application review.
-			views: otherPages(project, person!).map(item => ({ id: item.id, label: item.title })),
-			home: '', base: `/portal/projects/${project.id}/`, param: 'page'
-		}))
-	];
 	$: general = [
 		{ href: '/portal/', label: 'Dashboard', short: 'Home', icon: 'fa-solid fa-house', phone: true },
 		{ href: '/portal/events/', label: 'Events', icon: 'fa-solid fa-calendar-days', phone: true },
@@ -234,6 +224,8 @@
 		can($me?.role, 'directory')
 			? { href: '/portal/people/', label: 'Community', icon: 'fa-solid fa-user-group', phone: true }
 			: { href: '/portal/meet/', label: 'Meetups', icon: 'fa-solid fa-mug-hot', phone: true },
+		// Projects: one entry, a page of cards with your own first and where you log hours.
+		...(jobs ? [{ href: '/portal/projects/', label: 'Projects', icon: 'fa-solid fa-shapes', phone: false }] : []),
 		// What only exec and Operations use: Applications, then Admin last.
 		...(reviews ? [{ href: '/portal/membership/', label: 'Applications', short: 'Apps', icon: 'fa-solid fa-user-check', phone: false }] : []),
 		// One entry for Operations (Food, for the Operations title and exec) and, for exec, its Checks tab.
@@ -248,9 +240,8 @@
 	// Each section's label opens a page listing all of them, so an empty section still leads somewhere.
 	$: sections = [
 		{ id: 'programs', href: '/portal/programs/', label: 'Programs', icon: 'fa-solid fa-person-chalkboard', phone: false, entries: programs },
-		...(jobs ? [{ id: 'projects', href: '/portal/projects/', label: 'Projects', icon: 'fa-solid fa-shapes', phone: false, entries: projects }] : [])
 	];
-	$: nav = [...general, ...sections, ...programs, ...projects];
+	$: nav = [...general, ...sections, ...programs];
 
 	// A count sits on an entry with something waiting.
 	$: waiting = person ? notices($db, person) : [];
@@ -259,7 +250,7 @@
 		'/portal/': [...waiting, ...(person ? [...prompts($db, person), ...calendarPrompts($db, person, data.calendars)] : [])].filter(n => !notOpen(person?.role, n.href.split(/[?#]/)[0])).length,
 		'/portal/meet/': waiting.filter(n => n.href === '/portal/meet/').length,
 		'/portal/people/': waiting.filter(n => n.href === '/portal/meet/').length,
-		'/portal/projects/': waiting.filter(n => n.href === '/portal/projects/').length,
+		'/portal/projects/': waiting.filter(n => n.href.startsWith('/portal/projects/') && !programs.some(p => n.href === p.href)).length,
 		'/portal/membership/': waiting.filter(n => n.href === '/portal/membership/').length,
 		'/portal/aisf/': waiting.filter(n => n.href.startsWith('/portal/aisf/')).length,
 		...Object.fromEntries(joined.map(p => [`/portal/projects/${p.id}/`, waiting.filter(n => n.href === `/portal/projects/${p.id}/`).length]))
@@ -314,7 +305,7 @@
 		item.href?.startsWith('/portal/aisf/?view=') ? url.pathname === '/portal/aisf/' && (url.searchParams.get('view') ?? (person ? aisfHome($db, person) : '')) === item.id :
 		item.href ? url.pathname + url.search === item.href : current(entry.base, url.pathname) && (url.searchParams.get(entry.param) ?? entry.home) === item.id;
 	const current = (href: string, path: string) =>
-		href === '/portal/' || href === '/portal/projects/' ? path === href : path.startsWith(href) || (href === '/portal/events/' && path.startsWith('/portal/attendance/')) || (href === '/portal/people/' && path.startsWith('/portal/meet/'));
+		href === '/portal/' ? path === href : href === '/portal/projects/' ? path.startsWith(href) && !programs.some(p => path.startsWith(p.href)) : path.startsWith(href) || (href === '/portal/events/' && path.startsWith('/portal/attendance/')) || (href === '/portal/people/' && path.startsWith('/portal/meet/'));
 
 </script>
 
