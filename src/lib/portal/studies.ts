@@ -44,11 +44,12 @@ export const classOf = (year: string) => year.match(/^bachelor\S* (20\d\d)$/i)?.
 /** The year in any portal `year`: an undergraduate's class, or the year a graduate student expects to finish. */
 export const yearIn = (year: string) => year.match(/\b(20\d\d)$/)?.[1] ?? '';
 
-/** A `year` as people read it, "Class of" for everyone: "Class of 2029", "Class of 2027 (PhD)". A degree with no year stays as it is ("PhD"). */
+/** A `year` as people read it: "Class of 2029" for undergraduates, the degree and year for graduate students ("MEng 2027",
+ * "PhD 2028", "PhD"). Anything else (not at MIT, staff, a degree with no year, text that names no degree) is left blank. */
 export const yearLabel = (year: string) => {
 	if (classOf(year)) return `Class of ${classOf(year)}`;
-	const degree = year.replace(/\s*\b20\d\d$/, '').trim();
-	return yearIn(year) ? `Class of ${yearIn(year)}${degree ? ` (${degree})` : ''}` : year;
+	const [, degree, digits] = plainYear(year.trim()).match(/^(Master's|MEng|PhD|Postdoc)(?: (20\d\d))?$/) ?? [];
+	return degree ? [degree, digits].filter(Boolean).join(' ') : '';
 };
 
 /** When someone expects to graduate: "May 2028", or "Dec 2027" for an undergraduate finishing at the end of a fall term.
@@ -60,18 +61,11 @@ export const graduates = (p: Studies) => {
 
 type Studies = { year: string; gradYear?: number | null; gradTerm?: 'December' | null };
 
-/** Degree and class as shown on a profile, with when they graduate where it is not May of their class year. */
-export const studiesLine = (p: Studies) =>
-	classOf(p.year) && (p.gradTerm === 'December' || (p.gradYear && Number(classOf(p.year)) !== p.gradYear)) ? `${yearLabel(p.year)}, graduating ${graduates(p)}` : yearLabel(p.year);
-
-/** Class and graduation together for a one-line column, the month always named: "Class of 2027 (May)",
- * "Class of 2028 (Dec 2027)", "Class of 2029 (May 2028)", "Class of 2028 (PhD, May)". A degree with no year stays as it is. */
-export const classAndGraduation = (p: Studies) => {
-	const when = graduates(p);
-	if (!when) return yearLabel(p.year);
-	const [month, year] = when.split(' ');
-	const said = classOf(p.year) || yearIn(p.year);
-	const term = year === said ? month : when;
-	const degree = classOf(p.year) ? '' : p.year.replace(/\s*\b20\d\d$/, '').trim();
-	return `Class of ${said} (${[degree, term].filter(Boolean).join(', ')})`;
+/** Degree and class as shown on a profile, with when they expect to graduate: "Class of 2029, expected May 2028",
+ * "MEng, expected May 2027". */
+export const studiesLine = (p: Studies) => {
+	const label = yearLabel(p.year);
+	const when = label && graduates(p);
+	if (!when) return label;
+	return `${classOf(p.year) ? label : label.replace(/ 20\d\d$/, '')}, expected ${when}`;
 };

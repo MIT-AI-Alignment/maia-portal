@@ -159,10 +159,7 @@
 			{/if}
 		</div>
 
-		<section class="help">
-			<h2>Think you should have an account?</h2>
-			<a class="p-btn small" href={SUPPORT_FORM}>Request an account</a>
-		</section>
+		<a class="help" href={SUPPORT_FORM}>Can't sign in?</a>
 
 		{#if server.devPeople}
 			<div class="examples">
@@ -234,8 +231,8 @@
 	.logo img { height: 40px; width: auto; }
 	.examples { display: flex; flex-direction: column; gap: 8px; }
 	.examples p { margin: 0; }
-	.help { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-	.help h2 { margin: 0; font-size: 15px; }
+	.help { align-self: center; font-size: 14px; color: var(--maia-muted); text-decoration: underline; text-underline-offset: 3px; }
+	.help:hover { color: inherit; }
 	.who { display: flex; align-items: center; gap: 8px; min-width: 0; }
 	strong { font-weight: 600; }
 </style>

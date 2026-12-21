@@ -12,6 +12,8 @@ const keyFormat = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'nume
 const date = (value: string | Date) =>
 	value instanceof Date ? value : new Date(value.length === 10 ? value + 'T12:00:00Z' : value);
 
+// A bio is one paragraph: line breaks, including ones saved before they were taken out, read as spaces.
+export const oneLine = (text: string) => text.replace(/\s*\n\s*/g, ' ').trim();
 export const day = (value: string | Date) => dayFormat.format(date(value));
 /** "Nov 24", with the year added when it is not this year. */
 export const shortDay = (value: string | Date) =>

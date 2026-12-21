@@ -11,7 +11,7 @@
 	import { formsFor } from '$lib/portal/forms';
 	import { FOLDER_URL, bookUrl } from '$lib/portal/handbook';
 	import Select from '$lib/portal/components/Select.svelte';
-	import { shortDay } from '$lib/portal/format';
+	import { oneLine, shortDay } from '$lib/portal/format';
 	import { DIETARY, joinDietary, splitDietary } from '$lib/portal/dietary';
 	import HistoryView from '$lib/portal/components/HistoryView.svelte';
 	import { roleTerms } from '$lib/portal/history';
@@ -47,12 +47,12 @@
 		loaded = person.id;
 		// Only values from the lists are editable; anything older stays on file until replaced.
 		const { choices, other } = splitDietary(person.dietary);
-		profile = { name: person.name, year: YEARS.includes(plainYear(person.year)) ? plainYear(person.year) : '', grad: gradValue(person.gradYear ?? Number(classOf(person.year)), person.gradTerm), bio: person.bio ?? '', diet: choices, dietOther: other };
+		profile = { name: person.name, year: YEARS.includes(plainYear(person.year)) ? plainYear(person.year) : '', grad: gradValue(person.gradYear ?? Number(classOf(person.year)), person.gradTerm), bio: oneLine(written(person.bio ?? '')), diet: choices, dietOther: other };
 		reachAt = { contactEmail: person.contactEmail ?? '', inviteEmail: person.inviteEmail ?? '', phone: phoneFormat(person.phone ?? '') };
 		notify = { email: notifiedBy(person, 'email'), slack: notifiedBy(person, 'slack') };
 		courses = listed(person.course);
 	}
-	// Shown in gray in an empty bio. Older bios may still hold these lines from the template button; one left as it is says nothing, so it is dropped on saving.
+	// Shown in gray in an empty bio. Older bios may still hold these lines, one per line, from the template button; one left as it is says nothing, so it is dropped on saving.
 	const BIO = ["I'm working on…", 'I want to learn more about…', 'Ask me about…', 'Outside of MAIA, I…'];
 	const starts = ["I'm working on", 'I want to learn more about', 'Ask me about', 'Outside of MAIA, I'];
 	const written = (bio: string) => bio.split('\n').filter(line => !line.trim() || !starts.includes(line.trim())).join('\n').trim();
@@ -83,7 +83,7 @@
 		const studies = year !== was || gradYear !== (person.gradYear ?? (Number(classOf(person.year)) || null)) || gradTerm !== (person.gradTerm ?? null) ? { gradYear, gradTerm } : {};
 		// A course written in before there was a list stays on file until one from the list replaces it.
 		const course = courses.join() === listed(person.course).join() ? person.course : courses.join(', ');
-		profile.bio = written(profile.bio);
+		profile.bio = oneLine(written(profile.bio));
 		updateProfile({ name: profile.name.trim() || person.name, year, ...studies, course, bio: profile.bio, dietary: joinDietary(profile.diet, profile.dietOther) });
 		// The button itself confirms: it settles into "Saved" for two seconds, then comes back.
 		saved = true;
@@ -250,7 +250,7 @@
 					</div>
 				</div>
 				<label class="p-field"><span>Allergies or anything else <span class="p-muted">(optional)</span></span><input class="p-input" type="text" bind:value={profile.dietOther} on:input={() => (saved = false)} maxlength="180" /></label>
-				<label class="p-field"><span>Bio</span><textarea class="p-input" rows="4" bind:value={profile.bio} on:input={() => (saved = false)} maxlength="500" placeholder={BIO.join('\n')}></textarea></label>
+				<label class="p-field"><span>Bio</span><textarea class="p-input" rows="4" bind:value={profile.bio} on:keydown={event => event.key === 'Enter' && event.preventDefault()} on:input={() => { profile.bio = profile.bio.replace(/\s*\n\s*/g, ' '); saved = false; }} maxlength="500" placeholder={BIO.join(' ')}></textarea></label>
 				{#if courses.length}<p class="p-small p-muted chosen">{courses.map(code => (COURSES[code] === code ? code : `${code} ${COURSES[code]}`)).join(', ')}</p>{/if}
 				<div class="save">
 					<button title="Save your profile" class="p-btn primary" class:done={saved} type="submit" disabled={saved}>

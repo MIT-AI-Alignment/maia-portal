@@ -1,11 +1,11 @@
 <script lang="ts">
 	// What a profile card says about someone: who they are, what they do at MAIA, their bio.
 	// The same body is shown in the side panel when a name is clicked (ProfileCard) and when it is hovered (HoverCard).
-	import { studiesLine } from '$lib/portal/studies';
+	import { graduates, yearLabel } from '$lib/portal/studies';
 	import { majorLabel } from '$lib/portal/courses';
 	import { page } from '$app/stores';
 	import { db, me } from '../store';
-	import { ago, day, time } from '../format';
+	import { ago, day, oneLine, time } from '../format';
 	import { involvement } from '../history';
 	import { can, standing, type Person } from '../model';
 	import { MEETINGS_PER_MONTH, lastMonths, monthRecord } from '../meetings';
@@ -32,11 +32,12 @@
 	<div>
 		<strong>{person.name}</strong>
 		{#if person.titles?.length}<div class="p-small">{person.titles.join(', ')}</div>{/if}
-		<div class="p-small p-muted">{[studiesLine(person), majorLabel(person.course)].filter(Boolean).join(', ')}</div>
+		<div class="p-small p-muted">{[yearLabel(person.year), majorLabel(person.course)].filter(Boolean).join(', ')}</div>
+		{#if yearLabel(person.year) && graduates(person)}<div class="p-small p-muted">Expected {graduates(person)}</div>{/if}
 	</div>
 	<RoleTag role={person.role} standing={standing(person)} />
 </div>
-{#if person.bio}<p class="bio">{person.bio}</p>{/if}
+{#if person.bio}<p class="bio">{oneLine(person.bio)}</p>{/if}
 {#if leads.length}
 	<p class="p-small"><span class="p-muted">Leads</span> {#each leads as project, i}{i ? ', ' : ''}<a class="p-link" href="/portal/projects/{project.id}/">{project.name}</a>{/each}</p>
 {/if}
@@ -63,7 +64,7 @@
 <style>
 	.head { display: flex; align-items: flex-start; gap: 10px; }
 	.head > div { flex: 1; min-width: 0; }
-	.bio { margin: 10px 0 0; font-size: 14px; white-space: pre-line; }
+	.bio { margin: 10px 0 0; font-size: 14px; }
 	p.p-small { margin: 10px 0 0; }
 	.past { list-style: none; margin: 10px 0 0; padding: 0; }
 	.foot { display: flex; align-items: center; gap: 8px; margin-top: 10px; }

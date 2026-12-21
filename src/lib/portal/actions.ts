@@ -10,6 +10,7 @@ import { activity } from './activity.ts';
 import { ALL_MEMBERS, addsForAll, canEditEvent, eventProjects, isKind } from './events.ts';
 import { COURSES, YEARS } from './courses.ts';
 import { classOf } from './studies.ts';
+import { oneLine } from './format.ts';
 import { dinnerGroups, encode, matchByAvailability, pairFellows, pairUp, sharedSlots, stretches, week } from './pairing.ts';
 import type {
 	Standing,
@@ -199,7 +200,7 @@ export const ACTIONS = {
 			course: patch.course === me.course ? me.course : courses.join(', '),
 			phone: patch.phone === undefined ? me.phone : text(patch.phone, 24).replace(/[^0-9+() -]/g, '') || undefined,
 			channelsOff: channelsOff(patch.channelsOff, me.channelsOff),
-			bio: patch.bio === undefined ? me.bio : text(patch.bio, 500) || undefined,
+			bio: patch.bio === undefined ? me.bio : text(typeof patch.bio === 'string' ? oneLine(patch.bio) : '', 500) || undefined,
 			dietary: patch.dietary === undefined ? me.dietary : text(patch.dietary, 200) || undefined,
 			contactEmail: patch.contactEmail === undefined ? me.contactEmail : address(patch.contactEmail),
 			inviteEmail: patch.inviteEmail === undefined ? me.inviteEmail : address(patch.inviteEmail)

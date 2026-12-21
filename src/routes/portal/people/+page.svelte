@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { classAndGraduation, studiesLine, yearIn } from '$lib/portal/studies';
+	import { studiesLine, yearIn, yearLabel } from '$lib/portal/studies';
 	import { majorLabel } from '$lib/portal/courses';
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
@@ -10,6 +10,7 @@
 	const ORDER: Standing[] = ['active', 'inactive', 'alum'];
 	const stand = (id: string, to: unknown) => setStanding(id, to as Standing);
 	import { involvement } from '$lib/portal/history';
+	import { oneLine } from '$lib/portal/format';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import RoleTag from '$lib/portal/components/RoleTag.svelte';
 	import { goto } from '$app/navigation';
@@ -125,11 +126,11 @@
 								<Avatar name={p.name} />
 								<div class="ident">
 									<span class="name"><Who id={p.id} />{p.id === person.id ? ' (you)' : ''}</span>
-									<span class="p-small p-muted cut" title={[studiesLine(p), p.course].filter(Boolean).join(', ')}>{[classAndGraduation(p), majorLabel(p.course)].filter(Boolean).join(', ')}</span>
+									<span class="p-small p-muted cut" title={[studiesLine(p), p.course].filter(Boolean).join(', ')}>{[yearLabel(p.year), majorLabel(p.course)].filter(Boolean).join(', ')}</span>
 								</div>
 							</div>
 							{#if p.titles?.length}<p class="titles p-small">{p.titles.join(', ')}</p>{/if}
-							{#if p.bio}<p class="bio p-small">{p.bio}</p>{/if}
+							{#if p.bio}<p class="bio p-small">{oneLine(p.bio)}</p>{/if}
 							<div class="foot">
 								{#if editing && canEdit && p.id !== person.id}
 									<span class="set"><Select small value={p.role} options={ROLE_OPTIONS} label="Role for {p.name}" on:change={event => change(p.id, event.detail)} />
@@ -166,9 +167,9 @@
 									</span>
 									<!-- Titles (Operations, leads and so on) are hidden here for now; they are still kept on each person. -->
 								</td>
-								<td class="cut" title={studiesLine(p)}>{classAndGraduation(p)}</td>
+								<td class="cut" title={studiesLine(p)}>{yearLabel(p.year)}</td>
 								<td class="cut" title={p.course}>{majorLabel(p.course)}</td>
-								<td class="cut p-muted" title={p.bio}>{p.bio ?? ''}</td>
+								<td class="cut p-muted" title={oneLine(p.bio ?? '')}>{oneLine(p.bio ?? '')}</td>
 							</tr>
 						{/each}
 					</tbody>
@@ -200,7 +201,7 @@
 	/* One line per person. Columns hold their width; long text is cut with an ellipsis and the card has the rest. */
 	.list { table-layout: fixed; }
 	.c-name { width: 36%; }
-	.c-year { width: 230px; }
+	.c-year { width: 170px; }
 	.c-major { width: 140px; }
 	.editing .c-name { width: 44%; }
 	.who :global(.p-tag), .who .set { flex: none; }
