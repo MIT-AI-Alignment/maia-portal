@@ -60,15 +60,7 @@ async function everyonesPromptness(d: Database): Promise<Record<string, Promptne
 /** Null when the site has no portal database: the portal then runs as a browser-only demo. */
 async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): Promise<PortalServer | null> {
 	if (!configured()) return null;
-	// New applications from the form are pulled in alongside, never in the way of the page:
-	// a visit shows what the portal has, and the next one shows what the sync brought.
-	// waitUntil keeps the function alive on Vercel until the sync is done; elsewhere it changes nothing.
-	waitUntil(syncMemberApplications() ?? Promise.resolve());
-	waitUntil(pullDietary() ?? Promise.resolve());
-	waitUntil(syncPhotos() ?? Promise.resolve());
-	// The weekly rounds are made after the page is answered too: whoever opens the portal first after one
-	// falls due sees it on their next visit or within 15 seconds (store.ts refresh), and nobody waits on it.
-	waitUntil(runDueRounds());
+	const started = Date.now();
 	// Everything the page needs is asked for at once, not one after another: each is a round trip to the database.
 	const [d, own] = await Promise.all([loadDatabase(sql()), signedIn(cookies)]);
 	const [as, viewAs, viewAsAnyone] = await Promise.all([viewingAs(cookies, own), maySwitch(own), mayViewAnyone(own)]);
@@ -84,6 +76,16 @@ async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): P
 		execHere ? lastSeen() : undefined,
 		execHere ? everyonesPromptness(d) : undefined
 	]);
+	const took = Date.now() - started;
+	if (took > 800) console.log(`Portal data took ${took} ms`);
+	// New applications from the form, dietary needs, photos and the weekly rounds are brought in once the page has
+	// what it needs, so they never queue ahead of it for the database. A visit shows what the portal has, and the
+	// next one (or the 15-second refresh, store.ts) shows what they brought. waitUntil keeps the function alive
+	// on Vercel until they are done; elsewhere it changes nothing.
+	waitUntil(syncMemberApplications() ?? Promise.resolve());
+	waitUntil(pullDietary() ?? Promise.resolve());
+	waitUntil(syncPhotos() ?? Promise.resolve());
+	waitUntil(runDueRounds());
 	return {
 		state: person ? view(d, person) : EMPTY,
 		meId: person?.id ?? null,
