@@ -20,8 +20,9 @@
 	// David alone is also offered every real person (session.ts); looking through one is read-only.
 	$: viewAnyone = !!($page.data.portal as { viewAsAnyone?: boolean } | null)?.viewAsAnyone;
 	let who = '';
+	// Leave out records whose name is still an email address, like the "[Mailinglist]" ones.
 	$: anyone = viewAnyone
-		? $db.people.filter(p => !isExample(p.id) && p.id !== person.id && p.name.toLowerCase().includes(who.trim().toLowerCase())).sort((a, b) => a.name.localeCompare(b.name))
+		? $db.people.filter(p => !isExample(p.id) && p.id !== person.id && !p.name.includes('@') && p.name.toLowerCase().includes(who.trim().toLowerCase())).sort((a, b) => a.name.localeCompare(b.name))
 		: [];
 	// When each person last opened the portal, newest first: sent to exec only (seen.ts).
 	$: seen = ($page.data.portal as { lastSeen?: Record<string, string> } | null)?.lastSeen;
