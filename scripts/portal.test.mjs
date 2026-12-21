@@ -1364,7 +1364,7 @@ test('Atlas lists a facilitator’s fellows who applied and wait on their feedba
 	const mine = (list) => list.filter(r => r.key.startsWith(`fellowapps:${facilitator}:`));
 	const [first, ...more] = mine(reminders(d, now));
 	assert.equal(more.length, 0, 'one message, however many applied');
-	assert.ok(first.open && first.href === '/portal/aisf/?view=membership');
+	assert.ok(first.open && first.href === '/portal/membership/');
 	assert.ok(first.text.includes(fellows[0].name) && first.text.includes(fellows[1].name) && !first.text.includes(fellows[2].name), 'only the ones without their feedback');
 	// Told about those: nothing more the same day or later, until someone else applies.
 	const sent = new Set([first.key]);
