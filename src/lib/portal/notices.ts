@@ -61,7 +61,7 @@ export function notices(d: Database, person: Person, now = new Date()): Notice[]
 			const quiet = daysQuiet(project, person.id, now, activity(d, project, now));
 			return quiet >= NUDGE_DAYS
 				? [{ kind: 'projectUpdate' as const, text: `${project.name}: log your activity`, note: `Last entry ${quiet} days ago`, href: `/portal/projects/${project.id}/`, action: 'Log activity', ask: `log:${project.id}`,
-					say: `You have not logged activity on ${project.name} for ${quiet} days. Log your activity, or mark yourself inactive on the project. You will be marked inactive after ${GRACE_DAYS} more days.`,
+					say: `You have not logged activity on ${project.name} for ${quiet} days. Log your activity, or mark yourself inactive on the project. If nothing is logged in ${GRACE_DAYS} days, you will be marked inactive.`,
 					choices: [{ action: 'Log activity', href: `/portal/projects/${project.id}/` },
 						{ action: 'Mark myself inactive', href: `/portal/projects/${project.id}/`, do: { name: 'setProjectActive' as const, args: [project.id, false], done: `You are marked inactive on ${project.name}.` } }] }] : [];
 		}),

@@ -510,8 +510,9 @@ export type ChartSpec = {
 	kind: 'bar' | 'line';
 };
 
-/** Everyone on a project is asked for a logbook entry after this many days without one. */
-export const NUDGE_DAYS = 10;
+/** Everyone on a project is asked for a logbook entry after this many days without one. Three days later (GRACE_DAYS)
+ * they are marked inactive, so ten days without activity in all. */
+export const NUDGE_DAYS = 7;
 
 // Where a project talks. The portal keeps records; conversation happens in Slack.
 // People added to a project are added to its Slack channel. Its Drive folder is only a link: sharing is done in Drive.
