@@ -25,10 +25,12 @@ function channelsOff(asked: unknown, was: Contact[] | undefined): Contact[] | un
 	return off.length < Object.keys(CONTACT).length ? off : was;
 }
 
-/** Who may check people in to an event: organizers, and the people on the event's own project. */
+/** Who may check people in to an event: organizers and exec, whoever added it (its host), and the leads and
+ * others on the event's own project. */
 export function runsCheckin(d: Database, me: Person, eventId: string): boolean {
-	const project = d.projects.find(p => p.id === d.events.find(e => e.id === eventId)?.projectId);
-	return can(me.role, 'checkin') || (!!project && onProject(project, me.id));
+	const event = d.events.find(e => e.id === eventId);
+	const project = d.projects.find(p => p.id === event?.projectId);
+	return can(me.role, 'checkin') || event?.createdBy === me.id || (!!project && onProject(project, me.id));
 }
 
 export type Ctx = { d: Database; me: Person; uid: () => string; now: () => string };
