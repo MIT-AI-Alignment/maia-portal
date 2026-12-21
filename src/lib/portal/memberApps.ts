@@ -157,7 +157,7 @@ const ASKED: Record<'old' | 'new', [string, string][]> = {
 /** Whether a Decision in the table accepts, turns down, or leaves the application open. A referral to AISF
  * ("Refer to AISF (auto-approved)", "Do AISF") turns membership down: the place it promises is in AISF. */
 export const decided = (decision: string): MembershipApplication['status'] =>
-	decision === 'Accept' ? 'approved' : /reject|AISF/i.test(decision) ? 'declined' : 'pending';
+	/^Accept\b/.test(decision) ? 'approved' : /reject|AISF/i.test(decision) ? 'declined' : 'pending';
 
 const reviewersNamed = (name: string, people: Person[]) => people.filter(p => (p.role === 'organizer' || p.role === 'exec') && first(p.name) === first(name));
 /** The reviewer whose columns carry this first name: the one organizer or exec called that, else the name itself. */
@@ -166,10 +166,14 @@ function reviewerOf(name: string, people: Person[]) {
 	return match.length === 1 ? match[0].id : name;
 }
 
-/** The one cell a final decision saved in the portal goes to: the row's Decision, the option or empty. Null when
- * there is nothing to write. "Send decision email" is never among them, so saving a decision sends nothing. */
-export const finalCells = (m: MembershipApplication): { Decision: string | null } | null =>
-	m.airtable?.row && m.airtable.finalPending ? { Decision: m.airtable.final || null } : null;
+/** The cells a final decision and a review status saved in the portal go to: the row's Decision and Review status,
+ * each the option or empty. Null when there is nothing to write. "Send decision email" is never among them, so
+ * saving a decision sends nothing. */
+export function finalCells(m: MembershipApplication): Record<string, string | null> | null {
+	const a = m.airtable;
+	if (!a?.row || (!a.finalPending && !a.stagePending)) return null;
+	return { ...(a.finalPending ? { Decision: a.final || null } : {}), ...(a.stagePending ? { 'Review status': a.stage || null } : {}) };
+}
 
 /** The two cells a reviewer's rating and comment go to: "<First name> rating" and "<First name> comments".
  * Null for someone who does not review, or whose first name another reviewer shares. */
@@ -216,7 +220,7 @@ export function tableApplication(record: AirtableRecord, people: Person[], today
 		airtable: {
 			// Notes is the column exec write in. On rows of earlier terms it already repeats the older notes columns.
 			notes: [f.Notes, f['Notes (Please put your name after your note)'], f['Notes (Ops Hub Applications)']].map(note => String(note ?? '').trim()).find(Boolean),
-			interview: String(f['Interview Notes'] ?? '').trim() || undefined, initial: cell('Initial Decision') || undefined, final: final || undefined,
+			interview: String(f['Interview Notes'] ?? '').trim() || undefined, initial: cell('Initial Decision') || undefined, final: final || undefined, stage: cell('Review status') || undefined,
 			maiaId: cell('MAIA ID') || undefined, row: record.id, emailedAt: cell('Decision Email Sent').slice(0, 10) || undefined,
 			flag: f['Needs exec review'] ? String(f['Review flag'] ?? '').trim() || 'Flagged in Airtable with no reason given.' : undefined,
 			school: cell('School') || undefined, year: cell('Year') || undefined, major: cell('Major') || undefined, took: took(f['How long did you take to complete this application?']), interests: interestsOf(f),
@@ -284,7 +288,8 @@ export function mergeApplication(fresh: MembershipApplication, known: Membership
 		airtable: {
 			...fresh.airtable, maiaId: fresh.airtable?.maiaId ?? known?.airtable?.maiaId, past: known?.airtable?.past, pastFlagged: known?.airtable?.pastFlagged,
 			// A final decision saved here that has not reached the Decision column yet stays until it has.
-			...(known?.airtable?.finalPending ? { final: known.airtable.final, finalPending: true as const } : {})
+			...(known?.airtable?.finalPending ? { final: known.airtable.final, finalPending: true as const } : {}),
+			...(known?.airtable?.stagePending ? { stage: known.airtable.stage, stagePending: true as const } : {})
 		}
 	};
 }

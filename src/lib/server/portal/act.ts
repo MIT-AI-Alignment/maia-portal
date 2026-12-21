@@ -52,7 +52,7 @@ export async function perform(personId: string, name: string, args: unknown[], n
 		if (!examples) grant = [d, next];
 		if (!examples && name === 'setRegister') attendance = { d: next, byName: me.name };
 		if (!examples && name === 'giveContext') feedback = next;
-		if (!examples && (name === 'weighIn' || name === 'decideMembership')) review = next;
+		if (!examples && (name === 'weighIn' || name === 'decideMembership' || name === 'stageMembership')) review = next;
 		return { state: view(next, next.people.find(p => p.id === personId) ?? me), changed: true };
 	});
 	// Once the change is saved: anyone it added to a project is added to that project's Slack channel.

@@ -11,8 +11,8 @@
 	// Membership view, only applicants from your own cohorts, even for exec who facilitate).
 	import Select from '$lib/portal/components/Select.svelte';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
-	import { db, decideMembership, giveContext, me, peopleById, weighIn } from '$lib/portal/store';
-	import { CONTEXT_AXES, FINAL_DECISIONS, PERCENTILES, STANCES, TERM, can, currentWeek, type ContextAxis, type MembershipApplication, type RegisterStatus } from '$lib/portal/model';
+	import { db, decideMembership, giveContext, me, peopleById, stageMembership, weighIn } from '$lib/portal/store';
+	import { CONTEXT_AXES, FINAL_DECISIONS, PERCENTILES, REVIEW_STAGES, STANCES, TERM, can, currentWeek, type ContextAxis, type MembershipApplication, type RegisterStatus } from '$lib/portal/model';
 	import { WEEKS, runsAisf } from '$lib/portal/aisf';
 	import { shortTerm } from '$lib/portal/history';
 	import { decided, essayParts } from '$lib/portal/memberApps';
@@ -217,6 +217,14 @@
 		return [{ value: '', label: 'Not set' }, ...(current && !listed.includes(current) ? [current] : []).concat(listed).map(option => ({ value: option, label: option }))];
 	};
 	const decide = (m: MembershipApplication, option: string) => option !== finalOf(m) && decideMembership(m.id, option || null);
+	// Where it stands before the final decision: in review, interviewing or discussing.
+	const stageOf = (m: MembershipApplication) => m.airtable?.stage ?? '';
+	const stageOptions = (m: MembershipApplication) => {
+		const current = stageOf(m);
+		const listed: string[] = [...REVIEW_STAGES];
+		return [{ value: '', label: 'Not set' }, ...(current && !listed.includes(current) ? [current] : []).concat(listed).map(option => ({ value: option, label: option }))];
+	};
+	const restage = (m: MembershipApplication, option: string) => option !== stageOf(m) && stageMembership(m.id, option || null);
 
 	// A link from the facilitator view (?open=<application>) opens that application here, in exec mode.
 	onMount(async () => {
@@ -327,7 +335,7 @@
 					{#if exec && hideOthers}<span class="p-small p-muted votes cut">{#if yours}<span class="chip dot" style:background={color(yours.stance)} title="You: {yours.stance}"></span>Reviewed{:else}Not reviewed by you{/if}</span>
 					{:else if exec}<span class="p-small p-muted votes cut">{#each application.reviews as review}<span class="chip dot" style:background={color(review.stance)} title="{reviewer(review.by)}: {review.stance}"></span>{/each}{#if application.reviews.length}{application.reviews.length} {application.reviews.length === 1 ? 'review' : 'reviews'}{#if lean(application)}, <span class="p-num">{lean(application)}</span>{/if}{:else}No reviews{/if}</span>{/if}
 					<span class="p-small p-muted applied cut" title="Date they applied">Applied {shortDay(application.at)}</span>
-					<span class="p-small status cut" class:p-ok={application.status === 'approved'} class:p-bad={application.status === 'declined'} title={application.airtable?.emailedAt ? `Decision email sent ${shortDay(application.airtable.emailedAt)}` : application.status === 'pending' ? 'No decision email sent yet' : 'No decision email found'}>{held(application) ? 'Decision set, email not sent' : STATUS[application.status]}{#if application.airtable?.emailedAt}<span class="p-muted emailed">, emailed {shortDay(application.airtable.emailedAt)}</span>{/if}</span>
+					<span class="p-small status cut" class:p-ok={application.status === 'approved'} class:p-bad={application.status === 'declined'} title={application.airtable?.emailedAt ? `Decision email sent ${shortDay(application.airtable.emailedAt)}` : application.status === 'pending' ? 'No decision email sent yet' : 'No decision email found'}>{held(application) ? 'Decision set, email not sent' : exec && application.status === 'pending' && !finalOf(application) && stageOf(application) ? stageOf(application) : STATUS[application.status]}{#if application.airtable?.emailedAt}<span class="p-muted emailed">, emailed {shortDay(application.airtable.emailedAt)}</span>{/if}</span>
 					<i class="fa-solid fa-chevron-{expanded ? 'up' : 'down'}" aria-hidden="true"></i>
 				</button>
 
@@ -432,7 +440,9 @@
 							</form>
 
 							<div class="box">
-								<h3>Final decision</h3>
+								<h3>Status</h3>
+								<Select label="Review status of {application.name}" placeholder="Not set" value={stageOf(application)} options={stageOptions(application)} on:change={event => restage(application, String(event.detail))} />
+								<h3 class="then">Final decision</h3>
 								<Select label="Final decision on {application.name}" placeholder="Not set" value={finalOf(application)} options={decisionOptions(application)} on:change={event => decide(application, String(event.detail))} />
 								<p class="p-small p-muted emailed-line">{#if application.airtable?.emailedAt}Decision email sent {shortDay(application.airtable.emailedAt)}{:else}Decision email not sent{/if}</p>
 							</div>
@@ -628,6 +638,7 @@
 	.past li > span:first-child { flex: 1 1 50%; min-width: 50%; overflow-wrap: anywhere; }
 	.past li > span:last-child:not(:first-child) { flex: 0 1 auto; max-width: 50%; text-align: right; overflow-wrap: anywhere; }
 	.emailed-line { margin-top: 10px !important; }
+	.box h3.then { margin-top: 16px; }
 	.decisions { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px !important; color: var(--maia-muted); }
 	/* One box per week, sharing the full width. */
 	.weeks { list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin: 8px 0; padding: 0; }

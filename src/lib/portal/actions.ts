@@ -4,7 +4,7 @@
 // one that counts, so each action checks the actor's permissions itself and
 // treats its arguments as untrusted.
 import { SCORE_FLOOR, scoreOf } from './karma.ts';
-import { AUDIENCES, NUDGE_DAYS, mayAnswer, pollOpen, driveFolder, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, MEASURES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, VISIBILITY, can, directsAisf } from './model.ts';
+import { AUDIENCES, NUDGE_DAYS, mayAnswer, pollOpen, driveFolder, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, REVIEW_STAGES, MEASURES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, VISIBILITY, can, directsAisf } from './model.ts';
 import { GRACE_DAYS, automatic, canSeeProject, daysQuiet, editsEntry, iconFor, leadsProject, onProject, PROJECT_ICONS } from './projects.ts';
 import { activity } from './activity.ts';
 import { canEditEvent, eventProjects, isKind } from './events.ts';
@@ -564,6 +564,17 @@ export const ACTIONS = {
 		const value = decision ? String(decision) : '';
 		if (!application || (value && !(FINAL_DECISIONS as readonly string[]).includes(value))) return;
 		const airtable = { ...application.airtable, final: value || undefined, finalPending: true as const };
+		return { ...d, membership: d.membership.map(m => (m.id === id ? { ...m, airtable } : m)) };
+	},
+
+	/** An exec member's review status for a membership application (REVIEW_STAGES), or none. Written to the row's
+	 * Review status column like a final decision. */
+	stageMembership({ d, me }: Ctx, id: string, stage?: string | null): Out {
+		if (!can(me.role, 'approvals')) return;
+		const application = d.membership.find(m => m.id === id);
+		const value = stage ? String(stage) : '';
+		if (!application || (value && !(REVIEW_STAGES as readonly string[]).includes(value))) return;
+		const airtable = { ...application.airtable, stage: value || undefined, stagePending: true as const };
 		return { ...d, membership: d.membership.map(m => (m.id === id ? { ...m, airtable } : m)) };
 	},
 

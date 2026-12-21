@@ -65,8 +65,9 @@ const same = (a: Review, b: Review) => a.by === b.by && a.stance === b.stance &&
 export async function pushReviews(d: Database, applicationId?: string): Promise<{ written: number; waiting: number }> {
 	const people = d.people.filter(p => !isExample(p.id));
 	const done: { id: string; review: Review }[] = [];
-	const patches: { id: string; fields: Record<string, string | null>; reviews: { id: string; review: Review }[]; final?: { id: string; value: string } }[] = [];
-	const finals: { id: string; value: string }[] = [];
+	type Final = { id: string; value?: string; stage?: string };
+	const patches: { id: string; fields: Record<string, string | null>; reviews: { id: string; review: Review }[]; final?: Final }[] = [];
+	const finals: Final[] = [];
 	let waiting = 0;
 	for (const m of d.membership) {
 		if (applicationId && m.id !== applicationId) continue;
@@ -78,9 +79,9 @@ export async function pushReviews(d: Database, applicationId?: string): Promise<
 			if (!patch.id || !cells) waiting++;
 			else Object.assign(patch.fields, cells), patch.reviews.push({ id: m.id, review });
 		}
-		// A final decision saved here: the option, or an empty cell. Nothing else on the row changes.
+		// A final decision or review status saved here: the option, or an empty cell. Nothing else on the row changes.
 		const cells = finalCells(m);
-		const final = cells ? { id: m.id, value: cells.Decision ?? '' } : undefined;
+		const final = cells ? { id: m.id, value: 'Decision' in cells ? cells.Decision ?? '' : undefined, stage: 'Review status' in cells ? cells['Review status'] ?? '' : undefined } : undefined;
 		if (cells) Object.assign(patch.fields, cells);
 		if (patch.reviews.length || final) patches.push({ ...patch, final });
 	}
@@ -100,6 +101,8 @@ export async function pushReviews(d: Database, applicationId?: string): Promise<
 			const membership = now.membership.map(m => {
 				const final = finals.find(item => item.id === m.id && m.airtable?.finalPending && (m.airtable.final ?? '') === item.value);
 				if (final) m = { ...m, airtable: { ...m.airtable, finalPending: undefined } };
+				const stage = finals.find(item => item.id === m.id && m.airtable?.stagePending && (m.airtable.stage ?? '') === item.stage);
+				if (stage) m = { ...m, airtable: { ...m.airtable, stagePending: undefined } };
 				const written = done.filter(item => item.id === m.id);
 				if (!written.some(item => m.reviews.some(r => r.pending && same(r, item.review)))) return m;
 				return { ...m, reviews: m.reviews.map(r => (r.pending && written.some(item => same(r, item.review)) ? { by: r.by, stance: r.stance, note: r.note, at: r.at } : r)) };

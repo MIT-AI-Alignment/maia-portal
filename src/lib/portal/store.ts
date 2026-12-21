@@ -236,6 +236,7 @@ export const setDecision = (applicationId: string, decision: Decision | undefine
 export const applyForMembership = (why: string) => void run('applyForMembership', why);
 export const weighIn = (id: string, stance: Stance, note?: string) => void run('weighIn', id, stance, note);
 export const decideMembership = (id: string, decision: string | null) => void run('decideMembership', id, decision);
+export const stageMembership = (id: string, stage: string | null) => void run('stageMembership', id, stage);
 export const giveContext = (id: string, ratings: Record<string, number>, note?: string) => void run('giveContext', id, ratings, note);
 export const rateApplication = (applicationId: string, stance: string) => void run('rateApplication', applicationId, stance);
 export const toggleStandout = (personId: string, week: number) => void run('toggleStandout', personId, week);
