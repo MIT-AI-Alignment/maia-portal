@@ -86,7 +86,7 @@
 	});
 </script>
 
-<svelte:head><title>Dashboard | MAIA portal</title></svelte:head>
+<svelte:head><title>Home | MAIA portal</title></svelte:head>
 
 <div class="p-page">
 	<div class="p-head">

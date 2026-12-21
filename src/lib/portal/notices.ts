@@ -37,7 +37,7 @@ export type Notice = {
 /** Where someone chooses the address their calendar invites go to. */
 const INVITES = '/portal/account/#invites';
 
-/** Where a notice belongs on the dashboard: its project by name, or a general heading. */
+/** Where a notice belongs on home: its project by name, or a general heading. */
 export function groupOf(d: Database, notice: Pick<Notice, 'href'>): string {
 	const project = d.projects.find(p => notice.href === `/portal/projects/${p.id}/`);
 	if (project) return project.name;
@@ -132,7 +132,7 @@ export function calendarPrompts(d: Database, person: Person, calendars: { key: s
 	].filter(item => !person.dismissed?.includes(item.dismiss));
 }
 
-/** Prompts for the dashboard that are not notifications: nice to do, nobody is waiting. */
+/** Prompts for home that are not notifications: nice to do, nobody is waiting. */
 export function prompts(d: Database, person: Person, now = new Date()): Omit<Notice, 'kind'>[] {
 	const mine = new Set(d.forecasts.filter(f => f.personId === person.id).map(f => f.questionId));
 	return [

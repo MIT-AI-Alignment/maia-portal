@@ -1,6 +1,6 @@
 // MAIA's shared Google Calendars: [MAIA] Events, open to everyone, and [MAIA] Organizers. Each
 // person is sent the ones their role may see: a link to add the calendar to their own
-// Google Calendar, and its events, which join the portal's own on the dashboard.
+// Google Calendar, and its events, which join the portal's own on home.
 // Members-only events go on [MAIA] Events with a title that starts "Members only:". The
 // portal shows those to members and up only, without the prefix.
 //

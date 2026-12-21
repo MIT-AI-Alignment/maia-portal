@@ -149,7 +149,7 @@ for (const poll of polls) {
 		poll.votes[id] = unit('vote' + poll.id + id) < 0.5 ? lean : Math.floor(unit('pick' + poll.id + id) * poll.options.length);
 	}
 }
-// The example exec has not answered two open polls yet, so the dashboard has something waiting.
+// The example exec has not answered two open polls yet, so home has something waiting.
 delete polls[0].votes['example-exec'];
 delete polls[2].votes['example-exec'];
 

@@ -41,7 +41,7 @@
 	$: server = $page.data.portal as import('../+layout.server').PortalServer | null;
 	$: choice = !!server?.codeBy.includes(' and ');
 	$: problem = PROBLEMS[$page.url.searchParams.get('problem') ?? ''] ?? '';
-	// The page they were on their way to, when it is one of the portal's own; the dashboard otherwise.
+	// The page they were on their way to, when it is one of the portal's own; home otherwise.
 	$: wanted = $page.url.searchParams.get('next') ?? '';
 	$: next = /^\/portal\/[^\\]*$/.test(wanted) && !wanted.startsWith('/portal/login') ? wanted : '/portal/';
 	$: if ($me) goto(next, { replaceState: true });

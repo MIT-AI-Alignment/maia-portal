@@ -156,7 +156,7 @@
 	.who { min-width: 0; }
 	.count { white-space: nowrap; }
 	@media (max-width: 700px) { .sections { grid-column: 1 / -1; } .sections li { grid-template-columns: minmax(0, 1fr) auto; } .who { grid-column: 1 / -1; order: 3; } }
-	/* In a narrow box (a phone, the dashboard's side column) the RSVP or check-in goes under the details,
+	/* In a narrow box (a phone, home's side column) the RSVP or check-in goes under the details,
 	   so the title and details get the full width. */
 	.fit { container-type: inline-size; }
 	@container (max-width: 480px) { .event { grid-template-columns: 44px minmax(0, 1fr); row-gap: 6px; } .event > .side, .event > .state { grid-column: 2; justify-self: start; } .side .pen { order: 2; } .event.bare:not(.chips) { grid-template-columns: minmax(0, 1fr); } .event.bare:not(.chips) > .side, .event.bare:not(.chips) > .state { grid-column: 1; } .event.chips > .side, .event.chips > .state { grid-column: 2; justify-self: end; } }

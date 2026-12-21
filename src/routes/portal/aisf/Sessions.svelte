@@ -48,7 +48,7 @@
 	const mark = (personId: string, value: RegisterStatus) => setRegister(personId, week, shown(status(personId)) === value ? null : value);
 	// Checking in with the camera or by name: present for the cohort's own fellows and expected visitors,
 	// a make-up for anyone else let in.
-	// ?scan=1 (from the dashboard's Take attendance) opens the camera straight away.
+	// ?scan=1 (from home's Take attendance) opens the camera straight away.
 	let scanning = $page.url.searchParams.get('scan') === '1';
 	// Register marks say who and which week, not where, so people let in from outside the list are remembered here.
 	let joined: string[] = [];

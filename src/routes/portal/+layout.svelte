@@ -220,7 +220,7 @@
 		}))
 	];
 	$: general = [
-		{ href: '/portal/', label: 'Dashboard', short: 'Home', icon: 'fa-solid fa-house', phone: true },
+		{ href: '/portal/', label: 'Home', short: 'Home', icon: 'fa-solid fa-house', phone: true },
 		{ href: '/portal/events/', label: 'Events', icon: 'fa-solid fa-calendar-days', phone: true },
 		{ href: '/portal/forum/', label: 'Forum', icon: 'fa-solid fa-comments', phone: true },
 		// People and Meetups are one entry, Community, with tabs on the pages (PeopleTabs). Fellows have Meetups only.
@@ -234,7 +234,7 @@
 		// One entry for Operations (Food, for the Operations title and exec) and, for exec, its Checks tab.
 		...(runsOperations($me ?? undefined) ? [{ href: '/portal/operations/', label: 'Admin', icon: 'fa-solid fa-clipboard-check', phone: true }] : [])
 	].map(item => ({ ...item, closed: notOpen($me?.role, item.href) })) as Item[];
-	// A page that isn't open to this person yet (opening.ts) goes to the dashboard.
+	// A page that isn't open to this person yet (opening.ts) goes to home.
 	$: if ($me && notOpen($me.role, $page.url.pathname)) goto('/portal/', { replaceState: true });
 	// On a phone the menu under More shows every project's pages as buttons, whatever the sidebar remembers.
 	let phone = false;
@@ -249,7 +249,7 @@
 	// A count sits on an entry with something waiting.
 	$: waiting = person ? notices($db, person) : [];
 	$: counts = {
-		// The same number as the dashboard's To do list: what is waiting plus its suggestions.
+		// The same number as home's To do list: what is waiting plus its suggestions.
 		'/portal/': waiting.filter(n => !notOpen(person?.role, n.href.split(/[?#]/)[0])).length,
 		'/portal/meet/': waiting.filter(n => n.href === '/portal/meet/').length,
 		'/portal/people/': waiting.filter(n => n.href === '/portal/meet/').length,
