@@ -119,19 +119,19 @@
 		document.addEventListener('visibilitychange', check);
 		// And while it is open, so two reviewers see each other's work without reloading.
 		const every = setInterval(check, 15000);
-		// Torch: card borders light up as the pointer comes near them, not only once it is over
-		// the card. Each card in view gets the pointer's position relative to itself (--mx, --my);
-		// .p-card::after in portal.css draws the lit edge. Off for touch and for reduced motion.
+		// Torch: button borders light up as the pointer comes near them, not only once it is over
+		// the button. Each button in view gets the pointer's position relative to itself (--mx, --my);
+		// .p-btn::after in portal.css draws the lit edge. Off for touch and for reduced motion.
 		let at: { x: number; y: number } | null = null;
 		let queued = 0;
 		const paint = () => {
 			queued = 0;
 			if (!at) return;
-			for (const card of document.querySelectorAll<HTMLElement>('.portal .p-card')) {
-				const box = card.getBoundingClientRect();
-				if (box.bottom < 0 || box.top > innerHeight) continue;
-				card.style.setProperty('--mx', `${at.x - box.left}px`);
-				card.style.setProperty('--my', `${at.y - box.top}px`);
+			for (const button of document.querySelectorAll<HTMLElement>('.portal .p-btn')) {
+				const box = button.getBoundingClientRect();
+				if (box.bottom < 0 || box.top > innerHeight || !box.width) continue;
+				button.style.setProperty('--mx', `${at.x - box.left}px`);
+				button.style.setProperty('--my', `${at.y - box.top}px`);
 			}
 		};
 		const queue = () => (queued ||= requestAnimationFrame(paint));

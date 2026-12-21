@@ -414,17 +414,18 @@
 	-webkit-backdrop-filter: blur(14px) saturate(1.25); backdrop-filter: blur(14px) saturate(1.25);
 	box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 7%, transparent);
 }
-/* Torch: a card's border lights up nearest the pointer, starting before the pointer reaches it
-   (the layout sets --mx and --my on every card in view). A gradient masked down to the 1px
-   border, so nothing inside the card changes. */
-.portal .p-card { position: relative; }
-.portal .p-card::after {
+/* Torch: a button's border lights up nearest the pointer, starting before the pointer reaches it
+   (the layout sets --mx and --my on every button in view). A gradient masked down to the 1px
+   border, so nothing inside the button changes. */
+:where(.portal .p-btn) { position: relative; }
+.portal .p-btn::after {
 	content: ''; position: absolute; inset: -1px; padding: 1px; border-radius: inherit; pointer-events: none;
-	background: radial-gradient(300px circle at var(--mx, -9999px) var(--my, -9999px),
+	background: radial-gradient(160px circle at var(--mx, -9999px) var(--my, -9999px),
 		color-mix(in srgb, var(--maia-accent) 60%, #fff), color-mix(in srgb, var(--maia-accent) 75%, transparent) 30%, transparent 72%);
 	-webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
 	mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
+.portal .p-btn:disabled::after { display: none; }
 .portal .p-card { transition: box-shadow 260ms ease; }
 .portal .p-card:hover { box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 7%, transparent), 0 0 24px -12px color-mix(in srgb, var(--maia-accent) 70%, transparent); }
 
