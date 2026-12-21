@@ -45,7 +45,7 @@
 			{#each steps as step (step.key)}
 				<li class:done={step.done}>
 					<span class="tick" aria-hidden="true">{#if step.done}<i class="fa-solid fa-check"></i>{/if}</span>
-					<span class="title">{step.title}{#if step.email && step.done}<span class="p-muted"> {person.inviteEmail || person.email}</span>{/if}<span class="sr-only">{step.done ? ', done' : ''}</span></span>
+					<span class="title">{step.title}{#if step.email && step.done} <span class="p-muted">{person.inviteEmail || person.email}</span>{/if}<span class="sr-only">{step.done ? ', done' : ''}</span></span>
 					{#if step.email && !step.done}
 						<form class="acts invite" on:submit|preventDefault={() => confirmInvite(step)}>
 							<input class="p-input" type="email" aria-label="Email for calendar invites" bind:value={invite} />

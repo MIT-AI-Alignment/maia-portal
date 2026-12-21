@@ -85,3 +85,5 @@ Keep these instructions brief and update them when the workflow changes; semeste
 ## AISF reading sources
 
 For Fall 2026 and future AISF weeks, publish only **Recent Developments in AI** in the built-in reader. All other readings must link directly to their original sources; do not publish curated, condensed, rewritten, or transcribed copies on the website. Keep the weekly overview, source links, additional-reading lists, and existing packet links. Week 0 already links to original resources; do not alter archived Summer curricula as part of Fall changes.
+
+Svelte 4 drops whitespace at the start of an element's content: `<span> {email}</span>` renders with no space before the email. Put the space before the tag (`to <span>{email}</span>`) or write `{' '}`. `scripts/svelte-spaces.test.mjs` fails on any portal file that does this.

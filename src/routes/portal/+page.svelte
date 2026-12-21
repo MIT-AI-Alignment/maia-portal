@@ -181,7 +181,7 @@
 					<li>
 						<span class="stamp" aria-hidden="true"><span>{weekday(stop.at)}</span><strong>{dayNumber(stop.at)}</strong></span>
 						{#if stop.kind === 'event'}
-							<div class="row"><EventRow event={stop.event} lead="none" compact chips /></div>
+							<div class="row"><EventRow event={stop.event} lead="none" compact chips faces /></div>
 						{:else}
 							<div class="due">
 								<span><span class="what">{stop.due.text}</span><span class="p-small p-muted">By {time(stop.at)}</span></span>
@@ -263,10 +263,9 @@
 	.mid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; padding: 14px 20px; border-top: 1px solid var(--maia-border); }
 	.mid h4 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--maia-muted); }
 	.mid ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
-	.going { display: inline-flex; align-items: center; gap: 10px; }
-	.faces { display: inline-flex; }
-	.faces > :global(*) { margin-left: -6px; box-shadow: 0 0 0 2px var(--maia-card); border-radius: 50%; }
-	.faces > :global(*:first-child) { margin-left: 0; }
+	.going { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+	.going .p-small { white-space: nowrap; }
+	.faces { display: inline-flex; gap: 3px; }
 	.foot { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 20px; border-top: 1px solid var(--maia-border); }
 	.foot .row { flex: 1 1 200px; min-width: 0; }
 	.foot .row:empty { display: none; }

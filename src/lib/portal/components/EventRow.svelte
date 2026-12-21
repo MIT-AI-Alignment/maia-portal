@@ -3,7 +3,9 @@
 	import { slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import Who from './Who.svelte';
-	import { db, me, registerSection, toggleRsvp } from '../store';
+	import Avatar from './Avatar.svelte';
+	import { goingTo } from '../home';
+	import { db, me, peopleById, registerSection, toggleRsvp } from '../store';
 	import { canEditEvent, photoFolder, rsvpHost, seats, sectionPlace, signupOf, takesPhotos } from '../events';
 	import { can } from '../model';
 	import { runsCheckin } from '../actions';
@@ -20,6 +22,8 @@
 	export let compact = false;
 	/** Home: the title is plain text (the RSVP button links out) and where to RSVP and who it is for are small chips. */
 	export let chips = false;
+	/** Photos of who is going, under the details. */
+	export let faces = false;
 	/** False where the time and place are already shown above the row. */
 	export let detailed = true;
 	/** False where the list holds sessions that are not the reader's own, as on the Operations page. */
@@ -45,6 +49,7 @@
 		event.location,
 		!chips && event.audience !== 'everyone' && event.source !== 'aisf' ? AUDIENCE_LABEL[event.audience] : ''
 	].filter(Boolean);
+	$: comers = faces && !past ? goingTo($db, event) : [];
 	$: tags = chips ? [host, event.audience !== 'everyone' && event.source !== 'aisf' ? AUDIENCE_LABEL[event.audience] : ''].filter(Boolean) : [];
 </script>
 
@@ -59,6 +64,12 @@
 			{#if event.url && !chips}<a class="p-link" href={event.url} target="_blank" rel="noopener">{event.title}</a>{:else}{event.title}{/if}
 		</div>{/if}
 		{#if detailed}<div class="p-small p-muted">{details.join(', ')}{#each tags as tag}<span class="chip">{tag}</span>{/each}</div>{/if}
+		{#if comers.length}
+			<div class="faces" title={comers.map(id => $peopleById.get(id)?.name ?? '').filter(Boolean).join('\n')}>
+				{#each comers.slice(0, 8) as id (id)}<Avatar small {id} name={$peopleById.get(id)?.name ?? ''} />{/each}
+				<span class="p-small p-muted">{comers.length} going</span>
+			</div>
+		{/if}
 		{#if event.description && !compact}<div class="p-small description p-clamp">{event.description}</div>{/if}
 		{#if event.readings?.length && !compact}
 			<ol class="p-small readings" aria-label="Reading list">
@@ -111,6 +122,8 @@
 </div></div>
 
 <style>
+	.faces { display: flex; align-items: center; gap: 3px; margin-top: 6px; flex-wrap: wrap; }
+	.faces .p-small { margin-left: 6px; }
 	.chip { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 4px; font-size: 11.5px; line-height: 1.5; color: var(--maia-ink); background: color-mix(in srgb, var(--maia-accent) 22%, transparent); vertical-align: 1px; }
 	.event { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px; align-items: start; }
 	.event.bare { grid-template-columns: minmax(0, 1fr) auto; }

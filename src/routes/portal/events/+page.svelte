@@ -97,7 +97,7 @@
 				{#each months as month}
 					<section>
 						{#if selected === today}<h2 class="month">{month.label}</h2>{/if}
-						<ul class="p-card p-list">{#each month.events as event (event.id)}<li><EventRow {event} /></li>{/each}</ul>
+						<ul class="p-card p-list">{#each month.events as event (event.id)}<li><EventRow {event} faces /></li>{/each}</ul>
 					</section>
 				{:else}
 					<p class="p-card p-empty">{selected === today ? 'Nothing scheduled.' : 'No events on this day.'}</p>

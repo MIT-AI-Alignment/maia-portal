@@ -90,7 +90,7 @@
 								on:click={() => votePoll(item.id, index)}>
 								{#if shown}<span class="fill" style="width: {total ? (counts[index] / total) * 100 : 0}%"></span>{/if}
 								<span class="label">{option}</span>
-								{#if shown}<span class="p-num share">{total ? Math.round((counts[index] / total) * 100) : 0}%<span class="p-muted"> ({counts[index]})</span></span>{/if}
+								{#if shown}<span class="p-num share">{total ? Math.round((counts[index] / total) * 100) : 0}% <span class="p-muted">({counts[index]})</span></span>{/if}
 							</button>
 						</li>
 					{/each}
@@ -126,7 +126,7 @@
 							<li class="answer still" class:mine={item.votes[person.id] === index} title={item.votes[person.id] === index ? 'Your answer' : undefined}>
 								<span class="fill" style="width: {total ? (counts[index] / total) * 100 : 0}%"></span>
 								<span class="label">{option}</span>
-								<span class="p-num share">{total ? Math.round((counts[index] / total) * 100) : 0}%<span class="p-muted"> ({counts[index]})</span></span>
+								<span class="p-num share">{total ? Math.round((counts[index] / total) * 100) : 0}% <span class="p-muted">({counts[index]})</span></span>
 							</li>
 						{/each}
 					</ul>
