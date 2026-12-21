@@ -352,6 +352,7 @@
 	.chip {
 		position: absolute; z-index: 5; transform: translate(-50%, 6px); padding: 4px 9px; border-radius: 6px; white-space: nowrap; pointer-events: none;
 		font-size: 12px; font-weight: 600; color: var(--maia-ink); background: var(--maia-card); border: 1px solid var(--maia-border);
+		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
 	}
 	.hint { margin: 10px 0 0; }
 	@media (max-width: 700px) {

@@ -7,7 +7,7 @@ import { SCORE_FLOOR, scoreOf } from './karma.ts';
 import { AUDIENCES, NUDGE_DAYS, mayAnswer, pollOpen, driveFolder, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, REVIEW_STAGES, MEASURES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, VISIBILITY, can, directsAisf } from './model.ts';
 import { GRACE_DAYS, automatic, canSeeProject, daysQuiet, editsEntry, iconFor, leadsProject, onProject, PROJECT_ICONS } from './projects.ts';
 import { activity } from './activity.ts';
-import { ALL_MEMBERS, addsForAll, canEditEvent, eventProjects, isKind } from './events.ts';
+import { ALL_MEMBERS, absentKey, addsForAll, canEditEvent, eventProjects, isKind } from './events.ts';
 import { COURSES, YEARS } from './courses.ts';
 import { classOf } from './studies.ts';
 import { oneLine } from './format.ts';
@@ -25,10 +25,12 @@ function channelsOff(asked: unknown, was: Contact[] | undefined): Contact[] | un
 	return off.length < Object.keys(CONTACT).length ? off : was;
 }
 
-/** Who may check people in to an event: organizers, and the people on the event's own project. */
+/** Who may check people in to an event: organizers and exec, whoever added it (its host), and the leads and
+ * others on the event's own project. */
 export function runsCheckin(d: Database, me: Person, eventId: string): boolean {
-	const project = d.projects.find(p => p.id === d.events.find(e => e.id === eventId)?.projectId);
-	return can(me.role, 'checkin') || (!!project && onProject(project, me.id));
+	const event = d.events.find(e => e.id === eventId);
+	const project = d.projects.find(p => p.id === event?.projectId);
+	return can(me.role, 'checkin') || event?.createdBy === me.id || (!!project && onProject(project, me.id));
 }
 
 export type Ctx = { d: Database; me: Person; uid: () => string; now: () => string };
@@ -290,7 +292,21 @@ export const ACTIONS = {
 	checkIn({ d, me }: Ctx, eventId: string, personId: string): Out {
 		if (!text(eventId, 200) || !d.people.some(p => p.id === personId) || !runsCheckin(d, me, eventId)) return;
 		if ((d.checkins[eventId] ?? []).includes(personId)) return;
-		return { ...d, checkins: { ...d.checkins, [eventId]: [...(d.checkins[eventId] ?? []), personId] } };
+		const away = absentKey(eventId);
+		return { ...d, checkins: { ...d.checkins, [eventId]: [...(d.checkins[eventId] ?? []), personId], [away]: (d.checkins[away] ?? []).filter(id => id !== personId) } };
+	},
+
+	/** Mark someone present or absent at an event by hand, or clear the mark (null). */
+	markEvent({ d, me }: Ctx, eventId: string, personId: string, status: 'present' | 'absent' | null): Out {
+		if (!text(eventId, 200) || !d.people.some(p => p.id === personId) || !runsCheckin(d, me, eventId)) return;
+		if (status !== null && status !== 'present' && status !== 'absent') return;
+		const away = absentKey(eventId);
+		const without = (list: string[] = []) => list.filter(id => id !== personId);
+		return { ...d, checkins: {
+			...d.checkins,
+			[eventId]: status === 'present' ? [...without(d.checkins[eventId]), personId] : without(d.checkins[eventId]),
+			[away]: status === 'absent' ? [...without(d.checkins[away]), personId] : without(d.checkins[away])
+		} };
 	},
 
 	toggleCheckin({ d, me }: Ctx, eventId: string, personId: string): Out {

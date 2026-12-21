@@ -119,10 +119,45 @@
 		document.addEventListener('visibilitychange', check);
 		// And while it is open, so two reviewers see each other's work without reloading.
 		const every = setInterval(check, 15000);
+		// Torch: card and button borders light up as the pointer comes near them, not only once it is
+		// over them. Each card and button in view gets the pointer's position relative to itself (--mx, --my);
+		// .p-card::after and .p-btn::after in portal.css draws the lit edge. Off for touch and for reduced motion.
+		let at: { x: number; y: number } | null = null;
+		let queued = 0;
+		const paint = () => {
+			queued = 0;
+			if (!at) return;
+			for (const button of document.querySelectorAll<HTMLElement>('.portal :is(.p-card, .p-btn)')) {
+				const box = button.getBoundingClientRect();
+				if (box.bottom < 0 || box.top > innerHeight || !box.width) continue;
+				button.style.setProperty('--mx', `${at.x - box.left}px`);
+				button.style.setProperty('--my', `${at.y - box.top}px`);
+			}
+		};
+		const queue = () => (queued ||= requestAnimationFrame(paint));
+		const move = (event: PointerEvent) => {
+			if (event.pointerType !== 'mouse') return;
+			at = { x: event.clientX, y: event.clientY };
+			queue();
+		};
+		const leave = () => {
+			at = { x: -9999, y: -9999 };
+			queue();
+		};
+		const torch = !calm && matchMedia('(hover: hover) and (pointer: fine)').matches;
+		if (torch) {
+			document.addEventListener('pointermove', move, { passive: true });
+			document.addEventListener('scroll', queue, { passive: true, capture: true });
+			document.documentElement.addEventListener('pointerleave', leave);
+		}
 		return () => {
 			narrow.removeEventListener('change', fit);
 			document.removeEventListener('visibilitychange', check);
 			clearInterval(every);
+			document.removeEventListener('pointermove', move);
+			document.removeEventListener('scroll', queue, { capture: true });
+			document.documentElement.removeEventListener('pointerleave', leave);
+			cancelAnimationFrame(queued);
 		};
 	});
 
@@ -219,7 +254,7 @@
 		'/portal/meet/': waiting.filter(n => n.href === '/portal/meet/').length,
 		'/portal/people/': waiting.filter(n => n.href === '/portal/meet/').length,
 		'/portal/projects/': waiting.filter(n => n.href.startsWith('/portal/projects/') && !programs.some(p => n.href === p.href)).length,
-		'/portal/membership/': waiting.filter(n => n.href === '/portal/membership/').length,
+		'/portal/membership/': waiting.filter(n => n.href.startsWith('/portal/membership/')).length,
 		'/portal/aisf/': waiting.filter(n => n.href.startsWith('/portal/aisf/')).length,
 		...Object.fromEntries(joined.map(p => [`/portal/projects/${p.id}/`, waiting.filter(n => n.href === `/portal/projects/${p.id}/`).length]))
 	} as Record<string, number>;

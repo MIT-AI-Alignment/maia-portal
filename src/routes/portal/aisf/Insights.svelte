@@ -257,6 +257,7 @@
 	.fill {
 		width: 100%; border-radius: 999px; transform-origin: bottom;
 		background: linear-gradient(180deg, var(--maia-accent), color-mix(in srgb, var(--maia-accent) 70%, transparent));
+		box-shadow: 0 0 10px color-mix(in srgb, var(--maia-accent) 35%, transparent);
 		animation: grow 800ms cubic-bezier(0.22, 1, 0.36, 1) backwards; transition: height 500ms cubic-bezier(0.22, 1, 0.36, 1), filter 200ms ease;
 	}
 	:global(.dark) .fill { background: linear-gradient(180deg, color-mix(in srgb, var(--maia-accent) 80%, #fff), var(--maia-accent)); }
@@ -284,6 +285,7 @@
 		position: absolute; top: 3px; bottom: 3px; border-radius: 999px;
 		background: color-mix(in srgb, var(--maia-accent) 14%, var(--maia-card));
 		border: 1px solid color-mix(in srgb, var(--maia-accent) 38%, transparent);
+		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
 		transition: left 380ms cubic-bezier(0.3, 1.35, 0.5, 1), width 380ms cubic-bezier(0.3, 1.35, 0.5, 1);
 	}
 	/* A capital delta as it is set in a book: thin left stroke, heavy right. */

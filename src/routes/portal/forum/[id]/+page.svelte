@@ -243,7 +243,7 @@
 	.legend summary:hover { color: var(--maia-ink); }
 	.legend ul {
 		position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; width: 280px; margin: 0; padding: 8px 10px; list-style: none;
-		background: var(--maia-card); border: 1px solid var(--maia-border); border-radius: 8px;
+		background: var(--maia-card); border: 1px solid var(--maia-border); border-radius: 8px; box-shadow: 0 10px 28px -12px rgb(0 0 0 / 0.45);
 	}
 	.legend li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; padding: 4px 0; font-size: 13px; font-weight: 400; white-space: normal; }
 	.legend li i { color: var(--maia-accent); padding-top: 3px; text-align: center; }
@@ -277,7 +277,7 @@
 
 	.toolbar {
 		position: fixed; z-index: 40; transform: translate(-50%, calc(-100% - 8px)); display: flex; align-items: center; gap: 2px;
-		padding: 4px; font-size: 13px; max-width: calc(100vw - 16px); flex-wrap: wrap;
+		padding: 4px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14); font-size: 13px; max-width: calc(100vw - 16px); flex-wrap: wrap;
 	}
 	.toolbar > button { padding: 4px 8px; border-radius: 4px; font-weight: 600; white-space: nowrap; }
 	.toolbar > button:hover { background: var(--p-hover); color: var(--maia-accent); }

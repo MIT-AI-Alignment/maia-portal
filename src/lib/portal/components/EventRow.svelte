@@ -8,7 +8,7 @@
 	import { db, me, peopleById, registerSection, toggleRsvp } from '../store';
 	import { canEditEvent, photoFolder, rsvpHost, seats, sectionPlace, signupOf, takesPhotos } from '../events';
 	import { can } from '../model';
-	import { runsCheckin } from '../actions';
+	import { attendanceHref } from '../attendanceNow';
 	import { editing } from '../eventEdit';
 	import { day, dayNumber, monthShort, time } from '../format';
 	import { AUDIENCE_LABEL } from '../schedule';
@@ -39,8 +39,9 @@
 	$: host = rsvpHost(event.url);
 	// Organizers add photos of an event once it is over (Atlas reminds the ones who ran it).
 	$: photos = past && !!$me && can($me.role, 'organizerEvents') && takesPhotos(event) ? photoFolder(event) : '';
-	// Whoever checks people in to this event gets a Check-in button from an hour before it starts.
-	$: checks = event.source === 'portal' && !!$me && Date.parse(event.start) - 36e5 <= Date.now() && runsCheckin($db, $me, event.id);
+	// Whoever takes attendance here (the host, the project's people, organizers, exec, or an AISF session's
+	// facilitators) gets a Take attendance button beside the others, from an hour before it starts.
+	$: take = $me ? attendanceHref($db, $me, event) : '';
 	let open = false;
 	$: start = time(event.start);
 	$: hours = start ? start + (event.end ? '–' + time(event.end) : '') : 'All day';
@@ -94,8 +95,10 @@
 				{going ? 'Going' : 'RSVP'}
 			</button>
 		{/if}
-		{#if checks}<a class="p-btn small" href="/portal/events/?tab=checkin&event={encodeURIComponent(event.id)}" title="Check people in to this event">Check-in</a>{/if}
+		{#if take}<a class="p-btn small primary take" href={take} title="Scan people's QR codes or check them in by name"><i class="fa-solid fa-qrcode" aria-hidden="true"></i>Take attendance</a>{/if}
 		</div>
+	{:else if take}
+		<div class="side"><a class="p-btn small primary take" href={take} title="Scan people's QR codes or mark them by hand"><i class="fa-solid fa-qrcode" aria-hidden="true"></i>Take attendance</a></div>
 	{:else if event.source === 'aisf' && own}
 		<span class="p-small p-muted state">Your cohort</span>
 	{/if}
@@ -140,6 +143,7 @@
 	.readings { margin: 4px 0 0; padding-left: 18px; list-style: decimal; display: flex; flex-direction: column; gap: 2px; }
 	.state { white-space: nowrap; padding-top: 2px; }
 	.side { display: flex; align-items: center; gap: 8px; }
+	.take i { margin-right: 2px; }
 	.pen { width: 26px; height: 26px; border-radius: 6px; font-size: 12px; color: var(--maia-muted); opacity: 0; transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease; }
 	.event:hover .pen, .pen:focus-visible { opacity: 1; }
 	.pen:hover { background: var(--p-hover); color: var(--maia-ink); }

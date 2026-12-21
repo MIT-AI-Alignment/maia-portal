@@ -97,7 +97,7 @@
 	.link::-webkit-details-marker { display: none; }
 	.link:hover { color: var(--maia-ink); }
 	.menu { position: relative; }
-	.options { position: absolute; z-index: 5; top: 22px; left: 0; display: flex; flex-direction: column; padding: 4px; min-width: 150px; }
+	.options { position: absolute; z-index: 5; top: 22px; left: 0; display: flex; flex-direction: column; padding: 4px; min-width: 150px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); }
 	.options button { text-align: left; padding: 5px 8px; border-radius: 4px; color: var(--maia-ink); }
 	.options button:hover { background: var(--p-hover); }
 	.reply { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }

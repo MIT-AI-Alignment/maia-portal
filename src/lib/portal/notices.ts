@@ -8,6 +8,7 @@ import { activity } from './activity.ts';
 import { COURSES } from './courses.ts';
 import { WEEKS, sessionOf } from './aisf.ts';
 import { GRACE_DAYS, automatic, canSeeProject, daysQuiet, leadsProject, onProject } from './projects.ts';
+import { marksAttendance, unmarked } from './events.ts';
 import type { Database, NoticeKind, Person } from './model.ts';
 
 /** What a button in a message does without opening the portal: one of the portal's own changes, made as the
@@ -74,6 +75,11 @@ export function notices(d: Database, person: Person, now = new Date()): Notice[]
 		...d.projects.filter(p => p.status === 'active' && p.createdAt > recent && !onProject(p, person.id) && canSeeProject(p, person)).map(project => ({
 			kind: 'newProject' as const, text: `New project: ${project.name}`, note: project.anyoneJoins ? 'Anyone can join' : '', href: `/portal/projects/${project.id}/`, action: 'Open', dismiss: `project:${project.id}`
 		})),
+		// Events they host or lead, over in the last week, with someone invited still not marked present or absent.
+		...d.events.filter(e => e.start.length > 10 && (e.end ?? e.start) < now.toISOString() && (e.end ?? e.start) > recent && marksAttendance(d, e, person.id) && unmarked(d, e).length).map(e => ({
+			kind: 'requests' as const, text: `Mark who came to ${e.title}`, note: `${unmarked(d, e).length} not marked`,
+			href: `/portal/events/?tab=checkin&event=${encodeURIComponent(e.id)}`, action: 'Take attendance', ask: `eventmark:${e.id}`
+		})),
 		// AISF
 		...(person.cohortId && !over && !d.forms.some(f => f.personId === person.id && f.week === week)
 			? [{ kind: 'attendanceForm' as const, text: `Send your week ${week} attendance and feedback form`, href: '/portal/aisf/', action: 'Fill in', ask: `form:${week}`, until: weekRange(week).end.toISOString() }] : []),
@@ -102,7 +108,7 @@ export function notices(d: Database, person: Person, now = new Date()): Notice[]
 						do: { name: 'answerSession' as const, args: [cohort.id, w, 'no'], done: 'You said you can’t make it.', then: { action: 'Ask for cover', href: `/portal/aisf/?view=attendance&tab=facilitators&week=${w}` } } }
 				]
 			}))),
-		...(applications ? [{ kind: 'requests' as const, text: can(person.role, 'approvals') ? `${applications} member ${applications === 1 ? 'application is' : 'applications are'} waiting for your review` : `${applications} of your fellows ${applications === 1 ? 'has' : 'have'} applied for membership`, href: can(person.role, 'approvals') ? '/portal/membership/' : '/portal/membership/', action: can(person.role, 'approvals') ? 'Review' : 'Give feedback' }] : []),
+		...(applications ? [{ kind: 'requests' as const, text: can(person.role, 'approvals') ? `${applications} member ${applications === 1 ? 'application is' : 'applications are'} waiting for your review` : `${applications} of your fellows ${applications === 1 ? 'has' : 'have'} applied for membership`, href: can(person.role, 'approvals') ? '/portal/membership/' : '/portal/membership/?tab=fellows', action: can(person.role, 'approvals') ? 'Review' : 'Give feedback' }] : []),
 		// One-on-ones
 		...d.meetings.filter(m => (m.a === person.id || m.b === person.id) && (m.status === 'open' || (m.status === 'proposed' && m.proposedBy !== person.id))).map(m => {
 			const other = name(m.a === person.id ? m.b : m.a);

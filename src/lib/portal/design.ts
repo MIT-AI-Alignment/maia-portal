@@ -198,7 +198,7 @@ export function shuffleGlows(): Pick<Palette, 'glow1' | 'glow2' | 'glow3'> {
 /** "Current version": the design saved from the panel on 2026-11-26, with a light theme to match. */
 export const CURRENT: Design = {
 	dark: {
-		bg: '#0a0712', glow1: '#47f592', glow2: '#3dc0f5', glow3: '#735ff2', glowStrength: 40,
+		bg: '#110a1f', glow1: '#8a5cf0', glow2: '#5f6ef2', glow3: '#b25ce0', glowStrength: 55,
 		side: '#ffffff', sideAlpha: 6, sideRim: 23, card: '#ffffff', cardAlpha: 2, rim: 23, shadow: 22,
 		ink: '#f7f3fa', accent: '#9a70d6', btn2: '#3dc0f5', flag: '#151020', brandInk: '#f7f3fa', count: '#9a70d6'
 	},
@@ -214,7 +214,7 @@ export const CURRENT: Design = {
 	flagAlpha: 78, flagBlur: 18, flagEdge: 'accent', flagRadius: 6, flagWidth: 340, flagSpot: 'top-right', flagIcon: 'circle', flagPole: true, flagGlow: 0,
 	rCard: 4, rNav: 2, rInput: 3, hInput: 32, sInput: 14,
 	fTitle: 'Chakra Petch', wTitle: 300, sTitle: 30, lsTitle: -20, gradTitle: false, fSub: 'Outfit', wSub: 350, upperSub: true, fBody: 'Chakra Petch', sBody: 15.5,
-	btn: 'solid', secondary: 'outline', rBtn: 1, hBtn: 34, pxBtn: 14, wBtn: 600, upperBtn: false, lsBtn: 0, glowBtn: 0
+	btn: 'glass', secondary: 'outline', rBtn: 1, hBtn: 34, pxBtn: 14, wBtn: 600, upperBtn: false, lsBtn: 0, glowBtn: 0
 };
 
 /** Where the three lights sit for each kind of backdrop; picking one moves them there. */
@@ -226,7 +226,7 @@ export const LAYOUTS: Record<Backdrop, Light[]> = {
 };
 
 export const PRESETS: { name: string; note: string; design: Design | null }[] = [
-	{ name: 'Current version', note: 'Grid, green and cyan light (purple in light mode), Chakra Petch', design: CURRENT },
+	{ name: 'Current version', note: 'Grid, purple light, Chakra Petch', design: CURRENT },
 	{ name: 'Site default', note: 'The MAIA portal as it ships', design: null }
 ];
 export const DEFAULT = CURRENT;
@@ -398,13 +398,13 @@ ${counts}
 /* Glass */
 .portal .p-menu {
 	background: var(--fl-bg)!important; border-color: var(--d-rim)!important; border-radius: ${Math.min(d.rCard, 12)}px!important;
-	-webkit-backdrop-filter: var(--fl-blur)!important; backdrop-filter: var(--fl-blur)!important; box-shadow: none!important;
+	-webkit-backdrop-filter: var(--fl-blur)!important; backdrop-filter: var(--fl-blur)!important; box-shadow: var(--d-shade)!important;
 }
 .portal .p-menu li.active { background: color-mix(in srgb, var(--maia-accent) 14%, transparent); }
 .portal :is(.p-card, .modal) {
 	background: var(--d-card)!important; border-color: var(--d-rim)!important; border-radius: ${d.rCard}px!important;
 	-webkit-backdrop-filter: ${filter}!important; backdrop-filter: ${filter}!important;
-	box-shadow: none!important;
+	box-shadow: var(--d-sheen), var(--d-shade)!important;
 }
 .portal :is(.p-input, .p-select) {
 	border-radius: ${d.rInput}px!important; background: var(--d-field)!important; border-color: var(--d-field-line)!important; color: var(--maia-ink);
