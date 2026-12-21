@@ -6,8 +6,8 @@
 	import Select from '$lib/portal/components/Select.svelte';
 	import Scanner from '$lib/portal/components/Scanner.svelte';
 	import TakeAttendance from '$lib/portal/components/TakeAttendance.svelte';
-	import { db, checkIn, toggleCheckin } from '$lib/portal/store';
-	import { invitedTo } from '$lib/portal/events';
+	import { db, checkIn, markEvent } from '$lib/portal/store';
+	import { absentKey, invitedTo } from '$lib/portal/events';
 	import { shortDay, when } from '$lib/portal/format';
 	import type { PortalEvent } from '$lib/portal/model';
 
@@ -21,7 +21,12 @@
 	$: invited = invitedTo($db, event).sort((a, b) => name(a).localeCompare(name(b)));
 	$: present = new Set($db.checkins[event.id] ?? []);
 	$: joined = [...present].filter(id => !invited.includes(id) && $db.people.some(p => p.id === id)).sort((a, b) => name(a).localeCompare(name(b)));
+	$: absent = new Set($db.checkins[absentKey(event.id)] ?? []);
 	$: here = invited.filter(id => present.has(id)).length;
+	$: marked = invited.filter(id => present.has(id) || absent.has(id)).length;
+	// Present or absent, by hand; clicking the same mark again clears it.
+	const mark = (id: string, status: 'present' | 'absent') =>
+		markEvent(event.id, id, (status === 'present' ? present.has(id) : absent.has(id)) ? null : status);
 	$: sectionOf = new Map((event.signups ?? []).map(item => [item.personId, event.sections?.find(section => section.id === item.sectionId)?.name ?? '']));
 </script>
 
@@ -32,20 +37,23 @@
 	</div>
 
 	<section class="p-card">
-		<header><h2>Attendance</h2>{#if joined.length}<span class="p-small p-muted count">{joined.length} joined</span>{/if}</header>
+		<header><h2>Attendance</h2><span class="p-small p-muted count">{marked} of {invited.length} marked{joined.length ? `, ${joined.length} joined` : ''}</span></header>
 		<TakeAttendance {here} of={invited.length} on:scan={() => (scanning = true)} />
 		{#if invited.length || joined.length}
 			<ul class="people">
 				{#each invited as id (id)}
 					<li class:on={present.has(id)}>
 						<div class="top"><span class="face" class:in={present.has(id)}><Avatar {id} name={name(id)} /></span><div class="who"><strong><Who {id} /></strong>{#if sectionOf.get(id)}<span class="p-small p-muted">{sectionOf.get(id)}</span>{/if}</div></div>
-						<button type="button" class="mark" class:on={present.has(id)} aria-pressed={present.has(id)} title={present.has(id) ? 'Checked in. Click to undo.' : 'Check {name(id)} in by hand'} on:click={() => toggleCheckin(event.id, id)}>{present.has(id) ? 'Present' : 'Check in'}</button>
+						<div class="marks" role="group" aria-label="Attendance for {name(id)}">
+							<button type="button" class="present" class:on={present.has(id)} aria-pressed={present.has(id)} title="Mark present. Click again to clear." on:click={() => mark(id, 'present')}>Present</button>
+							<button type="button" class="absent" class:on={absent.has(id)} aria-pressed={absent.has(id)} title="Mark not there. Click again to clear." on:click={() => mark(id, 'absent')}>Absent</button>
+						</div>
 					</li>
 				{/each}
 				{#each joined as id (id)}
 					<li class="on">
 						<div class="top"><span class="face in"><Avatar {id} name={name(id)} /></span><div class="who"><strong><Who {id} /></strong><span class="p-small p-muted">Not invited, joined</span></div></div>
-						<button type="button" class="mark on" aria-pressed="true" title="Checked in. Click to undo." on:click={() => toggleCheckin(event.id, id)}>Present</button>
+						<div class="marks"><button type="button" class="present on" aria-pressed="true" title="Checked in. Click to undo." on:click={() => markEvent(event.id, id, null)}>Present</button></div>
 					</li>
 				{/each}
 			</ul>
@@ -86,11 +94,17 @@
 	.face.in::after { transform: scale(1); }
 	@media (prefers-reduced-motion: reduce) { .face::after { transition: none; } }
 
-	.mark {
-		margin-top: auto; height: 28px; font-size: 13px; color: var(--maia-muted); border: 1px solid var(--maia-border); border-radius: 6px;
+	/* Present or Absent, as on an AISF session. */
+	.marks { display: flex; margin-top: auto; }
+	.marks button {
+		flex: 1; height: 28px; padding: 0 10px; font-size: 13px; color: var(--maia-muted); border: 1px solid var(--maia-border); margin-left: -1px;
 		transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
 	}
-	.mark:hover { background: var(--p-hover); color: var(--maia-ink); }
-	.mark.on { background: var(--p-ok); border-color: var(--p-ok); color: #fff; font-weight: 600; }
-	:global(.dark) .mark.on { color: #14121a; }
+	.marks button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+	.marks button:last-child { border-radius: 0 6px 6px 0; }
+	.marks button:hover { background: var(--p-hover); color: var(--maia-ink); }
+	.marks button.on { position: relative; color: #fff; font-weight: 600; }
+	.marks .present.on { background: var(--p-ok); border-color: var(--p-ok); }
+	.marks .absent.on { background: var(--p-bad); border-color: var(--p-bad); }
+	:global(.dark) .marks button.on { color: #14121a; }
 </style>

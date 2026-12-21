@@ -398,7 +398,7 @@ ${counts}
 /* Glass */
 .portal .p-menu {
 	background: var(--fl-bg)!important; border-color: var(--d-rim)!important; border-radius: ${Math.min(d.rCard, 12)}px!important;
-	-webkit-backdrop-filter: var(--fl-blur)!important; backdrop-filter: var(--fl-blur)!important; box-shadow: none!important;
+	-webkit-backdrop-filter: var(--fl-blur)!important; backdrop-filter: var(--fl-blur)!important; box-shadow: var(--d-shade)!important;
 }
 .portal .p-menu li.active { background: color-mix(in srgb, var(--maia-accent) 14%, transparent); }
 .portal :is(.p-card, .modal) {

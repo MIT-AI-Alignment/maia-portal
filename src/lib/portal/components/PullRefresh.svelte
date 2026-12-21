@@ -86,6 +86,7 @@
 		width: 36px; height: 36px; margin-left: -18px; border-radius: 50%;
 		display: grid; place-items: center; pointer-events: none;
 		background: var(--maia-card); color: var(--maia-muted); border: 1px solid var(--maia-border);
+		box-shadow: 0 6px 16px -8px rgb(0 0 0 / 0.45);
 		transform: translateY(calc(var(--pull) - 40px)) scale(calc(0.6 + min(var(--pull), 64px) / 160px));
 		transition: transform 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2), opacity 200ms ease, color 120ms ease;
 	}
