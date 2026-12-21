@@ -17,6 +17,13 @@ import type {
 	PortalEvent, Post, Project, ProjectFacts, ProjectPage, Question, ReactionKey, RegisterStatus, Role, Row, Stance, Visibility, WeeklyForm
 } from './model.ts';
 
+/** The notification channels someone turned off. At least one stays on: a choice that turns all of them off keeps the old one. */
+function channelsOff(asked: unknown, was: Contact[] | undefined): Contact[] | undefined {
+	if (!Array.isArray(asked)) return was;
+	const off = (Object.keys(CONTACT) as Contact[]).filter(channel => asked.includes(channel));
+	return off.length < Object.keys(CONTACT).length ? off : was;
+}
+
 /** Who may check people in to an event: organizers, and the people on the event's own project. */
 export function runsCheckin(d: Database, me: Person, eventId: string): boolean {
 	const project = d.projects.find(p => p.id === d.events.find(e => e.id === eventId)?.projectId);
@@ -191,7 +198,7 @@ export const ACTIONS = {
 			gradTerm: !klass ? undefined : (patch.gradTerm === undefined ? me.gradTerm : patch.gradTerm) === 'December' ? 'December' as const : null,
 			course: patch.course === me.course ? me.course : courses.join(', '),
 			phone: patch.phone === undefined ? me.phone : text(patch.phone, 24).replace(/[^0-9+() -]/g, '') || undefined,
-			channelsOff: Array.isArray(patch.channelsOff) ? (Object.keys(CONTACT) as Contact[]).filter(channel => patch.channelsOff!.includes(channel)) : me.channelsOff,
+			channelsOff: channelsOff(patch.channelsOff, me.channelsOff),
 			bio: patch.bio === undefined ? me.bio : text(patch.bio, 500) || undefined,
 			dietary: patch.dietary === undefined ? me.dietary : text(patch.dietary, 200) || undefined,
 			contactEmail: patch.contactEmail === undefined ? me.contactEmail : address(patch.contactEmail),

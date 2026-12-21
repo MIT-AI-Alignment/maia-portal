@@ -877,6 +877,8 @@ test('profile: a phone number is optional, and email and Slack are each on until
 	// Saving something else leaves them as they were; checking both again turns both on.
 	assert.deepEqual(mine(ACTIONS.updateProfile(ctx(cleared, d), patch)).channelsOff, ['slack']);
 	assert.deepEqual(mine(ACTIONS.updateProfile(ctx(cleared, d), { ...patch, channelsOff: [] })).channelsOff, []);
+	// Turning both off keeps what was set, so at least one stays on.
+	assert.deepEqual(mine(ACTIONS.updateProfile(ctx(cleared, d), { ...patch, channelsOff: ['email', 'slack'] })).channelsOff, ['slack']);
 });
 
 test('a phone number goes to the person, organizers and exec, and nobody else', () => {

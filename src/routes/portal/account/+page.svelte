@@ -26,6 +26,8 @@
 	let reachAt = { contactEmail: '', inviteEmail: '', phone: '' };
 	let notify: Record<Contact, boolean> = { email: true, slack: true };
 	let contactSaved = false;
+	// At least one way to be notified stays on, so the last checked box can't be unchecked.
+	const lastOn = (on: Record<Contact, boolean>, channel: Contact) => on[channel] && Object.values(on).filter(Boolean).length === 1;
 	// Typed digits fall into (617) 555-0100 as you go. A number starting with + is left as typed.
 	function phoneFormat(value: string) {
 		if (value.trim().startsWith('+')) return value.replace(/[^0-9+ ]/g, '').slice(0, 20);
@@ -281,7 +283,7 @@
 						<span id="notify">Notifications</span>
 						<div class="checks">
 							{#each CONTACTS as [channel, label]}
-								<label><input type="checkbox" bind:checked={notify[channel]} on:change={() => (contactSaved = false)} />{label}</label>
+								<label title={lastOn(notify, channel) ? 'Keep at least one way to be notified' : undefined}><input type="checkbox" bind:checked={notify[channel]} disabled={lastOn(notify, channel)} on:change={() => (contactSaved = false)} />{label}</label>
 							{/each}
 						</div>
 					</div>
