@@ -221,7 +221,8 @@
 	.c-grad { width: 100px; }
 	.c-major { width: 140px; }
 	.editing .c-name { width: 44%; }
-	.filters th { padding-top: 0; font-weight: 400; }
+	/* Pull each filter left by its own border and padding (11px) so its text starts on the same line as the column's text. */
+	.filters th { padding-top: 0; padding-left: 1px; font-weight: 400; }
 	.filters :global(button) { max-width: 100%; }
 	.who :global(.p-tag), .who .set { flex: none; }
 	.list :is(th, td) { text-align: left; }
