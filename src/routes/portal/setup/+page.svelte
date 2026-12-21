@@ -4,6 +4,7 @@
 	import { db, dismissNotice, me, updateProfile } from '$lib/portal/store';
 	import { laterKey, setupSteps } from '$lib/portal/setup';
 	import { theme } from '$lib/stores/theme';
+	import CalendarId from '$lib/portal/components/CalendarId.svelte';
 
 	export let data;
 
@@ -56,13 +57,14 @@
 							{#if step.external && !step.confirm}
 								<a class="p-btn small primary" href={step.href} target="_blank" rel="noreferrer" title="Opens Slack. Set your photo in your Slack profile and the portal picks it up.">{step.action}</a>
 							{:else if step.external}
-								<a class="p-btn small" class:primary={!opened.has(step.key)} href={step.href} target="_blank" rel="noreferrer" title="Opens Google Calendar and asks to add this calendar to your own" on:click={() => (opened = new Set([...opened, step.key]))}>{step.action}</a>
+								<a class="p-btn small" class:primary={!opened.has(step.key)} href={step.href} target="_blank" rel="noreferrer" title={step.subscribeId ? 'Opens Subscribe to calendar in Google Calendar' : 'Opens Google Calendar and asks to add this calendar to your own'} on:click={() => (opened = new Set([...opened, step.key]))}>{step.action}</a>
 								<button type="button" class="p-btn small" class:primary={opened.has(step.key)} title="Google doesn’t tell the portal, so this step stays open until you say so" on:click={() => dismissNotice(step.confirm ?? '')}>I’ve added it</button>
 							{:else}
 								<a class="p-btn small primary" href={step.href}>{step.action}</a>
 							{/if}
 						</span>
 					{/if}
+					{#if step.subscribeId && !step.done}<div class="sub"><CalendarId id={step.subscribeId} /></div>{/if}
 				</li>
 			{/each}
 		</ul>
@@ -86,7 +88,8 @@
 	.bar { flex: 1; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--maia-ink) 10%, transparent); overflow: hidden; }
 	.bar i { display: block; height: 100%; background: var(--maia-accent); border-radius: 3px; transition: width 300ms ease; }
 	.steps { list-style: none; margin: 0; padding: 0; border: 1px solid var(--maia-border); border-radius: 10px; background: var(--maia-card); overflow: hidden; }
-	.steps li { display: flex; align-items: center; gap: 12px; padding: 13px 16px; min-height: 58px; }
+	.steps li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 13px 16px; min-height: 58px; }
+	.sub { flex-basis: 100%; min-width: 0; padding-left: 34px; margin-top: -4px; }
 	.steps li + li { border-top: 1px solid var(--maia-border); }
 	.tick { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--maia-border); display: grid; place-items: center; font-size: 11px; }
 	.done .tick { border-color: var(--maia-accent); background: var(--maia-accent); color: #fff; }

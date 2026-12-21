@@ -17,11 +17,13 @@ export type Step = {
 	confirm?: string;
 	/** Asks for an address on the page itself, filled with this, and is done once the person confirms it. */
 	email?: string;
+	/** A calendar id to paste into Google's Subscribe to calendar, for calendars a link can't add. */
+	subscribeId?: string;
 };
 
 const SNOOZE_DAYS = 7;
 
-export function setupSteps(d: Database, person: Person, calendars: { key: string; name: string; addUrl: string }[]): Step[] {
+export function setupSteps(d: Database, person: Person, calendars: { key: string; name: string; addUrl: string; subscribeId?: string }[]): Step[] {
 	const dismissed = new Set(person.dismissed ?? []);
 	return [
 		// The portal takes photos from Slack, so the step says where to put one.
@@ -31,7 +33,7 @@ export function setupSteps(d: Database, person: Person, calendars: { key: string
 		{ key: 'phone', title: 'Phone number', done: !!person.phone, action: 'Add', href: '/portal/account/#contact' },
 		// Where session invites go, confirmed on purpose before the calendars, even when it is the sign-in address.
 		{ key: 'invites', title: 'Calendar invites go to', done: dismissed.has('calendar:invites'), action: 'Confirm', href: '/portal/account/#invites', confirm: 'calendar:invites', email: person.inviteEmail || person.email },
-		...calendars.map((c): Step => ({ key: `calendar-${c.key}`, title: `${c.name} on your Google Calendar`, done: dismissed.has(`calendar:${c.key}`), action: 'Add', href: c.addUrl, external: true, confirm: `calendar:${c.key}` })),
+		...calendars.map((c): Step => ({ key: `calendar-${c.key}`, title: `${c.name} on your Google Calendar`, done: dismissed.has(`calendar:${c.key}`), action: 'Add', href: c.addUrl, external: true, confirm: `calendar:${c.key}`, subscribeId: c.subscribeId })),
 	];
 }
 
