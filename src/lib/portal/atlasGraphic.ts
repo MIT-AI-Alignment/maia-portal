@@ -1,0 +1,91 @@
+// The small graphics Atlas can put under a reply, drawn as SVG in the portal's own look (its light palette in
+// design.ts, Chakra Petch). Slack's built-in charts are a fixed large size in colours of their own.
+// Three kinds, each one short strip: a total and its parts, a run of days, a few things side by side.
+// server/portal/graphic.ts turns one into the picture Slack loads.
+import { CURRENT } from './design.ts';
+
+export type Graphic = { kind: 'parts' | 'days' | 'compare'; title: string; items: { label: string; value: number }[] };
+
+export const WIDTH = 460;
+const LIMITS: Record<Graphic['kind'], [number, number]> = { parts: [2, 4], days: [5, 14], compare: [3, 6] };
+
+const { ink, accent, bg } = CURRENT.light;
+const channels = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+/** `share` of the colour over the background. */
+const mix = (hex: string, share: number) => `#${channels(hex).map((c, i) => Math.round(c * share + channels(bg)[i] * (1 - share)).toString(16).padStart(2, '0')).join('')}`;
+const muted = mix(ink, 0.64);
+const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
+const safe = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const number = (value: number) => String(Math.round(value * 10) / 10);
+
+/** What is asked for, tidied and within what each kind can hold, or why it can't be drawn. */
+export function graphic(asked: Graphic): Graphic | string {
+	const limits = LIMITS[asked?.kind];
+	if (!limits) return 'It can be parts, days or compare.';
+	if (typeof asked.title !== 'string' || !asked.title.trim()) return 'Give it a title.';
+	if (!Array.isArray(asked.items) || asked.items.length < limits[0] || asked.items.length > limits[1]) return `${asked.kind} takes ${limits[0]} to ${limits[1]} items. With fewer, say it in words.`;
+	if (asked.items.some(item => typeof item?.label !== 'string' || !item.label.trim() || !Number.isFinite(item.value) || item.value < 0)) return 'Every item needs a label and a number that is not below zero.';
+	if (asked.items.filter(item => item.value > 0).length < 2) return 'There is nothing to compare. Say it in words.';
+	const longest = { parts: 22, days: 6, compare: 22 }[asked.kind];
+	const items = asked.items.map(item => ({ label: cut(item.label.trim(), longest), value: item.value }));
+	return { kind: asked.kind, title: cut(asked.title.trim(), 52), items: asked.kind === 'compare' ? items.sort((a, b) => b.value - a.value) : items };
+}
+
+/** The same in words, for people who can't see it and for Slack's notifications. */
+export const inWords = (g: Graphic) => `${g.title}: ${g.items.map(item => `${item.label} ${number(item.value)}`).join(', ')}`;
+
+export function svg(g: Graphic): string {
+	const pad = 16;
+	const inner = WIDTH - pad * 2;
+	const text = (x: number, y: number, words: string, size: number, fill: string, more = '') => `<text x="${x.toFixed(1)}" y="${y}" font-size="${size}" fill="${fill}" ${more}>${safe(words)}</text>`;
+	const strong = 'font-weight="600"';
+	const out = [text(pad, 25, g.title, 13, muted)];
+	const top = 38;
+	let height = 0;
+	if (g.kind === 'parts') {
+		const total = g.items.reduce((sum, item) => sum + item.value, 0);
+		// The strongest colour goes to the last part, the one furthest along.
+		const shade = (i: number) => mix(accent, 0.28 + (0.72 * i) / (g.items.length - 1));
+		const gaps = (g.items.filter(item => item.value).length - 1) * 2;
+		let x = pad;
+		g.items.forEach((item, i) => {
+			if (!item.value) return;
+			const w = (item.value / total) * (inner - gaps);
+			out.push(`<rect x="${x.toFixed(1)}" y="${top}" width="${w.toFixed(1)}" height="12" fill="${shade(i)}"/>`);
+			x += w + 2;
+		});
+		const column = inner / g.items.length;
+		g.items.forEach((item, i) => {
+			const at = pad + column * i;
+			out.push(`<rect x="${at.toFixed(1)}" y="${top + 26}" width="3" height="30" fill="${shade(i)}"/>`);
+			out.push(text(at + 10, top + 39, number(item.value), 16, ink, strong), text(at + 10, top + 55, item.label, 12, muted));
+		});
+		height = top + 72;
+	} else if (g.kind === 'days') {
+		const most = Math.max(...g.items.map(item => item.value));
+		const column = inner / g.items.length;
+		const tall = 34;
+		const base = top + 14 + tall;
+		g.items.forEach((item, i) => {
+			const middle = pad + column * (i + 0.5);
+			const h = item.value ? Math.max(2, (item.value / most) * tall) : 1;
+			const w = Math.min(column - 6, 34);
+			out.push(`<rect x="${(middle - w / 2).toFixed(1)}" y="${(base - h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${item.value ? accent : mix(ink, 0.2)}"/>`);
+			if (item.value) out.push(text(middle, +(base - h - 5).toFixed(1), number(item.value), 12, ink, `${strong} text-anchor="middle"`));
+			out.push(text(middle, base + 16, item.label, g.items.length > 8 ? 9 : 11.5, muted, 'text-anchor="middle"'));
+		});
+		height = base + 28;
+	} else {
+		const most = Math.max(...g.items.map(item => item.value));
+		const names = 150;
+		g.items.forEach((item, i) => {
+			const y = top + i * 21;
+			const w = (item.value / most) * (inner - names - 40);
+			out.push(text(pad, y + 12, item.label, 12.5, ink));
+			out.push(`<rect x="${pad + names}" y="${y + 3}" width="${Math.max(w, 1).toFixed(1)}" height="10" fill="${item.value ? accent : mix(ink, 0.2)}"/>`);
+			out.push(text(pad + names + Math.max(w, 1) + 8, y + 12, number(item.value), 12.5, ink, strong));
+		});
+		height = top + g.items.length * 21 + 10;
+	}
+	return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${height}" viewBox="0 0 ${WIDTH} ${height}" font-family="Chakra Petch" font-weight="500"><rect x="0.5" y="0.5" width="${WIDTH - 1}" height="${height - 1}" rx="4" fill="${bg}" stroke="${mix(ink, 0.12)}"/>${out.join('')}</svg>`;
+}

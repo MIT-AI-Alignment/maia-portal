@@ -19,8 +19,10 @@ import { personOfSlack } from './slackPeople.ts';
 import { BOOKS, docUrl } from '../../portal/handbook.ts';
 import { notices } from '../../portal/notices.ts';
 import { CHANGES, formLines, lookUp, narrow, propose, scopeOf, type AskedDeed, type Change, type Channel, type LookUp, type Scope } from '../../portal/askAtlas.ts';
+import { graphic, inWords, type Graphic } from '../../portal/atlasGraphic.ts';
+import { graphicUrl } from './graphic.ts';
 import { WHY_ATLAS } from '../../portal/atlas.ts';
-import { linkButtons, VOICE, visual, type LinkButton, type Visual } from '../../portal/atlasVoice.ts';
+import { linkButtons, table, VOICE, type LinkButton, type Table } from '../../portal/atlasVoice.ts';
 import { dayKey, longDay } from '../../portal/format.ts';
 import { isExample, type Database, type Person } from '../../portal/model.ts';
 
@@ -140,18 +142,22 @@ const TOOLS: Anthropic.Tool[] = [
 		}
 	},
 	{
-		name: 'show_visual',
-		description: 'Draws a chart or table under your reply. bar, line and pie take labels (2 to 20, each up to 20 characters) and series (each a name and one value for each label; a pie has one series). table takes columns (2 to 6) and rows of plain text cells.',
+		name: 'show_graphic',
+		description: 'Draws one small graphic under your reply. parts: a total split into 2 to 4 parts, in order from least to most far along. days: 5 to 14 days in order. compare: 3 to 6 things side by side.',
 		input_schema: {
-			type: 'object', additionalProperties: false, required: ['kind', 'title'],
+			type: 'object', additionalProperties: false, required: ['kind', 'title', 'items'],
 			properties: {
-				kind: { type: 'string', enum: ['bar', 'line', 'pie', 'table'] },
-				title: { type: 'string', description: 'What is counted, up to 50 characters. A table does not show it.' },
-				labels: { type: 'array', items: { type: 'string' } },
-				series: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['name', 'values'], properties: { name: { type: 'string' }, values: { type: 'array', items: { type: 'number' } } } } },
-				columns: { type: 'array', items: { type: 'string' } },
-				rows: { type: 'array', items: { type: 'array', items: { type: 'string' } } }
+				kind: { type: 'string', enum: ['parts', 'days', 'compare'] }, title: { type: 'string', description: 'What is counted, up to 50 characters.' },
+				items: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['label', 'value'], properties: { label: { type: 'string', description: 'Up to 22 characters; a day as "Dec 15".' }, value: { type: 'number' } } } }
 			}
+		}
+	},
+	{
+		name: 'show_table',
+		description: 'Puts one table under your reply: 2 to 5 columns, and 3 to 20 rows of plain text cells.',
+		input_schema: {
+			type: 'object', additionalProperties: false, required: ['columns', 'rows'],
+			properties: { columns: { type: 'array', items: { type: 'string' } }, rows: { type: 'array', items: { type: 'array', items: { type: 'string' } } } }
 		}
 	},
 	{
@@ -190,7 +196,7 @@ const PLACE: Record<Scope['kind'], string> = {
 };
 
 const escaped = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-/** The reply with its charts and tables under it, then its changes, each with the buttons that make it or drop it. */
+/** The reply with its graphic or table under it, then its changes, each with the buttons that make it or drop it. */
 function laidOut(text: string, visuals: object[], links: object[], deeds: AskedDeed[], asker: string) {
 	const button = (label: string, id: string, value: object, primary = false) => ({ type: 'button', text: { type: 'plain_text', text: label }, action_id: id, value: JSON.stringify(value), ...(primary ? { style: 'primary' } : {}) });
 	return [
@@ -266,7 +272,7 @@ export async function answer(event: SlackEvent) {
 
 	const deeds: AskedDeed[] = [];
 	let links: object[] = [];
-	const visuals: { kind: string; block: object }[] = [];
+	const visuals: object[] = [];
 	/** Runs one tool Claude asked for, and gives back what it is told. */
 	const run = (call: Anthropic.ToolUseBlock): string => {
 		if (call.name === 'add_buttons') {
@@ -275,13 +281,19 @@ export async function answer(event: SlackEvent) {
 			links = made;
 			return 'They will be under your reply. Do not link the same pages in words.';
 		}
-		if (call.name === 'show_visual') {
-			const asked = call.input as Visual;
-			// Slack takes two charts and one table in a message.
-			if (visuals.filter(one => (one.kind === 'table') === (asked.kind === 'table')).length >= (asked.kind === 'table' ? 1 : 2)) return 'That is as many as one message holds.';
-			const block = visual(asked);
-			if (typeof block === 'string') return block;
-			visuals.push({ kind: asked.kind, block });
+		if (call.name === 'show_graphic' || call.name === 'show_table') {
+			if (visuals.length) return 'One graphic or table is enough for a reply.';
+			if (call.name === 'show_table') {
+				const block = table(call.input as Table);
+				if (typeof block === 'string') return block;
+				visuals.push(block);
+			} else {
+				const drawn = graphic(call.input as Graphic);
+				if (typeof drawn === 'string') return drawn;
+				const image = graphicUrl(origin(), drawn);
+				if (!image) return 'Graphics are not available. Say it in words.';
+				visuals.push({ type: 'image', image_url: image, alt_text: inWords(drawn) });
+			}
 			return 'It will be shown under your reply. Do not repeat its numbers in words.';
 		}
 		if (!all || !person || !full || !seen) return 'The asker is not in the portal, so this is not available to them.';
@@ -314,10 +326,10 @@ export async function answer(event: SlackEvent) {
 			if (response.stop_reason === 'refusal') await reply(`I can't help with that one. You can email ${EXEC}.`);
 			else if (deeds.length || visuals.length || links.length) {
 				const words = text || (deeds.length ? 'Ready when you are.' : 'Here it is.');
-				const sent = await reply(words, laidOut(words, visuals.map(one => one.block), links, deeds, event.user));
-				// A chart Slack will not take must not lose the answer: it goes again without.
+				const sent = await reply(words, laidOut(words, visuals, links, deeds, event.user));
+				// A graphic Slack will not take must not lose the answer: it goes again without.
 				if (!sent.ok && visuals.length) {
-					console.error('Slack refused a chart or table', sent.error);
+					console.error('Slack refused a graphic or table', sent.error);
 					await reply(words, laidOut(words, [], links, deeds, event.user));
 				}
 			}

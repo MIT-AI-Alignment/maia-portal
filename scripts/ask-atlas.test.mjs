@@ -4,7 +4,8 @@ import test from 'node:test';
 import { seed } from '../src/lib/portal/seed.ts';
 import { view } from '../src/lib/server/portal/view.ts';
 import { formLines, lookUp, narrow, propose, scopeOf } from '../src/lib/portal/askAtlas.ts';
-import { linkButtons, visual } from '../src/lib/portal/atlasVoice.ts';
+import { graphic, inWords, svg } from '../src/lib/portal/atlasGraphic.ts';
+import { linkButtons, table } from '../src/lib/portal/atlasVoice.ts';
 
 const ORIGIN = 'https://portal.example';
 const now = new Date('2026-11-24T17:00:00Z');
@@ -105,17 +106,22 @@ test('the membership overview counts the past 7 days by day in Boston', () => {
 	assert.match(text, /Exec reviews recorded: [1-9]/);
 });
 
-test('charts and tables keep to what Slack takes', () => {
-	const chart = visual({ kind: 'bar', title: 'x'.repeat(80), labels: ['Mon', 'Tue'], series: [{ name: 'Applications', values: [3, 0] }] });
-	assert.equal(chart.type, 'data_visualization');
-	assert.equal(chart.title.length, 50);
-	assert.deepEqual(chart.chart.axis_config.categories, chart.chart.series[0].data.map(point => point.label));
-	assert.deepEqual(visual({ kind: 'pie', title: 'Parts', labels: ['A', 'B', 'C'], series: [{ name: 'n', values: [1, 0, 2] }] }).chart.segments.map(s => s.label), ['A', 'C']);
-	for (const bad of [
-		{ kind: 'bar', title: 'No numbers' }, { kind: 'bar', title: 'Uneven', labels: ['a', 'b'], series: [{ name: 'n', values: [1] }] },
-		{ kind: 'line', title: 'Same', labels: ['a', 'a'], series: [{ name: 'n', values: [1, 2] }] }, { kind: 'table', title: 'Uneven', columns: ['a', 'b'], rows: [['1']] }
-	]) assert.equal(typeof visual(bad), 'string', bad.title);
-	assert.equal(visual({ kind: 'table', title: 'T', columns: ['a', 'b'], rows: [['1', '']] }).rows[1][1].text, '-');
+test('graphics are drawn only when there is something to compare', () => {
+	const items = values => values.map((value, i) => ({ label: `Part <${i}>`, value }));
+	const drawn = graphic({ kind: 'parts', title: 'Open & waiting', items: items([1, 0, 2]) });
+	const picture = svg(drawn);
+	assert.match(picture, /Open &amp; waiting/);
+	assert.ok(!picture.includes('<0>') && !picture.includes('NaN'));
+	assert.ok(Number(picture.match(/height="(\d+)" viewBox/)[1]) <= 120, 'a strip, not a poster');
+	assert.deepEqual(graphic({ kind: 'compare', title: 'Hours', items: items([1, 3, 2]) }).items.map(item => item.value), [3, 2, 1]);
+	assert.equal(inWords(drawn), 'Open & waiting: Part <0> 1, Part <1> 0, Part <2> 2');
+	for (const bad of [{ kind: 'pie', title: 'x', items: items([1, 2]) }, { kind: 'parts', title: 'x', items: items([4, 0]) }, { kind: 'days', title: 'x', items: items([1, 2]) }, { kind: 'parts', title: 'x', items: items([1, NaN]) }, { kind: 'parts', title: 'x' }])
+		assert.equal(typeof graphic(bad), 'string');
+});
+
+test('tables keep to what Slack takes', () => {
+	assert.equal(table({ columns: ['a', 'b'], rows: [['1', ''], ['2', 'x'], ['3', 'y']] }).rows[1][1].text, '-');
+	assert.equal(typeof table({ columns: ['a', 'b'], rows: [['1'], ['2'], ['3']] }), 'string');
 });
 
 test('buttons open full https addresses only', () => {
