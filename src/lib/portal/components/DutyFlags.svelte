@@ -5,8 +5,7 @@
 	// it until the browser tab is closed; Dismiss on a notice hides it for good.
 	// On localhost, ?flags=YYYY-MM-DD shows them as if it were that day, for trying it out.
 	import { onMount } from 'svelte';
-	import { fly } from 'svelte/transition';
-	import { cubicOut } from 'svelte/easing';
+		import { cubicOut } from 'svelte/easing';
 	import { page } from '$app/stores';
 	import { db, me } from '$lib/portal/store';
 	import { duties, type Duty } from '$lib/portal/duties';
@@ -23,6 +22,7 @@
 	let now = new Date();
 
 	onMount(() => {
+		narrow = matchMedia('(max-width: 860px)').matches;
 		try {
 			closed = JSON.parse(sessionStorage.getItem(KEY) ?? '[]');
 		} catch {
@@ -42,26 +42,46 @@
 		{ id: 'sample-aisf', role: 'Facilitating', icon: 'fa-solid fa-chalkboard-user', title: 'AISF week 7, cohort U01', start: inHours(3), end: inHours(5), place: '26-142', href: '/portal/aisf/' },
 		{ id: 'sample-dinner', role: 'Going', icon: 'fa-solid fa-calendar-check', title: 'Member dinner', start: inHours(26), end: inHours(28), place: 'MAIA office', href: '/portal/events/' }
 	] : [];
-	// At most three reminders at once, so the corner never fills up.
 	$: todos = $me ? dues($db, $me, notices($db, $me).filter(item => !notOpen($me!.role, item.href.split(/[?#]/)[0])), !notOpenFor($me.role), now).now
-		.map(item => ({ ...item, id: 'todo:' + item.href + item.text })).filter(item => !closed.includes(item.id)).slice(0, 3) : [];
-	function closeTodo(item: Due & { id: string }) {
-		closed = [...closed, item.id];
+		.map(item => ({ ...item, id: 'todo:' + item.href + item.text })).filter(item => !closed.includes(item.id)) : [];
+	$: flags = [...samples, ...real].map(item => (takes(item) ? { ...item, href: item.href + '&scan=1' } : item));
+
+	function close(id: string) {
+		closed = [...closed, id];
 		try {
 			sessionStorage.setItem(KEY, JSON.stringify(closed));
 		} catch {
 			// Hidden for this page only.
 		}
 	}
-	$: flags = [...samples, ...real].map(item => (takes(item) ? { ...item, href: item.href + '&scan=1' } : item));
+	function hideAll() {
+		for (const entry of items) if (!closed.includes(entry.id)) close(entry.id);
+		open = false;
+	}
+	// Every flag and reminder, events first. A few show at once (fewer on a phone); the rest wait behind "more".
+	type Entry = { kind: 'duty'; id: string; duty: Duty } | { kind: 'todo'; id: string; todo: Due };
+	$: items = [...flags.map((duty): Entry => ({ kind: 'duty', id: duty.id, duty })), ...todos.map((todo): Entry => ({ kind: 'todo', id: todo.id, todo }))];
+	let open = false;
+	let narrow = false;
+	$: shown = open ? items : items.slice(0, narrow ? 2 : 3);
+	// The first flags come in one after another; after that they appear and leave at once.
+	let revealed = false;
+	$: if (ready && !revealed) setTimeout(() => (revealed = true), 1500);
 
-	function close(item: Duty) {
-		closed = [...closed, item.id];
-		try {
-			sessionStorage.setItem(KEY, JSON.stringify(closed));
-		} catch {
-			// Hidden for this page only.
-		}
+	// Coming and going: the flag slides and fades while its height closes, so the ones below glide up instead of jumping.
+	function grow(node: HTMLElement, { delay = 0 } = {}) {
+		const style = getComputedStyle(node);
+		const h = node.offsetHeight;
+		const pt = parseFloat(style.paddingTop);
+		const pb = parseFloat(style.paddingBottom);
+		const bw = parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
+		return {
+			delay: calm ? 0 : delay,
+			duration: calm ? 0 : 420,
+			easing: cubicOut,
+			css: (t: number, u: number) => `overflow: hidden; opacity: ${t}; transform: translateX(${u * 28}px);
+				height: ${t * h}px; padding-top: ${t * pt}px; padding-bottom: ${t * pb}px; border-width: ${t * bw / 2}px; margin-bottom: ${-u * 8}px;`
+		};
 	}
 	// From an hour before a session they run, the flag opens its attendance with the camera ready.
 	const takes = (item: Duty) => ['Facilitating', 'Covering'].includes(item.role) && Date.parse(item.start) - 36e5 <= now.getTime();
@@ -69,41 +89,49 @@
 	const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 </script>
 
-{#if (ready || $flagPreview) && (flags.length || todos.length)}
-	<div class="flags" role="region" aria-label="Coming up for you">
-		{#each flags as item, i (item.id)}
-			<div class="flag" in:fly={{ x: calm ? 0 : 40, duration: calm ? 0 : 900, delay: calm ? 0 : i * 350, easing: cubicOut }} out:fly={{ x: calm ? 0 : 24, duration: calm ? 0 : 200 }}>
-				<span class="mark"><i class={item.icon} aria-hidden="true"></i></span>
-				<a class="body" href={item.href} on:click={() => close(item)}>
-					<span class="role">{item.role}</span>
-					<strong>{item.title}</strong>
-					<span class="when">
-						{started(item) ? 'Happening now' : `${relativeDay(dayKey(item.start), now)}, ${time(item.start)}${item.end ? '–' + time(item.end) : ''}`}{#if item.place}<span class="place">, {item.place}</span>{/if}
-					</span>
-					{#if takes(item)}<span class="p-btn small primary take"><i class="fa-solid fa-qrcode" aria-hidden="true"></i>Take attendance</span>{/if}
-				</a>
-				<button type="button" class="x" title="Hide this until you next open the MAIA portal" aria-label="Hide {item.title}" on:click={() => close(item)}>
-					<i class="fa-solid fa-xmark" aria-hidden="true"></i>
-				</button>
+{#if (ready || $flagPreview) && items.length}
+	<div class="flags" class:open role="region" aria-label="Coming up for you">
+		{#each shown as entry, i (entry.id)}
+			<div class="flag" class:todo={entry.kind === 'todo'} in:grow={{ delay: revealed ? 0 : i * 220 }} out:grow>
+				{#if entry.kind === 'duty'}
+					{@const item = entry.duty}
+					<span class="mark"><i class={item.icon} aria-hidden="true"></i></span>
+					<a class="body" href={item.href} on:click={() => close(item.id)}>
+						<span class="role">{item.role}</span>
+						<strong>{item.title}</strong>
+						<span class="when">
+							{started(item) ? 'Happening now' : `${relativeDay(dayKey(item.start), now)}, ${time(item.start)}${item.end ? '–' + time(item.end) : ''}`}{#if item.place}<span class="place">, {item.place}</span>{/if}
+						</span>
+						{#if takes(item)}<span class="p-btn small primary take"><i class="fa-solid fa-qrcode" aria-hidden="true"></i>Take attendance</span>{/if}
+					</a>
+					<button type="button" class="x" title="Hide this until you next open the MAIA portal" aria-label="Hide {item.title}" on:click={() => close(item.id)}>
+						<i class="fa-solid fa-xmark" aria-hidden="true"></i>
+					</button>
+				{:else}
+					{@const item = entry.todo}
+					<span class="mark"><i class="fa-solid fa-list-check" aria-hidden="true"></i></span>
+					<div class="body">
+						<span class="role">To do</span>
+						<a class="text" href={item.href} on:click={() => close(entry.id)}>{item.text}</a>
+						{#if item.note}<span class="when">{item.note}</span>{/if}
+						<span class="acts">
+							<a class="p-btn small primary" href={item.href} on:click={() => close(entry.id)}>{item.action}</a>
+							{#if item.dismiss}<button type="button" class="p-btn small quiet" title="Stop showing this. Nothing else changes." on:click={() => { dismissNotice(item.dismiss ?? ''); close(entry.id); }}>Dismiss</button>{/if}
+						</span>
+					</div>
+					<button type="button" class="x" title="Hide this until you next open the MAIA portal" aria-label="Hide {item.text}" on:click={() => close(entry.id)}>
+						<i class="fa-solid fa-xmark" aria-hidden="true"></i>
+					</button>
+				{/if}
 			</div>
 		{/each}
-		{#each todos as item, i (item.id)}
-			<div class="flag todo" in:fly={{ x: calm ? 0 : 40, duration: calm ? 0 : 900, delay: calm ? 0 : (flags.length + i) * 350, easing: cubicOut }} out:fly={{ x: calm ? 0 : 24, duration: calm ? 0 : 200 }}>
-				<span class="mark"><i class="fa-solid fa-list-check" aria-hidden="true"></i></span>
-				<div class="body">
-					<span class="role">To do</span>
-					<a class="text" href={item.href} on:click={() => closeTodo(item)}>{item.text}</a>
-					{#if item.note}<span class="when">{item.note}</span>{/if}
-					<span class="acts">
-						<a class="p-btn small primary" href={item.href} on:click={() => closeTodo(item)}>{item.action}</a>
-						{#if item.dismiss}<button type="button" class="p-btn small quiet" title="Stop showing this. Nothing else changes." on:click={() => { dismissNotice(item.dismiss ?? ''); closeTodo(item); }}>Dismiss</button>{/if}
-					</span>
-				</div>
-				<button type="button" class="x" title="Hide this until you next open the MAIA portal" aria-label="Hide {item.text}" on:click={() => closeTodo(item)}>
-					<i class="fa-solid fa-xmark" aria-hidden="true"></i>
-				</button>
+		{#if items.length > shown.length || open}
+			<div class="more" in:grow={{ delay: revealed ? 0 : shown.length * 220 }} out:grow>
+				{#if open}<button type="button" class="p-btn small" on:click={() => (open = false)}>Show fewer</button>
+				{:else}<button type="button" class="p-btn small" on:click={() => (open = true)}>{items.length - shown.length} more</button>{/if}
+				<button type="button" class="p-btn small quiet" title="Hide all of these until you next open the MAIA portal" on:click={hideAll}>Hide all</button>
 			</div>
-		{/each}
+		{/if}
 	</div>
 {/if}
 
@@ -120,8 +148,6 @@
 		border: 1px solid var(--fl-border, color-mix(in srgb, var(--maia-accent) 45%, var(--maia-border))); border-radius: var(--fl-radius, max(var(--p-radius, 8px), 6px));
 		-webkit-backdrop-filter: var(--fl-blur, blur(18px) saturate(1.4)); backdrop-filter: var(--fl-blur, blur(18px) saturate(1.4));
 	}
-	/* The flag's pole: a bar of the accent down its left edge. */
-	.flag::before { display: var(--fl-pole, block); content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--maia-accent); }
 	.mark {
 		flex: none; width: 34px; height: 34px; border-radius: var(--fl-mark-radius, 50%); display: var(--fl-mark, grid); place-items: center; font-size: 14px;
 		color: var(--maia-accent); background: color-mix(in srgb, var(--maia-accent) 16%, transparent);
@@ -139,8 +165,7 @@
 	.take { align-self: flex-start; margin-top: 8px; gap: 8px; }
 	.x { position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 6px; color: var(--maia-muted); font-size: 12px; }
 	.x:hover { background: color-mix(in srgb, var(--maia-ink) 8%, transparent); color: var(--maia-ink); }
-	/* Two reminders at most beside the event flags, one on a phone, so the corner never covers the page. */
-	.todo ~ .todo ~ .todo { display: none; }
-	@media (max-width: 860px) { .todo ~ .todo { display: none; } }
+	.more { pointer-events: auto; display: flex; justify-content: flex-end; gap: 6px; }
+	.flags.open { pointer-events: auto; max-height: calc(100vh - 28px); overflow-y: auto; scrollbar-width: none; }
 	@media (max-width: 860px) { .flags { top: 10px; right: 10px; left: 10px; width: auto; } }
 </style>
