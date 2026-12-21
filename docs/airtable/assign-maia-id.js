@@ -18,7 +18,8 @@
 // Kerberos too, using both addresses when the form gives two. Someone who merged into another row
 // gets the surviving row's ID. Someone already there who typed an address MAIA People doesn't have
 // yet gets it saved on their row (MIT Email, else Personal Email, else Other Emails), so one person
-// keeps one row. Someone new is added to MAIA People with the next ID. Names are never used to match.
+// keeps one row. Someone new is added to MAIA People with the next ID. Names are never used to match:
+// a new row whose name someone else already has goes to Match review for a person to check.
 //
 // The token is an Airtable secret named maia-people-token (Builder Hub, Secrets: airtable.com/create/secrets),
 // so it is never written in the script. It can only read and write records in MAIA People.
@@ -26,6 +27,7 @@
 const TOKEN = await input.secret('maia-people-token');
 const GT = 'appsXTn00J4MHSPWb';
 const PEOPLE = 'tblNp7yj8b90SOEXk';
+const MATCH_REVIEW = 'tblvIDGuN4T9sM8s5';
 
 // Airtable allows input.config() to be called only once.
 const config = input.config();
@@ -117,6 +119,25 @@ await (async () => {
 			if (same.length < 2 || first.id === person.id) break;
 			next += 1;
 			person = await call(`${api}/${person.id}`, { method: 'PATCH', body: JSON.stringify({ fields: { 'MAIA ID': `M${String(next).padStart(5, '0')}` } }) });
+		}
+		// Someone else already has this name: a person checks in Match review whether it is the same person.
+		const named = fields['Full Name'] ? (await find(`AND(LOWER(TRIM({Full Name})) = ${quoted(fields['Full Name'].toLowerCase())}, {MAIA ID} != ${quoted(person.fields['MAIA ID'])})`))
+			.filter(row => !row.fields['Merged Into']?.length) : [];
+		if (named.length) {
+			const ids = named.map(row => row.fields['MAIA ID']).join(', ');
+			await call(`https://api.airtable.com/v0/${GT}/${MATCH_REVIEW}`, { method: 'POST', body: JSON.stringify({ typecast: true, records: [{ fields: {
+				Summary: `${fields['Full Name']} (${person.fields['MAIA ID']}) shares a name with ${ids}`,
+				'Candidate Person': named.map(row => row.id),
+				'Source Name': fields['Full Name'],
+				'Source Emails': given.join('\n'),
+				Kind: 'Possible duplicate',
+				Reason: `New row ${person.fields['MAIA ID']} from a form in ${table} has the same name as ${ids} but no address in common.`,
+				Status: 'To review',
+				'Source Table': table,
+				'Source Key': `form:${recordId}`,
+				Date: new Date().toISOString().slice(0, 10)
+			} }] }) });
+			console.log(`Same name as ${ids}; added to Match review.`);
 		}
 	}
 
