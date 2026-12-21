@@ -26,7 +26,7 @@
 		'/portal/membership': { title: 'Applications', intro: 'Membership applications and the spring check-in, for exec to review.', book: 'roles' },
 		'/portal/forms/spring-check-in': { title: 'Spring check-in', intro: 'Asked of every member at the start of spring term, and of past members who are now affiliates. Answering that you are staying makes an affiliate a member again. Not open to members yet.', book: 'roles' },
 		'/portal/applications': { title: 'Application review', intro: 'This term’s AISF applications, with each director’s stance, the AI reviews and scores.', book: 'programs' },
-		'/portal/account': { title: 'Account', intro: 'Your status, role, details and notification settings. The other tabs have links to the handbook and forms, appreciation and your record by term.', book: 'logistics' },
+		'/portal/account': { title: 'Account', intro: 'Your status, role, details and notification settings. The handbook link at the top opens its Drive folder. The other tabs have forms, appreciation and your record by term.', book: 'logistics' },
 		'/portal/forms/reimbursement': { title: 'Reimbursement', intro: 'For money you spent for MAIA.', book: 'logistics' },
 		'/portal/forms/travel': { title: 'Conference travel', intro: 'For MAIA funding to attend an AI safety conference.', book: 'logistics' },
 		'/portal/forms/compute': { title: 'Compute', intro: 'GPUs and API credits for AI safety research, paid for by CBAI.', book: 'logistics' },

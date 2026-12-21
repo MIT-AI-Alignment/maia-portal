@@ -139,10 +139,6 @@ export const TOURS: Tour[] = [
 		steps: [{ at: '.p-main .p-card', title: 'Events', text: 'Events you can see. RSVP so organizers have a count, and change it if your plans change.' }]
 	},
 	{
-		id: 'handbook', on: (path, search) => path === '/portal/account/' && search.get('tab') === 'handbook',
-		steps: [{ at: '.p-main .forms', title: 'Handbook', text: 'The handbook is four Google Docs, linked from the Account page Handbook tab.' }]
-	},
-	{
 		id: 'checks', on: path => path === '/portal/checks/',
 		steps: [{ at: '.p-main .p-card', title: 'Checks', text: 'Problems are listed first. Click a line to open the page where it is fixed.' }]
 	}

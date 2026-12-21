@@ -1,4 +1,7 @@
-// The handbook is four public Google Docs. The portal only links to them.
+// The handbook is four public Google Docs in one public Drive folder. The portal only links to them.
+
+/** The public Google Drive folder that holds the four handbook docs. */
+export const FOLDER_URL = 'https://drive.google.com/drive/folders/15c7aP5Nmxu6-d8lFtKQVooREAhRgom5-';
 
 export const docUrl = (id: string) => `https://docs.google.com/document/d/${id}/edit`;
 

@@ -10,7 +10,7 @@
 	import { COURSES, COURSE_OPTIONS, YEARS } from '$lib/portal/courses';
 	import { classOf, plainYear } from '$lib/portal/studies';
 	import { formsFor } from '$lib/portal/forms';
-	import { BOOKS, bookUrl, docUrl } from '$lib/portal/handbook';
+	import { FOLDER_URL, bookUrl } from '$lib/portal/handbook';
 	import Select from '$lib/portal/components/Select.svelte';
 	import { shortDay } from '$lib/portal/format';
 	import { DIETARY, joinDietary, splitDietary } from '$lib/portal/dietary';
@@ -138,11 +138,12 @@
 	] as { label: string; value: string; tone: Tone; links?: { label: string; href: string }[] }[];
 	// ?tab=history opens the History tab (old /portal/history/ links land here). Links sent before the
 	// tabs were renamed (?tab=thanks), before Notifications moved onto Profile, or to the old Links tab
-	// (now Handbook and Forms), still open the right one.
-	const TAB_NAMES = { profile: 'Profile', handbook: 'Handbook', forms: 'Forms', appreciation: 'Appreciation', history: 'History' } as const;
+	// (now Forms), still open the right one. The handbook is no longer a tab: ?tab=handbook opens Profile,
+	// where the handbook link sits at the top of the page.
+	const TAB_NAMES = { profile: 'Profile', forms: 'Forms', appreciation: 'Appreciation', history: 'History' } as const;
 	type Tab = keyof typeof TAB_NAMES;
 	const TABS = Object.keys(TAB_NAMES) as Tab[];
-	const OLD: Record<string, Tab> = { thanks: 'appreciation', account: 'profile', notifications: 'profile', links: 'forms' };
+	const OLD: Record<string, Tab> = { thanks: 'appreciation', account: 'profile', notifications: 'profile', links: 'forms', handbook: 'profile' };
 	$: asked = $page.url.searchParams.get('tab') ?? '';
 	$: tab = (Object.hasOwn(TAB_NAMES, asked) ? asked : OLD[asked] ?? 'profile') as Tab;
 	const show = (to: Tab) => goto(to === 'profile' ? '?' : `?tab=${to}`, { replaceState: true, noScroll: true, keepFocus: true });
@@ -160,7 +161,14 @@
 		<MyCode />
 	</div>
 
-	<!-- The person's details, the handbook and forms, appreciation, and their own history. -->
+	<!-- The handbook: one link to the public Google Drive folder that holds its four docs. -->
+	<a class="p-card handbook" href={FOLDER_URL} target="_blank" rel="noopener" title="Open the handbook folder in Google Drive in a new tab">
+		<strong>Handbook</strong>
+		<span class="p-small p-muted">Logistics, programs, roles and community health</span>
+		<span class="open p-small">Open folder</span>
+	</a>
+
+	<!-- The person's details, forms, appreciation, and their own history. -->
 	<div class="p-tabs" role="tablist">
 		{#each TABS as id}
 			<button role="tab" aria-selected={tab === id} on:click={() => show(id)}>{TAB_NAMES[id]}</button>
@@ -171,16 +179,6 @@
 		<HistoryView />
 	{:else if tab === 'appreciation'}
 		<ThanksView />
-	{:else if tab === 'handbook'}
-		<div class="forms">
-			{#each BOOKS as book (book.id)}
-				<section class="p-card p-pad formcard">
-					<h3>{book.title}</h3>
-					<p class="p-small p-muted">{book.about}</p>
-					<a class="p-btn small" href={docUrl(book.doc)} target="_blank" rel="noopener" title="Open {book.title} in Google Docs in a new tab">Open</a>
-				</section>
-			{/each}
-		</div>
 	{:else if tab === 'forms'}
 		<div class="forms">
 			{#each formsFor(person.role) as form (form.url)}
@@ -305,6 +303,12 @@
 
 <style>
 	.out { display: flex; justify-content: flex-end; margin-top: 24px; }
+	.handbook { display: flex; align-items: baseline; gap: 12px; padding: 8px 16px; margin-bottom: 16px; color: inherit; text-decoration: none; }
+	.handbook strong { font-size: 14px; }
+	.handbook .p-muted { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.handbook .open { color: var(--maia-accent); white-space: nowrap; }
+	.handbook:hover, .handbook:focus-visible { border-color: var(--maia-accent); }
+	@media (max-width: 480px) { .handbook .p-muted { display: none; } .handbook { justify-content: space-between; } }
 	.forms { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
 	.formcard h3 { font-size: 16px; margin: 0; }
 	.diets { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 4px 16px; }
