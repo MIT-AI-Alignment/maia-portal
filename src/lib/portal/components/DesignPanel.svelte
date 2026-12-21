@@ -129,8 +129,7 @@
 		{ key: 'flagAlpha', label: 'Opacity', min: 0, max: 100, unit: '%' },
 		{ key: 'flagBlur', label: 'Blur', min: 0, max: 50, unit: 'px' },
 		{ key: 'flagRadius', label: 'Corner radius', min: 0, max: 28, unit: 'px' },
-		{ key: 'flagWidth', label: 'Width', min: 240, max: 460, step: 10, unit: 'px' },
-		{ key: 'flagGlow', label: 'Glow', min: 0, max: 100, unit: '%' }
+		{ key: 'flagWidth', label: 'Width', min: 240, max: 460, step: 10, unit: 'px' }
 	];
 	const inputNums: Num<keyof Design>[] = [
 		{ key: 'hInput', label: 'Height', min: 26, max: 48, unit: 'px' },
@@ -142,7 +141,6 @@
 		{ key: 'pxBtn', label: 'Side padding', min: 6, max: 32, unit: 'px' },
 		{ key: 'wBtn', label: 'Weight', min: 300, max: 900, step: 100 },
 		{ key: 'lsBtn', label: 'Letter spacing', min: -40, max: 200, step: 10 },
-		{ key: 'glowBtn', label: 'Glow', min: 0, max: 100, unit: '%' }
 	];
 	const colors: { key: keyof Palette; label: string }[] = [
 		{ key: 'bg', label: 'Background' },

@@ -211,10 +211,10 @@ export const CURRENT: Design = {
 	sideBlur: 24, floatSide: false, rSide: 20, sideGap: 12, sideLines: true, navSize: 13.5, navPad: 8, navGap: 2, pill: 'fill', pillStrength: 15, icons: 'muted',
 	brand: 'text', showMark: true, markSize: 30, brandText: 'MIT AI Alignment', fBrand: 'Chakra Petch', wBrand: 600, sBrand: 16, lsBrand: 0, upperBrand: false, gradBrand: false, brandColor: 'ink', sideAsSub: true, logoSize: 38,
 	countStyle: 'soft', countColor: 'red', countSize: 18, countRadius: 9, countWeight: 700,
-	flagAlpha: 78, flagBlur: 18, flagEdge: 'accent', flagRadius: 6, flagWidth: 340, flagSpot: 'top-right', flagIcon: 'circle', flagPole: true, flagGlow: 40,
+	flagAlpha: 78, flagBlur: 18, flagEdge: 'accent', flagRadius: 6, flagWidth: 340, flagSpot: 'top-right', flagIcon: 'circle', flagPole: true, flagGlow: 0,
 	rCard: 4, rNav: 2, rInput: 3, hInput: 32, sInput: 14,
 	fTitle: 'Chakra Petch', wTitle: 300, sTitle: 30, lsTitle: -20, gradTitle: false, fSub: 'Outfit', wSub: 350, upperSub: true, fBody: 'Chakra Petch', sBody: 15.5,
-	btn: 'glass', secondary: 'outline', rBtn: 1, hBtn: 34, pxBtn: 14, wBtn: 600, upperBtn: false, lsBtn: 0, glowBtn: 48
+	btn: 'solid', secondary: 'outline', rBtn: 1, hBtn: 34, pxBtn: 14, wBtn: 600, upperBtn: false, lsBtn: 0, glowBtn: 0
 };
 
 /** Where the three lights sit for each kind of backdrop; picking one moves them there. */
@@ -259,20 +259,20 @@ function themeVars(p: Palette, d: Design, light: boolean) {
 		: d.lights.map((l, i) => `radial-gradient(${l.size}vw ${Math.round(l.size * 0.8)}vh at ${l.x}% ${l.y}%, ${at(glows[i], l.power)}, transparent ${d.fade}%)`).join(', ');
 	const line = rgba(p.ink, 0.045);
 	const sheen = (rim: number) => `inset 0 1px 0 ${rgba('#ffffff', (rim / 100) * 1.6)}`;
-	const glow = (k: number) => (d.glowBtn ? `0 0 ${Math.round(d.glowBtn / 3)}px ${rgba(p.accent, (d.glowBtn / 100) * k)}` : '0 0 0 transparent');
 	const filter = `blur(${d.blur}px) saturate(${d.saturate}%)`;
+	// Buttons are flat: no glow, sheen or drop shadow under any style.
 	const primary: Record<ButtonStyle, Record<string, string>> = {
-		solid: { bg: p.accent, border: p.accent, color: onColor(p.accent), shadow: glow(0.7), text: 'none' },
-		gradient: { bg: `linear-gradient(135deg, ${p.accent}, ${p.btn2})`, border: 'transparent', color: onColor(p.accent), shadow: `${sheen(p.rim)}, ${glow(0.7)}`, text: 'none' },
-		glass: { bg: rgba(p.accent, light ? 0.18 : 0.24), border: rgba(p.accent, 0.55), color: p.ink, shadow: `${sheen(p.rim)}, ${glow(0.6)}`, text: 'none' },
-		outline: { bg: 'transparent', border: p.accent, color: p.accent, shadow: glow(0.5), text: 'none' },
-		neon: { bg: rgba(p.accent, 0.08), border: p.accent, color: p.accent, shadow: `${glow(0.9)}, inset 0 0 ${Math.round(d.glowBtn / 5) + 4}px ${rgba(p.accent, 0.35)}`, text: `0 0 8px ${rgba(p.accent, 0.8)}` }
+		solid: { bg: p.accent, border: p.accent, color: onColor(p.accent), text: 'none' },
+		gradient: { bg: `linear-gradient(135deg, ${p.accent}, ${p.btn2})`, border: 'transparent', color: onColor(p.accent), text: 'none' },
+		glass: { bg: rgba(p.accent, light ? 0.18 : 0.24), border: rgba(p.accent, 0.55), color: p.ink, text: 'none' },
+		outline: { bg: 'transparent', border: p.accent, color: p.accent, text: 'none' },
+		neon: { bg: rgba(p.accent, 0.08), border: p.accent, color: p.accent, text: 'none' }
 	};
 	const b = primary[d.btn];
-	const secondary: Record<Secondary, [string, string, string]> = {
-		glass: [rgba(p.ink, light ? 0.05 : 0.06), rgba('#ffffff', p.rim / 100), sheen(p.rim)],
-		outline: ['transparent', rgba(p.ink, 0.28), 'none'],
-		ghost: ['transparent', 'transparent', 'none']
+	const secondary: Record<Secondary, [string, string]> = {
+		glass: [rgba(p.ink, light ? 0.05 : 0.06), rgba('#ffffff', p.rim / 100)],
+		outline: ['transparent', rgba(p.ink, 0.28)],
+		ghost: ['transparent', 'transparent']
 	};
 	const s = secondary[d.secondary];
 	return {
@@ -292,9 +292,9 @@ function themeVars(p: Palette, d: Design, light: boolean) {
 			: `0 ${8 + p.shadow / 4}px ${24 + p.shadow / 2}px -10px rgba(0,0,0,${+((p.shadow / 100) * 0.8).toFixed(3)})`,
 		'--d-field': rgba(p.ink, light ? 0.04 : 0.05), '--d-field-line': rgba(p.ink, 0.14),
 		'--d-count': p.count,
-		'--d-btn-bg': b.bg, '--d-btn-border': b.border, '--d-btn-color': b.color, '--d-btn-shadow': b.shadow, '--d-btn-text': b.text,
-		'--d-btn-hover': `${glow(1)}, ${sheen(p.rim)}`, '--d-btn-filter': d.btn === 'glass' ? filter : 'none',
-		'--d-btn2-bg': s[0], '--d-btn2-border': s[1], '--d-btn2-shadow': s[2],
+		'--d-btn-bg': b.bg, '--d-btn-border': b.border, '--d-btn-color': b.color,
+		'--d-btn-filter': d.btn === 'glass' ? filter : 'none',
+		'--d-btn2-bg': s[0], '--d-btn2-border': s[1],
 		'--d-pill-glass': rgba('#ffffff', (d.pillStrength / 100) * (light ? 1.2 : 0.5))
 	};
 }
@@ -350,7 +350,7 @@ ${d.showMark ? `.portal .p-brand::before {
 	const flags = `.portal {
 	--fl-bg: var(--d-flag); --fl-border: ${flagEdge}; --fl-radius: ${d.flagRadius}px; --fl-width: ${d.flagWidth}px;
 	--fl-blur: blur(${d.flagBlur}px) saturate(1.4); --fl-mark-radius: ${d.flagIcon === 'square' ? '8px' : '50%'}; --fl-mark: ${d.flagIcon === 'none' ? 'none' : 'grid'};
-	--fl-pole: ${d.flagPole ? 'block' : 'none'}; --fl-glow: 0 0 ${Math.round(d.flagGlow / 2)}px -8px color-mix(in srgb, var(--maia-accent) ${d.flagGlow}%, transparent);
+	--fl-pole: ${d.flagPole ? 'block' : 'none'};
 	${spot[d.flagSpot]}
 }`;
 
@@ -404,7 +404,7 @@ ${counts}
 .portal :is(.p-card, .modal) {
 	background: var(--d-card)!important; border-color: var(--d-rim)!important; border-radius: ${d.rCard}px!important;
 	-webkit-backdrop-filter: ${filter}!important; backdrop-filter: ${filter}!important;
-	box-shadow: var(--d-sheen), var(--d-shade)!important;
+	box-shadow: none!important;
 }
 .portal :is(.p-input, .p-select) {
 	border-radius: ${d.rInput}px!important; background: var(--d-field)!important; border-color: var(--d-field-line)!important; color: var(--maia-ink);
@@ -425,18 +425,18 @@ ${counts}
 .portal .p-btn {
 	height: ${d.hBtn}px; padding: 0 ${d.pxBtn}px; line-height: 1; border-radius: ${d.rBtn}px; font-weight: ${d.wBtn};
 	letter-spacing: ${d.lsBtn / 1000}em;${d.upperBtn ? ' text-transform: uppercase;' : ''}
-	transition: box-shadow 200ms ease, filter 160ms ease, background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+	transition: filter 160ms ease, background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+	box-shadow: none; text-shadow: none;
 }
 .portal .p-btn.small { height: ${Math.max(22, d.hBtn - 8)}px; padding: 0 ${Math.max(6, d.pxBtn - 4)}px; }
 .portal .p-btn:not(.primary):not(.quiet):not(.on):not(.danger) {
-	background: var(--d-btn2-bg); border-color: var(--d-btn2-border); box-shadow: var(--d-btn2-shadow);${d.secondary === 'glass' ? ` -webkit-backdrop-filter: ${filter}; backdrop-filter: ${filter};` : ''}
+	background: var(--d-btn2-bg); border-color: var(--d-btn2-border);${d.secondary === 'glass' ? ` -webkit-backdrop-filter: ${filter}; backdrop-filter: ${filter};` : ''}
 }
 .portal .p-btn.primary {
 	background: var(--d-btn-bg)!important; border: ${d.btn === 'outline' ? '1.5px' : '1px'} solid var(--d-btn-border)!important; color: var(--d-btn-color)!important;
-	box-shadow: var(--d-btn-shadow); text-shadow: var(--d-btn-text); -webkit-backdrop-filter: var(--d-btn-filter); backdrop-filter: var(--d-btn-filter);
+	-webkit-backdrop-filter: var(--d-btn-filter); backdrop-filter: var(--d-btn-filter);
 }
 .portal .p-btn:not(:disabled):not(.danger):hover { filter: brightness(1.08); }
-.portal .p-btn.primary:not(:disabled):hover { box-shadow: var(--d-btn-hover); }
 `;
 }
 

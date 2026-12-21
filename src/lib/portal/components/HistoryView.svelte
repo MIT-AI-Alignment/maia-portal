@@ -236,10 +236,10 @@
 	.term { position: relative; padding-bottom: 22px; }
 	.term > h2 { margin: 0 0 10px; font-size: 15px; font-weight: 600; letter-spacing: 0.01em; }
 	.dot { position: absolute; left: -22px; top: 4px; width: 12px; height: 12px; border-radius: 50%; background: var(--maia-card); border: 2px solid color-mix(in srgb, var(--maia-accent) 55%, var(--maia-border)); }
-	.now .dot { background: var(--maia-accent); border-color: var(--maia-accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--maia-accent) 18%, transparent); animation: glow 2.6s ease-in-out infinite; }
+	.now .dot { background: var(--maia-accent); border-color: var(--maia-accent); }
 	.term > ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-	.entry { padding: 0; animation: rise 360ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; animation-delay: calc(var(--i) * 45ms); transition: border-color 160ms ease, box-shadow 200ms ease; }
-	.entry:hover, .entry.open { border-color: color-mix(in srgb, var(--maia-accent) 38%, var(--maia-border)); box-shadow: 0 4px 18px -10px color-mix(in srgb, var(--maia-accent) 60%, transparent); }
+	.entry { padding: 0; animation: rise 360ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; animation-delay: calc(var(--i) * 45ms); transition: border-color 160ms ease; }
+	.entry:hover, .entry.open { border-color: color-mix(in srgb, var(--maia-accent) 38%, var(--maia-border)); }
 	.top { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 12px 14px; text-align: left; border-radius: inherit; }
 	button.top { cursor: pointer; }
 	button.top:hover { background: var(--p-hover); }
@@ -265,7 +265,6 @@
 	.later { opacity: 0.55; }
 	@keyframes rise { from { opacity: 0; translate: 0 6px; } }
 	@keyframes draw { from { scale: 1 0; } }
-	@keyframes glow { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--maia-accent) 6%, transparent); } }
 	@media (prefers-reduced-motion: reduce) { .entry, .line::before, .now .dot { animation: none; } }
 	@media (max-width: 640px) {
 		.to { position: static; display: inline-block; margin: -4px 14px 12px 56px; }

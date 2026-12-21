@@ -105,14 +105,13 @@
 	.cell {
 		width: 100%; min-width: 46px; height: 30px; border-radius: 6px; font-variant-numeric: tabular-nums; color: var(--maia-ink);
 		background: color-mix(in srgb, var(--maia-accent) calc(10% + var(--v) * 68%), transparent);
-		box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 14%, transparent);
-		transition: filter 140ms ease, box-shadow 160ms ease, translate 160ms ease;
+		transition: filter 140ms ease, translate 160ms ease;
 		animation: settle 380ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; animation-delay: var(--d);
 	}
 	.cell.deep { color: #fff; }
-	.cell.empty { background: color-mix(in srgb, var(--maia-ink) 5%, transparent); box-shadow: none; }
-	.cell:hover { filter: brightness(1.12); box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 22%, transparent), 0 3px 8px color-mix(in srgb, var(--maia-accent) 22%, transparent); }
-	.cell.empty:hover { background: color-mix(in srgb, var(--maia-ink) 10%, transparent); box-shadow: none; }
+	.cell.empty { background: color-mix(in srgb, var(--maia-ink) 5%, transparent); }
+	.cell:hover { filter: brightness(1.12); }
+	.cell.empty:hover { background: color-mix(in srgb, var(--maia-ink) 10%, transparent); }
 	.cell.on { box-shadow: 0 0 0 2px var(--maia-card), 0 0 0 4px var(--maia-accent); }
 	.bar { flex-wrap: wrap; gap: 10px; }
 	.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
