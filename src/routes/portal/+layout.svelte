@@ -254,7 +254,7 @@
 		'/portal/meet/': waiting.filter(n => n.href === '/portal/meet/').length,
 		'/portal/people/': waiting.filter(n => n.href === '/portal/meet/').length,
 		'/portal/projects/': waiting.filter(n => n.href.startsWith('/portal/projects/') && !programs.some(p => n.href === p.href)).length,
-		'/portal/membership/': waiting.filter(n => n.href === '/portal/membership/').length,
+		'/portal/membership/': waiting.filter(n => n.href.startsWith('/portal/membership/')).length,
 		'/portal/aisf/': waiting.filter(n => n.href.startsWith('/portal/aisf/')).length,
 		...Object.fromEntries(joined.map(p => [`/portal/projects/${p.id}/`, waiting.filter(n => n.href === `/portal/projects/${p.id}/`).length]))
 	} as Record<string, number>;

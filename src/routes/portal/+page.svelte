@@ -16,7 +16,6 @@
 	import { AUDIENCE_LABEL, scheduleFor } from '$lib/portal/schedule';
 	import { ago, day, dayKey, dayNumber, longDay, monthShort, relativeDay, shortDay, time } from '$lib/portal/format';
 	import { notOpen, notOpenFor } from '$lib/portal/opening';
-	import { attendanceNow } from '$lib/portal/attendanceNow';
 	import { isMeeting } from '$lib/portal/meetings';
 	import { rsvpHost } from '$lib/portal/events';
 	import { dues, goingTo, lookOf, posterOf, timeline } from '$lib/portal/home';
@@ -63,8 +62,6 @@
 		return relative === 'Tomorrow' ? relative : `${day(at).split(',')[0]} ${dayNumber(at)}`;
 	}
 
-	// A session or event they take attendance at, on now or within the hour: one large button at the top.
-	$: taking = attendanceNow($db, person, now);
 	// Someone waiting on a membership decision sees that their application was submitted.
 	$: applied = $db.membership.filter(m => m.personId === person.id && m.status === 'pending').sort((a, b) => b.at.localeCompare(a.at));
 
@@ -101,20 +98,6 @@
 		</div>
 		{#if open}<a class="p-btn" href="/portal/setup/" title="Your photo, bio, calendars and the rest">Finish setting up<span class="p-count">{open}</span></a>{/if}
 	</div>
-
-	{#if taking.length}
-		<div class="taking">
-			{#each taking as item (item.key)}
-				<section class="p-card take">
-					<div>
-						<h2>{item.title}</h2>
-						<p class="p-muted">{time(item.start)} – {time(item.end)}{#if item.place}, {item.place}{/if}{#if item.of}, {item.here} of {item.of} checked in{/if}</p>
-					</div>
-					<a class="p-btn primary" href={item.href} title="Open the camera to scan QR codes, or mark people by hand"><i class="fa-solid fa-qrcode" aria-hidden="true"></i>Take attendance</a>
-				</section>
-			{/each}
-		</div>
-	{/if}
 
 	{#if applied.length}
 		<section class="p-card applied">
@@ -221,14 +204,6 @@
 
 <style>
 	.p-head .p-btn { display: inline-flex; align-items: center; gap: 8px; }
-	.taking { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
-	.p-card.take { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px 18px; border-color: var(--maia-action); background: color-mix(in srgb, var(--maia-action) 10%, var(--maia-card)); }
-	.take > div { min-width: 0; }
-	.take h2 { margin: 0 0 4px; font-size: 17px; }
-	.take p { margin: 0; font-size: 14px; }
-	.take .p-btn { height: 44px; padding: 0 20px; font-size: 15px; gap: 10px; }
-	.take .p-btn i { font-size: 18px; }
-	@media (max-width: 560px) { .p-card.take { align-items: stretch; } .take .p-btn { width: 100%; } }
 	.applied { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; margin-bottom: 16px; font-size: 14.5px; }
 	.answers { font-size: 14.5px; }
 	.answers summary { cursor: pointer; color: var(--maia-accent); width: fit-content; }
