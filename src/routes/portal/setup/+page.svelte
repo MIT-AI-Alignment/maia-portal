@@ -87,7 +87,7 @@
 	.steps li { display: flex; align-items: center; gap: 12px; padding: 13px 16px; min-height: 58px; }
 	.steps li + li { border-top: 1px solid var(--maia-border); }
 	.tick { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--maia-border); display: grid; place-items: center; font-size: 11px; }
-	.done .tick { border-color: var(--p-ok); background: color-mix(in srgb, var(--p-ok) 30%, transparent); color: var(--maia-ink); }
+	.done .tick { border-color: var(--maia-accent); background: var(--maia-accent); color: #fff; }
 	.title { flex: 1; min-width: 0; font-size: 15px; }
 	.done .title { color: var(--maia-muted); }
 	.acts { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
