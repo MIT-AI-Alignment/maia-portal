@@ -8,6 +8,7 @@ import { activity } from './activity.ts';
 import { COURSES } from './courses.ts';
 import { WEEKS, sessionOf } from './aisf.ts';
 import { GRACE_DAYS, automatic, canSeeProject, daysQuiet, leadsProject, onProject } from './projects.ts';
+import { marksAttendance, unmarked } from './events.ts';
 import type { Database, NoticeKind, Person } from './model.ts';
 
 /** What a button in a message does without opening the portal: one of the portal's own changes, made as the
@@ -73,6 +74,11 @@ export function notices(d: Database, person: Person, now = new Date()): Notice[]
 		})) : []),
 		...d.projects.filter(p => p.status === 'active' && p.createdAt > recent && !onProject(p, person.id) && canSeeProject(p, person)).map(project => ({
 			kind: 'newProject' as const, text: `New project: ${project.name}`, note: project.anyoneJoins ? 'Anyone can join' : '', href: `/portal/projects/${project.id}/`, action: 'Open', dismiss: `project:${project.id}`
+		})),
+		// Events they host or lead, over in the last week, with someone invited still not marked present or absent.
+		...d.events.filter(e => e.start.length > 10 && (e.end ?? e.start) < now.toISOString() && (e.end ?? e.start) > recent && marksAttendance(d, e, person.id) && unmarked(d, e).length).map(e => ({
+			kind: 'requests' as const, text: `Mark who came to ${e.title}`, note: `${unmarked(d, e).length} not marked`,
+			href: `/portal/events/?tab=checkin&event=${encodeURIComponent(e.id)}`, action: 'Take attendance', ask: `eventmark:${e.id}`
 		})),
 		// AISF
 		...(person.cohortId && !over && !d.forms.some(f => f.personId === person.id && f.week === week)

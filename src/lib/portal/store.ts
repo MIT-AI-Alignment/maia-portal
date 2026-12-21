@@ -202,6 +202,7 @@ export const removeEvent = (eventId: string) => void run('removeEvent', eventId)
 export const registerSection = (eventId: string, sectionId: string | null) => void run('registerSection', eventId, sectionId);
 export const toggleCheckin = (eventId: string, personId: string) => void run('toggleCheckin', eventId, personId);
 export const checkIn = (eventId: string, personId: string) => void run('checkIn', eventId, personId);
+export const markEvent = (eventId: string, personId: string, status: 'present' | 'absent' | null) => void run('markEvent', eventId, personId, status);
 
 export const addComment = (postId: string, body: string, extra: { parentId?: string; quote?: string } = {}) =>
 	void run('addComment', postId, body, extra);

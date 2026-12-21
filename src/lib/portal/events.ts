@@ -72,6 +72,20 @@ export function signupOf(event: PortalEvent, personId: string): { section: Event
 
 export const isKind = (value: unknown): value is EventKind => typeof value === 'string' && Object.hasOwn(EVENT_KINDS, value);
 
+/** Who was marked as not at an event. Kept in the check-ins under this key, beside who came, so marking
+ * someone absent needs no table of its own. */
+export const absentKey = (eventId: string) => `absent:${eventId}`;
+
+/** Who still has no mark, present or absent, on an event they were invited to. */
+export const unmarked = (d: Pick<Database, 'people' | 'projects' | 'rsvps' | 'checkins'>, event: PortalEvent) =>
+	invitedTo(d, event).filter(id => !(d.checkins[event.id] ?? []).includes(id) && !(d.checkins[absentKey(event.id)] ?? []).includes(id));
+
+/** Who is asked to mark an event's attendance once it is over: whoever added it, and its project's leads. */
+export const marksAttendance = (d: Pick<Database, 'projects'>, event: PortalEvent, personId: string) => {
+	const leads = d.projects.find(p => p.id === event.projectId)?.leadIds ?? [];
+	return event.createdBy === personId || leads.includes(personId);
+};
+
 /** Who is invited to an event, so its check-in lists only them: the people with a seat in a section, everyone on
  * the event's project (or every member it is open to, for an all-members event) when it sends invitations, and
  * otherwise whoever said they are going. Anyone else checked in is shown as having joined. */

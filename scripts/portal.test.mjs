@@ -1710,3 +1710,28 @@ test('projects default to organizers; on one anyone can join, people join withou
 	assert.ok(project.contributorIds.includes(other.id));
 	assert.deepEqual(project.requestIds, []);
 });
+
+test('event attendance: marked present or absent by hand, and the host is asked until everyone invited is marked', async () => {
+	const { notices } = await import('../src/lib/portal/notices.ts');
+	const { absentKey, invitedTo } = await import('../src/lib/portal/events.ts');
+	const host = as('organizer');
+	const guests = world.people.filter(p => p.id !== host.id).slice(0, 2);
+	const event = { id: 'example-mark-test', title: 'Mark test', start: '2026-11-20T23:00:00.000Z', end: '2026-11-21T01:00:00.000Z', audience: 'everyone', source: 'portal', createdBy: host.id };
+	let d = { ...world, events: [...world.events, event], rsvps: { ...world.rsvps, [event.id]: guests.map(p => p.id) } };
+	assert.deepEqual(invitedTo(d, event).sort(), guests.map(p => p.id).sort());
+	const now = new Date('2026-11-22T12:00:00Z');
+	const asked = () => notices(d, host, now).find(n => n.ask === `eventmark:${event.id}`);
+	assert.ok(asked());
+	d = ACTIONS.markEvent(ctx(host, d), event.id, guests[0].id, 'present');
+	d = ACTIONS.markEvent(ctx(host, d), event.id, guests[1].id, 'absent');
+	assert.deepEqual(d.checkins[event.id], [guests[0].id]);
+	assert.deepEqual(d.checkins[absentKey(event.id)], [guests[1].id]);
+	assert.equal(asked(), undefined);
+	// Checking in someone marked absent moves them to present; clearing removes the mark.
+	d = ACTIONS.checkIn(ctx(host, d), event.id, guests[1].id);
+	assert.deepEqual(d.checkins[absentKey(event.id)], []);
+	d = ACTIONS.markEvent(ctx(host, d), event.id, guests[1].id, null);
+	assert.ok(!d.checkins[event.id].includes(guests[1].id));
+	// Someone who doesn't run the event can't mark it.
+	assert.equal(ACTIONS.markEvent(ctx(as('fellow'), d), event.id, guests[0].id, 'absent'), undefined);
+});
