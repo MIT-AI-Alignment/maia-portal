@@ -112,7 +112,7 @@
 			{:else if project}
 				<div class="head">
 					<i class="{project.icon} mark" aria-hidden="true"></i>
-					<div class="grow"><strong>{project.name}</strong><div class="p-small p-muted">{audience(project)}{project.status === 'closed' ? ', archived' : project.open ? ', open to join' : ''}</div></div>
+					<div class="grow"><strong>{project.name}</strong><div class="p-small p-muted">{audience(project)}{project.status === 'closed' ? ', archived' : project.anyoneJoins ? ', anyone can join' : ''}</div></div>
 				</div>
 				{#if project.summary}<p class="text clamp">{project.summary}</p>{/if}
 				<dl>

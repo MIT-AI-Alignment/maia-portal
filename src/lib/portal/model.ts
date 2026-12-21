@@ -539,8 +539,10 @@ export type Project = {
 	/** proposed: waiting for an exec to approve it. */
 	status: 'proposed' | 'active' | 'closed' | 'declined';
 	visibility: Visibility;
-	/** Open projects take requests to help; on the rest only leads add people. */
+	/** Kept true: anyone who can see a project may ask to join it. Leads can always add people. */
 	open: boolean;
+	/** Anyone who can see the project joins it at once, without asking a lead. */
+	anyoneJoins?: boolean;
 	leadIds: string[];
 	/** The lead to go to about the project. Unset, it is the first lead. */
 	contactId?: string;

@@ -446,12 +446,12 @@ const projects = [
 	project('aisf-facilitation', 'AISF facilitation', 'Running the weekly cohort sessions: attendance, make-ups, and keeping fellows engaged.',
 		{ leadIds: directors, contributorIds: facilitatorIds.filter(id => !directors.includes(id)), tool: 'aisf' }),
 	project('speaker-events', 'Speaker events', 'Guest talks: inviting speakers, booking rooms and getting people in the door.',
-		{ leadIds: titled('Speaker events lead'), visibility: 'members' }),
+		{ leadIds: titled('Speaker events lead'), visibility: 'organizers' }),
 	// More projects found by hand (tmp/projects.json: [{ id, name, summary, leads: [names], contributors: [names], visibility, tool }]).
 	...(() => { try { return read('tmp/projects.json'); } catch { return []; } })().map(found => project(found.id, found.name, found.summary, {
 		leadIds: (found.leads ?? []).map(name => byName.get(nameKey(name))?.id).filter(Boolean),
 		contributorIds: (found.contributors ?? []).map(name => byName.get(nameKey(name))?.id).filter(Boolean),
-		visibility: found.visibility ?? 'members', ...(found.tool ? { tool: found.tool } : {})
+		visibility: found.visibility ?? 'organizers', ...(found.tool ? { tool: found.tool } : {})
 	}))
 ].filter(p => p.leadIds.length);
 

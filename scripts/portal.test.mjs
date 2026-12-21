@@ -543,7 +543,7 @@ test('informational notices can be dismissed; ones that need you cannot', async 
 	const { notices } = await import('../src/lib/portal/notices.ts');
 	const member = as('member');
 	const now = new Date('2026-11-24T12:00:00Z');
-	const fresh = { ...world, projects: world.projects.map(p => (p.id === 'p-speakers' ? { ...p, createdAt: '2026-11-22T12:00:00.000Z', contributorIds: [], requestIds: [] } : p)) };
+	const fresh = { ...world, projects: world.projects.map(p => (p.id === 'p-speakers' ? { ...p, visibility: 'members', createdAt: '2026-11-22T12:00:00.000Z', contributorIds: [], requestIds: [] } : p)) };
 	const before = notices(fresh, member, now);
 	const item = before.find(n => n.kind === 'newProject');
 	assert.equal(item.dismiss, 'project:p-speakers');
@@ -1695,4 +1695,18 @@ test('dietary restrictions: any number of choices from the list, and anything el
 	assert.deepEqual(airtableChoices('Vegan'), ['Vegan']);
 	assert.deepEqual(airtableChoices('None'), []);
 	assert.deepEqual(airtableChoices(['Halal', 'Kosher']), ['Halal', 'Kosher']);
+});
+
+test('projects default to organizers; on one anyone can join, people join without asking', () => {
+	const lead = as('organizer');
+	let d = ACTIONS.proposeProject(ctx(lead), { name: 'Sticker run', summary: 'Stickers around campus' });
+	const id = d.projects[0].id;
+	assert.equal(d.projects[0].visibility, 'organizers');
+	d = { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, status: 'active' } : p)) };
+	d = ACTIONS.updateProject(ctx(lead, d), id, { anyoneJoins: true });
+	const other = world.people.find(p => p.role === 'organizer' && p.id !== lead.id);
+	d = ACTIONS.askToJoin(ctx(other, d), id);
+	const project = d.projects.find(p => p.id === id);
+	assert.ok(project.contributorIds.includes(other.id));
+	assert.deepEqual(project.requestIds, []);
 });

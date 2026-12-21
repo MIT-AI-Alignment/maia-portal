@@ -41,7 +41,7 @@
 	let proposing = false;
 	let draft = blank();
 	function blank() {
-		return { name: '', summary: '', visibility: 'members' as Visibility, open: true };
+		return { name: '', summary: '', visibility: 'organizers' as Visibility, anyoneJoins: false };
 	}
 	function propose() {
 		const id = proposeProject(draft);
@@ -85,7 +85,7 @@
 							<Select bind:value={draft.visibility} label="Visibility" options={Object.entries(VISIBILITY).map(([value, label]) => ({ value, label }))} />
 						</div>
 						<div class="p-field"><span>Joining</span>
-							<Select value={draft.open ? 'open' : 'closed'} label="Joining" options={[{ value: 'open', label: 'Anyone who can see it can ask to join' }, { value: 'closed', label: 'Only leads add people' }]} on:change={event => (draft.open = event.detail === 'open')} />
+							<Select value={draft.anyoneJoins ? 'join' : 'ask'} label="Joining" options={[{ value: 'ask', label: 'Anyone who can see it can ask to join' }, { value: 'join', label: 'Anyone who can see it can join' }]} on:change={event => (draft.anyoneJoins = event.detail === 'join')} />
 						</div>
 					</div>
 					<div class="actions">

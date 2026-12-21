@@ -72,7 +72,7 @@ export function notices(d: Database, person: Person, now = new Date()): Notice[]
 			kind: 'requests' as const, text: `${name(project.proposedBy)} proposed a project: ${project.name}`, href: '/portal/projects/', action: 'Review', ask: `proposal:${project.id}`
 		})) : []),
 		...d.projects.filter(p => p.status === 'active' && p.createdAt > recent && !onProject(p, person.id) && canSeeProject(p, person)).map(project => ({
-			kind: 'newProject' as const, text: `New project: ${project.name}`, note: project.open ? 'Open to join' : '', href: `/portal/projects/${project.id}/`, action: 'Open', dismiss: `project:${project.id}`
+			kind: 'newProject' as const, text: `New project: ${project.name}`, note: project.anyoneJoins ? 'Anyone can join' : '', href: `/portal/projects/${project.id}/`, action: 'Open', dismiss: `project:${project.id}`
 		})),
 		// AISF
 		...(person.cohortId && !over && !d.forms.some(f => f.personId === person.id && f.week === week)
