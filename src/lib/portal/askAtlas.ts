@@ -113,11 +113,23 @@ function membership(d: Database, person: Person, scope: Scope, origin: string, w
 	const open = pending.filter(m => !set.includes(m));
 	const awaited = open.filter(m => cohort(m.personId) && !m.context?.length);
 	const facilitators = d.cohorts.map(c => ({ c, n: awaited.filter(m => cohort(m.personId) === c.id).length })).filter(row => row.n);
-	const weekAgo = new Date(now.getTime() - 7 * 864e5).toISOString();
+	// Today and the six days before it, in Boston.
+	const week = Array.from({ length: 7 }, (_, i) => dayKey(new Date(now.getTime() - (6 - i) * 864e5)));
+	const lately = <T>(items: T[], at: (item: T) => string | undefined) => items.filter(item => { const day = at(item); return !!day && dayKey(day) >= week[0] && dayKey(day) <= week[6]; });
+	const byDay = (days: string[]) => week.map(day => `${shortDay(day)} ${days.filter(one => dayKey(one) === day).length}`).join(', ');
+	const came = lately(list, m => m.at);
+	const before = list.filter(m => dayKey(m.at) < week[0] && dayKey(m.at) >= dayKey(new Date(now.getTime() - 13 * 864e5))).length;
+	const given = lately(list.flatMap(m => m.reviews), r => r.at);
+	const feedback = lately(list.flatMap(m => m.context ?? []), c => c.at);
+	const told = lately(list, m => m.airtable?.emailedAt);
 	const oldest = open.map(m => m.at).sort()[0];
 	const decidedOnes = list.filter(m => m.status !== 'pending');
 	return [
-		`Applications on record: ${list.length}. Sent in the last 7 days: ${list.filter(m => m.at >= weekAgo.slice(0, 10)).length}.`,
+		`Applications on record: ${list.length}.`,
+		`Past 7 days (${shortDay(week[0])} to today):`,
+		`- Applications received: ${came.length}, against ${before} in the 7 days before. By day: ${byDay(came.map(m => m.at))}.`,
+		`- Exec reviews recorded: ${given.length}${given.length ? ` (${count(given.map(r => name(r.by)))}). By day: ${byDay(given.map(r => r.at))}` : ''}. A review made in Airtable counts on the day the portal first read it.`,
+		`- Facilitator feedback given: ${feedback.length}. Decision emails sent: ${told.length}${told.length ? ` (${count(told.map(m => m.airtable?.final || (m.status === 'approved' ? 'accepted' : 'not accepted')))})` : ''}.`,
 		`Awaiting a decision: ${open.length}${oldest ? `, the oldest from ${shortDay(oldest)}` : ''}.`,
 		`- No exec review yet: ${open.filter(m => !m.reviews.length).length}. One review: ${open.filter(m => m.reviews.length === 1).length}. Two or more: ${open.filter(m => m.reviews.length > 1).length}.`,
 		`- Not yet reviewed by the asker: ${undecidedApplications({ ...d, membership: open }, person)}.`,

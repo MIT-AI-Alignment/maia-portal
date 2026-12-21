@@ -4,6 +4,7 @@ import test from 'node:test';
 import { seed } from '../src/lib/portal/seed.ts';
 import { view } from '../src/lib/server/portal/view.ts';
 import { formLines, lookUp, narrow, propose, scopeOf } from '../src/lib/portal/askAtlas.ts';
+import { visual } from '../src/lib/portal/atlasVoice.ts';
 
 const ORIGIN = 'https://portal.example';
 const now = new Date('2026-11-24T17:00:00Z');
@@ -91,4 +92,28 @@ test('the forms are listed with their links and questions', () => {
 	const text = formLines(ORIGIN);
 	assert.match(text, /https:\/\/portal\.example\/portal\/forms\/reimbursement\/\n\s+It asks for: .*Receipts/);
 	assert.match(text, /https:\/\/portal\.example\/portal\/forms\/travel\//);
+});
+
+test('the membership overview counts the past 7 days by day in Boston', () => {
+	const one = all.membership[0];
+	const kept = { at: one.at, reviews: one.reviews };
+	Object.assign(one, { at: '2026-11-24', reviews: [{ by: exec.id, stance: 'Accept', at: '2026-11-18' }, { by: exec.id, stance: 'Accept', at: '2026-11-17' }] });
+	const text = ask(exec, EXEC, 'membership_applications');
+	Object.assign(one, kept);
+	assert.match(text, /Past 7 days \(Nov 18/);
+	assert.match(text, /Applications received: \d+, against \d+ in the 7 days before\. By day: Nov 18.* \d+, .*Nov 24.* [1-9]/);
+	assert.match(text, /Exec reviews recorded: [1-9]/);
+});
+
+test('charts and tables keep to what Slack takes', () => {
+	const chart = visual({ kind: 'bar', title: 'x'.repeat(80), labels: ['Mon', 'Tue'], series: [{ name: 'Applications', values: [3, 0] }] });
+	assert.equal(chart.type, 'data_visualization');
+	assert.equal(chart.title.length, 50);
+	assert.deepEqual(chart.chart.axis_config.categories, chart.chart.series[0].data.map(point => point.label));
+	assert.deepEqual(visual({ kind: 'pie', title: 'Parts', labels: ['A', 'B', 'C'], series: [{ name: 'n', values: [1, 0, 2] }] }).chart.segments.map(s => s.label), ['A', 'C']);
+	for (const bad of [
+		{ kind: 'bar', title: 'No numbers' }, { kind: 'bar', title: 'Uneven', labels: ['a', 'b'], series: [{ name: 'n', values: [1] }] },
+		{ kind: 'line', title: 'Same', labels: ['a', 'a'], series: [{ name: 'n', values: [1, 2] }] }, { kind: 'table', title: 'Uneven', columns: ['a', 'b'], rows: [['1']] }
+	]) assert.equal(typeof visual(bad), 'string', bad.title);
+	assert.equal(visual({ kind: 'table', title: 'T', columns: ['a', 'b'], rows: [['1', '']] }).rows[1][1].text, '-');
 });
