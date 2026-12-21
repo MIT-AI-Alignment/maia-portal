@@ -257,6 +257,7 @@
 	.fill {
 		width: 100%; border-radius: 999px; transform-origin: bottom;
 		background: linear-gradient(180deg, var(--maia-accent), color-mix(in srgb, var(--maia-accent) 70%, transparent));
+		box-shadow: 0 0 10px color-mix(in srgb, var(--maia-accent) 35%, transparent);
 		animation: grow 800ms cubic-bezier(0.22, 1, 0.36, 1) backwards; transition: height 500ms cubic-bezier(0.22, 1, 0.36, 1), filter 200ms ease;
 	}
 	:global(.dark) .fill { background: linear-gradient(180deg, color-mix(in srgb, var(--maia-accent) 80%, #fff), var(--maia-accent)); }

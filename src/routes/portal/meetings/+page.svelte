@@ -113,7 +113,7 @@
 	.pip { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--maia-accent) 45%, var(--maia-border)); transition: background 300ms ease; }
 	.big .pip { width: 16px; height: 16px; border-width: 2px; }
 	.pip.on { background: var(--maia-accent); border-color: var(--maia-accent); }
-	.big .pip.on { animation: pop 420ms cubic-bezier(0.2, 1.4, 0.4, 1) backwards; }
+	.big .pip.on { box-shadow: 0 0 10px color-mix(in srgb, var(--maia-accent) 55%, transparent); animation: pop 420ms cubic-bezier(0.2, 1.4, 0.4, 1) backwards; }
 	.rows { list-style: none; margin: 0; padding: 6px 16px 12px; font-size: 14.5px; }
 	.rows li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 0; }
 	.track { max-height: 420px; overflow-y: auto; }
