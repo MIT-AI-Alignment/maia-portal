@@ -53,6 +53,9 @@
 .portal .p-nav a:hover { background: var(--p-hover); }
 .portal .p-nav a[aria-current='page'] { background: color-mix(in srgb, var(--maia-accent) 14%, transparent); }
 .portal .p-nav a[aria-current='page'] i { color: var(--maia-accent); }
+/* An entry that isn't open yet (opening.ts): grayed and not clickable. */
+.portal .p-nav a.p-closed { opacity: 0.4; cursor: not-allowed; }
+.portal .p-nav a.p-closed:hover { background: transparent; }
 /* Projects: a section that folds, then each project with its pages hanging off a guide line. */
 .portal .p-nav-head {
 	display: block; margin-top: 10px; padding: 14px 10px 6px;
