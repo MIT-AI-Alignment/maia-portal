@@ -13,6 +13,8 @@ import { pushReview } from './sync.ts';
 import { sendInvites } from './invites.ts';
 import { waitUntil } from './later.ts';
 
+let marks: Promise<unknown> = Promise.resolve();
+
 /** Why a change was not made, with the HTTP status that says so. */
 export class Refused extends Error {
 	status: number;
@@ -54,9 +56,15 @@ export async function perform(personId: string, name: string, args: unknown[], n
 		return { state: view(next, next.people.find(p => p.id === personId) ?? me), changed: true };
 	});
 	// Once the change is saved: anyone it added to a project is added to that project's Slack channel.
-	if (grant) await grantAccess(...grant);
+	// Both happen after the page is answered, so a slow Slack or Airtable never holds up the save.
+	if (grant) waitUntil(grantAccess(...grant));
 	// An AISF attendance mark goes to Airtable's Attendance register, the source of truth (aisfAttendance.ts).
-	if (attendance) await pushAttendance(attendance.d, String(args[0]), Number(args[1]), attendance.byName);
+	// Marks are sent one after another, in the order they were made, so a quick change of mind ends up right.
+	if (attendance) {
+		const { d, byName } = attendance;
+		marks = marks.then(() => pushAttendance(d, String(args[0]), Number(args[1]), byName)).catch(() => undefined);
+		waitUntil(marks);
+	}
 	// A facilitator's feedback on an applicant goes to the Membership Applications table exec decide in
 	// (aisfReview.ts), after the page is answered: a slow or failed write never holds up the save.
 	if (feedback) waitUntil(pushFacilitatorFeedback(feedback, String(args[0])));

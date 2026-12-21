@@ -41,6 +41,13 @@ async function events(fetch: typeof globalThis.fetch, key: string, ics: string, 
 		}
 		if (!now) return { events: held.events, failed: false };
 	}
+	if (!now) {
+		// The very first visit waits on Google for three seconds at most. The fetch carries on after that and
+		// fills the copy for the next visit; until then the page says a calendar could not be loaded.
+		const fresh = events(fetch, key, ics, audience, true);
+		waitUntil(fresh);
+		return Promise.race([fresh, new Promise<{ events: PortalEvent[]; failed: boolean }>(done => setTimeout(() => done({ events: [], failed: true }), 3000))]);
+	}
 	try {
 		const response = await fetch(ics, { signal: AbortSignal.timeout(8000) });
 		if (!response.ok) throw new Error(`Calendar responded ${response.status}`);

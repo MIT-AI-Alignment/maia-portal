@@ -64,6 +64,7 @@ export const karmaOf = derived(db, $db => karma($db));
 export function connect(server: { state: Database; meId: string | null }) {
 	live.set(true);
 	db.set(server.state);
+	lastSent = JSON.stringify({ state: server.state });
 	sessionId.set(server.meId);
 }
 
@@ -77,6 +78,20 @@ export function resetDemo() {
 // keeps its own result; once the last one is saved the server's copy replaces it.
 let queue: Promise<unknown> = Promise.resolve();
 let waiting = 0;
+// Counts the changes made in this tab. A reload that was asked for before a change is out of date
+// by the time it comes back, so it is dropped rather than briefly undoing the change on screen.
+let changes = 0;
+// The server's last copy as it was sent. A reload that brings back the same is not applied, so the page
+// is not redrawn every 15 seconds for nothing (open menus, half-typed answers and scroll stay as they are).
+let lastSent = '';
+// The server's name for the copy this tab last reloaded, sent back so an unchanged copy is not sent again.
+let copy = '';
+
+function apply(body: string) {
+	if (body === lastSent) return;
+	lastSent = body;
+	db.set((JSON.parse(body) as { state: Database }).state);
+}
 
 function send(name: ActionName, args: unknown[], nonce: string) {
 	waiting += 1;
@@ -86,15 +101,22 @@ function send(name: ActionName, args: unknown[], nonce: string) {
 		}))
 		.then(async response => {
 			if (!response.ok) throw new Error((await response.json().catch(() => null))?.message ?? 'Could not save');
-			return response.json() as Promise<{ state: Database }>;
+			return response.text();
 		})
-		.then(({ state }) => {
+		.then(body => {
 			waiting -= 1;
-			if (!waiting) db.set(state);
+			// The page already shows the change; the server's copy replaces it once nothing else is waiting.
+			if (!waiting) {
+				lastSent = '';
+				copy = '';
+				apply(body);
+			}
 		})
 		.catch(async (cause: Error) => {
 			waiting -= 1;
 			syncError.set(`${cause.message}. Your last change was not saved.`);
+			lastSent = '';
+			copy = '';
 			if (!waiting) await refresh();
 		});
 }
@@ -102,9 +124,16 @@ function send(name: ActionName, args: unknown[], nonce: string) {
 /** Reloads the data from the server, to pick up what other people changed. */
 export async function refresh() {
 	if (!get(live) || waiting || !get(sessionId)) return;
-	const response = await fetch(`${API}/state`).catch(() => undefined);
-	if (response?.status === 401) location.assign('/portal/login/');
-	else if (response?.ok && !waiting) db.set((await response.json()).state);
+	const asked = changes;
+	const response = await fetch(`${API}/state`, { headers: copy ? { 'x-portal-copy': copy } : {} }).catch(() => undefined);
+	if (response?.status === 401) return location.assign('/portal/login/');
+	// 204: the same as the copy this tab already has.
+	if (!response?.ok || response.status === 204) return;
+	const body = await response.text();
+	if (!waiting && asked === changes) {
+		apply(body);
+		copy = response.headers.get('x-portal-copy') ?? '';
+	}
 }
 
 type Args<K extends ActionName> = (typeof ACTIONS)[K] extends (ctx: Ctx, ...args: infer A) => unknown ? A : never;
@@ -119,6 +148,7 @@ function run<K extends ActionName>(name: K, ...args: Args<K>): { error?: string;
 	if (typeof out === 'string') return { error: out, ids: [] };
 	if (!out) return { ids: [] };
 	db.set(out);
+	changes += 1;
 	if (get(live)) send(name, args, nonce);
 	return { ids: made };
 }

@@ -66,30 +66,38 @@ async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): P
 	waitUntil(syncMemberApplications() ?? Promise.resolve());
 	waitUntil(pullDietary() ?? Promise.resolve());
 	waitUntil(syncPhotos() ?? Promise.resolve());
-	await runDueRounds();
-	const d = await loadDatabase(sql());
-	const own = await signedIn(cookies);
-	const as = await viewingAs(cookies, own);
+	// The weekly rounds are made after the page is answered too: whoever opens the portal first after one
+	// falls due sees it on their next visit or within 15 seconds (store.ts refresh), and nobody waits on it.
+	waitUntil(runDueRounds());
+	// Everything the page needs is asked for at once, not one after another: each is a round trip to the database.
+	const [d, own] = await Promise.all([loadDatabase(sql()), signedIn(cookies)]);
+	const [as, viewAs, viewAsAnyone] = await Promise.all([viewingAs(cookies, own), maySwitch(own), mayViewAnyone(own)]);
 	const id = as ?? own;
 	const person = d.people.find(p => p.id === id);
 	// The person themselves is on the portal, whichever account they are looking through.
-	if (own && d.people.some(p => p.id === own)) await markSeen(own);
+	if (own && d.people.some(p => p.id === own)) waitUntil(markSeen(own).catch(error => console.error('Could not note a visit', error)));
 	const execHere = !!person && !isExample(person.id) && can(person.role, 'approvals');
+	const [slack, qrKey, seen, prompt] = await Promise.all([
+		// MAIA's real Slack channels are not for example accounts.
+		seesChecks(person) && !isExample(person?.id) ? slackChannels() : null,
+		person && env.PORTAL_QR_SECRET ? personKey(env.PORTAL_QR_SECRET, person.id) : null,
+		execHere ? lastSeen() : undefined,
+		execHere ? everyonesPromptness(d) : undefined
+	]);
 	return {
 		state: person ? view(d, person) : EMPTY,
 		meId: person?.id ?? null,
 		google: googleConfigured(),
 		codeBy: [env.RESEND_API_KEY && env.PORTAL_MAIL_FROM ? 'email' : '', canMessage() ? 'Slack' : ''].filter(Boolean).join(' and '),
-		// MAIA's real Slack channels are not for example accounts.
-		slack: seesChecks(person) && !isExample(person?.id) ? await slackChannels() : null,
+		slack,
 		connected: connected(),
-		qrKey: person && env.PORTAL_QR_SECRET ? await personKey(env.PORTAL_QR_SECRET, person.id) : null,
+		qrKey,
 		viewingAs: as,
 		readOnly: !!as && !isExample(as),
-		viewAs: !as && (await maySwitch(own)),
-		viewAsAnyone: !as && (await mayViewAnyone(own)),
-		lastSeen: execHere ? await lastSeen() : undefined,
-		promptness: execHere ? await everyonesPromptness(d) : undefined,
+		viewAs: !as && viewAs,
+		viewAsAnyone: !as && viewAsAnyone,
+		lastSeen: seen,
+		promptness: prompt,
 		devPeople: !person && devLogin(url) ? d.people.filter(p => !isExample(p.id)).map(({ id, name, role }) => ({ id, name, role })) : undefined
 	};
 }
