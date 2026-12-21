@@ -15,7 +15,7 @@
 			document.documentElement.style.colorScheme = initialTheme;
 			// The portal draws nothing until its data arrives. A thin bar along the top shows it is on its way;
 			// the portal's layout takes it away once it is drawn (src/routes/portal/+layout.svelte).
-			if (location.pathname.startsWith('/portal')) {
+			if (typeof location !== 'undefined' && location.pathname.startsWith('/portal')) {
 				document.documentElement.classList.add('p-booting');
 				// An error page never takes it away, so it stops by itself.
 				setTimeout(() => document.documentElement.classList.remove('p-booting'), 30000);
