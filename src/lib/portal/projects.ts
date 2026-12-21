@@ -44,9 +44,13 @@ export const listsProject = (project: Project, person: Person) =>
 export const audience = (project: Project) => VISIBILITY[project.visibility];
 
 const DAY = 864e5;
-/** Days since this person last wrote in the project's logbook (or since it started, if never). */
 /** Days someone has, after being reminded to log activity, before they are marked inactive on the project. */
-export const GRACE_DAYS = 10;
+export const GRACE_DAYS = 3;
+/** Reminders sent before this time promised ten more days, and keep them. */
+export const SHORTER_GRACE_FROM = '2026-12-22T00:00:00Z';
+export const OLD_GRACE_DAYS = 10;
+
+/** Days since this person last wrote in the project's logbook (or since it started, if never). */
 
 export function daysQuiet(project: Project, personId: string, now = new Date(), entries: LogEntry[] = project.log): number {
 	// Coming back to active starts the count again.

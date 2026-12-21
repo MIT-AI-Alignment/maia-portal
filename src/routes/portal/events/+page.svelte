@@ -11,7 +11,6 @@
 	import { dayKey, relativeDay, shortDay } from '$lib/portal/format';
 	import MonthCalendar from '$lib/portal/components/MonthCalendar.svelte';
 	import EventRow from '$lib/portal/components/EventRow.svelte';
-	import CalendarId from '$lib/portal/components/CalendarId.svelte';
 	import { addsEvents } from '$lib/portal/events';
 	import { editing } from '$lib/portal/eventEdit';
 
@@ -112,8 +111,7 @@
 							{#each data.calendars as calendar (calendar.key)}
 								<li class="gcal">
 									<span><strong>{calendar.name}</strong><span class="p-small p-muted">{calendar.who}</span></span>
-									<a title={calendar.subscribeId ? 'Opens Subscribe to calendar in Google Calendar' : 'Opens Google Calendar and asks to add this calendar to your own'} class="p-btn small" href={calendar.addUrl} target="_blank" rel="noreferrer">Add</a>
-									{#if calendar.subscribeId}<div class="sub"><CalendarId id={calendar.subscribeId} /></div>{/if}
+									<a title="Opens Google Calendar and asks to add this calendar to your own" class="p-btn small" href={calendar.addUrl} target="_blank" rel="noreferrer">Add</a>
 								</li>
 							{/each}
 						</ul>
@@ -139,8 +137,7 @@
 	.side { position: sticky; top: 20px; min-width: 0; }
 	.picked { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 	.picked h2 { margin: 0; }
-	.gcal { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
-	.gcal .sub { flex-basis: 100%; min-width: 0; }
+	.gcal { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 	.gcal > span { display: flex; flex-direction: column; min-width: 0; }
 	.gcal strong { font-weight: 600; }
 	.gcal .p-btn { flex-shrink: 0; }
