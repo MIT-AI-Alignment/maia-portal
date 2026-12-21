@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Walks someone through the page they are on: one part of the screen lit at a time,
 	// with a line about what it is for. Started from the Guide button in the sidebar, and
-	// once on its own the first time someone opens the dashboard.
+	// once on its own the first time someone opens home.
 	import { tick } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { spring } from 'svelte/motion';
@@ -86,7 +86,7 @@
 
 	afterNavigate(() => {
 		if (at >= 0) stop();
-		// The first visit to the dashboard starts the guide by itself.
+		// The first visit to home starts the guide by itself.
 		let first = false;
 		try { first = !localStorage.getItem(SEEN); } catch { /* storage unavailable: no automatic guide */ }
 		if (first && $page.url.pathname === '/portal/') setTimeout(start, 700);

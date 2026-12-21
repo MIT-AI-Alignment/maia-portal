@@ -48,7 +48,7 @@
 	const mark = (personId: string, value: RegisterStatus) => setRegister(personId, week, shown(status(personId)) === value ? null : value);
 	// Checking in with the camera or by name: present for the cohort's own fellows and expected visitors,
 	// a make-up for anyone else let in.
-	// ?scan=1 (from the dashboard's Take attendance) opens the camera straight away.
+	// ?scan=1 (from home's Take attendance) opens the camera straight away.
 	let scanning = $page.url.searchParams.get('scan') === '1';
 	// Register marks say who and which week, not where, so people let in from outside the list are remembered here.
 	let joined: string[] = [];
@@ -174,10 +174,10 @@
 	.people { list-style: none; margin: 0; padding: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 10px; }
 	.people li { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 10px 12px; border: 1px solid var(--maia-border); border-radius: 8px; background: var(--maia-canvas); }
 	.who { display: flex; flex-direction: column; min-width: 0; padding-right: 20px; }
-	/* A round photo (initials until it loads) with a green tick once they are here. */
+	/* A square photo (initials until it loads) with a green tick once they are here. */
 	.top { display: flex; align-items: center; gap: 10px; min-width: 0; }
 	.face { position: relative; flex: none; }
-	.face :global(.p-avatar) { width: 40px; height: 40px; border-radius: 50%; font-size: 13px; }
+	.face :global(.p-avatar) { width: 40px; height: 40px; border-radius: 8px; font-size: 13px; }
 	.face::after {
 		content: '\f00c'; font: 900 9px/1 'Font Awesome 6 Free'; position: absolute; right: -2px; bottom: -2px; display: grid; place-items: center;
 		width: 16px; height: 16px; border-radius: 50%; background: var(--p-ok); color: #fff; border: 2px solid var(--maia-canvas);

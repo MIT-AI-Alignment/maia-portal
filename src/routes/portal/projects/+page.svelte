@@ -31,6 +31,9 @@
 	$: yours = active.filter(p => onProject(p, person.id));
 	$: rest = active.filter(p => !onProject(p, person.id));
 	$: myEntries = (project: Project) => activity($db, project).filter(entry => entry.authorId === person.id && !entry.status);
+	// This term only, yours against everyone's, so the pair reads as a share.
+	$: mine = (project: Project) => total(myEntries(project), TERM.start);
+	$: termHours = (project: Project) => total(activity($db, project), TERM.start);
 	$: myLast = (project: Project) => myEntries(project).map(entry => entry.date).sort().at(-1);
 	$: proposed = $db.projects.filter(p => p.status === 'proposed');
 	$: closed = $db.projects.filter(p => p.status === 'closed');
@@ -97,7 +100,7 @@
 		{/if}
 
 		{#if yours.length}
-			<h2 class="section">Yours</h2>
+			<h2 class="section">Your projects</h2>
 			<ul class="p-card p-list rows">
 				{#each yours as project (project.id)}
 					<li class="line mine">
@@ -106,8 +109,7 @@
 							<a class="title" href="/portal/projects/{project.id}/">{project.name}</a>
 							{#if project.leadIds.includes(person.id)}<span class="p-tag organizer">Lead</span>{/if}
 						</span>
-						<span class="figure"><strong class="p-num">{total(myEntries(project), TERM.start)} h</strong><span class="p-small p-muted">Yours, {TERM.label}</span></span>
-						<span class="figure"><strong class="p-num quiet">{hours(project)} h</strong><span class="p-small p-muted">Everyone</span></span>
+						<span class="figure" title="You logged {mine(project)} h of the {termHours(project)} h logged on {project.name} this term"><strong class="p-num">{mine(project)} h</strong> <span class="p-num p-muted">of {termHours(project)}</span></span>
 						<span class="when p-small p-muted">{myLast(project) ? `Last logged ${ago(myLast(project) + 'T12:00:00')}` : 'Nothing logged yet'}</span>
 						<span class="act">{#if !automatic(project) && !project.inactiveIds.includes(person.id)}<a class="p-btn small primary" href="/portal/projects/{project.id}/#log" title="Open the project and log what you did">Log hours</a>{/if}</span>
 					</li>
@@ -181,7 +183,7 @@
 	.rows > li + li { border-top: 1px solid var(--maia-border); }
 	.line { position: relative; display: grid; align-items: center; column-gap: 20px; padding: 12px 16px; }
 	.line:hover { background: var(--p-hover); }
-	.mine { grid-template-columns: minmax(0, 1fr) 7.5em 6em 10em 6.5em; }
+	.mine { grid-template-columns: minmax(0, 1fr) 8em 10em 6.5em; }
 	.other { grid-template-columns: minmax(0, max-content) minmax(0, 1fr) minmax(0, 10em) auto; }
 	.other .name { max-width: 22em; }
 	.name { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -190,9 +192,8 @@
 	.title::before { content: ''; position: absolute; inset: 0; }
 	.line:hover .title { color: var(--maia-accent); }
 	.name .p-tag { flex: none; }
-	.figure { display: flex; flex-direction: column; line-height: 1.25; }
+	.figure { white-space: nowrap; }
 	.figure strong { font-size: 16px; font-weight: 600; }
-	.figure strong.quiet { color: var(--maia-muted); font-weight: 500; }
 	.when { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.act { display: flex; justify-content: flex-end; }
 	/* Buttons and names sit above the line's link. */
@@ -206,10 +207,11 @@
 	.tally { display: inline-flex; align-items: flex-end; gap: 10px; justify-self: end; white-space: nowrap; }
 	.tally .p-num { min-width: 3.5em; text-align: right; }
 	@media (max-width: 900px) {
-		.mine { grid-template-columns: 6.5em 6em minmax(0, 1fr); row-gap: 6px; }
+		.mine { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
 		.mine .name { grid-column: 1 / -1; }
-		.mine .when { grid-column: 1 / 3; grid-row: 3; }
-		.mine .act { grid-column: 3; grid-row: 2 / 4; }
+		.mine .figure { grid-column: 1; grid-row: 2; }
+		.mine .when { grid-column: 1; grid-row: 3; }
+		.mine .act { grid-column: 2; grid-row: 2 / 4; align-self: center; }
 		.other { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
 		.other .name { grid-column: 1 / -1; max-width: none; }
 		.other .about { grid-column: 1; }

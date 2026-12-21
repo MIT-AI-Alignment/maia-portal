@@ -26,7 +26,7 @@ import { perform, Refused } from './act.ts';
 import { maySignIn, reached } from './gate.ts';
 import { personOfSlack, slackIdOf } from './slackPeople.ts';
 import { autoInactive, ids } from '../../portal/actions.ts';
-import { GRACE_DAYS } from '../../portal/projects.ts';
+import { GRACE_DAYS, OLD_GRACE_DAYS, SHORTER_GRACE_FROM } from '../../portal/projects.ts';
 import { randomToken } from './session.ts';
 import { pushTo } from './push.ts';
 import { NEWS, named, reminders, type Reminder } from '../../portal/atlas.ts';
@@ -281,11 +281,12 @@ export async function pressed(press: Press) {
 }
 
 /** People Atlas reminded to log activity at least GRACE_DAYS ago who have still logged nothing are marked inactive
- * on that project (autoInactive); the next run tells them. What was asked of them is closed as out of time. */
+ * on that project (autoInactive); the next run tells them. What was asked of them is closed as out of time.
+ * A reminder sent before SHORTER_GRACE_FROM said ten more days, so it gets OLD_GRACE_DAYS. */
 export async function markQuiet() {
 	const rows = await sql()<{ person_id: string; ask: string }[]>`
 		select person_id, ask from portal.atlas_asks
-		where ask like 'log:%' and answered_at is null and lapsed_at is null and asked_at < now() - make_interval(days => ${GRACE_DAYS})`;
+		where ask like 'log:%' and answered_at is null and lapsed_at is null and asked_at < now() - make_interval(days => case when asked_at < ${SHORTER_GRACE_FROM}::timestamptz then ${OLD_GRACE_DAYS}::int else ${GRACE_DAYS}::int end)`;
 	if (!rows.length) return;
 	const marked = await transact(async (tx, d) => {
 		const next = autoInactive(d, ids(`q${randomToken(6)}`), new Set(rows.map(row => `${row.person_id} ${row.ask.slice(4)}`)));

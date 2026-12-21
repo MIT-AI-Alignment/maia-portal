@@ -552,7 +552,7 @@ test('informational notices can be dismissed; ones that need you cannot', async 
 	assert.ok(before.filter(n => n.kind !== 'newProject').every(n => !n.dismiss));
 });
 
-test('the dashboard asks people to add MAIA calendars until they do, and to choose where invites go', async () => {
+test('home asks people to add MAIA calendars until they do, and to choose where invites go', async () => {
 	const { calendarPrompts, groupOf } = await import('../src/lib/portal/notices.ts');
 	const calendars = ['public', 'organizers'].map(key => ({ key, name: key, addUrl: `https://calendar.google.com/calendar/u/0/r?cid=${key}` }));
 	const lead = world.people.find(p => world.projects.some(q => q.status === 'active' && q.leadIds.includes(p.id)));

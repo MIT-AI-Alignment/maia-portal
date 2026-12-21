@@ -1,6 +1,6 @@
 // Pages that aren't open yet to fellows and members (Dec 2026): Forum (with forecasts) and
 // Community (directory and meetups). The sidebar shows them grayed out, and opening one by
-// its address goes to the dashboard. Organizers and exec keep them.
+// its address goes to home. Organizers and exec keep them.
 import { ROLES, type Role } from './model.ts';
 
 export const NOT_OPEN = ['/portal/forum/', '/portal/forecasts/', '/portal/people/', '/portal/meet/'];

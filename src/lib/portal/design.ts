@@ -75,7 +75,7 @@ export type Design = {
 	/** The sidebar's title and items take the subtitle font, weight and case. */
 	sideAsSub: boolean;
 	logoSize: number;
-	// Count badges (the number on Dashboard, Meetups...)
+	// Count badges (the number on Home, Meetups...)
 	countStyle: 'solid' | 'soft' | 'outline' | 'glass';
 	countColor: 'red' | 'accent' | 'custom';
 	countSize: number;
