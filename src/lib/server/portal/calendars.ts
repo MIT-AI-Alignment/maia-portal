@@ -1,8 +1,10 @@
-// MAIA's shared Google Calendars: MAIA Events, open to everyone, MAIA Members and MAIA Organizers. Each
+// MAIA's shared Google Calendars: MAIA Events, open to everyone, and MAIA Organizers. Each
 // person is sent the ones their role may see: a link to add the calendar to their own
 // Google Calendar, and its events, which join the portal's own on the dashboard.
+// Members-only events go on MAIA Events with a title that starts "Members only:". The
+// portal shows those to members and up only, without the prefix.
 //
-// MAIA Events needs nothing. For the other two (MEMBERS, ORGANIZERS):
+// MAIA Events needs nothing. For MAIA Organizers (ORGANIZERS):
 //   PORTAL_CALENDAR_<NAME>_ID   the calendar's id, for the "add to my calendar" link
 //   PORTAL_CALENDAR_<NAME>_ICS  its "secret address in iCal format", so the portal can
 //                               read the events; without it only the link is shown
@@ -17,9 +19,10 @@ export type CalendarLink = { key: string; name: string; who: string; addUrl: str
 const PUBLIC_ID = decodeURIComponent(CONFIG.events.calendarIcalLink.split('/ical/')[1].split('/')[0]);
 const list = (): { key: string; name: string; who: string; audience: Audience; needs?: Capability; id?: string; ics?: string }[] => [
 	{ key: 'public', name: 'MAIA Events', who: 'Open to everyone', audience: 'everyone', id: PUBLIC_ID, ics: CONFIG.events.calendarIcalLink },
-	{ key: 'members', name: 'MAIA Members', who: 'Members', audience: 'members', needs: 'memberEvents', id: env.PORTAL_CALENDAR_MEMBERS_ID, ics: env.PORTAL_CALENDAR_MEMBERS_ICS },
 	{ key: 'organizers', name: 'MAIA Organizers', who: 'Organizers', audience: 'organizers', needs: 'organizerEvents', id: env.PORTAL_CALENDAR_ORGANIZERS_ID, ics: env.PORTAL_CALENDAR_ORGANIZERS_ICS }
 ];
+
+const MEMBERS_ONLY = /^\s*members[ -]only\s*[:\-–]\s*/i;
 
 const TTL = 10 * 60 * 1000;
 const cache = new Map<string, { at: number; events: PortalEvent[] }>();
@@ -44,10 +47,14 @@ async function events(fetch: typeof globalThis.fetch, key: string, ics: string, 
 		const since = new Date(Date.now() - 45 * 864e5).toISOString();
 		const read = readCalendarEvents(await response.text())
 			.filter(event => event.start >= since.slice(0, event.start.length))
-			.map((event): PortalEvent => ({
-				id: key === 'public' ? event.id : `${key}:${event.id}`, title: event.title, start: event.start, end: event.end,
-				location: event.location || undefined, url: event.url, audience, source: 'calendar'
-			}));
+			.map((event): PortalEvent => {
+				const membersOnly = audience === 'everyone' && MEMBERS_ONLY.test(event.title);
+				return {
+					id: key === 'public' ? event.id : `${key}:${event.id}`, title: membersOnly ? event.title.replace(MEMBERS_ONLY, '') : event.title,
+					start: event.start, end: event.end, location: event.location || undefined, url: event.url,
+					audience: membersOnly ? 'members' : audience, source: 'calendar'
+				};
+			});
 		cache.set(key, { at: Date.now(), events: read });
 		return { events: read, failed: false };
 	} catch (error) {
@@ -61,7 +68,7 @@ export async function calendarsFor(fetch: typeof globalThis.fetch, role: Role | 
 	const mine = list().filter(calendar => !calendar.needs || (role && can(role, calendar.needs)));
 	const read = await Promise.all(mine.map(calendar => (calendar.ics ? events(fetch, calendar.key, calendar.ics, calendar.audience) : { events: [], failed: false })));
 	return {
-		calendar: read.flatMap(result => result.events),
+		calendar: read.flatMap(result => result.events).filter(event => event.audience !== 'members' || (role && can(role, 'memberEvents'))),
 		calendarFailed: read.some(result => result.failed),
 		calendars: mine.filter(calendar => calendar.id).map((calendar): CalendarLink => ({
 			key: calendar.key, name: calendar.name, who: calendar.who, shown: !!calendar.ics,
