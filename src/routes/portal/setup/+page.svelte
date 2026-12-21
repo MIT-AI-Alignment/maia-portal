@@ -53,7 +53,9 @@
 						</form>
 					{:else if !step.done}
 						<span class="acts">
-							{#if step.external}
+							{#if step.external && !step.confirm}
+								<a class="p-btn small primary" href={step.href} target="_blank" rel="noreferrer" title="Opens Slack. Set your photo in your Slack profile and the portal picks it up.">{step.action}</a>
+							{:else if step.external}
 								<a class="p-btn small" class:primary={!opened.has(step.key)} href={step.href} target="_blank" rel="noreferrer" title="Opens Google Calendar and asks to add this calendar to your own" on:click={() => (opened = new Set([...opened, step.key]))}>{step.action}</a>
 								<button type="button" class="p-btn small" class:primary={opened.has(step.key)} title="Google doesn’t tell the portal, so this step stays open until you say so" on:click={() => dismissNotice(step.confirm ?? '')}>I’ve added it</button>
 							{:else}

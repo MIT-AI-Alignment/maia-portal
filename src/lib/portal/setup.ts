@@ -1,7 +1,6 @@
 // Setting up an account: the steps shown on their own page after sign-in (/portal/setup/), kept off the
 // home page. Someone who picks Later is not shown it again for a week; it comes back while a step is open.
 // Google does not say who has added a calendar, so a calendar step is done only once the person says so.
-import { can } from './model.ts';
 import { COURSES } from './courses.ts';
 import { dayKey } from './format.ts';
 import type { Database, Person } from './model.ts';
@@ -25,14 +24,14 @@ const SNOOZE_DAYS = 7;
 export function setupSteps(d: Database, person: Person, calendars: { key: string; name: string; addUrl: string }[]): Step[] {
 	const dismissed = new Set(person.dismissed ?? []);
 	return [
-		{ key: 'photo', title: 'Profile photo', done: !!person.photo, action: 'Add', href: '/portal/account/' },
+		// The portal takes photos from Slack, so the step says where to put one.
+		{ key: 'photo', title: 'Add a profile photo on Slack', done: !!person.photo, action: 'Open Slack', href: 'https://app.slack.com/client', external: true },
 		{ key: 'major', title: 'Your major', done: person.course.split(', ').some(code => Object.hasOwn(COURSES, code)), action: 'Add', href: '/portal/account/' },
 		{ key: 'bio', title: 'A short bio', done: !!person.bio?.trim(), action: 'Write', href: '/portal/account/' },
 		{ key: 'phone', title: 'Phone number', done: !!person.phone, action: 'Add', href: '/portal/account/#contact' },
 		// Where session invites go, confirmed on purpose before the calendars, even when it is the sign-in address.
 		{ key: 'invites', title: 'Calendar invites go to', done: dismissed.has('calendar:invites'), action: 'Confirm', href: '/portal/account/#invites', confirm: 'calendar:invites', email: person.inviteEmail || person.email },
 		...calendars.map((c): Step => ({ key: `calendar-${c.key}`, title: `${c.name} on your Google Calendar`, done: dismissed.has(`calendar:${c.key}`), action: 'Add', href: c.addUrl, external: true, confirm: `calendar:${c.key}` })),
-		...(can(person.role, 'card') ? [{ key: 'card', title: 'Card access to the office', done: !!person.card, action: 'Request', href: '/portal/account/' }] : [])
 	];
 }
 
