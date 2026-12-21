@@ -17,6 +17,8 @@
 	export let titled = true;
 	/** Leaves out the description and reading list, as on the home page's timeline. */
 	export let compact = false;
+	/** Home: the title is plain text (the RSVP button links out) and where to RSVP and who it is for are small chips. */
+	export let chips = false;
 	/** False where the time and place are already shown above the row. */
 	export let detailed = true;
 	/** False where the list holds sessions that are not the reader's own, as on the Operations page. */
@@ -38,8 +40,9 @@
 	$: details = [
 		lead === 'date' ? `${day(event.start).split(',')[0]} ${hours}` : event.end && start ? `until ${time(event.end)}` : '',
 		event.location,
-		event.audience !== 'everyone' && event.source !== 'aisf' ? AUDIENCE_LABEL[event.audience] : ''
+		!chips && event.audience !== 'everyone' && event.source !== 'aisf' ? AUDIENCE_LABEL[event.audience] : ''
 	].filter(Boolean);
+	$: tags = chips ? [host, event.audience !== 'everyone' && event.source !== 'aisf' ? AUDIENCE_LABEL[event.audience] : ''].filter(Boolean) : [];
 </script>
 
 <div class="fit"><div class="event" class:past class:bare={lead === 'none'}>
@@ -50,9 +53,9 @@
 	{/if}
 	<div class="body">
 		{#if titled}<div class="title">
-			{#if event.url}<a class="p-link" href={event.url} target="_blank" rel="noopener">{event.title}</a>{:else}{event.title}{/if}
+			{#if event.url && !chips}<a class="p-link" href={event.url} target="_blank" rel="noopener">{event.title}</a>{:else}{event.title}{/if}
 		</div>{/if}
-		{#if detailed}<div class="p-small p-muted">{details.join(', ')}</div>{/if}
+		{#if detailed}<div class="p-small p-muted">{details.join(', ')}{#each tags as tag}<span class="chip">{tag}</span>{/each}</div>{/if}
 		{#if event.description && !compact}<div class="p-small description p-clamp">{event.description}</div>{/if}
 		{#if event.readings?.length && !compact}
 			<ol class="p-small readings" aria-label="Reading list">
@@ -104,6 +107,7 @@
 </div></div>
 
 <style>
+	.chip { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 4px; font-size: 11.5px; line-height: 1.5; color: var(--maia-ink); background: color-mix(in srgb, var(--maia-accent) 22%, transparent); vertical-align: 1px; }
 	.event { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px; align-items: start; }
 	.event.bare { grid-template-columns: minmax(0, 1fr) auto; }
 	.event.bare .sections { grid-column: 1 / -1; }

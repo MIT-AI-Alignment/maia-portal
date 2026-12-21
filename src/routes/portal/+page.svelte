@@ -127,7 +127,7 @@
 		</section>
 	{/if}
 
-	<div class="home" class:solo={!updates.length}>
+	<div class="home">
 		<ol class="line" aria-label="Coming up">
 			<li class="stop now">
 				<span class="when"><strong>Now</strong><span>{time(nowIso)}</span></span>
@@ -189,8 +189,8 @@
 					<li class="stop {lookOf(stop.event)}">
 						<span class="when">{#if first}<strong>{whenLabel(stop.at)}</strong>{/if}<span>{time(stop.at) || 'All day'}</span></span>
 						<span class="dot" aria-hidden="true"></span>
-						<div class="what">
-							<EventRow event={stop.event} lead="none" compact />
+						<div class="what" class:card={!ticket && stop.event.id === next?.id}>
+							<EventRow event={stop.event} lead="none" compact chips />
 							{#if !ticket && stop.event.id === next?.id && (going.length || stop.event.readings?.length || codeOpen)}
 								<div class="extras">
 									{#if going.length}
@@ -233,9 +233,10 @@
 			</li>
 		</ol>
 
-		{#if updates.length}
-			<aside class="updates" aria-label="At MAIA">
-				<h2>At MAIA</h2>
+		<aside class="updates" aria-label="At MAIA">
+			<h2>At MAIA</h2>
+			{#if !updates.length}<p class="p-small p-muted quiet">Nothing new in the last month.</p>{/if}
+			{#if updates.length}
 				<ul>
 					{#each updates as item (item.href + item.at)}
 						<li>
@@ -246,8 +247,8 @@
 						</li>
 					{/each}
 				</ul>
-			</aside>
-		{/if}
+			{/if}
+		</aside>
 	</div>
 </div>
 
@@ -269,13 +270,12 @@
 
 	/* The page: the line, and At MAIA beside it on a wide screen. */
 	.home { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 32px; align-items: start; max-width: 1120px; }
-	.home.solo { grid-template-columns: minmax(0, 760px); }
 	@media (max-width: 1100px) { .home { grid-template-columns: minmax(0, 760px); } }
 
 	/* One line down the page. Each stop: when, a dot on the line, what. */
 	.line { --gutter: 92px; --c: var(--maia-accent); list-style: none; margin: 0; padding: 0; position: relative; }
 	.line::before { content: ''; position: absolute; left: calc(var(--gutter) + 15px); top: 12px; bottom: 18px; width: 2px; background: var(--maia-border); }
-	.stop { display: grid; grid-template-columns: var(--gutter) 32px minmax(0, 1fr); align-items: start; padding-bottom: 18px; position: relative; }
+	.stop { display: grid; grid-template-columns: var(--gutter) 32px minmax(0, 1fr); align-items: start; padding-bottom: 14px; position: relative; }
 	.when { display: flex; flex-direction: column; align-items: flex-end; text-align: right; font-size: 13px; color: var(--maia-muted); line-height: 1.3; padding-top: 1px; font-variant-numeric: tabular-nums; }
 	.when strong { color: var(--maia-ink); font-weight: 600; font-size: 13.5px; }
 	.dot { justify-self: center; margin-top: 5px; width: 12px; height: 12px; border-radius: 50%; background: var(--maia-canvas); border: 2px solid var(--c); position: relative; z-index: 1; }
@@ -296,6 +296,10 @@
 	.go { flex: none; font-size: 14px; }
 	.x { flex: none; align-self: center; width: 24px; height: 24px; display: grid; place-items: center; border: 0; border-radius: 5px; background: none; color: var(--maia-muted); cursor: pointer; opacity: 0.55; }
 	.x:hover, .x:focus-visible { opacity: 1; background: color-mix(in srgb, var(--maia-ink) 8%, transparent); }
+	/* The next event, opened: a soft card in its kind's colour. */
+	.what.card { padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--c) 35%, var(--maia-border)); border-radius: 10px; background: color-mix(in srgb, var(--c) 9%, var(--maia-card)); margin-top: -4px; }
+	.what.card :global(.title) { font-size: 16.5px; }
+	.quiet { margin: 0; padding: 12px; border: 1px dashed var(--maia-border); border-radius: 8px; }
 	.extras { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 8px; }
 	.due { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14.5px; }
 	.due > span:first-child { min-width: 0; }
