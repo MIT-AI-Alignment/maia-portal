@@ -26,7 +26,7 @@ export function checks(d: Database, channels: string[] | null): Check[] {
 						? { state: 'unknown', what: `${project.name} uses #${channel}`, detail: 'Not checked against Slack. The MAIA portal has no Slack connection yet.', href }
 						: channels.includes(channel)
 							? { state: 'ok', what: `${project.name} uses #${channel}`, detail: 'The channel exists in Slack.', href }
-							: { state: 'bad', what: `#${channel} is not a channel in Slack`, detail: `Set for ${project.name}. It may be misspelled, private, or archived.`, href }
+							: { state: 'bad', what: `#${channel} is not a channel in Slack`, detail: `Set for ${project.name}. It may be misspelled or archived, or private without Atlas in it.`, href }
 			];
 		}),
 		...memberApplicationChecks(d),
