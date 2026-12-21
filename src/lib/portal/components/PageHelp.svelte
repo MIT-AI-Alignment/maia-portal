@@ -7,10 +7,10 @@
 
 	type Help = { title: string; intro: string; notes?: string[]; book: string };
 	const PAGES: Record<string, Help> = {
-		'/portal': { title: 'Dashboard', intro: 'One line from now on: what is waiting on you, your next event opened up, and the next two weeks.', book: 'logistics' },
+		'/portal': { title: 'Dashboard', intro: 'One line from now on: what is waiting on you, then your events and deadlines for the next two weeks.', book: 'logistics' },
 		'/portal/events': {
 			title: 'Events', intro: 'Everything on the MAIA calendars you can see: talks, socials, member meetings and AISF sessions.',
-			notes: ['Speaker events and socials link to their Luma or Partiful page to RSVP.', 'Member meetings take registration here: pick a section, in the office or on campus. Past the seats, you join the waiting list in order.', 'Check in when you arrive. Your attendance and your member meeting count come from check-ins.'],
+			notes: ['Pick a day on the calendar to see only that day.', 'Speaker events and socials link to their Luma or Partiful page to RSVP.', 'Member meetings take registration here: pick a section, in the office or on campus. Past the seats, you join the waiting list in order.', 'Check in when you arrive. Your attendance and your member meeting count come from check-ins.'],
 			book: 'programs'
 		},
 		'/portal/attendance': { title: 'Your attendance', intro: 'The events and AISF sessions you were checked in to.', book: 'programs' },

@@ -61,17 +61,20 @@ export function dues(d: Database, person: Person, waiting: Notice[], forum: bool
 
 export type Stop = { kind: 'event'; at: string; event: PortalEvent } | { kind: 'due'; at: string; due: Due };
 
-/** The ticket (the event on now, or the next one) and the stops after it, two weeks out, in time order. */
-export function timeline(schedule: PortalEvent[], dated: Due[], now = new Date()): { ticket?: PortalEvent; stops: Stop[] } {
+/** The next event (on now, or coming up) and the stops two weeks out, in time order. The next event opens
+ * as a ticket only when it has a poster uploaded; otherwise it is the first stop like any other. */
+export function timeline(schedule: PortalEvent[], dated: Due[], now = new Date()): { next?: PortalEvent; ticket?: PortalEvent; stops: Stop[] } {
 	const nowIso = now.toISOString();
 	const end = new Date(now.getTime() + DAYS * 864e5).toISOString();
 	const ahead = schedule.filter(e => (e.end ?? e.start) >= (e.start.length === 10 ? dayKey(now) : nowIso) && e.start <= end);
-	const [ticket, ...rest] = ahead;
+	const next = ahead[0];
+	const ticket = next?.poster ? next : undefined;
+	const rest = ticket ? ahead.slice(1) : ahead;
 	const stops: Stop[] = [
 		...rest.map((event): Stop => ({ kind: 'event', at: event.start, event })),
 		...dated.map((due): Stop => ({ kind: 'due', at: due.at, due }))
 	].sort((a, b) => a.at.localeCompare(b.at));
-	return { ticket, stops };
+	return { next, ticket, stops };
 }
 
 /** Who is going: the cohort for an AISF session, else whoever registered or said they are going. */

@@ -10,7 +10,7 @@
 	import { page } from '$app/stores';
 	import { can } from '$lib/portal/model';
 	import { scheduleFor } from '$lib/portal/schedule';
-	import { dayKey, shortDay, when } from '$lib/portal/format';
+	import { dayKey, relativeDay, shortDay, when } from '$lib/portal/format';
 	import MonthCalendar from '$lib/portal/components/MonthCalendar.svelte';
 	import EventRow from '$lib/portal/components/EventRow.svelte';
 	import RoleTag from '$lib/portal/components/RoleTag.svelte';
@@ -20,8 +20,9 @@
 	export let data;
 
 	const nowIso = new Date().toISOString();
-	let tab: 'upcoming' | 'calendar' | 'past' | 'checkin' = 'upcoming';
-	let selected = dayKey(new Date());
+	let tab: 'upcoming' | 'past' | 'checkin' = 'upcoming';
+	const today = dayKey(new Date());
+	let selected = today;
 	let checkinEvent = '';
 
 	$: person = $me!;
@@ -57,8 +58,9 @@
 	$: rsvped = new Set([...($db.rsvps[checkinEvent] ?? []), ...sectionOf.keys()]);
 	$: adds = addsEvents($db, person);
 
-	// Group the upcoming list by month.
-	$: months = upcoming.reduce((groups, event) => {
+	// Group the upcoming list by month, or show the day picked on the calendar.
+	$: listed = selected === today ? upcoming : onSelected;
+	$: months = listed.reduce((groups, event) => {
 		const label = new Intl.DateTimeFormat('en-US', { month: 'long', timeZone: 'America/New_York' }).format(new Date(event.start.length === 10 ? event.start + 'T12:00:00Z' : event.start));
 		const last = groups[groups.length - 1];
 		if (last?.label === label) last.events.push(event);
@@ -82,7 +84,6 @@
 
 	<div class="p-tabs" role="tablist">
 		<button role="tab" aria-selected={tab === 'upcoming'} on:click={() => (tab = 'upcoming')}>Upcoming</button>
-		<button role="tab" aria-selected={tab === 'calendar'} on:click={() => (tab = 'calendar')}>Calendar</button>
 		<button role="tab" aria-selected={tab === 'past'} on:click={() => (tab = 'past')}>Past</button>
 		{#if canCheckIn}<button role="tab" aria-selected={tab === 'checkin'} on:click={() => (tab = 'checkin')}>Check-in</button>{/if}
 	</div>
@@ -90,24 +91,40 @@
 	{#if data.calendarFailed}<p class="p-small p-muted note">A MAIA calendar could not be loaded, so some events may be missing.</p>{/if}
 
 	{#if tab === 'upcoming'}
-		<div class="p-stack">
-			{#each months as month}
-				<section>
-					<h2 class="month">{month.label}</h2>
-					<ul class="p-card p-list">{#each month.events as event (event.id)}<li><EventRow {event} /></li>{/each}</ul>
+		<div class="split">
+			<div class="p-stack">
+				{#if selected !== today}
+					<div class="picked">
+						<h2>{relativeDay(selected)}<span class="p-muted">, {shortDay(selected)}</span></h2>
+						<button title="Go back to everything coming up" type="button" class="p-btn small quiet" on:click={() => (selected = today)}>Show upcoming</button>
+					</div>
+				{/if}
+				{#each months as month}
+					<section>
+						{#if selected === today}<h2 class="month">{month.label}</h2>{/if}
+						<ul class="p-card p-list">{#each month.events as event (event.id)}<li><EventRow {event} /></li>{/each}</ul>
+					</section>
+				{:else}
+					<p class="p-card p-empty">{selected === today ? 'Nothing scheduled.' : 'No events on this day.'}</p>
+				{/each}
+			</div>
+			<aside class="side">
+				<section class="p-card cal">
+					<MonthCalendar events={schedule} bind:selected {going} compact />
+					{#if data.calendars.length}
+						<ul class="p-list cals">
+							{#each data.calendars as calendar (calendar.key)}
+								<li class="gcal">
+									<span><strong>{calendar.name}</strong><span class="p-small p-muted">{calendar.who}</span></span>
+									<a title="Opens Google Calendar and asks to add this calendar to your own" class="p-btn small" href={calendar.addUrl} target="_blank" rel="noreferrer">Add</a>
+								</li>
+							{/each}
+						</ul>
+					{/if}
+					<p class="p-small p-muted invites">Calendar invites go to {person.inviteEmail || person.email}. <a class="p-link" href="/portal/account/#invites">Change</a></p>
 				</section>
-			{:else}
-				<p class="p-card p-empty">Nothing scheduled.</p>
-			{/each}
+			</aside>
 		</div>
-	{:else if tab === 'calendar'}
-		<section class="p-card">
-			<MonthCalendar events={schedule} bind:selected {going} />
-			<ul class="p-list day">
-				{#each onSelected as event (event.id)}<li><EventRow {event} /></li>
-				{:else}<li class="p-muted">No events on {shortDay(selected)}.</li>{/each}
-			</ul>
-		</section>
 	{:else if tab === 'past'}
 		<ul class="p-card p-list">
 			{#each past as event (event.id)}<li><EventRow {event} /></li>{:else}<li class="p-muted">No past events.</li>{/each}
@@ -160,6 +177,20 @@
 	.sheet { flex-wrap: wrap; row-gap: 8px; }
 	.sheet .picker { min-width: 0; }
 	.month { margin-bottom: 8px; }
+	.split { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+	.side { position: sticky; top: 20px; min-width: 0; }
+	.picked { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+	.picked h2 { margin: 0; }
+	.gcal { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+	.gcal > span { display: flex; flex-direction: column; min-width: 0; }
+	.gcal strong { font-weight: 600; }
+	.gcal .p-btn { flex-shrink: 0; }
+	.cals { border-top: 1px solid var(--maia-border); }
+	.invites { margin: 0; padding: 10px 16px 14px; border-top: 1px solid var(--maia-border); }
+	@media (max-width: 1000px) {
+		.split { grid-template-columns: 1fr; }
+		.side { position: static; order: -1; }
+	}
 	.top { display: flex; gap: 8px; }
 	.note { margin: -8px 0 16px; }
 	.picker { gap: 10px; }

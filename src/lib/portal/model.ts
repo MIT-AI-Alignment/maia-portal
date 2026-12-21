@@ -170,6 +170,8 @@ export type PortalEvent = {
 	invite?: boolean;
 	/** Counts the changes to an event with invitations, so calendars take the latest. */
 	sequence?: number;
+	/** An uploaded poster image. Only an event with one opens as the big ticket on home. */
+	poster?: string;
 };
 
 // Member meetings take registration here, by section. Speaker events and socials send

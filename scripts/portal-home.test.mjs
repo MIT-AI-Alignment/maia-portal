@@ -9,9 +9,14 @@ const someone = d.people.find(p => p.role === 'member');
 const now = new Date('2027-02-09T15:00:00Z');
 const ev = (id, start, extra = {}) => ({ id, title: id, start, audience: 'everyone', source: 'portal', ...extra });
 
-test('the next event is the ticket and the rest follow in time order with deadlines between', () => {
+test('the next event is a ticket only with a poster; the rest follow in time order with deadlines between', () => {
 	const schedule = [ev('past', '2027-02-08T23:00:00Z'), ev('tonight', '2027-02-10T00:00:00Z'), ev('thursday', '2027-02-12T00:00:00Z'), ev('far', '2027-03-20T00:00:00Z')];
 	const dated = [{ at: '2027-02-11T04:59:00Z', text: 'Register', href: '/x', action: 'Go' }];
+	const plain = timeline(schedule, dated, now);
+	assert.equal(plain.ticket, undefined);
+	assert.equal(plain.next.id, 'tonight');
+	assert.deepEqual(plain.stops.map(s => (s.kind === 'event' ? s.event.id : s.due.text)), ['tonight', 'Register', 'thursday']);
+	schedule[1].poster = '/poster.jpg';
 	const { ticket, stops } = timeline(schedule, dated, now);
 	assert.equal(ticket.id, 'tonight');
 	assert.deepEqual(stops.map(s => (s.kind === 'event' ? s.event.id : s.due.text)), ['Register', 'thursday']);

@@ -40,9 +40,11 @@
 	$: line = timeline(schedule, due.dated, now);
 	$: ticket = line.ticket;
 	$: poster = ticket ? posterOf(ticket) : undefined;
-	$: going = ticket ? goingTo($db, ticket) : [];
+	// The next event, ticket or not, shows who is going, its readings and the check-in code.
+	$: next = line.next;
+	$: going = next ? goingTo($db, next) : [];
 	// Checking in by code is for AISF sessions and member meetings, from an hour before until the end.
-	$: codeOpen = !!ticket && (ticket.source === 'aisf' || isMeeting(ticket)) && Date.parse(ticket.start) - 3600e3 <= now.getTime() && now.getTime() <= Date.parse(ticket.end ?? ticket.start);
+	$: codeOpen = !!next && (next.source === 'aisf' || isMeeting(next)) && Date.parse(next.start) - 3600e3 <= now.getTime() && now.getTime() <= Date.parse(next.end ?? next.start);
 	$: tag = ticket ? tagOf(ticket) : '';
 	function tagOf(event: PortalEvent) {
 		if (event.source === 'aisf') return 'Your cohort';
@@ -131,15 +133,17 @@
 				<span class="when"><strong>Now</strong><span>{time(nowIso)}</span></span>
 				<span class="dot" aria-hidden="true"></span>
 				<div class="what">
-					{#each due.now as item (item.href + item.text)}
-						<div class="due">
-							<span>{item.text}{#if item.note}<span class="p-muted">, {item.note}</span>{/if}</span>
-							<span class="acts">
-								<a class="p-btn small" href={item.href}>{item.action}</a>
-								{#if item.dismiss}<button title="Hide this notice. Nothing else changes." type="button" class="p-btn small quiet" on:click={() => dismissNotice(item.dismiss ?? '')}>Dismiss</button>{/if}
-							</span>
-						</div>
-					{/each}
+					{#if due.now.length}
+						<ul class="todo">
+							{#each due.now as item (item.href + item.text)}
+								<li>
+									<span class="text">{item.text}{#if item.note}<span class="p-muted">, {item.note}</span>{/if}</span>
+									<a class="p-link go" href={item.href}>{item.action}</a>
+									{#if item.dismiss}<button title="Dismiss" aria-label="Dismiss {item.text}" type="button" class="x" on:click={() => dismissNotice(item.dismiss ?? '')}><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>{/if}
+								</li>
+							{/each}
+						</ul>
+					{/if}
 				</div>
 			</li>
 
@@ -148,7 +152,7 @@
 					<span class="when"><strong>{whenLabel(ticket.start)}</strong><span>{time(ticket.start) || 'All day'}</span></span>
 					<span class="dot" aria-hidden="true"></span>
 					<article class="ticket {lookOf(ticket)}">
-						<div class="poster">
+						<div class="poster" style:--img="url('{ticket.poster}')">
 							<span class="stamp" aria-hidden="true"><span>{monthShort(ticket.start)}</span><strong>{dayNumber(ticket.start)}</strong></span>
 							{#if tag}<span class="tag">{tag}</span>{/if}
 							<div class="words">
@@ -185,7 +189,26 @@
 					<li class="stop {lookOf(stop.event)}">
 						<span class="when">{#if first}<strong>{whenLabel(stop.at)}</strong>{/if}<span>{time(stop.at) || 'All day'}</span></span>
 						<span class="dot" aria-hidden="true"></span>
-						<div class="what"><EventRow event={stop.event} lead="none" compact /></div>
+						<div class="what">
+							<EventRow event={stop.event} lead="none" compact />
+							{#if !ticket && stop.event.id === next?.id && (going.length || stop.event.readings?.length || codeOpen)}
+								<div class="extras">
+									{#if going.length}
+										<span class="going" title="{going.length} going">
+											<span class="faces">{#each going.slice(0, 5) as id (id)}<Avatar small {id} name={$peopleById.get(id)?.name ?? ''} />{/each}</span>
+											<span class="p-small p-muted">{going.length} going</span>
+										</span>
+									{/if}
+									{#if stop.event.readings?.length}
+										<details class="readings">
+											<summary>{stop.event.readings.length} {stop.event.readings.length === 1 ? 'reading' : 'readings'}</summary>
+											<ol>{#each stop.event.readings as item}<li>{#if item.url}<a class="p-link" href={item.url} target="_blank" rel="noopener">{item.title}</a>{:else}{item.title}{/if}</li>{/each}</ol>
+										</details>
+									{/if}
+									{#if codeOpen}<span class="code"><MyCode button="Check-in code" /></span>{/if}
+								</div>
+							{/if}
+						</div>
 					</li>
 				{:else}
 					<li class="stop deadline">
@@ -193,7 +216,7 @@
 						<span class="dot" aria-hidden="true"></span>
 						<div class="what due">
 							<span>{stop.due.text}</span>
-							<a class="p-btn small" href={stop.due.href}>{stop.due.action}</a>
+							<a class="p-link go" href={stop.due.href}>{stop.due.action}</a>
 						</div>
 					</li>
 				{/if}
@@ -266,10 +289,16 @@
 	/* Now: an accent rule, then whatever is waiting on you. */
 	.now .when strong { color: var(--maia-accent); }
 	.now .dot { background: var(--maia-accent); border-color: var(--maia-accent); width: 10px; height: 10px; margin-top: 6px; }
-	.now .what { border-top: 2px solid color-mix(in srgb, var(--maia-accent) 55%, transparent); margin-top: 10px; padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+	.now .what { border-top: 1px solid color-mix(in srgb, var(--maia-accent) 45%, transparent); margin-top: 10px; padding-top: 6px; }
+	.todo { list-style: none; margin: 0; padding: 0; }
+	.todo li { display: flex; align-items: baseline; gap: 14px; padding: 5px 0; font-size: 14.5px; }
+	.todo .text { flex: 1; min-width: 0; }
+	.go { flex: none; font-size: 14px; }
+	.x { flex: none; align-self: center; width: 24px; height: 24px; display: grid; place-items: center; border: 0; border-radius: 5px; background: none; color: var(--maia-muted); cursor: pointer; opacity: 0.55; }
+	.x:hover, .x:focus-visible { opacity: 1; background: color-mix(in srgb, var(--maia-ink) 8%, transparent); }
+	.extras { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 8px; }
 	.due { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14.5px; }
 	.due > span:first-child { min-width: 0; }
-	.acts { display: inline-flex; gap: 4px; flex: none; }
 	.deadline .dot { width: 8px; height: 8px; margin-top: 7px; background: var(--maia-accent); border-color: var(--maia-accent); }
 	.deadline .what { color: color-mix(in srgb, var(--maia-ink) 88%, var(--maia-accent)); }
 
@@ -283,12 +312,13 @@
 	.ticket.social { --tint: #b44d22; }
 	.ticket.organizers { --tint: #8a6420; }
 	.poster { position: relative; min-height: 190px; padding: 18px 20px; display: flex; flex-direction: column; justify-content: flex-end; color: #f7f3fa;
-		background: repeating-linear-gradient(135deg, var(--tint) 0 16px, color-mix(in srgb, var(--tint) 86%, #000) 16px 32px); }
+		background: linear-gradient(to top, rgb(0 0 0 / 0.88), rgb(0 0 0 / 0.6) 45%, rgb(0 0 0 / 0.12) 85%), var(--img) center / cover no-repeat, var(--tint); }
 	.stamp { position: absolute; top: 16px; left: 18px; display: flex; flex-direction: column; align-items: center; min-width: 48px; padding: 5px 8px; border-radius: 7px; background: #1d1427; line-height: 1.05; }
 	.stamp span { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #b8afc4; }
 	.stamp strong { font-family: 'Chakra Petch', sans-serif; font-size: 22px; font-weight: 600; }
 	.tag { position: absolute; top: 18px; right: 18px; padding: 3px 9px; border-radius: 5px; background: #1d1427; font-size: 12px; }
 	.words { display: flex; flex-direction: column; gap: 4px; margin-top: 64px; }
+	.words { text-shadow: 0 1px 12px rgb(0 0 0 / 0.5); }
 	.label { font-size: 13px; opacity: 0.88; }
 	.poster h2 { margin: 0; font-family: 'Chakra Petch', sans-serif; font-size: clamp(26px, 4vw, 38px); line-height: 0.98; font-weight: 600; text-transform: uppercase; letter-spacing: -0.005em; overflow-wrap: anywhere; }
 	.poster h2 a { color: inherit; }
