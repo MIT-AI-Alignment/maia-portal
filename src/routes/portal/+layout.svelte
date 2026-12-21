@@ -14,7 +14,7 @@
 	import { connect, db, live, me, refresh, resetDemo, syncError } from '$lib/portal/store';
 	import { onProject, otherPages } from '$lib/portal/projects';
 	import { seesMeetings } from '$lib/portal/meetings';
-	import { calendarPrompts, notices, prompts } from '$lib/portal/notices';
+	import { notices } from '$lib/portal/notices';
 	import { aisfHome, aisfViews, runsAisf } from '$lib/portal/aisf';
 	import { ROLES, can, directsAisf, runsOperations } from '$lib/portal/model';
 	import { SUPPORT_FORM } from '$lib/portal/forms';
@@ -127,6 +127,8 @@
 	});
 
 	// Pages open without signing in: sign-in itself, the privacy note Google's sign-in screen links to, and Portal support.
+	// Setting up the account is a page of its own, without the sidebar (setup.ts).
+	$: bare = $page.route.id === '/portal/setup';
 	$: onLogin = $page.route.id === '/portal/login' || $page.route.id === '/portal/privacy' || (!$me && $page.url.pathname.startsWith(SUPPORT_FORM));
 	// In the phone app, once signed in to the real portal: offer push notifications (once).
 	$: if ($me && $live) offerPush();
@@ -139,7 +141,7 @@
 	type Item = { href: string; label: string; short?: string; icon: string; phone?: boolean; closed?: boolean };
 	// What each page holds, shown beside a sidebar entry on hover.
 	const ABOUT: Record<string, string> = {
-		'/portal/': 'Your to-do list, what is coming up and your hours.',
+		'/portal/': 'What is waiting on you, your next event and the two weeks after it, and what happened at MAIA lately.',
 		'/portal/events/': 'Everything on MAIA’s calendars: talks, socials and member meetings. RSVP or register here.',
 		'/portal/forum/': 'Posts to read and discuss, polls, and forecasting questions scored on a leaderboard.',
 		'/portal/projects/': 'Your projects, where you log hours, and every other MAIA project.',
@@ -213,7 +215,7 @@
 	$: waiting = person ? notices($db, person) : [];
 	$: counts = {
 		// The same number as the dashboard's To do list: what is waiting plus its suggestions.
-		'/portal/': [...waiting, ...(person ? [...prompts($db, person), ...calendarPrompts($db, person, data.calendars)] : [])].filter(n => !notOpen(person?.role, n.href.split(/[?#]/)[0])).length,
+		'/portal/': waiting.filter(n => !notOpen(person?.role, n.href.split(/[?#]/)[0])).length,
 		'/portal/meet/': waiting.filter(n => n.href === '/portal/meet/').length,
 		'/portal/people/': waiting.filter(n => n.href === '/portal/meet/').length,
 		'/portal/projects/': waiting.filter(n => n.href.startsWith('/portal/projects/') && !programs.some(p => n.href === p.href)).length,
@@ -283,6 +285,8 @@
 <div class="portal" use:tips>
 	<DesignPanel />
 	{#if onLogin}
+		<slot />
+	{:else if $me && bare}
 		<slot />
 	{:else if $me}
 		<ProfileCard />

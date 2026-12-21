@@ -12,7 +12,13 @@
 
 	export let event: PortalEvent;
 	/** Left column: the date (lists spanning days) or the start time (lists already grouped by day). */
-	export let lead: 'date' | 'time' = 'date';
+	export let lead: 'date' | 'time' | 'none' = 'date';
+	/** False where the title is already shown above the row, as on the home page's ticket. */
+	export let titled = true;
+	/** Leaves out the description and reading list, as on the home page's timeline. */
+	export let compact = false;
+	/** False where the time and place are already shown above the row. */
+	export let detailed = true;
 	/** False where the list holds sessions that are not the reader's own, as on the Operations page. */
 	export let own = true;
 
@@ -36,19 +42,19 @@
 	].filter(Boolean);
 </script>
 
-<div class="fit"><div class="event" class:past>
-	{#if lead === 'date'}
+<div class="fit"><div class="event" class:past class:bare={lead === 'none'}>
+	{#if lead === 'none'}{:else if lead === 'date'}
 		<div class="lead date" aria-hidden="true"><span>{monthShort(event.start)}</span><strong class="p-num">{dayNumber(event.start)}</strong></div>
 	{:else}
 		<div class="lead p-num">{start || 'All day'}</div>
 	{/if}
 	<div class="body">
-		<div class="title">
+		{#if titled}<div class="title">
 			{#if event.url}<a class="p-link" href={event.url} target="_blank" rel="noopener">{event.title}</a>{:else}{event.title}{/if}
-		</div>
-		<div class="p-small p-muted">{details.join(', ')}</div>
-		{#if event.description}<div class="p-small description p-clamp">{event.description}</div>{/if}
-		{#if event.readings?.length}
+		</div>{/if}
+		{#if detailed}<div class="p-small p-muted">{details.join(', ')}</div>{/if}
+		{#if event.description && !compact}<div class="p-small description p-clamp">{event.description}</div>{/if}
+		{#if event.readings?.length && !compact}
 			<ol class="p-small readings" aria-label="Reading list">
 				{#each event.readings as item}<li class="p-cut">{#if item.url}<a class="p-link out" href={item.url} target="_blank" rel="noopener">{item.title}</a>{:else}{item.title}{/if}</li>{/each}
 			</ol>
@@ -99,6 +105,8 @@
 
 <style>
 	.event { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px; align-items: start; }
+	.event.bare { grid-template-columns: minmax(0, 1fr) auto; }
+	.event.bare .sections { grid-column: 1 / -1; }
 	.lead { font-size: 12.5px; color: var(--maia-muted); padding-top: 2px; white-space: nowrap; }
 	.date { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; padding-top: 0; }
 	.date span { font-size: 12px; }
@@ -126,7 +134,7 @@
 	/* In a narrow box (a phone, the dashboard's side column) the RSVP or check-in goes under the details,
 	   so the title and details get the full width. */
 	.fit { container-type: inline-size; }
-	@container (max-width: 480px) { .event { grid-template-columns: 44px minmax(0, 1fr); row-gap: 6px; } .event > .side, .event > .state { grid-column: 2; justify-self: start; } .side .pen { order: 2; } }
+	@container (max-width: 480px) { .event { grid-template-columns: 44px minmax(0, 1fr); row-gap: 6px; } .event > .side, .event > .state { grid-column: 2; justify-self: start; } .side .pen { order: 2; } .event.bare { grid-template-columns: minmax(0, 1fr); } .event.bare > .side, .event.bare > .state { grid-column: 1; } }
 	.past .date strong { color: var(--maia-muted); }
 	.event :global(.p-btn) { margin-top: 1px; }
 </style>
