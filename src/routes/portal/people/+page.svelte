@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { graduates, studiesLine, yearIn, yearLabel } from '$lib/portal/studies';
-	import { majorCodes, majorLabel } from '$lib/portal/courses';
+	import { classAndGraduation, studiesLine, yearIn } from '$lib/portal/studies';
+	import { majorLabel } from '$lib/portal/courses';
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import Select from '$lib/portal/components/Select.svelte';
@@ -36,10 +36,6 @@
 	];
 	const yearMatches = (p: { year: string }, chosen: string) =>
 		chosen === 'all' || (chosen.startsWith('class:') ? yearIn(p.year) === chosen.slice(6) : degreeOf(p.year) === chosen.slice(7));
-	// Majors by course number, in course order: 2, 6-3, 6-4, 18, 18-C.
-	let major = 'all';
-	const courseOrder = (a: string, b: string) => parseInt(a) - parseInt(b) || a.localeCompare(b, 'en', { numeric: true });
-	$: MAJOR_OPTIONS = [{ value: 'all', label: 'Any major' }, ...[...new Set($db.people.flatMap(p => majorCodes(p.course)))].sort(courseOrder).map(code => ({ value: code, label: code }))];
 
 	// List or cards, kept in the address so a link opens the same view.
 	$: view = $page.url.searchParams.get('view') === 'cards' ? 'cards' : 'list';
@@ -58,7 +54,6 @@
 		.filter(p => filter === 'all' || p.role === filter)
 		.filter(p => status === 'all' || standing(p) === status)
 		.filter(p => yearMatches(p, year))
-		.filter(p => major === 'all' || majorCodes(p.course).includes(major))
 		.filter(p => !query.trim() || `${p.name} ${p.email} ${p.course} ${p.bio ?? ''} ${involved.get(p.id)!.map(item => item.what + ' ' + item.when).join(' ')}`.toLowerCase().includes(query.trim().toLowerCase()))
 		// By role, and within a role the active people first.
 		.sort((a, b) => ROLES[b.role].rank - ROLES[a.role].rank || ORDER.indexOf(standing(a)) - ORDER.indexOf(standing(b)) || a.name.localeCompare(b.name));
@@ -69,7 +64,7 @@
 	// and adds more as the end comes into view. Searching looks through everyone regardless.
 	const STEP = 60;
 	let shown = STEP;
-	$: query, filter, status, year, major, view, (shown = STEP);
+	$: query, filter, status, year, view, (shown = STEP);
 	function more(node: HTMLElement) {
 		const seen = new IntersectionObserver(entries => entries.some(entry => entry.isIntersecting) && (shown += STEP), { rootMargin: '600px' });
 		seen.observe(node);
@@ -112,13 +107,9 @@
 			<header>
 				<div class="tools">
 					<input class="p-input" type="search" bind:value={query} placeholder="Search people" aria-label="Search people" />
-					<!-- In the list the filters sit under the column each one narrows; cards have no columns, so they stay up here. -->
-					{#if view === 'cards'}
-						<Select bind:value={filter} label="Filter by role" options={ROLE_FILTER} />
-						<Select bind:value={status} label="Filter by whether they are active" options={STATUS} />
-						<Select bind:value={year} label="Filter by class" options={YEAR_OPTIONS} />
-						<Select bind:value={major} label="Filter by major" options={MAJOR_OPTIONS} />
-					{/if}
+					<Select bind:value={filter} label="Filter by role" options={ROLE_FILTER} />
+					<Select bind:value={status} label="Filter by whether they are active" options={STATUS} />
+					<Select bind:value={year} label="Filter by class" options={YEAR_OPTIONS} />
 					<span class="p-muted p-small found">{rows.length} {rows.length === 1 ? 'person' : 'people'}</span>
 					<div class="choice" role="radiogroup" aria-label="Show people as">
 						<button type="button" role="radio" aria-checked={view === 'list'} title="Show people as a list" on:click={() => showView('list')}><i class="fa-solid fa-list" aria-hidden="true"></i>List</button>
@@ -134,7 +125,7 @@
 								<Avatar name={p.name} />
 								<div class="ident">
 									<span class="name"><Who id={p.id} />{p.id === person.id ? ' (you)' : ''}</span>
-									<span class="p-small p-muted cut" title={[studiesLine(p), p.course].filter(Boolean).join(', ')}>{[yearLabel(p.year), majorLabel(p.course)].filter(Boolean).join(', ')}</span>
+									<span class="p-small p-muted cut" title={[studiesLine(p), p.course].filter(Boolean).join(', ')}>{[classAndGraduation(p), majorLabel(p.course)].filter(Boolean).join(', ')}</span>
 								</div>
 							</div>
 							{#if p.titles?.length}<p class="titles p-small">{p.titles.join(', ')}</p>{/if}
@@ -156,16 +147,9 @@
 			{:else}
 			<div class="p-table-wrap">
 				<table class="p-table text list" class:editing>
-					<colgroup><col class="c-name" /><col class="c-year" /><col class="c-grad" /><col class="c-major" /><col /></colgroup>
+					<colgroup><col class="c-name" /><col class="c-year" /><col class="c-major" /><col /></colgroup>
 					<thead>
-						<tr><th>Name</th><th>Class</th><th>Graduates</th><th>Major</th><th>Bio</th></tr>
-						<tr class="filters">
-							<th><span class="set"><Select small bind:value={filter} label="Filter by role" options={ROLE_FILTER} /><Select small bind:value={status} label="Filter by whether they are active" options={STATUS} /></span></th>
-							<th><Select small bind:value={year} label="Filter by class" options={YEAR_OPTIONS} /></th>
-							<th></th>
-							<th><Select small bind:value={major} label="Filter by major" options={MAJOR_OPTIONS} /></th>
-							<th></th>
-						</tr>
+						<tr><th>Name</th><th>Class</th><th>Major</th><th>Bio</th></tr>
 					</thead>
 					<tbody>
 						{#each rows.slice(0, shown) as p (p.id)}
@@ -182,8 +166,7 @@
 									</span>
 									<!-- Titles (Operations, leads and so on) are hidden here for now; they are still kept on each person. -->
 								</td>
-								<td class="cut" title={studiesLine(p)}>{yearLabel(p.year)}</td>
-								<td>{graduates(p)}</td>
+								<td class="cut" title={studiesLine(p)}>{classAndGraduation(p)}</td>
 								<td class="cut" title={p.course}>{majorLabel(p.course)}</td>
 								<td class="cut p-muted" title={p.bio}>{p.bio ?? ''}</td>
 							</tr>
@@ -217,13 +200,9 @@
 	/* One line per person. Columns hold their width; long text is cut with an ellipsis and the card has the rest. */
 	.list { table-layout: fixed; }
 	.c-name { width: 36%; }
-	.c-year { width: 170px; }
-	.c-grad { width: 100px; }
+	.c-year { width: 230px; }
 	.c-major { width: 140px; }
 	.editing .c-name { width: 44%; }
-	/* Pull each filter left by its own border and padding (11px) so its text starts on the same line as the column's text. */
-	.filters th { padding-top: 0; padding-left: 1px; font-weight: 400; }
-	.filters :global(button) { max-width: 100%; }
 	.who :global(.p-tag), .who .set { flex: none; }
 	.list :is(th, td) { text-align: left; }
 	.list td { padding-top: 6px; padding-bottom: 6px; }

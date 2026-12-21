@@ -51,11 +51,11 @@ export const yearLabel = (year: string) => {
 	return yearIn(year) ? `Class of ${yearIn(year)}${degree ? ` (${degree})` : ''}` : year;
 };
 
-/** When someone expects to graduate: the year, which means May, or "Dec 2027" for an undergraduate finishing at the end
- * of a fall term. An undergraduate's Expected Grad Year (their class when none is on file), a graduate student's year. */
+/** When someone expects to graduate: "May 2028", or "Dec 2027" for an undergraduate finishing at the end of a fall term.
+ * An undergraduate's Expected Grad Year (their class when none is on file), a graduate student's year. */
 export const graduates = (p: Studies) => {
 	const year = classOf(p.year) ? String(p.gradYear ?? classOf(p.year)) : yearIn(p.year);
-	return year && classOf(p.year) && p.gradTerm === 'December' ? `Dec ${year}` : year;
+	return year && `${classOf(p.year) && p.gradTerm === 'December' ? 'Dec' : 'May'} ${year}`;
 };
 
 type Studies = { year: string; gradYear?: number | null; gradTerm?: 'December' | null };
@@ -63,3 +63,15 @@ type Studies = { year: string; gradYear?: number | null; gradTerm?: 'December' |
 /** Degree and class as shown on a profile, with when they graduate where it is not May of their class year. */
 export const studiesLine = (p: Studies) =>
 	classOf(p.year) && (p.gradTerm === 'December' || (p.gradYear && Number(classOf(p.year)) !== p.gradYear)) ? `${yearLabel(p.year)}, graduating ${graduates(p)}` : yearLabel(p.year);
+
+/** Class and graduation together for a one-line column, the month always named: "Class of 2027 (May)",
+ * "Class of 2028 (Dec 2027)", "Class of 2029 (May 2028)", "Class of 2028 (PhD, May)". A degree with no year stays as it is. */
+export const classAndGraduation = (p: Studies) => {
+	const when = graduates(p);
+	if (!when) return yearLabel(p.year);
+	const [month, year] = when.split(' ');
+	const said = classOf(p.year) || yearIn(p.year);
+	const term = year === said ? month : when;
+	const degree = classOf(p.year) ? '' : p.year.replace(/\s*\b20\d\d$/, '').trim();
+	return `Class of ${said} (${[degree, term].filter(Boolean).join(', ')})`;
+};

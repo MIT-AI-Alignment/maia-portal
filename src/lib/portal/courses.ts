@@ -28,30 +28,46 @@ export const YEARS = [
 	'PhD', 'Postdoc', 'Alum', 'Staff or researcher', 'Not at MIT'
 ];
 
-// Majors as people typed them ("6-4 and 18", "18 (Mathematics) + 6-4 (AI & Decision Making)", "Math and CS")
+// Majors as people typed them ("6-4 and 18", "18 (Mathematics) + 6-4 (AI & Decision Making)", "Math and CS", "math/compbio")
 // shortened to MIT course numbers: "6-4 + 18". Text that names no course is left as it was.
 const NAMED: Record<string, string> = {
 	...Object.fromEntries(Object.entries(COURSES).filter(([code]) => /^\d/.test(code)).map(([code, name]) => [name.toLowerCase(), code])),
-	math: '18', maths: '18', mathematics: '18', 'applied math': '18', 'applied mathematics': '18', physics: '8', eecs: '6', cs: '6-3',
-	'computer science': '6-3', 'computer science and engineering': '6-3', 'computer science & engineering': '6-3',
-	'ai and decision making': '6-4', 'ai & decision making': '6-4', 'ai&decision making': '6-4', 'ai + decision making': '6-4',
-	'artificial intelligence & decision making': '6-4', economics: '14', econ: '14', philosophy: '24', aeroastro: '16',
-	'mathematics with computer science': '18-C', 'math with cs': '18-C'
+	math: '18', maths: '18', mathematics: '18', 'applied math': '18', 'applied mathematics': '18', 'pure math': '18', 'pure mathematics': '18',
+	'math with cs': '18-C', 'math with computer science': '18-C', 'mathematics with computer science': '18-C',
+	physics: '8', eecs: '6', 'electrical engineering and computer science': '6-2', ee: '6-1', 'electrical engineering': '6-1',
+	cs: '6-3', 'computer science': '6-3', 'computer science and engineering': '6-3', 'computer science & engineering': '6-3', 'cse': '6-3',
+	ai: '6-4', 'ai and decision making': '6-4', 'ai & decision making': '6-4', 'ai&decision making': '6-4', 'ai + decision making': '6-4',
+	'artificial intelligence': '6-4', 'artificial intelligence and decision making': '6-4', 'artificial intelligence & decision making': '6-4', aidm: '6-4',
+	compbio: '6-7', 'comp bio': '6-7', 'computational biology': '6-7', 'cs and bio': '6-7', 'cs bio': '6-7', 'cs and molecular biology': '6-7',
+	'computation and cognition': '6-9', 'comp cog': '6-9', compcog: '6-9', 'computation & cognition': '6-9',
+	'cs econ data science': '6-14', 'cs, economics and data science': '6-14',
+	bio: '7', biology: '7', chem: '5', chemistry: '5', 'chem bio': '5-7', 'chemistry and biology': '5-7',
+	neuro: '9', neuroscience: '9', bcs: '9', 'brain and cognitive sciences': '9', 'brain & cognitive sciences': '9', 'cognitive science': '9', 'cog sci': '9',
+	meche: '2', 'mech e': '2', 'mechanical engineering': '2', mecheng: '2', 'course 2': '2',
+	'materials science': '3', dmse: '3', 'materials science and engineering': '3', architecture: '4', arch: '4',
+	'chemical engineering': '10', cheme: '10', 'chem e': '10', 'biological engineering': '20', 'bio eng': '20', bioe: '20', be: '20',
+	'aero astro': '16', aeroastro: '16', 'aero/astro': '16', aerospace: '16', 'aerospace engineering': '16', 'aeronautics and astronautics': '16',
+	economics: '14', econ: '14', 'mathematical economics': '14-2', finance: '15-3', 'business analytics': '15-2', management: '15-1', sloan: '15',
+	'political science': '17', 'poli sci': '17', polisci: '17', philosophy: '24', linguistics: '24', 'linguistics and philosophy': '24-2',
+	'civil engineering': '1', 'environmental engineering': '1', 'nuclear engineering': '22', 'nuclear science and engineering': '22', 'urban studies': '11', 'urban planning': '11',
+	'earth atmospheric and planetary sciences': '12', eaps: '12', history: '21H', literature: '21L', music: '21M', writing: '21W', anthropology: '21A',
+	undeclared: 'Undeclared', undecided: 'Undeclared'
 };
 const known = (code: string) => Object.hasOwn(COURSES, code) || (/^\d+$/.test(code) && Number(code) >= 1 && Number(code) <= 24);
+const CODE = /(?<![\d.])(\d{1,2})(?:-([0-9]{1,2}|[A-Ca-c])\b|([A-Ca-c])\b)?(?![\d])/g;
+const codesIn = (text: string) => [...text.matchAll(CODE)].map(([, base, sub, letter]) => (sub || letter ? `${base}-${(sub ?? letter).toUpperCase()}` : base)).filter(known);
+const named = (part: string) => NAMED[part] ?? NAMED[part.replace(/^(?:course|major in|minor in|majoring in|double major in|double major)\s+/, '').replace(/[.()]/g, '').replace(/\s+/g, ' ').trim()];
 
 /** The MIT course numbers a major names, in the order written. */
 export function majorCodes(course: string): string[] {
-	const text = course.replace(/[–—]/g, '-');
-	const found = [...text.matchAll(/(?<![\d.])(\d{1,2})(?:-([0-9]{1,2}|[A-C])\b|([A-C])\b)?(?![\d])/g)]
-		.map(([, base, sub, letter]) => (sub || letter ? `${base}-${sub ?? letter}` : base))
-		.filter(known);
-	if (found.length) return [...new Set(found)];
-	const whole = NAMED[text.toLowerCase().trim()];
+	const text = course.replace(/[–—]/g, '-').replace(/\s*\([^)]*\)/g, m => (codesIn(m).length ? ` ${m.replace(/[()]/g, '')}` : ''));
+	const whole = named(text.toLowerCase().trim());
 	if (whole) return [whole];
-	const parts = text.toLowerCase().split(/\s*(?:,|;|\+|\/|&(?! ?decision)|\band\b(?! decision| engineering)| or )\s*/).map(part => part.trim()).filter(Boolean);
-	const named = parts.map(part => NAMED[part]);
-	return parts.length && named.every(Boolean) ? [...new Set(named)] : [];
+	// Each part is either a course number or a course's name; a part that is neither leaves the text as written.
+	const parts = text.toLowerCase().split(/\s*(?:,|;|\+|\/|&(?! ?decision| ?cognitive)|\band\b(?! decision| engineering| cognitive| cognition| molecular| biology\b| planetary| philosophy| computer science)|\bwith\b(?! cs| computer)| or |\bminor\b.*$)\s*/).map(part => part.trim()).filter(Boolean);
+	const found = parts.map(part => named(part) ?? (codesIn(part)[0] ? codesIn(part) : null));
+	if (parts.length && found.every(Boolean)) return [...new Set(found.flat() as string[])];
+	return [...new Set(codesIn(text))];
 }
 
 /** A major as the directory shows it: course numbers where they can be read ("6-4 + 18"), else the text as written. */
