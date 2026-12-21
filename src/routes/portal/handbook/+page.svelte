@@ -1,7 +1,7 @@
 <script lang="ts">
-	// The handbook is four Google Docs, linked from the Handbook tab of the Account page.
-	// Old addresses, with or without a #chapter, land there.
+	// The handbook is four Google Docs in one public Drive folder. Old addresses, with or without a
+	// #chapter, open that folder.
 	import { onMount } from 'svelte';
-	import { goto } from '$app/navigation';
-	onMount(() => goto('/portal/account/?tab=handbook', { replaceState: true }));
+	import { FOLDER_URL } from '$lib/portal/handbook';
+	onMount(() => location.replace(FOLDER_URL));
 </script>
