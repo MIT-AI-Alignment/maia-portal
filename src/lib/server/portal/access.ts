@@ -12,7 +12,8 @@ export const slackToken = () => env.ATLAS_SLACK_TOKEN || env.SLACK_BOT_TOKEN || 
 export const connected = () => ({ slack: !!slackToken() });
 
 const on = (project: Project) => (project.status === 'active' ? [...project.leadIds, ...project.contributorIds] : []);
-const channelOf = (project: Project) => (project.facts?.slack ? `${project.facts.slack}|${project.facts.slackId ?? ''}` : '');
+// The channel's id when known, so a channel renamed in Slack and renamed here to match is not a new channel.
+const channelOf = (project: Project) => project.facts?.slackId || project.facts?.slack || '';
 
 /** Everyone a change put on a live project who was not on it before, and everyone on a project whose channel the
  * change set or replaced. */
