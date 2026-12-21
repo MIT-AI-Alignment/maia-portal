@@ -6,6 +6,9 @@
 	import { live, me } from '$lib/portal/store';
 	import { DEMO_SECRET, STEP_MS, codeFor, personKey } from '$lib/portal/qr';
 
+	/** Set to show a button with these words in place of the small code. */
+	export let button = '';
+
 	let svg = '';
 	let big = false;
 	let timer: ReturnType<typeof setTimeout> | undefined;
@@ -28,9 +31,13 @@
 <svelte:window on:keydown={close} />
 
 {#if key && svg}
+	{#if button}
+		<button type="button" class="p-btn primary" title="Show your check-in code to whoever is checking people in" on:click={() => (big = true)}><i class="fa-solid fa-qrcode" aria-hidden="true"></i>{button}</button>
+	{:else}
 	<button type="button" class="small" title="Your check-in code. Show it at an AISF session or member meeting to be checked in." aria-label="Show your check-in code" on:click={() => (big = true)}>
 		{@html svg}
 	</button>
+	{/if}
 	{#if big}
 		<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
 		<div class="sheet" on:click={() => (big = false)}>

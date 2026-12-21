@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { seed } from '../src/lib/portal/seed.ts';
+import { dues, posterOf, timeline } from '../src/lib/portal/home.ts';
+import { laterKey, setupSteps, snoozed } from '../src/lib/portal/setup.ts';
+
+const d = seed();
+const someone = d.people.find(p => p.role === 'member');
+const now = new Date('2027-02-09T15:00:00Z');
+const ev = (id, start, extra = {}) => ({ id, title: id, start, audience: 'everyone', source: 'portal', ...extra });
+
+test('the next event is the ticket and the rest follow in time order with deadlines between', () => {
+	const schedule = [ev('past', '2027-02-08T23:00:00Z'), ev('tonight', '2027-02-10T00:00:00Z'), ev('thursday', '2027-02-12T00:00:00Z'), ev('far', '2027-03-20T00:00:00Z')];
+	const dated = [{ at: '2027-02-11T04:59:00Z', text: 'Register', href: '/x', action: 'Go' }];
+	const { ticket, stops } = timeline(schedule, dated, now);
+	assert.equal(ticket.id, 'tonight');
+	assert.deepEqual(stops.map(s => (s.kind === 'event' ? s.event.id : s.due.text)), ['Register', 'thursday']);
+});
+
+test('a notice with no deadline waits at Now', () => {
+	const { now: atNow, dated } = dues(d, someone, [{ kind: 'review', text: 'Review', href: '/y', action: 'Review' }], false, now);
+	assert.equal(atNow.length, 1);
+	assert.equal(dated.length, 0);
+});
+
+test('the ticket sets the topic big and the kind small', () => {
+	assert.deepEqual(posterOf(ev('m', '2027-02-10T00:00:00Z', { title: 'Member meeting: Scalable oversight', kind: 'meeting' })), { label: 'Member meeting', title: 'Scalable oversight' });
+});
+
+test('Later puts the setup page off for a week, and a calendar is done only once confirmed', () => {
+	const person = { ...someone, dismissed: [laterKey(now)] };
+	assert.equal(snoozed(person, now), true);
+	assert.equal(snoozed(person, new Date(now.getTime() + 7 * 864e5)), false);
+	const cal = [{ key: 'public', name: '[MAIA] Events', addUrl: 'https://calendar.google.com/' }];
+	assert.equal(setupSteps(d, { ...someone, dismissed: [] }, cal).find(s => s.key === 'calendar-public').done, false);
+	assert.equal(setupSteps(d, { ...someone, dismissed: ['calendar:public'] }, cal).find(s => s.key === 'calendar-public').done, true);
+});
