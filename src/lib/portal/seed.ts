@@ -272,7 +272,7 @@ const drafts: Project[] = [
 		log: [{ id: 'l5', authorId: 'kmensah', date: '2026-11-12', hours: 1, text: 'followed up with fellows who missed two weeks', at: '2026-11-12T23:00:00.000Z' }]
 	},
 	{
-		...base, id: 'p-speakers', name: 'Speaker events', visibility: 'members', proposedBy: 'kmensah', createdAt: '2026-09-11T18:00:00.000Z',
+		...base, id: 'p-speakers', name: 'Speaker events', visibility: 'organizers', proposedBy: 'kmensah', createdAt: '2026-09-11T18:00:00.000Z',
 		summary: 'Guest talks: inviting speakers, booking rooms and getting people in the door.',
 		leadIds: ['kmensah'], contributorIds: ['lferrei'], requestIds: ['praman'],
 		facts: { slack: 'team-speakers', drive: 'https://drive.google.com/drive/folders/0SpeakerEventsFolder' },
@@ -283,7 +283,7 @@ const drafts: Project[] = [
 		]
 	},
 	{
-		...base, id: 'p-retreat', name: 'Spring member retreat', status: 'proposed', visibility: 'members', proposedBy: 'nhaddad', createdAt: '2026-11-22T16:00:00.000Z',
+		...base, id: 'p-retreat', name: 'Spring member retreat', status: 'proposed', visibility: 'organizers', proposedBy: 'nhaddad', createdAt: '2026-11-22T16:00:00.000Z',
 		summary: 'A weekend away in February for members: one day of talks, one day of nothing in particular.',
 		leadIds: ['nhaddad'], contributorIds: [], log: []
 	}

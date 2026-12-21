@@ -93,17 +93,6 @@
 		.filter(fact => fact.value);
 	// Bumped when a change is cancelled, so the dropdown goes back to what is stored.
 	let redo = 0;
-	const SEEN_BY = [{ value: 'all', label: 'Everyone who can see the project' }, { value: 'leads', label: 'Leads and exec only' }];
-	// Changing who can read a page takes effect for everyone at once, so it is confirmed first.
-	async function seenBy(item: { id: string; title: string; leadsOnly?: boolean }, to: unknown) {
-		const leadsOnly = to === 'leads';
-		if (leadsOnly === !!item.leadsOnly) return;
-		const ok = await confirm(leadsOnly
-			? { title: `Limit “${item.title}” to leads and exec?`, text: 'Contributors and everyone else who can see the project will no longer be able to open this page.', yes: 'Limit page', danger: true }
-			: { title: `Show “${item.title}” to everyone who can see the project?`, text: 'Everyone who can see the project will be able to open this page and read what is on it.', yes: 'Show page' });
-		if (ok) updatePage(project!.id, item.id, { leadsOnly });
-		else redo += 1;
-	}
 	async function archive() {
 		if (await confirm({ title: 'Archive this project for everyone?', text: `${project!.name} leaves everyone’s sidebar and its reminders stop. Its activity and pages are kept, and a lead or an exec can restore it.`, yes: 'Archive project', danger: true })) updateProject(project!.id, { status: 'closed' });
 	}
@@ -201,6 +190,7 @@
 			redo += 1; // the dropdown goes back to showing Lead
 		} else problem = setProjectRole(project!.id, id, value === 'remove' ? null : (value as 'lead' | 'contributor')) ?? '';
 	}
+	const JOINING = [{ value: 'ask', label: 'Anyone who can see it can ask to join' }, { value: 'join', label: 'Anyone who can see it can join' }];
 	const see = (value: unknown) => updateProject(project!.id, { visibility: value as Visibility });
 	const ROLES = [{ value: 'lead', label: 'Lead' }, { value: 'contributor', label: 'Contributor' }, { value: 'remove', label: 'Remove from project' }];
 	const CONTACT = { value: 'contact', label: 'Make point of contact' };
@@ -216,7 +206,7 @@
 			<div>
 				<h1><i class="{project.icon} mark" aria-hidden="true"></i>{#if current}<a href="/portal/projects/{project.id}/" title="Open the project’s people and activity">{project.name}</a>{:else}{project.name}{/if}<PageHelp /></h1>
 				<p class="p-muted">
-					{audience(project)}{project.open ? ', open to join' : ''}{project.status !== 'active' ? `, ${project.status === 'closed' ? 'archived' : project.status}` : ''}{stepped ? ', you are inactive' : ''}
+					{audience(project)}{project.anyoneJoins ? ', anyone can join' : ''}{project.status !== 'active' ? `, ${project.status === 'closed' ? 'archived' : project.status}` : ''}{stepped ? ', you are inactive' : ''}
 				</p>
 			</div>
 			<div class="buttons">
@@ -227,8 +217,10 @@
 					</button>
 					<button title="Take yourself off this project. Your logged activity stays." type="button" class="p-btn danger" on:click={leave}><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>Leave project</button>
 				{/if}
-				{#if !mine && inside && project.status === 'active' && project.open}
-					{#if asked}
+				{#if !mine && inside && project.status === 'active'}
+					{#if project.anyoneJoins}
+						<button title="Add yourself to this project as a contributor" type="button" class="p-btn primary" on:click={() => askToJoin(project.id)}>Join project</button>
+					{:else if asked}
 						<button title="Take back your request to join" type="button" class="p-btn" aria-pressed="true" on:click={() => askToJoin(project.id)}>Withdraw request</button>
 					{:else}
 						<button title="Ask the leads to add you to this project" type="button" class="p-btn primary" on:click={() => askToJoin(project.id)}>Ask to join</button>
@@ -355,18 +347,7 @@
 									<Select value={project.visibility} label="Visibility" options={Object.entries(VISIBILITY).map(([value, label]) => ({ value, label }))} on:change={event => see(event.detail)} />
 								</div>
 								<div class="p-field"><span>Joining</span>
-									<Select value={project.open ? 'open' : 'closed'} label="Joining" options={[{ value: 'open', label: 'Anyone who can see it can ask to join' }, { value: 'closed', label: 'Only leads add people' }]} on:change={event => updateProject(project.id, { open: event.detail === 'open' })} />
-								</div>
-								<!-- Who can open each page. Pages are not added here. -->
-								<div class="p-field"><span>Page access</span>
-									<ul class="pagelist">
-										{#each pages as item (item.id)}
-											<li class="pagerow">
-												{#if item === overview}<span>{item.title}</span>{:else}<a class="p-link" href="?page={item.id}">{item.title}</a>{/if}
-												{#key `${item.leadsOnly}${redo}`}<Select small value={item.leadsOnly ? 'leads' : 'all'} label="Who can see {item.title}" options={SEEN_BY} on:change={event => seenBy(item, event.detail)} />{/key}
-											</li>
-										{/each}
-									</ul>
+									<Select value={project.anyoneJoins ? 'join' : 'ask'} label="Joining" options={JOINING} on:change={event => updateProject(project.id, { anyoneJoins: event.detail === 'join' })} />
 								</div>
 								<div class="ends">
 									{#if project.status === 'closed'}
@@ -521,7 +502,6 @@
 	.about .row { display: flex; gap: 8px; justify-content: flex-end; }
 	/* The point of contact is set in heavy type. */
 	.contact :global(.p-who) { font-weight: 800; }
-	.pagelist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 	.pagerow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 	/* People sit in a plain list, no rules between them. */
 	ul.plain { padding: 6px 0; }
