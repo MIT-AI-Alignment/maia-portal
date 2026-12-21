@@ -4,6 +4,7 @@ import type { Database, Person } from './model.ts';
 import { currentWeek } from './model.ts';
 import { sessionOf } from './aisf.ts';
 import { onProject } from './projects.ts';
+import { invitedTo } from './events.ts';
 
 export type AttendanceNow = { key: string; title: string; start: string; end: string; place: string; here: number; of: number; href: string };
 
@@ -32,7 +33,7 @@ export function attendanceNow(d: Database, person: Person, now = new Date()): At
 		.filter(e => e.start.length > 10 && !!e.projectId && d.projects.some(p => p.id === e.projectId && onProject(p, person.id)))
 		.map(e => ({
 			key: `event:${e.id}`, title: e.title, start: e.start, end: e.end ?? e.start, place: e.location ?? '',
-			here: (d.checkins[e.id] ?? []).length, of: (d.rsvps[e.id] ?? []).length,
+			here: invitedTo(d, e).filter(id => (d.checkins[e.id] ?? []).includes(id)).length, of: invitedTo(d, e).length,
 			href: `/portal/events/?tab=checkin&event=${e.id}&scan=1`
 		}));
 	return [...sessions, ...events].filter(item => on(item.start, item.end)).sort((a, b) => a.start.localeCompare(b.start));

@@ -6,6 +6,7 @@
 	import { db, me, registerSection, toggleRsvp } from '../store';
 	import { canEditEvent, photoFolder, rsvpHost, seats, sectionPlace, signupOf, takesPhotos } from '../events';
 	import { can } from '../model';
+	import { runsCheckin } from '../actions';
 	import { editing } from '../eventEdit';
 	import { day, dayNumber, monthShort, time } from '../format';
 	import { AUDIENCE_LABEL } from '../schedule';
@@ -32,6 +33,8 @@
 	$: host = rsvpHost(event.url);
 	// Organizers add photos of an event once it is over (Atlas reminds the ones who ran it).
 	$: photos = past && !!$me && can($me.role, 'organizerEvents') && takesPhotos(event) ? photoFolder(event) : '';
+	// Whoever checks people in to this event gets a Check-in button from an hour before it starts.
+	$: checks = event.source === 'portal' && !!$me && Date.parse(event.start) - 36e5 <= Date.now() && runsCheckin($db, $me, event.id);
 	let open = false;
 	$: start = time(event.start);
 	$: hours = start ? start + (event.end ? '–' + time(event.end) : '') : 'All day';
@@ -77,6 +80,7 @@
 				{going ? 'Going' : 'RSVP'}
 			</button>
 		{/if}
+		{#if checks}<a class="p-btn small" href="/portal/events/?tab=checkin&event={encodeURIComponent(event.id)}" title="Check people in to this event">Check-in</a>{/if}
 		</div>
 	{:else if event.source === 'aisf' && own}
 		<span class="p-small p-muted state">Your cohort</span>
