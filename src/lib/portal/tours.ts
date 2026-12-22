@@ -28,10 +28,8 @@ export const TOURS: Tour[] = [
 	{
 		id: 'activity', on: (path, search) => path === '/portal/projects/' && search.get('view') === 'activity',
 		steps: [
-			{ at: '[data-tour="hours"]', title: 'Hours by week', text: 'A row per project and a column per week. Darker means more hours. Click a cell to see its entries.' },
-			{ at: '[data-tour="status"]', title: 'Updates', text: 'Each project’s latest update, late ones first.' },
-			{ at: '[data-tour="log"]', title: 'All entries', text: 'Every entry from every project, newest first. Filter by project or person.' },
-			{ at: '.p-main .p-tabs', title: 'Tabs', text: 'Projects lists the projects. Summary is this page. Recent is every new entry, newest first.' }
+			{ at: '[data-tour="status"]', title: 'Updates', text: 'Every project’s written updates, two sets a month. Press the heart on one you like.' },
+			{ at: '.p-main .p-tabs', title: 'Tabs', text: 'Projects lists the projects. Summary is this page. Recent is everything logged, newest first.' }
 		]
 	},
 	{

@@ -86,6 +86,8 @@ export function view(all: Database, me: Person): Database {
 			return listsProject(project, me) ? [{ ...project, log: [], links: [], pages: [], requestIds: [], inactiveIds: [], facts: undefined }] : [];
 		}),
 		// One sent without a name has none stored, so there is none to leave out here.
+		// Hearts on logged work go to whoever is sent the logbook.
+		hearts: d.hearts && (member ? d.hearts : Object.fromEntries(Object.entries(d.hearts).filter(([on]) => !on.startsWith('log:') || d.projects.some(p => on.startsWith(`log:${p.id}/`) && canSeeProject(p, me))))),
 		feedback: d.feedback.filter(item => readsFeedback(d, item, me)),
 		rounds: exec ? d.rounds : d.rounds.map(round => ({ ...round, unpaired: [] })),
 		// Your own one-on-ones. Execs also get round pairings, without the details, to see how a round went.

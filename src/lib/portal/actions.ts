@@ -926,10 +926,18 @@ export const ACTIONS = {
 		return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, pulse: p.pulse!.map(item => (item.due === due ? { ...item, hearts: toggle(item.hearts, me.id) } : item)) } : p)) };
 	},
 
-	/** Heart an event, a forum post or a forecasting question in Home's feed, or take the heart back. `on` is `event:<id>`, `post:<id>` or `question:<id>`. */
-	heart({ d, me }: Ctx, on: string): Out {
-		const [, kind, id] = (typeof on === 'string' && on.length <= 300 && on.match(/^(event|post|question):(.+)$/)) || [];
+	/** Heart an event, a forum post or a forecasting question in Home's feed, or logged work on a project, or take the heart back.
+	 * `on` is `event:<id>`, `post:<id>`, `question:<id>` or `log:<project>/<entry>` (`heartOf` in projects.ts). */
+	heart(ctx: Ctx, on: string): Out {
+		const { d, me } = ctx;
+		const [, kind, id] = (typeof on === 'string' && on.length <= 300 && on.match(/^(event|post|question|log):(.+)$/)) || [];
 		if (!kind || !d.hearts) return;
+		if (kind === 'log') {
+			// Whoever can read a project's logbook. Notes in it (joined, went inactive) are not work, and take none.
+			const project = d.projects.find(p => id.startsWith(p.id + '/'));
+			const entry = project && canSeeProject(project, me) ? entryOf(ctx, project, id.slice(project.id.length + 1)) : undefined;
+			if (!entry || entry.status) return;
+		}
 		if (kind === 'post' && (notOpenFor(me.role) || !d.posts.some(p => p.id === id))) return;
 		if (kind === 'question' && (notOpenFor(me.role) || !d.questions.some(q => q.id === id))) return;
 		if (kind === 'event') {

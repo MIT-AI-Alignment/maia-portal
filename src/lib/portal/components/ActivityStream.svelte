@@ -1,14 +1,15 @@
 <script lang="ts">
 	// Logbook entries from any number of projects, set like a ledger: the date, who did
 	// what and on which project, and the hours down the right.
+	import Heart from './Heart.svelte';
 	import Who from './Who.svelte';
 	import { db, me } from '../store';
 	import { runsAisf } from '../aisf';
 	import { shortDay } from '../format';
+	import { heartOf } from '../projects';
 	import type { LogEntry, Project } from '../model';
 
-	/** `pulse` marks a line saying a project's status was written, which `href` opens. */
-	export let entries: (Omit<LogEntry, 'status'> & { status?: LogEntry['status'] | 'pulse'; href?: string; project: Project })[];
+	export let entries: (LogEntry & { project: Project })[];
 	/** Leave the name off when every entry is the same person's. */
 	export let named = true;
 	export let step = 40;
@@ -28,7 +29,8 @@
 		<li style:--i={Math.min(index, 14)} class:note={!!item.status}>
 			<span class="when">{shortDay(item.date)}</span>
 			<span class="what">{#if named}<Who id={item.authorId} /> {/if}{#each words(item.text) as part}{#if part.cohort}<a class="p-link" href="/portal/aisf/?view=attendance&cohort={part.text}" title="This cohort’s attendance">{part.text}</a>{:else}{part.text}{/if}{/each}
-				<a class="where" href={item.href ?? `/portal/projects/${item.project.id}/`} title="Open this project"><i class={item.project.icon} aria-hidden="true"></i>{item.project.name}</a></span>
+				<a class="where" href="/portal/projects/{item.project.id}/" title="Open this project"><i class={item.project.icon} aria-hidden="true"></i>{item.project.name}</a></span>
+			{#if !item.status}<Heart on={heartOf(item.project, item)} />{/if}
 			<span class="hours" title="Hours logged">{item.status ? '' : `${item.hours} h`}</span>
 		</li>
 	{:else}

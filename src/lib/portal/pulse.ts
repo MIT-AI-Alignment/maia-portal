@@ -30,6 +30,18 @@ const step = (day: string, by: 1 | -1) => {
 const from = (day: string) => step(day, 1);
 const before = (day: string) => step(shift(day, -1), -1);
 
+/** The half of a month a day falls in, by its first day: the 1st to the 15th, then the 16th to the end. */
+export const halfOf = (day: string) => `${day.slice(0, 8)}${Number(day.slice(8, 10)) > 15 ? '16' : '01'}`;
+/** The half an update is about: the one that ends as it is due. One due on the 15th is about the 1st to the 15th, and one due
+ * on the 1st is about the 16th to the end of the month before. */
+export const halfFor = (due: string) => halfOf(shift(due, -1));
+/** "Nov 1–15", with the year added when it is not this year. */
+export function halfName(half: string): string {
+	const [year, month] = half.split('-').map(Number);
+	const last = half.endsWith('01') ? 15 : new Date(Date.UTC(year, month, 0)).getUTCDate();
+	return shortDay(half).replace(/\b(1|16)\b/, `$1–${last}`);
+}
+
 /** Whether a project writes one: every live project with someone on it, except programs people take part in and AISF facilitation, whose
  * activity the portal counts itself. */
 export const hasPulse = (project: Project) => project.status === 'active' && (!project.tool || project.tool === 'applications') && project.leadIds.length + project.contributorIds.length > 0;
