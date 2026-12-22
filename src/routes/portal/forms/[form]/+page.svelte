@@ -9,7 +9,7 @@
 	import Select from '$lib/portal/components/Select.svelte';
 	import DateField from '$lib/portal/components/DateField.svelte';
 	import { dayKey } from '$lib/portal/format';
-	import { me, signOut } from '$lib/portal/store';
+	import { me } from '$lib/portal/store';
 	import { asked, FILE_LIMIT, FILES_MOST, fileType, mayFill, money, PORTAL_FORMS, problems, ticked, type Answers, type FormField, type PortalForm } from '$lib/portal/portalForms';
 
 	type Attached = { key: number; name: string; size: number; blob: Blob; type: string; preview: string; sent: boolean; problem: string };
@@ -187,7 +187,6 @@
 			{#if $me && !open.unsigned}<div class="account">
 				<Avatar name={$me?.name ?? ''} />
 				<span class="who"><strong>{$me?.name}</strong><span class="p-small p-muted p-cut">{address}</span></span>
-				{#if !record}<button type="button" class="p-btn quiet small" title="Sign out and send this as someone else" disabled={sending} on:click={() => signOut($page.url.pathname)}>Switch account</button>{/if}
 			</div>{/if}
 			<fieldset disabled={sending || !!record}>
 				{#each asked(open, answers, guest) as field (field.id)}
@@ -264,7 +263,6 @@
 
 <style>
 	.account { display: flex; align-items: center; gap: 10px; padding: 14px 20px 0; }
-	.account .p-btn { margin-right: -8px; }
 	.who { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35; }
 	.who strong { font-weight: 600; }
 	fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 16px; margin: 0; padding: 20px; border: 0; min-width: 0; }
