@@ -208,7 +208,7 @@ const DRIVE_TOOLS: Anthropic.Tool[] = [
 const RADAR_TOOLS: Anthropic.Tool[] = [
 	{
 		name: 'person_history',
-		description: "Finds someone in MAIA People, which holds far more people than the portal, by email or name, and shows their history with MAIA and exec's earlier notes under your reply. For an exec who asks about a person's past or what exec have said about them. Not needed after save_person_note, which shows it too.",
+		description: "Finds someone in MAIA People, which holds far more people than the portal, by email or name, and shows their history with MAIA and exec's earlier notes under your reply. For an exec who asks about a person's past or what exec have said about them. With neither, it lists the newest notes, for who is on the radar. Not needed after save_person_note, which shows it too.",
 		input_schema: { type: 'object', additionalProperties: false, properties: { name: { type: 'string' }, email: { type: 'string', description: 'A full address. A Kerberos username is that name @mit.edu.' } } }
 	},
 	{
@@ -234,7 +234,8 @@ const RADAR_PLACE = `This is #exec-radar, where exec drop notes about promising 
 - A message that says something about a person is a note: save it with save_person_note, without asking first.
 - A name alone, or a question about someone, is a look-up: use person_history.
 - An email sent later in a thread belongs to the person the thread is about: use person_history, then add_person_email.
-- For anything else not meant for you, call stay_silent.
+- Any other question you could answer, such as one about applications, is for you: answer it as you would in exec's channel.
+- For anything else, such as exec talking to each other, call stay_silent.
 Reply in one short line that names the person, such as "Saved for Ada Okoro.", with what still needs doing. Your line goes in the channel, and history and buttons go in the thread under the note: when they have to pick a person, say to pick in the thread. Don't repeat, judge or add to what they said about the person.`;
 const RADAR_ELSEWHERE = 'The asker is exec, so you can look someone up with person_history. Use save_person_note only when they ask you to note or record something about a person.';
 

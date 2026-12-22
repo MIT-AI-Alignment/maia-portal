@@ -109,6 +109,10 @@ const brief = (p: RadarPerson) => `${p.name} (${p.maiaId}${p.emails[0] ? `, ${p.
 /** Someone's history, by address or by name. A name can mean several people, and the reply says so. */
 export async function findPerson(asked: { name?: string; email?: string }): Promise<Filed> {
 	const email = address(asked.email);
+	if (!email && !asked.name?.trim()) {
+		const all = await notes();
+		return { text: all.length ? `${all.length} notes so far, the newest first: ${all.slice(0, 20).map(note => `[row ${note.id}] ${note.name}, by ${note.by} on ${note.date}: ${note.note}`).join('; ')}` : 'Exec have not written about anyone yet.', blocks: [] };
+	}
 	const exact = email ? await byAddress(email) : [];
 	const found = exact.length ? exact : asked.name?.trim() ? await byName(asked.name) : [];
 	const waiting = asked.name?.trim() ? possible((await notes()).filter(note => !note.person), asked.name) : [];
