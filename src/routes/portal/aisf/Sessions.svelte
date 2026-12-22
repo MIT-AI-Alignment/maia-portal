@@ -87,7 +87,7 @@
 				{@const value = status(row.id)}
 				<li class:away={!!row.to} class:starred={!row.to && stoodOut(row.id)}>
 					<div class="top">
-					<span class="face" class:in={present.has(row.id)}><Avatar id={row.id} name={name(row.id)} /></span>
+					<span class="face"><Avatar id={row.id} name={name(row.id)} /></span>
 					<div class="who">
 						<strong><Who id={row.id} /></strong>
 						{#if row.to}<span class="p-small">At {row.to} this week{value === 'makeup' ? ', marked there as a make-up' : ''}</span>
@@ -174,17 +174,10 @@
 	.people { list-style: none; margin: 0; padding: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 10px; }
 	.people li { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 10px 12px; border: 1px solid var(--maia-border); border-radius: 8px; background: var(--maia-canvas); }
 	.who { display: flex; flex-direction: column; min-width: 0; padding-right: 20px; }
-	/* A square photo (initials until it loads) with a green tick once they are here. */
+	/* A square photo (initials until it loads). */
 	.top { display: flex; align-items: center; gap: 10px; min-width: 0; }
-	.face { position: relative; flex: none; }
+	.face { flex: none; }
 	.face :global(.p-avatar) { width: 40px; height: 40px; border-radius: 8px; font-size: 13px; }
-	.face::after {
-		content: '\f00c'; font: 900 9px/1 'Font Awesome 6 Free'; position: absolute; right: -2px; bottom: -2px; display: grid; place-items: center;
-		width: 16px; height: 16px; border-radius: 50%; background: var(--p-ok); color: #fff; border: 2px solid var(--maia-canvas);
-		transform: scale(0); transition: transform 180ms cubic-bezier(0.2, 0.9, 0.3, 1.3);
-	}
-	.face.in::after { transform: scale(1); }
-	@media (prefers-reduced-motion: reduce) { .face::after { transition: none; } }
 
 	.who strong { font-weight: 600; }
 	.notes { padding: 4px 12px 14px; }
