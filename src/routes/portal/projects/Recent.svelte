@@ -88,6 +88,6 @@
 	.where:hover { color: var(--maia-ink); }
 	.hours { flex: none; white-space: nowrap; }
 	/* The hearts line up down the right whether or not anyone has given one. */
-	.give { flex: none; display: inline-flex; min-width: 2.2em; padding-top: 4px; }
+	.give { flex: none; display: inline-flex; min-width: 20px; padding-top: 1px; }
 	.note { color: var(--maia-muted); }
 </style>
