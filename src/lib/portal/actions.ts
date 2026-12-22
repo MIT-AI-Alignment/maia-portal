@@ -446,7 +446,7 @@ export const ACTIONS = {
 		return { ...d, polls: [{ id: uid(), title, detail: detail || undefined, options, audience: poll.audience, authorId: me.id, at: now(), closes, votes: {} }, ...d.polls] };
 	},
 
-	/** Thank someone for their work, in a sentence or more. No name goes with it unless the sender adds theirs. */
+	/** Thank someone for their work, in a sentence or more. Their name goes with it only when `named` is true, which the form sends unless they untick it. */
 	thank({ d, me, uid, now }: Ctx, toId: string, words: string, named?: boolean): Out {
 		const to = d.people.find(p => p.id === toId);
 		if (!to || to.id === me.id) return 'Pick who to thank.';
