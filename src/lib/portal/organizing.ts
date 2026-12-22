@@ -9,7 +9,8 @@ export const GROUP_DM = 8;
 
 type Block = Record<string, unknown>;
 const first = (name: string) => name.trim().split(/\s+/)[0];
-const projectsOf = (answers: Answers) => ticked(answers.projects).filter(name => name !== NOT_SURE);
+/** What they ticked, or that they are not sure yet when that is all they said. */
+const waysOf = (answers: Answers) => ticked(answers.ways).filter(way => way !== NOT_SURE).join(', ') || (answers.projects || answers.idea?.trim() ? '' : 'Not sure yet');
 
 /** As a quote. Slack takes 3,000 characters in one block, so a longer answer is cut; the whole of it is in Airtable. */
 function quoted(note: string): string {
@@ -21,10 +22,13 @@ function quoted(note: string): string {
 
 /** The first message. `slack` is their account, `about` what they are in MAIA ("Fellow, Class of 2029"), and `link` the page of a project by name. */
 export function opening(person: { name: string; slack: string; about: string }, answers: Answers, link: (project: string) => string | undefined): { text: string; blocks: Block[] } {
-	const projects = projectsOf(answers).map(name => (link(name) ? `<${link(name)}|${escaped(name)}>` : escaped(name)));
+	const projects = ticked(answers.projects).map(name => (link(name) ? `<${link(name)}|${escaped(name)}>` : escaped(name)));
 	const note = (answers.note ?? '').trim();
+	const idea = (answers.idea ?? '').trim();
+	const ways = waysOf(answers);
 	const lines = [
-		`*Wants to help with:* ${projects.join(', ') || 'Not sure yet'}`,
+		...(ways ? [`*Wants to help with:* ${escaped(ways)}`] : []),
+		...(projects.length ? [`*Current projects:* ${projects.join(', ')}`] : []),
 		`*Interested in becoming an organizer:* ${escaped(answers.organizer)}`
 	];
 	const section = (words: string): Block => ({ type: 'section', text: { type: 'mrkdwn', text: words } });
@@ -33,7 +37,8 @@ export function opening(person: { name: string; slack: string; about: string }, 
 		blocks: [
 			section(`Hi <@${person.slack}>, thanks for offering to help with MAIA! Everyone on exec is in this conversation, so you can talk to them here.`),
 			section(lines.join('\n')),
-			...(note ? [section(quoted(note))] : []),
+			...(idea ? [section('*Their own project idea:*'), section(quoted(idea))] : []),
+			...(note ? [section('*For exec to know:*'), section(quoted(note))] : []),
 			...(person.about ? [{ type: 'context', elements: [{ type: 'mrkdwn', text: `${escaped(person.name)}: ${escaped(person.about)}` }] }] : [])
 		]
 	};
@@ -41,13 +46,16 @@ export function opening(person: { name: string; slack: string; about: string }, 
 
 /** The email that starts the conversation instead, to them with exec@ copied. */
 export function openingEmail(name: string, answers: Answers): { subject: string; text: string } {
-	const note = (answers.note ?? '').trim();
+	const said = [
+		['Wants to help with', waysOf(answers)], ['Current projects', ticked(answers.projects).join(', ')], ['Interested in becoming an organizer', answers.organizer],
+		['Your own project idea', (answers.idea ?? '').trim()], ['For exec to know', (answers.note ?? '').trim()]
+	];
 	return {
 		subject: '[MAIA Portal] Helping with MAIA',
 		text: [
 			`Hi ${first(name)},`,
 			"Thanks for offering to help with MAIA! Exec are copied on this email, so reply here to talk to them.",
-			`This is what you sent:\n\nWants to help with: ${projectsOf(answers).join(', ') || 'Not sure yet'}\nInterested in becoming an organizer: ${answers.organizer}${note ? `\n\n${note}` : ''}`,
+			`This is what you sent:\n\n${said.filter(([, words]) => words).map(([label, words]) => `${label}: ${words}`).join('\n')}`,
 			'MAIA exec'
 		].join('\n\n')
 	};

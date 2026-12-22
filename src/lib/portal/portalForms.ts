@@ -23,7 +23,9 @@ export type FormField = {
 	past?: boolean;
 	/** For a date: no earlier than today, or than another question's answer. */
 	from?: string;
-	/** Offers MAIA's live projects by name, ahead of `options` (`withProjects`). */
+	/** Not needed once one of these other questions is answered. */
+	or?: string[];
+	/** Offers MAIA's live projects by name, in a dropdown that takes several (`withProjects`). */
 	projects?: boolean;
 	/** A heading above it, where a long form starts a new part. */
 	part?: string;
@@ -52,8 +54,12 @@ const missing = (answers: Answers) => [NO_ACCOUNT, EARLIER].some(request => tick
 export const STAYING = ['Yes', 'Taking the semester off', 'Leaving MAIA'];
 export const SECTIONS = ['In the office', 'On campus', 'Either'];
 export const HELP = ['Speaker events', 'Socials', 'AISF curriculum', 'Research projects', 'Outreach and recruiting', 'Operations'];
-/** On the organizing interest form, for someone with no project in mind. */
+/** On the organizing interest form, for someone with nothing in mind. */
 export const NOT_SURE = "I'm not sure yet";
+export const WAYS = [
+	'Planning events', 'Hosting speakers', 'Facilitating AISF', 'Writing curriculum', 'Research projects', 'Recruiting and tabling', 'Writing and social media',
+	'Design and merch', 'Photos and video', 'Website and portal', 'Food, rooms and logistics', NOT_SURE
+];
 const staying = (answers: Answers) => answers.staying === 'Yes';
 const leaving = (answers: Answers) => !!answers.staying && answers.staying !== 'Yes';
 
@@ -152,7 +158,9 @@ export const PORTAL_FORMS: Record<string, PortalForm> = {
 	organizing: {
 		title: 'Help with MAIA', send: 'Send to exec', sent: 'Sent to exec',
 		fields: [
-			{ id: 'projects', label: 'What do you want to help with?', type: 'checks', projects: true, options: [NOT_SURE] },
+			{ id: 'ways', label: 'What do you want to help with?', type: 'checks', options: WAYS, or: ['projects', 'idea'] },
+			{ id: 'projects', label: 'Current projects', type: 'checks', projects: true, optional: true },
+			{ id: 'idea', label: 'Suggest your own project', type: 'text', optional: true },
 			{ id: 'organizer', label: 'Are you interested in becoming an organizer for MAIA?', type: 'switch', options: ['Yes', 'Maybe', 'No'] },
 			{ id: 'note', label: 'Anything you want exec to know?', type: 'text', optional: true }
 		]
@@ -246,7 +254,7 @@ export function problems(form: PortalForm, answers: Answers, today: string, gues
 		const answer = (answers[field.id] ?? '').trim();
 		const from = field.from === 'today' ? earliest : field.from ? answers[field.from] ?? '' : '';
 		if (!answer) {
-			if (!field.optional) found[field.id] = { date: 'Choose a date', pick: 'Choose one', switch: 'Choose one', checks: 'Choose at least one', agree: 'Tick this to send' }[field.type as string] ?? 'Fill this in';
+			if (!field.optional && !field.or?.some(other => answers[other]?.trim())) found[field.id] = { date: 'Choose a date', pick: 'Choose one', switch: 'Choose one', checks: 'Choose at least one', agree: 'Tick this to send' }[field.type as string] ?? 'Fill this in';
 		} else if (field.type === 'money' && money(answer) === null) found[field.id] = 'Enter an amount, such as 42.50';
 		else if (field.type === 'date' && (!realDate(answer) || (field.past && answer > today))) found[field.id] = 'Choose a date up to today';
 		else if (field.type === 'date' && answer < from) found[field.id] = field.from === 'today' ? 'Choose a date from today on' : 'This is before the first day';

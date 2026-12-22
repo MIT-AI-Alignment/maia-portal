@@ -34,13 +34,16 @@
 	$: text = picked.length ? picked.map(o => o.label).join(', ') : placeholder;
 	$: face = !multiple && picked[0]?.personId ? picked[0] : undefined;
 
-	async function show() {
+	function position() {
 		const box = button.getBoundingClientRect();
 		const below = innerHeight - box.bottom;
 		// Fixed to the viewport so tables and cards cannot clip it; opens upward near the bottom edge.
 		const left = Math.min(box.left, innerWidth - 248);
 		place = `left:${left}px;min-width:${box.width}px;max-width:min(360px, ${innerWidth - left - 8}px);` +
 			(below < 260 && box.top > below ? `bottom:${innerHeight - box.top + 4}px;max-height:${Math.min(320, box.top - 16)}px` : `top:${box.bottom + 4}px;max-height:${Math.min(320, below - 16)}px`);
+	}
+	async function show() {
+		position();
 		query = '';
 		active = Math.max(0, options.findIndex(o => chosen.includes(o.value)));
 		open = true;
@@ -59,6 +62,8 @@
 			const list = Array.isArray(value) ? value : [];
 			value = list.includes(option.value) ? list.filter(item => item !== option.value) : [...list, option.value];
 			dispatch('change', value);
+			// A choice can change what is above the button, such as an error going away.
+			tick().then(() => { if (open) position(); });
 		} else {
 			value = option.value;
 			dispatch('change', value);
