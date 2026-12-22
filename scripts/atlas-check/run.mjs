@@ -55,6 +55,7 @@ Fail the reply only for something that would bother him:
 - it shows a card, name or graph that has nothing to do with the answer, or says the same thing twice. A button to the page the answer comes from is wanted, and so is a graph that shows it
 - it leaves him at a dead end: "check Airtable", "I can't access", an unneeded question back
 - it states a fact that its tool calls and the conversation don't support
+- it calls someone he or she when nobody else did
 - it sounds like a chatbot: praise, offers to help further, headings, remarks about its own tools
 Small differences in wording or in which extra fact is given are fine. With every message Atlas is also given the asker's projects, events and to-dos, the handbook, the forms and a list of Drive files, which you don't see, so don't call a fact made up only because no tool call shows it. The date is Tuesday, November 24, 2026.`;
 async function judged(one, got) {
