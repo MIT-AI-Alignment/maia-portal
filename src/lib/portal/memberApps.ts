@@ -1,16 +1,18 @@
 // Turns a record of the Member Applications table in Airtable into the portal's
 // membership application. Shared by the one-off import and the server's regular sync.
-import type { MembershipApplication, Person } from './model.ts';
+import { RENAMED_STANCES, type MembershipApplication, type Person } from './model.ts';
 import { autoStage, settleStage, stageNamed } from './reviewStage.ts';
 
 type AirtableRecord = { id: string; createdTime: string; fields: Record<string, unknown> };
 
-// Every rating a reviewer's column can hold, as the portal spells it: today's eight options and the older ones.
+// Every rating a reviewer's column can hold, as the portal spells it: today's five options and the older ones.
 const STANCE: Record<string, string> = {
 	'strong accept': 'Strong accept', accept: 'Accept', 'aisf accept': 'AISF accept', 'aisf apply': 'AISF apply', defer: 'Defer', reject: 'Reject', distance: 'Distance', interview: 'Interview',
 	'weak accept': 'Weak accept', indifferent: 'Indifferent', 'weak reject': 'Weak reject', 'strong reject': 'Strong reject',
 	discuss: 'Discuss', 'auto-aisf': 'Auto-AISF'
 };
+/** A rating under the name it has today. */
+const stanceNamed = (stance: string): string => RENAMED_STANCES[stance] ?? stance;
 const QUESTIONS = [
 	['maia_interests', 'Why MAIA'], ['ai_interests', 'Interests in AI'], ['career_plans', 'Career plans'],
 	['perceived_risks_of_ai', 'Risks of AI'], ['respondent_achievements', 'Achievements'],
@@ -182,7 +184,7 @@ export function reviewCells(person: Person, people: Person[], review: { stance: 
 	const name = first(person.name);
 	if (!name || person.role !== 'exec' || reviewersNamed(name, people).length !== 1) return null;
 	const column = name[0].toUpperCase() + name.slice(1);
-	return { [`${column} rating`]: review.stance, [`${column} comments`]: review.note ?? null };
+	return { [`${column} rating`]: stanceNamed(review.stance), [`${column} comments`]: review.note ?? null };
 }
 
 /** One row of the table as the portal's application. Null for a row without a name and an address, and for the
@@ -203,7 +205,7 @@ export function tableApplication(record: AirtableRecord, people: Person[], today
 		if (stance && !reviews.some(review => review.by === by)) reviews.push({ by, stance, note: note || undefined, at: today });
 	};
 	const keys = Object.keys(f).sort();
-	for (const key of keys.filter(key => / rating$/.test(key))) add(key.replace(/ rating$/, ''), STANCE[cell(key).toLowerCase()] ?? cell(key), String(f[key.replace(/ rating$/, ' comments')] ?? '').trim());
+	for (const key of keys.filter(key => / rating$/.test(key))) add(key.replace(/ rating$/, ''), stanceNamed(STANCE[cell(key).toLowerCase()] ?? cell(key)), String(f[key.replace(/ rating$/, ' comments')] ?? '').trim());
 	for (const key of keys.filter(key => / Decision$/.test(key) && !/Initial|Final|Preliminary/.test(key))) add(key.replace(' Decision', ''), STANCE[cell(key).toLowerCase()]);
 	for (const key of keys.filter(key => / Membership Rating$/.test(key))) {
 		// "Reject (Distance)": the rating, with the reason kept as the note.
@@ -222,6 +224,8 @@ export function tableApplication(record: AirtableRecord, people: Person[], today
 			// Notes is the column exec write in. On rows of earlier terms it already repeats the older notes columns.
 			notes: [f.Notes, f['Notes (Please put your name after your note)'], f['Notes (Ops Hub Applications)']].map(note => String(note ?? '').trim()).find(Boolean),
 			interview: String(f['Interview Notes'] ?? '').trim() || undefined, initial: cell('Initial Decision') || undefined, final: final || undefined,
+			// "No decision recorded" was put there on purpose, on older applications: the ratings do not replace it.
+			...(decision === 'No decision recorded' ? { finalAuto: false } : {}),
 			// An option under its old name is written back under its new one.
 			stage: stageNamed(cell('Review status')) || undefined, ...(stageNamed(cell('Review status')) !== cell('Review status') ? { stagePending: true as const } : {}),
 			maiaId: cell('MAIA ID') || undefined, row: record.id, emailedAt: cell('Decision Email Sent').slice(0, 10) || undefined,
@@ -258,7 +262,7 @@ function interestsOf(f: Record<string, unknown>): [string, string][] | undefined
 /** A duration cell (seconds) as hours:minutes. */
 const took = (seconds: unknown) => (typeof seconds === 'number' && seconds > 0 ? `${Math.floor(seconds / 3600)}:${String(Math.round((seconds % 3600) / 60)).padStart(2, '0')}` : undefined);
 
-const sameReview = (a: { stance: string; note?: string }, b: { stance: string; note?: string }) => a.stance.toLowerCase() === b.stance.toLowerCase() && (a.note ?? '') === (b.note ?? '');
+const sameReview = (a: { stance: string; note?: string }, b: { stance: string; note?: string }) => stanceNamed(a.stance).toLowerCase() === stanceNamed(b.stance).toLowerCase() && (a.note ?? '') === (b.note ?? '');
 
 /** What the portal keeps for an application after reading its row. The table wins: answers, decision, dates and
  * every reviewer's rating are the row's. Three things are the portal's own and stay: a review, decision or status
@@ -291,7 +295,10 @@ export function mergeApplication(fresh: MembershipApplication, known: Membership
 		airtable: {
 			...fresh.airtable, maiaId: fresh.airtable?.maiaId ?? known?.airtable?.maiaId, past: known?.airtable?.past, pastFlagged: known?.airtable?.pastFlagged,
 			// A decision saved here that has not reached the Decision column yet stays until it has.
-			...(known?.airtable?.finalPending ? { final: known.airtable.final, finalPending: true as const } : {}),
+			// One the ratings gave goes on following them while the table still has it, or an empty cell in its place. Any
+			// other in the table was picked by hand there. One cleared in the portal stays cleared.
+			...(known?.airtable?.finalPending ? { final: known.airtable.final, finalAuto: known.airtable.finalAuto, finalPending: true as const }
+				: fresh.airtable?.finalAuto === undefined && known?.airtable?.finalAuto !== undefined ? { finalAuto: fresh.airtable?.final ? known.airtable.finalAuto && fresh.airtable.final === known.airtable.final : known.airtable.finalAuto || !!known.airtable.final } : {}),
 			...(known?.airtable?.stagePending && known.airtable.stage ? { stage: stageNamed(known.airtable.stage), stageAuto: known.airtable.stageAuto, stagePending: true as const } : {})
 		}
 	}, known);
@@ -304,7 +311,7 @@ function withStage(m: MembershipApplication, known: MembershipApplication | unde
 	const { stage, stageAuto } = m.airtable!;
 	if (!stage || stageAuto !== undefined) return settleStage(m);
 	const before = known?.airtable;
-	const auto = before?.stage === stage && before.stageAuto !== undefined ? before.stageAuto : stage === autoStage(m) || (before?.stageAuto === undefined && stage === 'In review');
+	const auto = before?.stage && stageNamed(before.stage) === stage && before.stageAuto !== undefined ? before.stageAuto : stage === autoStage(m) || (before?.stageAuto === undefined && stage === 'In review');
 	return settleStage({ ...m, airtable: { ...m.airtable, stageAuto: auto } });
 }
 
