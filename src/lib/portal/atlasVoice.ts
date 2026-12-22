@@ -68,6 +68,9 @@ with the button Review Applications, and one parts graphic of the 12 by exec rev
  * code and ranges such as 6 pm – 8 pm are left as they are. */
 export const undashed = (text: string) => text.split(/(<[^>\n]*>|`[^`]*`)/).map((part, i) => (i % 2 ? part : part.replace(/(\S)(?:[^\S\n]*—[^\S\n]*|[^\S\n]+(?:–|--)[^\S\n]+(?!\d))(?=\S)/g, '$1, '))).join('');
 
+/** A reply once its Confirm or Cancel has been pressed: without the sentences that said a change was waiting for it. */
+export const answeredWords = (text: string) => text.split('\n').map(line => line.split(/(?<=[.!?][*_"”]?)\s+/).filter(sentence => !/\b(confirm|ready)\b/i.test(sentence)).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+
 export type Table = { columns: string[]; rows: string[][] };
 
 const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
