@@ -166,13 +166,14 @@
 		<div class="forms">
 			{#each formsFor(person.role) as form (form.url)}
 				<section class="p-card p-pad formcard">
-					<h3>{form.label}</h3>
+					<h3>
+						{#if form.url.startsWith('/')}
+							<a href={form.url}>{form.label}</a>
+						{:else}
+							<a href={form.url} target="_blank" rel="noopener" title="Opens in a new tab">{form.label}</a>
+						{/if}
+					</h3>
 					<p class="p-small p-muted">{form.about}</p>
-					{#if form.url.startsWith('/')}
-						<a class="p-btn small" href={form.url} title="Open the {form.label.toLowerCase()} form">Open form</a>
-					{:else}
-						<a class="p-btn small" href={form.url} target="_blank" rel="noopener" title="Open the {form.label.toLowerCase()} form in a new tab">Open form</a>
-					{/if}
 				</section>
 			{/each}
 		</div>
@@ -295,9 +296,15 @@
 	.diets label { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font-size: 14px; cursor: pointer; }
 	.diets input { width: 16px; height: 16px; margin: 0; accent-color: var(--maia-accent); }
 	@media (max-width: 640px) { .pair { grid-template-columns: minmax(0, 1fr); } }
-	.formcard { display: flex; flex-direction: column; gap: 8px; }
-	.formcard p { margin: 0; flex: 1; }
-	.formcard .p-btn { align-self: flex-start; }
+	/* The title is the link, and its clickable area covers the whole card. */
+	.formcard { position: relative; display: flex; flex-direction: column; gap: 8px; }
+	.formcard p { margin: 0; }
+	.formcard a { color: var(--maia-accent); text-decoration: none; }
+	.formcard a::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+	.formcard:hover, .formcard:focus-within { border-color: var(--maia-accent); }
+	.formcard:hover a { text-decoration: underline; text-underline-offset: 3px; }
+	.formcard a:focus-visible { outline: none; }
+	.formcard a:focus-visible::after { outline: 2px solid var(--maia-accent); outline-offset: 2px; }
 	.chosen { margin: -8px 0 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 	.pair > * { min-width: 0; }
 	.pair > .wide { grid-column: 1 / -1; }
