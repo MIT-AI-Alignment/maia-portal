@@ -8,6 +8,7 @@ import { runAtlas } from '$lib/server/portal/atlas';
 import { waitUntil } from '$lib/server/portal/later';
 import { pushNotifications, pushProfile } from '$lib/server/portal/maiaPeople';
 import { isExample } from '$lib/portal/model';
+import { heldTags, newer } from '$lib/server/portal/reply';
 
 // Changes that can make something due for someone else: Atlas runs straight after them, so a request for cover
 // or a seat that opened reaches people in seconds, not at the next scheduled run. So do changes that settle what
@@ -23,7 +24,7 @@ export async function POST({ request, cookies }) {
 
 	const raw = await request.text();
 	if (raw.length > 100_000) error(413, 'Too long');
-	const { name, args, nonce } = JSON.parse(raw) as { name: string; args: unknown[]; nonce: string };
+	const { name, args, nonce, tags } = JSON.parse(raw) as { name: string; args: unknown[]; nonce: string; tags?: unknown };
 	const { state, changed } = await perform(personId, name, args, nonce).catch((problem: unknown) => {
 		if (problem instanceof Refused) error(problem.status, problem.message);
 		throw problem;
@@ -34,5 +35,8 @@ export async function POST({ request, cookies }) {
 	if (changed && profile?.dietary !== undefined) waitUntil(pushProfile(personId, profile.gradYear !== undefined || profile.gradTerm !== undefined));
 	// So does how they want to be notified.
 	if (changed && profile?.channelsOff !== undefined) waitUntil(pushNotifications(personId));
-	return json({ state });
+	// Only the parts this change altered go back (reply.ts), or everything to a tab from before there were parts.
+	const held = heldTags(tags);
+	if (!held) return json({ state });
+	return new Response((await newer(state, personId, held)) ?? '{"parts":{},"tags":{}}', { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 }

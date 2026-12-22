@@ -7,7 +7,8 @@ import { syncMemberApplications } from '$lib/server/portal/sync';
 import { pullDietary } from '$lib/server/portal/maiaPeople';
 import { syncPhotos } from '$lib/server/portal/photos';
 import { EMPTY, view } from '$lib/server/portal/view';
-import { noteSize } from '$lib/server/portal/size';
+import { opening } from '$lib/server/portal/reply';
+import type { Tags } from '$lib/portal/parts';
 import { calendarsFor } from '$lib/server/portal/calendars';
 import { slackChannels } from '$lib/server/portal/slack';
 import { connected } from '$lib/server/portal/access';
@@ -25,6 +26,8 @@ import { can } from '$lib/portal/model';
 
 export type PortalServer = {
 	state: Database;
+	/** Names the version of each part of `state`, for asking later only for what changed (lib/portal/parts.ts). */
+	tags: Tags;
 	meId: string | null;
 	google: boolean;
 	/** Where a sign-in code is sent: 'email', 'Slack', 'email and Slack', or '' when neither is set up. */
@@ -87,10 +90,10 @@ async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): P
 	waitUntil(pullDietary() ?? Promise.resolve());
 	waitUntil(syncPhotos() ?? Promise.resolve());
 	waitUntil(runDueRounds());
-	const state = person ? view(d, person) : EMPTY;
-	noteSize('page', state);
+	const { state, tags } = person ? await opening(view(d, person), person.id) : { state: EMPTY, tags: {} };
 	return {
 		state,
+		tags,
 		meId: person?.id ?? null,
 		google: googleConfigured(),
 		codeBy: [env.RESEND_API_KEY && env.PORTAL_MAIL_FROM ? 'email' : '', canMessage() ? 'Slack' : ''].filter(Boolean).join(' and '),

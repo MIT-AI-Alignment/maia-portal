@@ -115,7 +115,7 @@
 		fit();
 		narrow.addEventListener('change', fit);
 		// Pick up other people's changes when the tab is looked at again.
-		const check = () => document.visibilityState === 'visible' && refresh();
+		const check = () => document.visibilityState === 'visible' && refresh(true);
 		document.addEventListener('visibilitychange', check);
 		// And while it is open, so two reviewers see each other's work without reloading.
 		const every = setInterval(check, 15000);

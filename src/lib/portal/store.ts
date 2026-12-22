@@ -8,6 +8,7 @@ import { karma } from './karma';
 import { derived, get, writable } from 'svelte/store';
 import { browser } from '$app/environment';
 import { seed } from './seed';
+import { NO_TEXTS, joinApplications, joinMembership, type Parts, type Tags, type Texts } from './parts';
 import { ACTIONS, ids, isMitEmail, type ActionName, type Ctx } from './actions';
 import type {
 	Annotation, CardStatus, Cell, ChartSpec, ColumnType, Contact, Database, Decision, PairingKind, Person, Project, ProjectFacts, RegisterStatus, Role,
@@ -60,12 +61,37 @@ export const photoByName = derived(db, $db => new Map($db.people.filter(p => p.p
 /** Each person's karma: the votes on what they have written in the forum. */
 export const karmaOf = derived(db, $db => karma($db));
 
+// The version of each part of the data this tab holds, by the server's tags (parts.ts). A part changed here
+// loses its tag until the server has sent its own copy of it.
+let tags: Tags = {};
+let texts: Texts = NO_TEXTS;
+/** True from when a page opens until the long answers of the applications have come. */
+export const filling = writable(false);
+
 /** The layout calls this with what the server sent for the signed-in person. */
-export function connect(server: { state: Database; meId: string | null }) {
+export function connect(server: { state: Database; tags: Tags; meId: string | null }) {
 	live.set(true);
+	tags = server.tags;
+	texts = NO_TEXTS;
 	db.set(server.state);
-	lastSent = JSON.stringify({ state: server.state });
 	sessionId.set(server.meId);
+	// The page opens without the long answers, so that it opens fast; they are asked for straight after.
+	filling.set(!!server.meId && !tags.texts);
+	if (get(filling)) void refresh();
+}
+
+/** Takes in the parts the server sent. The others stay as they are. */
+function take(body: { parts: Partial<Parts>; tags: Tags }) {
+	const { texts: newTexts, ...parts } = body.parts;
+	if (newTexts) texts = newTexts;
+	tags = { ...tags, ...body.tags };
+	if (Object.keys(body.parts).length) {
+		const next: Database = { ...get(db), ...parts };
+		if (newTexts || parts.applications) next.applications = joinApplications(next.applications, texts);
+		if (newTexts || parts.membership) next.membership = joinMembership(next.membership, texts);
+		db.set(next);
+	}
+	if (tags.texts) filling.set(false);
 }
 
 export function resetDemo() {
@@ -81,58 +107,53 @@ let waiting = 0;
 // Counts the changes made in this tab. A reload that was asked for before a change is out of date
 // by the time it comes back, so it is dropped rather than briefly undoing the change on screen.
 let changes = 0;
-// The server's last copy as it was sent. A reload that brings back the same is not applied, so the page
-// is not redrawn every 15 seconds for nothing (open menus, half-typed answers and scroll stay as they are).
-let lastSent = '';
-// The server's name for the copy this tab last reloaded, sent back so an unchanged copy is not sent again.
-let copy = '';
-
-function apply(body: string) {
-	if (body === lastSent) return;
-	lastSent = body;
-	db.set((JSON.parse(body) as { state: Database }).state);
-}
-
 function send(name: ActionName, args: unknown[], nonce: string) {
 	waiting += 1;
 	queue = queue
 		.then(() => fetch(`${API}/act`, {
-			method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, args, nonce })
+			method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, args, nonce, tags })
 		}))
 		.then(async response => {
 			if (!response.ok) throw new Error((await response.json().catch(() => null))?.message ?? 'Could not save');
-			return response.text();
+			return response.json() as Promise<{ parts: Partial<Parts>; tags: Tags }>;
 		})
 		.then(body => {
 			waiting -= 1;
 			// The page already shows the change; the server's copy replaces it once nothing else is waiting.
-			if (!waiting) {
-				lastSent = '';
-				copy = '';
-				apply(body);
-			}
+			if (!waiting) take(body);
 		})
 		.catch(async (cause: Error) => {
 			waiting -= 1;
 			syncError.set(`${cause.message}. Your last change was not saved.`);
-			lastSent = '';
-			copy = '';
 			if (!waiting) await refresh();
 		});
 }
 
-/** Reloads the data from the server, to pick up what other people changed. */
-export async function refresh() {
+let asking: Promise<void> | null = null;
+
+/** Asks the server for the parts that other people changed. The regular check is `idle`: it sits out while an earlier one is still on its way. */
+export async function refresh(idle = false): Promise<void> {
+	while (asking) {
+		if (idle) return;
+		await asking;
+	}
 	if (!get(live) || waiting || !get(sessionId)) return;
+	asking = ask().finally(() => (asking = null));
+	return asking;
+}
+
+async function ask() {
 	const asked = changes;
-	const response = await fetch(`${API}/state`, { headers: copy ? { 'x-portal-copy': copy } : {} }).catch(() => undefined);
-	if (response?.status === 401) return location.assign('/portal/login/');
-	// 204: the same as the copy this tab already has.
-	if (!response?.ok || response.status === 204) return;
-	const body = await response.text();
-	if (!waiting && asked === changes) {
-		apply(body);
-		copy = response.headers.get('x-portal-copy') ?? '';
+	try {
+		// A connection that stalls is given up after a minute, and the next check starts afresh.
+		const response = await fetch(`${API}/state`, { headers: { 'x-portal-tags': JSON.stringify(tags) }, signal: AbortSignal.timeout(60_000) });
+		if (response.status === 401) return location.assign('/portal/login/');
+		// 204: the same as what this tab already has.
+		if (!response.ok || response.status === 204) return;
+		const body = await response.json();
+		if (!waiting && asked === changes) take(body);
+	} catch {
+		// Offline or stalled: tried again at the next check.
 	}
 }
 
@@ -147,6 +168,8 @@ function run<K extends ActionName>(name: K, ...args: Args<K>): { error?: string;
 	const out = action({ d: get(db), me: person, uid: ids(nonce, made), now: () => new Date().toISOString() }, ...args);
 	if (typeof out === 'string') return { error: out, ids: [] };
 	if (!out) return { ids: [] };
+	const before = get(db);
+	for (const part of Object.keys(out) as (keyof Database)[]) if (out[part] !== before[part]) delete tags[part];
 	db.set(out);
 	changes += 1;
 	if (get(live)) send(name, args, nonce);
