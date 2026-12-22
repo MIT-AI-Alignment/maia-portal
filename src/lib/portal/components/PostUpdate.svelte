@@ -121,7 +121,7 @@
 	.shut { width: 36px; height: 36px; border-radius: 50%; font-size: 17px; transition: background-color 140ms ease; }
 	.shut:hover { background: var(--p-hover); }
 	.write { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding: 8px 18px 4px; min-height: 0; overflow-y: auto; }
-	.write :global(.p-avatar) { width: 40px; height: 40px; border-radius: 50%; font-size: 14px; }
+	.write :global(.p-avatar) { width: 40px; height: 40px; font-size: 14px; }
 	.field { min-width: 0; }
 	.to { display: inline-flex; align-items: center; gap: 7px; padding: 3px 11px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--maia-accent) 60%, transparent); font-size: 13px; font-weight: 600; color: var(--maia-accent); }
 	.to i { font-size: 12px; }

@@ -156,7 +156,7 @@
 	}
 	.places a { color: inherit; text-decoration: none; }
 	/* The same size as the photos on the project cards. */
-	.people :global(.p-avatar) { width: 32px; height: 32px; font-size: 12px; border-radius: 7px; }
+	.people :global(.p-avatar) { width: 32px; height: 32px; font-size: 12px; }
 	.places a:hover { background: var(--p-hover); }
 	.places i { flex: none; width: 18px; text-align: center; color: var(--maia-muted); font-size: 15px; }
 	.words { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35; }

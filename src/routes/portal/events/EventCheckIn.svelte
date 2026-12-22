@@ -82,10 +82,10 @@
 	.people li { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px; border: 1px solid var(--maia-border); border-radius: 8px; background: var(--maia-canvas); }
 	.who { display: flex; flex-direction: column; min-width: 0; }
 	.who strong { font-weight: 600; }
-	/* A square photo (initials until it loads). */
+	/* A photo (initials until it loads). */
 	.top { display: flex; align-items: center; gap: 10px; min-width: 0; }
 	.face { flex: none; }
-	.face :global(.p-avatar) { width: 40px; height: 40px; border-radius: 8px; font-size: 13px; }
+	.face :global(.p-avatar) { width: 40px; height: 40px; font-size: 13px; }
 
 	/* Present or Absent, as on an AISF session. */
 	.marks { display: flex; margin-top: auto; }
