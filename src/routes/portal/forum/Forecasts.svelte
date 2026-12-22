@@ -1,5 +1,8 @@
 <script lang="ts">
 	import DateField from '$lib/portal/components/DateField.svelte';
+	import { page } from '$app/stores';
+	import Round from './Round.svelte';
+	import { ROUNDS, inRound, loose, progress } from '$lib/portal/rounds';
 	import ForecastControl from '$lib/portal/components/ForecastControl.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import { askQuestion, db, me, removeQuestion, resolveQuestion } from '$lib/portal/store';
@@ -17,16 +20,36 @@
 	$: person = $me!;
 	$: canResolve = can(person.role, 'resolve');
 	$: mine = new Map($db.forecasts.filter(f => f.personId === person.id).map(f => [f.questionId, f.p]));
-	$: open = $db.questions.filter(q => q.outcome === undefined).sort((a, b) => a.closes.localeCompare(b.closes));
-	$: resolved = $db.questions.filter(q => q.outcome !== undefined).sort((a, b) => (b.resolvedAt ?? '').localeCompare(a.resolvedAt ?? ''));
+	// The rounds everyone answers in full, newest first, then the questions members ask one at a time.
+	$: rounds = ROUNDS.filter(round => inRound($db.questions, round.id).length);
+	const linked = $page.url.hash.slice(1);
+	let picked = $page.url.searchParams.get('set') ?? (linked && !$db.questions.find(q => q.id === linked)?.round ? 'open' : '');
+	$: if (asking) picked = 'open';
+	$: round = picked === 'open' ? undefined : rounds.find(one => one.id === picked) ?? rounds[0];
+	function pick(set: string) {
+		picked = set;
+		if (set !== 'open') asking = false;
+		const url = new URL($page.url);
+		url.searchParams.set('set', set);
+		url.hash = '';
+		history.replaceState(history.state, '', url);
+	}
+	const left = (id: string, d: typeof $db) => {
+		const far = progress(d, person, ROUNDS.find(one => one.id === id)!);
+		return far && far.done < far.total ? ` (${far.done} of ${far.total})` : '';
+	};
+
+	$: questions = loose($db.questions);
+	$: open = questions.filter(q => q.outcome === undefined).sort((a, b) => a.closes.localeCompare(b.closes));
+	$: resolved = questions.filter(q => q.outcome !== undefined).sort((a, b) => (b.resolvedAt ?? '').localeCompare(a.resolvedAt ?? ''));
 	$: crowd = (question: Question) => {
 		const values = $db.forecasts.filter(f => f.questionId === question.id).map(f => f.p);
 		return { median: median(values), count: values.length };
 	};
 
-	$: record = scored(person.id, $db.questions, $db.forecasts);
+	$: record = scored(person.id, questions, $db.forecasts);
 	$: myScore = mean(record.map(item => item.score));
-	$: board = standings($db.people.map(p => p.id), $db.questions, $db.forecasts, MINIMUM_RESOLVED);
+	$: board = standings($db.people.map(p => p.id), questions, $db.forecasts, MINIMUM_RESOLVED);
 	$: standing = board.find(row => row.personId === person.id);
 	$: rank = board.findIndex(row => row.personId === person.id) + 1;
 	const signed = (value: number) => (value > 0 ? '+' : value < 0 ? '−' : '') + Math.abs(value).toFixed(3);
@@ -53,6 +76,15 @@
 	const pickTopic = (value: unknown) => (question.topic = value as 'AI' | 'MAIA');
 </script>
 
+	{#if rounds.length}
+		<div class="sets" role="tablist">
+			{#each rounds as one (one.id)}<button role="tab" type="button" title="The set everyone answers in full" aria-selected={round?.id === one.id} on:click={() => pick(one.id)}>{one.name}{left(one.id, $db)}</button>{/each}
+			<button role="tab" type="button" title="Yes-or-no questions members ask" aria-selected={!round} on:click={() => pick('open')}>Members’ questions ({open.length})</button>
+		</div>
+	{/if}
+	{#if round}
+		{#key round.id}<Round {round} />{/key}
+	{:else}
 	{#if asking}
 		<form class="p-card ask" on:submit|preventDefault={ask}>
 			<header><h2>Ask a question</h2></header>
@@ -205,7 +237,13 @@
 			</div>
 		</div>
 
+	{/if}
+
 <style>
+	.sets { display: flex; gap: 4px; margin: -4px 0 16px; }
+	.sets button { height: 30px; padding: 0 12px; border: 0; border-radius: 6px; background: none; color: var(--maia-muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+	.sets button:hover { color: var(--maia-ink); }
+	.sets button[aria-selected='true'] { background: var(--p-hover); color: var(--maia-ink); }
 	.ask { max-width: 720px; margin-bottom: 20px; }
 	.askrow { display: grid; grid-template-columns: 220px 200px; gap: 16px; }
 	.askbuttons { display: flex; gap: 8px; }

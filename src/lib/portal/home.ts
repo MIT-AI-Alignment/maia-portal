@@ -1,5 +1,6 @@
 // The home page: one timeline from now on. Things waiting on you sit at Now (or at their deadline), the
 // next event opens up as a ticket, and the rest of the next two weeks follow as stops on the line.
+import { loose, roundsDue } from './rounds.ts';
 import { WEEK_TOPICS } from './aisf.ts';
 import { isMeeting } from './meetings.ts';
 import { rsvpHost } from './events.ts';
@@ -45,7 +46,8 @@ export function dues(d: Database, person: Person, waiting: Notice[], forum: bool
 	const all: Due[] = waiting.map(n => ({ at: n.until ?? '', text: n.text, note: n.note, href: n.href, action: n.action, dismiss: n.dismiss }));
 	if (forum) {
 		const forecast = new Set(d.forecasts.filter(f => f.personId === person.id).map(f => f.questionId));
-		for (const q of d.questions) {
+		all.push(...roundsDue(d, person, now));
+		for (const q of loose(d.questions)) {
 			if (q.outcome !== undefined || q.closes <= nowIso || forecast.has(q.id)) continue;
 			all.push({ at: q.closes, text: `Forecast: ${q.title}`, href: `/portal/forum/?tab=forecasts#${q.id}`, action: 'Forecast' });
 		}

@@ -6,6 +6,7 @@ import { canSee } from '../../portal/actions.ts';
 import { canSeeProject, listsProject, pagesFor } from '../../portal/projects.ts';
 import { readsFeedback } from '../../portal/feedback.ts';
 import { heartsFor } from '../../portal/hearts.ts';
+import { sealed } from '../../portal/rounds.ts';
 import type { Database, Person } from '../../portal/model.ts';
 
 export const EMPTY: Database = {
@@ -39,6 +40,8 @@ export function view(all: Database, me: Person): Database {
 			...p,
 			votes: Object.fromEntries(Object.entries(p.votes).map(([id, option], index) => [id === me.id ? id : `answer-${index}`, option]))
 		})),
+		// Until a forecasting round closes, others' answers are sent without what they said.
+		forecasts: sealed(d.questions, d.forecasts, me.id),
 		// Thanks go to whoever they are for, without the sender's name unless the sender added it, and to whoever sent them.
 		thanks: thanks.map(t => (t.fromId === me.id || t.named ? t : { ...t, fromId: '' })),
 		// A cohort's Slack channels: its facilitators and whoever directs AISF get both, its fellows the cohort's own.

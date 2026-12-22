@@ -3,6 +3,7 @@
 import { pulseFeed } from './pulse.ts';
 import type { FeedItem } from './pulse.ts';
 import { EVENT_KINDS } from './model.ts';
+import { ROUNDS, inRound, progress, settled, type Round } from './rounds.ts';
 import type { Database, Forecast, Person, PortalEvent, Post, Question } from './model.ts';
 
 /** A past event as the feed shows it (api/past-events adds the summary, picture and turnout the public Events page has). */
@@ -22,6 +23,7 @@ export type FeedEntry = { id: string; at: string } & (
 	| { kind: 'event'; event: PastEvent; label: string }
 	| { kind: 'post'; post: Post; comments: number }
 	| { kind: 'question'; question: Question }
+	| { kind: 'round'; round: Round; done: number; total: number }
 );
 
 /** One of the portal's events as the feed shows it. */
@@ -48,11 +50,12 @@ export function splitTitle(title: string): { label: string; title: string } {
 
 /** Where a question sits: the day it resolved, else when it was asked, or first forecast for one that does not say. */
 export function questionAt(question: Question, forecasts: Forecast[]): string {
-	if (question.outcome !== undefined && question.resolvedAt) return question.resolvedAt;
+	if (settled(question) && question.resolvedAt) return question.resolvedAt;
 	return question.at ?? forecasts.filter(f => f.questionId === question.id).map(f => f.at).sort()[0] ?? question.closes;
 }
 
 /** `forum` is whether the forum is open to this person (opening.ts); its posts and questions are left out until it is.
+ * A round's questions are answered together on the forum, so while it is open the round is one card, and each question is here once it has its answer.
  * A question that has closed and waits for its answer is left out too: there is nothing to do with it and no news in it yet. */
 export function homeFeed(d: Pick<Database, 'projects' | 'posts' | 'comments' | 'questions' | 'forecasts'>, person: Person, past: PastEvent[], forum: boolean, now = new Date()): FeedEntry[] {
 	const nowIso = now.toISOString();
@@ -63,7 +66,12 @@ export function homeFeed(d: Pick<Database, 'projects' | 'posts' | 'comments' | '
 			return { kind: 'event', id: `event-${event.id}`, at: event.start, label: event.sort ?? label, event: { ...event, title } };
 		}),
 		...(forum ? d.posts.map((post): FeedEntry => ({ kind: 'post', id: `post-${post.id}`, at: post.createdAt, post, comments: d.comments.filter(c => c.postId === post.id).length })) : []),
-		...(forum ? d.questions.filter(q => q.outcome !== undefined || q.closes >= nowIso).map((question): FeedEntry => ({ kind: 'question', id: `question-${question.id}`, at: questionAt(question, d.forecasts), question })) : [])
+		...(forum ? ROUNDS.flatMap((round): FeedEntry[] => {
+			const far = progress(d, person, round, now);
+			const at = inRound(d.questions, round.id)[0]?.at;
+			return far && at ? [{ kind: 'round', id: `round-${round.id}`, at, round, ...far }] : [];
+		}) : []),
+		...(forum ? d.questions.filter(q => settled(q) || (!q.round && q.closes >= nowIso)).map((question): FeedEntry => ({ kind: 'question', id: `question-${question.id}`, at: questionAt(question, d.forecasts), question })) : [])
 	].sort((a, b) => b.at.localeCompare(a.at));
 }
 

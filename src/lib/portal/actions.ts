@@ -3,6 +3,7 @@
 // result; the server runs the same function against the real database and is the
 // one that counts, so each action checks the actor's permissions itself and
 // treats its arguments as untrusted.
+import { settled } from './rounds.ts';
 import { SCORE_FLOOR, scoreOf } from './karma.ts';
 import { readsFeedback } from './feedback.ts';
 import { AUDIENCES, FEEDBACK_LENGTH, NUDGE_DAYS, mayAnswer, pollOpen, driveFolder, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, REVIEW_STAGES, MEASURES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, MAX_POST, can, directsAisf, editsPost, isExample } from './model.ts';
@@ -422,16 +423,21 @@ export const ACTIONS = {
 		return { ...d, annotations, posts: d.posts.map(p => (p.id === postId ? { ...p, title: text(title, 200), source, byline: same ? p.byline : source?.label, paragraphs } : p)) };
 	},
 
-	placeForecast({ d, me, now }: Ctx, questionId: string, p: number): Out {
+	/** A probability of yes or, for a number or date, a best guess with the low and high end of a range around it. */
+	placeForecast({ d, me, now }: Ctx, questionId: string, p: number, low?: number, high?: number): Out {
 		const question = d.questions.find(q => q.id === questionId);
-		if (!question || question.outcome !== undefined || typeof p !== 'number' || !Number.isFinite(p)) return;
+		if (!question || settled(question) || typeof p !== 'number' || !Number.isFinite(p)) return;
 		// Forecasts lock when the question closes, so nobody scores on what is already known.
 		if (Date.parse(question.closes) < Date.parse(now())) return 'This question has closed.';
+		const ask = question.ask;
+		if (ask && ![low, high].every(value => typeof value === 'number' && Number.isFinite(value))) return;
+		const inside = (value: number) => Math.min(ask!.max, Math.max(ask!.min, value));
+		const said = ask ? { p: inside(p), low: inside(Math.min(low!, p)), high: inside(Math.max(high!, p)) } : { p: Math.min(0.99, Math.max(0.01, p)) };
 		return {
 			...d,
 			forecasts: [
 				...d.forecasts.filter(f => !(f.questionId === questionId && f.personId === me.id)),
-				{ questionId, personId: me.id, p: Math.min(0.99, Math.max(0.01, p)), at: now() }
+				{ questionId, personId: me.id, ...said, at: now() }
 			]
 		};
 	},
@@ -451,18 +457,22 @@ export const ACTIONS = {
 	/** Whoever asked a question can take it back until someone else has forecast on it; exec can remove any open one. */
 	removeQuestion({ d, me }: Ctx, questionId: string): Out {
 		const question = d.questions.find(q => q.id === questionId);
-		if (!question || question.outcome !== undefined) return;
+		if (!question || settled(question)) return;
 		const others = d.forecasts.some(f => f.questionId === questionId && f.personId !== me.id);
 		if (!can(me.role, 'resolve') && (question.authorId !== me.id || others)) return;
 		return { ...d, questions: d.questions.filter(q => q.id !== questionId), forecasts: d.forecasts.filter(f => f.questionId !== questionId) };
 	},
 
-	resolveQuestion({ d, me, now }: Ctx, questionId: string, outcome: boolean): Out {
-		if (!can(me.role, 'resolve') || typeof outcome !== 'boolean') return;
-		return {
-			...d,
-			questions: d.questions.map(q => (q.id === questionId ? { ...q, outcome, resolvedAt: now().slice(0, 10) } : q))
-		};
+	/** Yes or no, or what a number or date question came to. `null` takes the answer back. */
+	resolveQuestion({ d, me, now }: Ctx, questionId: string, result: boolean | number | null): Out {
+		const question = d.questions.find(q => q.id === questionId);
+		if (!can(me.role, 'resolve') || !question) return;
+		const { outcome: _outcome, answer: _answer, resolvedAt: _resolvedAt, ...open } = question;
+		let next: Question = open;
+		if (question.ask && typeof result === 'number' && Number.isFinite(result)) next = { ...open, answer: result, resolvedAt: now().slice(0, 10) };
+		else if (!question.ask && typeof result === 'boolean') next = { ...open, outcome: result, resolvedAt: now().slice(0, 10) };
+		else if (result !== null) return;
+		return { ...d, questions: d.questions.map(q => (q.id === questionId ? next : q)) };
 	},
 
 	/** Anyone poses a poll, for their own role and up or a lower one: a question, two to six answers, and optionally the day it closes. */

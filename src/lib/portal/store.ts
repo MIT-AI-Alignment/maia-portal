@@ -247,7 +247,7 @@ export const removeAnnotation = (id: string) => void run('removeAnnotation', id)
 export const addPost = (title: string, text: string, url?: string, published?: string): string | undefined => run('addPost', title, text, url, published).ids[0];
 export const editPost = (postId: string, title: string, text: string, url?: string, published?: string) => void run('editPost', postId, title, text, url, published);
 
-export const placeForecast = (questionId: string, p: number) => run('placeForecast', questionId, p).error;
+export const placeForecast = (questionId: string, p: number, low?: number, high?: number) => run('placeForecast', questionId, p, low, high).error;
 /** Returns a message when the question is refused. */
 export const askQuestion = (question: { title: string; detail: string; closes: string; topic: 'AI' | 'MAIA' }) => run('askQuestion', question).error;
 export const removeQuestion = (questionId: string) => void run('removeQuestion', questionId);
@@ -257,7 +257,7 @@ export const thank = (toId: string, words: string, named: boolean) => run('thank
 export const votePoll = (pollId: string, option: number) => void run('votePoll', pollId, option);
 export const closePoll = (pollId: string) => void run('closePoll', pollId);
 export const removePoll = (pollId: string) => void run('removePoll', pollId);
-export const resolveQuestion = (questionId: string, outcome: boolean) => void run('resolveQuestion', questionId, outcome);
+export const resolveQuestion = (questionId: string, result: boolean | number | null) => void run('resolveQuestion', questionId, result);
 
 export const submitWeeklyForm = (form: Omit<WeeklyForm, 'id' | 'personId' | 'at'>) => void run('submitWeeklyForm', form);
 export const setRegister = (personId: string, week: number, status: RegisterStatus | null, checkedIn = false) =>

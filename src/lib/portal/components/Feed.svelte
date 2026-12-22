@@ -8,8 +8,9 @@
 	import Heart from './Heart.svelte';
 	import Who from './Who.svelte';
 	import { canSee, db, live, peopleById } from '../store';
-	import { ago, percent, shortDay } from '../format';
+	import { ago, shortDay } from '../format';
 	import { median } from '../brier';
+	import { answerOf, settled, show } from '../rounds';
 	import ForecastControl from './ForecastControl.svelte';
 	import { asFeedEvent, homeFeed, mixed, withCover } from '../feed';
 	import { covers, look } from '../eventCovers';
@@ -149,22 +150,31 @@
 						<div class="acts"><Heart on="post:{entry.post.id}" /><a class="out" href="/portal/forum/{entry.post.id}/" title="Read the comments"><i class="fa-regular fa-comment" aria-hidden="true"></i>{entry.comments} {entry.comments === 1 ? 'comment' : 'comments'}</a></div>
 					</div>
 				</li>
+			{:else if entry.kind === 'round'}
+				<li class="p-card">
+					<div class="words">
+						<div class="kind"><i class="fa-solid fa-chart-line" aria-hidden="true"></i><span>Forecasts</span><time datetime={entry.at}>{ago(entry.at)}</time></div>
+						<h3><a href="/portal/forum/?tab=forecasts&set={entry.round.id}" title="Open the questions">{entry.round.name} forecasts</a></h3>
+						<p>{entry.total} questions about the year, from OpenAI’s IPO to the Millennium Prize Problems. Answer all of them by {shortDay(entry.round.closes)} to be on the leaderboard.</p>
+						<div class="acts"><a class="p-btn {entry.done < entry.total ? 'primary' : ''}" href="/portal/forum/?tab=forecasts&set={entry.round.id}" title="Open the questions">{entry.done === entry.total ? 'Change answers' : 'Forecast'}</a><span class="said">{entry.done} of {entry.total} answered</span></div>
+					</div>
+				</li>
 			{:else}
 				{@const question = entry.question}
 				{@const answers = said(question.id, $db.forecasts)}
 				<li class="p-card">
 					<div class="words">
-						<div class="kind"><i class="fa-solid fa-chart-line" aria-hidden="true"></i><span>{question.outcome !== undefined ? 'Forecast resolved' : 'Forecast'}</span><time datetime={entry.at}>{ago(entry.at)}</time></div>
+						<div class="kind"><i class="fa-solid fa-chart-line" aria-hidden="true"></i><span>{settled(question) ? 'Forecast resolved' : 'Forecast'}</span><time datetime={entry.at}>{ago(entry.at)}</time></div>
 						<h3><a href="/portal/forum/?tab=forecasts#{question.id}" title="Open this question on the forum">{question.title}</a></h3>
-						{#if question.outcome === undefined}
+						{#if !settled(question)}
 							<div class="by">{#if question.authorId}<Avatar small id={question.authorId} name={$peopleById.get(question.authorId)?.name ?? ''} /><Who id={question.authorId} fallback="A member" />{/if}<span>Closes {shortDay(question.closes)}</span></div>
 							<ForecastControl {question} />
 						{/if}
 						<div class="acts">
-							{#if question.outcome !== undefined}
-								<span class="answer" class:yes={question.outcome}>{question.outcome ? 'Yes' : 'No'}</span>
-								{#if answers.middle !== undefined}<span class="said">Community said <strong class="p-num">{percent(answers.middle)}</strong></span>{/if}
-								{#if answers.mine !== undefined}<span class="said">You said <strong class="p-num">{percent(answers.mine)}</strong></span>{/if}
+							{#if settled(question)}
+								<span class="answer" class:yes={question.outcome || !!question.ask}>{answerOf(question)}</span>
+								{#if answers.middle !== undefined}<span class="said">Community said <strong class="p-num">{show(question.ask, answers.middle)}</strong></span>{/if}
+								{#if answers.mine !== undefined}<span class="said">You said <strong class="p-num">{show(question.ask, answers.mine)}</strong></span>{/if}
 							{/if}
 							<Heart on="question:{question.id}" />
 						</div>

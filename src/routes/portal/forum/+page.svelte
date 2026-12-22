@@ -8,6 +8,7 @@
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import PostForm from './PostForm.svelte';
 	import Polls from './Polls.svelte';
+	import { settled } from '$lib/portal/rounds';
 	import Forecasts from './Forecasts.svelte';
 
 	// Posts: articles members shared, to read and discuss. Polls: questions with a few answers to pick from.
@@ -19,13 +20,13 @@
 	let askingQuestion = false;
 	const nowIso = new Date().toISOString();
 	$: openPolls = $db.polls.filter(p => pollOpen(p, nowIso)).length;
-	$: openQuestions = $db.questions.filter(q => q.outcome === undefined).length;
+	$: openQuestions = $db.questions.filter(q => !settled(q)).length;
 	// Members ask forecasting questions; anyone asks a poll.
 	$: canAskQuestion = can($me?.role, 'jobs');
 	const INTRO: Record<Tab, string> = {
 		posts: 'Post any article you find interesting: paste its link and the post fills itself in. Everyone can comment, highlight passages and react to what others marked.',
 		polls: 'Ask a question with a few answers to pick from, open to a role and up. Results show once you answer.',
-		forecasts: 'Yes-or-no questions about AI and MAIA. Give each one a probability, which you can change until the question closes. When it resolves, your forecast is scored against everyone else’s.'
+		forecasts: 'Questions about AI and MAIA. Give each one a probability, which you can change until the question closes. When it resolves, your forecast is scored against everyone else’s.'
 	};
 	// The tab is kept in the address, so a link or a reload opens the same one.
 	function pick(next: Tab) {
@@ -68,7 +69,7 @@
 		<div class="p-tabs" role="tablist">
 			<button role="tab" title="Articles members shared, to read and discuss" aria-selected={tab === 'posts'} on:click={() => pick('posts')}>Posts ({posts.length})</button>
 			<button role="tab" title="Polls: pick one answer" aria-selected={tab === 'polls'} on:click={() => pick('polls')}>Polls ({openPolls})</button>
-			<button role="tab" title="Yes-or-no questions you give a probability for" aria-selected={tab === 'forecasts'} on:click={() => pick('forecasts')}>Forecasts ({openQuestions})</button>
+			<button role="tab" title="Questions about what will happen, scored on a leaderboard" aria-selected={tab === 'forecasts'} on:click={() => pick('forecasts')}>Forecasts ({openQuestions})</button>
 		</div>
 		{#if tab === 'posts' && canPost && !writing}<button title="Write a post for the forum" type="button" class="p-btn primary small" on:click={() => (writing = true)}>New post</button>{/if}
 		{#if tab === 'polls' && !askingPoll}<button title="Ask a poll" type="button" class="p-btn primary small" on:click={() => (askingPoll = true)}>New poll</button>{/if}

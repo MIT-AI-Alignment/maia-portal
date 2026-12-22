@@ -14,7 +14,7 @@
 			book: 'programs'
 		},
 		'/portal/attendance': { title: 'Your attendance', intro: 'The events and AISF sessions you were checked in to.', book: 'programs' },
-		'/portal/forum': { title: 'Forum', intro: 'Articles members want to talk about, with discussion on the text itself. Polls anyone can ask, each open to a role and up. Yes-or-no forecasting questions about AI and MAIA, scored against everyone else when they resolve.', book: 'logistics' },
+		'/portal/forum': { title: 'Forum', intro: 'Articles members want to talk about, with discussion on the text itself. Polls anyone can ask, each open to a role and up. Forecasts: a set about the year that everyone answers in full, and yes-or-no questions members ask.', book: 'logistics' },
 		'/portal/forum/[id]': { title: 'A forum post', intro: 'Select a passage to react to it or add a margin note. Comments are below the post.', book: 'logistics' },
 		'/portal/projects': { title: 'Projects', intro: 'What MAIA is working on. Anyone can help with a project. People on one log their hours there, except on AISF facilitation, which the portal counts for them.', book: 'programs' },
 		'/portal/projects/[id]': { title: 'A project', intro: 'The project’s people, its activity log and its pages. People on it log what they did and the hours it took. For AISF facilitation, the MAIA portal adds three hours for every session run.', book: 'programs' },

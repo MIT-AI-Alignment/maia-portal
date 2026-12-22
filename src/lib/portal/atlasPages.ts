@@ -12,6 +12,7 @@ import { facilitated, fellowWeeks, involvement } from './history.ts';
 import { MEETINGS_PER_MONTH, isMeeting, lastMonths, monthRecord, seesMeetings } from './meetings.ts';
 import { AUDIENCES, CARD, PAIRINGS, can, currentWeek, directsAisf, isExample, pollOpen, roleLabel, runsOperations, standing, tally, type Cohort, type Database, type Person, type WeeklyForm } from './model.ts';
 import { notOpen } from './opening.ts';
+import { ROUNDS, answerOf, entrants, inRound, loose, roundBoard, settled, show } from './rounds.ts';
 import type { Promptness } from './promptness.ts';
 import { byPerson, spent, totals, type Usage } from './atlasUsage.ts';
 import type { Scope } from './askAtlas.ts';
@@ -314,13 +315,25 @@ export function forum({ d, person, scope, origin, now, name }: Ask): string {
 	const at = now.toISOString();
 	const fits = (title: string) => !wanted || has(title, wanted);
 	const polls = d.polls.filter(p => fits(p.title)).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 15);
-	const questions = d.questions.filter(q => fits(q.title)).sort((a, b) => a.closes.localeCompare(b.closes));
-	const board = wanted ? [] : standings(d.people.map(p => p.id), d.questions, d.forecasts, MINIMUM_RESOLVED).slice(0, 5);
+	const questions = loose(d.questions).filter(q => fits(q.title)).sort((a, b) => a.closes.localeCompare(b.closes));
+	const board = wanted ? [] : standings(d.people.map(p => p.id), loose(d.questions), d.forecasts, MINIMUM_RESOLVED).slice(0, 5);
+	// A round: nobody's answers before it closes, then the median and the board.
+	const rounds = ROUNDS.flatMap(round => {
+		const asked = inRound(d.questions, round.id), shown = asked.filter(q => fits(q.title));
+		if (!shown.length) return [];
+		const closed = Date.parse(round.closes) < now.getTime(), scored = asked.filter(settled).length;
+		const top = scored ? roundBoard(round.id, d.questions, d.forecasts).slice(0, 5) : [];
+		return [
+			`${round.name} round: ${asked.length} questions, everyone answers all of them. ${closed ? 'Closed' : 'Closes'} ${shortDay(round.closes)}. ${entrants(round.id, d.questions, d.forecasts).length} people have answered every one, ${scored} questions have their answer.`,
+			...shown.map(q => { const middle = closed ? median(d.forecasts.filter(f => f.questionId === q.id).map(f => f.p)) : undefined; return `- ${q.title} ${settled(q) ? `Answer: ${answerOf(q)}` : `Known by ${shortDay(q.settles ?? q.closes)}`}${middle === undefined ? '' : `, median ${show(q.ask, middle)}`}`; }),
+			...(top.length ? [`Leaders: ${top.map(row => `${row.rank}. ${who(row.personId)}, ${Math.round(row.points)} points`).join('; ')}.`] : [])
+		];
+	});
 	const posts = d.posts.filter(p => fits(p.title)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 	return [
 		`Posts: ${posts.length}`, ...posts.slice(0, 15).map(p => `- ${p.title}, by ${who(p.authorId)}, ${shortDay(p.createdAt)}, ${about(p.id).comments.length} comments. ${origin}/portal/forum/${p.id}/`),
 		`Polls: ${polls.length}. Answers are counted without names.`, ...polls.map(p => { const votes = tally(p); return `- ${p.title} (${pollOpen(p, at) ? 'open' : 'closed'}, ${AUDIENCES.find(a => a.value === p.audience)?.label}): ${p.options.map((option, i) => `${option} ${votes[i]}`).join(', ')}`; }),
-		`Forecasts: ${questions.length}`, ...questions.slice(-30).map(q => { const list = d.forecasts.filter(f => f.questionId === q.id).map(f => f.p); const middle = median(list); return `- ${q.title}: ${q.outcome === undefined ? `closes ${shortDay(q.closes)}` : `resolved ${q.outcome ? 'yes' : 'no'}`}, ${list.length} forecasts${middle === undefined ? '' : `, median ${percent(middle)}`}`; }),
+		...rounds, `Forecasts members asked: ${questions.length}`, ...questions.slice(-30).map(q => { const list = d.forecasts.filter(f => f.questionId === q.id).map(f => f.p); const middle = median(list); return `- ${q.title}: ${q.outcome === undefined ? `closes ${shortDay(q.closes)}` : `resolved ${q.outcome ? 'yes' : 'no'}`}, ${list.length} forecasts${middle === undefined ? '' : `, median ${percent(middle)}`}`; }),
 		...(board.length ? [`Best forecasters: ${board.map((row, i) => `${i + 1}. ${who(row.personId)}`).join(', ')}.`] : []), `Page: ${origin}/portal/forum/`
 	].join('\n');
 }

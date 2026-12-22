@@ -1,6 +1,7 @@
 // Everything waiting on one person, worked out from the data: this is what the
 // Notifications page lists, what the sidebar counts, and what a mailer or Slack bot
 // would send.
+import { loose, roundsDue } from './rounds.ts';
 import { undecidedApplications } from './aisf.ts';
 import { shortDay, when } from './format.ts';
 import { NUDGE_DAYS, can, currentWeek, termOver, weekRange } from './model.ts';
@@ -140,7 +141,8 @@ export function prompts(d: Database, person: Person, now = new Date()): Omit<Not
 		...(!person.course.split(', ').some(code => Object.hasOwn(COURSES, code)) ? [{ text: 'Add your major to your profile', href: '/portal/account/', action: 'Add' }] : []),
 		...(!person.phone ? [{ text: 'Add your phone number', href: '/portal/account/#contact', action: 'Add' }] : []),
 		...(!person.bio?.trim() ? [{ text: 'Write a short bio so people know who you are', href: '/portal/account/', action: 'Write' }] : []),
-		...d.questions.filter(q => q.outcome === undefined && q.closes > now.toISOString() && !mine.has(q.id))
+		...roundsDue(d, person, now).map(({ at, ...line }) => ({ ...line, note: `Closes ${shortDay(at)}` })),
+		...loose(d.questions).filter(q => q.outcome === undefined && q.closes > now.toISOString() && !mine.has(q.id))
 			.sort((a, b) => a.closes.localeCompare(b.closes)).slice(0, 2)
 			.map(q => ({ text: q.title, note: `Closes ${shortDay(q.closes)}`, href: `/portal/forum/?tab=forecasts#${q.id}`, action: 'Forecast' }))
 	];

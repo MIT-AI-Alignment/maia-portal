@@ -1,6 +1,8 @@
 // Example data for the portal prototype. Every person, comment, application and
 // number here is invented. Do not replace it with real member or applicant records:
 // this repository is public.
+import { valueAt } from './rounds.ts';
+import { QUESTIONS_2027 } from './rounds/2027.ts';
 import type {
 	Annotation, Application, CardStatus, Cohort, Comment, Database, Forecast, Project, Meeting, PairingRound,
 	Person, Poll, PortalEvent, Post, Question, ReactionKey, RegisterEntry, Role, WeeklyForm
@@ -209,6 +211,17 @@ for (const p of people) {
 		forecasts.push({ questionId: q.id, personId: p.id, p: probability, at: q.at ?? q.closes.slice(0, 10) });
 	}
 }
+
+// The 2027 round: most organizers and members have answered it, the example exec and a few others have not finished.
+for (const [n, p] of people.filter(p => p.role !== 'fellow').entries()) {
+	const spread = 0.05 + unit('spread' + p.id) * 0.13;
+	for (const [i, q] of QUESTIONS_2027.entries()) {
+		if ((p.role === 'exec' || n % 6 === 5) && i % 3 === 1) continue;
+		const place = Math.min(0.96, Math.max(0.04, 0.2 + unit('lean27' + q.id) * 0.5 + (unit('p27' + p.id + q.id) - 0.5) * 0.45));
+		forecasts.push({ questionId: q.id, personId: p.id, at: '2026-12-23', ...(q.ask ? { p: valueAt(q.ask, place), low: valueAt(q.ask, place - spread), high: valueAt(q.ask, place + spread * 1.3) } : { p: Math.round(place * 20) / 20 }) });
+	}
+}
+questions.push(...QUESTIONS_2027);
 
 const fellows = people.filter(p => p.role === 'fellow');
 const forms: WeeklyForm[] = [];

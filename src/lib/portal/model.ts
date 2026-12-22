@@ -268,9 +268,23 @@ export type Question = {
 	at?: string;
 	/** Who asked it. Questions from before members could ask have none. */
 	authorId?: string;
+	/** The round it belongs to (rounds.ts), if any. */
+	round?: string;
+	/** What it asks for, when that is a number or a date. Without one it is yes or no. */
+	ask?: Ask;
+	/** What a number or date question came to. A date is a number of days since 1970. */
+	answer?: number;
+	/** Where things stood when it was asked. */
+	today?: string;
+	/** The day the answer should be known by. */
+	settles?: string;
 };
 
-export type Forecast = { questionId: string; personId: string; p: number; at: string };
+/** The scale a number or date question is answered on. Answers past either end count as that end. */
+export type Ask = { kind: 'number' | 'date'; min: number; max: number; /** Even ratios, not even steps. */ log?: boolean; step?: number; before?: string; after?: string; /** What the top of the scale is called. */ over?: string };
+
+/** `p` is the probability of yes or, for a number or date, the best guess, with the low and high end of their range. */
+export type Forecast = { questionId: string; personId: string; p: number; at: string; low?: number; high?: number; /** Someone else's, in a round still open: that they answered, not what they said. */ sealed?: boolean };
 
 /** A question with a few answers to pick from and no right one. `audience` is the lowest role that may respond. */
 export type Poll = {
