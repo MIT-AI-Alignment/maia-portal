@@ -18,7 +18,7 @@
 	import { decided, essayParts } from '$lib/portal/memberApps';
 	import { stageOf } from '$lib/portal/reviewStage';
 	import { CYCLE, isEarlier } from '$lib/portal/reviewCycle';
-	import { needsOpinion } from '$lib/portal/decisionRule';
+	import { ACCEPT_FROM, AISF_FROM, APPLY_FROM, RATING_POINTS, average, needsOpinion } from '$lib/portal/decisionRule';
 	import { shortDay } from '$lib/portal/format';
 	import { answerHtml, richHtml } from '$lib/portal/rich';
 	import { onMount, tick } from 'svelte';
@@ -177,14 +177,13 @@
 	$: cohort = (m: MembershipApplication) => $peopleById.get(m.personId ?? '')?.cohortId;
 	$: reviewer = (id: string) => $peopleById.get(id)?.name ?? id;
 	$: own = (m: MembershipApplication) => (exec ? m.reviews.find(r => r.by === person.id) : said(m));
-	// The rule in decisionRule.ts, as the ratings that give each result.
-	const RULE: [string, string[][], string?][] = [
-		['Accept', [['Strong accept'], ['Accept', 'Accept']]],
-		['AISF accept', [['Indifferent', 'Indifferent']], "or Reject if they've already done AISF"],
-		['Reject', [['Reject', 'Reject'], ['Reject', 'Weak reject'], ['Weak reject', 'Weak reject'], ['Reject', 'Indifferent']]],
-		['Third opinion needed', [['Accept', 'Indifferent'], ['Accept', 'Weak reject'], ['Accept', 'Reject'], ['Indifferent', 'Weak reject']]]
-	];
-	const opinion = (m: MembershipApplication) => (m.reviews.length > 2 ? 'Another opinion needed' : 'Third opinion needed');
+	/** The average behind the decision. Nothing to show with a Strong accept, which accepts without one. */
+	function lean(m: MembershipApplication) {
+		const mean = m.reviews.some(r => r.stance === 'Strong accept') ? undefined : average(m);
+		return mean === undefined ? '' : signed(mean, 1);
+	}
+	const signed = (n: number, digits = 0) => `${n > 0 ? '+' : n < 0 ? '\u2212' : ''}${Math.abs(n).toFixed(digits)}`;
+	const POINTS = Object.entries(RATING_POINTS);
 	// Exec only: the table holds an accept or a reject whose email has not gone out, so the applicant still sees
 	// "awaiting decision". The words are the table's own Status for it.
 	$: held = (m: MembershipApplication) => exec && m.status === 'pending' && decided(m.airtable?.final ?? '') !== 'pending';
@@ -284,15 +283,25 @@
 	<section class="p-card rule" aria-labelledby="rule-title">
 		<h3 id="rule-title">How ratings set the decision</h3>
 		<dl>
-			{#each RULE as [result, sets, note]}
-				<dt>{#if COLOR[result.toLowerCase()]}<span class="chip" style:background={color(result)}>{result}</span>{:else}{result}{/if}</dt>
-				<dd>
-					{#each sets as set}<span class="set">{#each set as option, index}{#if index}<span class="p-muted">+</span>{/if}<span class="chip" style:background={color(option)}>{option}</span>{/each}</span>{/each}
-					{#if note}<span>{note}</span>{/if}
-				</dd>
-			{/each}
+			<dt>One is enough</dt>
+			<dd><span class="set"><span class="chip" style:background={color('Strong accept')}>Strong accept</span> sets the decision to Accept</span></dd>
+			<dt>Otherwise, two or more are averaged</dt>
+			<dd>{#each POINTS as [option, points]}<span class="set"><span class="chip" style:background={color(option)}>{option}</span> <span class="p-num">{signed(points)}</span></span>{/each}</dd>
+			<dt>If two average exactly 0</dt>
+			<dd>Third opinion needed, and no decision until then</dd>
+			<dt>Average, if they haven't done AISF</dt>
+			<dd>
+				<span class="set"><span class="chip" style:background={color('Accept')}>Accept</span> {signed(ACCEPT_FROM, 1)} or more</span>
+				<span class="set"><span class="chip" style:background={color('AISF accept')}>AISF accept</span> {signed(AISF_FROM, 1)} or more</span>
+				<span class="set"><span class="chip" style:background={color('AISF apply')}>AISF apply</span> {signed(APPLY_FROM)} or more</span>
+				<span class="set"><span class="chip" style:background={color('Reject')}>Reject</span> lower</span>
+			</dd>
+			<dt>Average, if they've done AISF</dt>
+			<dd>
+				<span class="set"><span class="chip" style:background={color('Accept')}>Accept</span> {signed(ACCEPT_FROM, 1)} or more</span>
+				<span class="set"><span class="chip" style:background={color('Reject')}>Reject</span> lower</span>
+			</dd>
 		</dl>
-		<p class="p-small p-muted">After a third rating, the majority decides, counting Weak reject and Reject together. If there's no majority, exec picks the decision or adds another rating.</p>
 		<p class="p-small p-muted">Click your rating again to clear it. Nothing is set while the status is Interviewing. You can still pick a decision yourself, and it stays. Setting a decision doesn't send the email.</p>
 	</section>
 	<section class="p-card tally" aria-label="Reviews this academic year">
@@ -334,7 +343,7 @@
 					{ value: 'newest', label: 'Newest first' }, { value: 'oldest', label: 'Oldest first' }, { value: 'fewest', label: 'Fewest reviews first' }
 				]} />
 				<label class="tick p-small" title="Show only fellows whose facilitator has not given feedback yet"><input type="checkbox" bind:checked={filters.waiting} on:change={refilter} /> Waiting on facilitator feedback ({counted({ waiting: true })})</label>
-				<label class="tick p-small" title="Show only applications whose ratings are split, so nothing is decided yet"><input type="checkbox" bind:checked={filters.split} on:change={refilter} /> Third opinion needed ({counted({ split: true })})</label>
+				<label class="tick p-small" title="Show only applications whose two ratings average 0, so nothing is decided yet"><input type="checkbox" bind:checked={filters.split} on:change={refilter} /> Third opinion needed ({counted({ split: true })})</label>
 				{#if flags}<label class="tick p-small" title="Show only applications flagged for exec review"><input type="checkbox" bind:checked={filters.flaggedOnly} on:change={refilter} /> Flagged ({counted({ flaggedOnly: true })})</label>{/if}
 			{/if}
 		</div>
@@ -369,9 +378,9 @@
 						{:else}{said(application) ? 'Feedback given' : ''}{/if}
 					</span>
 					{#if exec && hideOthers}<span class="p-small p-muted votes cut">{#if yours}<span class="chip dot" style:background={color(yours.stance)} title="You: {yours.stance}"></span>Reviewed{:else}Not reviewed by you{/if}</span>
-					{:else if exec}<span class="p-small p-muted votes cut">{#each application.reviews as review}<span class="chip dot" style:background={color(review.stance)} title="{reviewer(review.by)}: {review.stance}"></span>{/each}{#if application.reviews.length}{application.reviews.length} {application.reviews.length === 1 ? 'review' : 'reviews'}{:else}No reviews{/if}</span>{/if}
+					{:else if exec}<span class="p-small p-muted votes cut">{#each application.reviews as review}<span class="chip dot" style:background={color(review.stance)} title="{reviewer(review.by)}: {review.stance}"></span>{/each}{#if application.reviews.length}{application.reviews.length} {application.reviews.length === 1 ? 'review' : 'reviews'}{#if lean(application)}, <span class="p-num">{lean(application)}</span>{/if}{:else}No reviews{/if}</span>{/if}
 					<span class="p-small p-muted applied cut" title="Date they applied">Applied {shortDay(application.at)}</span>
-					<span class="p-small status cut" class:p-ok={application.status === 'approved'} class:p-bad={application.status === 'declined'} title={application.airtable?.emailedAt ? `Decision email sent ${shortDay(application.airtable.emailedAt)}` : application.status === 'pending' ? 'No decision email sent yet' : 'No decision email found'}>{held(application) ? 'Decision set, email not sent' : exec && application.status === 'pending' && !finalOf(application) ? (needsOpinion(application) ? opinion(application) : stageOf(application)) : STATUS[application.status]}{#if application.airtable?.emailedAt}<span class="p-muted emailed">, emailed {shortDay(application.airtable.emailedAt)}</span>{/if}</span>
+					<span class="p-small status cut" class:p-ok={application.status === 'approved'} class:p-bad={application.status === 'declined'} title={application.airtable?.emailedAt ? `Decision email sent ${shortDay(application.airtable.emailedAt)}` : application.status === 'pending' ? 'No decision email sent yet' : 'No decision email found'}>{held(application) ? 'Decision set, email not sent' : exec && application.status === 'pending' && !finalOf(application) ? (needsOpinion(application) ? 'Third opinion needed' : stageOf(application)) : STATUS[application.status]}{#if application.airtable?.emailedAt}<span class="p-muted emailed">, emailed {shortDay(application.airtable.emailedAt)}</span>{/if}</span>
 					<i class="fa-solid fa-chevron-{expanded ? 'up' : 'down'}" aria-hidden="true"></i>
 				</button>
 

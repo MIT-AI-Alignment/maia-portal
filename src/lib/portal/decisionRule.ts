@@ -3,35 +3,44 @@
 import { stageOf } from './reviewStage.ts';
 import type { Database, MembershipApplication, Stance } from './model.ts';
 
-/** Which way each rating leans. Weak reject and Reject agree with each other. One Strong accept accepts alone, so it has none.
- * Interview and older options do not count. */
-const SIDES: Record<Exclude<Stance, 'Strong accept'>, 'for' | 'neutral' | 'against'> = { Accept: 'for', Indifferent: 'neutral', 'Weak reject': 'against', Reject: 'against' };
+/** What each rating counts for in the average. One Strong accept accepts without an average. */
+export const RATING_POINTS: Record<Exclude<Stance, 'Strong accept'>, number> = { Accept: 1, Indifferent: 0, 'Weak reject': -1, Reject: -2 };
+/** How many ratings a decision needs when nobody gave a Strong accept. */
+const RATINGS_NEEDED = 2;
+/** The lowest average that gives each decision. The two AISF ones are only for people who haven't done it. */
+export const ACCEPT_FROM = 0.5;
+export const AISF_FROM = -0.5;
+export const APPLY_FROM = -1;
 
 type Reviews = Pick<MembershipApplication, 'reviews'>;
 
-/** The decision the ratings give: undefined with fewer than two of them, 'split' while they need another opinion.
- * The side most ratings are on decides. A Reject settles a tie that has no Accept in it. */
-function verdict({ reviews }: Reviews, didAisf: boolean): 'Accept' | 'AISF accept' | 'Reject' | 'split' | undefined {
-	const gave = (stance: Stance) => reviews.some(review => review.stance === stance);
-	if (gave('Strong accept')) return 'Accept';
-	const sides = reviews.map(review => (SIDES as Record<string, string>)[review.stance]).filter(Boolean);
-	if (sides.length < 2) return undefined;
-	const [yes, neutral, no] = ['for', 'neutral', 'against'].map(side => sides.filter(s => s === side).length);
-	if (yes > neutral && yes > no) return 'Accept';
-	if (no > yes && no > neutral) return 'Reject';
-	if (neutral > yes && neutral > no) return didAisf ? 'Reject' : 'AISF accept';
-	return !yes && gave('Reject') ? 'Reject' : 'split';
+/** The points of the ratings that count. Interview and other older options are not on the scale and are left out, and so is Strong accept. */
+const points = ({ reviews }: Reviews) => reviews.map(review => (RATING_POINTS as Record<string, number>)[review.stance]).filter(n => n !== undefined);
+
+/** The average of the ratings that count, or undefined with none. */
+export function average(m: Reviews): number | undefined {
+	const given = points(m);
+	return given.length ? given.reduce((sum, n) => sum + n, 0) / given.length : undefined;
 }
 
-/** The decision the ratings give, or undefined while there are too few or they are split. */
+const strong = ({ reviews }: Reviews) => reviews.some(review => review.stance === 'Strong accept');
+
+/** Whether the first two ratings average exactly 0, which leaves the decision to a third. */
+const evenPair = (m: Reviews) => !strong(m) && points(m).length === RATINGS_NEEDED && average(m) === 0;
+
+/** The decision the ratings give, or undefined while there are too few or a third opinion is needed. */
 export function ruledDecision(m: Reviews, didAisf: boolean): string | undefined {
-	const given = verdict(m, didAisf);
-	return given === 'split' ? undefined : given;
+	if (strong(m)) return 'Accept';
+	if (points(m).length < RATINGS_NEEDED || evenPair(m)) return undefined;
+	const mean = average(m)!;
+	if (mean >= ACCEPT_FROM) return 'Accept';
+	if (didAisf) return 'Reject';
+	return mean >= AISF_FROM ? 'AISF accept' : mean >= APPLY_FROM ? 'AISF apply' : 'Reject';
 }
 
-/** Whether the ratings are split, so nothing is decided until someone else rates the application or picks a decision. */
+/** Whether nothing is decided until someone else rates the application or picks a decision. */
 export const needsOpinion = (m: MembershipApplication): boolean =>
-	m.status === 'pending' && !m.airtable?.final && !['Interviewing', 'Finalized'].includes(stageOf(m)) && verdict(m, false) === 'split';
+	m.status === 'pending' && !m.airtable?.final && !['Interviewing', 'Finalized'].includes(stageOf(m)) && evenPair(m);
 
 /** Whether the applicant has been in AISF, as a fellow or a facilitator, this term or before. Applying, or being
  * accepted and not coming, does not count. */
