@@ -610,7 +610,7 @@ export type NoticeKind =
 	| 'requests'
 	/** Someone thanks you. */
 	| 'thanks';
-/** A thank-you from one person to another. It carries no name unless the sender adds theirs (`named`): the
+/** A thank-you from one person to another. It carries the sender's name only when `named` is set, which the form does unless they untick it: the
  * person thanked is sent `fromId` only then, and nobody else is sent it at all. */
 export type Thanks = { id: string; toId: string; fromId: string; text: string; named?: boolean; at: string };
 
