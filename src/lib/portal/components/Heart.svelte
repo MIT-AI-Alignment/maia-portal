@@ -1,10 +1,10 @@
 <script lang="ts">
-	// The heart on a project update, an event, a forum post, a thank-you or feedback: how many people hearted it, and who on
-	// hover. Pressing it adds or takes back yours.
+	// The heart on a project update, an event, a forum post, logged work, a thank-you or feedback: how many people hearted it, and
+	// who on hover. Pressing it adds or takes back yours.
 	import { db, heart, heartPulse, me, peopleById } from '../store';
 	import type { Project, Pulse } from '../model';
 
-	/** A project update, or `on`: `event:<id>`, `post:<id>`, `question:<id>`, `thanks:<id>` or `feedback:<id>`. */
+	/** A project update, or `on`: `event:<id>`, `post:<id>`, `question:<id>`, `log:<project>/<entry>`, `thanks:<id>` or `feedback:<id>`. */
 	export let project: Project | undefined = undefined;
 	export let item: Pulse | undefined = undefined;
 	export let on = '';
@@ -12,7 +12,7 @@
 	export let own = false;
 
 	$: hearts = (item ? item.hearts : $db.hearts?.[on]) ?? [];
-	const WHAT: Record<string, string> = { thanks: 'thank-you' };
+	const WHAT: Record<string, string> = { thanks: 'thank-you', log: 'work' };
 	$: kind = on.split(':')[0];
 	$: what = item ? 'update' : WHAT[kind] ?? kind;
 	const press = () => (project && item ? heartPulse(project.id, item.due) : heart(on));

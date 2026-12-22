@@ -120,3 +120,29 @@ test('a fellow put on a project sees all of it', () => {
 	assert.equal(of(view(d, fellow)).log.length, project.log.length);
 	assert.equal(of(view(all, fellow)).log.length, 0);
 });
+
+test('an update is about the half of the month that ends as it is due', async () => {
+	const { halfFor, halfName, halfOf } = await import('../src/lib/portal/pulse.ts');
+	assert.deepEqual(['2027-01-15', '2027-02-01', '2027-03-01', '2027-01-01'].map(halfFor), ['2027-01-01', '2027-01-16', '2027-02-16', '2026-12-16']);
+	assert.deepEqual(['2026-11-15', '2026-11-16', '2026-11-30'].map(halfOf), ['2026-11-01', '2026-11-16', '2026-11-16']);
+	const year = new Date().getFullYear(), leap = new Date(Date.UTC(year, 2, 0)).getUTCDate();
+	assert.deepEqual([halfName(`${year}-11-01`), halfName(`${year}-11-16`), halfName(`${year}-02-16`)], ['Nov 1–15', 'Nov 16–30', `Feb 16–${leap}`]);
+	assert.equal(halfName('2016-12-16'), 'Dec 16–31, 2016');
+});
+
+test('logged work can be hearted by whoever reads the logbook, and notes in it cannot', () => {
+	const entry = { id: 'work-1', authorId: helper.id, date: '2026-11-20', hours: 1, text: 'Booked a room', at: '2026-11-20T17:00:00.000Z' };
+	const note = { ...entry, id: 'note-1', hours: 0, text: 'joined as a contributor', status: 'joined' };
+	const d = { ...all, projects: all.projects.map(p => (p.id === project.id ? { ...p, log: [note, entry] } : p)) };
+	const fellow = all.people.find(p => p.role === 'fellow');
+	const key = id => `log:${project.id}/${id}`;
+	const heart = (me, on, from = d) => ACTIONS.heart({ d: from, me, uid: ids('n'), now: () => at('2027-01-15').toISOString() }, on);
+	const once = heart(outsider, key('work-1'));
+	assert.deepEqual(once.hearts[key('work-1')], [outsider.id]);
+	assert.deepEqual(heart(outsider, key('work-1'), once).hearts[key('work-1')], []);
+	assert.equal(heart(outsider, key('note-1')), undefined);
+	assert.equal(heart(outsider, key('gone')), undefined);
+	assert.equal(heart(fellow, key('work-1')), undefined, 'fellows are not sent the logbook');
+	assert.equal(view(once, fellow).hearts[key('work-1')], undefined);
+	assert.deepEqual(view(once, helper).hearts[key('work-1')], [outsider.id]);
+});

@@ -7,9 +7,8 @@
 	// Every project you may see, as cards. Anyone here can propose one; an exec approves it.
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
-	import Everyone from '../activity/Everyone.svelte';
+	import Summary from './Summary.svelte';
 	import Recent from './Recent.svelte';
-	import StatusList from '../activity/StatusList.svelte';
 	import { askToJoin, db, me, peopleById, proposeProject, reviewProject } from '$lib/portal/store';
 	import { TERM, can, type Project } from '$lib/portal/model';
 	import { HELP_WORDS } from '$lib/portal/portalForms';
@@ -85,7 +84,7 @@
 	</div>
 
 	{#if view === 'activity'}
-		{#if allowed}<Everyone />{:else}<StatusList />{/if}
+		<Summary />
 	{:else if view === 'recent'}
 		<Recent />
 	{:else}
