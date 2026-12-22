@@ -5,6 +5,7 @@ import { canSee } from './actions.ts';
 import { kindFor, kindOf } from './events.ts';
 import { shortDay } from './format.ts';
 import { EVENT_KINDS, can, isExample, type Database, type Feedback, type Person, type PortalEvent, type Project } from './model.ts';
+import { heartButton } from './hearts.ts';
 import { onProject } from './projects.ts';
 
 /** A project's feedback is read by the people on it, exec and whoever signed it; an event's comments by everyone who can see the event. */
@@ -35,8 +36,9 @@ export function teamFor<P extends Channelled>(projects: P[], event: PortalEvent)
 }
 
 const escaped = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-/** The Slack message for one. The words go in as plain text, so nothing in them can mention people or draw a link. */
-export function feedbackMessage(item: Feedback, about: { name: string; start?: string }, author: string | undefined, origin: string) {
+/** The Slack message for one. The words go in as plain text, so nothing in them can mention people or draw a link.
+ * `hearts` adds the heart button, for where Slack can tell the portal it was pressed. */
+export function feedbackMessage(item: Feedback, about: { name: string; start?: string }, author: string | undefined, origin: string, hearts = false) {
 	const what = `*${escaped(about.name)}*${about.start ? ` (${shortDay(about.start)})` : ''}`;
 	const who = author && `*${escaped(author)}*`;
 	const head = item.projectId ? (who ? `${who} left feedback on ${what}` : `Anonymous feedback on ${what}`) : (who ? `${who} commented on ${what}` : `Anonymous comment on ${what}`);
@@ -46,7 +48,7 @@ export function feedbackMessage(item: Feedback, about: { name: string; start?: s
 		blocks: [
 			{ type: 'section', text: { type: 'mrkdwn', text: head } },
 			{ type: 'section', text: { type: 'plain_text', text: item.text, emoji: true } },
-			{ type: 'actions', block_id: 'r0', elements: [{ type: 'button', text: { type: 'plain_text', text: item.projectId ? 'Open project' : 'Open event' }, action_id: 'open:0:0', url }] }
+			{ type: 'actions', block_id: 'r0', elements: [...(hearts ? [heartButton(`feedback:${item.id}`)] : []), { type: 'button', text: { type: 'plain_text', text: item.projectId ? 'Open project' : 'Open event' }, action_id: 'open:0:0', url }] }
 		]
 	};
 }

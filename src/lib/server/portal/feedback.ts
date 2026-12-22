@@ -17,7 +17,7 @@ export async function postFeedback(d: Database, item: Feedback, event = d.events
 	const channel = team?.facts?.slackId;
 	if (!env.ATLAS_SLACK_TOKEN || !channel) return;
 	const origin = (env.PORTAL_ORIGIN || 'https://portal.mitaialignment.org').replace(/\/$/, '');
-	const { text, blocks } = feedbackMessage(item, event ? { name: event.title, start: event.start } : { name: team.name }, d.people.find(p => p.id === item.authorId)?.name, origin);
+	const { text, blocks } = feedbackMessage(item, event ? { name: event.title, start: event.start } : { name: team.name }, d.people.find(p => p.id === item.authorId)?.name, origin, !!env.ATLAS_SIGNING_SECRET);
 	const posted: { ok: boolean; error?: string } = await fetch('https://slack.com/api/chat.postMessage', {
 		method: 'POST', headers: { authorization: `Bearer ${env.ATLAS_SLACK_TOKEN}`, 'content-type': 'application/x-www-form-urlencoded' },
 		body: new URLSearchParams({ channel, text, blocks: JSON.stringify(blocks), unfurl_links: 'false' }), signal: AbortSignal.timeout(8000)

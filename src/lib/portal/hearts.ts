@@ -1,0 +1,32 @@
+// The heart button under what Atlas posts in Slack: a thank-you in the DM to whoever was thanked, and feedback or a comment in
+// the team's channel. It is the same heart as the portal's (`heart` in actions.ts, `hearts` in the database), and the button
+// says how many there are. Finding and editing the message is in server/portal/hearts.ts.
+import type { Database } from './model.ts';
+
+/** What can be hearted from Slack too: `thanks:<id>` or `feedback:<id>`. */
+export const inSlack = (on: unknown): on is string => typeof on === 'string' && /^(thanks|feedback):./.test(on);
+
+/** The hearts one person is sent: those on a thank-you or on feedback, only with the thank-you or feedback itself. */
+export function heartsFor(hearts: Database['hearts'], thanks: Database['thanks'], feedback: Database['feedback']): Database['hearts'] {
+	if (!hearts) return hearts;
+	const seen = new Set([...thanks.map(item => `thanks:${item.id}`), ...feedback.map(item => `feedback:${item.id}`)]);
+	return Object.fromEntries(Object.entries(hearts).filter(([on]) => !inSlack(on) || seen.has(on)));
+}
+
+// A thank-you has one person to heart it, so its button says whether they have.
+const label = (on: string, count: number) => (!count ? '💜 Heart' : on.startsWith('thanks:') ? '💜 Hearted' : `💜 ${count}`);
+export const heartButton = (on: string, count = 0, id = '0') => ({
+	type: 'button', text: { type: 'plain_text', text: label(on, count), emoji: true }, action_id: `heart:${id}`, value: on
+});
+
+type Element = { action_id?: string; value?: string };
+type Block = { type: string } & Record<string, unknown>;
+const isHeart = (element: Element, on: string) => !!element.action_id?.startsWith('heart:') && element.value === on;
+/** Whether a message has the heart button for this. */
+export const hasHeart = (blocks: Block[] | undefined, on: string) => !!blocks?.some(block => (block.elements as Element[] | undefined)?.some(element => isHeart(element, on)));
+/** The message's blocks with that button saying how many hearts there are now. */
+export const withHearts = <B extends Block>(blocks: B[], on: string, count: number): B[] => blocks.map(block => {
+	const elements = block.elements as Element[] | undefined;
+	if (!elements?.some(element => isHeart(element, on))) return block;
+	return { ...block, elements: elements.map(element => (isHeart(element, on) ? heartButton(on, count, element.action_id!.slice('heart:'.length)) : element)) };
+});

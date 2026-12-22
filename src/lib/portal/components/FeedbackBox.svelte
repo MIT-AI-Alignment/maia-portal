@@ -2,6 +2,7 @@
 	// Feedback on a project, or comments on an event (feedback.ts): the box to write one, then the ones this person may
 	// read, newest first. The name goes with it unless the box is unticked, and then it is not stored at all.
 	import { onDestroy } from 'svelte';
+	import Heart from './Heart.svelte';
 	import Who from './Who.svelte';
 	import { confirm } from '../confirm';
 	import { db, leaveFeedback, removeFeedback } from '../store';
@@ -57,7 +58,7 @@
 			{#each shown as item (item.id)}
 				<li>
 					<p>{item.text}</p>
-					<span class="by p-small p-muted">{#if item.authorId}<Who id={item.authorId} />{:else}<span>Anonymous</span>{/if}<span>{shortDay(item.at)}</span>{#if removesFeedback(item, person)}<button type="button" class="p-link" title="Delete this from the portal" on:click={() => remove(item)}>Delete</button>{/if}</span>
+					<span class="by p-small p-muted">{#if item.authorId}<Who id={item.authorId} />{:else}<span>Anonymous</span>{/if}<span>{shortDay(item.at)}</span><Heart on="feedback:{item.id}" own={item.authorId === person.id} />{#if removesFeedback(item, person)}<button type="button" class="p-link" title="Delete this from the portal" on:click={() => remove(item)}>Delete</button>{/if}</span>
 				</li>
 			{/each}
 		</ul>
@@ -73,5 +74,5 @@
 	.check input { accent-color: var(--maia-accent); width: 16px; height: 16px; }
 	ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
 	li p { margin: 0; max-width: 72ch; white-space: pre-line; overflow-wrap: anywhere; }
-	.by { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 2px; }
+	.by { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-top: 2px; }
 </style>
