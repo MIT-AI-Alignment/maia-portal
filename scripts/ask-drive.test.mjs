@@ -103,3 +103,9 @@ test('long files come in parts', async () => {
 	assert.match(await readDrive(get, folders, reach, doc.id), /Part 1 of 2/);
 	assert.match(await readDrive(get, folders, reach, doc.id, 9), /Part 2 of 2\.\n<file>\nEND\n/);
 });
+
+test('asked for payroll, Atlas is told it is kept out', async () => {
+	const told = await searchDrive(get, folders, reachOf(folders, EXEC, OWN, projects), 'payroll');
+	assert.match(told, /kept out of Atlas for everyone/);
+	assert.ok(!told.includes('payroll-0001'));
+});

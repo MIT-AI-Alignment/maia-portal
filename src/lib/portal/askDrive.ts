@@ -109,7 +109,8 @@ export async function searchDrive(get: Get, folders: Folder[], reach: Reach, wor
 	const asked = String(words ?? '').trim().slice(0, 200);
 	if (!asked) return 'Say what to look for.';
 	const found = await files(get, folders, reach, `fullText contains ${quoted(asked)}`);
-	return found.length ? found.slice(0, 12).map(file => `- ${line(folders, file)}`).join('\n') : NONE;
+	const listed = found.length ? found.slice(0, 12).map(file => `- ${line(folders, file)}`).join('\n') : NONE;
+	return /payroll/i.test(asked) ? `${listed}\nThe payroll sheet is kept out of Atlas for everyone. If they want it or what is in it, say that, and don't piece it together from other files.` : listed;
 }
 
 /** How much of a file is handed over at once, in characters. */
