@@ -192,7 +192,8 @@ const questions: Question[] = [
 	{ id: 'q-below-70', topic: 'AI', title: 'Will OpenAI disclose a model below 0.70 log-perplexity by December 31?', detail: 'On the same internal held-out set the post describes.', closes: '2026-12-20T23:59:00-05:00' },
 	{ id: 'q-week8', topic: 'MAIA', title: 'Will every cohort reach 75% Week 8 form completion?', detail: 'Portal weekly forms submitted by December 1.', closes: '2026-11-30T23:59:00-05:00' },
 	{ id: 'q-capstone', topic: 'MAIA', title: 'Will the capstone showcase have 45 or more check-ins?', detail: 'Portal check-ins on December 1.', closes: '2026-11-30T23:59:00-05:00' },
-	{ id: 'q-spring', topic: 'MAIA', title: 'Will Spring 2027 AISF interest sign-ups pass 150 by December 31?', detail: 'Interest form responses, deduplicated by email.', closes: '2026-12-20T23:59:00-05:00' }
+	{ id: 'q-spring', topic: 'MAIA', title: 'Will Spring 2027 AISF interest sign-ups pass 150 by December 31?', detail: 'Interest form responses, deduplicated by email.', closes: '2026-12-20T23:59:00-05:00' },
+	{ id: 'q-first-meeting', topic: 'MAIA', title: 'Will the first member meeting of the spring have 40 or more check-ins?', detail: 'Portal check-ins by the end of the meeting.', closes: '2027-02-08T23:59:00-05:00', at: '2026-12-19T15:00:00-05:00', authorId: 'praman' }
 ];
 
 // Each example forecaster gets a fixed skill; better forecasters lean further toward what happened.
@@ -205,7 +206,7 @@ for (const p of people) {
 		const truth = q.outcome === undefined ? unit('lean' + q.id) : q.outcome ? 1 : 0;
 		const raw = 0.5 + (truth - 0.5) * skill * 1.4 + (noise - 0.5) * 0.5;
 		const probability = Math.min(0.97, Math.max(0.03, Math.round(raw * 20) / 20));
-		forecasts.push({ questionId: q.id, personId: p.id, p: probability, at: q.closes.slice(0, 10) });
+		forecasts.push({ questionId: q.id, personId: p.id, p: probability, at: q.at ?? q.closes.slice(0, 10) });
 	}
 }
 

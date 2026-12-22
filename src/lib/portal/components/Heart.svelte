@@ -4,13 +4,13 @@
 	import { db, heart, heartPulse, me, peopleById } from '../store';
 	import type { Project, Pulse } from '../model';
 
-	/** A project update, or `on`: `event:<id>` or `post:<id>`. */
+	/** A project update, or `on`: `event:<id>`, `post:<id>` or `question:<id>`. */
 	export let project: Project | undefined = undefined;
 	export let item: Pulse | undefined = undefined;
 	export let on = '';
 
 	$: hearts = (item ? item.hearts : $db.hearts?.[on]) ?? [];
-	$: what = item ? 'update' : on.startsWith('post:') ? 'post' : 'event';
+	$: what = item ? 'update' : on.startsWith('post:') ? 'post' : on.startsWith('question:') ? 'question' : 'event';
 	const press = () => (project && item ? heartPulse(project.id, item.due) : heart(on));
 	$: mine = !!$me && hearts.includes($me.id);
 	$: names = hearts.map(id => (id === $me?.id ? 'You' : $peopleById.get(id)?.name ?? 'Someone')).sort((a, b) => Number(b === 'You') - Number(a === 'You') || a.localeCompare(b));

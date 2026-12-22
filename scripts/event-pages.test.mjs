@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { eventPageUrl, readEventPage, shortEventSummary, fetchEventPage, enrichEventPages } from '../src/lib/server/eventPages.ts';
+import { eventPageUrl, readEventPage, shortEventSummary, fetchEventPage, enrichEventPages, eventPages } from '../src/lib/server/eventPages.ts';
 import { getEventMedia } from '../src/lib/eventMedia.ts';
 
 const partiful = 'https://partiful.com/e/TestEvent';
@@ -108,4 +108,22 @@ test('curated local media is retained over automatically imported artwork', () =
  const row = { ...event(), id: '67nup42v5rga1hd39984n05da5@google.com/2026-10-14', media: { imageUrl: image, imageAlt: 'Imported cover', kind: 'artwork' } };
  assert.match(getEventMedia(row).imageUrl, /^\/images\/events\/boba-representative.jpg/);
  assert.equal(getEventMedia(event()), undefined);
+});
+
+test('sign-ups are read only where the page shows them, and a failed refresh keeps the last ones', async () => {
+ const page = event => `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: { pageProps: { event: { description: 'A talk.', ...event } } } })}</script>`;
+ assert.equal(readEventPage(page({ showGuestCount: true, goingGuestCount: 14, approvedGuestCount: 0 }), partiful).going, 14);
+ assert.equal(readEventPage(page({ showGuestCount: true, goingGuestCount: 0, approvedGuestCount: 150 }), partiful).going, 150);
+ assert.equal(readEventPage(page({ showGuestCount: false, goingGuestCount: 14 }), partiful).going, undefined);
+ const url = 'https://partiful.com/e/CountTest';
+ let going = 3, reads = 0;
+ const fetch = async () => (reads++, going < 0 ? new Response('', { status: 503 }) : new Response(page({ showGuestCount: true, goingGuestCount: going }), { headers: { 'content-type': 'text/html' } }));
+ const count = async maxAge => (await eventPages([url, 'https://example.com/x', undefined], fetch, { maxAge })).get(url)?.going;
+ assert.equal(await count(60000), 3);
+ going = 5;
+ assert.equal(await count(60000), 3);
+ assert.equal(await count(0), 5);
+ going = -1;
+ assert.equal(await count(0), 5);
+ assert.equal(reads, 3);
 });

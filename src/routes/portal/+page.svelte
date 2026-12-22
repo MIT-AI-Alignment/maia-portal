@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Home: one timeline from now on (home.ts). Things waiting on you sit at Now or at their deadline, the
-	// next event opens up as a ticket, and the next two weeks follow as stops on the line. What happened at
-	// MAIA lately is the feed under it (feed.ts).
+	// next event opens up as a ticket, and the next two weeks follow as stops on the line. All that sits beside
+	// the feed (feed.ts), which is most of the page.
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import EventRow from '$lib/portal/components/EventRow.svelte';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
@@ -91,9 +91,11 @@
 	{/if}
 
 	<div class="home">
-		<section class="next" aria-label="Your next event">
-			<h2 class="head">{next ? whenLabel(next.start) : 'Next'}</h2>
-			{#if next && poster}
+	<aside class="soon">
+		{#if next || rest.length}
+		{#if next}<section class="next" aria-label="Your next event">
+			<h2 class="head">{whenLabel(next.start)}</h2>
+			{#if poster}
 				<article class="ticket {lookOf(next)}" class:pic={!!next.poster} style:--img={next.poster ? `url('${next.poster}')` : null}>
 					<div class="art">
 						<div class="top">
@@ -129,10 +131,8 @@
 						<div class="row"><EventRow event={next} lead="none" titled={false} detailed={false} compact /></div>
 					</div>
 				</article>
-			{:else}
-				<p class="p-card none">Nothing in the next two weeks.</p>
 			{/if}
-		</section>
+		</section>{/if}
 
 		<section class="week" aria-label="Coming up">
 			<h2 class="head">Coming up</h2>
@@ -158,9 +158,17 @@
 				<a class="p-link p-small" href="/portal/events/">All events</a>
 			</p>
 		</section>
-	</div>
+		{:else}
+			<section class="week" aria-label="Coming up">
+				<h2 class="head">Coming up</h2>
+				<p class="none">{data.calendarFailed ? 'A MAIA calendar could not be loaded, so some events may be missing.' : 'Nothing in the next two weeks.'}</p>
+				<p class="more"><a class="p-link p-small" href="/portal/events/">All events</a></p>
+			</section>
+		{/if}
+	</aside>
 
 	<Feed {person} {forum} {schedule} />
+	</div>
 </div>
 
 <style>
@@ -170,11 +178,17 @@
 	.answers h3 { margin: 12px 0 2px; font-size: 13.5px; font-weight: 600; }
 	.answers p { margin: 0; white-space: pre-wrap; color: color-mix(in srgb, var(--maia-ink) 78%, transparent); }
 
-	/* Next event (the ticket) beside what is coming up; At MAIA underneath. */
-	.home { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; max-width: 1180px; }
-	@media (max-width: 1000px) { .home { grid-template-columns: minmax(0, 1fr); max-width: 680px; } }
+	/* The feed is the page. What is next stays in view beside it, or above it where there is no room beside. */
+	.home { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 24px 48px; align-items: start; margin-top: 8px; }
+	.home > :global(.feed) { grid-column: 1; grid-row: 1; }
+	.soon { position: sticky; top: 28px; grid-column: 2; grid-row: 1; display: flex; flex-direction: column; gap: 24px; min-width: 0; max-height: calc(100vh - 56px); overflow-y: auto; scrollbar-width: thin; }
+	@media (max-width: 1080px) {
+		.home { grid-template-columns: minmax(0, 1fr); max-width: 680px; }
+		.home > :global(.feed) { grid-row: 2; }
+		.soon { position: static; grid-column: 1; max-height: none; overflow: visible; }
+	}
 	.head { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--maia-muted); }
-	.none { margin: 0; padding: 16px; color: var(--maia-muted); font-size: 14.5px; }
+	.none { margin: 0; color: var(--maia-muted); font-size: 14.5px; }
 
 	.ticket { --tint: var(--maia-action); border: 1px solid color-mix(in srgb, var(--tint) 40%, var(--maia-border)); border-radius: 12px; overflow: hidden; background: var(--maia-card); }
 	.ticket.aisf { --tint: #2f9a72; }

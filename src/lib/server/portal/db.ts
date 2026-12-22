@@ -24,7 +24,9 @@ export function sql(): postgres.Sql {
 const quote = (name: string) => `"${name.replace(/"/g, '""')}"`;
 
 export async function load(tx: Sql): Promise<Database> {
-	const lists = await Promise.all(NAMES.map(name =>
+	const known = await tableColumns(tx);
+	// Code can reach a deployment before its migration has run. A table still to be made reads as empty, so the portal stays up.
+	const lists = await Promise.all(NAMES.map(name => !known.has(name) ? [] :
 		tx.unsafe<{ doc: Row }[]>(
 			`select jsonb_strip_nulls(to_jsonb(t) - '_seq') as doc from portal.${quote(name)} t order by _seq ${TABLES[name].newestFirst ? 'desc' : 'asc'}`
 		)));
@@ -51,6 +53,8 @@ function tableColumns(tx: Sql) {
 		.then(found => {
 			const map = new Map<string, string[]>();
 			for (const { table_name, column_name } of found) map.set(table_name, [...(map.get(table_name) ?? []), column_name]);
+			// Looked up again next time while a table is missing, so one that is added is found.
+			if (NAMES.some(name => !map.has(name))) columns = undefined;
 			return map;
 		});
 	return columns;

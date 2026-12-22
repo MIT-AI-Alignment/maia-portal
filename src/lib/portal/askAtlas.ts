@@ -199,7 +199,7 @@ function projects(d: Database, person: Person, scope: Scope, origin: string, wan
 		...(scope.kind !== 'project' && leadsProject(p, person) && p.requestIds.length ? [`Asked to join: ${p.requestIds.map(name).join(', ')}`] : []),
 		`Hours logged since the project started: ${each(total) || 'none'}.`,
 		...(byTerm.size > 1 ? [`Hours by term: ${[...byTerm].map(([term, some]) => `${term}: ${each(some)}`).join('; ')}.`] : []),
-		...(hasPulse(p) ? [`Project update, the summary due every second Sunday of the semester: ${!pulseNow(p, now).due ? 'none is due until next semester' : pulseNow(p, now).late ? `the one due ${pulseNow(p, now).due} is late` : `the next is due ${pulseNow(p, now).due}${pulseNow(p, now).written ? ', already written' : ''}`}.`] : []),
+		...(hasPulse(p) ? [`Project update, the summary due on the 1st and 15th: ${pulseNow(p, now).late ? `the one due ${pulseNow(p, now).due} is late` : `the next is due ${pulseNow(p, now).due}${pulseNow(p, now).written ? ', already written' : ''}`}.`] : []),
 		...pulses(p).slice(0, 6).map(one => `- Update for ${one.due}, ${name(one.by)}: ${cut(one.text, 600)}`),
 		'Latest activity:', ...entries.slice(0, 15).map(entry => `- [entry ${entry.id}] ${entry.date}, ${name(entry.authorId)}${entry.hours ? `, ${entry.hours} h` : ''}: ${cut(entry.text, 200)}`)
 	];

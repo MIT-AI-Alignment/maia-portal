@@ -14,9 +14,9 @@ const past = [
 	{ id: 'c', title: 'Later', start: '2027-01-05T22:00:00Z' }
 ];
 
-test('updates, past events and posts are one list, newest first', () => {
+test('updates, past events, posts and forecasts are one list, newest first', () => {
 	const feed = homeFeed(d, by('organizer'), past, true, now);
-	assert.deepEqual([...new Set(feed.map(e => e.kind))].sort(), ['event', 'post', 'update']);
+	assert.deepEqual([...new Set(feed.map(e => e.kind))].sort(), ['event', 'post', 'question', 'update']);
 	assert.deepEqual(feed.map(e => e.at), feed.map(e => e.at).sort().reverse());
 	assert.equal(new Set(feed.map(e => e.id)).size, feed.length);
 	assert.deepEqual(feed.filter(e => e.kind === 'event').map(e => e.event.title), ['Tony Wang'], 'nothing still to come, and no deadlines');
@@ -49,4 +49,16 @@ test('events and posts can be hearted and unhearted, only by people who can see 
 	const hidden = { ...d, events: [{ ...d.events[0], id: 'secret', audience: 'exec' }] };
 	assert.equal(ACTIONS.heart({ d: hidden, me: member }, 'event:secret'), undefined);
 	for (const bad of ['post:nope', 'event:anything', 'x', null]) assert.equal(ACTIONS.heart({ d, me: organizer }, bad), undefined);
+});
+
+test('open and resolved forecasting questions are in the feed, closed ones waiting for an answer are not', () => {
+	const organizer = by('organizer');
+	const ask = (id, more) => ({ id, title: id, detail: '', topic: 'AI', closes: '2027-03-01T00:00:00Z', ...more });
+	const questions = [ask('open', { at: '2026-12-20T00:00:00Z' }), ask('old', {}), ask('waiting', { closes: '2026-12-01T00:00:00Z' }), ask('done', { closes: '2026-11-01T00:00:00Z', outcome: true, resolvedAt: '2026-11-20' })];
+	const db = { ...d, questions, forecasts: [{ questionId: 'old', personId: 'x', p: 0.5, at: '2026-10-02' }] };
+	const shown = forum => homeFeed(db, organizer, [], forum, now).filter(e => e.kind === 'question').map(e => [e.question.id, e.at.slice(0, 10)]);
+	assert.deepEqual(shown(true), [['open', '2026-12-20'], ['done', '2026-11-20'], ['old', '2026-10-02']]);
+	assert.deepEqual(shown(false), []);
+	assert.deepEqual(ACTIONS.heart({ d: db, me: organizer }, 'question:open').hearts['question:open'], [organizer.id]);
+	assert.equal(ACTIONS.heart({ d: db, me: by('member') }, 'question:open'), undefined, 'the forum is closed to members');
 });

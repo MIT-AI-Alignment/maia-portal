@@ -1,7 +1,8 @@
 <script lang="ts">
 	import DateField from '$lib/portal/components/DateField.svelte';
+	import ForecastControl from '$lib/portal/components/ForecastControl.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
-	import { askQuestion, db, me, placeForecast, removeQuestion, resolveQuestion } from '$lib/portal/store';
+	import { askQuestion, db, me, removeQuestion, resolveQuestion } from '$lib/portal/store';
 	import Select from '$lib/portal/components/Select.svelte';
 	import { can, type Question } from '$lib/portal/model';
 	import { MINIMUM_RESOLVED, brier, mean, median, scored, standings } from '$lib/portal/brier';
@@ -12,8 +13,6 @@
 	export let asking = false;
 
 	const nowIso = new Date().toISOString();
-	// Slider positions that have not been saved yet, by question id.
-	let drafts: Record<string, number> = {};
 
 	$: person = $me!;
 	$: canResolve = can(person.role, 'resolve');
@@ -52,14 +51,6 @@
 		asking = false;
 	}
 	const pickTopic = (value: unknown) => (question.topic = value as 'AI' | 'MAIA');
-
-	const value = (id: string, saved: Map<string, number>, pending: Record<string, number>) =>
-		Math.round((pending[id] ?? saved.get(id) ?? 0.5) * 100);
-	function save(id: string) {
-		placeForecast(id, drafts[id] ?? mine.get(id) ?? 0.5);
-		delete drafts[id];
-		drafts = drafts;
-	}
 </script>
 
 	{#if asking}
@@ -90,41 +81,15 @@
 					{#each open as question (question.id)}
 						{@const closed = question.closes < nowIso}
 						{@const stats = crowd(question)}
-						{@const current = value(question.id, mine, drafts)}
 						{@const forecast = mine.has(question.id)}
 						<article class="p-card" id={question.id}>
 							<div class="p-pad">
 								<h3 class="title">{question.title}</h3>
 								<p class="p-small p-muted meta">{question.topic}, {closed ? 'closed' : 'closes'} {shortDay(question.closes)}{#if question.authorId}, asked by <Who id={question.authorId} fallback="a member" />{/if}</p>
 								<p class="p-small p-muted detail">{question.detail}</p>
-								<div class="control" class:unset={!forecast && drafts[question.id] === undefined}>
-									<output class="p-num" for="range-{question.id}">{current}<span>%</span></output>
-									<div class="track">
-										<input
-											id="range-{question.id}" type="range" min="1" max="99" value={current} disabled={closed}
-											style="--fill: {current}%" aria-label="Your probability for: {question.title}"
-											on:input={event => (drafts = { ...drafts, [question.id]: Number(event.currentTarget.value) / 100 })}
-										/>
-										{#if forecast && stats.median !== undefined}
-											<span class="median" style="left: {stats.median * 100}%" title="Community median {percent(stats.median)}"></span>
-										{/if}
-										<div class="ends p-small p-muted"><span>No</span><span>Yes</span></div>
-									</div>
-									{#if !closed}
-										<button title="Save your probability for this question. You can change it until it closes." type="button" class="p-btn primary" disabled={drafts[question.id] === undefined && forecast} on:click={() => save(question.id)}>
-											{forecast ? 'Update' : 'Forecast'}
-										</button>
-									{/if}
-								</div>
+								<ForecastControl {question} />
 							</div>
 							<footer class="p-small p-muted">
-								<span>
-									{#if forecast}
-										Community median <span class="p-num">{stats.median === undefined ? 'n/a' : percent(stats.median)}</span> across {count(stats.count, 'forecast')}{#if drafts[question.id] !== undefined}, unsaved change{/if}
-									{:else}
-										{count(stats.count, 'forecast')} so far. The median shows after you forecast.
-									{/if}
-								</span>
 								<span class="foot-right">
 									{#if question.authorId === person.id && stats.count === (forecast ? 1 : 0) && !canResolve}
 										<button title="Take your question back. Only possible before others forecast it." type="button" class="p-btn small quiet" on:click={() => removeQuestion(question.id)}>Withdraw</button>
@@ -252,25 +217,8 @@
 
 
 	.how { list-style: disc; margin: 0; padding-left: 34px; display: flex; flex-direction: column; gap: 6px; }
-	.control { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 16px; align-items: center; margin-top: 14px; }
-	output { font-size: 28px; font-weight: 500; letter-spacing: -0.03em; line-height: 1; }
-	output span { font-size: 15px; color: var(--maia-muted); margin-left: 1px; }
-	.unset output { color: var(--maia-muted); }
-	.track { position: relative; padding-top: 6px; }
-	input[type='range'] {
-		appearance: none; -webkit-appearance: none; display: block; width: 100%; height: 6px; border-radius: 3px; cursor: pointer;
-		background: linear-gradient(to right, var(--maia-accent) var(--fill), var(--maia-border) var(--fill));
-	}
-	.unset input[type='range'] { background: var(--maia-border); }
-	input[type='range']::-webkit-slider-thumb {
-		-webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--maia-card); border: 2px solid var(--maia-accent);
-	}
-	input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--maia-card); border: 2px solid var(--maia-accent); }
-	input[type='range']:focus-visible { outline: 2px solid var(--maia-accent); outline-offset: 4px; }
-	input[type='range']:disabled { cursor: default; opacity: 0.6; }
-	.median { position: absolute; top: 1px; width: 2px; height: 16px; margin-left: -1px; background: var(--maia-ink); pointer-events: none; }
-	.ends { display: flex; justify-content: space-between; margin-top: 6px; }
-	footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; min-height: 40px; padding: 6px 16px; }
+	footer { display: flex; justify-content: flex-end; padding: 0 16px 10px; }
+	footer:not(:has(button, summary)) { display: none; }
 	.foot-right, .more { display: inline-flex; align-items: center; gap: 10px; }
 	.resolve { display: inline-flex; align-items: center; gap: 6px; }
 	.resolve summary { cursor: pointer; font-weight: 600; list-style: none; }
@@ -292,7 +240,5 @@
 	tr.me td { background: var(--p-mark); }
 	@media (max-width: 520px) {
 		.askrow { grid-template-columns: 1fr; }
-		.control { grid-template-columns: 64px minmax(0, 1fr); }
-		.control .p-btn { grid-column: 1 / -1; }
 	}
 </style>

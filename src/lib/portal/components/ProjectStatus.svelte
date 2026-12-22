@@ -31,7 +31,7 @@
 		{#if live}
 			<div class="side">
 				{#if now.open}<DueMark size={20} />{/if}
-				<span class="p-small" class:p-warn={now.late} class:p-muted={!now.late}>{!now.due ? 'None due until next semester' : now.late ? `${shortDay(now.due)} is late` : now.written ? `${shortDay(now.due)} is written` : `Due ${shortDay(now.due)}`}</span>
+				<span class="p-small" class:p-warn={now.late} class:p-muted={!now.late}>{now.late ? `${shortDay(now.due)} is late` : now.written ? `${shortDay(now.due)} is written` : `Due ${shortDay(now.due)}`}</span>
 				{#if writes && now.due && !now.written}<PostButton title="Write the update due {shortDay(now.due)}" on:click={() => write(project, now.due)} />{/if}
 			</div>
 		{/if}

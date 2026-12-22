@@ -1,6 +1,7 @@
 import type { CalendarEvent } from '../events';
 
-export type EventPageMetadata = { description?: string; imageUrl?: string; sourceUrl: string };
+/** `going` is how many people have signed up, when the page shows that to anyone who opens it. */
+export type EventPageMetadata = { description?: string; imageUrl?: string; going?: number; sourceUrl: string };
 type Fetch = typeof globalThis.fetch;
 type CacheEntry = { value: EventPageMetadata; refreshedAt: number };
 const cache = new Map<string, CacheEntry>();
@@ -62,6 +63,12 @@ function attributes(tag: string): Record<string, string> {
  return attrs;
 }
 
+/** Undefined when none of them is a count. */
+function total(...counts: unknown[]): number | undefined {
+ const known = counts.filter((count): count is number => Number.isInteger(count) && (count as number) >= 0);
+ return known.length ? known.reduce((sum, count) => sum + count, 0) : undefined;
+}
+
 export function readEventPage(html: string, sourceUrl: string): EventPageMetadata | undefined {
  const canonical = eventPageUrl(sourceUrl);
  if (!canonical) return;
@@ -70,7 +77,7 @@ export function readEventPage(html: string, sourceUrl: string): EventPageMetadat
   const attrs = attributes(match[0]);
   if (attrs.property || attrs.name) meta[attrs.property ?? attrs.name] = attrs.content;
  }
- let description: unknown, image: unknown;
+ let description: unknown, image: unknown, going: number | undefined;
  for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) {
   const attrs = attributes(match[1]);
   try {
@@ -81,8 +88,11 @@ export function readEventPage(html: string, sourceUrl: string): EventPageMetadat
      description = event?.description ?? description;
      // OG artwork uses the public image CDN rather than a signed upload URL.
      image = meta['og:image'] ?? event?.image?.url ?? event?.image?.upload?.url ?? image;
+     // People let in to an event that takes applications are counted as approved, not going.
+     if (event?.showGuestCount === true) going = total(event.goingGuestCount, event.approvedGuestCount);
     } else {
-     const event = data?.props?.pageProps?.initialData?.data?.event;
+     const page = data?.props?.pageProps?.initialData?.data, event = page?.event;
+     if (event?.show_guest_list === true) going = total(page.guest_count);
      description = event?.description ?? description;
      image = event?.cover_url ?? image;
     }
@@ -103,7 +113,8 @@ export function readEventPage(html: string, sourceUrl: string): EventPageMetadat
  const result = {
   sourceUrl: canonical,
   description: plainText(description) ?? plainText(meta['og:description']) ?? plainText(meta.description),
-  imageUrl: safeImage(image) ?? safeImage(meta['og:image'])
+  imageUrl: safeImage(image) ?? safeImage(meta['og:image']),
+  ...(going === undefined ? {} : { going })
  };
  // Login/challenge pages must never replace real event descriptions.
  if (result.description && /^(?:partiful|luma|lu\.ma)\s*[|–-]|^you(?:'|’)re invited|^discover (?:local )?events|^sign (?:in|up)/i.test(result.description)) {
@@ -158,6 +169,26 @@ export async function fetchEventPage(sourceUrl: string, fetch: Fetch, signal: Ab
   for (const chunk of chunks) { body.set(chunk, offset); offset += chunk.length; }
   return readEventPage(new TextDecoder().decode(body), url);
  }
+}
+
+/** What each of these pages says, by its normalized address (`eventPageUrl`). A copy older than `maxAge` is read again;
+ * the last good copy is used when that fails. */
+export async function eventPages(urls: (string | undefined)[], fetch: Fetch, options: { maxAge: number; budgetMs?: number }): Promise<Map<string, EventPageMetadata>> {
+ const sources = [...new Set(urls.map(eventPageUrl).filter((url): url is string => !!url))];
+ const signal = AbortSignal.timeout(options.budgetMs ?? 5000);
+ const stale = sources.filter(url => Date.now() - (cache.get(url)?.refreshedAt ?? 0) >= options.maxAge);
+ let next = 0;
+ const worker = async () => {
+  while (next < stale.length && !signal.aborted) {
+   const url = stale[next++];
+   try {
+    const data = await fetchEventPage(url, fetch, signal);
+    if (data) cache.set(url, { value: { ...cache.get(url)?.value, ...Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined)), sourceUrl: url }, refreshedAt: Date.now() });
+   } catch { /* The last good copy, if any, stays. */ }
+  }
+ };
+ await Promise.all(Array.from({ length: Math.min(4, stale.length) }, worker));
+ return new Map(sources.flatMap(url => { const held = cache.get(url); return held ? [[url, held.value]] : []; }));
 }
 
 export async function enrichEventPages(

@@ -49,7 +49,15 @@ function write(key: string, value: unknown) {
 export const live = writable(false);
 /** Set when the server refuses or cannot save a change. */
 export const syncError = writable('');
-export const db = writable<Database>(read<Database>(DB_KEY) ?? seed());
+/** The copy kept in this browser, with any example questions added since it was saved. */
+function kept(): Database | undefined {
+	const saved = read<Database>(DB_KEY);
+	if (!saved) return;
+	const examples = seed();
+	const added = examples.questions.filter(q => q.at && !saved.questions.some(old => old.id === q.id));
+	return { ...saved, questions: [...saved.questions, ...added], forecasts: [...saved.forecasts, ...examples.forecasts.filter(f => added.some(q => q.id === f.questionId))] };
+}
+export const db = writable<Database>(kept() ?? seed());
 export const sessionId = writable<string | null>(read<string>(SESSION_KEY) ?? null);
 db.subscribe(value => write(DB_KEY, value));
 sessionId.subscribe(value => write(SESSION_KEY, value));

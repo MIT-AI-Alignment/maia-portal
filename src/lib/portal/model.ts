@@ -257,6 +257,8 @@ export type Question = {
 	closes: string;
 	outcome?: boolean;
 	resolvedAt?: string;
+	/** When it was asked. Older questions have none. */
+	at?: string;
 	/** Who asked it. Questions from before members could ask have none. */
 	authorId?: string;
 };
@@ -644,7 +646,7 @@ export type Database = {
 	events: PortalEvent[];
 	rsvps: Record<string, string[]>;
 	checkins: Record<string, string[]>;
-	/** Who hearted an event or a forum post in Home's feed, by `event:<id>` or `post:<id>`. A project update holds its own. */
+	/** Who hearted an event or a forum post in Home's feed, by `event:<id>`, `post:<id>` or `question:<id>`. A project update holds its own. */
 	hearts?: Record<string, string[]>;
 	posts: Post[];
 	annotations: Annotation[];

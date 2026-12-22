@@ -409,7 +409,7 @@ export const ACTIONS = {
 		if (typeof question.closes !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(question.closes)) return 'Pick the day forecasting closes.';
 		const closes = `${question.closes}T23:59:00-05:00`;
 		if (Date.parse(closes) < Date.parse(now())) return 'The closing day has to be in the future.';
-		return { ...d, questions: [...d.questions, { id: uid(), title, detail, topic: question.topic === 'MAIA' ? 'MAIA' : 'AI', closes, authorId: me.id }] };
+		return { ...d, questions: [...d.questions, { id: uid(), title, detail, topic: question.topic === 'MAIA' ? 'MAIA' : 'AI', closes, at: now(), authorId: me.id }] };
 	},
 
 	/** Whoever asked a question can take it back until someone else has forecast on it; exec can remove any open one. */
@@ -913,11 +913,12 @@ export const ACTIONS = {
 		return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, pulse: p.pulse!.map(item => (item.due === due ? { ...item, hearts: toggle(item.hearts, me.id) } : item)) } : p)) };
 	},
 
-	/** Heart an event or a forum post in Home's feed, or take the heart back. `on` is `event:<id>` or `post:<id>`. */
+	/** Heart an event, a forum post or a forecasting question in Home's feed, or take the heart back. `on` is `event:<id>`, `post:<id>` or `question:<id>`. */
 	heart({ d, me }: Ctx, on: string): Out {
-		const [, kind, id] = (typeof on === 'string' && on.length <= 300 && on.match(/^(event|post):(.+)$/)) || [];
+		const [, kind, id] = (typeof on === 'string' && on.length <= 300 && on.match(/^(event|post|question):(.+)$/)) || [];
 		if (!kind) return;
 		if (kind === 'post' && (notOpenFor(me.role) || !d.posts.some(p => p.id === id))) return;
+		if (kind === 'question' && (notOpenFor(me.role) || !d.questions.some(q => q.id === id))) return;
 		if (kind === 'event') {
 			// Calendar events are not in the database: theirs is the calendar's id and the day, "abc@google.com/2026-11-23".
 			const event = d.events.find(e => e.id === id);
