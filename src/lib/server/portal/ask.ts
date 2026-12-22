@@ -326,7 +326,7 @@ const NOTES_PLACE = `This is #exec-atlas, exec's channel for working with you: q
 - A question or request you could deal with, such as application status, projects, hours, events, AISF, forms or the handbook, is for you: answer it, with buttons, as you would anywhere else.
 - Exec talking to each other, thinking aloud or asking a named person something is not for you: call stay_silent. When it could be either and nothing you can look up would help, stay silent.
 To a note or a look-up of a person, reply in one short line that names the person, such as "Saved for Ada Okoro.", with what still needs doing. The note as saved, where it is kept, a line of their history and any buttons go under it in the same message. Don't repeat, judge or add to what they said about the person.`;
-const NOTES_ELSEWHERE = 'The asker is exec, so you can look someone up with person_history. Use save_person_note only when they ask you to note or record something about a person.';
+const NOTES_ELSEWHERE = 'The asker is exec, so you can look someone up with person_history. Use save_person_note only when they ask you to note or record something about a person. The note itself is shown under your reply, so say in a few words that it is saved for that person and leave out what it says.';
 
 /** What Claude is told about where it was asked. */
 const PLACE: Record<Scope['kind'], string> = {
