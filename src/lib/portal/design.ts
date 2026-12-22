@@ -84,12 +84,9 @@ export type Design = {
 	// Flags: what is coming up, top right
 	flagAlpha: number;
 	flagBlur: number;
-	flagEdge: 'accent' | 'rim' | 'none';
 	flagRadius: number;
 	flagWidth: number;
 	flagSpot: FlagSpot;
-	flagIcon: 'circle' | 'square' | 'none';
-	flagPole: boolean;
 	flagGlow: number;
 	// Corners
 	rCard: number;
@@ -211,7 +208,7 @@ export const CURRENT: Design = {
 	sideBlur: 24, floatSide: false, rSide: 20, sideGap: 12, sideLines: true, navSize: 13.5, navPad: 8, navGap: 2, pill: 'fill', pillStrength: 15, icons: 'muted',
 	brand: 'text', showMark: true, markSize: 30, brandText: 'MIT AI Alignment', fBrand: 'Chakra Petch', wBrand: 600, sBrand: 16, lsBrand: 0, upperBrand: false, gradBrand: false, brandColor: 'ink', sideAsSub: true, logoSize: 38,
 	countStyle: 'soft', countColor: 'red', countSize: 18, countRadius: 9, countWeight: 700,
-	flagAlpha: 78, flagBlur: 18, flagEdge: 'accent', flagRadius: 6, flagWidth: 340, flagSpot: 'top-right', flagIcon: 'circle', flagPole: true, flagGlow: 0,
+	flagAlpha: 78, flagBlur: 18, flagRadius: 6, flagWidth: 340, flagSpot: 'top-right', flagGlow: 0,
 	rCard: 4, rNav: 2, rInput: 3, hInput: 32, sInput: 14,
 	fTitle: 'Chakra Petch', wTitle: 300, sTitle: 30, lsTitle: -20, gradTitle: false, fSub: 'Outfit', wSub: 350, upperSub: true, fBody: 'Chakra Petch', sBody: 15.5,
 	btn: 'glass', secondary: 'outline', rBtn: 1, hBtn: 34, pxBtn: 14, wBtn: 600, upperBtn: false, lsBtn: 0, glowBtn: 0
@@ -330,7 +327,7 @@ ${d.showMark ? `.portal .p-brand::before {
 		: `.portal .p-brand img { height: ${d.logoSize}px; }`;
 	const spot: Record<FlagSpot, string> = {
 		'top-right': '',
-		'bottom-right': '--fl-top: auto; --fl-bottom: 14px;',
+		'bottom-right': '--fl-position: fixed; --fl-top: auto; --fl-bottom: 14px; --fl-stack: column-reverse;',
 		'top-center': '--fl-right: auto; --fl-left: 50%; --fl-shift: translateX(-50%);'
 	};
 	const countBase = { red: 'var(--p-bad)', accent: 'var(--maia-accent)', custom: 'var(--d-count)' }[d.countColor];
@@ -346,11 +343,9 @@ ${d.showMark ? `.portal .p-brand::before {
 	font-size: ${Math.round(d.countSize * 0.6)}px; font-weight: ${d.countWeight}; padding: 0 ${Math.round(d.countSize / 3.6)}px;
 	${d.countStyle === 'outline' ? `box-shadow: inset 0 0 0 1.5px ${countBase};` : d.countStyle === 'glass' ? `box-shadow: inset 0 1px 0 var(--d-rim), inset 0 0 0 1px color-mix(in srgb, ${countBase} 50%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);` : ''}
 }`;
-	const flagEdge = { accent: 'color-mix(in srgb, var(--maia-accent) 45%, var(--maia-border))', rim: 'var(--d-rim)', none: 'transparent' }[d.flagEdge];
 	const flags = `.portal {
-	--fl-bg: var(--d-flag); --fl-border: ${flagEdge}; --fl-radius: ${d.flagRadius}px; --fl-width: ${d.flagWidth}px;
-	--fl-blur: blur(${d.flagBlur}px) saturate(1.4); --fl-mark-radius: ${d.flagIcon === 'square' ? '8px' : '50%'}; --fl-mark: ${d.flagIcon === 'none' ? 'none' : 'grid'};
-	--fl-pole: ${d.flagPole ? 'block' : 'none'};
+	--fl-bg: var(--d-flag); --fl-radius: ${d.flagRadius}px; --fl-width: ${d.flagWidth}px;
+	--fl-blur: blur(${d.flagBlur}px) saturate(1.4);
 	${spot[d.flagSpot]}
 }`;
 

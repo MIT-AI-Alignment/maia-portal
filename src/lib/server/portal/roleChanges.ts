@@ -11,23 +11,16 @@ import { dayKey } from '$lib/portal/format';
 import { involvementTerm } from '$lib/portal/involvement';
 import { Refused } from './act';
 import { load, sql } from './db';
-import { headers, quote, recordsOf } from './maiaPeople';
+import { HISTORY, INVOLVEMENT, airtable, list } from './maiaBase';
+import { quote, recordsOf } from './maiaPeople';
 
-const BASE = 'appsXTn00J4MHSPWb';
-const INVOLVEMENT = 'tblJ6u9Y7XQgLeXni';
-const HISTORY = 'tblJkAJFjLUfOyBLt';
 const PROGRAM: Record<Role, string> = { fellow: 'AISF', member: 'Membership', organizer: 'Organizing', exec: 'Organizing' };
 
 type Row = { id: string; fields: Record<string, unknown> };
 type Account = { id: string; email: string; name: string };
 
-async function airtable(table: string, search = '', init: RequestInit = {}) {
-	const response = await fetch(`https://api.airtable.com/v0/${BASE}/${table}${search}`, { ...init, headers: headers(), signal: AbortSignal.timeout(15000) });
-	if (!response.ok) throw new Error(`Airtable responded ${response.status}: ${(await response.text()).slice(0, 200)}`);
-	return (await response.json()) as { records: Row[] };
-}
 const append = async (table: string, fields: Record<string, unknown>) =>
-	(await airtable(table, '', { method: 'POST', body: JSON.stringify({ records: [{ fields }] }) })).records[0];
+	((await airtable(table, { method: 'POST', body: JSON.stringify({ records: [{ fields }] }) })) as { records: Row[] }).records[0];
 
 /** The one MAIA People record for a portal account. */
 async function recordOf(person: Account): Promise<Row> {
@@ -43,7 +36,7 @@ async function involvement(record: Row, by: Row, byName: string, role: Role, tod
 	const links = (record.fields.Involvement as string[] | undefined) ?? [];
 	if (links.length) {
 		const formula = `AND({Role} = ${quote(label)}, {Term} = ${quote(term)}, OR(${links.map(id => `RECORD_ID() = ${quote(id)}`).join(', ')}))`;
-		const held = (await airtable(INVOLVEMENT, `?${new URLSearchParams({ filterByFormula: formula })}`)).records;
+		const held = await list(INVOLVEMENT, formula, ['Role', 'Term']);
 		if (held.length) return held[0].id;
 	}
 	return (await append(INVOLVEMENT, {
@@ -75,7 +68,7 @@ export async function recordRoleChange(byId: string, args: unknown[]): Promise<v
 			Person: [record.id], 'MAIA ID': maiaId, Kind: 'Role', Program: PROGRAM[role], Term: term, Date: today, 'Date Precision': 'Exact day',
 			Detail: `${ROLES[role].label}, was ${ROLES[person.role].label}, changed by ${by.name} (${byRecord.fields['MAIA ID']})`,
 			'Source Base': 'MAIA People', 'Source Table': row ? 'Involvement' : 'Portal',
-			...(row ? { 'Source Record': `https://airtable.com/${BASE}/${INVOLVEMENT}/${row}` } : {}),
+			...(row ? { 'Source Record': `${INVOLVEMENT.replace('api.airtable.com/v0', 'airtable.com')}/${row}` } : {}),
 			'Source Key': `portal/setRole/${maiaId}/${role}/${new Date().toISOString()}`,
 			'Matched By': 'MAIA ID'
 		});
