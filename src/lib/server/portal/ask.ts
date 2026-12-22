@@ -18,16 +18,22 @@ import { world } from './worlds.ts';
 import { personOfSlack } from './slackPeople.ts';
 import { BOOKS, docUrl } from '../../portal/handbook.ts';
 import { notices } from '../../portal/notices.ts';
-import { answered, CHANGES, formLines, lookUp, narrow, propose, scopeOf, type AskedDeed, type Change, type Channel, type LookUp, type Scope } from '../../portal/askAtlas.ts';
+import { answered, CHANGES, formLines, lookUp, narrow, propose, scopeOf, THINGS, type AskedDeed, type Change, type Channel, type LookUp, type Scope } from '../../portal/askAtlas.ts';
 import { graphic, inWords, type Graphic } from '../../portal/atlasGraphic.ts';
 import { chart, chartInWords, type Chart } from '../../portal/atlasChart.ts';
-import { charted, MEASURES, SPANS, type Asked } from '../../portal/atlasHistory.ts';
+import { AISF_WEEK, charted, MEASURES, SPANS, type Asked } from '../../portal/atlasHistory.ts';
 import { graphicUrl } from './graphic.ts';
 import { addAddress, findPerson, radarReady, saveNote, type Filed } from './radar.ts';
 import { RADAR, together, type Shown } from '../../portal/radar.ts';
 import { WHY_ATLAS } from '../../portal/atlas.ts';
 import { readDrive, reachOf, searchDrive } from '../../portal/askDrive.ts';
 import { calendarsFor } from './calendars.ts';
+import { asksByPerson } from './atlas.ts';
+import { lastSeen } from './seen.ts';
+import { slackChannels } from './slack.ts';
+import { promptness } from '../../portal/promptness.ts';
+import { timeliness } from '../../portal/timeliness.ts';
+import type { Extra } from '../../portal/atlasPages.ts';
 import { drive, driveConfigured, driveFolders, driveList } from './drive.ts';
 import { linkButtons, table, undashed, VOICE, type LinkButton, type Table } from '../../portal/atlasVoice.ts';
 import { dayKey, longDay } from '../../portal/format.ts';
@@ -115,7 +121,7 @@ const SYSTEM = (handbookText: string) => `You are Atlas, the Slack assistant of 
 When someone asks who or what you are, or about your name, say you are Atlas, MAIA's Slack bot, and what you can do for them in one sentence, and add: "${WHY_ATLAS}" Use that line as it is, with nothing added to it, and only when they ask about you or the name.
 
 Where answers come from, in this order:
-1. The look_up tool and the portal facts given with the question: what the portal holds right now, limited to what the asker may see in this place. Use look_up for anything about applications, projects, hours, people, events or AISF, and its over_time for how something went over a period: it goes back as far as the records do. Do not guess a number, and say what period your numbers cover.
+1. The look_up tool and the portal facts given with the question: what the portal holds right now, limited to what the asker may see in this place. It covers every page of the portal, so try it before saying that something isn't recorded. Use look_up for anything about applications, projects, hours, people, events, meetings, AISF, the forum or Admin, and its over_time for how something went over a period: it goes back as far as the records do. When one look-up says less than they asked for, try the others that fit, or the same one with a name. Do not guess a number, and say what period your numbers cover.
 2. The portal's forms, listed below. When someone wants to be reimbursed, get travel funding, get compute, refer someone or give feedback, link the form and say what it asks for.
 3. The handbook below. It is updated by hand, so where it disagrees with the portal or the forms, go by those.${driveConfigured() ? `
 4. MAIA's shared Google Drive, with read_drive_file and search_drive: planning docs, meeting notes, curricula, budgets, sheets, and records and numbers from earlier terms. Every question comes with the list of files the asker may use here. Look down that list on every question that isn't fully answered by the first three, and always when it is about earlier terms, history, totals over the years, plans or decisions, even when the portal has part of the answer. When a file's name fits, open it straight away. Search with one to three words when no name fits but a file might still say. Open a file before you say what is in it. Prefer this school year's files, and give the date when an answer comes from an older one. Where a document and the portal cover the same term, use the portal's number for that term. Add a button that opens the file, named for it.` : ''}
@@ -139,19 +145,39 @@ ${handbookText || '(The handbook could not be read just now. Say so if a questio
 
 /** What over_time and show_chart take to count something from the portal. */
 const PERIOD = {
-	measures: { type: 'array', items: { type: 'string', enum: Object.keys(MEASURES) }, description: 'One to four things to count. hours takes a project, or counts all of them.' },
-	by: { type: 'string', enum: [...SPANS], description: 'Leave it out to have it chosen by the length of the period.' },
+	measures: { type: 'array', items: { type: 'string', enum: Object.keys(MEASURES) }, description: 'One to four things to count. hours takes a project, or counts all of them. aisf_content and aisf_facilitation are the weekly ratings out of 7: they go together, and in a graph of their own beside one of aisf_attendance.' },
+	by: { type: 'string', enum: [...SPANS, AISF_WEEK], description: 'Leave it out to have it chosen by the length of the period.' },
 	from: { type: 'string', description: 'YYYY-MM-DD. Only when they name a period.' }, to: { type: 'string', description: 'YYYY-MM-DD.' }, project: { type: 'string' }
 };
+/** What each look-up covers, page by page. */
+const LOOK_UPS = Object.entries({
+	membership_applications: 'how many are awaiting a decision, reviewed, decided or waiting on facilitators, the past 7 days, each month with outcomes, the acceptance rate and time to a decision. With a name, one application in full: reviews, notes, answers.',
+	projects: 'the list, or with a name one project in full: people, hours, pages and tables, latest activity and entry ids.',
+	hours: 'hours by person and by project over a period, or one person\'s with a name.',
+	recent_activity: 'what people logged, newest first, the last two weeks unless given dates. name is a person or project.',
+	people: 'counts by role, or people by name, role (Exec, Organizer, Member, Fellow) or title. A name gives the profile: studies, bio, involvement by term, projects, AISF and meeting attendance, last visit.',
+	events: 'the next 60 days with event ids, or a period, or a word from the title as name, which also says who is going.',
+	past_events: 'the same for events already held, with who checked in.',
+	member_meetings: 'member meetings coming and held, and which members are behind on them.',
+	aisf: 'cohorts, how many came each week, AISF applications and earlier terms.',
+	aisf_ratings: 'how fellows rated AISF each week, content and facilitation, over all and by cohort. With a cohort or facilitator as name, or a week, also what fellows wrote and the facilitators\' reflections. This is the measure of engagement and quality.',
+	aisf_fellows: 'attendance fellow by fellow, who is drifting away, who stood out, make-ups and cover. name is a fellow, cohort or facilitator.',
+	aisf_applications: 'AISF applications by decision, track, year and course, or one applicant in full with a name.',
+	forum: 'posts, polls with results, and forecasts. With a title as name, one post and its comments.',
+	meetups: 'pairing rounds, Big/Little, and in a direct message the asker\'s own one-on-ones and thanks.',
+	admin: 'dietary needs, office cards, setup checks, who last opened the portal, promptness.',
+	over_time: 'up to four measures by day, week, AISF week, month or term, over everything on record unless given dates.'
+} satisfies Record<(typeof THINGS)[number], string>).map(([what, covers]) => `${what}: ${covers}`).join('\n');
 const TOOLS: Anthropic.Tool[] = [
 	{
 		name: 'look_up',
-		description: 'Reads the portal as the asker may see it in this place. "membership_applications": how many are awaiting a decision, reviewed, decided, waiting on facilitators, and what happened in the past 7 days, how many came in each month with their outcomes, the acceptance rate and the time to a decision, or one applicant by name. "projects": the list, or with a name one project in full, with its people, hours, latest activity and entry ids. "people": counts by role, or people by name, role (Exec, Organizer, Member, Fellow) or title. "events" and "past_events": the next or last 60 days with event ids, or any period with from and to, or a word from the title as name. "aisf": cohorts, attendance, AISF applications and earlier terms. "over_time": how many of up to four measures by day, week, month or term, over everything on record unless given dates.',
+		description: `Reads the portal as the asker may see it in this place.\n${LOOK_UPS}`,
 		input_schema: {
 			type: 'object', additionalProperties: false, required: ['what'],
 			properties: {
-				what: { type: 'string', enum: ['membership_applications', 'projects', 'people', 'events', 'past_events', 'aisf', 'over_time'] },
-				name: { type: 'string', description: 'A project, person, applicant, role or title to look for. Leave it out for the overview.' },
+				what: { type: 'string', enum: [...THINGS] },
+				name: { type: 'string', description: 'What to look for in it: a project, person, applicant, cohort, role or title. Leave it out for the overview.' },
+				week: { type: 'integer', description: 'aisf_ratings only: one week of AISF.' },
 				...PERIOD
 			}
 		}
@@ -177,8 +203,9 @@ const TOOLS: Anthropic.Tool[] = [
 				kind: { type: 'string', enum: ['line', 'bars', 'stacked'], description: 'line: many points over time. bars: up to about ten, or things side by side. stacked: parts that add up to a total for each label.' },
 				...PERIOD,
 				labels: { type: 'array', items: { type: 'string' }, description: 'With series: 2 to 62 labels along the bottom, in order, up to 14 characters, terms as SP\'25.' },
-				series: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['name', 'values'], properties: { name: { type: 'string', description: 'Up to 24 characters.' }, values: { type: 'array', items: { type: 'number' }, description: 'One for each label.' } } } },
-				unit: { type: 'string', enum: ['%'], description: 'With series, when they are percentages.' }
+				series: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['name', 'values'], properties: { name: { type: 'string', description: 'Up to 24 characters.' }, values: { type: 'array', items: { type: ['number', 'null'] }, description: 'One for each label, null where it is not known.' } } } },
+				unit: { type: 'string', enum: ['%'], description: 'With series, when they are percentages.' },
+				outOf7: { type: 'boolean', description: 'With series, when they are ratings out of 7.' }
 			}
 		}
 	},
@@ -344,6 +371,16 @@ async function conversation(event: SlackEvent, atlas: string | undefined): Promi
 	return messages;
 }
 
+/** What Admin and profiles show exec from outside the portal's data: last visits, promptness and Slack's channel names. */
+async function extra(asked: LookUp, all: Database, person: Person, scope: Scope): Promise<Extra | undefined> {
+	if (!(asked.what === 'admin' || (asked.what === 'people' && asked.name)) || !can(person.role, 'approvals') || !['own', 'exec'].includes(scope.kind)) return;
+	const [seen, asks, channels] = await Promise.all([
+		lastSeen().catch(() => undefined), asksByPerson().catch(() => undefined), asked.what === 'admin' ? slackChannels().catch(() => null) : null
+	]);
+	const checkIns = timeliness(all);
+	return { seen, channels, promptness: asks && Object.fromEntries([...new Set([...asks.keys(), ...checkIns.keys()])].map(id => [id, promptness(asks.get(id) ?? [], checkIns.get(id))])) };
+}
+
 /** Answers one message in Slack where it was asked: in the channel, for everyone to skim, or in the thread it is in. */
 export async function answer(event: SlackEvent) {
 	if (!answers() || !event.user || event.bot_id || event.subtype || !event.text) return;
@@ -358,8 +395,14 @@ export async function answer(event: SlackEvent) {
 
 	const react = (name: string, add = true) => slack(`reactions.${add ? 'add' : 'remove'}`, { channel: event.channel, timestamp: event.ts, name }).then(got => got.ok || got.error === 'already_reacted', () => false);
 	/** One reaction at a time after the eyes: what became of the message takes their place. */
-	const settle = async (name: string) => { const added = await react(name); if (added) await react('eyes', false); return added; };
+	const settle = async (name: string) => { clearTimeout(waiting); await looking; const added = await react(name); if (added && looking) await react('eyes', false); return added; };
+	/** Eyes say that Atlas has seen a message whose answer will take a while: when it has to look something up, or when
+	 * nothing has been sent after four seconds. A quick answer goes without. */
+	let looking: Promise<boolean> | undefined;
+	let waiting: ReturnType<typeof setTimeout> | undefined;
+	const eyes = () => { clearTimeout(waiting); looking ??= react('eyes'); };
 
+	const began = Date.now();
 	const dm = event.channel_type === 'im';
 	const [info, about] = await Promise.all([
 		slack('users.info', { user: event.user }).catch(() => ({ ok: false }) as SlackAnswer),
@@ -381,9 +424,9 @@ export async function answer(event: SlackEvent) {
 		await reply("I only answer exec here, and the portal doesn't have you as exec. An exec can change that in the portal, under Community, Edit roles.");
 		return;
 	}
-	// In #exec-atlas a message without a mention may not be for Atlas, so the eyes wait until that is known.
+	// In #exec-atlas a message without a mention may not be for Atlas, so its eyes wait until that is known.
 	const unsure = radar && event.type === 'message';
-	const seenIt = unsure ? undefined : react('eyes');
+	if (!unsure) waiting = setTimeout(eyes, Math.max(0, 4000 - (Date.now() - began)));
 	const scouting = !!person && can(person.role, 'approvals') && (scope.kind === 'exec' || scope.kind === 'own') && radarReady();
 	const mine = all && person ? view(all, person) : undefined;
 	// The events on MAIA's Google calendars, which the portal shows beside its own.
@@ -392,14 +435,14 @@ export async function answer(event: SlackEvent) {
 	const seen = full && person ? narrow(full, person, scope) : undefined;
 	lines.push(PLACE[scope.kind]);
 	if (scouting) lines.push(radar ? RADAR_PLACE : RADAR_ELSEWHERE);
-	const tools = [...TOOLS, REACT, ...(driveConfigured() && !radar ? DRIVE_TOOLS : []), ...(scouting ? RADAR_TOOLS : []), ...(scouting && radar && event.type === 'message' ? [STAY_SILENT] : [])];
+	const tools = [...TOOLS, REACT, ...(driveConfigured() ? DRIVE_TOOLS : []), ...(scouting ? RADAR_TOOLS : []), ...(scouting && radar && event.type === 'message' ? [STAY_SILENT] : [])];
 	if (!all || !person) lines.push('The asker is not in the MAIA portal, so nothing can be looked up or changed for them. Answer from the handbook and the forms.');
 	else if (scope.kind === 'own') lines.push(portalFacts(all, person, now));
 	else lines.push(`Asker: ${person.name}${scope.kind === 'public' ? '' : `, ${person.role}`}.`);
 	if (scope.kind === 'project') lines.push(`The channel's project: ${seen?.projects.map(p => p.name).join(', ') || 'one the asker cannot see from here'}.`);
 
 	// The names of the drive's files that may be used here, so it knows what there is without searching.
-	const folders = driveConfigured() && !radar && person && seen ? await driveFolders().catch(() => undefined) : undefined;
+	const folders = driveConfigured() && person && seen ? await driveFolders().catch(() => undefined) : undefined;
 	const listed = folders && seen ? driveList(folders, reachOf(folders, person, scope, seen.projects)).catch(problem => { console.error('Atlas could not list the drive', problem); return ''; }) : '';
 	const messages = await conversation(event, atlas);
 	const lastTurn = messages[messages.length - 1];
@@ -472,7 +515,10 @@ export async function answer(event: SlackEvent) {
 			const input = call.input as { words: string; id: string; part?: number };
 			return call.name === 'search_drive' ? searchDrive(drive, folders, reach, input.words) : readDrive(drive, folders, reach, input.id, input.part);
 		}
-		if (call.name === 'look_up') return lookUp(seen, person, scope, call.input as LookUp, origin(), now);
+		if (call.name === 'look_up') {
+			const asked = call.input as LookUp;
+			return lookUp(seen, person, scope, asked, origin(), now, await extra(asked, all, person, scope));
+		}
 		if (call.name !== 'propose_change') return 'There is no such tool.';
 		if (deeds.length >= 5) return 'Five changes at a time is the most. Ask them to confirm these first.';
 		const deed = propose(all, full, seen, person, scope, call.input as Change, now);
@@ -491,10 +537,10 @@ export async function answer(event: SlackEvent) {
 			const response = await client.messages.create({ model: MODEL, max_tokens: 4000, output_config: { effort: 'low' }, system, tools, messages });
 			const calls = response.content.filter((block): block is Anthropic.ToolUseBlock => block.type === 'tool_use');
 			if (calls.some(call => call.name === 'stay_silent')) return;
-			if (unsure && round === 1) await react('eyes');
+			if (calls.some(call => call.name !== 'react')) eyes();
+			else if (round === 1 && response.stop_reason !== 'tool_use') clearTimeout(waiting);
 			const reaction = calls.find(call => call.name === 'react')?.input as { kind: keyof typeof REACTIONS; alone?: boolean } | undefined;
 			if (reaction && REACTIONS[reaction.kind]) {
-				await seenIt;
 				if ((await settle(REACTIONS[reaction.kind])) && reaction.alone && calls.length === 1) return;
 			}
 			if (response.stop_reason === 'tool_use' && calls.length && round < ROUNDS) {
@@ -509,7 +555,7 @@ export async function answer(event: SlackEvent) {
 				messages.push({ role: 'user', content: results });
 				continue;
 			}
-			if (noted) { await seenIt; await settle(REACTIONS.noted); }
+			if (noted) await settle(REACTIONS.noted);
 			const text = undashed(response.content.flatMap(block => (block.type === 'text' ? [block.text] : [])).join('\n').trim());
 			const people = together(found);
 			if (response.stop_reason === 'refusal') await reply(`I can't help with that one. You can email ${EXEC}.`);
@@ -526,6 +572,7 @@ export async function answer(event: SlackEvent) {
 			return;
 		}
 	} catch (problem) {
+		clearTimeout(waiting);
 		console.error('Atlas could not answer', problem);
 		await reply(`Sorry, I couldn't answer just now. Try again in a minute, or email ${EXEC}.`);
 	}

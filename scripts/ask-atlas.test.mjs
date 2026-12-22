@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { seed } from '../src/lib/portal/seed.ts';
 import { view } from '../src/lib/server/portal/view.ts';
-import { answered, formLines, lookUp, narrow, propose, scopeOf } from '../src/lib/portal/askAtlas.ts';
+import { answered, formLines, lookUp, narrow, propose, scopeOf, THINGS } from '../src/lib/portal/askAtlas.ts';
 import { graphic, inWords, svg } from '../src/lib/portal/atlasGraphic.ts';
 import { linkButtons, table, undashed } from '../src/lib/portal/atlasVoice.ts';
 
 import { chart, chartSvg } from '../src/lib/portal/atlasChart.ts';
-import { counted } from '../src/lib/portal/atlasHistory.ts';
+import { charted, counted } from '../src/lib/portal/atlasHistory.ts';
 const ORIGIN = 'https://portal.example';
 const now = new Date('2026-11-24T17:00:00Z');
 const all = seed();
@@ -219,4 +219,63 @@ test('a series that starts late says so, a lone point gets a dot, and no line cr
 	assert.doesNotMatch(drawn([steady, steady]), /not known| since /);
 	assert.match(drawn([steady, { name: 'b', values: [null, null, 1, null, 4] }]), /<circle[^>]*r="3" fill="#1a93c4"/);
 	assert.equal(drawn([{ name: 'b', values: [1, 2, null, 4, 3] }]).match(/<path[^>]*fill="none"/g).length, 2);
+});
+
+// Everything there is to look up, against everyone who might ask and everywhere they might ask it.
+const facilitator = all.people.find(p => p.role === 'organizer' && all.cohorts.some(c => c.facilitatorIds.includes(p.id)) && !all.projects.some(one => ['aisf', 'applications'].includes(one.tool) && one.leadIds.includes(p.id)));
+const own = all.cohorts.find(c => c.facilitatorIds.includes(facilitator.id));
+const elsewhere = all.cohorts.find(c => !c.facilitatorIds.includes(facilitator.id) && all.forms.some(f => f.cohortId === c.id));
+const INSIDE = ['aisf_ratings', 'aisf_fellows', 'aisf_applications', 'member_meetings', 'forum', 'meetups', 'admin'];
+
+test('every look-up answers exec, and what is for exec or AISF is not said in other channels', () => {
+	for (const what of THINGS.filter(one => one !== 'over_time')) {
+		for (const channel of [DM, EXEC]) assert.ok(ask(exec, channel, what).length > 20, what);
+	}
+	for (const what of INSIDE) for (const channel of [TEAM, GENERAL]) for (const who of [exec, facilitator, fellow]) assert.doesNotMatch(ask(who, channel, what), /\d/, what);
+	for (const what of ['hours', 'recent_activity']) assert.ok(!ask(exec, TEAM, what).includes(other.name), what);
+	assert.match(ask(exec, GENERAL, 'hours'), /No hours/);
+});
+
+test('weekly ratings: averages from three answers up, comments without names, and facilitators get their own cohorts', () => {
+	const text = ask(exec, DM, 'aisf_ratings', own.id);
+	assert.match(text, /content \d\.\d, facilitation \d\.\d/);
+	for (const one of all.people.filter(p => p.cohortId)) assert.ok(!text.includes(one.name), 'a fellow is named beside their ratings');
+	assert.ok(!ask(facilitator, DM, 'aisf_ratings').includes(`- ${elsewhere.id} (`));
+	assert.match(ask(facilitator, DM, 'aisf_ratings', elsewhere.id), /No cohort or facilitator/);
+	assert.match(ask(fellow, DM, 'aisf_ratings'), /are for facilitators/);
+	const two = { ...all, forms: all.forms.filter(f => f.cohortId === own.id && f.week === 1).slice(0, 2) };
+	assert.match(lookUp(two, exec, { kind: 'own' }, { what: 'aisf_ratings', name: own.id, week: 1 }, ORIGIN, now), /content too few answers/);
+});
+
+test('ratings are graphed by AISF week on their own scale, and never on one with counts', () => {
+	const scope = { kind: 'own' };
+	const drawn = charted(view(all, exec), exec, scope, { title: 'x', measures: ['aisf_content', 'aisf_facilitation'], kind: 'bars' }, now);
+	assert.equal(drawn.chart.kind, 'line');
+	assert.equal(drawn.chart.labels[0], 'Week 1');
+	assert.ok(drawn.chart.outOf7 && !drawn.chart.totals);
+	assert.match(chartSvg(chart(drawn.chart)), />7</);
+	assert.match(charted(view(all, exec), exec, scope, { title: 'x', measures: ['aisf_content', 'aisf_attendance'] }, now), /a graph each/);
+	assert.deepEqual(charted(view(all, exec), exec, scope, { title: 'x', measures: ['aisf_attendance'] }, now).chart.labels, drawn.chart.labels);
+	const theirs = view(all, facilitator);
+	const mine = counted(theirs, facilitator, scope, { measures: ['aisf_content'] }, now).series[0].values[0];
+	const alone = { ...theirs, forms: theirs.forms.filter(f => f.cohortId === own.id) };
+	if (all.cohorts.filter(c => c.facilitatorIds.includes(facilitator.id)).length === 1) assert.equal(mine, counted(alone, facilitator, scope, { measures: ['aisf_content'] }, now).series[0].values[0]);
+	assert.equal(typeof counted(view(all, fellow), fellow, scope, { measures: ['aisf_content'] }, now), 'string');
+});
+
+test('what is personal stays in a direct message, and what is for exec stays with exec', () => {
+	const someone = { ...all.people.find(p => p.role === 'member'), name: 'Quill Testcase', phone: '617-555-0100', dietary: 'Halal', card: 'requested' };
+	const db = { ...all, people: [...all.people.filter(p => p.id !== someone.id), someone], thanks: [{ id: 't', toId: exec.id, fromId: someone.id, text: 'SECRET THANKS', at: '2026-11-01' }] };
+	const extra = { seen: { [someone.id]: '2026-11-20T12:00:00Z' } };
+	const look = (who, channel, what, name) => { const scope = scopeOf(db, who, channel); return lookUp(narrow(view(db, who), who, scope), who, scope, { what, name }, ORIGIN, now, who.role === 'exec' ? extra : undefined); };
+	assert.match(look(exec, DM, 'people', 'Quill'), /617-555-0100[\s\S]*Halal[\s\S]*November 20/);
+	assert.doesNotMatch(look(exec, EXEC, 'people', 'Quill'), /617-555|Halal|Requested/);
+	assert.doesNotMatch(look(facilitator, DM, 'people', 'Quill'), /Halal|Requested|Last on the portal/);
+	assert.match(look(exec, DM, 'meetups'), /SECRET THANKS[^;]*no name given/);
+	assert.doesNotMatch(look(exec, EXEC, 'meetups'), /SECRET THANKS|own one-on-ones/);
+	assert.doesNotMatch(look(exec, EXEC, 'admin'), /Halal/);
+	assert.match(look(facilitator, DM, 'admin'), /for exec and Operations/);
+	assert.match(look(facilitator, DM, 'aisf_applications'), /for its directors/);
+	assert.match(look(fellow, DM, 'forum'), /not open/);
+	assert.match(look(fellow, DM, 'people'), /not open/);
 });

@@ -17,8 +17,10 @@ import { decided } from './memberApps.ts';
 import { ROLES, can, currentWeek, directsAisf, isExample, slackUrl, roleLabel, standing, type Database, type Person, type PortalEvent, type Project } from './model.ts';
 import { PORTAL_FORMS } from './portalForms.ts';
 import { canSeeProject, leadsProject, onProject } from './projects.ts';
+import { notOpen } from './opening.ts';
 import { stageOf } from './reviewStage.ts';
 import { overTime, semesterName, type Asked } from './atlasHistory.ts';
+import { admin, aisfApplications, aisfFellows, aisfRatings, eventPeople, forum, hours, meetups, memberMeetings, profile, recentActivity, type Ask, type Extra } from './atlasPages.ts';
 import type { Deed } from './notices.ts';
 
 export type Scope = { kind: 'own' } | { kind: 'exec' } | { kind: 'project'; ids: string[]; open: boolean } | { kind: 'public' };
@@ -41,7 +43,13 @@ export function narrow(d: Database, person: Person, scope: Scope): Database {
 	if (scope.kind === 'own') return d;
 	// Never said in a channel, whoever asks: what is only the asker's.
 	const shared: Database = { ...d, thanks: [], meetings: [], rounds: [], forecasts: [], polls: [], people: d.people.map(({ phone: _phone, dietary: _dietary, card: _card, dismissed: _dismissed, inviteEmail: _invite, ...p }) => p) };
-	if (scope.kind === 'exec') return { ...shared, projects: d.projects.filter(p => p.visibility !== 'private') };
+	if (scope.kind === 'exec') return {
+		...shared, projects: d.projects.filter(p => p.visibility !== 'private'),
+		// The forum and the pairing rounds are open to all of exec. Which answer is the asker's, and their own one-on-ones, are not.
+		forecasts: d.forecasts, rounds: d.rounds,
+		polls: d.polls.map(p => ({ ...p, votes: Object.fromEntries(Object.values(p.votes).map((option, i) => [`answer-${i}`, option])) })),
+		meetings: d.meetings.filter(m => m.roundId).map(({ note: _note, place: _place, at: _at, ...m }) => m)
+	};
 	const none: Database = {
 		...shared, people: [], events: d.events.filter(e => e.audience === 'everyone'), rsvps: {}, checkins: {}, posts: [], annotations: [], comments: [], questions: [],
 		cohorts: [], applications: [], forms: [], register: [], standouts: [], reflections: [], switches: [], membership: [], projects: []
@@ -102,6 +110,15 @@ function membership(d: Database, person: Person, scope: Scope, origin: string, w
 			if (m.airtable?.flag) lines.push(`Flagged: ${m.airtable.flag}`);
 		}
 		if (m.personId !== person.id && m.context?.length) lines.push(`Facilitator feedback: ${m.context.map(c => `${name(c.by)}: ${cut(c.note ?? 'ratings only', 300)}`).join('; ')}`);
+		// The rest is what the application's page shows this person: the view has already taken out what it doesn't.
+		const held = m.airtable;
+		if (held?.year || held?.major || held?.school) lines.push(`Studies: ${[held.school, held.year, held.major].filter(Boolean).join(', ')}.`);
+		if (held?.interests?.length) lines.push(`Said: ${held.interests.map(([asked, said]) => `${asked}: ${said}`).join('; ')}.`);
+		if (held?.past?.length) lines.push(`Before: ${held.past.map(p => `${p.what} ${p.when}${p.note ? ` (${p.note})` : ''}`).join('; ')}.`);
+		if (held?.notes) lines.push(`Shared notes: ${cut(held.notes, 800)}`);
+		if (held?.interview) lines.push(`Interview notes: ${cut(held.interview, 1200)}`);
+		if (m.ai) lines.push(`AI-writing check (Pangram): ${m.ai.label}, ${Math.round(m.ai.ai * 100)}% AI-written, ${Math.round(m.ai.assisted * 100)}% AI-assisted. The check can be wrong.`);
+		lines.push(...m.answers.filter(one => one.text?.trim()).slice(0, 14).map(one => `${cut(one.label, 140)}: ${cut(one.text, 700)}`));
 		lines.push(`Page: ${origin}/portal/membership/${exec ? '' : '?tab=fellows'}`);
 		return lines.join('\n');
 	}
@@ -182,18 +199,24 @@ function projects(d: Database, person: Person, scope: Scope, origin: string, wan
 		...(byTerm.size > 1 ? [`Hours by term: ${[...byTerm].map(([term, some]) => `${term}: ${each(some)}`).join('; ')}.`] : []),
 		'Latest activity:', ...entries.slice(0, 15).map(entry => `- [entry ${entry.id}] ${entry.date}, ${name(entry.authorId)}${entry.hours ? `, ${entry.hours} h` : ''}: ${cut(entry.text, 200)}`)
 	];
-	for (const page of p.pages.slice(0, 8)) lines.push(page.kind === 'notes' ? `Page "${page.title}": ${cut(page.body ?? '', 2500)}` : `Page "${page.title}" (${page.kind}, ${page.rows.length} rows)`);
+	for (const page of p.pages.slice(0, 8)) lines.push(page.kind === 'notes' ? `Page "${page.title}": ${cut(page.body ?? '', 2500)}` : [
+		`Page "${page.title}" (${page.kind}, ${page.rows.length} rows)${page.rows.length > 25 ? ', the newest 25 listed' : ''}`,
+		...page.rows.slice(-25).map(row => `- ${cut(page.columns.map(column => `${column.name}: ${row.cells[column.id] ?? ''}`).join('; '), 400)}`)
+	].join('\n'));
 	return lines.join('\n');
 }
 
-/** People by name, role or title. */
-function people(d: Database, origin: string, wanted = ''): string {
+/** People by name, role or title, and in full when a name fits only a few. */
+function people(ask: Ask): string {
+	const { d, person, origin, name: wanted = '' } = ask;
+	if (notOpen(person.role, '/portal/people/')) return 'The directory is not open to them yet.';
 	if (!d.people.length) return 'The directory is not looked up in this channel. Ask in a direct message.';
 	const roster = d.people.filter(p => !isExample(p.id) && !p.name.includes('@'));
 	const query = wanted.trim().toLowerCase();
 	const label = (p: Person) => roleLabel(p.role, standing(p));
 	if (!query) return `${roster.length} people: ${count(roster.map(label))}. ${origin}/portal/people/`;
 	const found = roster.filter(p => p.name.toLowerCase().includes(query) || ROLES[p.role].label.toLowerCase() === query || p.titles?.some(title => title.toLowerCase().includes(query)));
+	if (query && found.length && found.length <= 3) return `${found.map(p => profile(ask, p)).join('\n\n')}\n${origin}/portal/people/`;
 	return found.length ? [
 		`${found.length} found${found.length > 40 ? ', the first 40 listed' : ''}.`,
 		...found.slice(0, 40).map(p => [`${p.name}: ${label(p)}`, p.titles?.join(', '), p.year, p.course && `course ${p.course}`, p.contactEmail || p.email].filter(Boolean).join(', '))
@@ -214,10 +237,11 @@ function events(d: Database, person: Person, origin: string, past: boolean, aske
 		: Math.abs(t - at) < span; })
 		.sort((a, b) => (past ? b.start.localeCompare(a.start) : a.start.localeCompare(b.start)));
 	const came = (e: PortalEvent) => (past && can(person.role, 'register') && d.checkins[e.id]?.length ? `. ${d.checkins[e.id].length} checked in` : '');
+	const only = words && list.length <= 2 ? list.map(e => eventPeople(d, person, e.id, now)).filter(Boolean) : [];
 	const oldest = past ? side.map(e => e.start).sort()[0] : undefined;
 	return [
 		...(list.length > 30 ? [`${list.length} in all, 30 listed.`] : []),
-		list.slice(0, 30).map(e => eventLine(d, e) + came(e)).join('\n') || 'None.',
+		list.slice(0, 30).map(e => eventLine(d, e) + came(e)).join('\n') || 'None.', ...only,
 		...(oldest ? [`Events on record go back to ${longDay(oldest)}.`] : []), `All events: ${origin}/portal/events/`
 	].join('\n');
 }
@@ -245,16 +269,33 @@ function aisf(d: Database, person: Person, origin: string): string {
 	return `${lines.join('\n')}\nPage: ${origin}/portal/aisf/`;
 }
 
-export type LookUp = { what: 'membership_applications' | 'projects' | 'people' | 'events' | 'past_events' | 'aisf' | 'over_time'; name?: string } & Partial<Asked>;
+/** Everything there is to look up. Which page each covers is in LOOK_UPS of server/portal/ask.ts; a new page of the portal gets a line in both. */
+export const THINGS = ['membership_applications', 'projects', 'people', 'events', 'past_events', 'aisf', 'aisf_ratings', 'aisf_fellows', 'aisf_applications', 'member_meetings', 'hours', 'recent_activity', 'forum', 'meetups', 'admin', 'over_time'] as const;
+export type LookUp = { what: (typeof THINGS)[number]; name?: string; week?: number } & Partial<Asked>;
+/** The most a look-up says at once. */
+const MOST = 24_000;
 /** Answers one look-up, from a view already narrowed to where the question was asked. */
-export function lookUp(d: Database, person: Person, scope: Scope, asked: LookUp, origin: string, now = new Date()): string {
+export function lookUp(d: Database, person: Person, scope: Scope, asked: LookUp, origin: string, now = new Date(), extra?: Extra): string {
+	const on = (value?: string) => (/^\d{4}-\d{2}-\d{2}$/.test(value ?? '') ? value : undefined);
+	return cut(found(d, person, scope, asked, origin, now, { d, person, scope, origin, now, name: asked.name, week: asked.week, from: on(asked.from), to: on(asked.to), extra }), MOST);
+}
+function found(d: Database, person: Person, scope: Scope, asked: LookUp, origin: string, now: Date, ask: Ask): string {
 	switch (asked.what) {
 		case 'membership_applications': return membership(d, person, scope, origin, asked.name, now);
 		case 'projects': return projects(d, person, scope, origin, asked.name, now);
-		case 'people': return people(d, origin, asked.name);
+		case 'people': return people(ask);
 		case 'events': return events(d, person, origin, false, asked, now);
 		case 'past_events': return events(d, person, origin, true, asked, now);
 		case 'aisf': return aisf(d, person, origin);
+		case 'aisf_ratings': return aisfRatings(ask);
+		case 'aisf_fellows': return aisfFellows(ask);
+		case 'aisf_applications': return aisfApplications(ask);
+		case 'member_meetings': return memberMeetings(ask);
+		case 'hours': return hours(ask);
+		case 'recent_activity': return recentActivity(ask);
+		case 'forum': return forum(ask);
+		case 'meetups': return meetups(ask);
+		case 'admin': return admin(ask);
 		case 'over_time': return overTime(d, person, scope, { ...asked, measures: asked.measures ?? [] }, now);
 		default: return 'There is nothing to look up by that name.';
 	}

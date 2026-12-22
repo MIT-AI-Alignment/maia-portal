@@ -8,6 +8,7 @@ export type Chart = {
 	/** A null is a time nothing is known about, before a series starts. */ series: { name: string; values: (number | null)[] }[];
 	/** '%' after the numbers. */ unit?: '%';
 	/** Whether each series' sum means something, and goes beside its name. */ totals?: boolean;
+	/** Ratings from 1 to 7, drawn on that scale as a line. */ outOf7?: boolean;
 	/** Whether the last period is still running: it is drawn lighter. */ open?: boolean;
 };
 
@@ -23,10 +24,11 @@ export function chart(asked: Chart): Chart | string {
 	if (!Array.isArray(labels) || labels.length < 2 || labels.length > 62) return 'It takes 2 to 62 points along the bottom.';
 	if (!Array.isArray(series) || !series.length || series.length > 4) return 'It takes one to four series.';
 	if (series.some(one => typeof one?.name !== 'string' || !one.name.trim() || !Array.isArray(one.values) || one.values.length !== labels.length || one.values.some(n => n !== null && (!Number.isFinite(n) || n < 0)))) return 'Every series needs a name and one number, not below zero, for each label.';
+	if (asked.outOf7 && (kind !== 'line' || series.some(one => one.values.some(n => n !== null && (n < 1 || n > 7))))) return 'Ratings are a line, each from 1 to 7.';
 	if (!series.some(one => one.values.some(Boolean))) return 'Every number is zero. Say it in words.';
 	return {
 		kind, title: cut(title.trim(), 60), labels: labels.map(one => cut(String(one).trim(), 14)), series: series.map(one => ({ name: cut(one.name.trim(), 24), values: one.values.map(n => (n === null ? null : Math.round(n * 10) / 10)) })),
-		...(asked.unit === '%' ? { unit: '%' } : {}), ...(asked.totals ? { totals: true } : {}), ...(asked.open ? { open: true } : {})
+		...(asked.unit === '%' ? { unit: '%' } : {}), ...(asked.outOf7 ? { outOf7: true } : {}), ...(asked.totals ? { totals: true } : {}), ...(asked.open ? { open: true } : {})
 	};
 }
 
@@ -75,15 +77,15 @@ export function chartSvg(c: Chart): string {
 	const text = (x: number, y: number, words: string, size: number, fill: string, more = '') => out.push(`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${size}" fill="${fill}" ${more}>${safe(words)}</text>`);
 	const count = c.labels.length;
 	const stacks = c.labels.map((_, i) => c.series.reduce((all, one) => all + (one.values[i] ?? 0), 0));
-	const marks = ticks(Math.max(1, ...(c.kind === 'stacked' ? stacks : c.series.flatMap(one => one.values.map(n => n ?? 0)))));
-	const top = marks[marks.length - 1];
+	const marks = c.outOf7 ? [1, 2, 3, 4, 5, 6, 7] : ticks(Math.max(1, ...(c.kind === 'stacked' ? stacks : c.series.flatMap(one => one.values.map(n => n ?? 0)))));
+	const [low, top] = [marks[0], marks[marks.length - 1]];
 	const unit = c.unit ?? '';
 	const left = 16 + Math.max(...marks.map(n => wide(number(n) + unit, 11))) + 8;
 	const right = WIDTH - 16;
 	const base = HEIGHT - 32;
 	const named = c.series.length > 1 || c.totals;
 	const roof = named ? 50 : 26;
-	const y = (n: number) => base - (n / top) * (base - roof);
+	const y = (n: number) => base - ((n - low) / (top - low)) * (base - roof);
 
 	if (named) {
 		let x = 16;
@@ -98,7 +100,7 @@ export function chartSvg(c: Chart): string {
 		});
 	}
 	for (const n of marks) {
-		out.push(`<rect x="${left}" y="${(y(n) - 0.5).toFixed(1)}" width="${(right - left).toFixed(1)}" height="1" fill="${mix(ink, n ? 0.1 : 0.35)}"/>`);
+		out.push(`<rect x="${left}" y="${(y(n) - 0.5).toFixed(1)}" width="${(right - left).toFixed(1)}" height="1" fill="${mix(ink, n > low ? 0.1 : 0.35)}"/>`);
 		text(left - 8, y(n) + 4, number(n) + unit, 11, muted, 'text-anchor="end"');
 	}
 
