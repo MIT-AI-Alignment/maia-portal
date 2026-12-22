@@ -37,7 +37,7 @@ export const about = (p: RadarPerson) => [
 	p.major && majorLabel(p.major), p.standing
 ].filter(Boolean).join(', ');
 
-const KINDS: Record<string, string> = { Applied: 'applied', Accepted: 'accepted', 'Not accepted': 'not accepted', Waitlisted: 'waitlisted', Withdrew: 'withdrew', Attended: 'attended', Facilitated: 'facilitated', Organized: 'organized', RSVP: 'signed up', 'Interest form': 'interest form' };
+const KINDS: Record<string, string> = { Applied: 'applied', Accepted: 'accepted', 'Not accepted': 'not accepted', Waitlisted: 'waitlisted', Withdrew: 'withdrew', Confirmed: 'confirmed', Attended: 'attended', Facilitated: 'facilitated', Organized: 'organized', RSVP: 'signed up', 'Interest form': 'interest form' };
 const ROLE_ORDER = ['Exec', 'Organizer', 'Member', 'Fellow'];
 const SEASON = ['IAP', 'SP', 'SU', 'FA'];
 const order = (term = '') => { const [, season, year] = term.match(/^([A-Z]+)(\d\d)$/) ?? []; return season ? Number(year) * 10 + SEASON.indexOf(season) : -1; };
@@ -51,13 +51,17 @@ const until = ({ date, term = '' }: Past, today: string) => { const [, season, y
 /** The last day someone did anything with MAIA, or '' when nothing says. Being mailed, or anything else that only happened to them, is not counted. */
 export const lastActive = (rows: Past[], today = new Date().toISOString().slice(0, 10)) => rows.filter(row => KINDS[row.kind] || row.kind === 'Role').map(row => (row.kind === 'Role' ? until(row, today) : when(row))).sort().at(-1) ?? '';
 
-// What history/aisf.py writes beside how an AISF application ended.
+// What aisf.py in the history sync writes beside how an AISF application ended.
 const ENDED = /^(Did not take part|Offered a place in a later term|Referred to the Harvard program|\d+ sessions?, not on a cohort)$/;
-/** What someone was in an AISF term, "fellow, 6 sessions" or "facilitator", when they have a Role row for it. Nothing else on file for the term matters then. */
-function inAisf(rows: Past[]): string {
-	const roles = rows.filter(row => row.program === 'AISF' && row.kind === 'Role').map(row => row.detail ?? '');
+// Membership and organizing are said by the roles someone held, not as programs.
+const HELD = ['Membership', 'Organizing', 'Member meetings'];
+/** What someone was in a term of a program, "fellow, 6 sessions" or "facilitator", when they have a Role row for it. Nothing else on file for the term matters then. */
+function partIn(rows: Past[]): string {
+	const roles = rows.filter(row => row.kind === 'Role' && !HELD.includes(row.program ?? '')).map(row => row.detail ?? '');
 	if (!roles.length) return '';
 	if (roles.some(detail => /^(Facilitator|Organizer)/.test(detail))) return 'facilitator';
+	const [role] = roles[0].split(',');
+	if (role && role !== 'Fellow') return role[0].toLowerCase() + role.slice(1);
 	const sessions = Math.max(0, ...roles.map(detail => Number(detail.match(/(\d+) sessions?\b/)?.[1] ?? 0)));
 	return sessions && sessions <= 8 ? `fellow, ${sessions} ${sessions === 1 ? 'session' : 'sessions'}` : 'fellow';
 }
@@ -79,7 +83,7 @@ export function pastLines(rows: Past[], roles: Held[], most = 6): string[] {
 	const groups = new Map<string, { program: string; term: string; rows: Past[] }>();
 	for (const row of rows) {
 		// Organizing is said by their roles.
-		if ((!KINDS[row.kind] && !(row.kind === 'Role' && row.program === 'AISF')) || row.program === 'Organizing') continue;
+		if ((!KINDS[row.kind] && !(row.kind === 'Role' && row.program && !HELD.includes(row.program))) || row.program === 'Organizing') continue;
 		const [program, term] = [row.program || 'MAIA', row.term ?? ''];
 		const group = groups.get(`${program}|${term}`) ?? { program, term, rows: [] };
 		group.rows.push(row);
@@ -88,7 +92,7 @@ export function pastLines(rows: Past[], roles: Held[], most = 6): string[] {
 	const lines = [...groups.values()].map(({ program, term, rows: all }) => {
 		const at = { at: order(term), rank: ROLE_ORDER.length + 1, day: all.map(when).sort().at(-1) ?? '' };
 		const label = [program, termLabel(term)].filter(Boolean).join(' ');
-		const part = inAisf(all);
+		const part = partIn(all);
 		if (part) return { ...at, line: `${label}: ${part}` };
 		const tookPart = all.some(row => row.kind === 'Attended' || row.kind === 'Facilitated') || (program === 'AISF' && roles.some(one => one.role === 'Fellow' && one.term === term));
 		const settled = outcome(all, tookPart);
@@ -104,10 +108,10 @@ export function pastLines(rows: Past[], roles: Held[], most = 6): string[] {
 		if (ended) said.push(ended[0].toLowerCase() + ended.slice(1));
 		return { ...at, line: `${label}: ${said.join(', ')}` };
 	});
-	// An AISF fellow is said by that term's AISF line.
-	const said = new Set([...groups.values()].filter(group => inAisf(group.rows)).map(group => group.term));
+	// A fellow is said by that term's line for the program.
+	const said = new Set([...groups].filter(([, group]) => partIn(group.rows)).map(([key]) => key));
 	const held = new Map<string, string[]>();
-	for (const { role, term } of roles.filter(one => !(one.role === 'Fellow' && one.program === 'AISF' && said.has(one.term))).sort((a, b) => order(b.term) - order(a.term))) if (!held.get(role)?.includes(term)) held.set(role, [...(held.get(role) ?? []), term]);
+	for (const { role, term } of roles.filter(one => !(one.role === 'Fellow' && said.has(`${one.program}|${one.term}`))).sort((a, b) => order(b.term) - order(a.term))) if (!held.get(role)?.includes(term)) held.set(role, [...(held.get(role) ?? []), term]);
 	const rank = (role: string) => { const at = ROLE_ORDER.indexOf(role); return at < 0 ? ROLE_ORDER.length : at; };
 	const all = [...[...held].map(([role, terms]) => ({ at: order(terms[0]), rank: rank(role), day: '', line: `${role}, ${terms.map(termLabel).join(', ')}` })), ...lines]
 		.sort((a, b) => b.at - a.at || a.rank - b.rank || b.day.localeCompare(a.day)).map(one => one.line);

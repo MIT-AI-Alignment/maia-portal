@@ -88,6 +88,13 @@ test('an AISF term is one line: fellow or facilitator when they were in it, else
 	assert.equal(lastActive([row('Role', 'FA26', 'Fellow')], '2026-10-01'), '2026-10-01', 'a term still running counts to today');
 });
 
+test('other programs read the same: one line for the part they had', () => {
+	const row = (kind, program, detail) => ({ kind, program, term: 'FA26', detail });
+	assert.deepEqual(pastLines([row('Role', 'Hermes', 'Fellow'), row('Role', 'ARENA', 'Mentor sign-up'), row('Role', 'Membership', 'Member'), row('Role', 'Organizing', 'Organizer, Website: Lead'), row('Confirmed', 'Retreat')],
+		[{ role: 'Fellow', term: 'FA26', program: 'Hermes' }, { role: 'Member', term: 'FA26', program: 'Membership' }]),
+	["Member, FA'26", "Hermes FA'26: fellow", "ARENA FA'26: mentor sign-up", "Retreat FA'26: confirmed"]);
+});
+
 test('a saved note is quoted before the person, also when they were looked up as well', () => {
 	const note = savedNote("she'd be <great>\nat outreach", 'https://portal.example/', 'Saved in MAIA People.');
 	assert.equal(note[0].text.text, "> she'd be &lt;great&gt;\n> at outreach");
