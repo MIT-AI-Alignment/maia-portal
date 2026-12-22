@@ -8,6 +8,8 @@ import { handbook, items, extra, operations } from './data.mjs';
 const real = globalThis.fetch;
 export const ATLAS = 'UATLAS';
 export const channels = new Map();
+/** Messages Slack is holding to post later. */
+export const scheduled = [];
 export const log = { calls: [], usage: [] };
 let clock = Date.parse('2026-11-24T21:00:00Z');
 const started = Date.now.call(Date);
@@ -17,8 +19,8 @@ globalThis.Date = class extends RealDate {
 	static now() { return RealDate.now() - started + clock; }
 };
 let tick = 0;
-/** A Slack message id, a minute apart so the order holds. */
-export const stamp = () => `${Math.floor(Date.now() / 1000) - 3600 + ++tick * 60}.${String(tick).padStart(6, '0')}`;
+/** A Slack message id, now, and later than the one before. */
+export const stamp = () => `${Math.floor(Date.now() / 1000) + ++tick}.${String(tick).padStart(6, '0')}`;
 
 const json = body => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
 const nameOf = id => people().find(p => p.id === SLACK.get(id));
@@ -28,7 +30,7 @@ function slack(method, body) {
 	const find = () => channel?.messages.find(m => m.ts === body.timestamp || m.ts === body.ts);
 	switch (method) {
 		case 'auth.test': return { ok: true, user_id: ATLAS };
-		case 'users.info': { const person = nameOf(body.user); return person ? { ok: true, user: { id: body.user, real_name: person.name, profile: { email: person.email, real_name: person.name } } } : { ok: false, error: 'user_not_found' }; }
+		case 'users.info': { const person = nameOf(body.user); return person ? { ok: true, user: { id: body.user, tz: 'America/New_York', real_name: person.name, profile: { email: person.email, real_name: person.name } } } : { ok: false, error: 'user_not_found' }; }
 		case 'users.list': return { ok: true, members: [] };
 		case 'conversations.info': return { ok: true, channel: { id: body.channel, name: channel.name, is_private: channel.private } };
 		case 'conversations.list': return { ok: true, channels: [...channels.values()].filter(c => c.name).map(c => ({ name: c.name })) };
@@ -37,6 +39,9 @@ function slack(method, body) {
 		case 'chat.postMessage': { const message = { type: 'message', user: ATLAS, bot_id: 'BATLAS', text: body.text, ts: stamp(), ...(body.thread_ts ? { thread_ts: body.thread_ts } : {}), ...(body.blocks ? { blocks: JSON.parse(body.blocks) } : {}) }; channel.messages.push(message); return { ok: true, ts: message.ts }; }
 		case 'chat.update': { const message = find(); Object.assign(message, { text: body.text, blocks: JSON.parse(body.blocks) }); return { ok: true }; }
 		case 'chat.getPermalink': return { ok: true, permalink: `https://maia.slack.com/archives/${body.channel}/p${body.message_ts.replace('.', '')}` };
+		case 'chat.scheduleMessage': { const one = { id: `Q${++tick}`, channel_id: body.channel, post_at: Number(body.post_at), text: body.text }; scheduled.push(one); return { ok: true, scheduled_message_id: one.id }; }
+		case 'chat.scheduledMessages.list': return { ok: true, scheduled_messages: scheduled.filter(one => !body.channel || one.channel_id === body.channel) };
+		case 'chat.deleteScheduledMessage': { const at = scheduled.findIndex(one => one.id === body.scheduled_message_id && one.channel_id === body.channel); if (at < 0) return { ok: false, error: 'invalid_scheduled_message_id' }; scheduled.splice(at, 1); return { ok: true }; }
 		case 'reactions.add': { const message = find(); (message.reactions ??= []).push(body.name); return { ok: true }; }
 		case 'reactions.remove': { const message = find(); message.reactions = (message.reactions ?? []).filter(name => name !== body.name); return { ok: true }; }
 		default: throw new Error(`Slack ${method} is not made up here`);

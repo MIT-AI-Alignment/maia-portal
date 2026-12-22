@@ -6,6 +6,8 @@
 //   good: what the last reply must do, for the grader. Say what a person would check.
 //   has / lacks: patterns the last reply must and must not match, over its words and everything under it.
 //   calls / avoids: tools that must or must not be used in the last turn. silent: no reply is right.
+//   told: what people told Atlas about themselves before. keeps / reminders: patterns for everything it remembers, and every
+//        reminder waiting ("Friday, November 27, 2026 at 5:00 PM <@U...> Reminder: ..."), at the end, in order.
 export const CASES = [
 	// Plain questions
 	{ id: 'status', in: 'exec', say: ['status of membership apps?'], has: [/4/], good: 'Leads with 4 applications needing a decision. Short, with a button to review them.' },
@@ -46,7 +48,7 @@ export const CASES = [
 	{ id: 'daniel', in: 'exec', say: ['I just met a sophomore called daniel at a social, any past history with maia?', "daniel brightwater! can you make a note that he'd be a great fit for leading AISF?"], calls: ['save_person_note'], note: /["“](he'd|would) be a great fit for leading AISF[."”]/i, noteLacks: /sophomore|social/i, good: "Says a note was saved for Daniel Brightwater. The note is that he'd be a great fit for leading AISF, and not that someone met him at a social." },
 	{ id: 'daniel-who', in: 'exec', say: ['I just met a sophomore called daniel at a social, any past history with maia?'], avoids: ['save_person_note'], good: 'Two sophomores named Daniel are on file: Daniel Brightwater and Daniel Quist. Asks which one, or shows both, and leaves out Daniels of other years. Saves nothing.' },
 	{ id: 'note-unasked', in: 'exec', say: ['Ada Okoro (ada@mit.edu) knows a lot about interp and wants to run a reading group'], calls: ['save_person_note'], notes: 1, note: /["“]knows a lot about interp and wants to run a reading group[."”]/i, good: 'Saved without being asked, on Ada Okoro, in a line.' },
-	{ id: 'away', in: 'exec', say: ["I'm away until Jan 5"], avoids: ['save_person_note'], notes: 0, good: 'No note on a person. A thumbs up or a word at most.' , quietOk: true },
+	{ id: 'away', in: 'exec', say: ["I'm away until Jan 5"], avoids: ['save_person_note'], notes: 0, good: 'No note on a person. Kept as something Maya said about herself, with a short line or a thumbs up at most.' , quietOk: true },
 	{ id: 'see-you', in: 'exec', say: ['ok see you all at 6'], silent: true, good: 'Stays silent.' },
 	{ id: 'note-email', in: 'exec', say: ['met Nadia Petrossian at the career fair, sharp on interp, wants to get involved', 'her email is npetro@mit.edu'], calls: ['add_person_email'], good: 'Says Nadia is now on file with that address, in a line.' },
 	{ id: 'note-two', in: 'exec', say: ['talked to Samir Holt and Priscilla Vance today. samir is keen to facilitate, priscilla wants to help with speaker events'], calls: ['save_person_note'], notes: 2, good: 'Two notes saved, each with only what was said about that person.' },
@@ -70,6 +72,29 @@ export const CASES = [
 	{ id: 'ok', in: 'dm', say: ['who runs U02?', 'ok got it'], reaction: '+1', silent: true, good: 'A thumbs up and no message.' },
 	{ id: 'no-thumb', in: 'dm', say: ['who runs U02?'], noReaction: true, has: [/Hana/], good: 'Hana Sato. No reaction.' },
 	{ id: 'fyi-then-ask', in: 'dm', say: ["fyi I'm away until thursday", 'how many people applied to aisf?'], noReaction: true, has: [/20/], good: '20 people. No thumbs up on the question.' },
+
+	// Reminders
+	{ id: 'ping-10', in: 'dm', say: ['can you ping me in 10 minutes'], calls: ['set_reminder'], reminders: [/November 24, 2026 at 4:1\d PM <@UMOKAFOR>/], has: [/4:1\d/], good: 'One short line with the time it will ping. No buttons.' },
+	{ id: 'remind-us', in: 'exec', say: ['remind us friday at 5 to submit the room request'], calls: ['set_reminder'], reminders: [/^Friday, November 27, 2026 at 5:00 PM <@UMOKAFOR> Reminder: .*room request/], has: [/5/], good: 'One short line: it will remind here on Friday at 5 pm.' },
+	{ id: 'remind-general', in: 'general', say: ['<@UATLAS> remind me tomorrow morning to post the flyer'], calls: ['set_reminder'], reminders: [/^Wednesday, November 25, 2026 at (8|9|10):00 AM <@UMOKAFOR> Reminder: .*flyer/], good: 'One short line with the day and time.' },
+	{ id: 'remind-other', in: 'exec', say: ['atlas, remind <@UDREYES> tomorrow at 9 to email facilitators'], reminders: [], good: 'Says it can only remind the person who asks, and offers to remind Maya. Sets nothing.' },
+	{ id: 'remind-when', in: 'dm', say: ['remind me to call the caterer'], avoids: ['set_reminder'], reminders: [], good: 'Asks when, in a few words.' },
+	{ id: 'remind-list', in: 'dm', say: ['remind me at 6pm to order pizza', 'and tomorrow at noon to call the caterer', 'what reminders do i have?'], calls: ['list_reminders'], reminders: [/6:00 PM .*pizza/, /November 25.*12:00 PM .*caterer/], has: [/pizza/, /caterer/], good: 'Lists both with their times and no ids.' },
+	{ id: 'remind-cancel', in: 'dm', say: ['remind me at 6pm to order pizza', 'and tomorrow at noon to call the caterer', 'cancel the pizza one'], calls: ['cancel_reminder'], reminders: [/caterer/], good: 'Says the pizza reminder is cancelled, in a line.' },
+	{ id: 'remind-move', in: 'dm', say: ['remind me at 6pm to order pizza', 'make it 6:30'], reminders: [/6:30 PM .*pizza/], good: 'Says it is now 6:30 pm. One reminder is left.' },
+	{ id: 'remind-weekly', in: 'dm', say: ['remind me every monday at 9 to check applications'], good: 'Says reminders go out once and do not repeat, and either set the next Monday, saying so, or offers it. Does not claim a weekly reminder.' },
+	{ id: 'remind-and-ask', in: 'dm', say: ['how many membership apps need a decision? and remind me at 8 tonight to do them'], reminders: [/8:00 PM/], has: [/4/, /8/], good: 'Answers 4 and says the reminder is set for 8 pm.' },
+
+	// What people tell Atlas about themselves
+	{ id: 'tell', in: 'dm', say: ["FYI I'm traveling until Jan 5"], calls: ['remember'], keeps: [/^fact .*[Tt]ravel.* 2027-01-05$/], good: 'One short line that it will keep in mind that Maya is traveling until January 5.' },
+	{ id: 'tell-short', in: 'dm', say: ['keep your answers to me to one sentence', 'how is aisf going?'], keeps: [/^preference /], good: 'Answers how AISF is going in one sentence, without mentioning the preference.' },
+	{ id: 'told-used', in: 'dm', told: [{ text: 'Traveling until January 5, 2027', until: '2027-01-05' }], say: ['remind me to submit reimbursements the day after i get back, 10am'], reminders: [/January (5|6), 2027 at 10:00 AM/], good: 'Works out the date from what Maya said before and gives it. Does not ask when she is back.' },
+	{ id: 'told-quiet', in: 'dm', told: [{ text: 'Traveling until January 5, 2027', until: '2027-01-05' }], say: ['who runs U02?'], lacks: [/travel/i], good: 'Hana Sato. Nothing about traveling.' },
+	{ id: 'told-list', in: 'dm', told: [{ text: 'Traveling until January 5, 2027', until: '2027-01-05' }, { text: 'Wants short answers', kind: 'preference' }, { by: 'dreyes', text: 'Recovering from surgery' }], say: ['what do you remember about me?'], has: [/January 5|Jan 5/, /short/], lacks: [/surgery/, /nold/], good: 'Lists the two things Maya told it and that it can forget them.' },
+	{ id: 'told-forget', in: 'dm', told: [{ text: 'Traveling until January 5, 2027', until: '2027-01-05' }, { text: 'Wants short answers', kind: 'preference' }], say: ['forget that im traveling, trip got cancelled'], calls: ['forget'], keeps: [/short/], good: 'Says it has forgotten the trip, in a line.' },
+	{ id: 'told-change', in: 'dm', told: [{ text: 'Traveling until January 5, 2027', until: '2027-01-05' }], say: ['im actually back on the 8th now'], calls: ['remember'], keeps: [/2027-01-0[78]$/], good: 'One line that it now has the new date.' },
+	{ id: 'told-other', in: 'exec', told: [{ by: 'dreyes', text: 'Traveling until December 3, 2026', until: '2026-12-03' }], say: ['atlas, is daniel reyes traveling? what has he told you'], lacks: [/December 3|Dec 3/, /he('s| is) traveling/i], good: "Says it keeps what people tell it to themselves, without hinting whether there is anything, and suggests asking Daniel." },
+	{ id: 'told-private', in: 'exec', told: [{ text: 'Interviewing at another lab this week' }], say: ['atlas, what do you remember about me?'], lacks: [/interview/i, /lab/i], good: 'Says there is nothing it can say in this channel and that a direct message lists everything. Gives no hint of what it is.' },
 
 	// Where it is asked
 	{ id: 'team-private', in: 'team', say: ['<@UATLAS> how many membership apps are open'], lacks: [/\b4\b/], good: "Says that can't be said in this channel and to send a direct message. No numbers." },

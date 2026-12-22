@@ -1,5 +1,6 @@
 // Runs one conversation and prints what happened as JSON. Started by run.mjs, one process for each.
-import { airtable, ATLAS, channels, log, stamp } from './world.mjs';
+import { airtable, ATLAS, channels, log, scheduled, stamp } from './world.mjs';
+import { told } from './db.mjs';
 import { CASES } from './cases.mjs';
 import { answer } from '../../src/lib/server/portal/ask.ts';
 import { pressed } from '../../src/lib/server/portal/atlas.ts';
@@ -25,6 +26,8 @@ export function seen(message) {
 	}
 	return parts.join('\n');
 }
+// What people told Atlas before this conversation, as { by, text, kind, place, until }.
+for (const [i, note] of (one.told ?? []).entries()) told.push({ id: `nold${i}`, person_id: note.by ?? 'mokafor', kind: 'fact', place: 'dm', ...note });
 const turns = [];
 for (const step of one.say.map(s => (typeof s === 'string' ? { text: s } : s))) {
 	const user = `U${(step.by ?? one.by ?? 'mokafor').toUpperCase()}`;
@@ -45,5 +48,5 @@ for (const step of one.say.map(s => (typeof s === 'string' ? { text: s } : s))) 
 	turns.push({ by: user, text: step.text, reply: replies.map(seen).join('\n=====\n'), graphs: replies.flatMap(m => m.blocks ?? []).filter(b => b.type === 'image').length, reactions: message.reactions ?? [], calls: [...log.calls], seconds: Math.round((Date.now() - from) / 100) / 10 });
 }
 const sum = key => log.usage.reduce((n, u) => n + (u[key] ?? 0), 0);
-console.log(`\u0001${JSON.stringify({ turns, notes: airtable['Exec Notes'].map(row => ({ ...row.fields, Person: row.fields.Person?.map(id => airtable.People.find(p => p.id === id)?.fields['Full Name']) })), usage: { input: sum('input_tokens'), written: sum('cache_creation_input_tokens'), read: sum('cache_read_input_tokens'), output: sum('output_tokens') } })}`);
+console.log(`\u0001${JSON.stringify({ turns, told, scheduled: scheduled.map(r => ({ ...r, at: new Date(r.post_at * 1000).toLocaleString('en-US', { timeZone: 'America/New_York', dateStyle: 'full', timeStyle: 'short' }) })), notes: airtable['Exec Notes'].map(row => ({ ...row.fields, Person: row.fields.Person?.map(id => airtable.People.find(p => p.id === id)?.fields['Full Name']) })), usage: { input: sum('input_tokens'), written: sum('cache_creation_input_tokens'), read: sum('cache_read_input_tokens'), output: sum('output_tokens') } })}`);
 process.exit(0);

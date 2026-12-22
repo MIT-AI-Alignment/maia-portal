@@ -53,6 +53,7 @@ const [rows, people, history] = await Promise.all([
 	all(PEOPLE),
 	all('History', `AND({Program}='AISF',{Term}='${TERM}',{Kind}='Role')`)
 ]);
+const maiaId = new Map(people.map(({ id, fields: f }) => [id, f['MAIA ID']]));
 const addresses = new Map(people.map(({ id, fields: f }) => [id, [f['MIT Email'], f['Personal Email'], ...String(f['Other Emails'] ?? '').split(/[\s,;]+/), f.Kerberos && `${f.Kerberos}@mit.edu`].filter(Boolean).map(a => String(a).trim().toLowerCase())]));
 
 const involvement = [], details = [], unmatched = [];
@@ -62,9 +63,10 @@ for (const { id, fields: f } of rows) {
 	const weeks = [...(weeksOf.get(person) ?? [])].sort((a, b) => a - b);
 	const fields = { 'Sessions Attended': weeks.length, 'Weeks Attended': weeks.join(', ') };
 	if (f['Sessions Attended'] !== fields['Sessions Attended'] || (f['Weeks Attended'] ?? '') !== fields['Weeks Attended']) involvement.push({ id, fields });
-	// The History row built from this one carries the count in its detail.
-	for (const h of history.filter(h => String(h.fields['Source Key'] ?? '').includes(`/${id}/`))) {
-		const detail = String(h.fields.Detail ?? '').replace(/, \d+ sessions/, '').replace(/(, from )/, `${weeks.length ? `, ${weeks.length} sessions` : ''}$1`);
+	// Their one History row for the term (history/aisf.py) carries the count too.
+	const keys = (f.Person ?? []).map(p => `aisf/${TERM}/${maiaId.get(p)}`);
+	for (const h of history.filter(h => keys.includes(h.fields['Source Key']))) {
+		const detail = `Fellow${weeks.length ? `, ${weeks.length} ${weeks.length === 1 ? 'session' : 'sessions'}` : ''}`;
 		if (detail !== h.fields.Detail) details.push({ id: h.id, fields: { Detail: detail } });
 	}
 }
