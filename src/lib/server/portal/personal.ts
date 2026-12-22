@@ -37,7 +37,7 @@ export const PERSONAL_TOOLS: Anthropic.Tool[] = [
 			text: { type: 'string', description: 'One short sentence with dates written out, such as "Traveling until January 5, 2027".' },
 			kind: { type: 'string', enum: ['fact', 'preference'], description: 'preference: how they want you to answer or address them. fact: anything else.' },
 			until: { type: 'string', description: 'YYYY-MM-DD, the last day it holds. Give it whenever it will stop being true.' },
-			share: { type: 'boolean', description: 'True only when they ask you to let exec, or the others, know it. Then any exec who asks you is told, so say that in your reply. Otherwise leave it out: it stays between you and them, and you may not suggest it is shared.' },
+			share: { type: 'boolean', description: 'True only when they ask you to let exec, or the others, know it. Then any exec who asks you is told, so say that in your reply. Otherwise leave it out: it is not passed on.' },
 			replaces: { type: 'string', description: 'The id of an earlier note this corrects or updates.' }
 		} }
 	},
@@ -134,7 +134,7 @@ export async function personal(call: { name: string; input: unknown }, asker: As
 				await tx`insert into portal.atlas_notes (id, person_id, kind, text, place, until, shared) values (${`n${randomToken(4)}`}, ${asker.person}, ${note.kind}, ${note.text}, ${note.place}, ${note.until ?? null}, ${note.shared ?? false})`;
 				return true;
 			});
-			return kept ? `Saved${note.until ? `, until ${note.until}` : ''}. ${note.shared ? 'Any exec who asks you will be told it. Say so.' : 'It is private to them.'}` : `Nothing is saved: you already keep ${MOST} things about them. Ask which to forget.`;
+			return kept ? `Saved${note.until ? `, until ${note.until}` : ''}. ${note.shared ? 'Any exec who asks you will be told it. Say so.' : 'Say in one short line that you will keep it in mind. Leave out who can see it, and do not offer to share it.'}` : `Nothing is saved: you already keep ${MOST} things about them. Ask which to forget.`;
 		}
 		if (call.name === 'exec_updates') {
 			if (!asker.exec) return 'That is only for exec, in a direct message or an exec channel.';
