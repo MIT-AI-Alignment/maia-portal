@@ -1,6 +1,7 @@
 // Turns a record of the Member Applications table in Airtable into the portal's
 // membership application. Shared by the one-off import and the server's regular sync.
 import type { MembershipApplication, Person } from './model.ts';
+import { autoStage, settleStage, stageNamed } from './reviewStage.ts';
 
 type AirtableRecord = { id: string; createdTime: string; fields: Record<string, unknown> };
 
@@ -166,7 +167,7 @@ function reviewerOf(name: string, people: Person[]) {
 	return match.length === 1 ? match[0].id : name;
 }
 
-/** The cells a final decision and a review status saved in the portal go to: the row's Decision and Review status,
+/** The cells a decision and a review status saved in the portal go to: the row's Decision and Review status,
  * each the option or empty. Null when there is nothing to write. "Send decision email" is never among them, so
  * saving a decision sends nothing. */
 export function finalCells(m: MembershipApplication): Record<string, string | null> | null {
@@ -220,7 +221,9 @@ export function tableApplication(record: AirtableRecord, people: Person[], today
 		airtable: {
 			// Notes is the column exec write in. On rows of earlier terms it already repeats the older notes columns.
 			notes: [f.Notes, f['Notes (Please put your name after your note)'], f['Notes (Ops Hub Applications)']].map(note => String(note ?? '').trim()).find(Boolean),
-			interview: String(f['Interview Notes'] ?? '').trim() || undefined, initial: cell('Initial Decision') || undefined, final: final || undefined, stage: cell('Review status') || undefined,
+			interview: String(f['Interview Notes'] ?? '').trim() || undefined, initial: cell('Initial Decision') || undefined, final: final || undefined,
+			// An option under its old name is written back under its new one.
+			stage: stageNamed(cell('Review status')) || undefined, ...(stageNamed(cell('Review status')) !== cell('Review status') ? { stagePending: true as const } : {}),
 			maiaId: cell('MAIA ID') || undefined, row: record.id, emailedAt: cell('Decision Email Sent').slice(0, 10) || undefined,
 			flag: f['Needs exec review'] ? String(f['Review flag'] ?? '').trim() || 'Flagged in Airtable with no reason given.' : undefined,
 			school: cell('School') || undefined, year: cell('Year') || undefined, major: cell('Major') || undefined, took: took(f['How long did you take to complete this application?']), interests: interestsOf(f),
@@ -258,8 +261,8 @@ const took = (seconds: unknown) => (typeof seconds === 'number' && seconds > 0 ?
 const sameReview = (a: { stance: string; note?: string }, b: { stance: string; note?: string }) => a.stance.toLowerCase() === b.stance.toLowerCase() && (a.note ?? '') === (b.note ?? '');
 
 /** What the portal keeps for an application after reading its row. The table wins: answers, decision, dates and
- * every reviewer's rating are the row's. Three things are the portal's own and stay: a review or final decision
- * saved here that has not reached the table yet (`pending`, `finalPending`; it is written there first, then the
+ * every reviewer's rating are the row's. Three things are the portal's own and stay: a review, decision or status
+ * saved here that has not reached the table yet (`pending`, `finalPending`, `stagePending`; it is written there first, then the
  * table has it too), what only the
  * portal holds (facilitator feedback, files, the AI-writing check, the applicant's history), and an outcome the
  * applicant has already been shown. A decision in the table is not shown to the applicant as accepted or not
@@ -282,16 +285,27 @@ export function mergeApplication(fresh: MembershipApplication, known: Membership
 	const told = !!fresh.airtable?.emailedAt || known?.status === fresh.status;
 	// A fuller name found elsewhere (scripts/portal-applicant-context.mjs) stays.
 	const name = known && known.name.length > fresh.name.length && known.name.startsWith(fresh.name.split(' ')[0]) ? known.name : fresh.name;
-	return {
+	return withStage({
 		...fresh, id: known?.id ?? fresh.id, personId: fresh.personId ?? known?.personId, name, reviews, status: told ? fresh.status : 'pending',
 		files: known?.files, context: known?.context, ai: known?.ai,
 		airtable: {
 			...fresh.airtable, maiaId: fresh.airtable?.maiaId ?? known?.airtable?.maiaId, past: known?.airtable?.past, pastFlagged: known?.airtable?.pastFlagged,
-			// A final decision saved here that has not reached the Decision column yet stays until it has.
+			// A decision saved here that has not reached the Decision column yet stays until it has.
 			...(known?.airtable?.finalPending ? { final: known.airtable.final, finalPending: true as const } : {}),
-			...(known?.airtable?.stagePending ? { stage: known.airtable.stage, stagePending: true as const } : {})
+			...(known?.airtable?.stagePending && known.airtable.stage ? { stage: stageNamed(known.airtable.stage), stageAuto: known.airtable.stageAuto, stagePending: true as const } : {})
 		}
-	};
+	}, known);
+}
+
+/** The review status after reading the row. One changed in the table since the last read was picked by hand there,
+ * and stays; an empty cell takes the portal's status. In review on an application the portal has not given a
+ * status before is the starting point, not a pick. */
+function withStage(m: MembershipApplication, known: MembershipApplication | undefined): MembershipApplication {
+	const { stage, stageAuto } = m.airtable!;
+	if (!stage || stageAuto !== undefined) return settleStage(m);
+	const before = known?.airtable;
+	const auto = before?.stage === stage && before.stageAuto !== undefined ? before.stageAuto : stage === autoStage(m) || (before?.stageAuto === undefined && stage === 'In review');
+	return settleStage({ ...m, airtable: { ...m.airtable, stageAuto: auto } });
 }
 
 /** Two rows that recorded one application are merged in the table: the row that stays lists the record ids of

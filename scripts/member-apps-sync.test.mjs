@@ -226,6 +226,57 @@ test('a final decision saved in the portal goes to the Decision column alone, an
 	assert.deepEqual([written.airtable.final, written.airtable.finalPending], ['Reject', undefined], 'once written, the table wins');
 });
 
+test('conflicting reviews are an accept against a defer or a reject; other ratings count for neither side', async () => {
+	const { conflicting } = await import('../src/lib/portal/reviewStage.ts');
+	const given = (...stances) => conflicting({ reviews: stances.map((stance, i) => ({ by: `r${i}`, stance, at: '2026-12-01' })) });
+	assert.equal(given('Strong accept', 'Reject'), true);
+	assert.equal(given('Accept', 'Defer'), true);
+	assert.equal(given('Strong accept', 'Accept'), false);
+	assert.equal(given('Reject', 'Defer'), false);
+	assert.equal(given('Accept', 'AISF accept', 'Interview', 'Distance'), false);
+	assert.equal(given(), false);
+});
+
+test('the review status starts In review, turns to Discuss on a conflict and back, and is written to its own cell', () => {
+	const merged = (fields, known) => mergeApplication(read({ 'Decision Email Sent': undefined, Decision: undefined, ...fields }), known, new Set());
+	const written = m => ({ ...m, airtable: { ...m.airtable, stagePending: undefined } });
+	const stage = m => [m.airtable.stage, m.airtable.stageAuto, m.airtable.stagePending];
+	const calm = { 'Dana rating': 'Accept' };
+	const split = { 'Dana rating': 'Accept', 'Zed rating': 'Reject' };
+	const start = merged(calm);
+	assert.deepEqual(stage(start), ['In review', true, true]);
+	assert.deepEqual(finalCells(start), { 'Review status': 'In review' }, 'nothing else, so no email');
+	const conflict = merged({ ...split, 'Review status': 'In review' }, written(start));
+	assert.deepEqual(stage(conflict), ['Discuss', true, true]);
+	assert.equal(conflict.status, 'pending', 'the applicant is shown nothing new');
+	assert.deepEqual(stage(merged({ ...calm, 'Review status': 'Discuss' }, written(conflict))), ['In review', true, true], 'settled');
+	assert.equal(stage(merged({ ...split, 'Decision Email Sent': '2026-12-20' }))[0], 'Finalized');
+});
+
+test('a review status picked by hand is never replaced, wherever it was picked', async () => {
+	const { pickStage, settleStage } = await import('../src/lib/portal/reviewStage.ts');
+	const merged = (fields, known) => mergeApplication(read({ 'Decision Email Sent': undefined, Decision: undefined, ...fields }), known, new Set());
+	const written = m => ({ ...m, airtable: { ...m.airtable, stagePending: undefined } });
+	const split = { 'Dana rating': 'Accept', 'Zed rating': 'Reject' };
+	const conflict = written(merged(split));
+	assert.equal(conflict.airtable.stage, 'Discuss');
+	const inTable = merged({ ...split, 'Review status': 'In review' }, conflict);
+	assert.deepEqual([inTable.airtable.stage, inTable.airtable.stageAuto, inTable.airtable.stagePending], ['In review', false, undefined]);
+	assert.equal(merged({ ...split, 'Review status': 'In review' }, inTable).airtable.stage, 'In review', 'still so on the next read');
+	const inPortal = written(pickStage(conflict, 'Interview'));
+	assert.equal(settleStage(inPortal).airtable.stage, 'Interview');
+	assert.equal(merged({ ...split, 'Review status': 'Interview' }, inPortal).airtable.stage, 'Interview');
+	assert.equal(pickStage(inPortal, 'Discuss').airtable.stageAuto, true, 'picking the automatic one hands it back');
+});
+
+test('a review status under its old name is kept and written back under the new one', () => {
+	const fresh = read({ Decision: undefined, 'Review status': 'Interviewing' });
+	const kept = mergeApplication(fresh, { ...fresh, airtable: { ...fresh.airtable, stage: 'Interviewing', stagePending: undefined } }, new Set());
+	assert.deepEqual([kept.airtable.stage, kept.airtable.stageAuto], ['Interview', false]);
+	assert.deepEqual(finalCells(kept), { 'Review status': 'Interview' });
+	assert.equal(mergeApplication(read({ 'Review status': 'Discussing' }), undefined, new Set()).airtable.stage, 'Discuss');
+});
+
 test('Pangram checks go to new, undecided, unchecked applications, within the day\'s allowance', async () => {
 	const { due } = await import('../src/lib/portal/pangramCheck.ts');
 	const text = Array(80).fill('word').join(' ');
