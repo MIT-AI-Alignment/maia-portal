@@ -12,7 +12,8 @@ const items = [
 	folder('y26', 'MAIA Projects 2026-27 (shared)', 'projects'), folder('y25', 'MAIA Projects 2025-26 (shared)', 'projects'),
 	folder('merch', 'Merch (2026-27)', 'y26'), folder('merchsub', 'Suppliers', 'merch'), folder('merchold', 'Merch (2025-26)', 'y25'), folder('socials', 'Socials (2026-27)', 'y26'),
 	folder('templates', 'Templates (public)', 'resources'), folder('branding', 'Branding (public)', 'resources'),
-	file('payroll-0001', 'Payroll', 'exec', { mimeType: SHEET }),
+	file('payroll-0001', 'MAIA Payroll Sheet', 'exec', { mimeType: SHEET }), file('10PXzDch313bqdC6eS69OWvR_GJjQwshaSTaHakhNKcQ', 'Renamed', 'exec', { mimeType: SHEET }),
+	file('budget-00001', 'Budget', 'exec', { mimeType: SHEET }),
 	file('minutes-0001', 'Old Exec Minutes', 'exec', { link: true }),
 	file('merch-plan-1', "Merch Plan 'A'", 'merch', { readers: ['fay@mit.edu'] }),
 	file('merch-quote1', 'Merch Quote', 'merchsub'),
@@ -64,8 +65,8 @@ async function sees(person, scope) {
 }
 const MERCH = ['merch-plan-1', 'merch-quote1'];
 
-test('exec see the whole drive to themselves and in their own channel', async () => {
-	const everything = items.filter(item => item.mimeType !== FOLDER && !item.trashed && item.name !== 'Shortcut').map(item => item.id);
+test('exec see the whole drive but payroll, to themselves and in their own channel', async () => {
+	const everything = items.filter(item => item.mimeType !== FOLDER && !item.trashed && !['Shortcut', 'Renamed', 'MAIA Payroll Sheet'].includes(item.name)).map(item => item.id);
 	assert.deepEqual(await sees(EXEC, OWN), everything);
 	assert.deepEqual(await sees(EXEC, BOARD), everything);
 });
