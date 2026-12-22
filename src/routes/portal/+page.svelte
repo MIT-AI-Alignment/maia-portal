@@ -1,7 +1,6 @@
 <script lang="ts">
-	// Home: one timeline from now on (home.ts). Things waiting on you sit at Now or at their deadline, the
-	// next event opens up as a ticket, and the next two weeks follow as stops on the line. All that sits beside
-	// the feed (feed.ts), which is most of the page.
+	// Home: what is coming at the top, then the feed (feed.ts). An event in the next two weeks opens up as a ticket (home.ts),
+	// with who is going, its readings and the check-in code; anything due follows, then a card for each event after it.
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import EventRow from '$lib/portal/components/EventRow.svelte';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
@@ -16,6 +15,11 @@
 	import { isMeeting } from '$lib/portal/meetings';
 	import { rsvpHost } from '$lib/portal/events';
 	import Feed from '$lib/portal/components/Feed.svelte';
+	import Heart from '$lib/portal/components/Heart.svelte';
+	import UpcomingCards from '$lib/portal/components/UpcomingCards.svelte';
+	import { browser } from '$app/environment';
+	import { asFeedEvent, comingUp, withCover } from '$lib/portal/feed';
+	import { covers, look } from '$lib/portal/eventCovers';
 	import { dues, goingTo, lookOf, posterOf, timeline } from '$lib/portal/home';
 
 	export let data;
@@ -34,10 +38,13 @@
 	$: waiting = notices($db, person).filter(item => !notOpen(person.role, item.href.split(/[?#]/)[0]));
 	$: due = dues($db, person, waiting, forum, now);
 	$: line = timeline(schedule, due.dated, now);
-	// The next event is always the ticket here; the rest of the two weeks list beside it.
-	$: rest = line.stops.filter(stop => !(stop.kind === 'event' && stop.event.id === next?.id));
-	// The next event, ticket or not, shows who is going, its readings and the check-in code.
-	$: next = line.next;
+	$: owed = line.stops.flatMap(stop => (stop.kind === 'event' ? [] : [stop]));
+	$: ahead = schedule.filter(event => event.source !== 'updates' && (event.end ?? event.start) >= nowIso);
+	$: if (browser) void look(ahead.slice(0, 12));
+	// The next event is the ticket, with its Partiful or Luma page's cover when no poster was added here.
+	$: next = line.next && { ...line.next, poster: line.next.poster ?? $covers[line.next.url ?? '']?.image };
+	$: signedUp = $covers[next?.url ?? '']?.going;
+	$: cards = comingUp(ahead.filter(event => event.id !== next?.id).map(event => withCover(asFeedEvent(event), $covers[event.url ?? ''], goingTo($db, event).length)), now, next ? 3 : 6);
 	$: going = next ? goingTo($db, next) : [];
 	// Checking in by code is for AISF sessions and member meetings, from an hour before until the end.
 	$: codeOpen = !!next && (next.source === 'aisf' || isMeeting(next)) && Date.parse(next.start) - 3600e3 <= now.getTime() && now.getTime() <= Date.parse(next.end ?? next.start);
@@ -56,7 +63,7 @@
 	function whenLabel(at: string) {
 		const relative = relativeDay(dayOf(at));
 		if (relative === 'Today') return at.length > 10 && hourEastern(at) >= 17 ? 'Tonight' : 'Today';
-		return relative === 'Tomorrow' ? relative : `${day(at).split(',')[0]} ${dayNumber(at)}`;
+		return relative === 'Tomorrow' ? relative : day(at);
 	}
 
 	// Someone waiting on a membership decision sees that their application was submitted.
@@ -66,7 +73,7 @@
 
 <svelte:head><title>Home | MAIA portal</title></svelte:head>
 
-<div class="p-page">
+<div class="p-page narrow">
 	<div class="p-head">
 		<div>
 			<h1>{longDay(now)}<PageHelp /></h1>
@@ -91,11 +98,11 @@
 	{/if}
 
 	<div class="home">
-	<aside class="soon">
-		{#if next || rest.length}
-		{#if next}<section class="next" aria-label="Your next event">
-			<h2 class="head">{whenLabel(next.start)}</h2>
-			{#if poster}
+	<section class="upcoming" aria-labelledby="upcoming-title">
+		<div class="top-line"><h2 id="upcoming-title">Upcoming</h2><a class="p-link p-small" href="/portal/events/">All events</a></div>
+		{#if next && poster}
+			<div class="next">
+				<h3 class="head">{whenLabel(next.start)}</h3>
 				<article class="ticket {lookOf(next)}" class:pic={!!next.poster} style:--img={next.poster ? `url('${next.poster}')` : null}>
 					<div class="art">
 						<div class="top">
@@ -126,48 +133,34 @@
 						</div>
 					{/if}
 					<div class="foot">
+						{#if signedUp}<strong class="signed">{signedUp} signed up</strong>{/if}
+						{#if next.source !== 'aisf'}<Heart on="event:{next.id}" />{/if}
 						{#if codeOpen}<span class="code"><MyCode button="Check in" /></span>
 						{:else if checksIn}<span class="p-small p-muted">Check-in opens at {time(new Date(Date.parse(next.start) - 3600e3).toISOString())}</span>{/if}
 						<div class="row"><EventRow event={next} lead="none" titled={false} detailed={false} compact /></div>
 					</div>
 				</article>
-			{/if}
-		</section>{/if}
-
-		<section class="week" aria-label="Coming up">
-			<h2 class="head">Coming up</h2>
+			</div>
+		{/if}
+		{#if owed.length}
 			<ul class="p-card list">
-				{#each rest as stop (stop.kind + (stop.kind === 'event' ? stop.event.id : stop.due.href + stop.due.text))}
+				{#each owed as stop (stop.due.href + stop.due.text)}
 					<li>
 						<span class="stamp" aria-hidden="true"><span>{weekday(stop.at)}</span><strong>{dayNumber(stop.at)}</strong></span>
-						{#if stop.kind === 'event'}
-							<div class="row"><EventRow event={stop.event} lead="none" compact chips faces /></div>
-						{:else}
-							<div class="due">
-								<span><span class="what">{stop.due.text}</span><span class="p-small p-muted">By {time(stop.at)}</span></span>
-								<a class="p-btn small primary" href={stop.due.href}>{stop.due.action}</a>
-							</div>
-						{/if}
+						<div class="due">
+							<span><span class="what">{stop.due.text}</span><span class="p-small p-muted">By {time(stop.at)}</span></span>
+							<a class="p-btn small primary" href={stop.due.href}>{stop.due.action}</a>
+						</div>
 					</li>
-				{:else}
-					<li class="p-muted">Nothing else in the next two weeks.</li>
 				{/each}
 			</ul>
-			<p class="more">
-				{#if data.calendarFailed}<span class="p-small p-muted">A MAIA calendar could not be loaded, so some events may be missing.</span>{/if}
-				<a class="p-link p-small" href="/portal/events/">All events</a>
-			</p>
-		</section>
-		{:else}
-			<section class="week" aria-label="Coming up">
-				<h2 class="head">Coming up</h2>
-				<p class="none">{data.calendarFailed ? 'A MAIA calendar could not be loaded, so some events may be missing.' : 'Nothing in the next two weeks.'}</p>
-				<p class="more"><a class="p-link p-small" href="/portal/events/">All events</a></p>
-			</section>
 		{/if}
-	</aside>
+		{#if cards.length}<UpcomingCards entries={cards} events={ahead} />
+		{:else if !next}<p class="none">{data.calendarFailed ? 'A MAIA calendar could not be loaded, so some events may be missing.' : 'No events are on the calendar yet.'}</p>{/if}
+		{#if data.calendarFailed && (next || cards.length)}<p class="none">A MAIA calendar could not be loaded, so some events may be missing.</p>{/if}
+	</section>
 
-	<Feed {person} {forum} {schedule} />
+	<Feed {person} {forum} />
 	</div>
 </div>
 
@@ -178,17 +171,14 @@
 	.answers h3 { margin: 12px 0 2px; font-size: 13.5px; font-weight: 600; }
 	.answers p { margin: 0; white-space: pre-wrap; color: color-mix(in srgb, var(--maia-ink) 78%, transparent); }
 
-	/* The feed is the page. What is next stays in view beside it, or above it where there is no room beside. */
-	.home { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 24px 48px; align-items: start; margin-top: 8px; }
-	.home > :global(.feed) { grid-column: 1; grid-row: 1; }
-	.soon { position: sticky; top: 28px; grid-column: 2; grid-row: 1; display: flex; flex-direction: column; gap: 24px; min-width: 0; max-height: calc(100vh - 56px); overflow-y: auto; scrollbar-width: thin; }
-	@media (max-width: 1080px) {
-		.home { grid-template-columns: minmax(0, 1fr); max-width: 680px; }
-		.home > :global(.feed) { grid-row: 2; }
-		.soon { position: static; grid-column: 1; max-height: none; overflow: visible; }
-	}
-	.head { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--maia-muted); }
-	.none { margin: 0; color: var(--maia-muted); font-size: 14.5px; }
+	/* One column: what is coming, then the feed. */
+	.home { display: flex; flex-direction: column; gap: 44px; margin-top: 8px; }
+	.upcoming { display: flex; flex-direction: column; gap: 16px; }
+	.top-line { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+	h2 { margin: 0; font-size: 24px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; text-transform: none; }
+	.head { margin: 0 0 8px; font-size: 14px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--maia-muted); }
+	.none { margin: 0; color: var(--maia-muted); font-size: 15px; }
+	.signed { font-size: 15px; font-weight: 600; }
 
 	.ticket { --tint: var(--maia-action); border: 1px solid color-mix(in srgb, var(--tint) 40%, var(--maia-border)); border-radius: 12px; overflow: hidden; background: var(--maia-card); }
 	.ticket.aisf { --tint: #2f9a72; }
@@ -197,7 +187,7 @@
 	.ticket.organizers { --tint: #a8822f; }
 	.art { display: flex; flex-direction: column; gap: 4px; padding: 18px 20px 20px; background: linear-gradient(150deg, color-mix(in srgb, var(--tint) 34%, var(--maia-card)), var(--maia-card) 75%); }
 	.pic .art { min-height: 220px; justify-content: flex-end; color: #f7f3fa; text-shadow: 0 1px 12px rgb(0 0 0 / 0.5);
-		background: linear-gradient(to top, rgb(0 0 0 / 0.88), rgb(0 0 0 / 0.55) 50%, rgb(0 0 0 / 0.1) 90%), var(--img) center / cover no-repeat, var(--tint); }
+		background: linear-gradient(to top, rgb(0 0 0 / 0.88), rgb(0 0 0 / 0.55) 50%, rgb(0 0 0 / 0.25) 80%, rgb(0 0 0 / 0.6)), var(--img) center / cover no-repeat, var(--tint); }
 	.top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
 	.pic .top { margin-bottom: auto; padding-bottom: 40px; }
 	.tag { padding: 2px 8px; border-radius: 5px; font-size: 12px; background: color-mix(in srgb, var(--tint) 30%, transparent); color: var(--maia-ink); }
@@ -220,11 +210,10 @@
 	.foot .row:empty { display: none; }
 	.code { margin-left: auto; order: 2; }
 
-	/* Coming up: one list, a date stamp on every row, deadlines among the events. */
+	/* What is due, with a date stamp on every row. */
 	.list { margin: 0; padding: 0; list-style: none; }
 	.list li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 14px; align-items: start; padding: 12px 16px; }
 	.list li + li { border-top: 1px solid var(--maia-border); }
-	.list li.p-muted { display: block; font-size: 14.5px; }
 	.stamp { display: flex; flex-direction: column; align-items: center; padding: 4px 0; border-radius: 7px; background: color-mix(in srgb, var(--maia-ink) 6%, transparent); line-height: 1.05; }
 	.stamp span { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--maia-muted); }
 	.stamp strong { font-family: 'Chakra Petch', sans-serif; font-size: 19px; font-weight: 600; }
@@ -233,7 +222,6 @@
 	.due > span { display: flex; flex-direction: column; min-width: 0; }
 	.due .what { font-weight: 600; font-size: 15px; }
 	.due .p-btn { flex: none; }
-	.more { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; margin: 10px 2px 0; }
 
 	@media (max-width: 560px) {
 		.art, .mid, .foot { padding-left: 16px; padding-right: 16px; }

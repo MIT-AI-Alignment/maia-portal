@@ -1,7 +1,9 @@
-// Home's feed: project updates, events that have happened, forum posts and forecasting questions in one list, newest first.
+// Home's feed: project updates, events that have happened, forum posts and forecasting questions in one list, newest first and mixed
+// so that one kind does not run on.
 import { pulseFeed } from './pulse.ts';
 import type { FeedItem } from './pulse.ts';
-import type { Database, Forecast, Person, Post, Question } from './model.ts';
+import { EVENT_KINDS } from './model.ts';
+import type { Database, Forecast, Person, PortalEvent, Post, Question } from './model.ts';
 
 /** A past event as the feed shows it (api/past-events adds the summary, picture and turnout the public Events page has). */
 export type PastEvent = {
@@ -17,10 +19,22 @@ export type PastEvent = {
 
 export type FeedEntry = { id: string; at: string } & (
 	| ({ kind: 'update' } & FeedItem)
-	| { kind: 'event'; event: PastEvent; label: string; /** Still to come. */ ahead?: boolean }
+	| { kind: 'event'; event: PastEvent; label: string }
 	| { kind: 'post'; post: Post; comments: number }
 	| { kind: 'question'; question: Question }
 );
+
+/** One of the portal's events as the feed shows it. */
+export const asFeedEvent = (event: PortalEvent): PastEvent => ({
+	id: event.id, title: event.title, start: event.start, end: event.end, location: event.location, url: event.url, summary: event.description,
+	...(event.source === 'aisf' ? { sort: 'Your cohort' } : event.kind && event.kind !== 'other' ? { sort: EVENT_KINDS[event.kind] } : {}),
+	...(event.poster ? { image: { src: event.poster, alt: '', kind: 'artwork' } } : {})
+});
+/** An event with its Partiful or Luma page's cover, unless a poster was uploaded for it here, and how many have signed up: on its page, or here when it has none. */
+export function withCover(event: PastEvent, page: { image?: string; going?: number } | undefined, here = 0): PastEvent {
+	const going = page?.going ?? here;
+	return { ...event, ...(going ? { going } : {}), ...(page?.image && !event.image ? { image: { src: page.image, alt: '', kind: 'cover' } } : {}) };
+}
 
 /** A deadline on the calendar is not something that happened. */
 export const isDeadline = (title: string) => /\bdeadline\b/i.test(title);
@@ -53,11 +67,33 @@ export function homeFeed(d: Pick<Database, 'projects' | 'posts' | 'comments' | '
 	].sort((a, b) => b.at.localeCompare(a.at));
 }
 
-/** The next events, soonest first, for the top of the feed. */
-export function comingUp(events: PastEvent[], now = new Date(), most = 5): FeedEntry[] {
+/** How many entries go by without a picture before the newest one with a picture is brought up. */
+const PLAIN = 2;
+/** The same entries, still newest first, but never two of a kind in a row while there is another kind to put between them, and
+ * with the pictures spread through. With `more` past events still to fetch it stops where those could change the order, so
+ * nothing moves once it has been shown. */
+export function mixed(entries: FeedEntry[], more = false): FeedEntry[] {
+	const pictured = (entry: FeedEntry) => entry.kind === 'event' && !!entry.event.image;
+	const left = [...entries];
+	const out: FeedEntry[] = [];
+	let plain = 0;
+	while (left.length) {
+		const last = out[out.length - 1]?.kind;
+		const due = plain >= PLAIN && last !== 'event';
+		if (more && !left.some(due ? pictured : entry => entry.kind === 'event')) break;
+		const at = due ? left.findIndex(pictured) : -1;
+		const [next] = left.splice(at >= 0 ? at : Math.max(0, left.findIndex(entry => entry.kind !== last)), 1);
+		plain = pictured(next) ? 0 : plain + 1;
+		out.push(next);
+	}
+	return out;
+}
+
+/** The next events, soonest first, for the top of Home. */
+export function comingUp(events: PastEvent[], now = new Date(), most = 6): Extract<FeedEntry, { kind: 'event' }>[] {
 	const nowIso = now.toISOString();
 	return events.filter(event => (event.end ?? event.start) >= nowIso && !isDeadline(event.title)).sort((a, b) => a.start.localeCompare(b.start)).slice(0, most).map(event => {
 		const { label, title } = splitTitle(event.title);
-		return { kind: 'event', id: `event-${event.id}`, at: event.start, label: event.sort ?? label, ahead: true, event: { ...event, title } };
+		return { kind: 'event' as const, id: `event-${event.id}`, at: event.start, label: event.sort ?? label, event: { ...event, title } };
 	});
 }

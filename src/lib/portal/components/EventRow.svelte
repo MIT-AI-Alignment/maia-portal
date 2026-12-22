@@ -175,6 +175,8 @@
 	.who { min-width: 0; }
 	.count { white-space: nowrap; }
 	@media (max-width: 700px) { .talk { grid-column: 1 / -1; } .sections { grid-column: 1 / -1; } .sections li { grid-template-columns: minmax(0, 1fr) auto; } .who { grid-column: 1 / -1; order: 3; } }
+	/* The same on a narrow card, whatever the size of the screen. */
+	@container (max-width: 480px) { .sections li { grid-template-columns: minmax(0, 1fr) auto; } .sections .name { grid-column: 1 / -1; } .sections .who { grid-column: 1 / -1; } }
 	/* In a narrow box (a phone, home's side column) the RSVP or check-in goes under the details,
 	   so the title and details get the full width. */
 	.fit { container-type: inline-size; }
