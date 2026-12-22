@@ -1,10 +1,7 @@
 <script lang="ts">
 	// Home: one timeline from now on (home.ts). Things waiting on you sit at Now or at their deadline, the
 	// next event opens up as a ticket, and the next two weeks follow as stops on the line. What happened at
-	// MAIA lately sits beside it, or under it on a phone. Setting up the account has its own page (setup.ts).
-	import { onMount } from 'svelte';
-	import { goto } from '$app/navigation';
-	import { page } from '$app/stores';
+	// MAIA lately sits beside it, or under it on a phone.
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import EventRow from '$lib/portal/components/EventRow.svelte';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
@@ -19,7 +16,6 @@
 	import { isMeeting } from '$lib/portal/meetings';
 	import { rsvpHost } from '$lib/portal/events';
 	import { dues, goingTo, lookOf, posterOf, timeline } from '$lib/portal/home';
-	import { setupSteps, snoozed } from '$lib/portal/setup';
 
 	export let data;
 
@@ -77,13 +73,6 @@
 	function postTitle(id: string) {
 		return $db.posts.find(p => p.id === id)?.title.replace(/^Linkpost: /, '') ?? 'a post';
 	}
-
-	// Setting up: its own page after sign-in, until done or put off (setup.ts).
-	$: steps = setupSteps($db, person, data.calendars);
-	$: open = steps.filter(step => !step.done).length;
-	onMount(() => {
-		if (open && !snoozed(person, now) && !$page.data.portal?.viewingAs) goto('/portal/setup/', { replaceState: true });
-	});
 </script>
 
 <svelte:head><title>Home | MAIA portal</title></svelte:head>
@@ -96,7 +85,6 @@
 				{person.name}{#if !over && (person.cohortId || person.role !== 'member')}, AISF {TERM.label}, week {week} of {TERM.weeks}{/if}
 			</p>
 		</div>
-		{#if open}<a class="p-btn" href="/portal/setup/" title="Your photo, bio, calendars and the rest">Finish setting up<span class="p-count">{open}</span></a>{/if}
 	</div>
 
 	{#if applied.length}

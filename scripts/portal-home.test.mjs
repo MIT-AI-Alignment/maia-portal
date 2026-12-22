@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { seed } from '../src/lib/portal/seed.ts';
 import { dues, posterOf, timeline } from '../src/lib/portal/home.ts';
-import { laterKey, setupSteps, snoozed } from '../src/lib/portal/setup.ts';
+import { BIO_READ, NO_PHOTO, afterSetup, setupSteps } from '../src/lib/portal/setup.ts';
 
 const d = seed();
 const someone = d.people.find(p => p.role === 'member');
@@ -32,10 +32,7 @@ test('the ticket sets the topic big and the kind small', () => {
 	assert.deepEqual(posterOf(ev('m', '2027-02-10T00:00:00Z', { title: 'Member meeting: Scalable oversight', kind: 'meeting' })), { label: 'Member meeting', title: 'Scalable oversight' });
 });
 
-test('Later puts the setup page off for a week, and a calendar is done only once confirmed', () => {
-	const person = { ...someone, dismissed: [laterKey(now)] };
-	assert.equal(snoozed(person, now), true);
-	assert.equal(snoozed(person, new Date(now.getTime() + 7 * 864e5)), false);
+test('a calendar is done only once confirmed', () => {
 	const cal = [{ key: 'public', name: '[MAIA] Events', addUrl: 'https://calendar.google.com/' }];
 	assert.equal(setupSteps(d, { ...someone, dismissed: [] }, cal).find(s => s.key === 'calendar-public').done, false);
 	assert.equal(setupSteps(d, { ...someone, dismissed: ['calendar:public'] }, cal).find(s => s.key === 'calendar-public').done, true);
@@ -45,8 +42,24 @@ test('the invite address comes before the calendars and stays open until confirm
 	const cal = [{ key: 'public', name: '[MAIA] Events', addUrl: 'https://calendar.google.com/' }];
 	const keys = setupSteps(d, { ...someone, dismissed: [] }, cal).map(s => s.key);
 	assert.ok(keys.indexOf('invites') < keys.indexOf('calendar-public'));
-	const set = setupSteps(d, { ...someone, inviteEmail: 'me@example.com', dismissed: [] }, cal).find(s => s.key === 'invites');
-	assert.equal(set.done, false);
-	assert.equal(set.email, 'me@example.com');
+	assert.equal(setupSteps(d, { ...someone, inviteEmail: 'me@example.com', dismissed: [] }, cal).find(s => s.key === 'invites').done, false);
 	assert.equal(setupSteps(d, { ...someone, dismissed: ['calendar:invites'] }, cal).find(s => s.key === 'invites').done, true);
+});
+
+test('a bio is done once written and read over on the setup page', () => {
+	const bio = person => setupSteps(d, { ...someone, ...person }, []).find(s => s.key === 'bio').done;
+	assert.equal(bio({ bio: 'Filled in from an old form.', dismissed: [] }), false);
+	assert.equal(bio({ bio: '', dismissed: [BIO_READ] }), false);
+	assert.equal(bio({ bio: 'I work on evals.', dismissed: [BIO_READ] }), true);
+});
+
+test('someone whose photo cannot come from Slack is not held at the photo step', () => {
+	const photo = dismissed => setupSteps(d, { ...someone, photo: undefined, dismissed }, []).find(s => s.key === 'photo').done;
+	assert.equal(photo([]), false);
+	assert.equal(photo([NO_PHOTO]), true);
+});
+
+test('setup goes on to the portal page someone was after, and nowhere else', () => {
+	assert.equal(afterSetup('/portal/events/?tab=past'), '/portal/events/?tab=past');
+	for (const next of [null, '', '/portal/setup/', 'https://example.com/portal/', '//example.com']) assert.equal(afterSetup(next), '/portal/');
 });

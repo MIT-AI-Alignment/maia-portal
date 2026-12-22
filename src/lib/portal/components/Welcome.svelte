@@ -1,18 +1,20 @@
 <script lang="ts">
-	// The first time someone opens a project or a program, one page with all of it: what it is and their
+	// The first time someone opens a project page, AISF or member meetings, one page with all of it: what it is and their
 	// part in it, its Overview notes, where it talks and keeps its files, and who is on it. Then the page
-	// guide. Guide in the sidebar shows it again.
+	// guide. Projects share one guide: done on any of them, it no longer opens by itself on the others. The
+	// first time has no Skip. Guide in the sidebar shows it again.
 	import { cubicOut } from 'svelte/easing';
+	import { onDestroy } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/stores';
-	import { db, me } from '../store';
+	import { db, dismissNotice, me } from '../store';
 	import Avatar from './Avatar.svelte';
 	import { richHtml } from '../rich';
-	import { markWelcomed, spaceFor, welcomed, type Place, type Space } from '../welcome';
+	import { guideKey, guideOf, guided, spaceFor, type Place, type Space } from '../welcome';
 
 	/** Whether the page has a guide to go on to, and starting it. */
 	export let canTour: () => boolean = () => false;
-	export let onTour: () => void = () => {};
+	export let onTour: (guide: string) => void = () => {};
 	let tours = false;
 
 	$: space = $me ? spaceFor($db, $me, $page.url) : null;
@@ -21,21 +23,28 @@
 
 	let shown: Space | null = null;
 	let sheet: HTMLElement;
+	/** The guide being done for the first time; empty when it was opened again with Guide. */
+	let first = '';
 	const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-	export function open() {
+	export function open(guide = '') {
 		if (!space) return;
 		shown = space;
+		first = guide;
 		tours = canTour();
 		// Keys go to the sheet, not to whatever opened it.
 		setTimeout(() => sheet?.focus({ preventScroll: true }));
 	}
 	function close(then?: () => void) {
-		if (shown) markWelcomed(shown.id);
 		shown = null;
 		if (then) setTimeout(then, calm ? 0 : 200);
 	}
-	const next = () => close(tours ? onTour : undefined);
+	// With a guide to go on to, it is done at the end of that; otherwise here.
+	function next() {
+		const guide = first;
+		if (guide && !tours) dismissNotice(guideKey(guide));
+		close(tours ? () => onTour(guide) : undefined);
+	}
 	function go(place: Place) {
 		if (place.href.startsWith('/portal/')) return close(() => goto(place.href));
 		window.open(place.href, '_blank', 'noopener');
@@ -44,15 +53,20 @@
 
 	function key(event: KeyboardEvent) {
 		if (!shown) return;
-		if (event.key === 'Escape') return close();
+		if (event.key === 'Escape') return first ? undefined : close();
 		if (event.metaKey || event.ctrlKey || event.altKey) return;
 		const typing = (event.target as HTMLElement | null)?.closest?.('a, button, input, textarea');
 		if (event.key === 'Enter' && !typing) { event.preventDefault(); next(); }
 	}
 
+	let soon: ReturnType<typeof setTimeout>;
+	onDestroy(() => clearTimeout(soon));
 	afterNavigate(() => {
+		clearTimeout(soon);
 		shown = null;
-		setTimeout(() => { if (space && !welcomed(space.id)) open(); }, 450);
+		soon = setTimeout(() => {
+			if (space && $me && !$page.data.portal?.viewingAs && !guided($me, guideOf(space))) open(guideOf(space));
+		}, 450);
 	});
 
 	// A plain fade.
@@ -64,7 +78,7 @@
 {#if shown}
 	<div class="welcome" role="dialog" aria-modal="true" aria-label={shown.name} tabindex="-1" bind:this={sheet} transition:fade>
 		<header class="top">
-			<button type="button" class="p-btn quiet" title="Close. Guide in the sidebar shows this again." on:click={() => close()}>Skip</button>
+			{#if !first}<button type="button" class="p-btn quiet" title="Close. Guide in the sidebar shows this again." on:click={() => close()}>Close</button>{/if}
 		</header>
 
 		<div class="stage">

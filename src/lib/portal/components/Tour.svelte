@@ -1,15 +1,17 @@
 <script lang="ts">
 	// Walks someone through the page they are on: one part of the screen lit at a time,
 	// with a line about what it is for. Started from the Guide button in the sidebar, and
-	// once on its own the first time someone opens home.
-	import { tick } from 'svelte';
+	// once on its own the first time someone opens home (`guided` in welcome.ts). That first time it runs to
+	// the end: there is no Close until it has been done once.
+	import { onDestroy, tick } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { spring } from 'svelte/motion';
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/stores';
+	import { dismissNotice, me } from '../store';
 	import { toursFor, type Step } from '../tours';
+	import { guideKey, guided } from '../welcome';
 
-	const SEEN = 'maia-portal:guided';
 	const PAD = 6;
 	const WIDTH = 320;
 
@@ -40,14 +42,22 @@
 	const shown = () => tours.map(tour => tour.steps.filter(step => { const element = part(step); return !!element && seen(element); })).find(list => list.length) ?? [];
 	/** Whether the page on show has anything to walk through. */
 	export const ready = () => shown().length > 0;
-	export function start() {
+	// The guide being done for the first time, noted once it is finished.
+	let first = '';
+	export function start(guide = '') {
 		steps = shown();
+		first = guide;
 		if (steps.length) show(0);
+		else finish();
+	}
+	function finish() {
+		if (first) dismissNotice(guideKey(first));
+		stop();
 	}
 	async function show(index: number) {
 		at = index;
 		const element = part(steps[index]);
-		if (!element) return stop();
+		if (!element) return finish();
 		// Only scroll when the part is not already in view, and glide there; the light follows.
 		const now = element.getBoundingClientRect();
 		if (now.top < 60 || now.bottom > innerHeight - 60) element.scrollIntoView({ block: now.height > innerHeight * 0.7 ? 'start' : 'center', behavior: calm ? 'instant' : 'smooth' });
@@ -75,28 +85,31 @@
 		at = -1;
 		box = null;
 		placed = false;
-		try { localStorage.setItem(SEEN, '1'); } catch { /* not remembered */ }
+		first = '';
 	}
 	const key = (event: KeyboardEvent) => {
 		if (at < 0) return;
-		if (event.key === 'Escape') stop();
-		if (event.key === 'ArrowRight' || event.key === 'Enter') at < steps.length - 1 ? show(at + 1) : stop();
+		if (event.key === 'Escape' && !first) stop();
+		if (event.key === 'ArrowRight' || event.key === 'Enter') at < steps.length - 1 ? show(at + 1) : finish();
 		if (event.key === 'ArrowLeft' && at > 0) show(at - 1);
 	};
 
+	// Leaving for the setup page takes the guide off the screen: one about to start must not start there.
+	let soon: ReturnType<typeof setTimeout>;
+	onDestroy(() => clearTimeout(soon));
 	afterNavigate(() => {
+		clearTimeout(soon);
 		if (at >= 0) stop();
 		// The first visit to home starts the guide by itself.
-		let first = false;
-		try { first = !localStorage.getItem(SEEN); } catch { /* storage unavailable: no automatic guide */ }
-		if (first && $page.url.pathname === '/portal/') setTimeout(start, 700);
+		if ($page.url.pathname !== '/portal/' || $page.data.portal?.viewingAs || !$me || guided($me, 'home')) return;
+		soon = setTimeout(() => { if (at < 0 && $page.url.pathname === '/portal/') start('home'); }, 700);
 	});
 </script>
 
 <svelte:window on:keydown={key} on:resize={place} on:scroll|capture={place} />
 
 {#if at >= 0 && box}
-	<div class="veil" on:click={stop} aria-hidden="true"></div>
+	<div class="veil" on:click={() => first || stop()} aria-hidden="true"></div>
 	<div class="light" transition:fade={{ duration: 320 }} style:transform="translate3d({$frame.x}px, {$frame.y}px, 0)" style:width="{Math.max(0, $frame.w)}px" style:height="{Math.max(0, $frame.h)}px"></div>
 	<div class="card" role="dialog" aria-label="Guide" bind:this={card} transition:fade={{ duration: 320 }} style:transform="translate3d({$note.x}px, {$note.y}px, 0)" style:width="{WIDTH}px">
 		<!-- The old words fade out under the new ones, in the same place, so the card never jumps. -->
@@ -111,9 +124,9 @@
 		<div class="foot">
 			<span class="p-small p-muted p-num">{at + 1} of {steps.length}</span>
 			<span class="go">
-				<button type="button" class="p-btn small quiet" title="Close the guide. Press Guide in the sidebar to see it again." on:click={stop}>Close</button>
+				{#if !first}<button type="button" class="p-btn small quiet" title="Close the guide. Press Guide in the sidebar to see it again." on:click={stop}>Close</button>{/if}
 				{#if at > 0}<button type="button" class="p-btn small" title="Go back one step" on:click={() => show(at - 1)}>Back</button>{/if}
-				<button type="button" class="p-btn small primary" title={at < steps.length - 1 ? 'Go to the next step' : 'Finish the guide'} on:click={() => (at < steps.length - 1 ? show(at + 1) : stop())}>{at < steps.length - 1 ? 'Next' : 'Done'}</button>
+				<button type="button" class="p-btn small primary" title={at < steps.length - 1 ? 'Go to the next step' : 'Finish the guide'} on:click={() => (at < steps.length - 1 ? show(at + 1) : finish())}>{at < steps.length - 1 ? 'Next' : 'Done'}</button>
 			</span>
 		</div>
 	</div>

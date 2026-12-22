@@ -7,6 +7,7 @@
 	import { applyForMembership, db, me, signOut, updateProfile } from '$lib/portal/store';
 	import { CONTACT, ROLES, isAffiliate, notifiedBy, standing, type Contact, type PortalEvent } from '$lib/portal/model';
 	import { COURSES, COURSE_OPTIONS, YEARS } from '$lib/portal/courses';
+	import { BIO, PHONE, phoneFormat, written } from '$lib/portal/profileFields';
 	import { classOf, plainYear } from '$lib/portal/studies';
 	import { formsFor } from '$lib/portal/forms';
 	import { FOLDER_URL, bookUrl } from '$lib/portal/handbook';
@@ -27,19 +28,11 @@
 	let contactSaved = false;
 	// At least one way to be notified stays on, so the last checked box can't be unchecked.
 	const lastOn = (on: Record<Contact, boolean>, channel: Contact) => on[channel] && Object.values(on).filter(Boolean).length === 1;
-	// Typed digits fall into (617) 555-0100 as you go. A number starting with + is left as typed.
-	function phoneFormat(value: string) {
-		if (value.trim().startsWith('+')) return value.replace(/[^0-9+ ]/g, '').slice(0, 20);
-		const digits = value.replace(/\D/g, '').slice(0, 10);
-		if (digits.length < 4) return digits;
-		if (digits.length < 7) return `(${digits.slice(0, 3)}) ${digits.slice(3)}`;
-		return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
-	}
 	function typePhone(event: Event) {
 		reachAt.phone = phoneFormat((event.currentTarget as HTMLInputElement).value);
 		contactSaved = false;
 	}
-	const WHY_PHONE = 'Optional, but recommended. It is only used if MAIA needs to reach you quickly, and only organizers can see it.';
+	const WHY_PHONE = 'It is only used if MAIA needs to reach you quickly, and only organizers can see it.';
 	const listed = (course: string) => course.split(', ').filter(code => Object.hasOwn(COURSES, code));
 	let courses: string[] = [];
 	let loaded = '';
@@ -52,10 +45,6 @@
 		notify = { email: notifiedBy(person, 'email'), slack: notifiedBy(person, 'slack') };
 		courses = listed(person.course);
 	}
-	// Shown in gray in an empty bio. Older bios may still hold these lines, one per line, from the template button; one left as it is says nothing, so it is dropped on saving.
-	const BIO = ["I'm working on…", 'I want to learn more about…', 'Ask me about…', 'Outside of MAIA, I…'];
-	const starts = ["I'm working on", 'I want to learn more about', 'Ask me about', 'Outside of MAIA, I'];
-	const written = (bio: string) => bio.split('\n').filter(line => !line.trim() || !starts.includes(line.trim())).join('\n').trim();
 	let saved = false;
 	let timer: ReturnType<typeof setTimeout>;
 	let contactTimer: ReturnType<typeof setTimeout>;
@@ -237,7 +226,7 @@
 							<Select bind:value={profile.grad} label="Expected graduation" options={GRAD_OPTIONS} on:change={() => (saved = false)} />
 						</div>
 					{/if}
-					<div class="p-field" class:wide={klass}><span>Course <span class="p-muted">(optional; pick two for a double major)</span></span>
+					<div class="p-field" class:wide={klass}><span>Course <span class="p-muted">(pick two for a double major)</span></span>
 						<Select multiple searchable bind:value={courses} label="Course" placeholder={person.course || 'Choose your course'} options={COURSE_OPTIONS} on:change={() => (saved = false)} />
 					</div>
 				</div>
@@ -267,7 +256,7 @@
 				<div class="pair">
 					<label class="p-field"><span>Preferred contact email</span><input class="p-input" type="email" bind:value={reachAt.contactEmail} on:input={() => (contactSaved = false)} placeholder={person.email} autocomplete="email" /></label>
 					<label class="p-field" id="invites" title="Sessions added in the portal send their Google Calendar invitation here."><span>Calendar invites go to</span><input class="p-input" type="email" bind:value={reachAt.inviteEmail} on:input={() => (contactSaved = false)} placeholder={person.email} /></label>
-					<label class="p-field" title={WHY_PHONE}><span>Phone number <span class="p-muted">(optional, recommended)</span></span><input class="p-input" type="tel" inputmode="tel" value={reachAt.phone} on:input={typePhone} autocomplete="tel" pattern={'(\\(\\d{3}\\) \\d{3}-\\d{4}|\\+[0-9 ]{8,19})'} /></label>
+					<label class="p-field" title={WHY_PHONE}><span>Phone number</span><input class="p-input" type="tel" inputmode="tel" value={reachAt.phone} on:input={typePhone} autocomplete="tel" pattern={PHONE} /></label>
 					<div class="p-field" role="group" aria-labelledby="notify">
 						<span id="notify">Notifications</span>
 						<div class="checks">

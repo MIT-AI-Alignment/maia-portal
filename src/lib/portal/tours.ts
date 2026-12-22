@@ -10,10 +10,10 @@ export const TOURS: Tour[] = [
 	{
 		id: 'dashboard', on: path => path === '/portal/',
 		steps: [
-			{ at: 'card:To do', title: 'To do', text: 'What is waiting on you. The button on each line takes you to it. Dismiss removes the line.' },
-			{ at: 'card:Activity', title: 'Activity', text: 'Recent forum comments, open polls and open forecasting questions, one tab each. The arrow at the end of a card’s heading collapses it. The Recent tab on Projects has the latest project logs.' },
-			{ at: '[data-tour="schedule"]', title: 'Calendar and events', text: 'What is coming up, with your sessions. Click a day on the calendar to see that day. MAIA calendars adds one to your own Google Calendar, and Change sets which email gets your calendar invites.' },
-			{ at: side('/portal/projects/'), title: 'Sidebar', text: 'Shared pages are at the top. Below them, Programs (AISF and member meetings) and Projects, each opening a page that lists them all.' },
+			{ at: '.home .next', title: 'Next event', text: 'When and where it is, who is going and any readings.' },
+			{ at: '.home .week', title: 'Coming up', text: 'The next two weeks: events, your sessions and anything due.' },
+			{ at: '.p-main .updates', title: 'At MAIA', text: 'New posts and comments on the forum, and events you were checked in to.' },
+			{ at: side('/portal/projects/'), title: 'Projects', text: 'Every project you can see, with yours first. Log your hours from there.' },
 			{ at: '.p-user', title: 'Account', text: 'Your bio, year, course and contact details, your check-in QR code, and Sign out at the bottom.' },
 			{ at: '[data-tour="guide"]', title: 'Guide', text: 'Opens this walkthrough for the page you are on.' }
 		]
@@ -42,8 +42,7 @@ export const TOURS: Tour[] = [
 			{ at: 'card:People', title: 'People', text: 'Leads, then contributors, with hours logged. Click a name for their profile.' },
 			{ at: 'card:Log activity', title: 'Log activity', text: 'A few words, the hours and the date. “week 7 curriculum” is enough. AISF facilitation has no form: its hours are counted automatically.' },
 			{ at: 'card:Activity', title: 'Activity', text: 'Everything logged on this project, newest first.' },
-			{ at: 'card:Pages', title: 'Pages', text: 'The project’s other pages. They are also under the project in the sidebar.' },
-			{ at: 'card:Settings', title: 'Settings', text: 'Leads choose who can see the project, who can join, and who can open each page.' }
+			{ at: 'card:Settings', title: 'Settings', text: 'Leads choose who can see the project and who can join.' }
 		]
 	},
 	{

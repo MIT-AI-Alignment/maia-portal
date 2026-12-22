@@ -1,8 +1,14 @@
 <script lang="ts">
-	// Setting up an account, on a page of its own after sign-in (setup.ts). Later puts it off for a week.
+	// Setting up an account, on a page of its own after sign-in (setup.ts). Every step is done here, and all of
+	// them before the rest of the portal opens; then it goes on to the page someone was after (`next`).
 	import { goto } from '$app/navigation';
-	import { db, dismissNotice, me, updateProfile } from '$lib/portal/store';
-	import { laterKey, setupSteps } from '$lib/portal/setup';
+	import { page } from '$app/stores';
+	import Select from '$lib/portal/components/Select.svelte';
+	import { COURSES, COURSE_OPTIONS, majorCodes } from '$lib/portal/courses';
+	import { oneLine } from '$lib/portal/format';
+	import { BIO, PHONE, phoneFormat, written } from '$lib/portal/profileFields';
+	import { BIO_READ, NO_PHOTO, afterSetup, setupSteps } from '$lib/portal/setup';
+	import { db, dismissNotice, me, refresh, signOut, updateProfile } from '$lib/portal/store';
 	import { theme } from '$lib/stores/theme';
 
 	export let data;
@@ -11,23 +17,48 @@
 	$: steps = setupSteps($db, person, data.calendars);
 	$: done = steps.filter(step => step.done).length;
 	$: first = person.name.split(/\s+/)[0];
-	// A calendar link opened here: its row then asks whether it worked.
+	// A link opened here: its row then asks whether it worked.
 	let opened = new Set<string>();
+	const open = (key: string) => (opened = new Set([...opened, key]));
 
-	// The invite address as typed; starts from the saved one.
-	let invite = '';
-	$: if (!invite && steps) invite = steps.find(step => step.email)?.email ?? '';
+	// What is typed starts from what the portal already holds.
+	let bio = oneLine(written($me?.bio ?? ''));
+	let courses = majorCodes($me?.course ?? '').filter(code => Object.hasOwn(COURSES, code));
+	let phone = phoneFormat($me?.phone ?? '');
+	let invite = $me?.inviteEmail || $me?.email || '';
 	$: inviteOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(invite.trim());
+	$: phoneOk = new RegExp(`^${PHONE}$`).test(phone);
 
-	function confirmInvite(step: { confirm?: string }) {
+	const save = (patch: { course?: string; bio?: string; phone?: string; inviteEmail?: string }) =>
+		updateProfile({ name: person.name, year: person.year, course: person.course, ...patch });
+	function saveBio() {
+		if (!bio.trim()) return;
+		save({ bio: oneLine(written(bio)) });
+		dismissNotice(BIO_READ);
+	}
+	function confirmInvite() {
 		if (!inviteOk) return;
-		updateProfile({ name: person.name, year: person.year, course: person.course, inviteEmail: invite.trim() });
-		dismissNotice(step.confirm ?? '');
+		save({ inviteEmail: invite.trim() });
+		dismissNotice('calendar:invites');
 	}
 
-	function later() {
-		if (done < steps.length) dismissNotice(laterKey());
-		goto('/portal/');
+	let checking = false;
+	let photoNote = '';
+	async function checkPhoto() {
+		checking = true;
+		photoNote = '';
+		try {
+			const response = await fetch('/portal/api/photo-check/', { method: 'POST' });
+			const { photo } = response.ok ? await response.json() : { photo: 'error' };
+			if (photo === 'added') await refresh();
+			else if (photo === 'none') photoNote = 'Your Slack profile has no photo yet.';
+			else if (photo === 'error') photoNote = 'Slack didn’t answer. Try again.';
+			// Nothing they could do would finish it, so it does not hold them here.
+			else dismissNotice(NO_PHOTO);
+		} catch {
+			photoNote = 'Slack didn’t answer. Try again.';
+		}
+		checking = false;
 	}
 </script>
 
@@ -43,23 +74,40 @@
 		</div>
 		<ul class="steps">
 			{#each steps as step (step.key)}
-				<li class:done={step.done}>
+				<li class:done={step.done} class:tall={step.key === 'bio' && !step.done}>
 					<span class="tick" aria-hidden="true">{#if step.done}<i class="fa-solid fa-check"></i>{/if}</span>
-					<span class="title">{step.title}{#if step.email && step.done} <span class="p-muted">{person.inviteEmail || person.email}</span>{/if}<span class="sr-only">{step.done ? ', done' : ''}</span></span>
-					{#if step.email && !step.done}
-						<form class="acts invite" on:submit|preventDefault={() => confirmInvite(step)}>
+					<span class="title">{step.title}{#if step.key === 'invites' && step.done} <span class="p-muted">{person.inviteEmail || person.email}</span>{/if}<span class="sr-only">{step.done ? ', done' : ''}</span>
+						{#if step.key === 'photo' && photoNote && !step.done}<span class="p-error note" role="status">{photoNote}</span>{/if}</span>
+					{#if step.done}
+						<!-- Nothing left to do on this one. -->
+					{:else if step.key === 'bio'}
+						<form class="write" on:submit|preventDefault={saveBio}>
+							<textarea class="p-input" rows="4" maxlength="500" aria-label="Your bio" placeholder={BIO.join(' ')} bind:value={bio}
+								on:keydown={event => event.key === 'Enter' && event.preventDefault()} on:input={() => (bio = bio.replace(/\s*\n\s*/g, ' '))}></textarea>
+							<button type="submit" class="p-btn small primary" disabled={!bio.trim()}>{step.action}</button>
+						</form>
+					{:else if step.key === 'major'}
+						<form class="acts field" on:submit|preventDefault={() => courses.length && save({ course: courses.join(', ') })}>
+							<div class="pick"><Select multiple searchable bind:value={courses} label="Your major" placeholder="Choose" options={COURSE_OPTIONS} /></div>
+							<button type="submit" class="p-btn small primary" disabled={!courses.length}>{step.action}</button>
+						</form>
+					{:else if step.key === 'phone'}
+						<form class="acts field" on:submit|preventDefault={() => phoneOk && save({ phone })}>
+							<input class="p-input" type="tel" inputmode="tel" autocomplete="tel" aria-label="Phone number" title="It is only used if MAIA needs to reach you quickly, and only organizers can see it." value={phone} on:input={event => (phone = event.currentTarget.value = phoneFormat(event.currentTarget.value))} />
+							<button type="submit" class="p-btn small primary" disabled={!phoneOk}>{step.action}</button>
+						</form>
+					{:else if step.key === 'invites'}
+						<form class="acts field" on:submit|preventDefault={confirmInvite}>
 							<input class="p-input" type="email" aria-label="Email for calendar invites" bind:value={invite} />
 							<button type="submit" class="p-btn small primary" disabled={!inviteOk}>{step.action}</button>
 						</form>
-					{:else if !step.done}
+					{:else}
 						<span class="acts">
-							{#if step.external && !step.confirm}
-								<a class="p-btn small primary" href={step.href} target="_blank" rel="noreferrer" title="Opens Slack. Set your photo in your Slack profile and the portal picks it up.">{step.action}</a>
-							{:else if step.external}
-								<a class="p-btn small" class:primary={!opened.has(step.key)} href={step.href} target="_blank" rel="noreferrer" title="Opens Google Calendar and asks to add this calendar to your own" on:click={() => (opened = new Set([...opened, step.key]))}>{step.action}</a>
-								<button type="button" class="p-btn small" class:primary={opened.has(step.key)} title="Google doesn’t tell the portal, so this step stays open until you say so" on:click={() => dismissNotice(step.confirm ?? '')}>I’ve added it</button>
+							<a class="p-btn small" class:primary={!opened.has(step.key)} href={step.href} target="_blank" rel="noreferrer" title={step.key === 'photo' ? 'Opens Slack. Set the photo in your Slack profile.' : 'Opens Google Calendar and asks to add this calendar to your own'} on:click={() => open(step.key)}>{step.action}</a>
+							{#if step.key === 'photo'}
+								<button type="button" class="p-btn small" class:primary={opened.has(step.key)} disabled={checking} title="Looks for the photo on your Slack profile" on:click={checkPhoto}>{checking ? 'Checking' : 'I’ve added it'}</button>
 							{:else}
-								<a class="p-btn small primary" href={step.href}>{step.action}</a>
+								<button type="button" class="p-btn small" class:primary={opened.has(step.key)} title="Google doesn’t tell the portal, so this step stays open until you say so" on:click={() => dismissNotice(step.confirm ?? '')}>I’ve added it</button>
 							{/if}
 						</span>
 					{/if}
@@ -67,11 +115,8 @@
 			{/each}
 		</ul>
 		<div class="go">
-			{#if done < steps.length}
-				<button type="button" class="p-btn quiet" title="Go to the portal now. This page comes back in a week while anything is left." on:click={later}>Later</button>
-			{:else}
-				<button type="button" class="p-btn primary" on:click={later}>Go to the portal</button>
-			{/if}
+			<button type="button" class="p-btn quiet" on:click={signOut}>Sign out</button>
+			<button type="button" class="p-btn primary" disabled={done < steps.length} title={done < steps.length ? 'Finish every step first' : undefined} on:click={() => goto(afterSetup($page.url.searchParams.get('next')))}>Go to the portal</button>
 		</div>
 	</div>
 </main>
@@ -93,16 +138,22 @@
 	.title { flex: 1; min-width: 0; font-size: 15px; }
 	.done .title { color: var(--maia-muted); }
 	.acts { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-	.invite { align-items: center; flex-wrap: nowrap; }
-	.invite .p-input { width: 220px; height: 30px; }
-	.go { display: flex; justify-content: flex-end; margin-top: 20px; }
+	.note { display: block; }
+	.field { align-items: center; flex-wrap: nowrap; }
+	.field .p-input, .pick { width: 220px; }
+	.field .p-input { height: 30px; }
+	.steps li.tall { flex-wrap: wrap; }
+	.write { flex: 1 0 100%; display: grid; gap: 10px; justify-items: end; }
+	.write textarea { width: 100%; resize: vertical; }
+	.go { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; }
 	.go .p-btn { height: 44px; padding: 0 22px; font-size: 15px; }
 	.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 	@media (max-width: 520px) {
 		.steps li { flex-wrap: wrap; }
+		.steps li:not(.done) .title { flex-basis: calc(100% - 34px); }
 		.acts { margin-left: auto; }
-		.invite { width: 100%; }
-		.invite .p-input { flex: 1; width: auto; min-width: 0; }
-		.go .p-btn { width: 100%; }
+		.field { width: 100%; }
+		.field .p-input, .pick { flex: 1; width: auto; min-width: 0; }
+		.go .p-btn.primary { flex: 1; }
 	}
 </style>

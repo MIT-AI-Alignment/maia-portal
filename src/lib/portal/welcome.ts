@@ -96,14 +96,8 @@ export function spaceFor(d: Database, person: Person, url: URL): Space | null {
 	return null;
 }
 
-const KEY = 'maia-portal:welcomed';
-export function welcomed(id: string): boolean {
-	try { return (JSON.parse(localStorage.getItem(KEY) || '[]') as string[]).includes(id); } catch { return true; }
-}
-export function markWelcomed(id: string) {
-	try {
-		const seen = new Set(JSON.parse(localStorage.getItem(KEY) || '[]') as string[]);
-		seen.add(id);
-		localStorage.setItem(KEY, JSON.stringify([...seen]));
-	} catch { /* not remembered */ }
-}
+/** The guide a page belongs to. Every project page works the same way, so doing the guide on one covers them all. */
+export const guideOf = (space: Space) => (space.id === 'aisf' || space.id === 'meetings' ? space.id : 'project');
+/** Kept with the account (`person.dismissed`), so a guide done on a laptop does not start again on a phone. */
+export const guideKey = (guide: string) => `guide:${guide}`;
+export const guided = (person: Person, guide: string) => !!person.dismissed?.includes(guideKey(guide));

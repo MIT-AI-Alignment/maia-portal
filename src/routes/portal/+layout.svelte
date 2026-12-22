@@ -25,6 +25,7 @@
 	import PullRefresh from '$lib/portal/components/PullRefresh.svelte';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import ProfileCard from '$lib/portal/components/ProfileCard.svelte';
+	import { setupSteps } from '$lib/portal/setup';
 	import Tour from '$lib/portal/components/Tour.svelte';
 	import Welcome from '$lib/portal/components/Welcome.svelte';
 	import ConfirmModal from '$lib/portal/components/ConfirmModal.svelte';
@@ -298,7 +299,12 @@
 	let guided = false;
 	let welcome: Welcome;
 	let welcomes = false;
-	afterNavigate(() => (more = false));
+	afterNavigate(() => {
+		more = false;
+		// Setting up comes first: until every step is done, any page leads there and then back to itself.
+		if ($me && !onLogin && !bare && $page.route.id && !$page.url.pathname.startsWith(SUPPORT_FORM) && !data.portal?.viewingAs && setupSteps($db, $me, data.calendars).some(step => !step.done))
+			goto(`/portal/setup/?next=${encodeURIComponent($page.url.pathname + $page.url.search + $page.url.hash)}`, { replaceState: true });
+	});
 	// Inside a tab (a project's page under Projects) that tab is lit, not More.
 	$: moreActive = nav.some(item => !item.phone && current(item.href, $page.url.pathname)) && !sections.some(section => section.phone && $page.url.pathname.startsWith(section.href));
 	// The attendance record opens from Events, so Events stays highlighted on it. The
@@ -329,7 +335,7 @@
 		<HoverCard />
 		<ConfirmModal />
 		<Tour bind:this={tour} bind:available={guided} />
-		<Welcome bind:this={welcome} bind:available={welcomes} canTour={() => tour.ready()} onTour={() => tour.start()} />
+		<Welcome bind:this={welcome} bind:available={welcomes} canTour={() => tour.ready()} onTour={guide => tour.start(guide)} />
 		{#if app}<PullRefresh />{/if}
 		<div class="p-shell" class:rail={fold.rail} class:dragging style:--p-side-w="{Math.max(WIDTH.min, Math.min(WIDTH.max, fold.width || WIDTH.start))}px">
 			<aside class="p-side">

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { seed } from '../src/lib/portal/seed.ts';
-import { spaceFor } from '../src/lib/portal/welcome.ts';
+import { ACTIONS } from '../src/lib/portal/actions.ts';
+import { guideKey, guideOf, guided, spaceFor } from '../src/lib/portal/welcome.ts';
 
 const d = seed();
 const person = id => d.people.find(p => p.id === id);
@@ -37,4 +38,14 @@ test('the welcome lists who is on the project, leads first, and the notes withou
 	const space = spaceFor(d, person('tlindq'), at('/portal/projects/p-speakers/'));
 	assert.deepEqual(space.people.map(p => [p.id, p.part]), [['kmensah', 'Lead'], ['lferrei', 'Contributor']]);
 	assert.ok(!space.notes.startsWith(d.projects.find(p => p.id === 'p-speakers').summary));
+});
+
+test('the guide done on one project counts for every project, but not for AISF', () => {
+	const lead = person('tlindq');
+	const one = spaceFor(d, lead, at('/portal/projects/p-speakers/'));
+	const other = spaceFor(d, lead, at('/portal/projects/p-curriculum/'));
+	const after = ACTIONS.dismissNotice({ d, me: lead }, guideKey(guideOf(one))).people.find(p => p.id === lead.id);
+	assert.equal(guided(lead, guideOf(other)), false);
+	assert.equal(guided(after, guideOf(other)), true);
+	assert.equal(guided(after, guideOf(spaceFor(d, person('swhit'), at('/portal/aisf/')))), false);
 });

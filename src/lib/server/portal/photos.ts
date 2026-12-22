@@ -10,6 +10,7 @@ import { env } from '$env/dynamic/private';
 import { isExample } from '$lib/portal/model';
 import { slackMatch, type SlackMember } from '$lib/portal/slackMatch';
 import { sql } from './db';
+import { slackIdOf } from './slackPeople';
 
 const EVERY = 6 * 60 * 60 * 1000;
 const FROM_SLACK = /^https:\/\/avatars\.slack-edge\.com\//;
@@ -45,8 +46,35 @@ async function workspace(): Promise<{ members: SlackMember[]; pictures: Map<stri
 	return { members, pictures };
 }
 
+const allowed = () => (env.PORTAL_SLACK_PHOTOS || '').split(',').map(id => id.trim()).filter(Boolean);
+
+/** One person's picture, taken from Slack now. `none`: their Slack account has no picture. `missing`: no Slack account
+ * is certainly theirs. `off`: the portal does not take this person's photo from Slack. `error`: Slack did not answer. */
+export async function checkPhoto(personId: string): Promise<'added' | 'none' | 'missing' | 'off' | 'error'> {
+	const [person] = await sql()<{ photo: string | null }[]>`select photo from portal.people where id = ${personId}`;
+	if (person?.photo) return 'added';
+	const who = allowed();
+	if (!person || isExample(personId) || !env.ATLAS_SLACK_TOKEN || !(who.includes('all') || who.includes(personId))) return 'off';
+	try {
+		const slackId = await slackIdOf(personId);
+		if (!slackId) return 'missing';
+		const response = await fetch(`https://slack.com/api/users.info?user=${encodeURIComponent(slackId)}`, {
+			headers: { authorization: `Bearer ${env.ATLAS_SLACK_TOKEN}` }, signal: AbortSignal.timeout(15000)
+		});
+		const body = (await response.json()) as { ok: boolean; error?: string; user?: Listed };
+		if (!body.ok) throw new Error(`Slack responded ${body.error}`);
+		const { image_192, is_custom_image } = body.user?.profile ?? {};
+		if (!image_192 || !is_custom_image) return 'none';
+		await sql()`update portal.people set photo = ${image_192} where id = ${personId}`;
+		return 'added';
+	} catch (error) {
+		console.error('Slack photo check failed', error instanceof Error ? error.message : error);
+		return 'error';
+	}
+}
+
 export function syncPhotos(): Promise<void> | undefined {
-	const who = (env.PORTAL_SLACK_PHOTOS || '').split(',').map(id => id.trim()).filter(Boolean);
+	const who = allowed();
 	if (!env.ATLAS_SLACK_TOKEN || !who.length || Date.now() - last < EVERY) return;
 	// Held while this runs so a second request does not start another; let go again if it fails.
 	const before = last;
