@@ -32,9 +32,9 @@ import { pushTo } from './push.ts';
 import { NEWS, named, reminders, type Reminder } from '../../portal/atlas.ts';
 import type { Deed } from '../../portal/notices.ts';
 import { ASKED_DEEDS } from '../../portal/askAtlas.ts';
-import { answered } from '../../portal/radar.ts';
+import { answered } from '../../portal/execNotes.ts';
 import { answeredWords } from '../../portal/atlasVoice.ts';
-import { settleNote } from './radar.ts';
+import { settleNote } from './execNotes.ts';
 import { can, isExample, notifiedBy, type Person } from '../../portal/model.ts';
 import { reminderEmail } from './reminderEmail.ts';
 import type { Ask } from '../../portal/responsiveness.ts';
@@ -256,9 +256,9 @@ export type Press = {
 	view?: { blocks?: Block[] };
 };
 
-/** Whoever wrote a note in #exec-atlas says which person it is about (radar.ts). They must still be exec, and
+/** Whoever wrote a note in #exec-atlas says which person it is about (execNotes.ts). They must still be exec, and
  * PORTAL_ONLY does not hold them back: the channel is only for exec. */
-async function radarPressed(press: Press, user: string, what: 'is' | 'new' | 'drop', block: string, value: string) {
+async function notePressed(press: Press, user: string, what: 'is' | 'new' | 'drop', block: string, value: string) {
 	const asked = JSON.parse(value) as { note: string; record?: string; u: string };
 	const say = async (text: string) => {
 		if (press.response_url) await fetch(press.response_url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ response_type: 'ephemeral', replace_original: false, text }), signal: AbortSignal.timeout(8000) }).catch(() => {});
@@ -273,7 +273,7 @@ async function radarPressed(press: Press, user: string, what: 'is' | 'new' | 'dr
 	try {
 		after = (await settleNote(what, asked.note, asked.record)) as Block[];
 	} catch (problem) {
-		console.error('A radar note could not be settled', problem);
+		console.error('A note could not be settled', problem);
 		return say('MAIA People could not be changed just now. Try again in a minute.');
 	}
 	// The question is the block above its buttons, and both give way to what happened.
@@ -284,12 +284,12 @@ async function radarPressed(press: Press, user: string, what: 'is' | 'new' | 'dr
 	// Atlas's own words come first, and may still say that the question is open.
 	let text = press.message.text ?? '';
 	const [first] = next as { type?: string; accessory?: object; text?: { text?: string } }[];
-	if (at > 1 && first?.type === 'section' && !first.accessory && first.text?.text && !next.some(one => String(one.block_id ?? '').startsWith('radar:'))) {
+	if (at > 1 && first?.type === 'section' && !first.accessory && first.text?.text && !next.some(one => String(one.block_id ?? '').startsWith('note:'))) {
 		text = answered(first.text.text, what === 'drop');
 		next.splice(0, 1, ...(text ? [{ ...first, text: { ...first.text, text } } as Block] : []));
 	}
 	const edited = await slack('chat.update', { channel, ts, text: text || (what === 'drop' ? 'Note dropped.' : 'Saved.'), blocks: JSON.stringify(next) });
-	if (!edited.ok) console.error('Slack refused a settled radar note', edited.error);
+	if (!edited.ok) console.error('Slack refused a settled note', edited.error);
 }
 
 /** A button was pressed in Slack. Where it carries a change, the change is made as the person who pressed it,
@@ -298,7 +298,7 @@ async function radarPressed(press: Press, user: string, what: 'is' | 'new' | 'dr
  * the portal refuses is said to them alone. */
 export async function pressed(press: Press) {
 	const action = press.actions?.[0];
-	if (press.type === 'block_actions' && press.user && action?.value && /^radar:(is|new|drop)\b/.test(action.action_id)) return radarPressed(press, press.user.id, action.action_id.split(':')[1] as 'is' | 'new' | 'drop', action.block_id, action.value);
+	if (press.type === 'block_actions' && press.user && action?.value && /^note:(is|new|drop)\b/.test(action.action_id)) return notePressed(press, press.user.id, action.action_id.split(':')[1] as 'is' | 'new' | 'drop', action.block_id, action.value);
 	if (press.type !== 'block_actions' || !press.user || !/^(do|ask|drop):/.test(action?.action_id ?? '') || !action?.value) return;
 	// `u` is set on a change someone asked Atlas for (ask.ts): the Slack account of whoever asked, the only one who may
 	// confirm it, since in a channel everyone sees the button.

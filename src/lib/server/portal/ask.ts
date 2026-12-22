@@ -10,7 +10,7 @@
 // Reminders people ask for, and what they tell it about themselves, are in personal.ts.
 // Needs, on top of Atlas's reminder scopes: app_mentions:read, im:history, reactions:write, channels:history and groups:history (to
 // read the thread being answered), channels:read and groups:read (which channel it is), and the events app_mention,
-// message.im and message.groups (every message in #exec-atlas, radar.ts). For now it answers exec only (`answered` in askAtlas.ts).
+// message.im and message.groups (every message in #exec-atlas, execNotes.ts). For now it answers exec only (`answered` in askAtlas.ts).
 import Anthropic from '@anthropic-ai/sdk';
 import { env } from '$env/dynamic/private';
 import { load, sql } from './db.ts';
@@ -24,8 +24,8 @@ import { graphic, inWords, type Graphic } from '../../portal/atlasGraphic.ts';
 import { chart, chartInWords, type Chart } from '../../portal/atlasChart.ts';
 import { AISF_WEEK, charted, MEASURES, SPANS, type Asked } from '../../portal/atlasHistory.ts';
 import { graphicUrl } from './graphic.ts';
-import { addAddress, findPerson, radarReady, saveNote, type Filed } from './radar.ts';
-import { RADAR, together, wroteIn, type Shown } from '../../portal/radar.ts';
+import { addAddress, findPerson, notesReady, saveNote, type Filed } from './execNotes.ts';
+import { EXEC_ATLAS, together, wroteIn, type Shown } from '../../portal/execNotes.ts';
 import { personal, PERSONAL, personalFacts, EXEC_UPDATES, PERSONAL_TOOLS, type Asker } from './personal.ts';
 import { zoneOf } from '../../portal/atlasReminders.ts';
 import { WHY_ATLAS } from '../../portal/atlas.ts';
@@ -274,7 +274,7 @@ const DRIVE_TOOLS: Anthropic.Tool[] = [
 /** For exec only, in a direct message or exec's own channels (askAirtable.ts). */
 const AIRTABLE: Anthropic.Tool = {
 	name: 'read_airtable',
-	description: `Reads MAIA's Airtable. people is MAIA People: everyone on file (People), their role in each term (Involvement), what they applied to and took part in, one row per person, program and term, whose Kind says how it went and Detail what they were (History), prospects (Prospects) and what exec have written about people (Exec Notes; find_person says more). operations is MAIA Operations 2026-27: membership applications, reimbursements, conference travel requests, referrals and member check-ins. Use it for what look_up doesn't cover: requests waiting on exec, terms before this one, and counts over everyone on file. For the applications of this term and what is in the portal, look_up is quicker and says more. Give base and table to see the fields and first rows, then where to narrow it, and count_by to count every matching row by one field.`,
+	description: `Reads MAIA's Airtable. people is MAIA People: everyone on file (People), their role in each term (Involvement), what they applied to and took part in, one row per person, program and term, whose Kind says how it went and Detail what they were (History), and who showed interest in MAIA, with what exec have written about people in the rows whose Channel is Exec note (Prospects; person_history says more about those notes). operations is MAIA Operations 2026-27: membership applications, reimbursements, conference travel requests, referrals and member check-ins. Use it for what look_up doesn't cover: requests waiting on exec, terms before this one, and counts over everyone on file. For the applications of this term and what is in the portal, look_up is quicker and says more. Give base and table to see the fields and first rows, then where to narrow it, and count_by to count every matching row by one field.`,
 	input_schema: {
 		type: 'object', additionalProperties: false, required: ['base'],
 		properties: {
@@ -284,11 +284,11 @@ const AIRTABLE: Anthropic.Tool = {
 		}
 	}
 };
-/** For exec only, in a direct message or exec's own channels: people exec have met (radar.ts). */
-const RADAR_TOOLS: Anthropic.Tool[] = [
+/** For exec only, in a direct message or exec's own channels: people exec have met (execNotes.ts). */
+const NOTE_TOOLS: Anthropic.Tool[] = [
 	{
 		name: 'person_history',
-		description: "Finds someone in MAIA People, which holds far more people than the portal, by email, MAIA ID or name, and shows their history with MAIA and exec's earlier notes under your reply. For an exec who asks about a person's past or what exec have said about them. Everyone it finds is shown, so look up only who was asked about. When several people fit a name and you can tell which is meant, call it again with that one's maia_id, and when you can only rule some out, with the maia_id of each one left. With nothing given, it lists the newest notes, for who is on the radar. Not needed after save_person_note, which shows it too.",
+		description: "Finds someone in MAIA People, which holds far more people than the portal, by email, MAIA ID or name, and shows their history with MAIA and exec's earlier notes under your reply. For an exec who asks about a person's past or what exec have said about them. Everyone it finds is shown, so look up only who was asked about. When several people fit a name and you can tell which is meant, call it again with that one's maia_id, and when you can only rule some out, with the maia_id of each one left. With nothing given, it lists the newest notes, for whom exec have noted. Not needed after save_person_note, which shows it too.",
 		input_schema: { type: 'object', additionalProperties: false, properties: { name: { type: 'string' }, email: { type: 'string', description: 'A full address. A Kerberos username is that name @mit.edu.' }, maia_id: { type: 'string', description: 'M and five digits, from an earlier look-up. Several, separated by commas, when a few people are left who could be meant.' } } }
 	},
 	{
@@ -319,14 +319,14 @@ const STAY_SILENT: Anthropic.Tool = {
 	name: 'stay_silent', description: 'Sends no reply. For messages between exec that are neither a note about a person they met nor something you could answer or do.',
 	input_schema: { type: 'object', additionalProperties: false, properties: {} }
 };
-const RADAR_PLACE = `This is #exec-atlas, exec's channel for working with you: questions about anything you can look up, changes to the portal, and notes about promising people they have met. You get every message, usually without a mention of you, so tell which of these it is.
+const NOTES_PLACE = `This is #exec-atlas, exec's channel for working with you: questions about anything you can look up, changes to the portal, and notes about promising people they have met. You get every message, usually without a mention of you, so tell which of these it is.
 - A message that says what someone other than the writer is like, does or would be good for is a note: save it with save_person_note, without asking first. What the writer says about themselves is not. An earlier message can tell you who is meant, and is quoted only when it holds part of what is being noted.
 - A name alone, a question about someone, or only that they met someone, is a look-up: use person_history, and save nothing.
 - An email sent after a note, in the channel or a thread, belongs to the person that note is about: use person_history, then add_person_email.
 - A question or request you could deal with, such as application status, projects, hours, events, AISF, forms or the handbook, is for you: answer it, with buttons, as you would anywhere else.
 - Exec talking to each other, thinking aloud or asking a named person something is not for you: call stay_silent. When it could be either and nothing you can look up would help, stay silent.
 To a note or a look-up of a person, reply in one short line that names the person, such as "Saved for Ada Okoro.", with what still needs doing. The note as saved, where it is kept, a line of their history and any buttons go under it in the same message. Don't repeat, judge or add to what they said about the person.`;
-const RADAR_ELSEWHERE = 'The asker is exec, so you can look someone up with person_history. Use save_person_note only when they ask you to note or record something about a person.';
+const NOTES_ELSEWHERE = 'The asker is exec, so you can look someone up with person_history. Use save_person_note only when they ask you to note or record something about a person.';
 
 /** What Claude is told about where it was asked. */
 const PLACE: Record<Scope['kind'], string> = {
@@ -386,14 +386,14 @@ async function conversation(event: SlackEvent, atlas: string | undefined, nameOf
 		const start = earlier[0];
 		if (event.channel_type !== 'im' && start && (start.bot_id || start.user === atlas)) {
 			const before = await get('conversations.history', { latest: event.thread_ts, limit: '10' });
-			const asked = before.find(m => !m.bot_id && (!m.thread_ts || m.thread_ts === m.ts) && (event.channel === RADAR || m.text?.includes(`<@${atlas}>`)));
+			const asked = before.find(m => !m.bot_id && (!m.thread_ts || m.thread_ts === m.ts) && (event.channel === EXEC_ATLAS || m.text?.includes(`<@${atlas}>`)));
 			if (asked) earlier = [asked, ...earlier];
 			else earlier = [{ ts: '', text: 'Atlas posted this in the channel:' }, ...earlier];
 		}
 	}
 	else if (event.channel_type === 'im') earlier = ((await slack('conversations.history', { channel: event.channel, latest: event.ts, limit: '8' }).catch(() => ({ ok: false }) as SlackAnswer)).messages ?? []).reverse();
 	// A bare message in #exec-atlas may be about the one before it ("her email is ..."), and a thread there may hang from Atlas's own reply.
-	else if (event.channel === RADAR) earlier = ((await slack('conversations.history', { channel: event.channel, latest: event.ts, limit: '6' }).catch(() => ({ ok: false }) as SlackAnswer)).messages ?? []).reverse();
+	else if (event.channel === EXEC_ATLAS) earlier = ((await slack('conversations.history', { channel: event.channel, latest: event.ts, limit: '6' }).catch(() => ({ ok: false }) as SlackAnswer)).messages ?? []).reverse();
 	// Any other channel: a follow-up may come in the channel too, so the last few messages to and from Atlas within the hour.
 	else earlier = ((await slack('conversations.history', { channel: event.channel, latest: event.ts, oldest: String(Number(event.ts) - 3600), limit: '30' }).catch(() => ({ ok: false }) as SlackAnswer)).messages ?? [])
 		.filter(m => (atlas && m.user === atlas) || m.text?.includes(`<@${atlas}>`)).slice(0, 6).reverse();
@@ -438,9 +438,9 @@ export async function answer(event: SlackEvent) {
 	if (!answers() || !event.user || event.bot_id || event.subtype || !event.text) return;
 	const atlas = await self();
 	if (event.user === atlas) return;
-	const radar = event.channel === RADAR;
+	const execRoom = event.channel === EXEC_ATLAS;
 	// A mention in #exec-atlas comes twice, as a mention and as a message. The mention is answered.
-	if (radar && event.type === 'message' && atlas && event.text.includes(`<@${atlas}>`)) return;
+	if (execRoom && event.type === 'message' && atlas && event.text.includes(`<@${atlas}>`)) return;
 	// Everywhere, a message is answered where it was written.
 	const thread = event.thread_ts;
 	const reply = (text: string, blocks?: object[]) => slack('chat.postMessage', { channel: event.channel, text, ...(thread ? { thread_ts: thread } : {}), ...(blocks ? { blocks: JSON.stringify(blocks) } : {}), unfurl_links: 'false' });
@@ -469,26 +469,26 @@ export async function answer(event: SlackEvent) {
 	const all = id && !isExample(id) ? world(await load(sql()), false) : undefined;
 	const person = all?.people.find(p => p.id === id);
 	// Only exec are answered for now, whatever PORTAL_ONLY says about reminders and codes. Take this line out to answer everyone.
-	if (!radar && !answered(person)) return;
+	if (!execRoom && !answered(person)) return;
 	const scope: Scope = all ? scopeOf(all, person, channel) : { kind: 'public' };
-	if (radar && scope.kind !== 'exec') {
+	if (execRoom && scope.kind !== 'exec') {
 		await reply("I only answer exec here, and the portal doesn't have you as exec. An exec can change that in the portal, under Community, Edit roles.");
 		return;
 	}
 	// In #exec-atlas a message without a mention may not be for Atlas, so its eyes wait until that is known.
-	const unsure = radar && event.type === 'message';
+	const unsure = execRoom && event.type === 'message';
 	if (!unsure) watch();
-	const scouting = !!person && can(person.role, 'approvals') && (scope.kind === 'exec' || scope.kind === 'own') && radarReady();
+	const scouting = !!person && can(person.role, 'approvals') && (scope.kind === 'exec' || scope.kind === 'own') && notesReady();
 	const mine = all && person ? view(all, person) : undefined;
 	// The events on MAIA's Google calendars, which the portal shows beside its own.
 	const { calendar } = person ? await calendarsFor(fetch, person.role, true) : { calendar: [] };
 	const full = mine && { ...mine, events: [...mine.events, ...calendar.filter(event => !mine.events.some(one => one.id === event.id))] };
 	const seen = full && person ? narrow(full, person, scope) : undefined;
 	lines.push(PLACE[scope.kind]);
-	if (scouting) lines.push(radar ? RADAR_PLACE : RADAR_ELSEWHERE);
+	if (scouting) lines.push(execRoom ? NOTES_PLACE : NOTES_ELSEWHERE);
 	const asker: Asker | undefined = person && { person: person.id, user: event.user, zone: zoneOf(info.user?.tz), channel: event.channel, dm, thread, asked: Number(event.ts), now, slack, exec: can(person.role, 'approvals') && (scope.kind === 'exec' || scope.kind === 'own') };
 	const airtable = !!person && can(person.role, 'approvals') && (scope.kind === 'exec' || scope.kind === 'own') && airtableConfigured();
-	const tools = [...TOOLS, REACT, ...(asker ? PERSONAL_TOOLS : []), ...(asker?.exec ? [EXEC_UPDATES] : []), ...(airtable ? [AIRTABLE] : []), ...(driveConfigured() ? DRIVE_TOOLS : []), ...(scouting ? RADAR_TOOLS : []), ...(scouting && radar && event.type === 'message' ? [STAY_SILENT] : [])];
+	const tools = [...TOOLS, REACT, ...(asker ? PERSONAL_TOOLS : []), ...(asker?.exec ? [EXEC_UPDATES] : []), ...(airtable ? [AIRTABLE] : []), ...(driveConfigured() ? DRIVE_TOOLS : []), ...(scouting ? NOTE_TOOLS : []), ...(scouting && execRoom && event.type === 'message' ? [STAY_SILENT] : [])];
 	if (!all || !person) lines.push('The asker is not in the MAIA portal, so nothing can be looked up or changed for them. Answer from the handbook and the forms.');
 	else if (scope.kind === 'own') lines.push(portalFacts(all, person, now));
 	else lines.push(`Asker: ${person.name}${scope.kind === 'public' ? '' : `, ${person.role}`}.`);
@@ -516,7 +516,7 @@ export async function answer(event: SlackEvent) {
 		// Slack takes 50 blocks in a message.
 		if (together(found).length > 30) return 'That is as many people as fit in one reply. Say who is left, and ask them to send those again.';
 		// In the channel each person is kept short, for everyone to skim. The whole card is for a thread or a direct message.
-		const few = radar && !thread;
+		const few = execRoom && !thread;
 		let filed: Filed;
 		if (call.name === 'save_person_note') {
 			const from = (await slack('chat.getPermalink', { channel: event.channel, message_ts: event.ts }).catch(() => undefined))?.permalink;
@@ -527,7 +527,7 @@ export async function answer(event: SlackEvent) {
 	};
 	/** Runs one tool Claude asked for, and gives back what it is told. */
 	const run = async (call: Anthropic.ToolUseBlock): Promise<string> => {
-		if (RADAR_TOOLS.some(tool => tool.name === call.name)) return scout(call);
+		if (NOTE_TOOLS.some(tool => tool.name === call.name)) return scout(call);
 		if (call.name === EXEC_UPDATES.name || PERSONAL_TOOLS.some(tool => tool.name === call.name)) return asker ? personal(call, asker) : 'The asker is not in the portal, so this is not available to them.';
 		if (call.name === 'react') return (call.input as { kind?: string }).kind === 'noted' ? 'Not added, because this message gets a reply.' : 'Done, unless Slack refused it. Now reply in a few words.';
 		if (call.name === 'add_buttons') {

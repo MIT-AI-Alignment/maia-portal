@@ -1,7 +1,7 @@
-// #exec-atlas: who a name could mean, and how someone's past is shown (src/lib/portal/radar.ts). Every name is made up.
+// #exec-atlas: who a name could mean, and how someone's past is shown (src/lib/portal/execNotes.ts). Every name is made up.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { about, answered, card, choose, lastActive, misquoted, pastLines, possible, savedNote, short, together, wroteIn } from '../src/lib/portal/radar.ts';
+import { about, answered, card, choose, lastActive, misquoted, pastLines, possible, savedNote, short, together, wroteIn } from '../src/lib/portal/execNotes.ts';
 
 const people = ['Michael Okafor', 'Mina Okafor', 'Sam Lindqvist', 'José Alvarez Ruiz', 'Sam Tan'].map((name, i) => ({ name, record: `rec${i}`, maiaId: `M9000${i}`, emails: [] }));
 const names = asked => possible(people, asked).map(p => p.name);

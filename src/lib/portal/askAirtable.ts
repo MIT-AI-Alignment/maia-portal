@@ -2,7 +2,7 @@
 // own channels (ask.ts). It only ever reads, and only these two bases, whatever else the portal's key can open.
 // The server's side, with the key, is server/portal/airtable.ts; `Get` stands for it here.
 export const BASES = {
-	people: { id: 'appsXTn00J4MHSPWb', name: 'MAIA People', tables: ['People', 'Involvement', 'Prospects', 'Exec Notes', 'History'] },
+	people: { id: 'appsXTn00J4MHSPWb', name: 'MAIA People', tables: ['People', 'Involvement', 'Prospects', 'History'] },
 	operations: { id: 'app1M6JuPzwIFSo00', name: 'MAIA Operations 2026-27', tables: ['Membership Applications', 'Member Check-ins', 'Reimbursements', 'AISF Referrals', 'Membership Referrals', 'Conference Travel Requests'] }
 } as const;
 export type Base = keyof typeof BASES;

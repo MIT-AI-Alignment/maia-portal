@@ -1,12 +1,12 @@
-// What exec have written about one person in Slack (server/portal/radar.ts), for exec only.
+// What exec have written about one person in Slack (server/portal/execNotes.ts), for exec only.
 import { error, json } from '@sveltejs/kit';
 import { configured, sql } from '$lib/server/portal/db';
 import { sessionPerson } from '$lib/server/portal/session';
-import { notesOn, radarReady } from '$lib/server/portal/radar';
+import { notesOn, notesReady } from '$lib/server/portal/execNotes';
 import { can, isExample, type Person } from '$lib/portal/model';
 
 export async function GET({ params, cookies }) {
-	if (!configured() || !radarReady()) error(404);
+	if (!configured() || !notesReady()) error(404);
 	const personId = await sessionPerson(cookies);
 	if (!personId) error(401, 'Sign in again');
 	const found = await sql()<Pick<Person, 'id' | 'email' | 'role'>[]>`select id, email, role from portal.people where id in ${sql()([personId, params.id])}`;

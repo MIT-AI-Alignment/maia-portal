@@ -10,7 +10,7 @@ import { configured } from '$lib/server/portal/db';
 import { pressed, type Press } from '$lib/server/portal/atlas';
 import { waitUntil } from '$lib/server/portal/later';
 import { answer, type SlackEvent } from '$lib/server/portal/ask';
-import { RADAR } from '$lib/portal/radar';
+import { EXEC_ATLAS } from '$lib/portal/execNotes';
 
 // An answer can take a few look-ups, and it is worked out after Slack has been answered, within this function's time.
 export const config = { maxDuration: 120 };
@@ -45,7 +45,7 @@ export async function POST({ request }) {
 		const retry = request.headers.has('x-slack-retry-num');
 		const event = body.event;
 		// Slack sends every message from the private channels Atlas is in (message.groups). Only #exec-atlas's are read.
-		if (body.type === 'event_callback' && event && !retry && (event.type === 'app_mention' || (event.type === 'message' && (event.channel_type === 'im' || event.channel === RADAR))))
+		if (body.type === 'event_callback' && event && !retry && (event.type === 'app_mention' || (event.type === 'message' && (event.channel_type === 'im' || event.channel === EXEC_ATLAS))))
 			waitUntil(answer(event).catch(problem => console.error('Atlas could not answer a message', problem)));
 		return new Response(null, { status: 200 });
 	}

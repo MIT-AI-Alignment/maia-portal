@@ -1,4 +1,4 @@
-// Reading and writing the tables of the MAIA People base, for role changes (roleChanges.ts) and exec's notes (radar.ts).
+// Reading and writing the tables of the MAIA People base, for role changes (roleChanges.ts) and exec's notes (execNotes.ts).
 import { headers } from './maiaPeople.ts';
 
 export const BASE = 'https://api.airtable.com/v0/appsXTn00J4MHSPWb';

@@ -1,21 +1,24 @@
 // #exec-atlas: exec write about people they have met, and Atlas files it in MAIA People. Each note is a row of its
-// Exec Notes table (who it is about, the note, who wrote it, the day and the Slack message), saved at once so none is
-// lost, and linked to the person when that is certain:
+// Prospects table (Channel "Exec note", the note in Detail, who wrote it in Source, the Slack message in Record Link),
+// saved at once so none is lost, and linked to the person when that is certain:
 //   - an address in the message that is on a MAIA People record links it straight away;
 //   - a name alone never does. The records it could mean go back as buttons, for whoever wrote the note to press;
 //   - someone new with an address gets a MAIA People record and the next MAIA ID. Without one, the row waits under
-//     their name until an address comes.
+//     their name until an address comes. An address that is not linked yet is kept as the last line of Detail.
 // Notes are given only to exec, in a direct message or exec's own channels (ask.ts), and on the person's portal profile (api/notes). Anyone with access to the
 // MAIA People base can read them there. Needs PORTAL_PEOPLE_TOKEN with write access to that base.
 import { env } from '$env/dynamic/private';
 import { dayKey } from '../../portal/format.ts';
-import { about, card, choose, escaped, lastActive, misquoted, pastLines, possible, savedNote, short, type Past, type RadarNote, type RadarPerson, type Shown } from '../../portal/radar.ts';
+import { about, card, choose, escaped, lastActive, misquoted, pastLines, possible, savedNote, short, type Past, type ExecNote, type OnFile, type Shown } from '../../portal/execNotes.ts';
+import { involvementTerm } from '../../portal/involvement.ts';
 import { sql } from './db.ts';
 import { historyOf, quote, recordsOf } from './maiaPeople.ts';
 import { BASE, HISTORY, INVOLVEMENT, PEOPLE, airtable, list } from './maiaBase.ts';
 
-const NOTES_TABLE = 'tblzXpoQVBYQL00tt';
-const NOTES = `${BASE}/${NOTES_TABLE}`;
+const TABLE = 'tblxNhGmooRhl4Bkg';
+const PROSPECTS = `${BASE}/${TABLE}`;
+const CHANNEL = 'Exec note';
+const SOURCE = 'Atlas, note by ';
 const FIELDS = ['MAIA ID', 'Full Name', 'First Name', 'Last Name', 'Kerberos', 'MIT Email', 'Personal Email', 'Other Emails', 'Class Year', 'Expected Grad Year', 'Degree Type', 'Field of Study', 'Standing', 'Merged Into', 'Involvement'];
 /** How many people a question offers, so the message stays readable. */
 const OFFERED = 5;
@@ -27,14 +30,14 @@ export type Filed = { text: string; shown?: Shown };
 /** How many people of one name are shown, and how many are told to Claude. */
 const [CARDS, TOLD] = [3, 12];
 
-export const radarReady = () => !!env.PORTAL_PEOPLE_TOKEN;
+export const notesReady = () => !!env.PORTAL_PEOPLE_TOKEN;
 const isAddress = (text: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(text);
 const address = (text = '') => { const clean = text.trim().toLowerCase(); return isAddress(clean) ? clean : ''; };
 const kerberosOf = (email: string) => (email.endsWith('@mit.edu') ? email.split('@')[0] : '');
 const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined);
 const number = (value: unknown) => (typeof value === 'number' ? value : undefined);
 
-const personOf = ({ id, fields: f }: Row): RadarPerson => ({
+const personOf = ({ id, fields: f }: Row): OnFile => ({
 	record: id, maiaId: String(f['MAIA ID'] ?? ''), name: text(f['Full Name']) ?? ([f['First Name'], f['Last Name']].filter(Boolean).join(' ') || 'No name on file'),
 	emails: [f['MIT Email'], f['Personal Email'], ...(text(f['Other Emails']) ?? '').split(/[\s,;]+/)].map(text).filter((one): one is string => !!one).map(one => one.toLowerCase()),
 	kerberos: text(f.Kerberos)?.toLowerCase(), classYear: number(f['Class Year']), gradYear: number(f['Expected Grad Year']),
@@ -45,7 +48,7 @@ const personOf = ({ id, fields: f }: Row): RadarPerson => ({
 const byAddress = async (email: string) => (await recordsOf({ id: email, email }, FIELDS)).map(row => personOf(row as Row));
 
 /** The people a name could mean, whoever did something with MAIA most recently first. */
-async function byName(name: string): Promise<RadarPerson[]> {
+async function byName(name: string): Promise<OnFile[]> {
 	const asked = name.toLowerCase().split(/[^\p{L}\p{N}'-]+/u).filter(word => word.length > 1);
 	if (!asked.length) return [];
 	const rows = await list(PEOPLE, `AND(OR(${asked.map(word => `FIND(${quote(word)}, LOWER({Full Name} & ' ' & {First Name} & ' ' & {Last Name}))`).join(', ')}), {Merged Into} = '')`, FIELDS);
@@ -60,11 +63,15 @@ async function byName(name: string): Promise<RadarPerson[]> {
 
 const record = async (id: string) => personOf((await airtable(`${PEOPLE}/${encodeURIComponent(id)}`)) as Row);
 
-const noteOf = ({ id, fields: f }: Row): RadarNote => ({
-	id, name: text(f.Name) ?? '', note: text(f.Note) ?? '', link: text(f['Slack Message']), by: text(f['Written By']) ?? '', date: text(f.Date) ?? '', email: text(f.Email), person: (f.Person as string[] | undefined)?.[0]
-});
+const WAITING = /\n\nEmail: (\S+)$/;
+const noteOf = ({ id, fields: f }: Row): ExecNote => {
+	const detail = text(f.Detail) ?? '';
+	return {
+		id, name: text(f.Name) ?? '', note: detail.replace(WAITING, ''), link: text(f['Record Link']), by: (text(f.Source) ?? '').replace(SOURCE, ''), date: text(f.Date) ?? '', email: detail.match(WAITING)?.[1], person: (f.Person as string[] | undefined)?.[0]
+	};
+};
 /** Every note exec have written, newest first. */
-const notes = async () => (await list(NOTES, 'TRUE()', ['Name', 'Note', 'Written By', 'Date', 'Person', 'Slack Message', 'Email'])).sort((a, b) => (b.createdTime ?? '').localeCompare(a.createdTime ?? '')).map(noteOf);
+const notes = async () => (await list(PROSPECTS, `{Channel} = ${quote(CHANNEL)}`, ['Name', 'Detail', 'Source', 'Date', 'Person', 'Record Link'])).sort((a, b) => (b.createdTime ?? '').localeCompare(a.createdTime ?? '')).map(noteOf);
 
 /** What exec have written about someone in the portal, newest first. Null when no single MAIA People record is theirs. */
 export async function notesOn(person: { id: string; email: string }): Promise<{ note: string; by: string; date: string; link?: string }[] | null> {
@@ -75,22 +82,22 @@ export async function notesOn(person: { id: string; email: string }): Promise<{ 
 
 const origin = () => (env.PORTAL_ORIGIN || 'https://portal.mitaialignment.org').replace(/\/$/, '');
 /** Where someone's portal profile opens, if they have one. */
-async function profileOf(p: RadarPerson): Promise<string | undefined> {
+async function profileOf(p: OnFile): Promise<string | undefined> {
 	const accounts = await sql()<{ id: string }[]>`select id from portal.people where lower(email) in ${sql()([...p.emails, ''])} or lower(id) = ${p.kerberos ?? ''}`;
 	return accounts.length === 1 ? `${origin()}/portal/people/?person=${encodeURIComponent(accounts[0].id)}` : undefined;
 }
-const rowUrl = (id: string) => `https://airtable.com/appsXTn00J4MHSPWb/${NOTES_TABLE}/${id}`;
+const rowUrl = (id: string) => `https://airtable.com/appsXTn00J4MHSPWb/${TABLE}/${id}`;
 /** Where a linked note can be read, in words. */
-const placed = (profile?: string) => (profile ? 'Saved in MAIA People. Exec can read it on their portal profile.' : 'Saved in MAIA People. They have no portal profile.');
+const placed = (profile?: string) => (profile ? 'Saved in Prospects in MAIA People. Exec can also read it on their portal profile.' : 'Saved in Prospects in MAIA People. They have no portal profile.');
 /** The note just saved about someone, as the reply shows it. */
-async function savedOn(p: RadarPerson, row: string, note: string, where?: string): Promise<Block[]> {
+async function savedOn(p: OnFile, row: string, note: string, where?: string): Promise<Block[]> {
 	const profile = await profileOf(p);
 	return savedNote(note, profile ?? rowUrl(row), where ?? placed(profile));
 }
 
 /** Someone as Slack shows them: their past with MAIA, earlier notes and the pages to open. `few` keeps it to a few
  * lines, and `but` leaves out the note just written. */
-async function shown(p: RadarPerson, few: boolean, but?: string): Promise<{ record: string; name: string; blocks: Block[]; told: string }> {
+async function shown(p: OnFile, few: boolean, but?: string): Promise<{ record: string; name: string; blocks: Block[]; told: string }> {
 	const [history, roles, said, profile] = await Promise.all([
 		p.maiaId ? historyOf(p.maiaId) : [],
 		list(INVOLVEMENT, `FIND(${quote(p.maiaId)}, ARRAYJOIN({Person}))`, ['Person', 'Role', 'Term', 'Program']).catch(() => [] as Row[]),
@@ -108,11 +115,11 @@ async function shown(p: RadarPerson, few: boolean, but?: string): Promise<{ reco
 }
 
 /** Puts a note on someone's record, under the name they have there. */
-const link = (note: string, p: RadarPerson) => airtable(`${NOTES}/${note}`, { method: 'PATCH', body: JSON.stringify({ fields: { Person: [p.record], Name: p.name, Email: null } }) });
+const link = (note: { id: string; note: string }, p: OnFile) => airtable(`${PROSPECTS}/${note.id}`, { method: 'PATCH', body: JSON.stringify({ fields: { Person: [p.record], Name: p.name, Detail: note.note } }) });
 
 /** Adds someone new to MAIA People with the next MAIA ID, checked afterwards in case a form took it at the same
  * moment (docs/airtable/assign-maia-id.js does the same). */
-async function added(name: string, email: string): Promise<RadarPerson> {
+async function added(name: string, email: string): Promise<OnFile> {
 	const [first, ...rest] = name.trim().split(/\s+/);
 	const newest = new URL(PEOPLE);
 	newest.search = new URLSearchParams({ 'sort[0][field]': 'MAIA ID', 'sort[0][direction]': 'desc', maxRecords: '1' }).toString();
@@ -135,7 +142,7 @@ async function added(name: string, email: string): Promise<RadarPerson> {
 }
 
 /** What Claude is told about a person, without what is already shown under the reply. */
-const brief = (p: RadarPerson) => `${p.name} (${p.maiaId}${p.emails[0] ? `, ${p.emails[0]}` : ''})`;
+const brief = (p: OnFile) => `${p.name} (${p.maiaId}${p.emails[0] ? `, ${p.emails[0]}` : ''})`;
 
 /** Someone's history, by address, MAIA ID or name. A name can mean several people: they are candidates, and shown in
  * a few lines each unless a second look-up says which one it is (`together`). */
@@ -174,9 +181,10 @@ export async function saveNote(by: { name: string; slack: string; wrote: string[
 	if (asked.email?.trim() && !email) return { text: 'Not saved: that is not a full email address. Ask for it again, or save without it.' };
 	const id = asked.maia_id?.toUpperCase().match(/\bM\d+\b/)?.[0];
 	const [exact, named] = await Promise.all([email ? byAddress(email) : id ? list(PEOPLE, `{MAIA ID} = ${quote(id)}`, FIELDS).then(rows => rows.map(personOf)) : [], byName(name)]);
-	const { records: [row] } = (await airtable(NOTES, { method: 'POST', body: JSON.stringify({ records: [{ fields: {
-		Name: exact.length === 1 ? exact[0].name : name, Note: note, 'Written By': by.name, Date: dayKey(now),
-		...(from ? { 'Slack Message': from } : {}), ...(exact.length === 1 ? { Person: [exact[0].record] } : email ? { Email: email } : {})
+	const today = dayKey(now);
+	const { records: [row] } = (await airtable(PROSPECTS, { method: 'POST', body: JSON.stringify({ typecast: true, records: [{ fields: {
+		Name: exact.length === 1 ? exact[0].name : name, Date: today, Term: involvementTerm(today).term, Channel: CHANNEL, Source: `${SOURCE}${by.name}`,
+		Detail: email && exact.length !== 1 ? `${note}\n\nEmail: ${email}` : note, ...(from ? { 'Record Link': from } : {}), ...(exact.length === 1 ? { Person: [exact[0].record] } : {})
 	} }] }) })) as { records: Row[] };
 	if (exact.length === 1) return { text: `Saved and linked to ${brief(exact[0])}. The note, where it is kept and their history are shown under your reply: do not repeat them.`, shown: { saved: await savedOn(exact[0], row.id, note), people: [await shown(exact[0], few, row.id)] } };
 	const could = exact.length ? exact : named;
@@ -184,9 +192,9 @@ export async function saveNote(by: { name: string; slack: string; wrote: string[
 		text: `Saved, but only a name says who it is about. The note is shown under your reply, and buttons ask ${could.length === 1 ? 'if it is the one person of that name' : 'which person it is'}${could.length > OFFERED ? `; ${could.length} fit and ${OFFERED} are shown, so an email address would settle it` : ''}. Reply only that it is saved for ${name}: the buttons ask the rest, and your words stay after one is pressed.`,
 		shown: { name, saved: savedNote(note, rowUrl(row.id)), question: choose(row.id, name, could.slice(0, OFFERED), by.slack) }
 	};
-	if (!email) return { text: `Saved under ${name}, who is not in MAIA People. The note is shown under your reply. An email address gets them a MAIA ID: say so in a few words.`, shown: { name, saved: savedNote(note, rowUrl(row.id), 'Saved in MAIA People, not linked to anyone yet.') } };
+	if (!email) return { text: `Saved under ${name}, who is not in MAIA People. The note is shown under your reply. An email address gets them a MAIA ID: say so in a few words.`, shown: { name, saved: savedNote(note, rowUrl(row.id), 'Saved in Prospects in MAIA People, not linked to anyone yet.') } };
 	const made = await added(name, email);
-	await link(row.id, made);
+	await link({ id: row.id, note }, made);
 	return { text: `Saved. ${name} is new, and is now in MAIA People as ${made.maiaId}. The note is shown under your reply.`, shown: { name, saved: await savedOn(made, row.id, note, `Their MAIA ID is ${made.maiaId}. They have no portal profile yet.`) } };
 }
 
@@ -200,15 +208,16 @@ export async function addAddress(asked: { row?: string; email?: string }, few: b
 	const found = await byAddress(email);
 	if (found.length > 1) return { text: 'Two MAIA People records have that address. They need merging in Airtable first.' };
 	const person = found[0] ?? (await added(note.name, email));
-	await link(note.id, person);
+	await link(note, person);
 	return { text: `${found.length ? 'Linked to' : 'Added to MAIA People as'} ${brief(person)}.`, shown: { saved: await savedOn(person, note.id, note.note), ...(found.length ? { people: [await shown(person, few, note.id)] } : { name: person.name }) } };
 }
 
 /** One of `choose`'s buttons: the note is about this person, about someone new, or not wanted. What Slack shows in its place. */
 export async function settleNote(what: 'is' | 'new' | 'drop', noteId: string, chosen?: string): Promise<Block[]> {
 	const small = (words: string): Block => ({ type: 'context', elements: [{ type: 'mrkdwn', text: words }] });
-	const url = `${NOTES}/${encodeURIComponent(noteId)}`;
+	const url = `${PROSPECTS}/${encodeURIComponent(noteId)}`;
 	const row = (await airtable(url)) as Row;
+	if (row.fields.Channel !== CHANNEL) throw new Error('Not a note by exec');
 	const note = noteOf(row);
 	if (note.person) return [small('That note is linked to someone already.')];
 	if (what === 'drop') {
@@ -217,12 +226,12 @@ export async function settleNote(what: 'is' | 'new' | 'drop', noteId: string, ch
 	}
 	if (what === 'is' && chosen) {
 		const person = await record(chosen);
-		await link(noteId, person);
+		await link(note, person);
 		return [small(`This is ${escaped(person.name)}. ${placed(await profileOf(person))}`), ...(await shown(person, true, noteId)).blocks];
 	}
 	const email = address(note.email);
 	if (!email) return [small('Saved as someone new. Reply with their email when you have it.')];
 	const person = await added(note.name, email);
-	await link(noteId, person);
+	await link(note, person);
 	return [small(`Saved. They are new, and are now in MAIA People as ${person.maiaId}.`)];
 }

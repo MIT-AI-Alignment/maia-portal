@@ -1,18 +1,18 @@
 // #exec-atlas: exec tell Atlas about people they have met. This is the part that needs no server: which records a
-// name could mean, and how a person's past with MAIA is shown in Slack. The rest is in server/portal/radar.ts.
+// name could mean, and how a person's past with MAIA is shown in Slack. The rest is in server/portal/execNotes.ts.
 import { majorLabel } from './courses.ts';
 import { termLabel } from './involvement.ts';
 
 /** Exec's channel for Atlas in Slack, where every message reaches it. Known by its id, so renaming another channel can't open it. */
-export const RADAR = 'C0CUHSP3Y13';
+export const EXEC_ATLAS = 'C0CUHSP3Y13';
 
 /** A MAIA People record, as much of it as is shown. */
-export type RadarPerson = {
+export type OnFile = {
 	record: string; maiaId: string; name: string; emails: string[]; kerberos?: string;
 	classYear?: number; gradYear?: number; degree?: string; major?: string; standing?: string;
 };
-/** A row of Exec Notes, written from #exec-atlas. `email` is kept until the note is linked to someone. */
-export type RadarNote = { id: string; name: string; note: string; by: string; date: string; person?: string; link?: string; email?: string };
+/** A note exec wrote about someone, kept in Prospects, written from #exec-atlas. `email` is kept until the note is linked to someone. */
+export type ExecNote = { id: string; name: string; note: string; by: string; date: string; person?: string; link?: string; email?: string };
 export type Past = { kind: string; program?: string; term?: string; date?: string; detail?: string };
 export type Held = { role: string; term: string; program?: string };
 
@@ -32,7 +32,7 @@ export function possible<T extends { name: string }>(people: T[], name: string):
 }
 
 /** Someone in a few words, enough to tell two people of one name apart: "Class of 2029, 6-3". */
-export const about = (p: RadarPerson) => [
+export const about = (p: OnFile) => [
 	p.classYear ? `Class of ${p.classYear}` : [p.degree && !/^(none|bachelors)$/i.test(p.degree) ? p.degree : '', p.gradYear].filter(Boolean).join(' '),
 	p.major && majorLabel(p.major), p.standing
 ].filter(Boolean).join(', ');
@@ -163,7 +163,7 @@ const section = (text: string): Block => ({ type: 'section', text: { type: 'mrkd
 export const button = (label: string, id: string, extra: object): object => ({ type: 'button', text: { type: 'plain_text', text: cut(label, 75) }, action_id: id, ...extra });
 
 /** A person as Slack shows them: who they are, what they have done with MAIA, what exec said before, and the pages to open. */
-export function card(p: RadarPerson, past: string[], notes: RadarNote[], links: { label: string; url: string }[]): Block[] {
+export function card(p: OnFile, past: string[], notes: ExecNote[], links: { label: string; url: string }[]): Block[] {
 	const who = about(p);
 	const lines = [`*${escaped(p.name)}*${who ? `, ${escaped(who)}` : ''}`, ...(past.length ? past.map(line => `• ${escaped(line)}`) : ['Nothing on file with MAIA yet.'])];
 	const earlier = notes.slice(0, 5).map(n => `• ${escaped(n.by)}, ${said(n.date)}: ${escaped(cut(n.note, 300))}`);
@@ -175,7 +175,7 @@ export function card(p: RadarPerson, past: string[], notes: RadarNote[], links: 
 }
 
 /** A person in a few lines with a button to their profile, for a reply in the channel: the newest of their past and of what exec said. */
-export function short(p: RadarPerson, past: string[], notes: RadarNote[], links: { label: string; url: string }[]): Block {
+export function short(p: OnFile, past: string[], notes: ExecNote[], links: { label: string; url: string }[]): Block {
 	const who = [`*${escaped(p.name)}*`, escaped(about(p))].filter(Boolean).join(', ');
 	const earlier = notes.slice(0, 2).map(n => `Earlier note by ${escaped(n.by)}, ${said(n.date)}: ${escaped(cut(n.note, 200))}`);
 	return {
@@ -195,14 +195,14 @@ export const savedNote = (note: string, url: string, where?: string): Block[] =>
 export const answered = (text: string, dropped: boolean) => text.split('\n').map(line => line.split(/(?<=[.!?])\s+/)
 	.filter(part => !/\b(buttons?|(isn't|isn’t|not) (yet )?linked|(which|right|pick|choose|confirm)\b.*\b(one|person|it is|is it|you mean|is meant))\b/i.test(part) && !(dropped && /\bsaved\b/i.test(part))).join(' ')).join('\n').trim();
 
-/** Asks whoever wrote a note, already saved as row `noteId` of Exec Notes, which person they mean. Each answer is a button; `u` is the only account that may press it. */
-export const choose = (noteId: string, name: string, people: RadarPerson[], asker: string): Block[] => [
+/** Asks whoever wrote a note, already saved as row `noteId` of Prospects, which person they mean. Each answer is a button; `u` is the only account that may press it. */
+export const choose = (noteId: string, name: string, people: OnFile[], asker: string): Block[] => [
 	section(people.length === 1
 		? `Is it this person? ${escaped([people[0].name, about(people[0]), people[0].emails[0]].filter(Boolean).join(', '))}`
 		: [`Which *${escaped(name)}* is this?`, ...people.map(p => `• ${escaped([p.name, about(p), p.emails[0]].filter(Boolean).join(', '))}`)].join('\n')),
-	{ type: 'actions', block_id: `radar:${noteId}`, elements: [
-		...people.map((p, i) => button(people.length === 1 ? 'Yes' : people.filter(one => one.name === p.name).length > 1 ? `${p.name}, ${about(p) || p.maiaId}` : p.name, `radar:is:${i}`, { value: JSON.stringify({ note: noteId, record: p.record, u: asker }) })),
-		button('Someone New', 'radar:new', { value: JSON.stringify({ note: noteId, u: asker }) }),
-		button('Drop Note', 'radar:drop', { value: JSON.stringify({ note: noteId, u: asker }) })
+	{ type: 'actions', block_id: `note:${noteId}`, elements: [
+		...people.map((p, i) => button(people.length === 1 ? 'Yes' : people.filter(one => one.name === p.name).length > 1 ? `${p.name}, ${about(p) || p.maiaId}` : p.name, `note:is:${i}`, { value: JSON.stringify({ note: noteId, record: p.record, u: asker }) })),
+		button('Someone New', 'note:new', { value: JSON.stringify({ note: noteId, u: asker }) }),
+		button('Drop Note', 'note:drop', { value: JSON.stringify({ note: noteId, u: asker }) })
 	] }
 ];
