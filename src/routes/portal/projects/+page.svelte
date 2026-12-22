@@ -2,6 +2,7 @@
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import Spark from '$lib/portal/components/Spark.svelte';
+	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import { activity, hours as total, lastWeeks, weekly } from '$lib/portal/activity';
 	// Every project you may see, as cards. Anyone here can propose one; an exec approves it.
 	import { goto } from '$app/navigation';
@@ -40,6 +41,13 @@
 	$: hours = (project: Project) => total(activity($db, project));
 	const weeks = lastWeeks(8, dayKey(new Date()));
 	$: bars = (project: Project) => weekly(activity($db, project), weeks);
+	// Who is on a project, leads first, each group by name; as many faces as fit, then a count.
+	const FACES = 7;
+	$: crew = (project: Project) => [...sorted(project.leadIds), ...sorted(project.contributorIds)];
+	$: count = (project: Project) => {
+		const n = crew(project).length;
+		return !n ? 'Nobody yet' : n > FACES ? `+${n - FACES}, ${n} people` : n === 1 ? '1 person' : `${n} people`;
+	};
 	let proposing = false;
 	let draft = blank();
 	function blank() {
@@ -92,17 +100,24 @@
 
 		{#if yours.length}
 			<h2 class="section">Your projects</h2>
-			<ul class="p-card p-list rows">
+			<ul class="cards">
 				{#each yours as project (project.id)}
-					<li class="line mine">
-						<span class="name">
+					<li class="p-card card">
+						<div class="top">
 							<i class={project.icon} aria-hidden="true"></i>
 							<a class="title" href="/portal/projects/{project.id}/">{project.name}</a>
 							{#if project.leadIds.includes(person.id)}<span class="p-tag organizer">Lead</span>{/if}
-						</span>
-						<span class="figure" title="You logged {mine(project)} h of the {termHours(project)} h logged on {project.name} this term"><strong class="p-num">{mine(project)} h</strong> <span class="p-num p-muted">of {termHours(project)}</span></span>
-						<span class="when p-small p-muted">{myLast(project) ? `Last logged ${ago(myLast(project) + 'T12:00:00')}` : 'Nothing logged yet'}</span>
-						<span class="act">{#if !automatic(project) && !project.inactiveIds.includes(person.id)}<a class="p-btn small primary" href="/portal/projects/{project.id}/#log" title="Open the project and log what you did">Log hours</a>{/if}</span>
+						</div>
+						{#if project.summary}<p class="about p-clamp">{project.summary}</p>{/if}
+						<div class="people">
+							<span class="faces">{#each crew(project).slice(0, FACES) as id (id)}<span class="face" title={name(id)}><Avatar small {id} name={name(id)} /></span>{/each}</span>
+							<span class="p-small p-muted">{count(project)}</span>
+						</div>
+						<div class="foot">
+							<span class="figure" title="You logged {mine(project)} h of the {termHours(project)} h logged on {project.name} this term"><strong class="p-num">{mine(project)} h</strong> <span class="p-num p-muted">of {termHours(project)}</span></span>
+							<span class="when p-small p-muted">{myLast(project) ? `Last logged ${ago(myLast(project) + 'T12:00:00')}` : 'Nothing logged yet'}</span>
+							{#if !automatic(project) && !project.inactiveIds.includes(person.id)}<a class="p-btn small primary act" href="/portal/projects/{project.id}/#log" title="Open the project and log what you did">Log hours</a>{/if}
+						</div>
 					</li>
 				{/each}
 			</ul>
@@ -132,19 +147,24 @@
 		{/if}
 
 		<h2 class="section">{yours.length ? 'Other projects' : 'Active projects'}</h2>
-		<ul class="p-card p-list rows">
+		<ul class="cards">
 			{#each rest as project (project.id)}
-				<li class="line other">
-					<span class="name">
+				<li class="p-card card">
+					<div class="top">
 						<i class={project.icon} aria-hidden="true"></i>
 						<a class="title" href="/portal/projects/{project.id}/">{project.name}</a>
-					</span>
-					<span class="about p-cut p-muted">{project.summary}</span>
-					<span class="leads p-small p-cut">{#each sorted(project.leadIds) as id, i (id)}{i ? ', ' : ''}<Who {id} />{/each}</span>
-					<span class="tally"><Spark values={bars(project)} label="Hours on {project.name}" /><span class="p-num" title="Hours logged on this project">{hours(project)} h</span></span>
+					</div>
+					{#if project.summary}<p class="about p-clamp">{project.summary}</p>{/if}
+					<div class="people">
+						<span class="faces">{#each crew(project).slice(0, FACES) as id (id)}<span class="face" title={name(id)}><Avatar small {id} name={name(id)} /></span>{/each}</span>
+						<span class="p-small p-muted">{count(project)}</span>
+					</div>
+					<div class="foot">
+						<span class="tally"><Spark values={bars(project)} label="Hours on {project.name}" /><span class="p-num" title="Hours logged on this project">{hours(project)} h</span></span>
+					</div>
 				</li>
 			{:else}
-				<li class="p-empty">{yours.length ? 'No other projects.' : 'No projects yet. Propose the first one.'}</li>
+				<li class="p-card p-empty">{yours.length ? 'No other projects.' : 'No projects yet. Propose the first one.'}</li>
 			{/each}
 		</ul>
 
@@ -167,43 +187,32 @@
 	.actions { display: flex; justify-content: flex-end; gap: 8px; }
 	.section { font-size: 15px; margin: 28px 0 10px; }
 	.section:first-of-type { margin-top: 0; }
-	/* One project to a line. The name opens the project; the whole line is the target. */
 	.rows > li + li { border-top: 1px solid var(--maia-border); }
-	.line { position: relative; display: grid; align-items: center; column-gap: 20px; padding: 12px 16px; }
-	.line:hover { background: var(--p-hover); }
-	.mine { grid-template-columns: minmax(0, 1fr) 8em 10em 6.5em; }
-	.other { grid-template-columns: minmax(0, max-content) minmax(0, 1fr) minmax(0, 10em) auto; }
-	.other .name { max-width: 22em; }
-	.name { display: flex; align-items: center; gap: 10px; min-width: 0; }
-	.name i { color: var(--maia-muted); font-size: 14px; width: 16px; text-align: center; flex: none; }
+	/* Projects as cards: name, what it is, who is on it, and hours. The name opens the project; the whole card is the target. */
+	.cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+	.card { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 16px; min-width: 0; }
+	.card:hover { background: var(--p-hover); }
+	.top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+	.top i { color: var(--maia-muted); font-size: 14px; width: 16px; text-align: center; flex: none; }
 	.title { color: inherit; text-decoration: none; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.title::before { content: ''; position: absolute; inset: 0; }
-	.line:hover .title { color: var(--maia-accent); }
+	.card:hover .title { color: var(--maia-accent); }
+	.top .p-tag { flex: none; }
+	.about { margin: 0; font-size: 14px; color: var(--maia-muted); }
+	.people { display: flex; align-items: center; gap: 10px; min-width: 0; }
+	.faces { display: inline-flex; gap: 3px; }
+	.face { position: relative; z-index: 1; display: inline-flex; }
+	.foot { margin-top: auto; display: flex; align-items: center; gap: 12px; min-width: 0; }
 	.figure { white-space: nowrap; }
 	.figure strong { font-size: 16px; font-weight: 600; }
-	.when { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-	.act { display: flex; justify-content: flex-end; }
-	/* Buttons and names sit above the line's link. */
-	.act, .leads :global(.p-who) { position: relative; z-index: 1; }
-	.about { font-size: 14px; }
+	.when { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	/* The button sits above the card's link. */
+	.act { position: relative; z-index: 1; margin-left: auto; }
 	.proposal { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 12px 16px; }
 	.proposal .words { min-width: 0; }
 	.proposal p { margin: 2px 0 0; }
 	.proposal strong { font-weight: 600; }
 	@media (max-width: 700px) { .proposal { flex-direction: column; align-items: stretch; } }
-	.tally { display: inline-flex; align-items: flex-end; gap: 10px; justify-self: end; white-space: nowrap; }
-	.tally .p-num { min-width: 3.5em; text-align: right; }
-	@media (max-width: 900px) {
-		.mine { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
-		.mine .name { grid-column: 1 / -1; }
-		.mine .figure { grid-column: 1; grid-row: 2; }
-		.mine .when { grid-column: 1; grid-row: 3; }
-		.mine .act { grid-column: 2; grid-row: 2 / 4; align-self: center; }
-		.other { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
-		.other .name { grid-column: 1 / -1; max-width: none; }
-		.other .about { grid-column: 1; }
-		.other .tally { grid-column: 2; grid-row: 2; }
-		.other .tally :global(.spark), .other .leads { display: none; }
-	}
+	.tally { display: inline-flex; align-items: flex-end; gap: 10px; white-space: nowrap; }
 	.old > span:first-child { display: inline-flex; align-items: center; gap: 10px; }
 </style>

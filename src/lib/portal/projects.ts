@@ -19,12 +19,12 @@ export const contactOf = (project: Project) => (project.contactId && project.lea
 export const pagesFor = (project: Project, person: Person) =>
 	leadsProject(project, person) ? project.pages : project.pages.filter(page => !page.leadsOnly);
 
-/** Projects are for organizers and exec. Members and fellows see none, not even one they are on; the programmes
+/** Projects are for members, organizers and exec. Fellows see none, not even one they are on; the programmes
  * people take part in (AISF and other activities, which are projects underneath) are not covered by this. */
 export const shutOut = (project: Project, person: Person) => !project.tool && !can(person.role, 'projects');
 
-/** Layers of access: organizers on a project and exec always see it; the rest by its visibility, which is organizers
- * for every new project. A proposal is seen only by exec and whoever proposed it. */
+/** Layers of access: people on a project and exec always see it; members and organizers see every live project, except
+ * one marked exec-only or private before projects lost their settings. A proposal is seen only by exec and whoever proposed it. */
 export function canSeeProject(project: Project, person: Person): boolean {
 	if (shutOut(project, person)) return false;
 	if (onProject(project, person.id)) return true;
@@ -33,7 +33,7 @@ export function canSeeProject(project: Project, person: Person): boolean {
 	if (undecided) return project.proposedBy === person.id;
 	if (project.visibility === 'private') return false;
 	if (project.visibility === 'exec') return false;
-	return project.visibility === 'organizers' ? can(person.role, 'register') : can(person.role, 'jobs');
+	return can(person.role, 'projects');
 }
 
 /** A project's Overview: its notes page called Overview, shown at the top of the project rather than as a page of its own. */
@@ -43,7 +43,7 @@ export const otherPages = (project: Project, person: Person) => pagesFor(project
 
 /** Whether a project is listed for this person at all. A live project is named to everyone with Projects, unless it is for exec only or private. */
 export const listsProject = (project: Project, person: Person) =>
-	canSeeProject(project, person) || (!shutOut(project, person) && project.status === 'active' && project.visibility !== 'exec' && project.visibility !== 'private' && can(person.role, 'jobs'));
+	canSeeProject(project, person) || (!shutOut(project, person) && project.status === 'active' && project.visibility !== 'exec' && project.visibility !== 'private' && can(person.role, 'projects'));
 
 /** Who a project is for, in words. */
 export const audience = (project: Project) => VISIBILITY[project.visibility];

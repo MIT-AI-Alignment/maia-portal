@@ -288,9 +288,10 @@ test('projects: proposals need an exec, access follows the project, and the logb
 	d = ACTIONS.reviewProject(ctx(exec, d), id, true);
 	assert.equal(d.projects[0].status, 'active');
 
-	// Members see no projects at all. An exec-only project is out of reach of other organizers too; the proposer leads it.
-	assert.equal(canSeeProject(d.projects[0], as('member')), false);
-	assert.ok(!view(d, as('member')).projects.some(p => p.id === id));
+	// Members see live projects; fellows see none. An exec-only project left from before is out of reach of other organizers; the proposer leads it.
+	assert.equal(canSeeProject(d.projects[0], as('member')), true);
+	assert.equal(canSeeProject(d.projects[0], as('fellow')), false);
+	assert.ok(!view(d, as('fellow')).projects.some(p => p.id === id));
 	d = { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, visibility: 'exec' } : p)) };
 	const other = world.people.find(p => p.role === 'organizer' && p.id !== member.id);
 	assert.equal(canSeeProject(d.projects[0], other), false);
@@ -394,8 +395,8 @@ test('projects: proposals need an exec, access follows the project, and the logb
 	assert.equal(ACTIONS.updatePage(ctx(other, d), id, budget.id, { body: 'Mine now' }).projects[0].pages[2].body, undefined);
 	assert.equal(ACTIONS.updatePage(ctx(other, d), id, table.id, { leadsOnly: true }).projects[0].pages[0].leadsOnly, undefined);
 	assert.equal(ACTIONS.removePage(ctx(other, d), id, table.id), undefined);
-	// A member is sent no project at all, even one they are on.
-	const onIt = as('member');
+	// A fellow is sent no project at all, even one they are on.
+	const onIt = as('fellow');
 	const withMember = { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, contributorIds: [...p.contributorIds, onIt.id] } : p)) };
 	assert.ok(!view(withMember, onIt).projects.some(p => p.id === id));
 	assert.equal(ACTIONS.logUpdate(ctx(onIt, withMember), id, { date: '2026-11-24', hours: 1, text: 'Hello' }), undefined);
