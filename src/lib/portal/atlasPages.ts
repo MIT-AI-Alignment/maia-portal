@@ -116,7 +116,7 @@ export function aisfFellows({ d, person, scope, origin, now, name }: Ask): strin
 		const moves = weeks.flatMap(n => { const { joining, elsewhere } = movement(d, c.id, n); return [...joining.map(s => `week ${n}, ${who(s.personId)} joined from ${s.from}`), ...elsewhere.map(s => `week ${n}, ${who(s.personId)} went to ${s.to}`)]; });
 		return [
 			`${cohortLine(d, c)}, ${WEEKDAYS[c.day]}s ${clock(c.time)}, ${c.room}, ${c.track}, ${own.length} fellows: ${own.map(mark).join('; ')}.`,
-			`Came by week: ${weeks.map(n => attended(d, c.id, n).size).join(', ')}.`,
+			`Came by week: ${weeks.map(n => attended(d, c.id, n).size || 'nobody marked').join(', ')}.`,
 			...(moves.length ? [`Make-ups: ${moves.join('; ')}.`] : []),
 			...(c.away?.length ? [`Facilitators away: ${c.away.map(a => `${who(a.personId)}, week ${a.week}${a.cover ? ', asked for cover' : ''}`).join('; ')}.`] : []),
 			...(c.covers?.length ? [`Covered by: ${c.covers.map(a => `${who(a.personId)}, week ${a.week}`).join('; ')}.`] : []),

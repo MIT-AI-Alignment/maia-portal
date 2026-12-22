@@ -165,6 +165,7 @@ function membership(d: Database, person: Person, scope: Scope, origin: string, w
 		`- Not yet reviewed by the asker: ${undecidedApplications({ ...d, membership: open }, person)}.`,
 		`- By review status: ${count(open.map(stageOf)) || 'none'}. Discuss means the exec reviews conflict, or someone set it.`,
 		`- Waiting on facilitator feedback: ${awaited.length}${facilitators.length ? ` (${facilitators.map(({ c, n }) => `${c.id}, ${c.facilitatorIds.map(name).join(' and ')}: ${n}`).join('; ')})` : ''}.`,
+		...(open.length ? [`Each one awaiting a decision, oldest first, for when they ask which: ${[...open].sort((a, b) => a.at.localeCompare(b.at)).slice(0, 120).map(m => `${m.name} (${shortDay(m.at)}, ${m.reviews.length ? `reviewed by ${m.reviews.map(r => name(r.by).split(' ')[0]).join(', ')}` : 'no exec review'})`).join('; ')}. For more on one, look it up by name.`] : []),
 		`Decision set but email not sent: ${set.length}${set.length ? ` (${count(set.map(m => m.airtable?.final ?? ''))})` : ''}.`,
 		`Decided and closed: ${decidedOnes.length} (accepted ${accepted(list)}, not accepted ${list.filter(m => m.status === 'declined').length}).`,
 		`Flagged for exec to look at again: ${list.filter(m => m.airtable?.flag).length}.`,
@@ -254,7 +255,7 @@ function aisf(d: Database, person: Person, origin: string): string {
 	const weeks = WEEKS.filter(week => week <= currentWeek());
 	const lines = d.cohorts.filter(c => !isExample(c.id)).map(c => {
 		const fellows = d.people.filter(p => p.cohortId === c.id).length;
-		return `${c.id}: ${WEEKDAYS[c.day]}s ${clock(c.time)}, ${c.room}, ${c.facilitatorIds.map(name).join(' and ')}${organizer ? `, ${fellows} fellows, came by week: ${weeks.map(week => attended(d, c.id, week).size).join(', ')}` : ''}`;
+		return `${c.id}: ${WEEKDAYS[c.day]}s ${clock(c.time)}, ${c.room}, ${c.facilitatorIds.map(name).join(' and ')}${organizer ? `, ${fellows} fellows, came by week: ${weeks.map(week => attended(d, c.id, week).size || 'nobody marked').join(', ')}` : ''}`;
 	});
 	const asked = d.applications.filter(a => !isExample(a.id));
 	if (directsAisf(d, person) && asked.length) lines.push(`AISF applications: ${asked.length} (${count(asked.map(a => a.decision ?? 'no decision'))}), received ${shortDay(asked.map(a => a.submittedAt).sort()[0])} to ${shortDay(asked.map(a => a.submittedAt).sort().at(-1)!)}. By track: ${count(asked.map(a => a.track))}. ${origin}/portal/membership/?tab=aisf`);
@@ -368,7 +369,7 @@ function work(full: Database, d: Database, person: Person, asked: Change, now: D
 	switch (asked.change) {
 		case 'log_hours': {
 			if (!onProject(p, person.id) && !leadsProject(p, person)) return `They are not on ${p.name}, so they can't log hours there. They can ask to join it.`;
-			if (p.tool === 'aisf') return 'AISF facilitation hours are counted by the portal: three hours for each session run. Nobody logs them.';
+			if (p.tool === 'aisf') return 'AISF facilitation hours are counted by the portal: three hours to whoever ran each session, a cover included. Preparing and debriefing are not logged on top. Say so in a sentence. If they say they covered a session, look up aisf_fellows to see whether the cover is marked, and if it is not, link Attendance to mark it.';
 			const kept = entry(asked.hours, asked.date ?? today, asked.text);
 			if (typeof kept === 'string') return kept;
 			return { name: 'logUpdate', args: [p.id, kept], summary: `Log ${span(kept.hours)} on ${p.name} for ${day(kept.date)}: ${kept.text}`, done: `Logged ${span(kept.hours)} on ${p.name}.`, then: page(p) };

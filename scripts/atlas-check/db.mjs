@@ -2,6 +2,8 @@
 import { seed } from '../../src/lib/portal/seed.ts';
 
 let data = seed();
+// An exec with a project to log hours on.
+data.projects.find(p => p.id === 'p-speakers').contributorIds.push('dreyes');
 export const people = () => data.people;
 export const current = () => data;
 export const SLACK = new Map(data.people.map(p => [`U${p.id.toUpperCase()}`, p.id]));

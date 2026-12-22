@@ -66,7 +66,7 @@ for (const [i, p] of [...people().map(p => ({ name: p.name, email: p.email, year
 function fits(row, formula) {
 	const script = formula.split(/('(?:\\.|[^'\\])*')/).map((part, i) => (i % 2 ? part : part.replace(/\{([^}]+)\}/g, (_, name) => `f(${JSON.stringify(name)})`).replace(/!=/g, '\u0001').replace(/(?<![<>])=/g, '===').replace(/\u0001/g, '!==').replace(/&/g, '+'))).join('');
 	const f = name => { const value = row.fields[name]; return Array.isArray(value) ? value.map(id => base.People.find(p => p.id === id)?.fields['MAIA ID'] ?? id) : (value ?? ''); };
-	return new Function('f', 'AND', 'OR', 'NOT', 'FIND', 'LOWER', 'ARRAYJOIN', 'BLANK', 'IS_AFTER', 'IS_BEFORE', `return ${script}`)(f, (...all) => all.every(Boolean), (...all) => all.some(Boolean), one => !one, (word, text) => String(text).indexOf(word) + 1, text => String(text).toLowerCase(), list => [].concat(list).join(', '), () => '', (a, b) => !!a && a > b, (a, b) => !!a && a < b);
+	return new Function('f', 'AND', 'OR', 'NOT', 'FIND', 'LOWER', 'ARRAYJOIN', 'BLANK', 'IS_AFTER', 'IS_BEFORE', 'TRUE', `return ${script}`)(f, (...all) => all.every(Boolean), (...all) => all.some(Boolean), one => !one, (word, text) => String(text).indexOf(word) + 1, text => String(text).toLowerCase(), list => [].concat(list).join(', '), () => '', (a, b) => !!a && a > b, (a, b) => !!a && a < b, () => true);
 }
 function airtableCall(url, init) {
 	const [, , at, table, id] = url.pathname.split('/').map(decodeURIComponent);

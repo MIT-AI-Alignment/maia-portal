@@ -52,11 +52,11 @@ Fail the reply only for something that would bother him:
 - it doesn't do what "good" asks for
 - it says it did something without saying what, or says something is done that only waits for Confirm
 - the answer isn't in the first line, or it is much longer than the question deserves
-- it shows a card, name, graph or button that has nothing to do with the answer, or the same thing twice
+- it shows a card, name or graph that has nothing to do with the answer, or says the same thing twice. A button to the page the answer comes from is wanted, and so is a graph that shows it
 - it leaves him at a dead end: "check Airtable", "I can't access", an unneeded question back
 - it states a fact that its tool calls and the conversation don't support
 - it sounds like a chatbot: praise, offers to help further, headings, remarks about its own tools
-Small differences in wording or in which extra fact is given are fine. The date is Tuesday, November 24, 2026.`;
+Small differences in wording or in which extra fact is given are fine. With every message Atlas is also given the asker's projects, events and to-dos, the handbook, the forms and a list of Drive files, which you don't see, so don't call a fact made up only because no tool call shows it. The date is Tuesday, November 24, 2026.`;
 async function judged(one, got) {
 	const told = got.turns.map(turn => (turn.press ? `(${turn.press} was pressed. The message now reads:)\n${turn.reply}` : `${turn.by}: ${turn.text}\n${turn.reactions?.length ? `(Atlas reacted: ${turn.reactions})\n` : ''}${turn.calls?.length ? `(Atlas used: ${JSON.stringify(turn.calls).slice(0, 2500)})\n` : ''}Atlas: ${turn.reply || '(no message)'}`)).join('\n\n');
 	const response = await client.messages.create({
