@@ -4,7 +4,8 @@
 // What MAIA People decides, for each portal person matched to a People record (by Kerberos, then email):
 //   role       exec or organizer from an Involvement row this term; otherwise member if any row ever
 //              says Member, Organizer or Exec; otherwise fellow. Someone with no Involvement row keeps
-//              the portal's role, and is listed.
+//              the portal's role, and is listed. A change made on the portal's Community page since those rows
+//              were added (a History row) settles it instead, so a step down holds (src/lib/portal/roleSync.ts).
 //   roleSince  the Started date of this term's Exec or Organizer row (its Term Start when undated)
 //   since      when they first became a member, an organizer and exec: the earliest Started (or Term Start)
 //              of any row at that role or higher
@@ -27,6 +28,7 @@ import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
 import { airtableChoices, joinDietary } from '../src/lib/portal/dietary.ts';
 import { gradTermOf, studiesOf } from '../src/lib/portal/studies.ts';
+import { roleChange, settledRole } from '../src/lib/portal/roleSync.ts';
 
 const BASE = 'https://api.airtable.com/v0/appsXTn00J4MHSPWb';
 const token = process.env.PORTAL_PEOPLE_TOKEN;
@@ -57,12 +59,18 @@ async function all(table, formula) {
 	} while (offset);
 	return rows;
 }
-const [people, involvement, accepted] = await Promise.all([
+const [people, involvement, accepted, changed] = await Promise.all([
 	all('tblNp7yj8b90SOEXk'), all('tblJ6u9Y7XQgLeXni'),
 	// When someone was accepted as a member: Involvement has Member rows for only some terms, so membership
 	// is counted from the acceptance in the History table as well.
-	all('History', `AND({Program} = 'Membership', OR({Kind} = 'Accepted', {Kind} = 'Membership decision email'))`)
+	all('History', `AND({Program} = 'Membership', OR({Kind} = 'Accepted', {Kind} = 'Membership decision email'))`),
+	all('History', `FIND('portal/setRole/', {Source Key} & '') = 1`)
 ]);
+const changesOf = new Map();
+for (const { fields: f } of changed) {
+	const change = roleChange(f);
+	if (change) for (const person of f.Person ?? []) changesOf.set(person, [...(changesOf.get(person) ?? []), change]);
+}
 const acceptedBy = new Map();
 for (const { fields: f } of accepted) {
 	if (f.Kind === 'Membership decision email' && !/Accepted/.test(f.Detail ?? '')) continue;
@@ -77,7 +85,10 @@ for (const { id, fields: f } of people) {
 	for (const key of keys) if (!byKey.has(key)) byKey.set(key, id);
 }
 const rowsOf = new Map();
-for (const { fields: f } of involvement) for (const person of f.Person ?? []) rowsOf.set(person, [...(rowsOf.get(person) ?? []), f]);
+for (const { fields, createdTime } of involvement) {
+	const f = { ...fields, createdTime };
+	for (const person of f.Person ?? []) rowsOf.set(person, [...(rowsOf.get(person) ?? []), f]);
+}
 const record = new Map(people.map(p => [p.id, p.fields]));
 
 function derive(personId) {
@@ -86,7 +97,8 @@ function derive(personId) {
 	const now = rows.filter(r => r.Term === TERM);
 	const lead = now.find(r => r.Role === 'Exec') ?? now.find(r => r.Role === 'Organizer');
 	const role = lead ? lead.Role.toLowerCase() : rows.some(r => r.Role !== 'Fellow') ? 'member' : 'fellow';
-	return { role, roleSince: lead ? started(lead) : null, active: now.length > 0, since: firstDates(rows), terms: termsOf(rows, acceptedBy.get(record.get(personId)?.['MAIA ID']) ?? []) };
+	const settled = settledRole(role, changesOf.get(personId) ?? [], rows.map(r => ({ role: r.Role ?? '', term: r.Term ?? '', created: r.createdTime })), TERM);
+	return { role: settled.role, roleSince: settled.change ? settled.change.date : lead ? started(lead) : null, active: now.length > 0, since: firstDates(rows), terms: termsOf(rows, acceptedBy.get(record.get(personId)?.['MAIA ID']) ?? []) };
 }
 
 // A term as MAIA People writes it ("FA26") as the portal does ("Fall 2026"); IAP counts as Winter.
