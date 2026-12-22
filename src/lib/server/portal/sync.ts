@@ -1,8 +1,8 @@
 // Keeps membership applications in step with the Membership Applications table in Airtable, the base exec
 // decide in. The table is the source: every application, its answers, its decision and each reviewer's rating
 // are read from it, and what the table says replaces what the portal held. The portal writes two things back:
-// an exec's review, to that reviewer's "<First name> rating" and "<First name> comments" columns, an exec's final
-// decision, to the Decision column, and facilitator feedback, to the "AISF review" columns (aisfReview.ts). It never
+// an exec's review, to that reviewer's "<First name> rating" and "<First name> comments" columns, the
+// decision its ratings give or an exec picked (decisionRule.ts), to the Decision column, and facilitator feedback, to the "AISF review" columns (aisfReview.ts). It never
 // touches "Send decision email" or "Decision Email Sent", so no email goes out from here.
 // One run does all of it, in this order: reviews saved here that the table does not have yet are written, the
 // table is read, Pangram results and facilitator feedback are written. It runs every ten minutes on a schedule
@@ -12,6 +12,7 @@
 //                        PORTAL_PEOPLE_TOKEN is tried, then PORTAL_AIRTABLE_TOKEN (which may only read).
 // With PORTAL_PEOPLE_TOKEN, the decision emails MAIA People records also mark who has already heard.
 import { env } from '$env/dynamic/private';
+import { didAisf, settleDecision } from '$lib/portal/decisionRule';
 import { absorb, finalCells, hasPangram, knownFor, mergeApplication, mergedFrom, pangramCells, reviewCells, tableApplication, withDecisionEmail } from '$lib/portal/memberApps';
 import { drift, type Drift } from '$lib/portal/memberAppsDrift';
 import { isExample, type Database, type MembershipApplication } from '$lib/portal/model';
@@ -86,7 +87,7 @@ export async function pushReviews(d: Database, applicationId?: string): Promise<
 		if (patch.reviews.length || final) patches.push({ ...patch, final });
 	}
 	if (patches.length && !token()) return { written: 0, waiting: waiting + patches.reduce((sum, p) => sum + p.reviews.length, 0) };
-	// typecast: a Decision or Review status option the table doesn't list yet (Accept (not local), AISF apply) is added on first use.
+	// typecast: a rating, Decision or Review status option the table doesn't list yet (Accept (not local), AISF apply) is added on first use.
 	for (let at = 0; at < patches.length; at += 10) {
 		const batch = patches.slice(at, at + 10);
 		const response = await fetch(TABLE, { method: 'PATCH', headers: headers(), signal: AbortSignal.timeout(15000), body: JSON.stringify({ records: batch.map(({ id, fields }) => ({ id, fields })), typecast: true }) });
@@ -149,7 +150,8 @@ export async function syncApplications(dry = false): Promise<ApplicationSync | n
 			const read = tableApplication(row, d.people, today);
 			if (!read) return [];
 			const known = knownFor(read, d.membership.filter(m => !claimed.has(m.id)));
-			const merged = mergeApplication(withDecisionEmail(read, emails), known, owners);
+			const joined = mergeApplication(withDecisionEmail(read, emails), known, owners);
+			const merged = settleDecision(joined, didAisf(d, joined));
 			// Two rows copied from the same application: the first is the application, the second is skipped.
 			if (claimed.has(merged.id)) return (console.error(`Membership Applications row ${row.id} repeats another row's application and was skipped`), []);
 			claimed.add(merged.id);
@@ -173,8 +175,8 @@ export async function syncApplications(dry = false): Promise<ApplicationSync | n
 		return { rows: rows.length, applications: fresh.length, added, changed, outside: outside.length, next: { ...d, membership } };
 	});
 	const { next, ...counts } = run;
-	// A status the run just gave goes to the table now, before anyone there picks one over the old.
-	if (!dry && next.membership.some(m => m.airtable?.stagePending)) await pushReviews(next);
+	// A status or decision the run just gave goes to the table now, before anyone there picks one over the old.
+	if (!dry && next.membership.some(m => m.airtable?.stagePending || m.airtable?.finalPending)) await pushReviews(next);
 	// Pangram results are the portal's: each goes to its row's four Pangram cells, where they differ.
 	const cells = new Map(rows.map(row => [row.id, row.fields]));
 	const results = next.membership.flatMap(m => {

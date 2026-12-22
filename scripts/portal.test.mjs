@@ -183,8 +183,9 @@ test('membership applications: exec review, facilitators give context on their o
 	assert.equal(ACTIONS.weighIn(ctx(organizer, d), application.id, 'Accept'), undefined, 'a facilitator does not vote');
 	assert.equal(ACTIONS.weighIn(ctx(exec, d), application.id, 'Maybe'), undefined);
 	assert.equal(ACTIONS.weighIn(ctx(exec, d), application.id, 'Weak accept'), undefined, 'an option no longer on offer');
-	const reviewed = ACTIONS.weighIn(ctx(exec, d), application.id, 'AISF accept', 'Engaged all term');
-	assert.deepEqual(reviewed.membership[0].reviews.map(r => [r.by, r.stance, r.pending]), [[exec.id, 'AISF accept', true]]);
+	assert.equal(ACTIONS.weighIn(ctx(exec, d), application.id, 'Defer'), undefined, 'an option no longer on offer');
+	const reviewed = ACTIONS.weighIn(ctx(exec, d), application.id, 'Indifferent', 'Engaged all term');
+	assert.deepEqual(reviewed.membership[0].reviews.map(r => [r.by, r.stance, r.pending]), [[exec.id, 'Indifferent', true]]);
 	assert.equal(ACTIONS.giveContext(ctx(other, reviewed), application.id, { understanding: 10 }, 'x'), undefined, 'only their own facilitators');
 	assert.equal(ACTIONS.giveContext(ctx(organizer, reviewed), application.id, { understanding: 4 }, ''), undefined, 'a standing is one of the percentiles on offer');
 	const after = ACTIONS.giveContext(ctx(organizer, reviewed), application.id, { understanding: 10, made_up: 5 }, 'Always prepared');
@@ -214,16 +215,16 @@ test('membership applications: only exec set the final decision, from the Decisi
 	assert.deepEqual([cleared.membership[0].airtable.final, cleared.membership[0].airtable.finalPending], [undefined, true]);
 });
 
-test('membership applications: a review that conflicts sets the status to Discuss, and only exec can pick one', () => {
+test('membership applications: a review that conflicts sets the status to Discussing, and only exec can pick one', () => {
 	const exec = as('exec');
 	const base = { ...world, membership: [{ ...world.membership[0], reviews: [{ by: 'someone', stance: 'Accept', at: '2026-12-01' }] }] };
 	const id = base.membership[0].id;
 	const rated = ACTIONS.weighIn(ctx(exec, base), id, 'Reject').membership[0];
-	assert.deepEqual([rated.airtable.stage, rated.airtable.stagePending, rated.status], ['Discuss', true, base.membership[0].status]);
-	assert.equal(ACTIONS.stageMembership(ctx(as('organizer'), base), id, 'Interview'), undefined);
-	assert.equal(ACTIONS.stageMembership(ctx(exec, base), id, 'Interviewing'), undefined, 'an old name');
-	const picked = ACTIONS.stageMembership(ctx(exec, base), id, 'Interview');
-	assert.equal(ACTIONS.weighIn(ctx(exec, picked), id, 'Reject').membership[0].airtable.stage, 'Interview', 'picked by hand, so it stays');
+	assert.deepEqual([rated.airtable.stage, rated.airtable.stagePending, rated.status], ['Discussing', true, base.membership[0].status]);
+	assert.equal(ACTIONS.stageMembership(ctx(as('organizer'), base), id, 'Interviewing'), undefined);
+	assert.equal(ACTIONS.stageMembership(ctx(exec, base), id, 'Interview'), undefined, 'an old name');
+	const picked = ACTIONS.stageMembership(ctx(exec, base), id, 'Interviewing');
+	assert.equal(ACTIONS.weighIn(ctx(exec, picked), id, 'Reject').membership[0].airtable.stage, 'Interviewing', 'picked by hand, so it stays');
 	assert.equal(view(picked, picked.people.find(p => p.id === picked.membership[0].personId)).membership[0].airtable, undefined, 'the applicant is not shown it');
 });
 

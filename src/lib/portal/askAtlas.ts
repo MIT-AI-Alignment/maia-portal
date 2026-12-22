@@ -166,7 +166,7 @@ function membership(d: Database, person: Person, scope: Scope, origin: string, w
 		`Awaiting a decision: ${open.length}${oldest ? `, the oldest from ${shortDay(oldest)}` : ''}.`,
 		`- No exec review yet: ${open.filter(m => !m.reviews.length).length}. One review: ${open.filter(m => m.reviews.length === 1).length}. Two or more: ${open.filter(m => m.reviews.length > 1).length}.`,
 		`- Not yet reviewed by the asker: ${undecidedApplications({ ...d, membership: open }, person)}.`,
-		`- By review status: ${count(open.map(stageOf)) || 'none'}. Discuss means the exec reviews conflict, or someone set it.`,
+		`- By review status: ${count(open.map(stageOf)) || 'none'}. Interviewing means a reviewer asked for an interview, Discussing that the exec reviews conflict, or someone set it.`,
 		`- Waiting on facilitator feedback: ${awaited.length}${facilitators.length ? ` (${facilitators.map(({ c, n }) => `${c.id}, ${c.facilitatorIds.map(name).join(' and ')}: ${n}`).join('; ')})` : ''}.`,
 		...(open.length ? [`Each one awaiting a decision, oldest first, for when they ask which: ${[...open].sort((a, b) => a.at.localeCompare(b.at)).slice(0, 120).map(m => `${m.name} (${shortDay(m.at)}, ${m.reviews.length ? `reviewed by ${m.reviews.map(r => name(r.by).split(' ')[0]).join(', ')}` : 'no exec review'})`).join('; ')}. For more on one, look it up by name.`] : []),
 		`Decision set but email not sent: ${set.length}${set.length ? ` (${count(set.map(m => m.airtable?.final ?? ''))})` : ''}.`,
