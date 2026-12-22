@@ -25,7 +25,7 @@
 		{@const host = rsvpHost(event.url)}
 		{@const full = events.find(one => one.id === event.id)}
 		{@const image = broken.has(id) ? undefined : event.image}
-		<li>
+		<li class="p-card">
 			<div class="art" class:plain={!image}>
 				{#if image}<img src={image.src} alt={image.alt} on:error={() => (broken = new Set([...broken, id]))} />{:else}<i class="fa-solid {iconOf(label)}" aria-hidden="true"></i>{/if}
 				<span class="stamp" aria-hidden="true"><span>{monthShort(at)}</span><strong>{dayNumber(at)}</strong></span>
@@ -46,14 +46,14 @@
 </ul>
 
 <style>
-	ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+	ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 	.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	.two .art { aspect-ratio: 16 / 9; }
-	li { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--maia-border); border-radius: 14px; background: var(--maia-card); }
+	li { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
 	.art { position: relative; aspect-ratio: 3 / 2; background: color-mix(in srgb, var(--maia-ink) 6%, transparent); }
 	img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
 	.plain { display: flex; align-items: center; justify-content: center; font-size: 34px; color: var(--maia-accent); background: linear-gradient(140deg, color-mix(in srgb, var(--maia-action) 38%, var(--maia-card)), color-mix(in srgb, var(--maia-action) 8%, var(--maia-card))); }
-	.stamp { position: absolute; top: 12px; left: 12px; display: flex; flex-direction: column; align-items: center; min-width: 44px; padding: 6px 8px; border-radius: 9px; color: #17101f; background: #fff; line-height: 1.05; }
+	.stamp { position: absolute; top: 12px; left: 12px; display: flex; flex-direction: column; align-items: center; min-width: 44px; padding: 6px 8px; border-radius: 4px; color: #17101f; background: #fff; line-height: 1.05; }
 	.stamp span { font-size: 11px; }
 	.stamp strong { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
 	.words { display: flex; flex: 1; flex-direction: column; padding: 14px 16px 16px; }
@@ -61,17 +61,16 @@
 	.who { margin-left: 8px; font-weight: 400; color: var(--maia-muted); }
 	.here { flex: 1 0 100%; min-width: 0; }
 	.here :global(.event) { padding: 0; }
-	h3 { margin: 2px 0 0; font-size: 19px; font-weight: 600; line-height: 1.25; letter-spacing: -0.01em; text-transform: none; overflow-wrap: anywhere; }
+	h3 { margin: 2px 0 0; font-family: inherit; font-size: 16px; font-weight: 650; line-height: 1.4; letter-spacing: normal; text-transform: none; overflow-wrap: anywhere; }
 	h3 a { color: inherit; transition: color 140ms ease; }
 	h3 a:hover { color: var(--maia-accent); }
-	p { margin: 6px 0 14px; font-size: 14px; line-height: 1.5; color: var(--maia-muted); }
+	p { margin: 4px 0 12px; font-size: 13px; line-height: 1.5; color: var(--maia-muted); }
 	.acts { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin-top: auto; }
-	.going { font-size: 14px; font-weight: 600; }
+	.going { font-size: 13px; font-weight: 600; }
 
 	.one li { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 10fr); }
 	.one .art { aspect-ratio: auto; min-height: 250px; }
 	.one .words { justify-content: center; padding: 24px; }
-	.one h3 { font-size: 24px; }
 	.one .acts { margin-top: 4px; }
 	@media (max-width: 640px) {
 		ul, .two { grid-template-columns: minmax(0, 1fr); }
@@ -79,6 +78,5 @@
 		.one .art { min-height: 0; aspect-ratio: 16 / 9; }
 		.art { aspect-ratio: 16 / 9; }
 		.one .words { padding: 14px 16px 16px; }
-		.one h3 { font-size: 21px; }
 	}
 </style>

@@ -73,7 +73,7 @@
 
 <svelte:head><title>Home | MAIA portal</title></svelte:head>
 
-<div class="p-page narrow">
+<div class="p-page">
 	<div class="p-head">
 		<div>
 			<h1>{longDay(now)}<PageHelp /></h1>
@@ -172,15 +172,14 @@
 	.answers p { margin: 0; white-space: pre-wrap; color: color-mix(in srgb, var(--maia-ink) 78%, transparent); }
 
 	/* One column: what is coming, then the feed. */
-	.home { display: flex; flex-direction: column; gap: 44px; margin-top: 8px; }
-	.upcoming { display: flex; flex-direction: column; gap: 16px; }
+	.home { display: flex; flex-direction: column; gap: 32px; max-width: 760px; }
+	.upcoming { display: flex; flex-direction: column; gap: 12px; }
 	.top-line { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
-	h2 { margin: 0; font-size: 24px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; text-transform: none; }
-	.head { margin: 0 0 8px; font-size: 14px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--maia-muted); }
-	.none { margin: 0; color: var(--maia-muted); font-size: 15px; }
-	.signed { font-size: 15px; font-weight: 600; }
+	.head { margin: 0 0 8px; font-family: inherit; font-size: 13px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--maia-muted); }
+	.none { margin: 0; color: var(--maia-muted); }
+	.signed { font-size: 13px; font-weight: 600; }
 
-	.ticket { --tint: var(--maia-action); border: 1px solid color-mix(in srgb, var(--tint) 40%, var(--maia-border)); border-radius: 12px; overflow: hidden; background: var(--maia-card); }
+	.ticket { --tint: var(--maia-action); border: 1px solid color-mix(in srgb, var(--tint) 40%, var(--maia-border)); border-radius: var(--p-radius); overflow: hidden; background: var(--maia-card); }
 	.ticket.aisf { --tint: #2f9a72; }
 	.ticket.talk { --tint: #3b78c4; }
 	.ticket.social { --tint: #c9632f; }
@@ -192,10 +191,10 @@
 	.pic .top { margin-bottom: auto; padding-bottom: 40px; }
 	.tag { padding: 2px 8px; border-radius: 5px; font-size: 12px; background: color-mix(in srgb, var(--tint) 30%, transparent); color: var(--maia-ink); }
 	.pic .tag { background: rgb(20 14 28 / 0.8); color: #f7f3fa; }
-	.clock { font-family: 'Chakra Petch', sans-serif; font-size: 26px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+	.clock { font-family: 'Chakra Petch', sans-serif; font-size: 16px; font-weight: 600; line-height: 1.4; font-variant-numeric: tabular-nums; }
 	.label { font-size: 14px; color: var(--maia-muted); }
 	.pic .label, .pic .place { color: inherit; opacity: 0.88; }
-	.ticket h3 { margin: 0; font-family: 'Chakra Petch', sans-serif; font-size: clamp(24px, 3vw, 32px); line-height: 1.05; font-weight: 600; overflow-wrap: anywhere; text-transform: none; letter-spacing: -0.01em; }
+	.ticket h3 { margin: 0; font-family: 'Chakra Petch', sans-serif; font-size: 20px; line-height: 1.2; font-weight: 600; overflow-wrap: anywhere; text-transform: none; letter-spacing: -0.01em; }
 	.ticket h3 a { color: inherit; }
 	.ticket h3 a:hover { text-decoration: underline; text-underline-offset: 4px; }
 	.place { font-size: 14px; color: var(--maia-muted); margin-top: 4px; }

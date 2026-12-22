@@ -24,6 +24,8 @@
 	let calendar: PastEvent[] = [];
 	/** Whether there are older events still to fetch. */
 	let more = true;
+	/** How many were checked in to each of the portal's own past events. */
+	let checkedIn: Record<string, number> = {};
 	let loading = false;
 	let failed = false;
 	let end: HTMLElement;
@@ -37,8 +39,9 @@
 		try {
 			const response = await fetch(`/portal/api/past-events?from=${calendar.length}`);
 			if (!response.ok) throw new Error(`Past events responded ${response.status}`);
-			const page: { events: PastEvent[]; more: boolean } = await response.json();
+			const page: { events: PastEvent[]; own?: Record<string, number>; more: boolean } = await response.json();
 			calendar = [...calendar, ...page.events];
+			if (page.own) checkedIn = page.own;
 			more = page.more;
 		} catch (error) {
 			console.error(error);
@@ -84,12 +87,13 @@
 	// No event older than the last one fetched shows until those around it are here too, so nothing appears above what was read.
 	$: fetching = more && !failed;
 	$: reached = fetching ? calendar[calendar.length - 1]?.start ?? '9999' : '';
-	$: entries = mixed(homeFeed($db, person, [...own.map(event => withCover(event, $covers[event.url ?? ''])), ...calendar], forum).filter(entry => entry.kind !== 'event' || entry.at >= reached), fetching);
+	$: entries = mixed(homeFeed($db, person, [...own.map(event => ({ ...withCover(event, $covers[event.url ?? '']), ...(checkedIn[event.id] ? { came: { count: checkedIn[event.id], about: false, checked: true } } : {}) })), ...calendar], forum).filter(entry => entry.kind !== 'event' || entry.at >= reached), fetching);
 	$: if (browser) void dated(entries.flatMap(entry => (entry.kind === 'post' && entry.post.source && !entry.post.source.date ? [entry.post.source.url] : [])));
 	/** The address up to its first comma, and nothing for a place never filled in. */
 	const place = (event: PastEvent) => (/^tb[dac]$/i.test(event.location?.trim() ?? '') ? '' : event.location?.split(/,|\s*\(/)[0] ?? '');
-	const came = (event: PastEvent) => (event.came ? `${event.came.about && typeof event.came.count === 'number' ? 'About ' : ''}${event.came.count} came` : '');
-	const detail = (event: PastEvent) => [came(event), place(event)].filter(Boolean).join(', ');
+	/** How many attended, or for an event nobody counted, how many had said they were going. */
+	const came = ({ came, going }: PastEvent) =>
+		came ? `${came.about && typeof came.count === 'number' ? 'About ' : ''}${came.count} ${came.checked ? 'checked in' : 'attended'}` : going ? `${going} RSVPed` : '';
 	const paragraphs = (text: string) => text.split(/\n\s*\n/).map(part => part.trim()).filter(Boolean);
 	/** A question's median, and what this person said. */
 	const said = (id: string, all: typeof $db.forecasts) => {
@@ -104,7 +108,7 @@
 	<ul>
 		{#each entries as entry (entry.id)}
 			{#if entry.kind === 'update'}
-				<li>
+				<li class="p-card">
 					<div class="words">
 						<div class="kind"><i class={entry.project.icon} aria-hidden="true"></i><span>Project update</span><time datetime={entry.at}>{ago(entry.at)}</time></div>
 						<h3><a href="/portal/projects/{entry.project.id}/#status" title="Open the updates of {entry.project.name}">{entry.project.name}</a></h3>
@@ -116,22 +120,21 @@
 			{:else if entry.kind === 'event'}
 				{@const image = broken.has(entry.id) ? undefined : entry.event.image}
 				{@const host = rsvpHost(entry.event.url)}
-				<li class={image ? (image.kind ?? 'photo') : ''} class:beside={image && image.kind !== 'photo'}>
+				<li class="p-card {image ? (image.kind ?? 'photo') : ''}" class:beside={image && image.kind !== 'photo'}>
 					{#if image}<div class="art"><img src={image.src} alt={image.alt} loading="lazy" on:error={() => (broken = new Set([...broken, entry.id]))} /></div>{/if}
 					<div class="words">
 						<div class="kind"><i class="fa-solid {/speaker/i.test(entry.label) ? 'fa-microphone' : 'fa-calendar'}" aria-hidden="true"></i><span>{entry.label}</span><time datetime={entry.at}>{shortDay(entry.at)}</time></div>
 						<h3>{#if entry.event.url}<a href={entry.event.url} target="_blank" rel="noopener">{entry.event.title}</a>{:else}{entry.event.title}{/if}</h3>
-						{#if entry.event.summary && detail(entry.event)}<div class="by">{detail(entry.event)}</div>{/if}
+						{#if came(entry.event) || place(entry.event)}<div class="by">{#if came(entry.event)}<span class="count"><i class="fa-solid fa-user-group" aria-hidden="true"></i>{came(entry.event)}</span>{/if}{#if place(entry.event)}<span>{place(entry.event)}</span>{/if}</div>{/if}
 						{#if entry.event.summary}<p class="p-clamp">{entry.event.summary}</p>{/if}
 						<div class="acts">
-							{#if !entry.event.summary && detail(entry.event)}<span class="said">{detail(entry.event)}</span>{/if}
 							<Heart on="event:{entry.event.id}" />
 							{#if host}<a class="out" href={entry.event.url} target="_blank" rel="noopener" title="Open {entry.event.title} on {host}">{host}<i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>{/if}
 						</div>
 					</div>
 				</li>
 			{:else if entry.kind === 'post'}
-				<li>
+				<li class="p-card">
 					<div class="words">
 						<div class="kind"><i class="fa-solid fa-comments" aria-hidden="true"></i><span>Forum post</span><time datetime={entry.at}>{entry.post.source ? 'Shared ' : ''}{ago(entry.at)}</time></div>
 						<h3><a href="/portal/forum/{entry.post.id}/" title="Read and discuss it on the forum">{entry.post.title.replace(/^Linkpost:\s*/i, '')}</a></h3>
@@ -149,7 +152,7 @@
 			{:else}
 				{@const question = entry.question}
 				{@const answers = said(question.id, $db.forecasts)}
-				<li>
+				<li class="p-card">
 					<div class="words">
 						<div class="kind"><i class="fa-solid fa-chart-line" aria-hidden="true"></i><span>{question.outcome !== undefined ? 'Forecast resolved' : 'Forecast'}</span><time datetime={entry.at}>{ago(entry.at)}</time></div>
 						<h3><a href="/portal/forum/?tab=forecasts#{question.id}" title="Open this question on the forum">{question.title}</a></h3>
@@ -180,23 +183,26 @@
 <style>
 	.feed { min-width: 0; }
 	/* Where what is coming ends and what has happened starts. */
-	h2 { display: flex; align-items: center; gap: 16px; margin: 0 0 20px; font-size: 24px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; text-transform: none; }
+	h2 { display: flex; align-items: center; gap: 16px; margin: 0 0 12px; }
 	h2::after { content: ''; flex: 1; height: 1px; background: color-mix(in srgb, var(--maia-accent) 45%, var(--maia-border)); }
-	ul { display: flex; flex-direction: column; gap: 16px; list-style: none; margin: 0; padding: 0; }
-	li { min-width: 0; overflow: hidden; border: 1px solid var(--maia-border); border-radius: 14px; background: var(--maia-card); }
-	.words { min-width: 0; padding: 18px 20px; }
+	ul { display: flex; flex-direction: column; gap: 12px; list-style: none; margin: 0; padding: 0; }
+	li { min-width: 0; overflow: hidden; }
+	.words { min-width: 0; padding: 14px 16px; }
 
 	/* The same for every item: what it is and when, then its title. */
-	.kind { display: flex; align-items: baseline; gap: 8px; font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--maia-accent); }
+	.kind { display: flex; align-items: baseline; gap: 8px; font-size: 13px; font-weight: 600; line-height: 1.35; color: var(--maia-accent); }
 	.kind i { width: 16px; font-size: 13px; text-align: center; }
 	.kind time { flex: none; margin-left: auto; font-size: 13px; font-weight: 400; color: var(--maia-muted); }
-	h3 { margin: 6px 0 0; font-size: 22px; font-weight: 600; line-height: 1.25; letter-spacing: -0.01em; text-transform: none; text-wrap: balance; overflow-wrap: anywhere; }
+	/* Set like a post's title on the forum or a project's on its card. */
+	h3 { margin: 4px 0 0; font-family: inherit; font-size: 16px; font-weight: 650; line-height: 1.4; letter-spacing: normal; text-transform: none; overflow-wrap: anywhere; }
 	h3 a { color: inherit; transition: color 140ms ease; }
 	h3 a:hover { color: var(--maia-accent); }
-	.by { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-top: 6px; font-size: 14px; color: var(--maia-muted); }
+	.by { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font-size: 13px; color: var(--maia-muted); }
+	.count { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--maia-ink); }
+	.count i { font-size: 11px; color: var(--maia-muted); }
 	.by :global(.p-who) { color: var(--maia-ink); }
-	p { margin: 10px 0 0; max-width: 66ch; white-space: pre-line; overflow-wrap: anywhere; font-size: 15px; line-height: 1.55; }
-	.acts { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 20px; margin-top: 14px; }
+	p { margin: 8px 0 0; max-width: 72ch; white-space: pre-line; overflow-wrap: anywhere; }
+	.acts { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-top: 10px; }
 	.out { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; line-height: 1; color: var(--maia-muted); transition: color 140ms ease; }
 	.out:hover { color: var(--maia-accent); }
 	.out .fa-arrow-up-right-from-square { font-size: 10px; }
@@ -206,26 +212,24 @@
 	img { display: block; width: 100%; height: 100%; object-fit: cover; }
 	.photo .art { aspect-ratio: 16 / 9; }
 	.photo img { object-position: center 45%; }
-	.beside { display: grid; grid-template-columns: minmax(0, 1fr) 200px; }
-	.beside .art { order: 1; min-height: 180px; }
+	.beside { display: grid; grid-template-columns: minmax(0, 1fr) 170px; }
+	.beside .art { order: 1; min-height: 150px; }
 	.beside img { position: absolute; inset: 0; object-position: center 25%; }
 
-	.article { display: block; margin-top: 14px; padding: 12px 14px; border-radius: 10px; color: inherit; background: color-mix(in srgb, var(--maia-ink) 5%, transparent); transition: background-color 140ms ease; }
+	.article { display: block; margin-top: 10px; padding: 10px 12px; border-radius: 4px; color: inherit; background: color-mix(in srgb, var(--maia-ink) 5%, transparent); transition: background-color 140ms ease; }
 	.article:hover { background: color-mix(in srgb, var(--maia-accent) 12%, transparent); }
 	.from { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; font-size: 13px; color: var(--maia-muted); }
 	.from i { font-size: 11px; }
-	.excerpt { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 15px; line-height: 1.55; }
+	.excerpt { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 	.article .excerpt { margin-top: 6px; color: color-mix(in srgb, var(--maia-ink) 86%, transparent); }
 
-	.answer { min-width: 48px; padding: 4px 12px; border-radius: 7px; font-size: 15px; font-weight: 600; text-align: center; color: var(--p-bad); background: color-mix(in srgb, currentColor 15%, transparent); }
+	.answer { min-width: 48px; padding: 2px 10px; border-radius: 4px; font-size: 14px; font-weight: 600; text-align: center; color: var(--p-bad); background: color-mix(in srgb, currentColor 15%, transparent); }
 	.answer.yes { color: var(--p-ok); }
-	.said { font-size: 14px; color: var(--maia-muted); }
+	.said { font-size: 13px; color: var(--maia-muted); }
 	.said strong { font-weight: 600; color: var(--maia-ink); }
 
 	.end { padding: 28px 0 48px; text-align: center; }
 	@media (max-width: 560px) {
-		.words { padding: 16px; }
-		h3 { font-size: 20px; }
 		.beside { grid-template-columns: minmax(0, 1fr) 116px; }
 		.beside .art { min-height: 150px; }
 	}

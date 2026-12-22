@@ -1,5 +1,5 @@
-// Home's feed: project updates, events that have happened, forum posts and forecasting questions in one list, newest first and mixed
-// so that one kind does not run on.
+// Home's feed: project updates, events that have happened, forum posts and forecasting questions in one list, past events by date
+// with the rest mixed in between.
 import { pulseFeed } from './pulse.ts';
 import type { FeedItem } from './pulse.ts';
 import { EVENT_KINDS } from './model.ts';
@@ -10,7 +10,7 @@ export type PastEvent = {
 	id: string; title: string; start: string; end?: string; location?: string; url?: string; summary?: string;
 	image?: { src: string; alt: string; kind?: 'photo' | 'artwork' | 'portrait' | /** From its Partiful or Luma page, which are square. */ 'cover' };
 	/** How many people came. `about` marks an estimate. */
-	came?: { count: number | string; about: boolean };
+	came?: { count: number | string; about: boolean; /** Counted from check-ins here, which may miss people. */ checked?: boolean };
 	/** What sort it is, for one added in the portal, whose title does not say. */
 	sort?: string;
 	/** How many have signed up so far, for one still to come. */
@@ -67,24 +67,23 @@ export function homeFeed(d: Pick<Database, 'projects' | 'posts' | 'comments' | '
 	].sort((a, b) => b.at.localeCompare(a.at));
 }
 
-/** How many entries go by without a picture before the newest one with a picture is brought up. */
-const PLAIN = 2;
-/** The same entries, still newest first, but never two of a kind in a row while there is another kind to put between them, and
- * with the pictures spread through. With `more` past events still to fetch it stops where those could change the order, so
- * nothing moves once it has been shown. */
+/** How many other entries may come between two events. */
+const BETWEEN = 2;
+/** The same entries with the past events in date order, newest first, and everything else (updates, posts, forecasts) put between
+ * them: at least one after every event while there are any left, up to BETWEEN where they are newer than the next event, and not
+ * two of a kind together if that can be helped. With `more` past events still to fetch it stops where the next of them would go, so nothing
+ * moves once it has been shown. */
 export function mixed(entries: FeedEntry[], more = false): FeedEntry[] {
-	const pictured = (entry: FeedEntry) => entry.kind === 'event' && !!entry.event.image;
-	const left = [...entries];
+	const events = entries.filter(entry => entry.kind === 'event');
+	const others = entries.filter(entry => entry.kind !== 'event');
 	const out: FeedEntry[] = [];
-	let plain = 0;
-	while (left.length) {
+	let run = 0;
+	while (events.length || (others.length && !more)) {
 		const last = out[out.length - 1]?.kind;
-		const due = plain >= PLAIN && last !== 'event';
-		if (more && !left.some(due ? pictured : entry => entry.kind === 'event')) break;
-		const at = due ? left.findIndex(pictured) : -1;
-		const [next] = left.splice(at >= 0 ? at : Math.max(0, left.findIndex(entry => entry.kind !== last)), 1);
-		plain = pictured(next) ? 0 : plain + 1;
-		out.push(next);
+		const other = others.length > 0 && (!events.length || last === 'event' || (run < BETWEEN && others[0].at > events[0].at));
+		if (other) out.push(...others.splice(Math.max(0, others.findIndex(entry => entry.kind !== last)), 1));
+		else out.push(events.shift()!);
+		run = other ? run + 1 : 0;
 	}
 	return out;
 }

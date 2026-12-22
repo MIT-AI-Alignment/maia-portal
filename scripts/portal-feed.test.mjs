@@ -74,16 +74,20 @@ test('before the database can hold hearts, there are none to add and everything 
 	assert.ok((await opening(without, member.id)).tags.people);
 });
 
-test('one kind does not run on, pictures are spread through, and fetching more moves nothing already shown', () => {
-	const entry = (kind, at, picture) => ({ id: `${kind}-${at}`, kind, at, ...(kind === 'event' ? { event: { id: at, title: at, start: at, ...(picture ? { image: { src: 'x', alt: '' } } : {}) } } : {}) });
-	const days = (kind, from, count, picture) => Array.from({ length: count }, (_, i) => entry(kind, `2026-${String(from - Math.floor(i / 9)).padStart(2, '0')}-${String(28 - (i % 9) * 3).padStart(2, '0')}`, picture?.(i)));
+test('past events stay in date order with everything else between them, and fetching more moves nothing already shown', () => {
+	const entry = (kind, at) => ({ id: `${kind}-${at}`, kind, at, ...(kind === 'event' ? { event: { id: at, title: at, start: at } } : {}) });
+	const days = (kind, month, count) => Array.from({ length: count }, (_, i) => entry(kind, `2026-${String(month - Math.floor(i / 9)).padStart(2, '0')}-${String(28 - (i % 9) * 3).padStart(2, '0')}`));
 	const other = [...days('question', 12, 6), ...days('update', 11, 4)];
-	const first = days('event', 10, 6, i => i % 2), older = days('event', 9, 12, i => i % 2);
+	const first = days('event', 10, 6), older = days('event', 9, 12);
 	const sort = list => [...list].sort((a, b) => b.at.localeCompare(a.at));
 	const all = mixed(sort([...other, ...first, ...older]));
 	assert.equal(all.length, 28);
-	assert.ok(all.slice(0, 16).every((e, i) => !i || e.kind !== all[i - 1].kind));
-	assert.ok(all.slice(0, 4).some(e => e.event?.image));
+	const events = all.filter(e => e.kind === 'event').map(e => e.at);
+	assert.deepEqual(events, [...events].sort().reverse());
+	// Something else follows every event until there is nothing else left.
+	const lastOther = all.findLastIndex(e => e.kind !== 'event');
+	assert.ok(all.slice(0, lastOther).every((e, i) => e.kind !== 'event' || all[i + 1].kind !== 'event'));
+	assert.ok(all.slice(0, lastOther - 1).every((e, i) => e.kind === 'event' || all[i + 1].kind === 'event' || all[i + 2].kind === 'event'));
 	const some = mixed(sort([...other, ...first]), true);
 	assert.ok(some.length > 5);
 	assert.deepEqual(some.map(e => e.id), all.slice(0, some.length).map(e => e.id));
