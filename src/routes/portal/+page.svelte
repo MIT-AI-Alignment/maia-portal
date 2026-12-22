@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Home: one timeline from now on (home.ts). Things waiting on you sit at Now or at their deadline, the
 	// next event opens up as a ticket, and the next two weeks follow as stops on the line. What happened at
-	// MAIA lately sits beside it, or under it on a phone.
+	// MAIA lately is the feed under it (feed.ts).
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import EventRow from '$lib/portal/components/EventRow.svelte';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
@@ -11,12 +11,11 @@
 	import { TERM, currentWeek, termOver } from '$lib/portal/model';
 	import type { PortalEvent } from '$lib/portal/model';
 	import { AUDIENCE_LABEL, scheduleFor } from '$lib/portal/schedule';
-	import { ago, day, dayKey, dayNumber, easternIso, longDay, monthShort, relativeDay, shortDay, time } from '$lib/portal/format';
+	import { day, dayKey, dayNumber, longDay, relativeDay, shortDay, time } from '$lib/portal/format';
 	import { notOpen, notOpenFor } from '$lib/portal/opening';
 	import { isMeeting } from '$lib/portal/meetings';
 	import { rsvpHost } from '$lib/portal/events';
-	import ProjectFeed from '$lib/portal/components/ProjectFeed.svelte';
-	import { hasPulse, pulseNow } from '$lib/portal/pulse';
+	import Feed from '$lib/portal/components/Feed.svelte';
 	import { dues, goingTo, lookOf, posterOf, timeline } from '$lib/portal/home';
 
 	export let data;
@@ -34,12 +33,7 @@
 	// Waiting on you, then the line.
 	$: waiting = notices($db, person).filter(item => !notOpen(person.role, item.href.split(/[?#]/)[0]));
 	$: due = dues($db, person, waiting, forum, now);
-	// An update due from a project this person leads is a deadline like any other.
-	$: owed = $db.projects.filter(p => hasPulse(p) && p.leadIds.includes(person.id) && !p.inactiveIds.includes(person.id)).flatMap(project => {
-		const { due, written } = pulseNow(project, now);
-		return due && !written ? [{ at: easternIso(due, '23:59'), text: `Update for ${project.name}`, href: `/portal/projects/${project.id}/#status`, action: 'Write' }] : [];
-	}).filter(item => item.at > nowIso && item.at <= new Date(now.getTime() + 14 * 864e5).toISOString());
-	$: line = timeline(schedule, [...due.dated, ...owed], now);
+	$: line = timeline(schedule, due.dated, now);
 	// The next event is always the ticket here; the rest of the two weeks list beside it.
 	$: rest = line.stops.filter(stop => !(stop.kind === 'event' && stop.event.id === next?.id));
 	// The next event, ticket or not, shows who is going, its readings and the check-in code.
@@ -68,18 +62,6 @@
 	// Someone waiting on a membership decision sees that their application was submitted.
 	$: applied = $db.membership.filter(m => m.personId === person.id && m.status === 'pending').sort((a, b) => b.at.localeCompare(a.at));
 
-	// At MAIA: forum activity (once the forum is open to them) and where they were checked in lately.
-	$: updates = [
-		...(forum ? [
-			...$db.posts.map(p => ({ at: p.createdAt, who: p.authorId, text: p.title.replace(/^Linkpost: /, ''), verb: 'posted', href: `/portal/forum/${p.id}/` })),
-			...$db.comments.map(c => ({ at: c.createdAt, who: c.authorId, text: c.body, verb: `commented on ${postTitle(c.postId)}`, href: `/portal/forum/${c.postId}/#c-${c.id}` }))
-		] : []),
-		...schedule.filter(e => e.start < nowIso && e.start >= new Date(now.getTime() - 30 * 864e5).toISOString() && ($db.checkins[e.id] ?? []).includes(person.id))
-			.map(e => ({ at: e.start, who: '', text: e.title, verb: 'You were checked in at', href: '/portal/history/' }))
-	].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 6);
-	function postTitle(id: string) {
-		return $db.posts.find(p => p.id === id)?.title.replace(/^Linkpost: /, '') ?? 'a post';
-	}
 </script>
 
 <svelte:head><title>Home | MAIA portal</title></svelte:head>
@@ -178,29 +160,10 @@
 		</section>
 	</div>
 
-	<ProjectFeed {person} />
-
-	<section class="updates" aria-label="At MAIA">
-		<h2 class="head">At MAIA</h2>
-		{#if updates.length}
-			<ul>
-				{#each updates as item (item.href + item.at)}
-					<li>
-						<a class="p-card" href={item.href}>
-							<span class="p-small p-muted">{#if item.who}<strong>{$peopleById.get(item.who)?.name ?? 'Someone'}</strong> {/if}{item.verb}, {ago(item.at)}</span>
-							<span class="excerpt">{item.text}</span>
-						</a>
-					</li>
-				{/each}
-			</ul>
-		{:else}
-			<p class="p-card none">Nothing new in the last month.</p>
-		{/if}
-	</section>
+	<Feed {person} {forum} />
 </div>
 
 <style>
-	.p-head .p-btn { display: inline-flex; align-items: center; gap: 8px; }
 	.applied { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; margin-bottom: 16px; font-size: 14.5px; }
 	.answers { font-size: 14.5px; }
 	.answers summary { cursor: pointer; color: var(--maia-accent); width: fit-content; }
@@ -258,15 +221,7 @@
 	.due .p-btn { flex: none; }
 	.more { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; margin: 10px 2px 0; }
 
-	/* At MAIA: recent forum activity and check-ins, in a row of cards. */
-	.updates { margin-top: 28px; max-width: 1180px; }
-	.updates ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
-	.updates a { display: flex; flex-direction: column; gap: 4px; height: 100%; padding: 12px 14px; color: inherit; text-decoration: none; }
-	.updates a:hover .excerpt { color: var(--maia-accent); }
-	.updates strong { font-weight: 600; color: var(--maia-ink); }
-	.excerpt { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; }
 	@media (max-width: 560px) {
-		.updates li:nth-child(n + 4) { display: none; }
 		.art, .mid, .foot { padding-left: 16px; padding-right: 16px; }
 		.code { margin-left: 0; width: 100%; order: 0; }
 		.code :global(.p-btn) { width: 100%; justify-content: center; }

@@ -29,6 +29,8 @@
 	import Tour from '$lib/portal/components/Tour.svelte';
 	import Welcome from '$lib/portal/components/Welcome.svelte';
 	import ConfirmModal from '$lib/portal/components/ConfirmModal.svelte';
+	import PostUpdate from '$lib/portal/components/PostUpdate.svelte';
+	import UpdateOptions from '$lib/portal/components/UpdateOptions.svelte';
 	import EventModal from '$lib/portal/components/EventModal.svelte';
 	import HoverCard from '$lib/portal/components/HoverCard.svelte';
 	import ThemeSwitch from '$lib/portal/components/ThemeSwitch.svelte';
@@ -325,6 +327,7 @@
 
 <div class="portal" use:tips>
 	<DesignPanel />
+	{#if /^\/portal\/(projects\/.*|setup\/?)?$/.test($page.url.pathname)}<UpdateOptions />{/if}
 	{#if onLogin}
 		<slot />
 	{:else if $me && bare}
@@ -332,6 +335,7 @@
 	{:else if $me}
 		<ProfileCard />
 		<EventModal />
+		<PostUpdate />
 		<HoverCard />
 		<ConfirmModal />
 		<Tour bind:this={tour} bind:available={guided} />

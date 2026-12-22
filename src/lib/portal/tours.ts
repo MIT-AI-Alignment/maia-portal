@@ -12,8 +12,7 @@ export const TOURS: Tour[] = [
 		steps: [
 			{ at: '.home .next', title: 'Next event', text: 'When and where it is, who is going and any readings.' },
 			{ at: '.home .week', title: 'Coming up', text: 'The next two weeks: events, your sessions and anything due.' },
-			{ at: '.p-main .feed', title: 'Project updates', text: 'What each project got done and what is next, newest first.' },
-			{ at: '.p-main .updates', title: 'At MAIA', text: 'New posts and comments on the forum, and events you were checked in to.' },
+			{ at: '.p-main .feed', title: 'Feed', text: 'Project updates, past events and new forum posts, newest first. Keep scrolling for older ones.' },
 			{ at: side('/portal/projects/'), title: 'Projects', text: 'Every project at MAIA, with yours first.' },
 			{ at: '.p-user', title: 'Account', text: 'Your bio, year, course and contact details, your check-in QR code, and Sign out at the bottom.' },
 			{ at: '[data-tour="guide"]', title: 'Guide', text: 'Opens this walkthrough for the page you are on.' }
