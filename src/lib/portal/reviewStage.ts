@@ -4,8 +4,8 @@ import { CONFLICT_AGAINST, CONFLICT_FOR, type MembershipApplication, type Review
 
 type Reviews = Pick<MembershipApplication, 'reviews'>;
 
-// What two options were called before December 22, 2026.
-const RENAMED: Record<string, ReviewStage> = { Interviewing: 'Interview', Discussing: 'Discuss' };
+// What two options were called for a while in December 2026.
+const RENAMED: Record<string, ReviewStage> = { Interview: 'Interviewing', Discuss: 'Discussing' };
 export const stageNamed = (stage: string): string => RENAMED[stage] ?? stage;
 
 /** Whether one reviewer would take them and another would not. */
@@ -14,9 +14,12 @@ export function conflicting({ reviews }: Reviews): boolean {
 	return gave(CONFLICT_FOR) && gave(CONFLICT_AGAINST);
 }
 
+/** Whether a reviewer asked for an interview. Interview was a rating until December 22, 2026, and those given stay. */
+const wantsInterview = ({ reviews }: Reviews): boolean => reviews.some(review => review.stance === 'Interview');
+
 /** The status an application has when nobody has picked one. */
 export const autoStage = (m: MembershipApplication): ReviewStage =>
-	m.airtable?.emailedAt || m.status !== 'pending' ? 'Finalized' : conflicting(m) ? 'Discuss' : 'In review';
+	m.airtable?.emailedAt || m.status !== 'pending' ? 'Finalized' : wantsInterview(m) ? 'Interviewing' : conflicting(m) ? 'Discussing' : 'In review';
 
 /** Where the review stands now. */
 export const stageOf = (m: MembershipApplication): string => m.airtable?.stage ?? autoStage(m);

@@ -377,22 +377,25 @@ export type SwitchRequest = {
 
 // How a reviewer weighs in on a membership application: the options on offer, in the order shown.
 // The same names, in the same order, lead each reviewer's "<First name> rating" column in the Airtable table.
-// Reviews given before these were the options keep the rating they were given (Weak accept, Discuss and so on).
-export const STANCES = ['Strong accept', 'Accept', 'AISF accept', 'AISF apply', 'Defer', 'Reject', 'Distance', 'Interview'] as const;
+// Four options offered until December 22, 2026 read as one of these (RENAMED_STANCES). Other older ratings, Interview
+// among them, keep their name.
+export const STANCES = ['Strong accept', 'Accept', 'Indifferent', 'Weak reject', 'Reject'] as const;
 export type Stance = (typeof STANCES)[number];
+export const RENAMED_STANCES: Record<string, Stance> = { Defer: 'Weak reject', 'AISF accept': 'Indifferent', 'AISF apply': 'Indifferent', Distance: 'Accept' };
 // The decision on a membership application: one option per decision email, in the order of the Airtable
 // table's Decision column. Older rows keep the decision they were given (Do AISF, Non-local reject and so on).
+// The ratings set it until someone picks one by hand (decisionRule.ts).
 // Setting one sends nothing: the decision email goes out only when someone ticks "Send decision email" in the table.
-export const FINAL_DECISIONS = ['Accept', 'Accept (not local)', 'AISF accept', 'AISF apply', 'Defer', 'Reject'] as const;
+export const FINAL_DECISIONS = ['Accept', 'Accept (not local)', 'AISF accept', 'AISF apply', 'Reject'] as const;
 // Where a review stands: the options of the table's Review status column. An application starts In review. It moves
-// to Discuss when its reviews conflict and to Finalized once its decision email has gone out, unless someone has
+// to Interviewing when a reviewer asked for an interview, to Discussing when its reviews conflict and to Finalized once its decision email has gone out, unless someone has
 // picked a status by hand (reviewStage.ts).
-export const REVIEW_STAGES = ['In review', 'Interview', 'Discuss', 'Finalized'] as const;
+export const REVIEW_STAGES = ['In review', 'Interviewing', 'Discussing', 'Finalized'] as const;
 export type ReviewStage = (typeof REVIEW_STAGES)[number];
-// Reviews conflict when one rating is from the first list and another from the second. The rest (AISF accept,
-// AISF apply, Distance, Interview) count for neither side.
+// Reviews conflict when one rating is from the first list and another from the second. Indifferent and
+// older ratings such as Interview count for neither side.
 export const CONFLICT_FOR = ['Strong accept', 'Accept', 'Weak accept'];
-export const CONFLICT_AGAINST = ['Defer', 'Reject', 'Weak reject', 'Strong reject'];
+export const CONFLICT_AGAINST = ['Weak reject', 'Reject', 'Strong reject'];
 /** What a facilitator is asked about a fellow who has applied for membership: where the fellow stands on each
  * axis among the facilitator's own fellows who came to at least one session. */
 export const CONTEXT_AXES = {
@@ -426,6 +429,8 @@ export type MembershipApplication = {
 		notes?: string; interview?: string; initial?: string; final?: string;
 		/** `final` was set in the portal (or cleared, when it is missing) and has not reached the row's Decision column yet. */
 		finalPending?: true;
+		/** Whether the ratings set `final` (decisionRule.ts) and may change it again. False once someone has picked or cleared one by hand. */
+		finalAuto?: boolean;
 		/** Where the review stands (REVIEW_STAGES), from the row's Review status. */
 		stage?: string;
 		/** Whether the portal chose `stage` and may change it again. False once someone has picked one by hand. */

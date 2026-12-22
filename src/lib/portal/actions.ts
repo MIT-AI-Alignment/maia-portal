@@ -5,6 +5,7 @@
 // treats its arguments as untrusted.
 import { SCORE_FLOOR, scoreOf } from './karma.ts';
 import { AUDIENCES, FEEDBACK_LENGTH, NUDGE_DAYS, mayAnswer, pollOpen, driveFolder, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, REVIEW_STAGES, MEASURES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, can, directsAisf, isExample } from './model.ts';
+import { didAisf, ownDecision, settleDecision } from './decisionRule.ts';
 import { pickStage, settleStage } from './reviewStage.ts';
 import { GRACE_DAYS, automatic, canSeeProject, daysQuiet, editsEntry, iconFor, leadsProject, listsProject, onProject, PROJECT_ICONS } from './projects.ts';
 import { activity } from './activity.ts';
@@ -581,17 +582,18 @@ export const ACTIONS = {
 		if (!application || !(STANCES as readonly string[]).includes(stance)) return;
 		if (!can(me.role, 'approvals')) return;
 		const review = { by: me.id, stance, note: text(note, 2000) || undefined, at: now().slice(0, 10), pending: true as const };
-		return { ...d, membership: d.membership.map(m => (m.id === id ? settleStage({ ...m, reviews: [...m.reviews.filter(r => r.by !== me.id), review] }) : m)) };
+		return { ...d, membership: d.membership.map(m => (m.id === id ? settleDecision(settleStage({ ...m, reviews: [...m.reviews.filter(r => r.by !== me.id), review] }), didAisf(d, m)) : m)) };
 	},
 
 	/** An exec member's decision on a membership application, or none. Like a review it is marked as not yet in
-	 * the table, and the server writes it to the row's Decision column (sync.ts). It sends no email. */
+	 * the table, and the server writes it to the row's Decision column (sync.ts). It sends no email. It stays as picked, unless it is the one the
+	 * ratings give (decisionRule.ts): then it goes on following them. */
 	decideMembership({ d, me }: Ctx, id: string, decision?: string | null): Out {
 		if (!can(me.role, 'approvals')) return;
 		const application = d.membership.find(m => m.id === id);
 		const value = decision ? String(decision) : '';
 		if (!application || (value && !(FINAL_DECISIONS as readonly string[]).includes(value))) return;
-		const airtable = { ...application.airtable, final: value || undefined, finalPending: true as const };
+		const airtable = { ...application.airtable, final: value || undefined, finalAuto: (value || undefined) === ownDecision(application, didAisf(d, application)), finalPending: true as const };
 		return { ...d, membership: d.membership.map(m => (m.id === id ? { ...m, airtable } : m)) };
 	},
 
@@ -601,7 +603,7 @@ export const ACTIONS = {
 		if (!can(me.role, 'approvals')) return;
 		const application = d.membership.find(m => m.id === id);
 		if (!application || !(REVIEW_STAGES as readonly string[]).includes(stage)) return;
-		return { ...d, membership: d.membership.map(m => (m.id === id ? pickStage(m, stage) : m)) };
+		return { ...d, membership: d.membership.map(m => (m.id === id ? settleDecision(pickStage(m, stage), didAisf(d, m)) : m)) };
 	},
 
 	/** A facilitator's read of one of their own fellows who has applied: a percentile among their own fellows who came to at least one session on each axis, and a note. It is context for exec, not a decision. */

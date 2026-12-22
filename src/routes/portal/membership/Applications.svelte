@@ -17,6 +17,7 @@
 	import { shortTerm } from '$lib/portal/history';
 	import { decided, essayParts } from '$lib/portal/memberApps';
 	import { stageOf } from '$lib/portal/reviewStage';
+	import { ACCEPT_FROM, AISF_FROM, RATING_POINTS, average } from '$lib/portal/decisionRule';
 	import { shortDay } from '$lib/portal/format';
 	import { answerHtml, richHtml } from '$lib/portal/rich';
 	import { onMount, tick } from 'svelte';
@@ -26,19 +27,15 @@
 	export let as: 'exec' | 'facilitator' = 'exec';
 
 	const STATUS = { pending: 'Awaiting decision', approved: 'Accepted', declined: 'Not accepted' } as const;
-	// What a rating counts for in the lean shown beside the reviews. AISF accept, AISF apply, Defer, Distance, Interview and the
-	// like are not a point on the accept-to-reject line, so they count for nothing. Older ratings keep their weight.
-	const SCORE: Record<string, number> = {
-		'strong accept': 3, accept: 2, 'weak accept': 1, indifferent: 0, 'weak reject': -1, reject: -2, 'strong reject': -3
-	};
 	// Pill colours from Airtable's select palette, the same ones the options have in the table's rating and
-	// decision columns. The eight on offer first, then what older reviews and the Decision column can hold.
+	// decision columns. The five on offer first, then what older reviews and the Decision column can hold.
 	// Three leave the palette so dark text stays readable: Reject is a light red for Airtable's redBright, Distance a
 	// light brown for its yellowDark1 (Airtable has no brown), and Strong reject a deeper red than Reject.
 	// Interview is a cool light gray for Airtable's grayLight1, darker than the plain grays below so the two stay apart.
 	const COLOR: Record<string, string> = {
-		'strong accept': '#93e088', accept: '#d1f7c4', 'aisf accept': '#d0f0fd', 'aisf apply': '#9cc7ff', defer: '#ffeab6', reject: '#ff8a8a', distance: '#c9a27e', interview: '#cfd3d8',
-		'weak accept': '#c2f5e9', indifferent: '#eeeeee', 'weak reject': '#fee2d5', 'strong reject': '#e85d5d',
+		'strong accept': '#93e088', accept: '#d1f7c4', indifferent: '#eeeeee', 'weak reject': '#fee2d5', reject: '#ff8a8a',
+		'aisf accept': '#d0f0fd', 'aisf apply': '#9cc7ff', defer: '#ffeab6', distance: '#c9a27e', interview: '#cfd3d8',
+		'weak accept': '#c2f5e9', 'strong reject': '#e85d5d',
 		discuss: '#ede2fe', 'auto-aisf': '#ede2fe', 'do aisf': '#ede2fe', aisf: '#ede2fe',
 		'refer to aisf (auto-approved)': '#ede2fe', '(h)aisst': '#ede2fe', 'non-local reject': '#ffdaf6', tbd: '#eeeeee', 'no decision recorded': '#eeeeee'
 	};
@@ -164,12 +161,13 @@
 	$: cohort = (m: MembershipApplication) => $peopleById.get(m.personId ?? '')?.cohortId;
 	$: reviewer = (id: string) => $peopleById.get(id)?.name ?? id;
 	$: own = (m: MembershipApplication) => (exec ? m.reviews.find(r => r.by === person.id) : said(m));
+	/** The average behind the decision. Nothing to show with a Strong accept, which accepts without one. */
 	function lean(m: MembershipApplication) {
-		const scores = m.reviews.map(r => SCORE[r.stance.toLowerCase()]).filter((n): n is number => n !== undefined);
-		if (!scores.length) return '';
-		const mean = scores.reduce((sum, n) => sum + n, 0) / scores.length;
-		return `${mean > 0 ? '+' : ''}${mean.toFixed(1)}`;
+		const mean = m.reviews.some(r => r.stance === 'Strong accept') ? undefined : average(m);
+		return mean === undefined ? '' : signed(mean, 1);
 	}
+	const signed = (n: number, digits = 0) => `${n > 0 ? '+' : n < 0 ? '\u2212' : ''}${Math.abs(n).toFixed(digits)}`;
+	const POINTS = Object.entries(RATING_POINTS);
 	// Exec only: the table holds an accept or a reject whose email has not gone out, so the applicant still sees
 	// "awaiting decision". The words are the table's own Status for it.
 	$: held = (m: MembershipApplication) => exec && m.status === 'pending' && decided(m.airtable?.final ?? '') !== 'pending';
@@ -264,6 +262,22 @@
 </script>
 
 {#if exec}
+	<section class="p-card rule" aria-labelledby="rule-title">
+		<h3 id="rule-title">How ratings set the decision</h3>
+		<dl>
+			<dt>One is enough</dt>
+			<dd><span class="chip" style:background={color('Strong accept')}>Strong accept</span> sets the decision to Accept</dd>
+			<dt>Otherwise, two or more are averaged</dt>
+			<dd>{#each POINTS as [option, points]}<span class="point"><span class="chip" style:background={color(option)}>{option}</span> <span class="p-num">{signed(points)}</span></span>{/each}</dd>
+			<dt>The average sets the decision</dt>
+			<dd>
+				<span class="point"><span class="chip" style:background={color('Accept')}>Accept</span> {ACCEPT_FROM} or more</span>
+				<span class="point"><span class="chip" style:background={color('AISF accept')}>AISF accept</span> {signed(AISF_FROM, 1)} or more, if they haven't done AISF</span>
+				<span class="point"><span class="chip" style:background={color('Reject')}>Reject</span> anything else</span>
+			</dd>
+		</dl>
+		<p class="p-small p-muted">Nothing is set while the status is Interviewing. You can still pick a decision yourself, and it stays. Setting a decision doesn't send the email.</p>
+	</section>
 	<section class="p-card tally" aria-label="Reviews this academic year">
 		{#each tally as t (t.id)}
 			<div title="{t.total} reviewed since {yearStart.slice(0, 4)}-08-01, {t.week} in the last 7 days">
@@ -549,6 +563,12 @@
 
 <style>
 	/* The exec tally spans the card: every exec gets an equal share of the width, centred in it. */
+	.rule { padding: 14px 16px; margin-bottom: 12px; }
+	.rule dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 20px; font-size: 14px; }
+	.rule dt { margin: 0; line-height: 22px; font-weight: 400; }
+	.rule dd { margin: 0; line-height: 22px; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+	.rule dd:first-of-type { gap: 6px; }
+	.rule > p { margin: 12px 0 0; }
 	.tally { display: flex; flex-wrap: wrap; gap: 10px 0; padding: 12px 6px; margin-bottom: 12px; }
 	.tally > div { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 6px; padding: 0 8px; border-left: 1px solid var(--maia-border); overflow-wrap: anywhere; }
 	.tally > div:first-child { border-left: 0; }
@@ -567,7 +587,7 @@
 	.none { padding: 14px 16px !important; }
 	/* One shared set of columns on every row, each a share of the width, so the columns line up down the list
 	   and narrow together. Every cell keeps to one line and cuts long text short; the full text is in its tooltip. */
-	section.p-card:not(.tally) { container-type: inline-size; }
+	section.p-card:not(.tally, .rule) { container-type: inline-size; }
 	.row { display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.2fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.5fr) 16px; align-items: center; gap: 16px; width: 100%; padding: 12px 16px; text-align: left; }
 	.row:not(.exec) { grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.5fr) 16px; }
 	.row:hover { background: var(--p-hover); }
@@ -660,6 +680,8 @@
 	.weeks .makeup { color: var(--maia-accent); }
 	/* On a phone the four standings share one row. */
 	@media (max-width: 560px) {
+		.rule dl { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+		.rule dt:not(:first-child) { margin-top: 8px; }
 		.five { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 		.five button { padding: 0 2px; font-size: 12.5px; white-space: nowrap; }
 	}

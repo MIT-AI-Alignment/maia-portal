@@ -39,7 +39,7 @@ test('ratings: a reviewer’s own column first, then the older columns, each und
 		'Initial Decision': 'Accept', 'Legacy Final Decision': 'Accept', 'Sam comments': 'a comment with no rating'
 	});
 	assert.deepEqual(made.reviews.map(r => [r.by, r.stance, r.note]), [
-		['dana', 'AISF accept', 'Strong in discussion'], ['Robin', 'Strong accept', undefined], ['sam', 'Reject', 'Distance']
+		['dana', 'Indifferent', 'Strong in discussion'], ['Robin', 'Strong accept', undefined], ['sam', 'Reject', 'Distance']
 	]);
 	assert.deepEqual([made.airtable.initial, made.airtable.final], ['Accept', 'Accept']);
 });
@@ -53,7 +53,7 @@ test('the Decision column: what counts as accepted, and which decision is shown'
 });
 
 test('a review is written to the reviewer’s own two columns', () => {
-	assert.deepEqual(reviewCells(people[0], people, { stance: 'Defer', note: 'Ask again in spring' }), { 'Dana rating': 'Defer', 'Dana comments': 'Ask again in spring' });
+	assert.deepEqual(reviewCells(people[0], people, { stance: 'Defer', note: 'Ask again in spring' }), { 'Dana rating': 'Weak reject', 'Dana comments': 'Ask again in spring' }, 'a rating saved under an older name is written under its new one');
 	assert.deepEqual(reviewCells(people[0], people, { stance: 'Accept' }), { 'Dana rating': 'Accept', 'Dana comments': null }, 'a comment taken out is cleared');
 	assert.equal(reviewCells(people[2], people, { stance: 'Accept' }), null, 'organizers have no columns');
 	const twoDanas = [...people, person('dana2', 'Dana Wu')];
@@ -87,7 +87,7 @@ test('conflict rule: a review saved in the portal and not yet written is kept un
 	assert.deepEqual(merged.reviews, [saved]);
 	// Once written, the table holds the same and the mark is gone: nothing is left to keep.
 	const after = mergeApplication(read({ 'Dana rating': 'Defer', 'Dana comments': 'Just saved', 'Record Link': 'https://airtable.com/appX/tblY/recFORM0000000001' }), held({ reviews: [{ by: 'dana', stance: 'Defer', note: 'Just saved', at: '2026-12-08' }] }), owners);
-	assert.deepEqual(after.reviews, [{ by: 'dana', stance: 'Defer', note: 'Just saved', at: '2026-12-08' }], 'and it keeps the day it was given');
+	assert.deepEqual(after.reviews, [{ by: 'dana', stance: 'Weak reject', note: 'Just saved', at: '2026-12-08' }], 'and it keeps the day it was given');
 });
 
 test('the first time an application meets the table, reviews made in the portal are kept to be written', () => {
@@ -195,22 +195,15 @@ test('a row from the 2026-27 form carries its basic info, résumé and time to c
 	assert.deepEqual([bare.school, bare.took, bare.resume], [undefined, undefined, undefined]);
 });
 
-test('AISF apply is a rating on offer, right after AISF accept', () => {
-	assert.equal(STANCES[STANCES.indexOf('AISF accept') + 1], 'AISF apply');
-	assert.equal(read({ 'Dana rating': 'AISF apply' }).reviews.some(r => r.stance === 'AISF apply'), true);
-});
-
-test('Distance comes right after Reject, and an old "Reject (Distance)" still reads as Reject', () => {
-	assert.equal(STANCES[STANCES.indexOf('Reject') + 1], 'Distance');
-	assert.equal(read({ 'Dana rating': 'Distance' }).reviews.find(r => r.by === 'dana')?.stance, 'Distance');
+test('the ratings on offer, and the four older ones that read as one of them', () => {
+	assert.deepEqual([...STANCES], ['Strong accept', 'Accept', 'Indifferent', 'Weak reject', 'Reject']);
+	const rated = option => read({ 'Dana rating': option }).reviews.find(r => r.by === 'dana')?.stance;
+	assert.deepEqual(['Defer', 'AISF accept', 'AISF apply'].map(rated), ['Weak reject', 'Indifferent', 'Indifferent']);
+	assert.equal(rated('Distance'), 'Accept');
+	assert.deepEqual(['Interview', 'Weak accept'].map(rated), ['Interview', 'Weak accept'], 'other older ratings keep their name');
+	assert.equal(read({ Decision: 'Defer' }).airtable.final, 'Defer', 'the decision has its own options');
 	const old = read({ 'Dana Membership Rating': 'Reject (Distance)' }).reviews.find(r => r.by === 'dana');
 	assert.deepEqual([old?.stance, old?.note], ['Reject', 'Distance']);
-});
-
-test('Interview is the last rating on offer, right after Distance', () => {
-	assert.equal(STANCES.at(-1), 'Interview');
-	assert.equal(STANCES[STANCES.indexOf('Distance') + 1], 'Interview');
-	assert.equal(read({ 'Dana rating': 'Interview' }).reviews.find(r => r.by === 'dana')?.stance, 'Interview');
 });
 
 test('a final decision saved in the portal goes to the Decision column alone, and stays until the table has it', () => {
@@ -226,18 +219,18 @@ test('a final decision saved in the portal goes to the Decision column alone, an
 	assert.deepEqual([written.airtable.final, written.airtable.finalPending], ['Reject', undefined], 'once written, the table wins');
 });
 
-test('conflicting reviews are an accept against a defer or a reject; other ratings count for neither side', async () => {
+test('conflicting reviews are an accept against a weak reject or a reject; other ratings count for neither side', async () => {
 	const { conflicting } = await import('../src/lib/portal/reviewStage.ts');
 	const given = (...stances) => conflicting({ reviews: stances.map((stance, i) => ({ by: `r${i}`, stance, at: '2026-12-01' })) });
 	assert.equal(given('Strong accept', 'Reject'), true);
-	assert.equal(given('Accept', 'Defer'), true);
+	assert.equal(given('Accept', 'Weak reject'), true);
 	assert.equal(given('Strong accept', 'Accept'), false);
-	assert.equal(given('Reject', 'Defer'), false);
-	assert.equal(given('Accept', 'AISF accept', 'Interview', 'Distance'), false);
+	assert.equal(given('Reject', 'Weak reject'), false);
+	assert.equal(given('Accept', 'Indifferent', 'Interview', 'Distance'), false);
 	assert.equal(given(), false);
 });
 
-test('the review status starts In review, turns to Discuss on a conflict and back, and is written to its own cell', () => {
+test('the review status starts In review, turns to Discussing on a conflict and back, and is written to its own cell', () => {
 	const merged = (fields, known) => mergeApplication(read({ 'Decision Email Sent': undefined, Decision: undefined, ...fields }), known, new Set());
 	const written = m => ({ ...m, airtable: { ...m.airtable, stagePending: undefined } });
 	const stage = m => [m.airtable.stage, m.airtable.stageAuto, m.airtable.stagePending];
@@ -247,9 +240,10 @@ test('the review status starts In review, turns to Discuss on a conflict and bac
 	assert.deepEqual(stage(start), ['In review', true, true]);
 	assert.deepEqual(finalCells(start), { 'Review status': 'In review' }, 'nothing else, so no email');
 	const conflict = merged({ ...split, 'Review status': 'In review' }, written(start));
-	assert.deepEqual(stage(conflict), ['Discuss', true, true]);
+	assert.deepEqual(stage(conflict), ['Discussing', true, true]);
 	assert.equal(conflict.status, 'pending', 'the applicant is shown nothing new');
-	assert.deepEqual(stage(merged({ ...calm, 'Review status': 'Discuss' }, written(conflict))), ['In review', true, true], 'settled');
+	assert.deepEqual(stage(merged({ ...calm, 'Review status': 'Discussing' }, written(conflict))), ['In review', true, true], 'settled');
+	assert.deepEqual(stage(merged({ ...split, 'Robin rating': 'Interview', 'Review status': 'In review' }, written(start))), ['Interviewing', true, true], 'a reviewer asked for an interview');
 	assert.equal(stage(merged({ ...split, 'Decision Email Sent': '2026-12-20' }))[0], 'Finalized');
 });
 
@@ -259,22 +253,22 @@ test('a review status picked by hand is never replaced, wherever it was picked',
 	const written = m => ({ ...m, airtable: { ...m.airtable, stagePending: undefined } });
 	const split = { 'Dana rating': 'Accept', 'Zed rating': 'Reject' };
 	const conflict = written(merged(split));
-	assert.equal(conflict.airtable.stage, 'Discuss');
+	assert.equal(conflict.airtable.stage, 'Discussing');
 	const inTable = merged({ ...split, 'Review status': 'In review' }, conflict);
 	assert.deepEqual([inTable.airtable.stage, inTable.airtable.stageAuto, inTable.airtable.stagePending], ['In review', false, undefined]);
 	assert.equal(merged({ ...split, 'Review status': 'In review' }, inTable).airtable.stage, 'In review', 'still so on the next read');
-	const inPortal = written(pickStage(conflict, 'Interview'));
-	assert.equal(settleStage(inPortal).airtable.stage, 'Interview');
-	assert.equal(merged({ ...split, 'Review status': 'Interview' }, inPortal).airtable.stage, 'Interview');
-	assert.equal(pickStage(inPortal, 'Discuss').airtable.stageAuto, true, 'picking the automatic one hands it back');
+	const inPortal = written(pickStage(conflict, 'Interviewing'));
+	assert.equal(settleStage(inPortal).airtable.stage, 'Interviewing');
+	assert.equal(merged({ ...split, 'Review status': 'Interviewing' }, inPortal).airtable.stage, 'Interviewing');
+	assert.equal(pickStage(inPortal, 'Discussing').airtable.stageAuto, true, 'picking the automatic one hands it back');
 });
 
 test('a review status under its old name is kept and written back under the new one', () => {
-	const fresh = read({ Decision: undefined, 'Review status': 'Interviewing' });
-	const kept = mergeApplication(fresh, { ...fresh, airtable: { ...fresh.airtable, stage: 'Interviewing', stagePending: undefined } }, new Set());
-	assert.deepEqual([kept.airtable.stage, kept.airtable.stageAuto], ['Interview', false]);
-	assert.deepEqual(finalCells(kept), { 'Review status': 'Interview' });
-	assert.equal(mergeApplication(read({ 'Review status': 'Discussing' }), undefined, new Set()).airtable.stage, 'Discuss');
+	const fresh = read({ Decision: undefined, 'Review status': 'Interview' });
+	const kept = mergeApplication(fresh, { ...fresh, airtable: { ...fresh.airtable, stage: 'Interview', stagePending: undefined } }, new Set());
+	assert.deepEqual([kept.airtable.stage, kept.airtable.stageAuto], ['Interviewing', false]);
+	assert.deepEqual(finalCells(kept), { 'Review status': 'Interviewing' });
+	assert.equal(mergeApplication(read({ 'Review status': 'Discuss' }), undefined, new Set()).airtable.stage, 'Discussing');
 });
 
 test('Pangram checks go to new, undecided, unchecked applications, within the day\'s allowance', async () => {
@@ -291,4 +285,52 @@ test('Pangram checks go to new, undecided, unchecked applications, within the da
 	// One was already checked today, so an allowance of two has one left.
 	assert.deepEqual(due(all, now, 2).map(m => m.id), ['newest']);
 	assert.deepEqual(due(all, now, 1), []);
+});
+
+test('the decision the ratings give', async () => {
+	const { ruledDecision } = await import('../src/lib/portal/decisionRule.ts');
+	const rule = (did, ...stances) => ruledDecision({ reviews: stances.map((stance, i) => ({ by: `r${i}`, stance, at: '2026-12-01' })) }, did);
+	assert.equal(rule(false, 'Strong accept'), 'Accept', 'one is enough');
+	assert.equal(rule(true, 'Strong accept', 'Reject', 'Reject'), 'Accept');
+	assert.equal(rule(false), undefined);
+	assert.equal(rule(false, 'Accept'), undefined, 'two are needed');
+	assert.equal(rule(false, 'Accept', 'Interview', 'Distance'), undefined, 'ratings off the scale do not count');
+	assert.equal(rule(false, 'Accept', 'Indifferent'), 'Accept', '0.5');
+	assert.equal(rule(false, 'Accept', 'Weak reject'), 'AISF accept', '0');
+	assert.equal(rule(true, 'Accept', 'Weak reject'), 'Reject', 'not AISF a second time');
+	assert.equal(rule(false, 'Indifferent', 'Weak reject'), 'AISF accept', '-0.5');
+	assert.equal(rule(false, 'Accept', 'Reject', 'Weak reject'), 'Reject', '-0.67');
+});
+
+test('having done AISF is coming to it, not applying to it', async () => {
+	const { didAisf } = await import('../src/lib/portal/decisionRule.ts');
+	const d = { people: [{ id: 'p', email: 'p@x.edu', cohortId: 'U01' }], cohorts: [], register: [], forms: [] };
+	const past = note => ({ email: 'q@x.edu', airtable: { past: [{ what: 'AISF', when: "SP'26", note }] } });
+	assert.deepEqual(['Fellow, 6 sessions', 'Facilitator', 'Not accepted', 'Applied', 'Accepted, did not take part', undefined].map(note => didAisf(d, past(note))), [true, true, false, false, false, false]);
+	assert.equal(didAisf(d, { personId: 'p', email: 'p@x.edu' }), false, 'on a cohort list and never came');
+	assert.equal(didAisf({ ...d, register: [{ personId: 'p', week: 1, status: 'present' }] }, { personId: 'p', email: 'p@x.edu' }), true);
+});
+
+test('a decision from the ratings follows them, and one picked by hand stays', async () => {
+	const { settleDecision } = await import('../src/lib/portal/decisionRule.ts');
+	const merged = (fields, known) => settleDecision(mergeApplication(read(fields), known, new Set()), false);
+	const written = m => ({ ...m, airtable: { ...m.airtable, finalPending: undefined } });
+	const two = { 'Dana rating': 'Accept', 'Robin rating': 'Accept' };
+	const first = merged(two);
+	assert.deepEqual([first.airtable.final, first.airtable.finalPending, first.status], ['Accept', true, 'pending']);
+	assert.equal(finalCells(first).Decision, 'Accept');
+	const held = merged({ ...two, Decision: 'Accept' }, written(first));
+	assert.deepEqual([held.airtable.final, held.airtable.finalPending], ['Accept', undefined], 'nothing to write twice');
+	const turned = merged({ 'Dana rating': 'Reject', 'Robin rating': 'Accept', Decision: 'Accept' }, written(held));
+	assert.deepEqual([turned.airtable.final, turned.airtable.finalPending], ['AISF accept', true]);
+	const byHand = merged({ ...two, Decision: 'Reject' }, written(first));
+	assert.deepEqual([byHand.airtable.final, byHand.airtable.finalPending, byHand.airtable.finalAuto], ['Reject', undefined, false]);
+	assert.equal(merged({ ...two, Decision: 'Reject' }, byHand).airtable.final, 'Reject');
+	assert.equal(merged({ ...two, Decision: 'Non-local reject' }).airtable.final, 'Non-local reject', 'decisions from before stay');
+	const cleared = { ...first, airtable: { ...first.airtable, final: undefined, finalAuto: false, finalPending: undefined } };
+	assert.equal(merged(two, cleared).airtable.final, undefined, 'cleared in the portal');
+	const interviewing = merged({ ...two, 'Zed rating': 'Interview' });
+	assert.deepEqual([interviewing.airtable.stage, interviewing.airtable.final], ['Interviewing', undefined], 'none while being interviewed');
+	assert.equal(merged({ ...two, 'Zed rating': 'Interview', 'Review status': 'In review' }, { ...written(interviewing), airtable: { ...interviewing.airtable, stagePending: undefined } }).airtable.final, 'Accept', 'moved on by hand');
+	assert.equal(merged({ ...two, 'Decision Email Sent': '2026-12-20' }).airtable.final, undefined, 'the email has gone out');
 });
