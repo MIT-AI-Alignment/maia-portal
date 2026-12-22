@@ -1,5 +1,5 @@
-// The rows behind Admin > Requests (lib/portal/requests.ts), read from Airtable each time the page asks and written
-// back when someone decides. Reimbursements and Conference Travel Requests are in MAIA Operations 2026-27. Compute
+// The rows behind Admin > Requests (lib/portal/requests.ts), read from Airtable and written back when someone
+// decides. The server holds its last reading in memory, so the page has something to show while it reads again. Reimbursements and Conference Travel Requests are in MAIA Operations 2026-27. Compute
 // Requests is CBAI's table, shared with AISST, so only the rows marked MAIA are read or changed.
 //   PORTAL_FORMS_TOKEN, PORTAL_REVIEW_TOKEN, PORTAL_PEOPLE_TOKEN  tried in that order, as each opens different bases
 import { env } from '$env/dynamic/private';
@@ -78,11 +78,16 @@ const SOURCES: Record<Kind, Source> = {
 
 const keys = () => [...new Set([env.PORTAL_FORMS_TOKEN, env.PORTAL_REVIEW_TOKEN, env.PORTAL_PEOPLE_TOKEN].filter(Boolean))] as string[];
 
+// The key that last opened each base, tried first the next time.
+const opened = new Map<string, string>();
 /** Asks Airtable with each key until one is let in. */
 async function ask(path: string, init: RequestInit = {}) {
+	const base = path.split('/')[0];
+	const known = opened.get(base);
 	let response: Response | undefined;
-	for (const key of keys()) {
+	for (const key of keys().sort((a, b) => Number(b === known) - Number(a === known))) {
 		response = await fetch(`https://api.airtable.com/v0/${path}`, { ...init, headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(15000) });
+		if (response.ok) opened.set(base, key);
 		if (![401, 403, 404].includes(response.status)) break;
 	}
 	if (!response?.ok) throw new Error(`Airtable responded ${response?.status ?? 'nothing, as the portal has no key'}`);
@@ -111,16 +116,28 @@ async function readKind(kind: Kind): Promise<Request[]> {
 	return found;
 }
 
+let last: { requests: Request[]; at: number } | undefined;
+// How many decisions this server has made. A reading that began before one is not held, as it may miss it.
+let decided = 0;
+// Airtable's links to receipts stop working after two hours.
+const GOOD_FOR = 60 * 60_000;
+/** The last full reading, if this server has a recent one. */
+export const lastRequests = () => (last && Date.now() - last.at < GOOD_FOR ? { requests: last.requests, unread: [] as Kind[], old: true } : undefined);
+
 /** Every request, and the kinds that could not be read. */
 export async function readRequests(): Promise<{ requests: Request[]; unread: Kind[] }> {
 	const kinds = Object.keys(SOURCES) as Kind[];
+	const before = decided;
+	const at = Date.now();
 	const read = await Promise.allSettled(kinds.map(readKind));
 	const unread = kinds.filter((kind, index) => {
 		const one = read[index];
 		if (one.status === 'rejected') console.error(`Reading ${kind} requests failed`, one.reason);
 		return one.status === 'rejected';
 	});
-	return { requests: read.flatMap(one => (one.status === 'fulfilled' ? one.value : [])), unread };
+	const requests = read.flatMap(one => (one.status === 'fulfilled' ? one.value : []));
+	if (!unread.length && before === decided) last = { requests, at };
+	return { requests, unread };
 }
 
 export type Decision = { kind: Kind; id: string; move: string; seen: string; note: string; approved: string };
@@ -146,5 +163,8 @@ export async function decide(who: string, asked: Decision): Promise<Request> {
 	if (source.approved && (approving || move.id === 'reopen')) fields[source.approved] = approved;
 	const table = `${source.base}/${source.table}`;
 	const { records } = (await ask(table, { method: 'PATCH', body: JSON.stringify({ returnFieldsByFieldId: true, records: [{ id: asked.id, fields }] }) })) as { records: Row[] };
-	return shaped(asked.kind, records[0]);
+	const after = shaped(asked.kind, records[0]);
+	decided++;
+	if (last) last = { ...last, requests: last.requests.map(one => (one.id === after.id ? after : one)) };
+	return after;
 }

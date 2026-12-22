@@ -42,9 +42,12 @@ import type { Extra } from '../../portal/atlasPages.ts';
 import { drive, driveConfigured, driveFolders, driveList } from './drive.ts';
 import { closingLinks, linkButtons, table, undashed, VOICE, type LinkButton, type Table } from '../../portal/atlasVoice.ts';
 import { dayKey, longDay } from '../../portal/format.ts';
+import { kept, placeOf, plainWords, tally, type Billed, type Model, type Outcome } from '../../portal/atlasUsage.ts';
+import { noteUsage, usageSince } from './atlasUsage.ts';
 import { can, isExample, type Database, type Person } from '../../portal/model.ts';
 
-const MODEL = 'claude-opus-5-6';
+/** A new model needs its prices in atlasUsage.ts. */
+const MODEL: Model = 'claude-opus-5-6';
 const EXEC = 'exec@mitaialignment.org';
 const origin = () => (env.PORTAL_ORIGIN || 'https://mitaialignment.org').replace(/\/$/, '');
 
@@ -182,7 +185,7 @@ const LOOK_UPS = Object.entries({
 	aisf_applications: 'AISF applications by decision, track, year and course, or one applicant in full with a name.',
 	forum: 'posts, polls with results, and forecasts. With a title as name, one post and its comments.',
 	meetups: 'pairing rounds, Big/Little, and in a direct message the asker\'s own one-on-ones and thanks.',
-	admin: 'dietary needs, office cards, setup checks, who last opened the portal, promptness.',
+	admin: 'dietary needs, office cards, setup checks, who last opened the portal, promptness, what Atlas itself costs to run.',
 	over_time: 'up to four measures by day, week, AISF week, month or term, over everything on record unless given dates.'
 } satisfies Record<(typeof THINGS)[number], string>).map(([what, covers]) => `${what}: ${covers}`).join('\n');
 /** The tools that only add something under the reply. */
@@ -427,14 +430,15 @@ async function conversation(event: SlackEvent, atlas: string | undefined, nameOf
 	return messages;
 }
 
-/** What Admin and profiles show exec from outside the portal's data: last visits, promptness and Slack's channel names. */
+/** What Admin and profiles show exec from outside the portal's data: last visits, promptness, what Atlas costs and Slack's channel names. */
 async function extra(asked: LookUp, all: Database, person: Person, scope: Scope): Promise<Extra | undefined> {
 	if (!(asked.what === 'admin' || (asked.what === 'people' && asked.name)) || !can(person.role, 'approvals') || !['own', 'exec'].includes(scope.kind)) return;
-	const [seen, asks, channels] = await Promise.all([
-		lastSeen().catch(() => undefined), asksByPerson().catch(() => undefined), asked.what === 'admin' ? slackChannels().catch(() => null) : null
+	const [seen, asks, channels, usage] = await Promise.all([
+		lastSeen().catch(() => undefined), asksByPerson().catch(() => undefined), asked.what === 'admin' ? slackChannels().catch(() => null) : null,
+		asked.what === 'admin' ? usageSince(new Date(Date.now() - 30 * 24 * HOUR)).catch(() => undefined) : undefined
 	]);
 	const checkIns = timeliness(all);
-	return { seen, channels, promptness: asks && Object.fromEntries([...new Set([...asks.keys(), ...checkIns.keys()])].map(id => [id, promptness(asks.get(id) ?? [], checkIns.get(id))])) };
+	return { seen, channels, usage, promptness: asks && Object.fromEntries([...new Set([...asks.keys(), ...checkIns.keys()])].map(id => [id, promptness(asks.get(id) ?? [], checkIns.get(id))])) };
 }
 
 /** Answers one message in Slack where it was asked: in the channel, for everyone to skim, or in the thread it is in. */
@@ -503,10 +507,11 @@ export async function answer(event: SlackEvent) {
 	// The names of the drive's files that may be used here, so it knows what there is without searching.
 	const folders = driveConfigured() && person && seen ? await driveFolders().catch(() => undefined) : undefined;
 	const listed = folders && seen ? driveList(folders, reachOf(folders, person, scope, seen.projects)).catch(problem => { console.error('Atlas could not list the drive', problem); return ''; }) : '';
-	const messages = await conversation(event, atlas, async user => {
+	const nameOf = async (user: string) => {
 		const known = user === event.user ? person?.id : await personOfSlack(user).catch(() => undefined);
 		return all?.people.find(p => p.id === known)?.name ?? (await slack('users.info', { user }).catch(() => ({ ok: false }) as SlackAnswer)).user?.real_name ?? 'Someone';
-	});
+	};
+	const messages = await conversation(event, atlas, nameOf);
 	const lastTurn = messages[messages.length - 1];
 	lastTurn.content = `<portal_facts>\n${lines.join('\n')}\n</portal_facts>\n\n${lastTurn.content}`;
 
@@ -589,6 +594,9 @@ export async function answer(event: SlackEvent) {
 		return `Ready to confirm: ${deed.summary}. Nothing is changed until the asker presses Confirm under your reply.`;
 	};
 
+	// What this message costs, for Admin > Atlas.
+	const billed: Billed[] = [];
+	let outcome: Outcome = 'answered';
 	try {
 		const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 1, timeout: 40_000 });
 		const system: Anthropic.TextBlockParam[] = [{ type: 'text', text: SYSTEM(await handbook()), cache_control: { type: 'ephemeral', ttl: '1h' } }];
@@ -597,13 +605,14 @@ export async function answer(event: SlackEvent) {
 		const ROUNDS = 8;
 		for (let round = 1; ; round++) {
 			const response = await client.messages.create({ model: MODEL, max_tokens: 4000, output_config: { effort: 'low' }, system, tools, messages });
+			billed.push(response.usage);
 			const calls = response.content.filter((block): block is Anthropic.ToolUseBlock => block.type === 'tool_use');
-			if (calls.some(call => call.name === 'stay_silent')) return;
+			if (calls.some(call => call.name === 'stay_silent')) return void (outcome = 'left');
 			watch();
 			const kind = (calls.find(call => call.name === 'react')?.input as { kind?: keyof typeof REACTIONS } | undefined)?.kind;
 			// A thumbs up stands in for a reply, so it never goes on a message that gets one.
-			if (kind === 'noted' && calls.length === 1 && await react(REACTIONS.noted)) return;
-			if (kind === 'compliment' && (await react(REACTIONS.compliment)) && calls.length === 1 && (calls[0].input as { alone?: boolean }).alone) return;
+			if (kind === 'noted' && calls.length === 1 && await react(REACTIONS.noted)) return void (outcome = 'reacted');
+			if (kind === 'compliment' && (await react(REACTIONS.compliment)) && calls.length === 1 && (calls[0].input as { alone?: boolean }).alone) return void (outcome = 'reacted');
 			if (response.stop_reason === 'tool_use' && calls.length && round < ROUNDS) {
 				messages.push({ role: 'assistant', content: response.content });
 				// One after another: two new people added at once would be given the same MAIA ID.
@@ -638,8 +647,12 @@ export async function answer(event: SlackEvent) {
 		}
 	} catch (problem) {
 		console.error('Atlas could not answer', problem);
+		outcome = 'failed';
 		await reply(`Sorry, I couldn't answer just now. Try again in a minute, or email ${EXEC}.`);
 	} finally {
 		await answeredNow();
+		const words = kept(event.text, channel, scope, outcome);
+		await noteUsage({ personId: person?.id, place: placeOf(channel, scope), prompt: words && await plainWords(words, async user => (user === atlas ? 'Atlas' : nameOf(user))), outcome, model: MODEL, ...tally(MODEL, billed) })
+			.catch(problem => console.error('What a message to Atlas cost could not be noted', problem));
 	}
 }
