@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { seed } from '../src/lib/portal/seed.ts';
 import { view } from '../src/lib/server/portal/view.ts';
-import { formLines, lookUp, narrow, propose, scopeOf } from '../src/lib/portal/askAtlas.ts';
+import { answered, formLines, lookUp, narrow, propose, scopeOf } from '../src/lib/portal/askAtlas.ts';
 import { graphic, inWords, svg } from '../src/lib/portal/atlasGraphic.ts';
-import { linkButtons, table } from '../src/lib/portal/atlasVoice.ts';
+import { linkButtons, table, undashed } from '../src/lib/portal/atlasVoice.ts';
 
 const ORIGIN = 'https://portal.example';
 const now = new Date('2026-11-24T17:00:00Z');
@@ -32,6 +32,12 @@ const change = (person, channel, asked) => {
 	const full = view(all, person);
 	return propose(all, full, narrow(full, person, scope), person, scope, asked, now);
 };
+
+test('only exec are answered for now', () => {
+	assert.ok(answered(exec));
+	for (const role of ['fellow', 'member', 'organizer']) assert.equal(answered(all.people.find(p => p.role === role)), false, role);
+	assert.equal(answered(undefined), false);
+});
 
 test('where a question is asked decides what may be said', () => {
 	assert.equal(scopeOf(all, fellow, DM).kind, 'own');
@@ -130,4 +136,9 @@ test('buttons open full https addresses only', () => {
 	assert.equal(second.style, undefined);
 	for (const url of ['/portal/', 'http://a.example/', 'javascript:alert(1)']) assert.equal(typeof linkButtons([{ label: 'Go', url }]), 'string', url);
 	assert.equal(typeof linkButtons([]), 'string');
+});
+
+test('a dash used as punctuation is sent as a comma', () => {
+	assert.equal(undashed('*12 open* — the oldest from Sep 3—and 2 – maybe 3 -- late'), '*12 open*, the oldest from Sep 3, and 2, maybe 3, late');
+	for (const kept of ['6 pm – 8 pm', 'Dec 5–6', '<https://a.example/x|Week 1 — Trends>', '`a -- b`', '• One\n• Two']) assert.equal(undashed(kept), kept);
 });

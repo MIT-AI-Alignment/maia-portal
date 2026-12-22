@@ -21,6 +21,9 @@ import type { Deed } from './notices.ts';
 export type Scope = { kind: 'own' } | { kind: 'exec' } | { kind: 'project'; ids: string[]; open: boolean } | { kind: 'public' };
 export type Channel = { id: string; name?: string; private?: boolean; dm?: boolean };
 
+/** Who Atlas answers for now: exec. Anyone else's message gets no reply. */
+export const answered = (person: Person | undefined) => !!person && can(person.role, 'approvals');
+
 /** Where a question was asked, as what may be said there. Exec's channel is a private one named exec or exec-…;
  * asked by anyone who is not exec, it counts as any other channel. */
 export function scopeOf(all: Database, person: Person | undefined, channel: Channel): Scope {

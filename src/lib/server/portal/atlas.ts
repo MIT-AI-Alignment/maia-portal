@@ -132,7 +132,7 @@ export async function directMessage(person: { id: string; email: string }, text:
  * signs in without it. `text` beside it is what the notification says, so the code can be read from there. */
 export const codeBlocks = (code: string, link: string, minutes: number) => [
 	{ type: 'section', text: { type: 'mrkdwn', text: `Your MAIA portal sign-in code is \`${code}\`.` } },
-	{ type: 'context', elements: [{ type: 'mrkdwn', text: `Works for ${minutes} minutes. If you did not ask for this, you can safely ignore it.` }] },
+	{ type: 'context', elements: [{ type: 'mrkdwn', text: `Works for ${minutes} minutes. If you did not ask for this, ignore it.` }] },
 	{ type: 'actions', elements: [{ type: 'button', text: { type: 'plain_text', text: 'Sign in' }, url: link }] }
 ];
 
@@ -288,8 +288,9 @@ export async function pressed(press: Press) {
 	const me = mine ? { id: mine } : undefined;
 	if (!me || isExample(me.id)) return say('Atlas could not find you in the MAIA portal.');
 	if ((asked || dropped) && deed.u !== user) return say('Only the person who asked for this can answer it.');
-	// While Atlas is limited to a few people for testing, so is what its buttons do.
-	if (!reached(me.id)) return say('Atlas is not switched on for you yet.');
+	// While Atlas is limited to a few people for testing, so is what its buttons do, apart from a change someone asked it
+	// for, which only a person it answers can have (ask.ts).
+	if (!asked && !dropped && !reached(me.id)) return say('Atlas is not switched on for you yet.');
 	// The tab no longer shows what was drawn last, so if drawing it fails below, the next run draws it.
 	if (onHome) await sql()`update portal.atlas_sent set channel = '' where key = ${`home:${me.id}`}`;
 	let words = deed.d;
