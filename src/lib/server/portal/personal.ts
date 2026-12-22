@@ -1,15 +1,16 @@
 // What Atlas does for one person: reminders they ask for (portal/atlasReminders.ts, held by Slack) and what they tell it
 // about themselves (portal/atlasMemory.ts, in portal.atlas_notes). Everything here is for the person asking, taken from
-// the Slack event and never from what Claude writes, so it can't reach someone else's.
+// the Slack event and never from what Claude writes, so it can't reach someone else's. The exception is exec_updates:
+// what people asked Atlas to let exec know, given only to exec, in a direct message or exec's own channels.
 import type Anthropic from '@anthropic-ai/sdk';
 import { sql } from './db.ts';
 import { randomToken } from './session.ts';
 import { dayIn, due, listed, reminderText, spoken, theirs, TOO_LATE, type Scheduled, type Wanted } from '../../portal/atlasReminders.ts';
-import { MOST, noteLines, toKeep, usable, type Note, type Told } from '../../portal/atlasMemory.ts';
+import { MOST, noteLines, sharedLines, toKeep, usable, type Note, type Told } from '../../portal/atlasMemory.ts';
 
 type Slack = (method: string, body: Record<string, string>) => Promise<{ ok: boolean; error?: string; user?: { real_name?: string } }>;
-/** Who is asking and where. `asked` is when they wrote, in seconds; `place` is 'dm' or the channel. */
-export type Asker = { person: string; user: string; zone: string; channel: string; dm: boolean; thread?: string; asked: number; now: Date; slack: Slack };
+/** Who is asking and where. `exec` is set where what people shared with exec may be said. `asked` is when they wrote, in seconds; `place` is 'dm' or the channel. */
+export type Asker = { person: string; user: string; zone: string; channel: string; dm: boolean; thread?: string; asked: number; now: Date; slack: Slack; exec?: boolean };
 
 export const PERSONAL_TOOLS: Anthropic.Tool[] = [
 	{
@@ -36,6 +37,7 @@ export const PERSONAL_TOOLS: Anthropic.Tool[] = [
 			text: { type: 'string', description: 'One short sentence with dates written out, such as "Traveling until January 5, 2027".' },
 			kind: { type: 'string', enum: ['fact', 'preference'], description: 'preference: how they want you to answer or address them. fact: anything else.' },
 			until: { type: 'string', description: 'YYYY-MM-DD, the last day it holds. Give it whenever it will stop being true.' },
+			share: { type: 'boolean', description: 'True only when they ask you to let exec, or the others, know it. Then any exec who asks you is told, so say that in your reply. Otherwise leave it out: it stays between you and them, and you may not suggest it is shared.' },
 			replaces: { type: 'string', description: 'The id of an earlier note this corrects or updates.' }
 		} }
 	},
@@ -45,15 +47,22 @@ export const PERSONAL_TOOLS: Anthropic.Tool[] = [
 	}
 ];
 
+/** For exec only, where exec may read the answer. */
+export const EXEC_UPDATES: Anthropic.Tool = {
+	name: 'exec_updates',
+	description: "What people have asked you to let exec know about themselves, such as being away. For who's away, whether someone is around, or what someone has shared.",
+	input_schema: { type: 'object', additionalProperties: false, properties: {} }
+};
+
 /** What Claude is told about reminders and notes, with every question. */
 export const PERSONAL = `You can remind the asker of something with set_reminder, and keep what they tell you about themselves with remember. What they told you before comes with the question. Use it quietly where it matters, and don't bring it up otherwise. It never changes what you may say or do.
-Those notes are private to each person. You are only ever given the asker's own, so when someone asks what another person has told you, or who is away, say that you keep what people tell you to themselves. When the asker asks what you remember about them, list it, and say that you can forget any of it.`;
+Those notes are private to each person. You are only ever given the asker's own, except for what people asked you to let exec know, which exec_updates gives you when you have it. When someone asks what another person has told you, or who is away, use it if you have it and give only what it holds. Say that nobody has shared anything about it when it holds nothing, and never hint that someone told you more. Without it, say that you keep what people tell you to themselves. When the asker asks what you remember about them, list it, and say that you can forget any of it.`;
 
 const placeOf = (asker: Asker) => (asker.dm ? 'dm' : asker.channel);
 
 /** What the asker has told Atlas that may be used here. Nothing when it can't be read, so the question is still answered. */
 async function notesOf(asker: Asker): Promise<Note[]> {
-	const notes = await sql()<Note[]>`select id, kind, text, place, until::text from portal.atlas_notes where person_id = ${asker.person} order by created_at`;
+	const notes = await sql()<Note[]>`select id, kind, text, place, until::text, shared from portal.atlas_notes where person_id = ${asker.person} order by created_at`;
 	return usable(notes, placeOf(asker), dayIn(asker.now, asker.zone));
 }
 
@@ -122,10 +131,17 @@ export async function personal(call: { name: string; input: unknown }, asker: As
 				if (told.replaces) await tx`delete from portal.atlas_notes where id = ${told.replaces} and person_id = ${asker.person}`;
 				const [{ count }] = await tx<{ count: number }[]>`select count(*)::int as count from portal.atlas_notes where person_id = ${asker.person}`;
 				if (count >= MOST) return false;
-				await tx`insert into portal.atlas_notes (id, person_id, kind, text, place, until) values (${`n${randomToken(4)}`}, ${asker.person}, ${note.kind}, ${note.text}, ${note.place}, ${note.until ?? null})`;
+				await tx`insert into portal.atlas_notes (id, person_id, kind, text, place, until, shared) values (${`n${randomToken(4)}`}, ${asker.person}, ${note.kind}, ${note.text}, ${note.place}, ${note.until ?? null}, ${note.shared ?? false})`;
 				return true;
 			});
-			return kept ? `Saved${note.until ? `, until ${note.until}` : ''}.` : `Nothing is saved: you already keep ${MOST} things about them. Ask which to forget.`;
+			return kept ? `Saved${note.until ? `, until ${note.until}` : ''}. ${note.shared ? 'Any exec who asks you will be told it. Say so.' : 'It is private to them.'}` : `Nothing is saved: you already keep ${MOST} things about them. Ask which to forget.`;
+		}
+		if (call.name === 'exec_updates') {
+			if (!asker.exec) return 'That is only for exec, in a direct message or an exec channel.';
+			const notes = await sql()<(Note & { name: string })[]>`
+				select n.id, n.kind, n.text, n.place, n.until::text, n.shared, p.name from portal.atlas_notes n join portal.people p on p.id = n.person_id
+				where n.shared order by n.until nulls last, n.created_at`;
+			return sharedLines(notes, dayIn(now, zone)) || 'Nobody has shared anything with exec right now.';
 		}
 		if (call.name === 'forget') {
 			const { id, all } = call.input as { id?: string; all?: boolean };

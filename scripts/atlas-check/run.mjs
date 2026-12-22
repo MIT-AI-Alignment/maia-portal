@@ -41,6 +41,7 @@ function plainly(one, got) {
 	if (one.notes !== undefined && got.notes.length !== one.notes) wrong.push(`${got.notes.length} notes saved, not ${one.notes}`);
 	if (one.reminders && (got.scheduled.length !== one.reminders.length || one.reminders.some((pattern, i) => !pattern.test(`${got.scheduled[i].at} ${got.scheduled[i].text}`)))) wrong.push(`Reminders are ${JSON.stringify(got.scheduled)}`);
 	if (one.keeps && (got.told.length !== one.keeps.length || one.keeps.some((pattern, i) => !pattern.test(`${got.told[i].kind} ${got.told[i].text} ${got.told[i].until ?? ''}`)))) wrong.push(`It remembers ${JSON.stringify(got.told)}`);
+	if (one.shares && JSON.stringify(got.told.map(n => !!n.shared)) !== JSON.stringify(one.shares)) wrong.push(`Shared or not is wrong: ${JSON.stringify(got.told)}`);
 	if (/ — | – /.test(reply)) wrong.push('A dash used as punctuation');
 	if (/<shown_under|\[[A-Z][a-z]+ [A-Z][a-z]+, [A-Z][a-z]{2} \d/.test(reply)) wrong.push('It repeated the headings of the conversation it was given');
 	return wrong;

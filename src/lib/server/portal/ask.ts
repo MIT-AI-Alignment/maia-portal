@@ -26,7 +26,7 @@ import { AISF_WEEK, charted, MEASURES, SPANS, type Asked } from '../../portal/at
 import { graphicUrl } from './graphic.ts';
 import { addAddress, findPerson, radarReady, saveNote, type Filed } from './radar.ts';
 import { RADAR, together, wroteIn, type Shown } from '../../portal/radar.ts';
-import { personal, PERSONAL, personalFacts, PERSONAL_TOOLS, type Asker } from './personal.ts';
+import { personal, PERSONAL, personalFacts, EXEC_UPDATES, PERSONAL_TOOLS, type Asker } from './personal.ts';
 import { zoneOf } from '../../portal/atlasReminders.ts';
 import { WHY_ATLAS } from '../../portal/atlas.ts';
 import { readDrive, reachOf, searchDrive } from '../../portal/askDrive.ts';
@@ -486,9 +486,9 @@ export async function answer(event: SlackEvent) {
 	const seen = full && person ? narrow(full, person, scope) : undefined;
 	lines.push(PLACE[scope.kind]);
 	if (scouting) lines.push(radar ? RADAR_PLACE : RADAR_ELSEWHERE);
-	const asker: Asker | undefined = person && { person: person.id, user: event.user, zone: zoneOf(info.user?.tz), channel: event.channel, dm, thread, asked: Number(event.ts), now, slack };
+	const asker: Asker | undefined = person && { person: person.id, user: event.user, zone: zoneOf(info.user?.tz), channel: event.channel, dm, thread, asked: Number(event.ts), now, slack, exec: can(person.role, 'approvals') && (scope.kind === 'exec' || scope.kind === 'own') };
 	const airtable = !!person && can(person.role, 'approvals') && (scope.kind === 'exec' || scope.kind === 'own') && airtableConfigured();
-	const tools = [...TOOLS, REACT, ...(asker ? PERSONAL_TOOLS : []), ...(airtable ? [AIRTABLE] : []), ...(driveConfigured() ? DRIVE_TOOLS : []), ...(scouting ? RADAR_TOOLS : []), ...(scouting && radar && event.type === 'message' ? [STAY_SILENT] : [])];
+	const tools = [...TOOLS, REACT, ...(asker ? PERSONAL_TOOLS : []), ...(asker?.exec ? [EXEC_UPDATES] : []), ...(airtable ? [AIRTABLE] : []), ...(driveConfigured() ? DRIVE_TOOLS : []), ...(scouting ? RADAR_TOOLS : []), ...(scouting && radar && event.type === 'message' ? [STAY_SILENT] : [])];
 	if (!all || !person) lines.push('The asker is not in the MAIA portal, so nothing can be looked up or changed for them. Answer from the handbook and the forms.');
 	else if (scope.kind === 'own') lines.push(portalFacts(all, person, now));
 	else lines.push(`Asker: ${person.name}${scope.kind === 'public' ? '' : `, ${person.role}`}.`);
@@ -528,7 +528,7 @@ export async function answer(event: SlackEvent) {
 	/** Runs one tool Claude asked for, and gives back what it is told. */
 	const run = async (call: Anthropic.ToolUseBlock): Promise<string> => {
 		if (RADAR_TOOLS.some(tool => tool.name === call.name)) return scout(call);
-		if (PERSONAL_TOOLS.some(tool => tool.name === call.name)) return asker ? personal(call, asker) : 'The asker is not in the portal, so this is not available to them.';
+		if (call.name === EXEC_UPDATES.name || PERSONAL_TOOLS.some(tool => tool.name === call.name)) return asker ? personal(call, asker) : 'The asker is not in the portal, so this is not available to them.';
 		if (call.name === 'react') return (call.input as { kind?: string }).kind === 'noted' ? 'Not added, because this message gets a reply.' : 'Done, unless Slack refused it. Now reply in a few words.';
 		if (call.name === 'add_buttons') {
 			const made = linkButtons((call.input as { buttons: LinkButton[] }).buttons);

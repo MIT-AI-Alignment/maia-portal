@@ -1,9 +1,9 @@
 // What someone has told Atlas about themselves, and where it may be used. It is only ever read for the person who said
 // it (server/portal/personal.ts). Others read a reply in a channel, so there Atlas gets only how they like their answers
-// and what they said in that same channel. What exec say about other people is not kept here: that is radar.ts.
+// and what they said in that same channel. The one exception is what they asked it to let exec know (`shared`). What exec say about other people is not kept here: that is radar.ts.
 
-export type Note = { id: string; kind: 'fact' | 'preference'; text: string; place: string; until?: string | null };
-export type Told = { text?: string; kind?: string; until?: string; replaces?: string };
+export type Note = { id: string; kind: 'fact' | 'preference'; text: string; place: string; until?: string | null; shared?: boolean };
+export type Told = { text?: string; kind?: string; until?: string; replaces?: string; share?: boolean };
 
 export const LONGEST = 300;
 export const MOST = 40;
@@ -12,7 +12,11 @@ export const MOST = 40;
 export const usable = (notes: Note[], place: string, today: string) =>
 	notes.filter(note => (!note.until || note.until >= today) && (place === 'dm' || note.kind === 'preference' || note.place === place));
 
-export const noteLines = (notes: Note[]) => notes.map(note => `${note.id}: ${note.text}${note.until ? ` (until ${note.until})` : ''}`).join('\n');
+export const noteLines = (notes: Note[]) => notes.map(note => `${note.id}: ${note.text}${note.until ? ` (until ${note.until})` : ''}${note.shared ? ' (shared with exec)' : ''}`).join('\n');
+
+/** What people have asked Atlas to let exec know, and that still holds, under their names. */
+export const sharedLines = (notes: (Note & { name: string })[], today: string) =>
+	notes.filter(note => note.shared && note.kind === 'fact' && (!note.until || note.until >= today)).map(note => `${note.name}: ${note.text}${note.until ? ` (until ${note.until})` : ''}`).join('\n');
 
 /** A note ready to keep, or what to tell Claude when it can't be. */
 export function toKeep(told: Told, place: string, today: string): Omit<Note, 'id'> | string {
@@ -22,5 +26,6 @@ export function toKeep(told: Told, place: string, today: string): Omit<Note, 'id
 	const until = told.until?.trim() || undefined;
 	if (until && (!/^\d{4}-\d\d-\d\d$/.test(until) || Number.isNaN(Date.parse(until)))) return 'Nothing is saved: give until as YYYY-MM-DD.';
 	if (until && until < today) return 'Nothing is saved: that date has passed. Check which date they mean.';
-	return { text, kind: told.kind === 'preference' ? 'preference' : 'fact', place, until };
+	const kind = told.kind === 'preference' ? 'preference' : 'fact';
+	return { text, kind, place, until, shared: told.share === true && kind === 'fact' };
 }

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { due, listed, moment, reminderText, spoken, theirs, zoneOf } from '../src/lib/portal/atlasReminders.ts';
-import { toKeep, usable } from '../src/lib/portal/atlasMemory.ts';
+import { sharedLines, toKeep, usable } from '../src/lib/portal/atlasMemory.ts';
 
 const NY = 'America/New_York';
 const now = new Date('2026-12-22T19:00:00Z'); // 2 pm Eastern
@@ -60,7 +60,15 @@ test('what someone said in private stays out of channels, and what has ended is 
 	assert.deepEqual(ids('C2', '2026-12-22'), ['n2']);
 });
 
+test('exec are told only what someone asked to share, while it holds', () => {
+	const note = more => ({ id: 'n', kind: 'fact', place: 'dm', name: 'Ada', text: 'Away', ...more });
+	assert.equal(sharedLines([note({ shared: true, until: '2027-01-05' }), note({ text: 'Private' }), note({ text: 'Private too', shared: false }), note({ shared: true, until: '2026-12-21' })], '2026-12-22'), 'Ada: Away (until 2027-01-05)');
+	assert.equal(toKeep({ text: 'Away', kind: 'fact', share: true }, 'dm', '2026-12-22').shared, true);
+	assert.equal(toKeep({ text: 'Away', kind: 'fact' }, 'dm', '2026-12-22').shared, false, 'private unless they ask');
+	assert.equal(toKeep({ text: 'Short answers', kind: 'preference', share: true }, 'dm', '2026-12-22').shared, false);
+});
+
 test('a note is checked before it is kept', () => {
-	assert.deepEqual(toKeep({ text: ' Away\nuntil then ', kind: 'fact', until: '2027-01-05' }, 'dm', '2026-12-22'), { text: 'Away until then', kind: 'fact', place: 'dm', until: '2027-01-05' });
+	assert.deepEqual(toKeep({ text: ' Away\nuntil then ', kind: 'fact', until: '2027-01-05' }, 'dm', '2026-12-22'), { text: 'Away until then', kind: 'fact', place: 'dm', until: '2027-01-05', shared: false });
 	for (const wrong of [{ text: ' ' }, { text: 'x'.repeat(301) }, { text: 'Away', until: 'Jan 5' }, { text: 'Away', until: '2026-12-01' }]) assert.match(toKeep(wrong, 'dm', '2026-12-22'), /^Nothing is saved/);
 });
