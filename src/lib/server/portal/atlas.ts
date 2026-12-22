@@ -32,7 +32,8 @@ import { pushTo } from './push.ts';
 import { NEWS, named, reminders, type Reminder } from '../../portal/atlas.ts';
 import type { Deed } from '../../portal/notices.ts';
 import { ASKED_DEEDS } from '../../portal/askAtlas.ts';
-import { isExample, notifiedBy, type Person } from '../../portal/model.ts';
+import { settleNote } from './radar.ts';
+import { can, isExample, notifiedBy, type Person } from '../../portal/model.ts';
 import { reminderEmail } from './reminderEmail.ts';
 import type { Ask } from '../../portal/responsiveness.ts';
 
@@ -253,12 +254,40 @@ export type Press = {
 	view?: { blocks?: Block[] };
 };
 
+/** Whoever wrote a note in #exec-radar says which person it is about (radar.ts). They must still be exec, and
+ * PORTAL_ONLY does not hold them back: the channel is only for exec. */
+async function radarPressed(press: Press, user: string, what: 'is' | 'new' | 'drop', block: string, value: string) {
+	const asked = JSON.parse(value) as { note: string; record?: string; u: string };
+	const say = async (text: string) => {
+		if (press.response_url) await fetch(press.response_url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ response_type: 'ephemeral', replace_original: false, text }), signal: AbortSignal.timeout(8000) }).catch(() => {});
+	};
+	if (asked.u !== user) return say('Only the person who wrote the note can answer this.');
+	const id = await personOfSlack(user);
+	const [me] = id ? await sql()<{ role: Person['role'] }[]>`select role from portal.people where id = ${id}` : [];
+	if (!me || !can(me.role, 'approvals')) return say('Only exec can do this.');
+	const [channel, ts] = [press.container?.channel_id, press.container?.message_ts];
+	if (!channel || !ts || !press.message?.blocks) return;
+	let after: Block[];
+	try {
+		after = (await settleNote(what, asked.note, asked.record)) as Block[];
+	} catch (problem) {
+		console.error('A radar note could not be settled', problem);
+		return say('MAIA People could not be changed just now. Try again in a minute.');
+	}
+	// The question is the block above its buttons, and both give way to what happened.
+	const at = press.message.blocks.findIndex(one => one.block_id === block);
+	const next = at < 0 ? [...press.message.blocks, ...after] : [...press.message.blocks.slice(0, Math.max(0, at - 1)), ...after, ...press.message.blocks.slice(at + 1)];
+	const edited = await slack('chat.update', { channel, ts, text: press.message.text ?? '', blocks: JSON.stringify(next) });
+	if (!edited.ok) console.error('Slack refused a settled radar note', edited.error);
+}
+
 /** A button was pressed in Slack. Where it carries a change, the change is made as the person who pressed it,
  * through the same rules as the portal; the message then says what happened in the buttons' place. On the Home
  * tab, which has no message to edit or answer, the tab is redrawn at once with what happened at the top. A change
  * the portal refuses is said to them alone. */
 export async function pressed(press: Press) {
 	const action = press.actions?.[0];
+	if (press.type === 'block_actions' && press.user && action?.value && /^radar:(is|new|drop)\b/.test(action.action_id)) return radarPressed(press, press.user.id, action.action_id.split(':')[1] as 'is' | 'new' | 'drop', action.block_id, action.value);
 	if (press.type !== 'block_actions' || !press.user || !/^(do|ask|drop):/.test(action?.action_id ?? '') || !action?.value) return;
 	// `u` is set on a change someone asked Atlas for (ask.ts): the Slack account of whoever asked, the only one who may
 	// confirm it, since in a channel everyone sees the button.
