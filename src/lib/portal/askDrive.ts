@@ -63,13 +63,23 @@ const quoted = (text: string) => `'${text.replace(/\\/g, '\\\\').replace(/'/g, "
 const LINKED = "(visibility = 'anyoneWithLink' or visibility = 'anyoneCanFind')";
 const FIELDS = 'id,name,mimeType,modifiedTime,webViewLink,parents';
 
-/** The files matching `condition` that may be used here. Drive answers who can open what; where a file sits is
+/** The files matching `condition`, or every file, that may be used here. Drive answers who can open what; where a file sits is
  * checked against the folders. */
-async function files(get: Get, folders: Folder[], reach: Reach, condition: string): Promise<File[]> {
-	const list = async (extra: string[]) => ((await get.json('files', {
-		q: ['trashed = false', `mimeType != '${FOLDER}'`, "mimeType != 'application/vnd.google-apps.shortcut'", "not mimeType contains 'image/'", "not mimeType contains 'video/'", condition, ...extra].join(' and '),
-		corpora: 'drive', driveId: DRIVE, includeItemsFromAllDrives: 'true', supportsAllDrives: 'true', pageSize: '50', fields: `files(${FIELDS})`
-	})) as { files?: File[] }).files ?? [];
+async function files(get: Get, folders: Folder[], reach: Reach, condition?: string): Promise<File[]> {
+	const list = async (extra: string[]) => {
+		const all: File[] = [];
+		let pageToken = '';
+		do {
+			const page = (await get.json('files', {
+				q: ['trashed = false', `mimeType != '${FOLDER}'`, "mimeType != 'application/vnd.google-apps.shortcut'", "not mimeType contains 'image/'", "not mimeType contains 'video/'", ...(condition ? [condition] : []), ...extra].join(' and '),
+				corpora: 'drive', driveId: DRIVE, includeItemsFromAllDrives: 'true', supportsAllDrives: 'true', pageSize: condition ? '50' : '1000', fields: `nextPageToken,files(${FIELDS})`, ...(pageToken ? { pageToken } : {})
+			})) as { files?: File[]; nextPageToken?: string };
+			all.push(...(page.files ?? []));
+			// One page of a search is enough. The whole list is read to its end.
+			pageToken = condition ? '' : (page.nextPageToken ?? '');
+		} while (pageToken);
+		return all;
+	};
 	const inside = reach.within && new Set(folders.filter(folder => above(folders, folder.id).some(one => reach.within!.includes(one.id))).map(folder => folder.id));
 	const own = async () => {
 		if (reach.who === 'nobody' || inside?.size === 0) return [];
@@ -103,6 +113,20 @@ export async function folderTree(get: Get): Promise<Folder[]> {
 		pageToken = page.nextPageToken ?? '';
 	} while (pageToken);
 	return folders;
+}
+
+/** How many files the list names, newest first. Older ones are still found by searching. */
+const LISTED = 400;
+/** The name of every file that may be used here, by folder, so that Claude sees what there is before it searches. The
+ * same rules decide it as decide a search, and a file is checked again when it is opened. */
+export async function listDrive(get: Get, folders: Folder[], reach: Reach): Promise<string> {
+	const all = (await files(get, folders, reach)).sort((a, b) => (b.modifiedTime ?? '').localeCompare(a.modifiedTime ?? ''));
+	const byFolder = new Map<string, string[]>();
+	for (const file of all.slice(0, LISTED)) {
+		const where = above(folders, file.parents?.[0]).map(folder => folder.name).join(' > ') || 'The top of the drive';
+		byFolder.set(where, [...(byFolder.get(where) ?? []), `- ${file.name.replace(/[<>\n]/g, ' ')} (${[KINDS[file.mimeType] ?? 'file', ...(file.modifiedTime ? [file.modifiedTime.slice(0, 7)] : [])].join(', ')}) id ${file.id}`]);
+	}
+	return [...[...byFolder].sort(([a], [b]) => a.localeCompare(b)).map(([where, lines]) => `${where}\n${lines.join('\n')}`), ...(all.length > LISTED ? [`${all.length - LISTED} older files are not listed. Search for those.`] : [])].join('\n');
 }
 
 export async function searchDrive(get: Get, folders: Folder[], reach: Reach, words: string): Promise<string> {

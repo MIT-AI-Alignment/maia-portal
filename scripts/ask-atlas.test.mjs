@@ -7,6 +7,8 @@ import { answered, formLines, lookUp, narrow, propose, scopeOf } from '../src/li
 import { graphic, inWords, svg } from '../src/lib/portal/atlasGraphic.ts';
 import { linkButtons, table, undashed } from '../src/lib/portal/atlasVoice.ts';
 
+import { chart, chartSvg } from '../src/lib/portal/atlasChart.ts';
+import { counted } from '../src/lib/portal/atlasHistory.ts';
 const ORIGIN = 'https://portal.example';
 const now = new Date('2026-11-24T17:00:00Z');
 const all = seed();
@@ -141,4 +143,44 @@ test('buttons open full https addresses only', () => {
 test('a dash used as punctuation is sent as a comma', () => {
 	assert.equal(undashed('*12 open* — the oldest from Sep 3—and 2 – maybe 3 -- late'), '*12 open*, the oldest from Sep 3, and 2, maybe 3, late');
 	for (const kept of ['6 pm – 8 pm', 'Dec 5–6', '<https://a.example/x|Week 1 — Trends>', '`a -- b`', '• One\n• Two']) assert.equal(undashed(kept), kept);
+});
+
+const over = (person, channel, asked, at = now) => {
+	const scope = scopeOf(all, person, channel);
+	return lookUp(narrow(view(all, person), person, scope), person, scope, { what: 'over_time', ...asked }, ORIGIN, at);
+};
+test('counts over time cover everything on record, and only where the asker may see it', () => {
+	const list = all.membership;
+	const text = over(exec, EXEC, { measures: ['applications', 'exec_reviews'] });
+	assert.match(text, new RegExp(`Applications, ${list.length} in all`));
+	assert.match(over(exec, EXEC, { measures: ['applications'], by: 'term' }), /By term/);
+	for (const [person, channel] of [[exec, TEAM], [exec, GENERAL], [fellow, DM]]) for (const measure of ['applications', 'accepted', 'exec_reviews', 'aisf_applications', 'aisf_attendance']) assert.doesNotMatch(over(person, channel, { measures: [measure] }), /in all/, measure);
+	assert.match(over(exec, EXEC, { measures: ['applications'], from: 'last week' }), /YYYY-MM-DD/);
+	assert.match(ask(exec, EXEC, 'membership_applications'), /By the month they came in: \d{4}-\d\d: \d+ received/);
+});
+
+test('days, weeks, months and terms each hold what fell in them', () => {
+	const own = { ...all, membership: ['2026-08-24', '2026-08-31', '2026-09-06', '2026-11-23', '2026-11-24'].map((at, i) => ({ ...all.membership[0], id: `real${i}`, personId: undefined, at, reviews: [] })) };
+	const count = (asked, at = now) => counted(own, exec, { kind: 'own' }, { measures: ['applications'], ...asked }, at);
+	const weeks = count({});
+	assert.equal(weeks.by, 'week');
+	assert.deepEqual([weeks.labels[0], weeks.labels[1], weeks.labels.at(-1)], ['Aug 24', 'Aug 31', 'Nov 23']);
+	assert.deepEqual([weeks.series[0].values[0], weeks.series[0].values[1], weeks.series[0].values.at(-1), weeks.open], [1, 2, 2, true]);
+	assert.deepEqual(count({ by: 'month' }).series[0].values, [2, 1, 0, 2]);
+	assert.deepEqual(count({ by: 'term' }), { by: 'term', labels: ["FA'26"], series: [{ name: 'Applications', values: [5] }], first: '2026-08-24', open: true });
+	assert.deepEqual(count({ by: 'term' }, new Date('2027-09-10T17:00:00Z')).labels, ["FA'26", "IAP'27", "SP'27", "SU'27", "FA'27"]);
+	assert.deepEqual(count({ from: '2026-11-22', to: '2026-11-24' }).series[0].values, [0, 1, 1]);
+	assert.equal(count({ by: 'day' }).by, 'week', 'more days than fit are made weeks');
+});
+
+test('a graph is drawn whole, with its dates and every series', () => {
+	const labels = Array.from({ length: 18 }, (_, i) => `Week ${i + 1}`);
+	const asked = { kind: 'line', title: 'Applications <weekly>', labels, series: [{ name: 'Applications', values: labels.map((_, i) => i) }, { name: 'Reviews & notes', values: labels.map(() => 3) }], totals: true, open: true };
+	for (const kind of ['line', 'bars', 'stacked']) {
+		const picture = chartSvg(chart({ ...asked, kind }));
+		assert.ok(!/NaN|Infinity|undefined/.test(picture), kind);
+		assert.match(picture, /Reviews &amp; notes/);
+		assert.match(picture, />Week 18</);
+	}
+	for (const bad of [{ ...asked, labels: ['a'] }, { ...asked, series: [{ name: 'a', values: [1] }] }, { ...asked, kind: 'pie' }, { ...asked, series: [{ name: 'a', values: labels.map(() => 0) }] }, {}]) assert.equal(typeof chart(bad), 'string');
 });

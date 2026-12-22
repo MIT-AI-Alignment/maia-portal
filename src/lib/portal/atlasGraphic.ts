@@ -1,22 +1,23 @@
 // The small graphics Atlas can put under a reply, drawn as SVG in the portal's own look (its light palette in
 // design.ts, Chakra Petch). Slack's built-in charts are a fixed large size in colours of their own.
 // Three kinds, each one short strip: a total and its parts, a run of days, a few things side by side.
-// server/portal/graphic.ts turns one into the picture Slack loads.
+// A graph someone asked for is larger, with axes: atlasChart.ts. server/portal/graphic.ts turns either into the picture Slack loads.
 import { CURRENT } from './design.ts';
 
 export type Graphic = { kind: 'parts' | 'days' | 'compare'; title: string; items: { label: string; value: number }[] };
 
-const WIDTH = 540;
+export const WIDTH = 540;
 const LIMITS: Record<Graphic['kind'], [number, number]> = { parts: [2, 4], days: [5, 14], compare: [3, 6] };
 
-const { ink, accent, bg } = CURRENT.light;
+export const { ink, bg: ground } = CURRENT.light;
+const { accent, bg } = CURRENT.light;
 const channels = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 /** `share` of the colour over the background. */
-const mix = (hex: string, share: number) => `#${channels(hex).map((c, i) => Math.round(c * share + channels(bg)[i] * (1 - share)).toString(16).padStart(2, '0')).join('')}`;
-const muted = mix(ink, 0.64);
-const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
-const safe = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const number = (value: number) => String(Math.round(value * 10) / 10);
+export const mix = (hex: string, share: number) => `#${channels(hex).map((c, i) => Math.round(c * share + channels(bg)[i] * (1 - share)).toString(16).padStart(2, '0')).join('')}`;
+export const muted = mix(ink, 0.64);
+export const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
+export const safe = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export const number = (value: number) => String(Math.round(value * 10) / 10);
 
 /** What is asked for, tidied and within what each kind can hold, or why it can't be drawn. */
 export function graphic(asked: Graphic): Graphic | string {

@@ -2,7 +2,7 @@
 // that answers the questions Google's would.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DRIVE, folderTree, PART, projectFolders, reachOf, readDrive, searchDrive } from '../src/lib/portal/askDrive.ts';
+import { DRIVE, folderTree, listDrive, PART, projectFolders, reachOf, readDrive, searchDrive } from '../src/lib/portal/askDrive.ts';
 
 const FOLDER = 'application/vnd.google-apps.folder', DOC = 'application/vnd.google-apps.document', SHEET = 'application/vnd.google-apps.spreadsheet';
 const folder = (id, name, parent) => ({ id, name, mimeType: FOLDER, parents: [parent] });
@@ -60,6 +60,8 @@ async function sees(person, scope) {
 	const reach = reachOf(folders, person, scope, projects);
 	const text = await searchDrive(get, folders, reach, 'budget');
 	const ids = items.filter(item => item.mimeType !== FOLDER && text.includes(`id ${item.id}`)).map(item => item.id);
+	const listed = await listDrive(get, folders, reach);
+	assert.deepEqual(items.filter(item => item.mimeType !== FOLDER && listed.includes(`id ${item.id}`)).map(item => item.id), ids, 'the list names exactly what a search finds');
 	for (const item of items.filter(one => one.id.length >= 10)) assert.equal((await readDrive(get, folders, reach, item.id)).includes('<file>'), ids.includes(item.id), `reading ${item.name}`);
 	return ids;
 }
@@ -108,4 +110,12 @@ test('asked for payroll, Atlas is told it is kept out', async () => {
 	const told = await searchDrive(get, folders, reachOf(folders, EXEC, OWN, projects), 'payroll');
 	assert.match(told, /kept out of Atlas for everyone/);
 	assert.ok(!told.includes('payroll-0001'));
+});
+
+test('the list of files is read to its end, by folder', async () => {
+	const pages = { json: async (path, params) => { const { files } = await get.json(path, params); const at = Number(params.pageToken ?? 0); return { files: files.slice(at, at + 2), ...(at + 2 < files.length ? { nextPageToken: String(at + 2) } : {}) }; } };
+	const listed = await listDrive(pages, folders, reachOf(folders, EXEC, OWN, projects));
+	assert.match(listed, /Exec\n(- .*\n)*- Budget \(Sheet\) id budget-00001/);
+	assert.match(listed, /Projects > MAIA Projects 2026-27 \(shared\) > Merch \(2026-27\) > Suppliers\n- Merch Quote/);
+	assert.doesNotMatch(listed, /payroll/i);
 });

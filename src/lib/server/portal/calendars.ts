@@ -28,7 +28,7 @@ const TTL = 10 * 60 * 1000;
 const cache = new Map<string, { at: number; events: PortalEvent[] }>();
 const fetching = new Set<string>();
 
-/** A calendar's events from 45 days back on. The last good copy is kept when Google cannot be reached. */
+/** A calendar's events, past ones included. The last good copy is kept when Google cannot be reached. */
 async function events(fetch: typeof globalThis.fetch, key: string, ics: string, audience: Audience, now = false): Promise<{ events: PortalEvent[]; failed: boolean }> {
 	const held = cache.get(key);
 	if (held && Date.now() - held.at < TTL) return { events: held.events, failed: false };
@@ -51,9 +51,7 @@ async function events(fetch: typeof globalThis.fetch, key: string, ics: string, 
 	try {
 		const response = await fetch(ics, { signal: AbortSignal.timeout(8000) });
 		if (!response.ok) throw new Error(`Calendar responded ${response.status}`);
-		const since = new Date(Date.now() - 45 * 864e5).toISOString();
 		const read = readCalendarEvents(await response.text())
-			.filter(event => event.start >= since.slice(0, event.start.length))
 			.map((event): PortalEvent => {
 				const membersOnly = audience === 'everyone' && MEMBERS_ONLY.test(event.title);
 				return {
@@ -70,12 +68,14 @@ async function events(fetch: typeof globalThis.fetch, key: string, ics: string, 
 	}
 }
 
-/** The calendars and events for someone with this role; signed out, the public one only. */
-export async function calendarsFor(fetch: typeof globalThis.fetch, role: Role | null) {
+/** The calendars and events for someone with this role; signed out, the public one only. Events go back 45 days, or
+ * with `past` as far as the calendars do. */
+export async function calendarsFor(fetch: typeof globalThis.fetch, role: Role | null, past = false) {
+	const since = past ? '' : new Date(Date.now() - 45 * 864e5).toISOString();
 	const mine = list().filter(calendar => !calendar.needs || (role && can(role, calendar.needs)));
 	const read = await Promise.all(mine.map(calendar => (calendar.ics ? events(fetch, calendar.key, calendar.ics, calendar.audience) : { events: [], failed: false })));
 	return {
-		calendar: read.flatMap(result => result.events).filter(event => event.audience !== 'members' || (role && can(role, 'memberEvents'))),
+		calendar: read.flatMap(result => result.events).filter(event => event.start >= since.slice(0, event.start.length)).filter(event => event.audience !== 'members' || (role && can(role, 'memberEvents'))),
 		calendarFailed: read.some(result => result.failed),
 		calendars: mine.filter(calendar => calendar.id).map((calendar): CalendarLink => ({
 			key: calendar.key, name: calendar.name, who: calendar.who, shown: !!calendar.ics,

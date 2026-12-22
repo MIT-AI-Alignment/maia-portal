@@ -10,13 +10,15 @@
 import { ACTIONS, type Ctx } from './actions.ts';
 import { activity } from './activity.ts';
 import { WEEKS, attended, undecidedApplications } from './aisf.ts';
-import { clock, day, dayKey, shortDay, when, WEEKDAYS } from './format.ts';
+import { clock, day, dayKey, longDay, shortDay, when, WEEKDAYS } from './format.ts';
 import { FORMS } from './forms.ts';
+import { rank } from './history.ts';
 import { decided } from './memberApps.ts';
 import { ROLES, can, currentWeek, directsAisf, isExample, slackUrl, roleLabel, standing, type Database, type Person, type PortalEvent, type Project } from './model.ts';
 import { PORTAL_FORMS } from './portalForms.ts';
 import { canSeeProject, leadsProject, onProject } from './projects.ts';
 import { stageOf } from './reviewStage.ts';
+import { overTime, semesterName, type Asked } from './atlasHistory.ts';
 import type { Deed } from './notices.ts';
 
 export type Scope = { kind: 'own' } | { kind: 'exec' } | { kind: 'project'; ids: string[]; open: boolean } | { kind: 'public' };
@@ -128,8 +130,15 @@ function membership(d: Database, person: Person, scope: Scope, origin: string, w
 	const told = lately(list, m => m.airtable?.emailedAt);
 	const oldest = open.map(m => m.at).sort()[0];
 	const decidedOnes = list.filter(m => m.status !== 'pending');
+	const accepted = (some: typeof list) => some.filter(m => m.status === 'approved').length;
+	const first = list.map(m => m.at).sort()[0];
+	const months = [...new Set(list.map(m => dayKey(m.at).slice(0, 7)))].sort();
+	const waits = decidedOnes.flatMap(m => (m.airtable?.emailedAt ? [Math.max(0, Math.round((Date.parse(dayKey(m.airtable.emailedAt)) - Date.parse(dayKey(m.at))) / 864e5))] : [])).sort((a, b) => a - b);
 	return [
-		`Applications on record: ${list.length}.`,
+		`Applications on record: ${list.length}${first ? `, received from ${longDay(first)} to today (${[...new Set(months.map(month => semesterName(`${month}-28`)))].join(', ')})` : ''}. The portal holds no earlier ones: counts for earlier terms are in a document in the shared drive.`,
+		`By the month they came in: ${months.map(month => { const some = list.filter(m => dayKey(m.at).startsWith(month)); return `${month}: ${some.length} received, ${accepted(some)} accepted, ${some.filter(m => m.status === 'declined').length} not accepted, ${some.filter(m => m.status === 'pending').length} open`; }).join('; ')}.`,
+		...(decidedOnes.length ? [`Acceptance rate: ${Math.round((accepted(decidedOnes) / decidedOnes.length) * 100)}% of the ${decidedOnes.length} decided so far.${waits.length ? ` From applying to the decision email: ${waits[Math.floor(waits.length / 2)]} days in the middle case, ${waits[0]} at the fastest and ${waits[waits.length - 1]} at the slowest.` : ''}`] : []),
+		...(decidedOnes.some(m => m.airtable?.final) ? [`Decisions as recorded: ${count(decidedOnes.map(m => m.airtable?.final || 'none recorded'))}. One that sends them to AISF counts as not accepted.`] : []),
 		`Past 7 days (${shortDay(week[0])} to today):`,
 		`- Applications received: ${came.length}, against ${before} in the 7 days before. By day: ${byDay(came.map(m => m.at))}.`,
 		`- Exec reviews recorded: ${given.length}${given.length ? ` (${count(given.map(r => name(r.by)))}). By day: ${byDay(given.map(r => r.at))}` : ''}. A review made in Airtable counts on the day the portal first read it.`,
@@ -140,10 +149,10 @@ function membership(d: Database, person: Person, scope: Scope, origin: string, w
 		`- By review status: ${count(open.map(stageOf)) || 'none'}. Discuss means the exec reviews conflict, or someone set it.`,
 		`- Waiting on facilitator feedback: ${awaited.length}${facilitators.length ? ` (${facilitators.map(({ c, n }) => `${c.id}, ${c.facilitatorIds.map(name).join(' and ')}: ${n}`).join('; ')})` : ''}.`,
 		`Decision set but email not sent: ${set.length}${set.length ? ` (${count(set.map(m => m.airtable?.final ?? ''))})` : ''}.`,
-		`Decided and closed: ${decidedOnes.length} (accepted ${list.filter(m => m.status === 'approved').length}, not accepted ${list.filter(m => m.status === 'declined').length}).`,
+		`Decided and closed: ${decidedOnes.length} (accepted ${accepted(list)}, not accepted ${list.filter(m => m.status === 'declined').length}).`,
 		`Flagged for exec to look at again: ${list.filter(m => m.airtable?.flag).length}.`,
 		`Reviews by each exec, on applications awaiting a decision: ${d.people.filter(p => p.role === 'exec' && !isExample(p.id)).map(p => `${p.name} ${open.filter(m => m.reviews.some(r => r.by === p.id)).length} of ${open.length}`).join('; ')}.`,
-		`Links: review applications ${origin}/portal/membership/ ; the Airtable table https://airtable.com/app1M6JuPzwIFSo00/tblwEYXTh6rv378Ga`
+		`Page: review applications ${origin}/portal/membership/ . Only if they ask for Airtable itself: https://airtable.com/app1M6JuPzwIFSo00/tblwEYXTh6rv378Ga`
 	].join('\n');
 }
 
@@ -159,6 +168,9 @@ function projects(d: Database, person: Person, scope: Scope, origin: string, wan
 	const entries = activity(d, p, now);
 	const total = new Map<string, number>();
 	for (const entry of entries) total.set(entry.authorId, (total.get(entry.authorId) ?? 0) + entry.hours);
+	const byTerm = new Map<string, Map<string, number>>();
+	for (const entry of entries) if (entry.hours) { const term = byTerm.get(semesterName(entry.date)) ?? new Map<string, number>(); byTerm.set(semesterName(entry.date), term.set(entry.authorId, (term.get(entry.authorId) ?? 0) + entry.hours)); }
+	const each = (some: Map<string, number>) => [...some].filter(([, n]) => n).sort((a, b) => b[1] - a[1]).map(([id, n]) => `${name(id)} ${n}`).join(', ');
 	const lines = [
 		`${p.name}: ${p.summary}`, `Page: ${url(p)}`,
 		`Leads: ${p.leadIds.map(name).join(', ') || 'none'}. Contributors: ${p.contributorIds.map(name).join(', ') || 'none'}.${p.inactiveIds.length ? ` Marked inactive: ${p.inactiveIds.map(name).join(', ')}.` : ''}`,
@@ -166,7 +178,8 @@ function projects(d: Database, person: Person, scope: Scope, origin: string, wan
 		...(p.facts?.drive ? [`Drive folder: ${p.facts.drive}`] : []),
 		...(p.links.length ? [`Links: ${p.links.map(link => `${link.label} ${link.url}`).join('; ')}`] : []),
 		...(scope.kind !== 'project' && leadsProject(p, person) && p.requestIds.length ? [`Asked to join: ${p.requestIds.map(name).join(', ')}`] : []),
-		`Hours logged since the project started: ${[...total].filter(([, n]) => n).sort((a, b) => b[1] - a[1]).map(([id, n]) => `${name(id)} ${n}`).join(', ') || 'none'}.`,
+		`Hours logged since the project started: ${each(total) || 'none'}.`,
+		...(byTerm.size > 1 ? [`Hours by term: ${[...byTerm].map(([term, some]) => `${term}: ${each(some)}`).join('; ')}.`] : []),
 		'Latest activity:', ...entries.slice(0, 15).map(entry => `- [entry ${entry.id}] ${entry.date}, ${name(entry.authorId)}${entry.hours ? `, ${entry.hours} h` : ''}: ${cut(entry.text, 200)}`)
 	];
 	for (const page of p.pages.slice(0, 8)) lines.push(page.kind === 'notes' ? `Page "${page.title}": ${cut(page.body ?? '', 2500)}` : `Page "${page.title}" (${page.kind}, ${page.rows.length} rows)`);
@@ -191,12 +204,22 @@ const eventLine = (d: Database, e: PortalEvent) => {
 	const going = d.rsvps[e.id]?.length ?? 0;
 	return `- [event ${e.id}] ${e.title}, ${when(e.start, e.end)} Eastern${e.location ? `, ${e.location}` : ''}${e.url ? `, RSVP at ${e.url}` : going ? `, ${going} said they are going` : ''}${e.description ? `. ${cut(e.description.replace(/<[^>]+>/g, ' '), 200)}` : ''}`;
 };
-/** Events: the next 60 days, or the last 60. */
-function events(d: Database, origin: string, past: boolean, now = new Date()): string {
+/** Events ahead or past: 60 days of them, or every one between two dates or matching some words. */
+function events(d: Database, person: Person, origin: string, past: boolean, asked: LookUp, now = new Date()): string {
 	const [at, span] = [now.getTime(), 60 * 864e5];
-	const list = d.events.filter(e => { const t = Date.parse(e.start); return past ? t < at && t > at - span : t >= at - 3 * 36e5 && t < at + span; })
-		.sort((a, b) => (past ? b.start.localeCompare(a.start) : a.start.localeCompare(b.start))).slice(0, 25);
-	return `${list.map(e => eventLine(d, e)).join('\n') || 'None.'}\nAll events: ${origin}/portal/events/`;
+	const words = asked.name?.trim().toLowerCase();
+	const side = d.events.filter(e => { const t = Date.parse(e.start); return past ? t < at : t >= at - 3 * 36e5; });
+	const list = side.filter(e => { const t = Date.parse(e.start), on = dayKey(e.start); return words || asked.from || asked.to
+		? (!words || e.title.toLowerCase().includes(words)) && (!asked.from || on >= asked.from) && (!asked.to || on <= asked.to)
+		: Math.abs(t - at) < span; })
+		.sort((a, b) => (past ? b.start.localeCompare(a.start) : a.start.localeCompare(b.start)));
+	const came = (e: PortalEvent) => (past && can(person.role, 'register') && d.checkins[e.id]?.length ? `. ${d.checkins[e.id].length} checked in` : '');
+	const oldest = past ? side.map(e => e.start).sort()[0] : undefined;
+	return [
+		...(list.length > 30 ? [`${list.length} in all, 30 listed.`] : []),
+		list.slice(0, 30).map(e => eventLine(d, e) + came(e)).join('\n') || 'None.',
+		...(oldest ? [`Events on record go back to ${longDay(oldest)}.`] : []), `All events: ${origin}/portal/events/`
+	].join('\n');
 }
 
 /** AI Safety Fundamentals this term: cohorts, who came each week, and for its directors the applications. */
@@ -210,20 +233,29 @@ function aisf(d: Database, person: Person, origin: string): string {
 		return `${c.id}: ${WEEKDAYS[c.day]}s ${clock(c.time)}, ${c.room}, ${c.facilitatorIds.map(name).join(' and ')}${organizer ? `, ${fellows} fellows, came by week: ${weeks.map(week => attended(d, c.id, week).size).join(', ')}` : ''}`;
 	});
 	const asked = d.applications.filter(a => !isExample(a.id));
-	if (directsAisf(d, person) && asked.length) lines.push(`AISF applications: ${asked.length} (${count(asked.map(a => a.decision ?? 'no decision'))}). ${origin}/portal/membership/?tab=aisf`);
+	if (directsAisf(d, person) && asked.length) lines.push(`AISF applications: ${asked.length} (${count(asked.map(a => a.decision ?? 'no decision'))}), received ${shortDay(asked.map(a => a.submittedAt).sort()[0])} to ${shortDay(asked.map(a => a.submittedAt).sort().at(-1)!)}. By track: ${count(asked.map(a => a.track))}. ${origin}/portal/membership/?tab=aisf`);
+	// Earlier terms, from each person's history. How they attended is sent to organizers only.
+	const before = d.people.flatMap(p => (p.history ?? []).filter(item => item.when && /AISF|fellowship/i.test(item.what)));
+	const terms = [...new Set(before.map(item => item.when!))].sort((a, b) => rank(b) - rank(a));
+	if (terms.length) lines.push('Earlier terms, counting only people who have a portal account:', ...terms.map(term => {
+		const then = before.filter(item => item.when === term);
+		const statuses = organizer ? count(then.flatMap(item => (item.status ? [item.status] : []))) : '';
+		return `- ${term}: ${count(then.map(item => item.what))}${statuses ? `. Marked: ${statuses}` : ''}`;
+	}));
 	return `${lines.join('\n')}\nPage: ${origin}/portal/aisf/`;
 }
 
-export type LookUp = { what: 'membership_applications' | 'projects' | 'people' | 'events' | 'past_events' | 'aisf'; name?: string };
+export type LookUp = { what: 'membership_applications' | 'projects' | 'people' | 'events' | 'past_events' | 'aisf' | 'over_time'; name?: string } & Partial<Asked>;
 /** Answers one look-up, from a view already narrowed to where the question was asked. */
 export function lookUp(d: Database, person: Person, scope: Scope, asked: LookUp, origin: string, now = new Date()): string {
 	switch (asked.what) {
 		case 'membership_applications': return membership(d, person, scope, origin, asked.name, now);
 		case 'projects': return projects(d, person, scope, origin, asked.name, now);
 		case 'people': return people(d, origin, asked.name);
-		case 'events': return events(d, origin, false, now);
-		case 'past_events': return events(d, origin, true, now);
+		case 'events': return events(d, person, origin, false, asked, now);
+		case 'past_events': return events(d, person, origin, true, asked, now);
 		case 'aisf': return aisf(d, person, origin);
+		case 'over_time': return overTime(d, person, scope, { ...asked, measures: asked.measures ?? [] }, now);
 		default: return 'There is nothing to look up by that name.';
 	}
 }

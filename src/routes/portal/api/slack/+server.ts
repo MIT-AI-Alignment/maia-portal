@@ -13,7 +13,7 @@ import { answer, type SlackEvent } from '$lib/server/portal/ask';
 import { RADAR } from '$lib/portal/radar';
 
 // An answer can take a few look-ups, and it is worked out after Slack has been answered, within this function's time.
-export const config = { maxDuration: 60 };
+export const config = { maxDuration: 120 };
 
 const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map(byte => byte.toString(16).padStart(2, '0')).join('');
 

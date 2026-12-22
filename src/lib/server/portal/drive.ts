@@ -2,7 +2,7 @@
 // account that is a Viewer of the drive. The token it asks for can only read. What each person may see, and where,
 // is decided in askDrive.ts.
 import { env } from '$env/dynamic/private';
-import { folderTree, type Folder, type Get } from '../../portal/askDrive.ts';
+import { folderTree, listDrive, type Folder, type Get, type Reach } from '../../portal/askDrive.ts';
 import { googleToken } from './googleAccount.ts';
 
 export const driveConfigured = () => !!env.DRIVE_SERVICE_ACCOUNT;
@@ -24,4 +24,16 @@ let kept: { at: number; folders: Folder[] } | undefined;
 export async function driveFolders(): Promise<Folder[]> {
 	if (!kept || Date.now() - kept.at > 10 * 60_000) kept = { at: Date.now(), folders: await folderTree(drive) };
 	return kept.folders;
+}
+
+const lists = new Map<string, { at: number; text: string }>();
+/** The names of the files someone may use from where they asked, kept for ten minutes for each reach. A file deleted or
+ * closed off since then can still be named, but not opened: that is asked of Drive every time. */
+export async function driveList(folders: Folder[], reach: Reach): Promise<string> {
+	const key = JSON.stringify(reach);
+	const held = lists.get(key);
+	if (held && Date.now() - held.at < 10 * 60_000) return held.text;
+	const text = await listDrive(drive, folders, reach);
+	lists.set(key, { at: Date.now(), text });
+	return text;
 }

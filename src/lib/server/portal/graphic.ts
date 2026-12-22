@@ -1,4 +1,4 @@
-// Atlas's graphics (atlasGraphic.ts) as pictures. Slack loads a picture from an address, so the address holds the
+// Atlas's graphics (atlasGraphic.ts, atlasChart.ts) as pictures. Slack loads a picture from an address, so the address holds the
 // whole graphic, signed: /portal/api/graphic draws only what this portal signed, and nothing is stored.
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
@@ -7,18 +7,19 @@ import { join } from 'node:path';
 import { env } from '$env/dynamic/private';
 import { Resvg } from '@resvg/resvg-js';
 import { svg, type Graphic } from '../../portal/atlasGraphic.ts';
+import { chartSvg, type Chart } from '../../portal/atlasChart.ts';
 import { CHAKRA } from './fonts/chakra.ts';
 
 const sign = (data: string) => createHmac('sha256', env.ATLAS_SIGNING_SECRET!).update(`graphic:${data}`).digest('base64url');
 
-export function graphicUrl(origin: string, graphic: Graphic): string | undefined {
+export function graphicUrl(origin: string, graphic: Graphic | Chart): string | undefined {
 	if (!env.ATLAS_SIGNING_SECRET) return;
 	const data = Buffer.from(JSON.stringify(graphic)).toString('base64url');
 	return `${origin}/portal/api/graphic/?d=${data}&s=${sign(data)}`;
 }
 
 /** The graphic an address holds, when this portal signed it. */
-export function signedGraphic(data: string, signature: string): Graphic | undefined {
+export function signedGraphic(data: string, signature: string): Graphic | Chart | undefined {
 	if (!env.ATLAS_SIGNING_SECRET) return;
 	const [given, right] = [Buffer.from(signature), Buffer.from(sign(data))];
 	if (given.length !== right.length || !timingSafeEqual(given, right)) return;
@@ -33,7 +34,7 @@ const fontFiles = () => (fonts ??= Promise.all(CHAKRA.map(async (font, i) => {
 	return path;
 })));
 
-export async function png(graphic: Graphic): Promise<Uint8Array> {
-	const picture = new Resvg(svg(graphic), { fitTo: { mode: 'zoom', value: 2 }, font: { fontFiles: await fontFiles(), loadSystemFonts: false, defaultFontFamily: 'Chakra Petch' } });
+export async function png(graphic: Graphic | Chart): Promise<Uint8Array> {
+	const picture = new Resvg('series' in graphic ? chartSvg(graphic) : svg(graphic), { fitTo: { mode: 'zoom', value: 2 }, font: { fontFiles: await fontFiles(), loadSystemFonts: false, defaultFontFamily: 'Chakra Petch' } });
 	return picture.render().asPng();
 }
