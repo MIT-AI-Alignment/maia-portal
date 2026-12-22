@@ -43,7 +43,7 @@
 	const weeks = lastWeeks(8, dayKey(new Date()));
 	$: bars = (project: Project) => weekly(activity($db, project), weeks);
 	// Who is on a project, leads first, each group by name; as many faces as fit, then a count.
-	const FACES = 7;
+	const FACES = 6;
 	$: crew = (project: Project) => [...sorted(project.leadIds), ...sorted(project.contributorIds)];
 	$: count = (project: Project) => {
 		const n = crew(project).length;
@@ -111,7 +111,7 @@
 						</div>
 						{#if project.summary}<p class="about p-clamp">{project.summary}</p>{/if}
 						<div class="people">
-							<span class="faces">{#each crew(project).slice(0, FACES) as id (id)}<span class="face" title={name(id)}><Avatar small {id} name={name(id)} /></span>{/each}</span>
+							<span class="faces">{#each crew(project).slice(0, FACES) as id (id)}<span class="face" title={name(id)}><Avatar {id} name={name(id)} /></span>{/each}</span>
 							<span class="p-small p-muted">{count(project)}</span>
 							{#if hasPulse(project) && pulseNow(project).open}<a class="beat p-small" class:p-warn={pulseNow(project).late} href="/portal/projects/{project.id}/#status" title="Write the status">{pulseNow(project).late ? 'Status late' : `Status due ${shortDay(pulseNow(project).due)}`}</a>{/if}
 						</div>
@@ -158,7 +158,7 @@
 					</div>
 					{#if project.summary}<p class="about p-clamp">{project.summary}</p>{/if}
 					<div class="people">
-						<span class="faces">{#each crew(project).slice(0, FACES) as id (id)}<span class="face" title={name(id)}><Avatar small {id} name={name(id)} /></span>{/each}</span>
+						<span class="faces">{#each crew(project).slice(0, FACES) as id (id)}<span class="face" title={name(id)}><Avatar {id} name={name(id)} /></span>{/each}</span>
 						<span class="p-small p-muted">{count(project)}</span>
 					</div>
 					<div class="foot">
@@ -202,7 +202,8 @@
 	.top .p-tag { flex: none; }
 	.about { margin: 0; font-size: 14px; color: var(--maia-muted); }
 	.people { display: flex; align-items: center; gap: 10px; min-width: 0; }
-	.faces { display: inline-flex; gap: 3px; }
+	.faces { display: inline-flex; gap: 4px; }
+	.face :global(.p-avatar) { width: 32px; height: 32px; font-size: 12px; border-radius: 7px; }
 	.face { position: relative; z-index: 1; display: inline-flex; }
 	.foot { margin-top: auto; display: flex; align-items: center; gap: 12px; min-width: 0; }
 	.figure { white-space: nowrap; }
