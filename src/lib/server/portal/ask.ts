@@ -272,7 +272,7 @@ const RADAR_TOOLS: Anthropic.Tool[] = [
 		description: "Saves a note from an exec about someone in MAIA People, at once, where exec read it on that person's profile. Call it once for each person a message is about, and only for something worth remembering about them: that they met is not a note. It finds out whether they are on file and shows their history, or asks which person of that name it is.",
 		input_schema: { type: 'object', additionalProperties: false, required: ['name', 'note'], properties: {
 			name: { type: 'string', description: 'The name as the exec wrote it.' },
-			email: { type: 'string', description: 'Only one the exec gave. A Kerberos username is that name @mit.edu.' },
+			email: { type: 'string', description: 'One the exec gave, or that of the person they have just picked from those you showed them. Never one you found by name yourself. A Kerberos username is that name @mit.edu.' },
 			note: { type: 'string', description: "What is to be remembered about this person, in the exec's own words from the new message only. Asked \"Ada! can you note that she'd be great at outreach?\", it is \"she'd be great at outreach\". Leave out the request to you, questions, what is about someone else, and anything from earlier messages, which were dealt with then." }
 		} }
 	},

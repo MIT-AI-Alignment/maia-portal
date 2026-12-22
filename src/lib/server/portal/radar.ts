@@ -174,7 +174,7 @@ export async function saveNote(by: { name: string; slack: string }, asked: { nam
 	if (exact.length === 1) return { text: `Saved and linked by address to ${brief(exact[0])}. The note, where it is kept and their history are shown under your reply: do not repeat them.`, shown: { saved: await savedOn(exact[0], row.id, note), people: [await shown(exact[0], few, row.id)] } };
 	const could = exact.length ? exact : named;
 	if (could.length) return {
-		text: `Saved, not linked to anyone yet. The note is shown under your reply, and buttons ask which person it is${could.length > OFFERED ? `; ${could.length} fit and ${OFFERED} are shown, so an email address would settle it` : ''}. Do not list them again.`,
+		text: `Saved, but only a name says who it is about. The note is shown under your reply, and buttons ask ${could.length === 1 ? 'if it is the one person of that name' : 'which person it is'}${could.length > OFFERED ? `; ${could.length} fit and ${OFFERED} are shown, so an email address would settle it` : ''}. Reply only that it is saved for ${name}: the buttons ask the rest, and your words stay after one is pressed.`,
 		shown: { name, saved: savedNote(note, rowUrl(row.id)), question: choose(row.id, name, could.slice(0, OFFERED), by.slack) }
 	};
 	if (!email) return { text: `Saved under ${name}, who is not in MAIA People. The note is shown under your reply. An email address gets them a MAIA ID: say so in a few words.`, shown: { name, saved: savedNote(note, rowUrl(row.id), 'Saved in MAIA People, not linked to anyone yet.') } };

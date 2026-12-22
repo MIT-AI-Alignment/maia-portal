@@ -88,3 +88,9 @@ test('a saved note is quoted before the person, also when they were looked up as
 	assert.deepEqual(words(together([{ saved, name: 'Priya', question: [{ type: 'section', text: 'Which Priya?' }] }])), ['note', 'Which Priya?']);
 	assert.deepEqual(words(together([{ saved, name: 'Priya' }])), ['note']);
 });
+
+test('one person of a name is a yes or no question', () => {
+	const [asked, actions] = choose('recN', 'Sam Tan', [people[4]], 'U1');
+	assert.equal(asked.text.text, 'Is it this person? Sam Tan');
+	assert.deepEqual(actions.elements.map(e => e.text.text), ['Yes', 'Someone New', 'Drop Note']);
+});
