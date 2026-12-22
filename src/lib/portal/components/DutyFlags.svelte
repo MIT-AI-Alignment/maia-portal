@@ -1,6 +1,6 @@
 <script lang="ts">
 	// A bell in the top right corner. Nothing opens by itself: the number is how many things wait on this person
-	// (notices, unanswered polls; home.ts), and pressing it lists them, then what they have to be at in the next two
+	// (notices.ts), and pressing it lists them, then what they have to be at in the next two
 	// days (duties.ts). The one exception is a session they run, on now or within the hour, whose flag shows on its
 	// own with Take attendance until closed.
 	// On localhost, ?flags=YYYY-MM-DD shows them as if it were that day, for trying it out.
@@ -12,8 +12,7 @@
 	import { flagPreview } from '$lib/portal/design';
 	import { dayKey, relativeDay, time } from '$lib/portal/format';
 	import { notices } from '$lib/portal/notices';
-	import { notOpen, notOpenFor } from '$lib/portal/opening';
-	import { dues } from '$lib/portal/home';
+	import { notOpen } from '$lib/portal/opening';
 	import { dismissNotice } from '$lib/portal/store';
 
 	const KEY = 'maia-portal:flags-closed';
@@ -39,7 +38,8 @@
 		{ id: 'sample-aisf', role: 'Facilitating', icon: 'fa-solid fa-chalkboard-user', title: 'AISF week 7, cohort U01', start: inHours(3), end: inHours(5), place: '26-142', href: '/portal/aisf/' },
 		{ id: 'sample-dinner', role: 'Going', icon: 'fa-solid fa-calendar-check', title: 'Member dinner', start: inHours(26), end: inHours(28), place: 'MAIA office', href: '/portal/events/' }
 	] : [];
-	$: todos = $me ? dues($db, $me, notices($db, $me).filter(item => !notOpen($me!.role, item.href.split(/[?#]/)[0])), !notOpenFor($me.role), now).now : [];
+	// The same notices the Home badge counts. Open forecasts and polls stay on Home and the Forum.
+	$: todos = $me ? notices($db, $me).filter(item => !notOpen($me!.role, item.href.split(/[?#]/)[0])) : [];
 	$: flags = [...samples, ...real].map(item => (takes(item) ? { ...item, href: item.href + '&scan=1' } : item));
 
 	function close(id: string) {
