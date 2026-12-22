@@ -3,17 +3,30 @@
 	import Who from '$lib/portal/components/Who.svelte';
 	import { tick } from 'svelte';
 	import { page } from '$app/stores';
-	import { addAnnotation, addComment, db, me, peopleById, removeAnnotation } from '$lib/portal/store';
-	import { REACTIONS, REACTION_HELP, REACTION_ICONS, REACTION_LIST, type Annotation, type ReactionKey } from '$lib/portal/model';
+	import { addAnnotation, addComment, db, editPost, me, peopleById, removeAnnotation } from '$lib/portal/store';
+	import { REACTIONS, REACTION_HELP, REACTION_ICONS, REACTION_LIST, editsPost, type Annotation, type ReactionKey } from '$lib/portal/model';
 	import { ago, shortDay } from '$lib/portal/format';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import RoleTag from '$lib/portal/components/RoleTag.svelte';
+	import PostForm from '../PostForm.svelte';
 	import CommentThread from '$lib/portal/components/CommentThread.svelte';
 
 	$: post = $db.posts.find(p => p.id === $page.params.id);
 	$: author = post && $peopleById.get(post.authorId);
 	$: annotations = post ? $db.annotations.filter(a => a.postId === post.id) : [];
 	$: comments = post ? $db.comments.filter(c => c.postId === post.id) : [];
+
+	let editing = false;
+	function saveEdit(event: CustomEvent<{ title: string; text: string; url?: string; published?: string }>) {
+		if (!post) return;
+		const { title, text, url, published } = event.detail;
+		editPost(post.id, title, text, url, published);
+		editing = false;
+	}
+
+	// An article's headings are kept as plain paragraphs: short lines that do not end like a sentence.
+	const isHeading = (text: string, index: number, all: string[]) =>
+		text.length <= 90 && index < all.length - 1 && /^[A-Z0-9“"]/.test(text) && !/[.,:;!…)”"]$/.test(text);
 
 	let sort: 'top' | 'new' = 'top';
 	const karma = (votes: Record<string, number>) => Object.values(votes).reduce((sum, value) => sum + value, 0);
@@ -126,6 +139,9 @@
 	<a class="p-back" href="/portal/forum/"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Back to the forum</a>
 	{#if !post}
 		<p class="p-card p-empty">This post does not exist.</p>
+	{:else if editing}
+		<h1 class="edit-head">Edit post</h1>
+		<PostForm {post} on:save={saveEdit} on:cancel={() => (editing = false)} />
 	{:else}
 		<header class="post-head">
 			<h1>{post.title}<PageHelp /></h1>
@@ -142,6 +158,7 @@
 					<a class="p-link p-small" href={post.source.url} target="_blank" rel="noopener">Original: {post.source.label}</a>
 					{#if post.source.date}<span class="p-muted p-small">Published {shortDay(post.source.date)}</span>{/if}
 				{/if}
+				{#if editsPost(post, $me)}<button title="Change this post's title, link or text" type="button" class="p-btn small" on:click={() => (editing = true)}>Edit</button>{/if}
 			</div>
 		</header>
 
@@ -152,7 +169,7 @@
 				{@const here = annotations.filter(a => a.para === index)}
 				<div class="line">
 					<!-- Segments must stay on one line: paragraph offsets count text characters. -->
-					<p data-para={index}>{#each segments(text, here) as segment}{#if segment.ids.length}<mark class:active={segment.ids.some(id => active.includes(id))} on:mouseenter={() => (active = segment.ids)} on:mouseleave={() => (active = [])}>{segment.text}</mark>{:else}{segment.text}{/if}{/each}</p>
+					<p data-para={index} class:heading={!!post.source && isHeading(text, index, post.paragraphs)}>{#each segments(text, here) as segment}{#if segment.ids.length}<mark class:active={segment.ids.some(id => active.includes(id))} on:mouseenter={() => (active = segment.ids)} on:mouseleave={() => (active = [])}>{segment.text}</mark>{:else}{segment.text}{/if}{/each}</p>
 					<div class="margin">
 						{#each groups(text, here) as group (group.key)}
 							{@const ids = group.items.map(a => a.id)}
@@ -255,6 +272,8 @@
 
 	.line { display: grid; grid-template-columns: minmax(0, 660px) minmax(0, 280px); gap: 28px; }
 	.line p { margin: 0 0 18px; font-size: 16.5px; line-height: 1.7; }
+	.line p.heading { margin-top: 14px; margin-bottom: 10px; font-size: 18px; line-height: 1.4; font-weight: 650; }
+	.edit-head { margin: 12px 0 16px; font-size: 26px; }
 	mark { background: var(--p-mark); color: inherit; border-radius: 2px; cursor: default; box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--maia-accent) 55%, transparent); }
 	mark.active { background: var(--p-mark-strong); }
 	.margin { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; }
@@ -288,6 +307,7 @@
 
 	@media (max-width: 980px) {
 		.line { grid-template-columns: minmax(0, 1fr); gap: 0; }
-		.margin:not(:empty) { margin: -8px 0 18px; }
+		.margin { margin: -8px 0 18px; }
+		.margin:not(:has(.note)) { display: none; }
 	}
 </style>

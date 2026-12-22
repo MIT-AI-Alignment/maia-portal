@@ -28,3 +28,22 @@ test('a post keeps the date with its link, and only a date', () => {
 	assert.ok(!('date' in post('https://a.com/x', 'soon').source));
 	assert.equal(post(null, '2026-11-22').source, undefined);
 });
+test('a post can be changed by its author and exec, and highlights follow the words', () => {
+	const d = seed(), me = d.people.find(p => p.role === 'organizer'), other = d.people.find(p => p.role === 'member'), exec = d.people.find(p => p.role === 'exec');
+	const ctx = (person, db) => ({ d: db, me: person, uid: ids('n'), now: () => now.toISOString() });
+	let next = ACTIONS.addPost(ctx(me, d), 'T', 'A short summary.\n\nKeep these words.\n\nGone.', 'https://a.com/x', '2026-11-22');
+	const { id } = next.posts[0];
+	for (const [para, start, end] of [[1, 5, 10], [2, 0, 4]]) next = ACTIONS.addAnnotation(ctx(other, next), { postId: id, para, start, end, note: 'n' });
+	assert.equal(ACTIONS.editPost(ctx(other, next), id, 'T', 'Mine now'), undefined);
+	assert.equal(ACTIONS.editPost(ctx(me, next), id, 'T', '  '), undefined);
+	const long = 'word '.repeat(20000).trim();
+	const edited = ACTIONS.editPost(ctx(exec, next), id, 'T2', `One.\n\nTwo.\n\nPlease keep these words.\n\n${long}`, 'https://a.com/x');
+	const post = edited.posts.find(p => p.id === id);
+	assert.equal(post.title, 'T2');
+	assert.equal(post.authorId, me.id);
+	assert.equal(post.paragraphs[3], long, 'a long article is kept whole');
+	assert.equal(post.source.date, '2026-11-22', 'the same link keeps its date');
+	const marks = edited.annotations.filter(a => a.postId === id);
+	assert.deepEqual(marks.map(a => post.paragraphs[a.para].slice(a.start, a.end)), ['these']);
+	assert.equal(ACTIONS.editPost(ctx(me, next), id, 'T', 'x', 'javascript:alert(1)').posts.find(p => p.id === id).source, undefined);
+});

@@ -5,7 +5,7 @@
 // treats its arguments as untrusted.
 import { SCORE_FLOOR, scoreOf } from './karma.ts';
 import { readsFeedback } from './feedback.ts';
-import { AUDIENCES, FEEDBACK_LENGTH, NUDGE_DAYS, mayAnswer, pollOpen, driveFolder, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, REVIEW_STAGES, MEASURES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, can, directsAisf, isExample } from './model.ts';
+import { AUDIENCES, FEEDBACK_LENGTH, NUDGE_DAYS, mayAnswer, pollOpen, driveFolder, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, REVIEW_STAGES, MEASURES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, MAX_POST, can, directsAisf, editsPost, isExample } from './model.ts';
 import { notOpenFor } from './opening.ts';
 import { didAisf, ownDecision, settleDecision } from './decisionRule.ts';
 import { pickStage, settleStage } from './reviewStage.ts';
@@ -155,6 +155,19 @@ const without = (cells: Record<string, Cell>, key: string, value: Cell | undefin
 const validTime = (at: unknown): at is string => typeof at === 'string' && !Number.isNaN(Date.parse(at));
 
 // --- Actions -------------------------------------------------------------------
+
+const postParagraphs = (body: string) => text(body, MAX_POST).split(/\n\s*\n/).map(p => p.trim().replace(/\s+/g, ' ')).filter(Boolean);
+function postSource(url: string | null | undefined, published: string | null | undefined, at: string): Post['source'] {
+	try {
+		// Only web links: a malformed or script link is dropped rather than rendered.
+		const link = url ? new URL(url) : undefined;
+		if (!link || !/^https?:$/.test(link.protocol)) return;
+		const date = publishedDay(published, new Date(at));
+		return { label: link.hostname.replace(/^www\./, ''), url: link.href, ...(date ? { date } : {}) };
+	} catch {
+		return;
+	}
+}
 
 export const ACTIONS = {
 	setRole({ d, me, now }: Ctx, personId: string, role: Role): Out {
@@ -375,21 +388,38 @@ export const ACTIONS = {
 
 	addPost({ d, me, uid, now }: Ctx, title: string, body: string, url?: string | null, published?: string | null): Out {
 		if (!can(me.role, 'post') || !text(title, 200)) return;
-		const paragraphs = text(body, 60000).split(/\n\s*\n/).map(p => p.trim().replace(/\s+/g, ' ')).filter(Boolean);
+		const paragraphs = postParagraphs(body);
 		if (!paragraphs.length) return;
-		let source: Post['source'];
-		try {
-			// Only web links: a malformed or script link is dropped rather than rendered.
-			const link = url ? new URL(url) : undefined;
-			if (link && /^https?:$/.test(link.protocol)) {
-				const date = publishedDay(published, new Date(now()));
-				source = { label: link.hostname.replace(/^www\./, ''), url: link.href, ...(date ? { date } : {}) };
-			}
-		} catch {
-			source = undefined;
-		}
+		const source = postSource(url, published, now());
 		// A post that passes on a link is credited to where it came from, not to whoever shared it.
 		return { ...d, posts: [{ id: uid(), title: text(title, 200), authorId: me.id, createdAt: now(), source, byline: source?.label, paragraphs }, ...d.posts] };
+	},
+
+	/** Whoever posted it, and exec. */
+	editPost({ d, me, now }: Ctx, postId: string, title: string, body: string, url?: string | null, published?: string | null): Out {
+		const post = d.posts.find(p => p.id === postId);
+		if (!post || !editsPost(post, me) || !text(title, 200)) return;
+		const paragraphs = postParagraphs(body);
+		if (!paragraphs.length) return;
+		const link = postSource(url, published, now());
+		// The same link keeps its label and byline, which may have been written by hand.
+		const same = link?.url === post.source?.url;
+		const source = same && post.source ? { ...post.source, ...(link?.date ? { date: link.date } : {}) } : link;
+		// Highlights follow the words they mark; one whose words are gone goes with them.
+		const annotations = d.annotations.flatMap(a => {
+			if (a.postId !== postId) return [a];
+			const old = post.paragraphs[a.para];
+			if (old === undefined) return [];
+			if (paragraphs[a.para] === old) return [a];
+			const moved = paragraphs.indexOf(old);
+			if (moved >= 0) return [{ ...a, para: moved }];
+			const quote = old.slice(a.start, a.end);
+			const para = paragraphs.findIndex(p => p.includes(quote));
+			if (para < 0) return [];
+			const start = paragraphs[para].indexOf(quote);
+			return [{ ...a, para, start, end: start + quote.length }];
+		});
+		return { ...d, annotations, posts: d.posts.map(p => (p.id === postId ? { ...p, title: text(title, 200), source, byline: same ? p.byline : source?.label, paragraphs } : p)) };
 	},
 
 	placeForecast({ d, me, now }: Ctx, questionId: string, p: number): Out {
