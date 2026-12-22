@@ -297,7 +297,7 @@ const NOTE_TOOLS: Anthropic.Tool[] = [
 		input_schema: { type: 'object', additionalProperties: false, required: ['name', 'note'], properties: {
 			name: { type: 'string', description: 'The name as the exec wrote it.' },
 			email: { type: 'string', description: 'One the exec gave, or that of the person they have just picked from those you showed them. Never one you found by name yourself. A Kerberos username is that name @mit.edu.' },
-			maia_id: { type: 'string', description: 'Only for the person they have just picked from those you showed them, when there is no email. Never one you found by name yourself.' },
+			maia_id: { type: 'string', description: 'For the person they have just picked from those you showed them, also when they picked by writing the name or went straight on to a note about one of them. Call person_history with that name first if you do not have it. Never for a name you had not shown them.' },
 			note: { type: 'string', description: "One sentence: who said it, about whom, and their own words in double quotes. When Maya Lin writes \"Ada! can you note that she'd be great at outreach?\", it is: Maya said Ada Okoro \"would be great at outreach\". Quote exactly what they wrote, all of it that is about this person, in the order they wrote it. A word the quote needs to make sense goes in square brackets, such as \"would be great at [outreach]\", and context goes outside the quotes. Outside them never say he or she: use the name, or they. Leave out the request to you, questions and what is about someone else. When what they say is spread over several of their messages, quote each one that holds it, but not one that was only asking or saying they had met." }
 		} }
 	},
@@ -326,7 +326,7 @@ const NOTES_PLACE = `This is #exec-atlas, exec's channel for working with you: q
 - A question or request you could deal with, such as application status, projects, hours, events, AISF, forms or the handbook, is for you: answer it, with buttons, as you would anywhere else.
 - Exec talking to each other, thinking aloud or asking a named person something is not for you: call stay_silent. When it could be either and nothing you can look up would help, stay silent.
 To a note or a look-up of a person, reply in one short line that names the person, such as "Saved for Ada Okoro.", with what still needs doing. The note as saved, where it is kept, a line of their history and any buttons go under it in the same message. Don't repeat, judge or add to what they said about the person.`;
-const NOTES_ELSEWHERE = 'The asker is exec, so you can look someone up with person_history. Use save_person_note only when they ask you to note or record something about a person.';
+const NOTES_ELSEWHERE = 'The asker is exec, so you can look someone up with person_history. Use save_person_note only when they ask you to note or record something about a person. The note itself is shown under your reply, so say in a few words that it is saved for that person and leave out what it says.';
 
 /** What Claude is told about where it was asked. */
 const PLACE: Record<Scope['kind'], string> = {
