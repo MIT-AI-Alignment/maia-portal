@@ -24,7 +24,7 @@ import { chart, chartInWords, type Chart } from '../../portal/atlasChart.ts';
 import { AISF_WEEK, charted, MEASURES, SPANS, type Asked } from '../../portal/atlasHistory.ts';
 import { graphicUrl } from './graphic.ts';
 import { addAddress, findPerson, radarReady, saveNote, type Filed } from './radar.ts';
-import { RADAR, together, type Shown } from '../../portal/radar.ts';
+import { RADAR, together, wroteIn, type Shown } from '../../portal/radar.ts';
 import { WHY_ATLAS } from '../../portal/atlas.ts';
 import { readDrive, reachOf, searchDrive } from '../../portal/askDrive.ts';
 import { readAirtable, WAYS, type Asked as AirtableAsked } from '../../portal/askAirtable.ts';
@@ -292,7 +292,7 @@ const RADAR_TOOLS: Anthropic.Tool[] = [
 		input_schema: { type: 'object', additionalProperties: false, required: ['name', 'note'], properties: {
 			name: { type: 'string', description: 'The name as the exec wrote it.' },
 			email: { type: 'string', description: 'One the exec gave, or that of the person they have just picked from those you showed them. Never one you found by name yourself. A Kerberos username is that name @mit.edu.' },
-			note: { type: 'string', description: "What is to be remembered about this person, in the exec's own words from the new message only. Asked \"Ada! can you note that she'd be great at outreach?\", it is \"she'd be great at outreach\". Leave out the request to you, questions, what is about someone else, and anything from earlier messages, which were dealt with then." }
+			note: { type: 'string', description: "One sentence: who said it, about whom, and their own words in double quotes. When Maya Lin writes \"Ada! can you note that she'd be great at outreach?\", it is: Maya said Ada Okoro \"would be great at outreach\". Quote exactly what they wrote, all of it that is about this person, in the order they wrote it. A word the quote needs to make sense goes in square brackets, such as \"would be great at [outreach]\", and context goes outside the quotes. Outside them never say he or she: use the name, or they. Leave out the request to you, questions and what is about someone else. When what they say is spread over several of their messages, quote each one that holds it, but not one that was only asking or saying they had met." }
 		} }
 	},
 	{
@@ -314,7 +314,7 @@ const STAY_SILENT: Anthropic.Tool = {
 	input_schema: { type: 'object', additionalProperties: false, properties: {} }
 };
 const RADAR_PLACE = `This is #exec-atlas, exec's channel for working with you: questions about anything you can look up, changes to the portal, and notes about promising people they have met. You get every message, usually without a mention of you, so tell which of these it is.
-- A message that says what someone other than the writer is like, does or would be good for is a note: save it with save_person_note, without asking first. What the writer says about themselves is not. An earlier message can tell you who is meant, but never adds to the note.
+- A message that says what someone other than the writer is like, does or would be good for is a note: save it with save_person_note, without asking first. What the writer says about themselves is not. An earlier message can tell you who is meant, and is quoted only when it holds part of what is being noted.
 - A name alone, a question about someone, or only that they met someone, is a look-up: use person_history, and save nothing.
 - An email sent after a note, in the channel or a thread, belongs to the person that note is about: use person_history, then add_person_email.
 - A question or request you could deal with, such as application status, projects, hours, events, AISF, forms or the handbook, is for you: answer it, with buttons, as you would anywhere else.
@@ -511,7 +511,7 @@ export async function answer(event: SlackEvent) {
 		let filed: Filed;
 		if (call.name === 'save_person_note') {
 			const from = (await slack('chat.getPermalink', { channel: event.channel, message_ts: event.ts }).catch(() => undefined))?.permalink;
-			filed = await saveNote({ name: person.name, slack: event.user! }, call.input as Parameters<typeof saveNote>[1], from, now, few);
+			filed = await saveNote({ name: person.name, slack: event.user!, wrote: [event.text!, ...wroteIn(messages.flatMap(one => (one.role === 'user' && typeof one.content === 'string' ? [one.content] : [])), person.name)] }, call.input as Parameters<typeof saveNote>[1], from, now, few);
 		} else filed = call.name === 'person_history' ? await findPerson(call.input as Parameters<typeof findPerson>[0], few) : await addAddress(call.input as Parameters<typeof addAddress>[0], few);
 		if (filed.shown) found.push(filed.shown);
 		return filed.text;

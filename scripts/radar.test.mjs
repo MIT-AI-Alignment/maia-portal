@@ -1,7 +1,7 @@
 // #exec-atlas: who a name could mean, and how someone's past is shown (src/lib/portal/radar.ts). Every name is made up.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { about, card, choose, lastActive, pastLines, possible, savedNote, short, together } from '../src/lib/portal/radar.ts';
+import { about, card, choose, lastActive, misquoted, pastLines, possible, savedNote, short, together, wroteIn } from '../src/lib/portal/radar.ts';
 
 const people = ['Michael Okafor', 'Mina Okafor', 'Sam Lindqvist', 'José Alvarez Ruiz', 'Sam Tan'].map((name, i) => ({ name, record: `rec${i}`, maiaId: `M9000${i}`, emails: [] }));
 const names = asked => possible(people, asked).map(p => p.name);
@@ -93,4 +93,21 @@ test('one person of a name is a yes or no question', () => {
 	const [asked, actions] = choose('recN', 'Sam Tan', [people[4]], 'U1');
 	assert.equal(asked.text.text, 'Is it this person? Sam Tan');
 	assert.deepEqual(actions.elements.map(e => e.text.text), ['Yes', 'Someone New', 'Drop Note']);
+});
+
+test('a note quotes what was written, with anything else in brackets', () => {
+	const wrote = ["ada okoro! can you make a note that she’d be a great fit for leading AISF? she's kind"];
+	const wrong = note => misquoted(note, wrote);
+	assert.equal(wrong('Sam said Ada Okoro "would be a great fit for leading AISF"'), undefined);
+	assert.equal(wrong('Sam said Ada “[would] be a great fit for leading [the fellowship]”.'), undefined);
+	assert.equal(wrong('Sam said Ada "would be a great fit for leading AISF" and "is kind"'), undefined);
+	assert.match(wrong('Sam said Ada would be great'), /no quote/);
+	assert.match(wrong('Sam said Ada "would be perfect for leading AISF"'), /did not write/);
+	assert.match(wrong('Sam said Ada "would be a great leading AISF"'), /did not write/, 'words left out are marked');
+	assert.match(wrong('Sam said she "would be a great fit for leading AISF"'), /he or she/);
+});
+
+test('only what the writer wrote can be quoted as theirs', () => {
+	const turns = ['[Sam Tan, Dec 1, 6:10 PM]\nmet Ada\nat a social\n\n[Mina Okafor, Dec 1, 6:11 PM]\nshe is sharp', '<shown>\n[x]\n</shown>\n\nThe new message, the only one to act on.\n[Sam Tan, Dec 1, 6:12 PM]\nshe wants to facilitate'];
+	assert.deepEqual(wroteIn(turns, 'Sam Tan'), ['met Ada\nat a social', 'she wants to facilitate']);
 });

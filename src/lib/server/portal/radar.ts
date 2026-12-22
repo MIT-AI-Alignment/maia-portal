@@ -9,7 +9,7 @@
 // MAIA People base can read them there. Needs PORTAL_PEOPLE_TOKEN with write access to that base.
 import { env } from '$env/dynamic/private';
 import { dayKey } from '../../portal/format.ts';
-import { about, card, choose, escaped, lastActive, pastLines, possible, savedNote, short, type Past, type RadarNote, type RadarPerson, type Shown } from '../../portal/radar.ts';
+import { about, card, choose, escaped, lastActive, misquoted, pastLines, possible, savedNote, short, type Past, type RadarNote, type RadarPerson, type Shown } from '../../portal/radar.ts';
 import { sql } from './db.ts';
 import { historyOf, quote, recordsOf } from './maiaPeople.ts';
 import { BASE, HISTORY, INVOLVEMENT, PEOPLE, airtable, list } from './maiaBase.ts';
@@ -161,10 +161,11 @@ export async function findPerson(asked: { name?: string; email?: string; maia_id
 }
 
 /** Saves one note about one person, and links it when an address says who it is. */
-export async function saveNote(by: { name: string; slack: string }, asked: { name?: string; email?: string; note?: string }, from: string | undefined, now: Date, few: boolean): Promise<Filed> {
-	const [name, said, email] = [asked.name?.trim() ?? '', asked.note?.trim() ?? '', address(asked.email)];
-	const note = said && said[0].toUpperCase() + said.slice(1);
+export async function saveNote(by: { name: string; slack: string; wrote: string[] }, asked: { name?: string; email?: string; note?: string }, from: string | undefined, now: Date, few: boolean): Promise<Filed> {
+	const [name, note, email] = [asked.name?.trim() ?? '', asked.note?.trim() ?? '', address(asked.email)];
 	if (!name || !note) return { text: 'Not saved. Ask who it is about and what they want to say.' };
+	const wrong = misquoted(note, by.wrote);
+	if (wrong) return { text: `Not saved: ${wrong} Call save_person_note again with that put right.` };
 	if (asked.email?.trim() && !email) return { text: 'Not saved: that is not a full email address. Ask for it again, or save without it.' };
 	const [exact, named] = await Promise.all([email ? byAddress(email) : [], byName(name)]);
 	const { records: [row] } = (await airtable(NOTES, { method: 'POST', body: JSON.stringify({ records: [{ fields: {
