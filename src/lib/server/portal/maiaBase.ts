@@ -6,7 +6,7 @@ export const INVOLVEMENT = `${BASE}/tblJ6u9Y7XQgLeXni`;
 export const PEOPLE = `${BASE}/tblNp7yj8b90SOEXk`;
 export const HISTORY = `${BASE}/tblJkAJFjLUfOyBLt`;
 
-type Row = { id: string; fields: Record<string, unknown> };
+type Row = { id: string; createdTime?: string; fields: Record<string, unknown> };
 
 export async function airtable(url: string | URL, init: RequestInit = {}) {
 	const response = await fetch(url, { ...init, headers: headers(), signal: AbortSignal.timeout(15000) });

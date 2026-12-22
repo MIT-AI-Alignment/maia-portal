@@ -11,8 +11,8 @@ export type RadarPerson = {
 	record: string; maiaId: string; name: string; emails: string[]; kerberos?: string;
 	classYear?: number; gradYear?: number; degree?: string; major?: string; standing?: string;
 };
-/** A row of Prospects that exec wrote from #exec-atlas. */
-export type RadarNote = { id: string; name: string; note: string; by: string; date: string; person?: string };
+/** A row of Exec Notes, written from #exec-atlas. `email` is kept until the note is linked to someone. */
+export type RadarNote = { id: string; name: string; note: string; by: string; date: string; person?: string; link?: string; email?: string };
 export type Past = { kind: string; program?: string; term?: string; date?: string; detail?: string };
 export type Held = { role: string; term: string; program?: string };
 
@@ -115,8 +115,8 @@ export function pastLines(rows: Past[], roles: Held[], most = 6): string[] {
 }
 
 /** What one look-up or note puts under a reply: people, or a question about a note. `asked` is the name it searched for
- * when several people fit, so they are only candidates; `name` is who a question is about. */
-export type Shown = { people?: { record: string; name: string; blocks: Block[] }[]; asked?: string; question?: Block[]; name?: string };
+ * when several people fit, so they are only candidates; `name` is who a question is about. `saved` is the note just saved. */
+export type Shown = { saved?: Block[]; people?: { record: string; name: string; blocks: Block[] }[]; asked?: string; question?: Block[]; name?: string };
 
 /** Everything the look-ups for one reply found, as it is shown: each person once, and no candidates for a name once
  * another look-up said who it was. */
@@ -124,13 +124,35 @@ export function together(found: Shown[]): Block[] {
 	const known = found.flatMap(one => (one.asked ? [] : [...(one.people ?? []), ...(one.name ? [{ name: one.name }] : [])]));
 	const kept = found.filter(one => !one.asked || !possible(known, one.asked).length);
 	const people = new Map(kept.flatMap(one => one.people ?? []).map(person => [person.record, person.blocks]));
-	const parts = [...people.values(), ...kept.flatMap(one => (one.question ? [one.question] : []))];
+	const parts = [
+		// The note just saved comes before whoever it is about, also when they were looked up as well.
+		...[...people].map(([record, blocks]) => [...kept.flatMap(one => (one.people?.some(person => person.record === record) ? one.saved ?? [] : [])), ...blocks]),
+		...kept.flatMap(one => (one.people || !(one.saved || one.question) ? [] : [[...(one.saved ?? []), ...(one.question ?? [])]]))
+	];
 	return parts.flatMap((blocks, i) => (i ? [{ type: 'divider' }, ...blocks] : blocks));
 }
 
 export const escaped = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
 const said = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
+
+/** Words alone, to tell whether a quote was really written: he'd and he would are the same. */
+const spoken = (text: string) => ` ${text.toLowerCase().replace(/&amp;/g, '&').replace(/[\u2018\u2019]/g, "'").replace(/n't\b/g, ' not').replace(/'d\b/g, ' would').replace(/'ll\b/g, ' will').replace(/'re\b/g, ' are').replace(/'ve\b/g, ' have').replace(/'m\b/g, ' am').replace(/'s\b/g, ' is').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+const QUOTE = /[\u201c"]([^\u201c\u201d"]+)[\u201d"]/g;
+/** What is wrong with a note, or nothing. It has to quote whoever wrote it, word for word but for what is in square
+ * brackets, and outside the quotes it may not guess at he or she. `wrote` is what they wrote. */
+export function misquoted(note: string, wrote: string[]): string | undefined {
+	const quotes = [...note.matchAll(QUOTE)].map(match => match[1]);
+	if (!quotes.length) return 'it has no quote. Put their own words in double quotes, with who said it and about whom around them.';
+	const said = wrote.map(spoken);
+	for (const quote of quotes) for (const part of quote.split(/\[[^\]]*\]|\u2026|\.{3}/)) {
+		const words = spoken(part);
+		if (words.trim() && !said.some(text => text.includes(words))) return `they did not write "${part.trim()}". Quote only words they wrote, in order, and put anything else in square brackets or outside the quotes.`;
+	}
+	if (/\b(he|she|him|her|his|hers)\b/i.test(note.replace(QUOTE, ''))) return 'outside the quotes it says he or she. Use the name, or they.';
+}
+/** What one person wrote in the conversation Claude is given, where each message is headed with its writer's name and the time. */
+export const wroteIn = (turns: string[], name: string) => turns.flatMap(turn => turn.split(/\n(?=\[[^\]\n]+\]\n)|\n\n(?=[(<])/).filter(part => part.trimStart().startsWith(`[${name},`)).map(part => part.slice(part.indexOf(']') + 1).trim()));
 
 type Block = Record<string, unknown>;
 const section = (text: string): Block => ({ type: 'section', text: { type: 'mrkdwn', text: cut(text, 2900) } });
@@ -151,18 +173,26 @@ export function card(p: RadarPerson, past: string[], notes: RadarNote[], links: 
 /** A person in a few lines with a button to their profile, for a reply in the channel: the newest of their past and of what exec said. */
 export function short(p: RadarPerson, past: string[], notes: RadarNote[], links: { label: string; url: string }[]): Block {
 	const who = [`*${escaped(p.name)}*`, escaped(about(p))].filter(Boolean).join(', ');
-	const earlier = notes.slice(0, 2).map(n => `${escaped(n.by)}, ${said(n.date)}: ${escaped(cut(n.note, 200))}`);
+	const earlier = notes.slice(0, 2).map(n => `Earlier note by ${escaped(n.by)}, ${said(n.date)}: ${escaped(cut(n.note, 200))}`);
 	return {
-		...section([who, past.length ? past.slice(0, 2).map(escaped).join('. ') : 'Nothing on file with MAIA yet', ...earlier, ...(notes.length > 2 ? [`${notes.length - 2} more earlier ${notes.length === 3 ? 'note' : 'notes'}`] : [])].join('\n')),
+		...section([who, past.length ? past.slice(0, 2).map(escaped).join('. ') : 'Nothing on file with MAIA yet', ...earlier, ...(notes.length > 2 ? [`${notes.length - 2} more ${notes.length === 3 ? 'note' : 'notes'}`] : [])].join('\n')),
 		...(links[0] ? { accessory: button(links[0].label, `link:${p.maiaId}:short`, { url: links[0].url }) } : {})
 	};
 }
 
-/** Asks whoever wrote a note, already saved as row `noteId` of Prospects, which person they mean. Each answer is a button; `u` is the only account that may press it. */
+/** A note just saved, word for word, with a button to where it can be read and a line saying where that is. */
+export const savedNote = (note: string, url: string, where?: string): Block[] => [
+	{ ...section(escaped(cut(note, 1500)).split('\n').map(line => `> ${line}`).join('\n')), accessory: button('See Note', 'link:note', { url }) },
+	...(where ? [{ type: 'context', elements: [{ type: 'mrkdwn', text: where }] }] : [])
+];
+
+/** Asks whoever wrote a note, already saved as row `noteId` of Exec Notes, which person they mean. Each answer is a button; `u` is the only account that may press it. */
 export const choose = (noteId: string, name: string, people: RadarPerson[], asker: string): Block[] => [
-	section([`Which *${escaped(name)}* is this?`, ...people.map(p => `• ${escaped([p.name, about(p), p.emails[0]].filter(Boolean).join(', '))}`)].join('\n')),
+	section(people.length === 1
+		? `Is it this person? ${escaped([people[0].name, about(people[0]), people[0].emails[0]].filter(Boolean).join(', '))}`
+		: [`Which *${escaped(name)}* is this?`, ...people.map(p => `• ${escaped([p.name, about(p), p.emails[0]].filter(Boolean).join(', '))}`)].join('\n')),
 	{ type: 'actions', block_id: `radar:${noteId}`, elements: [
-		...people.map((p, i) => button(people.filter(one => one.name === p.name).length > 1 ? `${p.name}, ${about(p) || p.maiaId}` : p.name, `radar:is:${i}`, { value: JSON.stringify({ note: noteId, record: p.record, u: asker }) })),
+		...people.map((p, i) => button(people.length === 1 ? 'Yes' : people.filter(one => one.name === p.name).length > 1 ? `${p.name}, ${about(p) || p.maiaId}` : p.name, `radar:is:${i}`, { value: JSON.stringify({ note: noteId, record: p.record, u: asker }) })),
 		button('Someone New', 'radar:new', { value: JSON.stringify({ note: noteId, u: asker }) }),
 		button('Drop Note', 'radar:drop', { value: JSON.stringify({ note: noteId, u: asker }) })
 	] }
