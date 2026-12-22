@@ -3,29 +3,35 @@
 import { stageOf } from './reviewStage.ts';
 import type { Database, MembershipApplication, Stance } from './model.ts';
 
-/** What each rating counts for in the average. One Strong accept accepts without an average. */
-export const RATING_POINTS: Record<Exclude<Stance, 'Strong accept'>, number> = { Accept: 1, Indifferent: 0, 'Weak reject': -1, Reject: -2 };
-/** How many ratings a decision needs when nobody gave a Strong accept. */
-export const RATINGS_NEEDED = 2;
-export const ACCEPT_FROM = 0.5;
-export const AISF_FROM = -0.5;
+/** Which way each rating leans. Weak reject and Reject agree with each other. One Strong accept accepts alone, so it has none.
+ * Interview and older options do not count. */
+const SIDES: Record<Exclude<Stance, 'Strong accept'>, 'for' | 'neutral' | 'against'> = { Accept: 'for', Indifferent: 'neutral', 'Weak reject': 'against', Reject: 'against' };
 
 type Reviews = Pick<MembershipApplication, 'reviews'>;
 
-/** The average of the ratings that count. Interview and other older options are not on the scale and are left
- * out, and so is Strong accept. Undefined with nothing to average. */
-export function average({ reviews }: Reviews): number | undefined {
-	const points = reviews.map(review => (RATING_POINTS as Record<string, number>)[review.stance]).filter(n => n !== undefined);
-	return points.length ? points.reduce((sum, n) => sum + n, 0) / points.length : undefined;
+/** The decision the ratings give: undefined with fewer than two of them, 'split' while they need another opinion.
+ * The side most ratings are on decides. A Reject settles a tie that has no Accept in it. */
+function verdict({ reviews }: Reviews, didAisf: boolean): 'Accept' | 'AISF accept' | 'Reject' | 'split' | undefined {
+	const gave = (stance: Stance) => reviews.some(review => review.stance === stance);
+	if (gave('Strong accept')) return 'Accept';
+	const sides = reviews.map(review => (SIDES as Record<string, string>)[review.stance]).filter(Boolean);
+	if (sides.length < 2) return undefined;
+	const [yes, neutral, no] = ['for', 'neutral', 'against'].map(side => sides.filter(s => s === side).length);
+	if (yes > neutral && yes > no) return 'Accept';
+	if (no > yes && no > neutral) return 'Reject';
+	if (neutral > yes && neutral > no) return didAisf ? 'Reject' : 'AISF accept';
+	return !yes && gave('Reject') ? 'Reject' : 'split';
 }
 
-/** The decision the ratings give, or undefined while there are too few. */
+/** The decision the ratings give, or undefined while there are too few or they are split. */
 export function ruledDecision(m: Reviews, didAisf: boolean): string | undefined {
-	if (m.reviews.some(review => review.stance === 'Strong accept')) return 'Accept';
-	if (m.reviews.filter(review => review.stance in RATING_POINTS).length < RATINGS_NEEDED) return undefined;
-	const mean = average(m)!;
-	return mean >= ACCEPT_FROM ? 'Accept' : mean >= AISF_FROM && !didAisf ? 'AISF accept' : 'Reject';
+	const given = verdict(m, didAisf);
+	return given === 'split' ? undefined : given;
 }
+
+/** Whether the ratings are split, so nothing is decided until someone else rates the application or picks a decision. */
+export const needsOpinion = (m: MembershipApplication): boolean =>
+	m.status === 'pending' && !m.airtable?.final && !['Interviewing', 'Finalized'].includes(stageOf(m)) && verdict(m, false) === 'split';
 
 /** Whether the applicant has been in AISF, as a fellow or a facilitator, this term or before. Applying, or being
  * accepted and not coming, does not count. */
