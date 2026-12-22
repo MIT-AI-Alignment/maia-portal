@@ -1,9 +1,8 @@
 <script lang="ts">
 	import DateField from '$lib/portal/components/DateField.svelte';
-	import Select from '$lib/portal/components/Select.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import { askPoll, closePoll, db, me, removePoll, votePoll } from '$lib/portal/store';
-	import { AUDIENCES, ROLES, can, mayAnswer, pollOpen, tally, type Poll, type Role } from '$lib/portal/model';
+	import { AUDIENCES, audienceOf, can, inAudience, mayAnswer, pollOpen, tally, type PollAudience } from '$lib/portal/model';
 	import { shortDay } from '$lib/portal/format';
 
 	/** Set by the forum page's New poll button; cleared here when the poll is posted or cancelled. */
@@ -16,10 +15,10 @@
 	$: closedPolls = $db.polls.filter(p => !pollOpen(p, nowIso));
 	const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-	// Anyone asks a poll, for their own role and up or a lower one.
-	$: audiences = AUDIENCES.filter(a => ROLES[a.value].rank <= ROLES[person.role].rank);
+	// Anyone asks a poll, to an audience they are in themselves.
+	$: audiences = AUDIENCES.filter(a => inAudience(a.value, person));
 	const tomorrow = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
-	const blankPoll = () => ({ title: '', detail: '', options: ['', ''], audience: 'fellow' as Role, closes: '' });
+	const blankPoll = () => ({ title: '', detail: '', options: ['', ''], audience: 'everyone' as PollAudience, closes: '' });
 	let poll = blankPoll();
 	let problem = '';
 	function ask() {
@@ -32,8 +31,6 @@
 		problem = '';
 		asking = false;
 	}
-	const pickAudience = (value: unknown) => (poll.audience = value as Role);
-	const audienceOf = (item: Poll) => AUDIENCES.find(a => a.value === item.audience)?.label ?? '';
 </script>
 
 {#if asking}
@@ -59,7 +56,14 @@
 				<textarea class="p-input" rows="2" bind:value={poll.detail} maxlength="1000"></textarea>
 			</label>
 			<div class="askrow">
-				<div class="p-field"><span>Who can respond</span><Select value={poll.audience} label="Who can respond" options={audiences} on:change={event => pickAudience(event.detail)} /></div>
+				<div class="p-field">
+					<span id="who-responds">Who can respond</span>
+					<div class="who" role="radiogroup" aria-labelledby="who-responds">
+						{#each audiences as option (option.value)}
+							<label class:on={poll.audience === option.value} title={option.note}><input type="radio" name="audience" value={option.value} bind:group={poll.audience} />{option.label}</label>
+						{/each}
+					</div>
+				</div>
 				<div class="p-field"><span>Closes (optional)</span><DateField min={tomorrow} bind:value={poll.closes} label="Closes" /></div>
 			</div>
 			{#if problem}<p class="p-error" role="alert">{problem}</p>{/if}
@@ -77,15 +81,17 @@
 		{@const total = counts.reduce((sum, n) => sum + n, 0)}
 		{@const picked = item.votes[person.id]}
 		{@const shown = picked !== undefined}
+		{@const audience = audienceOf(item)}
 		<article class="p-card" id={item.id}>
+			<p class="audience" title={audience.note}>{audience.label}</p>
 			<div class="p-pad">
 				<h3 class="title">{item.title}</h3>
-				<p class="p-small p-muted meta">{audienceOf(item)}{#if item.closes}, closes {shortDay(item.closes)}{/if}, asked by <Who id={item.authorId} fallback="a member" /></p>
+				<p class="p-small p-muted meta">{#if item.closes}Closes {shortDay(item.closes)}, asked by{:else}Asked by{/if} <Who id={item.authorId} fallback="a member" /></p>
 				{#if item.detail}<p class="p-small p-muted detail">{item.detail}</p>{/if}
 				<ul class="answers">
 					{#each item.options as option, index}
 						<li>
-							<button type="button" class="answer" class:mine={picked === index} disabled={!mayAnswer(item, person.role)}
+							<button type="button" class="answer" class:mine={picked === index} disabled={!mayAnswer(item, person)}
 								title={picked === index ? 'Your answer' : shown ? 'Change your answer to this' : 'Answer with this'} aria-pressed={picked === index}
 								on:click={() => votePoll(item.id, index)}>
 								{#if shown}<span class="fill" style="width: {total ? (counts[index] / total) * 100 : 0}%"></span>{/if}
@@ -117,10 +123,12 @@
 		{#each closedPolls as item (item.id)}
 			{@const counts = tally(item)}
 			{@const total = counts.reduce((sum, n) => sum + n, 0)}
+			{@const audience = audienceOf(item)}
 			<article class="p-card" id={item.id}>
+				<p class="audience past" title={audience.note}>{audience.label}</p>
 				<div class="p-pad">
 					<h3 class="title">{item.title}</h3>
-					<p class="p-small p-muted meta">{audienceOf(item)}, closed {shortDay(item.closedAt ?? item.closes ?? '')}, asked by <Who id={item.authorId} fallback="a member" /></p>
+					<p class="p-small p-muted meta">Closed {shortDay(item.closedAt ?? item.closes ?? '')}, asked by <Who id={item.authorId} fallback="a member" /></p>
 					<ul class="answers">
 						{#each item.options as option, index}
 							<li class="answer still" class:mine={item.votes[person.id] === index} title={item.votes[person.id] === index ? 'Your answer' : undefined}>
@@ -142,7 +150,18 @@
 
 <style>
 	.ask { max-width: 720px; margin-bottom: 20px; }
-	.askrow { display: grid; grid-template-columns: 220px 200px; gap: 16px; }
+	.askrow { display: grid; grid-template-columns: minmax(0, 360px) 200px; gap: 16px; }
+	/* The dark theme's purple is too light under white text, so the bars take a deeper one. */
+	.who, .audience { --bar: var(--maia-accent); }
+	:global(.dark) .who, :global(.dark) .audience { --bar: color-mix(in srgb, var(--maia-accent) 78%, #000); }
+	/* One bar, split into the audiences; the chosen one is filled. */
+	.who { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border: 1px solid var(--maia-border); border-radius: 6px; overflow: hidden; background: var(--maia-canvas); }
+	.who label { position: relative; display: flex; align-items: center; justify-content: center; min-height: 38px; padding: 6px 8px; font-size: 14px; font-weight: 600; color: var(--maia-muted); cursor: pointer; transition: background-color 140ms ease, color 140ms ease; }
+	.who label + label { border-left: 1px solid var(--maia-border); }
+	.who label:hover { color: var(--maia-ink); }
+	.who label.on { background: var(--bar); color: #fff; }
+	.who input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+	.who label:has(:focus-visible) { outline: 2px solid var(--maia-accent); outline-offset: -4px; }
 	.askbuttons { display: flex; gap: 8px; }
 	.options { display: flex; flex-direction: column; gap: 6px; }
 	.option { display: flex; gap: 6px; align-items: center; }
@@ -154,6 +173,9 @@
 	.polls article { scroll-margin-top: 72px; }
 	.polls > .p-empty, .closed { grid-column: 1 / -1; }
 	.closed { margin: 12px 0 0; }
+	/* Who a poll is for: a bar across the top of its card, paler once the poll has closed. */
+	.audience { margin: 0; padding: 5px 16px; border-radius: calc(var(--p-radius) - 1px) calc(var(--p-radius) - 1px) 0 0; background: var(--bar); color: #fff; font-size: 13px; font-weight: 600; }
+	.audience.past { background: var(--p-mark); color: var(--maia-ink); }
 	.title { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.35; text-transform: none; letter-spacing: 0; }
 	.meta { margin: 4px 0 0; }
 	.detail { margin: 8px 0 0; white-space: pre-wrap; }

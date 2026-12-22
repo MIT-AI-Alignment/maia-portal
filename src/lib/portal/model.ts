@@ -272,13 +272,14 @@ export type Question = {
 
 export type Forecast = { questionId: string; personId: string; p: number; at: string };
 
-/** A question with a few answers to pick from and no right one. `audience` is the lowest role that may respond. */
+/** A question with a few answers to pick from and no right one. */
 export type Poll = {
 	id: string;
 	title: string;
 	detail?: string;
 	options: string[];
-	audience: Role;
+	/** Read it with `audienceOf`: polls from before 22 Dec 2026 hold a role. */
+	audience: PollAudience | Role;
 	authorId: string;
 	at: string;
 	/** When it stops taking answers, if a day was set. */
@@ -288,11 +289,20 @@ export type Poll = {
 	/** Each person's answer: the option's place in the list. People are sent their own answer by name and everyone else's without one. */
 	votes: Record<string, number>;
 };
-export const AUDIENCES: { value: Role; label: string }[] = [
-	{ value: 'fellow', label: 'Fellows and up' }, { value: 'member', label: 'Members and up' },
-	{ value: 'organizer', label: 'Organizers and up' }, { value: 'exec', label: 'Exec only' }
+/** Who a poll is for: everyone with an account, or without affiliates and alums, or organizers and exec. */
+export type PollAudience = 'everyone' | 'fellows' | 'organizers';
+export const AUDIENCES: { value: PollAudience; label: string; note: string }[] = [
+	{ value: 'everyone', label: 'Everyone', note: 'Everyone in the community can respond, affiliates included' },
+	{ value: 'fellows', label: 'Fellows', note: 'Active fellows, members, organizers and exec can respond' },
+	{ value: 'organizers', label: 'Organizers', note: 'Organizers and exec can respond' }
 ];
-export const mayAnswer = (poll: Poll, role: Role) => ROLES[role].rank >= ROLES[poll.audience].rank;
+/** Polls used to name the lowest role that could respond, and fellow, the lowest, meant everyone. */
+export const audienceOf = (poll: Poll) =>
+	AUDIENCES.find(a => a.value === (poll.audience === 'fellow' ? 'everyone' : poll.audience)) ?? AUDIENCES[2];
+/** Whether someone is in an audience. An affiliate or alum counts only as part of everyone, whatever role they had. */
+export const inAudience = (audience: PollAudience, person: Person) =>
+	audience === 'everyone' || person.role === 'exec' || (standing(person) === 'active' && (audience === 'fellows' || can(person.role, 'register')));
+export const mayAnswer = (poll: Poll, person: Person) => inAudience(audienceOf(poll).value, person);
 export const pollOpen = (poll: Poll, now: string) => !poll.closedAt && (!poll.closes || Date.parse(poll.closes) > Date.parse(now));
 /** How many picked each option, in the order of the options. */
 export const tally = (poll: Poll) => poll.options.map((_, index) => Object.values(poll.votes).filter(vote => vote === index).length);

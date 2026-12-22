@@ -35,7 +35,7 @@ export function view(all: Database, me: Person): Database {
 		// Which thank-yous and feedback there are is told only to whoever is sent them, so their hearts are too.
 		hearts: heartsFor(d.hearts, thanks, feedback),
 		// A poll goes to the people it is for, whoever asked it and exec. Everyone's answers but your own are sent without names.
-		polls: d.polls.filter(p => mayAnswer(p, me.role) || p.authorId === me.id || exec).map(p => ({
+		polls: d.polls.filter(p => mayAnswer(p, me) || p.authorId === me.id || exec).map(p => ({
 			...p,
 			votes: Object.fromEntries(Object.entries(p.votes).map(([id, option], index) => [id === me.id ? id : `answer-${index}`, option]))
 		})),

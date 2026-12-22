@@ -24,7 +24,7 @@
 	$: canAskQuestion = can($me?.role, 'jobs');
 	const INTRO: Record<Tab, string> = {
 		posts: 'Post any article you find interesting: paste its link and the post fills itself in. Everyone can comment, highlight passages and react to what others marked.',
-		polls: 'Ask a question with a few answers to pick from, open to a role and up. Results show once you answer.',
+		polls: 'Ask a question with a few answers to pick from, for everyone, fellows or organizers. Results show once you answer.',
 		forecasts: 'Yes-or-no questions about AI and MAIA. Give each one a probability, which you can change until the question closes. When it resolves, your forecast is scored against everyone else’s.'
 	};
 	// The tab is kept in the address, so a link or a reload opens the same one.

@@ -11,6 +11,7 @@ import { seed } from './seed';
 import { NO_TEXTS, joinApplications, joinMembership, type Parts, type Tags, type Texts } from './parts';
 import { ACTIONS, ids, isMitEmail, type ActionName, type Ctx } from './actions';
 import type {
+	PollAudience,
 	Annotation, CardStatus, Cell, ChartSpec, ColumnType, Contact, Database, Decision, PairingKind, Person, Project, ProjectFacts, RegisterStatus, Role,
 	ReactionKey, Stance, WeeklyForm,
 	Standing, PageKind
@@ -252,7 +253,7 @@ export const placeForecast = (questionId: string, p: number) => run('placeForeca
 export const askQuestion = (question: { title: string; detail: string; closes: string; topic: 'AI' | 'MAIA' }) => run('askQuestion', question).error;
 export const removeQuestion = (questionId: string) => void run('removeQuestion', questionId);
 /** Returns a message when the poll is refused. */
-export const askPoll = (poll: { title: string; detail?: string; options: string[]; audience: Role; closes?: string }) => run('askPoll', poll).error;
+export const askPoll = (poll: { title: string; detail?: string; options: string[]; audience: PollAudience; closes?: string }) => run('askPoll', poll).error;
 export const thank = (toId: string, words: string, named: boolean) => run('thank', toId, words, named).error;
 export const votePoll = (pollId: string, option: number) => void run('votePoll', pollId, option);
 export const closePoll = (pollId: string) => void run('closePoll', pollId);
