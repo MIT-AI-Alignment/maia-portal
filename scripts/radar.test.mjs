@@ -1,7 +1,7 @@
 // #exec-atlas: who a name could mean, and how someone's past is shown (src/lib/portal/radar.ts). Every name is made up.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { about, card, choose, lastActive, pastLines, possible, short, together } from '../src/lib/portal/radar.ts';
+import { about, card, choose, lastActive, pastLines, possible, savedNote, short, together } from '../src/lib/portal/radar.ts';
 
 const people = ['Michael Okafor', 'Mina Okafor', 'Sam Lindqvist', 'José Alvarez Ruiz', 'Sam Tan'].map((name, i) => ({ name, record: `rec${i}`, maiaId: `M9000${i}`, emails: [] }));
 const names = asked => possible(people, asked).map(p => p.name);
@@ -39,7 +39,7 @@ test('a card shows notes safely, and a question can only be answered by whoever 
 test('in the channel a person is a few lines and one button', () => {
 	const note = (n, date) => ({ id: `rec${n}`, name: 'x', note: `Note ${n} <!here>`, by: 'Ada', date });
 	const block = short({ ...people[0], classYear: 2029 }, ["Fellow, FA'26", "AISF FA'26: applied", 'older'], [note(3, '2026-11-05'), note(2, '2026-11-04'), note(1, '2026-11-03')], [{ label: 'Open Profile', url: 'https://portal.example/' }, { label: 'Open in Airtable', url: 'https://airtable.example/' }]);
-	assert.equal(block.text.text, "*Michael Okafor*, Class of 2029\nFellow, FA'26. AISF FA'26: applied\nAda, Nov 5, 2026: Note 3 &lt;!here&gt;\nAda, Nov 4, 2026: Note 2 &lt;!here&gt;\n1 more earlier note");
+	assert.equal(block.text.text, "*Michael Okafor*, Class of 2029\nFellow, FA'26. AISF FA'26: applied\nEarlier note by Ada, Nov 5, 2026: Note 3 &lt;!here&gt;\nEarlier note by Ada, Nov 4, 2026: Note 2 &lt;!here&gt;\n1 more note");
 	assert.equal(block.accessory.text.text, 'Open Profile');
 	assert.match(short(people[0], [], [], []).text.text, /Nothing on file with MAIA yet$/);
 });
@@ -76,4 +76,15 @@ test('newest first, for a person and between people', () => {
 	assert.equal(lastActive([{ kind: 'Applied', term: 'SP26' }, { kind: 'Attended', term: 'FA25', date: '2025-10-02' }]), '2026-02-01');
 	assert.equal(lastActive([{ kind: 'Applied', date: '2024-02-01' }, { kind: 'Other', date: '2026-12-03' }]), '2024-02-01', 'being mailed is not activity');
 	assert.equal(lastActive([]), '');
+});
+
+test('a saved note is quoted before the person, also when they were looked up as well', () => {
+	const note = savedNote("she'd be <great>\nat outreach", 'https://portal.example/', 'Saved in MAIA People.');
+	assert.equal(note[0].text.text, "> she'd be &lt;great&gt;\n> at outreach");
+	assert.equal(note[0].accessory.text.text, 'See Note');
+	const saved = [{ type: 'section', text: 'note' }];
+	assert.deepEqual(words(together([{ saved, people: [shownAs(4)] }, { people: [shownAs(4, 'again')] }])), ['note', 'again']);
+	assert.deepEqual(words(together([{ saved, people: [shownAs(4)] }, { saved: [{ type: 'section', text: 'second' }], people: [shownAs(4)] }])), ['note', 'second', 'Sam Tan']);
+	assert.deepEqual(words(together([{ saved, name: 'Priya', question: [{ type: 'section', text: 'Which Priya?' }] }])), ['note', 'Which Priya?']);
+	assert.deepEqual(words(together([{ saved, name: 'Priya' }])), ['note']);
 });

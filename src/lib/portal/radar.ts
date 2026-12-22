@@ -11,8 +11,8 @@ export type RadarPerson = {
 	record: string; maiaId: string; name: string; emails: string[]; kerberos?: string;
 	classYear?: number; gradYear?: number; degree?: string; major?: string; standing?: string;
 };
-/** A row of Prospects that exec wrote from #exec-atlas. */
-export type RadarNote = { id: string; name: string; note: string; by: string; date: string; person?: string };
+/** A row of Exec Notes, written from #exec-atlas. `email` is kept until the note is linked to someone. */
+export type RadarNote = { id: string; name: string; note: string; by: string; date: string; person?: string; link?: string; email?: string };
 export type Past = { kind: string; program?: string; term?: string; date?: string };
 
 const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -92,8 +92,8 @@ export function pastLines(rows: Past[], roles: { role: string; term: string }[],
 }
 
 /** What one look-up or note puts under a reply: people, or a question about a note. `asked` is the name it searched for
- * when several people fit, so they are only candidates; `name` is who a question is about. */
-export type Shown = { people?: { record: string; name: string; blocks: Block[] }[]; asked?: string; question?: Block[]; name?: string };
+ * when several people fit, so they are only candidates; `name` is who a question is about. `saved` is the note just saved. */
+export type Shown = { saved?: Block[]; people?: { record: string; name: string; blocks: Block[] }[]; asked?: string; question?: Block[]; name?: string };
 
 /** Everything the look-ups for one reply found, as it is shown: each person once, and no candidates for a name once
  * another look-up said who it was. */
@@ -101,7 +101,11 @@ export function together(found: Shown[]): Block[] {
 	const known = found.flatMap(one => (one.asked ? [] : [...(one.people ?? []), ...(one.name ? [{ name: one.name }] : [])]));
 	const kept = found.filter(one => !one.asked || !possible(known, one.asked).length);
 	const people = new Map(kept.flatMap(one => one.people ?? []).map(person => [person.record, person.blocks]));
-	const parts = [...people.values(), ...kept.flatMap(one => (one.question ? [one.question] : []))];
+	const parts = [
+		// The note just saved comes before whoever it is about, also when they were looked up as well.
+		...[...people].map(([record, blocks]) => [...kept.flatMap(one => (one.people?.some(person => person.record === record) ? one.saved ?? [] : [])), ...blocks]),
+		...kept.flatMap(one => (one.people || !(one.saved || one.question) ? [] : [[...(one.saved ?? []), ...(one.question ?? [])]]))
+	];
 	return parts.flatMap((blocks, i) => (i ? [{ type: 'divider' }, ...blocks] : blocks));
 }
 
@@ -128,14 +132,20 @@ export function card(p: RadarPerson, past: string[], notes: RadarNote[], links: 
 /** A person in a few lines with a button to their profile, for a reply in the channel: the newest of their past and of what exec said. */
 export function short(p: RadarPerson, past: string[], notes: RadarNote[], links: { label: string; url: string }[]): Block {
 	const who = [`*${escaped(p.name)}*`, escaped(about(p))].filter(Boolean).join(', ');
-	const earlier = notes.slice(0, 2).map(n => `${escaped(n.by)}, ${said(n.date)}: ${escaped(cut(n.note, 200))}`);
+	const earlier = notes.slice(0, 2).map(n => `Earlier note by ${escaped(n.by)}, ${said(n.date)}: ${escaped(cut(n.note, 200))}`);
 	return {
-		...section([who, past.length ? past.slice(0, 2).map(escaped).join('. ') : 'Nothing on file with MAIA yet', ...earlier, ...(notes.length > 2 ? [`${notes.length - 2} more earlier ${notes.length === 3 ? 'note' : 'notes'}`] : [])].join('\n')),
+		...section([who, past.length ? past.slice(0, 2).map(escaped).join('. ') : 'Nothing on file with MAIA yet', ...earlier, ...(notes.length > 2 ? [`${notes.length - 2} more ${notes.length === 3 ? 'note' : 'notes'}`] : [])].join('\n')),
 		...(links[0] ? { accessory: button(links[0].label, `link:${p.maiaId}:short`, { url: links[0].url }) } : {})
 	};
 }
 
-/** Asks whoever wrote a note, already saved as row `noteId` of Prospects, which person they mean. Each answer is a button; `u` is the only account that may press it. */
+/** A note just saved, word for word, with a button to where it can be read and a line saying where that is. */
+export const savedNote = (note: string, url: string, where?: string): Block[] => [
+	{ ...section(escaped(cut(note, 1500)).split('\n').map(line => `> ${line}`).join('\n')), accessory: button('See Note', 'link:note', { url }) },
+	...(where ? [{ type: 'context', elements: [{ type: 'mrkdwn', text: where }] }] : [])
+];
+
+/** Asks whoever wrote a note, already saved as row `noteId` of Exec Notes, which person they mean. Each answer is a button; `u` is the only account that may press it. */
 export const choose = (noteId: string, name: string, people: RadarPerson[], asker: string): Block[] => [
 	section([`Which *${escaped(name)}* is this?`, ...people.map(p => `• ${escaped([p.name, about(p), p.emails[0]].filter(Boolean).join(', '))}`)].join('\n')),
 	{ type: 'actions', block_id: `radar:${noteId}`, elements: [

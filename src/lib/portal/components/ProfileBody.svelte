@@ -11,6 +11,7 @@
 	import { MEETINGS_PER_MONTH, lastMonths, monthRecord } from '../meetings';
 	import Avatar from './Avatar.svelte';
 	import RoleTag from './RoleTag.svelte';
+	import ExecNotes from './ExecNotes.svelte';
 	import FullHistory from './FullHistory.svelte';
 
 	export let person: Person;
@@ -38,6 +39,7 @@
 	<RoleTag role={person.role} standing={standing(person)} />
 </div>
 {#if person.bio}<p class="bio">{oneLine(person.bio)}</p>{/if}
+{#if can($me?.role, 'approvals') && !hover}<ExecNotes {person} />{/if}
 {#if leads.length}
 	<p class="p-small"><span class="p-muted">Leads</span> {#each leads as project, i}{i ? ', ' : ''}<a class="p-link" href="/portal/projects/{project.id}/">{project.name}</a>{/each}</p>
 {/if}

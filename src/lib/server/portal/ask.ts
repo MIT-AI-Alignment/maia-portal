@@ -269,11 +269,11 @@ const RADAR_TOOLS: Anthropic.Tool[] = [
 	},
 	{
 		name: 'save_person_note',
-		description: "Saves what an exec says about someone they met in MAIA People, at once. Call it once for each person a message is about. It finds out whether they are on file and shows their history, or asks which person of that name it is.",
+		description: "Saves a note from an exec about someone in MAIA People, at once, where exec read it on that person's profile. Call it once for each person a message is about, and only for something worth remembering about them: that they met is not a note. It finds out whether they are on file and shows their history, or asks which person of that name it is.",
 		input_schema: { type: 'object', additionalProperties: false, required: ['name', 'note'], properties: {
 			name: { type: 'string', description: 'The name as the exec wrote it.' },
 			email: { type: 'string', description: 'Only one the exec gave. A Kerberos username is that name @mit.edu.' },
-			note: { type: 'string', description: "The exec's own words about this person, copied and not summarized, leaving out what is about someone else." }
+			note: { type: 'string', description: "What is to be remembered about this person, in the exec's own words from the new message only. Asked \"Ada! can you note that she'd be great at outreach?\", it is \"she'd be great at outreach\". Leave out the request to you, questions, what is about someone else, and anything from earlier messages, which were dealt with then." }
 		} }
 	},
 	{
@@ -295,12 +295,12 @@ const STAY_SILENT: Anthropic.Tool = {
 	input_schema: { type: 'object', additionalProperties: false, properties: {} }
 };
 const RADAR_PLACE = `This is #exec-atlas, exec's channel for working with you: questions about anything you can look up, changes to the portal, and notes about promising people they have met. You get every message, usually without a mention of you, so tell which of these it is.
-- A message that says something about a person is a note: save it with save_person_note, without asking first.
-- A name alone, or a question about someone, is a look-up: use person_history.
+- A message that says what someone other than the writer is like, does or would be good for is a note: save it with save_person_note, without asking first. What the writer says about themselves is not. An earlier message can tell you who is meant, but never adds to the note.
+- A name alone, a question about someone, or only that they met someone, is a look-up: use person_history, and save nothing.
 - An email sent after a note, in the channel or a thread, belongs to the person that note is about: use person_history, then add_person_email.
 - A question or request you could deal with, such as application status, projects, hours, events, AISF, forms or the handbook, is for you: answer it, with buttons, as you would anywhere else.
 - Exec talking to each other, thinking aloud or asking a named person something is not for you: call stay_silent. When it could be either and nothing you can look up would help, stay silent.
-To a note or a look-up of a person, reply in one short line that names the person, such as "Saved for Ada Okoro.", with what still needs doing. A line of their history and any buttons go under it in the same message. Don't repeat, judge or add to what they said about the person.`;
+To a note or a look-up of a person, reply in one short line that names the person, such as "Saved for Ada Okoro.", with what still needs doing. The note as saved, where it is kept, a line of their history and any buttons go under it in the same message. Don't repeat, judge or add to what they said about the person.`;
 const RADAR_ELSEWHERE = 'The asker is exec, so you can look someone up with person_history. Use save_person_note only when they ask you to note or record something about a person.';
 
 /** What Claude is told about where it was asked. */
