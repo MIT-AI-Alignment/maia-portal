@@ -297,7 +297,7 @@ const NOTE_TOOLS: Anthropic.Tool[] = [
 		input_schema: { type: 'object', additionalProperties: false, required: ['name', 'note'], properties: {
 			name: { type: 'string', description: 'The name as the exec wrote it.' },
 			email: { type: 'string', description: 'One the exec gave, or that of the person they have just picked from those you showed them. Never one you found by name yourself. A Kerberos username is that name @mit.edu.' },
-			maia_id: { type: 'string', description: 'Only for the person they have just picked from those you showed them, when there is no email. Never one you found by name yourself.' },
+			maia_id: { type: 'string', description: 'For the person they have just picked from those you showed them, also when they picked by writing the name or went straight on to a note about one of them. Call person_history with that name first if you do not have it. Never for a name you had not shown them.' },
 			note: { type: 'string', description: "One sentence: who said it, about whom, and their own words in double quotes. When Maya Lin writes \"Ada! can you note that she'd be great at outreach?\", it is: Maya said Ada Okoro \"would be great at outreach\". Quote exactly what they wrote, all of it that is about this person, in the order they wrote it. A word the quote needs to make sense goes in square brackets, such as \"would be great at [outreach]\", and context goes outside the quotes. Outside them never say he or she: use the name, or they. Leave out the request to you, questions and what is about someone else. When what they say is spread over several of their messages, quote each one that holds it, but not one that was only asking or saying they had met." }
 		} }
 	},
