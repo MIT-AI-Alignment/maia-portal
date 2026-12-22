@@ -147,9 +147,11 @@ export const savedNote = (note: string, url: string, where?: string): Block[] =>
 
 /** Asks whoever wrote a note, already saved as row `noteId` of Exec Notes, which person they mean. Each answer is a button; `u` is the only account that may press it. */
 export const choose = (noteId: string, name: string, people: RadarPerson[], asker: string): Block[] => [
-	section([`Which *${escaped(name)}* is this?`, ...people.map(p => `• ${escaped([p.name, about(p), p.emails[0]].filter(Boolean).join(', '))}`)].join('\n')),
+	section(people.length === 1
+		? `Is it this person? ${escaped([people[0].name, about(people[0]), people[0].emails[0]].filter(Boolean).join(', '))}`
+		: [`Which *${escaped(name)}* is this?`, ...people.map(p => `• ${escaped([p.name, about(p), p.emails[0]].filter(Boolean).join(', '))}`)].join('\n')),
 	{ type: 'actions', block_id: `radar:${noteId}`, elements: [
-		...people.map((p, i) => button(people.filter(one => one.name === p.name).length > 1 ? `${p.name}, ${about(p) || p.maiaId}` : p.name, `radar:is:${i}`, { value: JSON.stringify({ note: noteId, record: p.record, u: asker }) })),
+		...people.map((p, i) => button(people.length === 1 ? 'Yes' : people.filter(one => one.name === p.name).length > 1 ? `${p.name}, ${about(p) || p.maiaId}` : p.name, `radar:is:${i}`, { value: JSON.stringify({ note: noteId, record: p.record, u: asker }) })),
 		button('Someone New', 'radar:new', { value: JSON.stringify({ note: noteId, u: asker }) }),
 		button('Drop Note', 'radar:drop', { value: JSON.stringify({ note: noteId, u: asker }) })
 	] }
