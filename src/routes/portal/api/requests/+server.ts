@@ -5,7 +5,7 @@ import { isExample, type Person } from '$lib/portal/model';
 import { KINDS, handlesRequests } from '$lib/portal/requests';
 import { Refused } from '$lib/server/portal/act';
 import { configured, sql } from '$lib/server/portal/db';
-import { decide, readRequests, type Decision } from '$lib/server/portal/requests';
+import { decide, lastRequests, readRequests, type Decision } from '$lib/server/portal/requests';
 import { sessionPerson } from '$lib/server/portal/session';
 
 async function handler(cookies: Cookies): Promise<Person> {
@@ -19,9 +19,10 @@ async function handler(cookies: Cookies): Promise<Person> {
 }
 const fresh = { headers: { 'cache-control': 'private, no-store' } };
 
-export async function GET({ cookies }) {
+/** With `?last`, the server's last reading if it has one, marked old. The page then asks again without it. */
+export async function GET({ cookies, url }) {
 	await handler(cookies);
-	return json(await readRequests(), fresh);
+	return json((url.searchParams.has('last') && lastRequests()) || (await readRequests()), fresh);
 }
 
 export async function POST({ cookies, request }) {

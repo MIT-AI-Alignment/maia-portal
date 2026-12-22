@@ -16,7 +16,7 @@
 	import { seesMeetings } from '$lib/portal/meetings';
 	import { notices } from '$lib/portal/notices';
 	import { aisfHome, aisfViews, runsAisf } from '$lib/portal/aisf';
-	import { ROLES, can, directsAisf, runsOperations } from '$lib/portal/model';
+	import { ROLES, can, directsAisf, isExample, runsOperations } from '$lib/portal/model';
 	import { SUPPORT_FORM } from '$lib/portal/forms';
 	import { notOpen } from '$lib/portal/opening';
 	import { theme } from '$lib/stores/theme';
@@ -112,6 +112,11 @@
 			}
 			if (found && !seen) useSlack();
 		});
+		// Whoever handles requests has them read once the page has settled, so Admin opens with them.
+		if (data.portal && $me && runsOperations($me) && !isExample($me.id)) {
+			const who = $me.id;
+			setTimeout(() => import('$lib/portal/requestsCopy').then(copy => copy.first(who)).catch(() => {}), 1500);
+		}
 		// The phone layout (portal.css switches at the same width).
 		const narrow = matchMedia('(max-width: 860px)');
 		const fit = () => (phone = narrow.matches);

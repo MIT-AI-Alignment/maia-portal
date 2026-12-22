@@ -9,6 +9,7 @@
 	import { datedDay, dayKey, shortDay } from '$lib/portal/format';
 	import { isExample } from '$lib/portal/model';
 	import { money } from '$lib/portal/portalForms';
+	import { first, keep, latest, type Copy } from '$lib/portal/requestsCopy';
 	import { EXAMPLES, KINDS, dated, dollars, fitsRow, inOrder, linesOf, movesFor, noteLine, readableNotes, stageOf, statusAfter, statusLabel, type Kind, type Move, type Request, type Stage } from '$lib/portal/requests';
 
 	// With no server, or in an example account, the made-up requests stand in and changes stay in this tab.
@@ -17,17 +18,30 @@
 	let requests: Request[] = [];
 	let unread: Kind[] = [];
 	let state: 'reading' | 'ready' | 'failed' = 'reading';
+	/** Set when the copy on show could not be brought up to date. */
+	let behind = false;
+	const show = (copy: Copy) => {
+		({ requests, unread } = copy);
+		state = 'ready';
+	};
 	async function read() {
-		state = 'reading';
+		behind = false;
 		if (pretend) {
 			requests = EXAMPLES;
 			state = 'ready';
 			return;
 		}
-		const response = await fetch('/portal/api/requests/').catch(() => null);
-		if (!response?.ok) return void (state = 'failed');
-		({ requests, unread } = (await response.json()) as { requests: Request[]; unread: Kind[] });
-		state = 'ready';
+		if (state !== 'ready') {
+			state = 'reading';
+			// The last copy first, then whatever has changed since.
+			const copy = await first($me!.id);
+			if (!copy) return void (state = 'failed');
+			show(copy);
+			if (!copy.old) return;
+		}
+		const copy = await latest($me!.id);
+		if (copy) show(copy);
+		else behind = true;
 	}
 	onMount(() => {
 		try {
@@ -98,6 +112,7 @@
 		busy = '';
 		if (!changed) return;
 		requests = requests.map(one => (one.id === changed!.id ? changed! : one));
+		if (!pretend) keep($me!.id, changed);
 		note = '';
 		// It has moved to another list, so it closes. One still waiting on an answer stays open.
 		if (stageOf(changed) !== stageOf(request)) open = '';
@@ -115,6 +130,7 @@
 	<div class="tools">
 		<Select small bind:value={kind} options={FILTER} label="Show" />
 		{#if unread.length}<p class="p-error" role="alert">{unread.map(one => KINDS[one]).join(' and ')} requests could not be read from Airtable.{#if unread.includes('compute')}{' '}<a class="p-link" href="https://airtable.com/appTt9u5DVOpinDbq/tblz2B5yJQDwlYcQh" target="_blank" rel="noreferrer">Open the compute table</a>{/if}</p>{/if}
+		{#if behind}<p class="p-error" role="alert">The latest requests could not be read, so these may be out of date.</p><button type="button" class="p-btn small" title="Read the requests again" on:click={read}>Try again</button>{/if}
 	</div>
 	{#each LISTS as list (list.stage)}
 		{@const all = inOrder(wanted, list.stage)}
@@ -173,7 +189,7 @@
 							{/if}
 						</li>
 					{:else}
-						<li class="p-muted">{state === 'reading' ? 'Reading Airtable…' : list.none}</li>
+						<li class="p-muted">{state === 'reading' ? 'Loading…' : list.none}</li>
 					{/each}
 				</ul>
 				{#if shown.length < all.length}<div class="p-pad"><button type="button" class="p-btn small" title="Show every finished request" on:click={() => (everything = true)}>Show all {all.length}</button></div>{/if}
