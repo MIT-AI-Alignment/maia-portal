@@ -429,8 +429,8 @@ export function seed(): Database {
 		],
 		projects, rounds, meetings,
 		feedback: [
-			{ id: 'fb2', eventId: 'e-capstone', authorId: 'azhou', text: 'Loved the short talks. Five more minutes for questions after each one would help.', at: '2026-12-02' },
-			{ id: 'fb1', eventId: 'e-capstone', text: 'The back half of the room could not hear without a microphone.', at: '2026-12-01' }
+			{ id: 'fb2', eventId: 'e-talk-nov', authorId: 'azhou', text: 'Loved the talk. Ten more minutes for questions would help.', at: '2026-11-06' },
+			{ id: 'fb1', eventId: 'e-talk-nov', text: 'The back half of the room could not hear without a microphone.', at: '2026-11-05' }
 		]
 	} satisfies Database);
 }
