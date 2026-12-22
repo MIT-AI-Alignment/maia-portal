@@ -98,11 +98,11 @@
 	.number { font-size: 12px; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border-radius: 5px; }
 	.today .number { background: var(--maia-action); color: #fff; }
 	.chip {
-		font-size: 11.5px; line-height: 1.35; padding: 1px 4px; border-radius: 3px; white-space: nowrap; overflow: hidden;
-		text-overflow: ellipsis; border-left: 2px solid var(--maia-border); color: var(--maia-ink);
+		font-size: 11.5px; line-height: 1.35; padding: 1px 5px; border-radius: 4px; white-space: nowrap; overflow: hidden;
+		text-overflow: ellipsis; background: color-mix(in srgb, var(--maia-ink) 7%, transparent); color: var(--maia-ink);
 	}
 	.chip .p-num { color: var(--maia-muted); margin-right: 2px; font-size: 10.5px; }
-	.chip.mine { border-left-color: var(--maia-accent); background: var(--p-mark); }
+	.chip.mine { background: var(--p-mark); }
 	.more { font-size: 11px; color: var(--maia-muted); padding-left: 6px; }
 	.compact .grid { gap: 2px; }
 	.compact .cell { min-height: 40px; align-items: center; padding: 4px 0; background: transparent; }
@@ -111,7 +111,8 @@
 	.dots i.mine { background: var(--maia-accent); }
 	@media (max-width: 700px) {
 		.cal:not(.compact) .cell { min-height: 56px; }
-		.cal:not(.compact) .chip { font-size: 0; height: 5px; padding: 0; border-left-width: 14px; border-radius: 2px; }
+		.cal:not(.compact) .chip { font-size: 0; width: 14px; height: 5px; padding: 0; border-radius: 2px; background: color-mix(in srgb, var(--maia-ink) 25%, transparent); }
+		.cal:not(.compact) .chip.mine { background: var(--maia-accent); }
 		.cal:not(.compact) .chip .p-num, .cal:not(.compact) .more { display: none; }
 	}
 </style>

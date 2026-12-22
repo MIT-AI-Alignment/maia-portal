@@ -124,7 +124,7 @@
 	.rated { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; margin: 0 0 6px !important; }
 	.said-by { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 10px; margin: 6px 0 0 !important; font-size: 14px; line-height: 1.5; }
 	.said-by .p-small { padding-top: 2px; }
-	/* Each comment is set off by a rule down its left, like a quotation. */
+	/* Each comment sits on its own faint panel, so where one ends and the next starts is clear. */
 	.said { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.5; }
-	.said li { padding-left: 10px; border-left: 2px solid color-mix(in srgb, var(--maia-accent) 40%, transparent); overflow-wrap: anywhere; }
+	.said li { padding: 6px 10px; border-radius: 6px; background: color-mix(in srgb, var(--maia-ink) 5%, transparent); overflow-wrap: anywhere; }
 </style>

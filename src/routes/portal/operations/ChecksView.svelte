@@ -19,7 +19,7 @@
 				<header><h2>{LABEL[state]}</h2><span class="p-small p-muted">{rows.length}</span></header>
 				<ul class="p-list">
 					{#each rows as row}
-						<li class={state}>
+						<li>
 							<span class="what">{#if row.href}<a class="p-link" href={row.href}>{row.what}</a>{:else}{row.what}{/if}</span>
 							<span class="p-small p-muted">{row.detail}</span>
 						</li>
@@ -32,9 +32,6 @@
 
 <style>
 	.sum { margin: 0 0 12px; }
-	li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; border-left: 3px solid transparent; }
-	li.bad { border-left-color: var(--p-bad); }
-	li.unknown { border-left-color: var(--p-warn); }
-	li.ok { border-left-color: var(--p-ok); }
+	li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
 	.what { font-weight: 550; }
 </style>
