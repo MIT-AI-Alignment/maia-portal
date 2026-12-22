@@ -44,19 +44,16 @@
 	$: person = $me!;
 	$: isExec = can(person.role, 'approvals');
 	$: exec = as === 'exec' && isExec;
-	// Exec filter on three things at once: whether they have reviewed it, where its decision stands and whether its
-	// facilitators have written. They open on what is theirs to review among those awaiting a decision.
-	// Facilitators have no filters: their list is laid out by stage.
-	type Review = 'todo' | 'done' | 'any';
-	type Status = 'pending' | 'held' | 'approved' | 'declined' | 'flagged' | 'all';
-	type Feedback = 'any' | 'given' | 'awaited';
-	const START = { review: 'todo' as Review, status: 'pending' as Status, feedback: 'any' as Feedback, order: 'newest' };
-	let review: Review = START.review;
-	let status: Status = START.status;
-	let feedback: Feedback = START.feedback;
-	let order = START.order;
-	const reset = () => ({ review, status, feedback, order } = START);
-	$: filtered = review !== START.review || status !== START.status || feedback !== START.feedback || order !== START.order || !!query.trim();
+	// Exec filter on where the review stands, whether they have reviewed it themselves and its decision, and can keep
+	// only fellows whose facilitator has not written yet, or only flagged ones. The list opens on what is theirs to
+	// review among those not finalized. Facilitators have no filters: their list is laid out by stage.
+	type Filters = { stage: string; review: 'todo' | 'done' | 'any'; decision: string; waiting: boolean; flaggedOnly: boolean };
+	const START: Filters = { stage: 'open', review: 'todo', decision: 'any', waiting: false, flaggedOnly: false };
+	const ANY: Filters = { ...START, stage: 'any', review: 'any' };
+	let filters: Filters = { ...START };
+	let order = 'newest';
+	const reset = () => { filters = { ...START }; order = 'newest'; query = ''; refilter(); };
+	$: filtered = (Object.keys(START) as (keyof Filters)[]).some(key => filters[key] !== START[key]) || order !== 'newest' || !!query.trim();
 	// Hide what other reviewers said, to rate without being swayed; show the résumé beside the answers (off until turned on).
 	// Preferences of this browser only.
 	const HIDE_KEY = 'maia-portal:hide-others-reviews';
@@ -126,28 +123,39 @@
 		...(m.files ?? []).map(file => ({ name: file.name, src: fileUrl(m, file.name), shows: SHOWN.test(file.name) }))
 	];
 	let sheet = 0;
-	// In your own queue the application you have open stays put after you save, until you close it.
-	$: matches = (m: MembershipApplication, f: { review: Review; status: Status; feedback: Feedback }) =>
-		(f.review === 'any' || (f.review === 'todo' ? !own(m) || m.id === open : !!own(m))) &&
-		(f.status === 'all' || (f.status === 'flagged' ? !!m.airtable?.flag : f.status === 'held' ? held(m) : m.status === f.status)) &&
-		(f.feedback === 'any' || (f.feedback === 'given' ? !!(m.context ?? []).length : awaited(m))) &&
-		(!query.trim() || m.name.toLowerCase().includes(query.trim().toLowerCase()));
-	// How many each choice would show, given the other two filters as they are.
-	$: counted = (patch: Partial<{ review: Review; status: Status; feedback: Feedback }>) => mine.filter(m => matches(m, { review, status, feedback, ...patch })).length;
+	$: matches = (m: MembershipApplication, f: Filters) =>
+		(f.stage === 'any' || (f.stage === 'open' ? stageOf(m) !== 'Finalized' : stageOf(m) === f.stage)) &&
+		(f.review === 'any' || (f.review === 'done') === !!own(m)) &&
+		(f.decision === 'any' || (f.decision === 'none' ? !settled(m) : f.decision === 'made' ? settled(m) : finalOf(m) === f.decision)) &&
+		(!f.waiting || awaited(m)) && (!f.flaggedOnly || !!m.airtable?.flag);
+	// Some older rows went out as accepted or not with no Decision recorded.
+	const settled = (m: MembershipApplication) => !!finalOf(m) || m.status !== 'pending';
+	$: named = (m: MembershipApplication) => !query.trim() || m.name.toLowerCase().includes(query.trim().toLowerCase());
+	// How many each choice would show, given the other filters as they are.
+	$: counted = (patch: Partial<Filters>) => mine.filter(m => named(m) && matches(m, { ...filters, ...patch })).length;
+	// Only the decisions some application has, in the order they are offered, then any older ones.
+	$: decisions = [...new Set([...FINAL_DECISIONS, ...mine.map(finalOf)])].filter(option => option && (option === filters.decision || mine.some(m => finalOf(m) === option)));
+	// The application you have open stays put when a rating, status or decision you give it takes it out of the
+	// filters, until you close it. Changing the filters themselves closes it if it no longer fits.
+	async function refilter() {
+		await tick();
+		const m = mine.find(item => item.id === open);
+		if (m && !matches(m, filters)) open = '';
+	}
 	const SORTS: Record<string, (a: MembershipApplication, b: MembershipApplication) => number> = {
 		newest: (a, b) => b.at.localeCompare(a.at),
 		oldest: (a, b) => a.at.localeCompare(b.at),
 		fewest: (a, b) => a.reviews.length - b.reviews.length || a.at.localeCompare(b.at)
 	};
-	$: list = mine.filter(m => matches(m, { review, status, feedback })).sort(SORTS[order] ?? SORTS.newest);
+	$: list = mine.filter(m => named(m) && (m.id === open || matches(m, filters))).sort(SORTS[order] ?? SORTS.newest);
 	// Exec filter one list. A facilitator's list is laid out by stage: what is waiting on them first,
 	// then what they have given feedback on, moving down as exec decide. An application exec decide
 	// before the facilitator gets to it goes straight to its outcome.
-	$: found = mine.filter(m => !query.trim() || m.name.toLowerCase().includes(query.trim().toLowerCase())).sort((a, b) => b.at.localeCompare(a.at));
+	$: found = mine.filter(named).sort((a, b) => b.at.localeCompare(a.at));
 	// Exec's own queue is split the same way: a fellow whose facilitator has not written yet waits below
 	// the rest, so the applications that have everything they are going to get come first.
 	$: awaited = (m: MembershipApplication) => !!cohort(m) && !(m.context ?? []).length;
-	$: groups = exec ? (review === 'todo' && feedback === 'any' ? [
+	$: groups = exec ? (filters.review === 'todo' && !filters.waiting ? [
 		{ label: 'Ready for your review', items: list.filter(m => !awaited(m)), empty: 'Nothing is waiting on you.' },
 		{ label: 'Waiting on facilitator feedback', items: list.filter(m => awaited(m)), empty: '' }
 	].filter((group, index) => index === 0 || group.items.length) : [{ label: '', items: list, empty: 'No applications match these filters.' }]) : [
@@ -157,7 +165,6 @@
 		{ label: 'Not accepted', items: found.filter(m => m.status === 'declined'), empty: '' }
 	].filter((group, index) => index === 0 || group.items.length);
 	$: flags = mine.filter(m => m.airtable?.flag).length;
-	$: holds = mine.filter(m => held(m)).length;
 	$: cohort = (m: MembershipApplication) => $peopleById.get(m.personId ?? '')?.cohortId;
 	$: reviewer = (id: string) => $peopleById.get(id)?.name ?? id;
 	$: own = (m: MembershipApplication) => (exec ? m.reviews.find(r => r.by === person.id) : said(m));
@@ -231,7 +238,7 @@
 		const wanted = $page.url.searchParams.get('open');
 		const m = wanted && mine.find(item => item.id === wanted);
 		if (!m) return;
-		({ review, status, feedback } = { review: 'any', status: 'all', feedback: 'any' });
+		filters = { ...ANY };
 		toggle(m);
 		await tick();
 		document.getElementById(`app-${m.id}`)?.scrollIntoView({ block: 'start' });
@@ -295,32 +302,32 @@
 		<div class="filters">
 			<input class="p-input" type="search" bind:value={query} placeholder="Search applicants" aria-label="Search applicants" />
 			{#if exec}
-				<Select bind:value={review} label="Your review" options={[
-					{ value: 'todo', label: `Waiting for my review (${counted({ review: 'todo' })})` },
-					{ value: 'done', label: `Reviewed by me (${counted({ review: 'done' })})` },
-					{ value: 'any', label: `Reviewed or not (${counted({ review: 'any' })})` }
+				<Select bind:value={filters.stage} label="Status" on:change={refilter} options={[
+					{ value: 'any', label: `Any status (${counted({ stage: 'any' })})` },
+					{ value: 'open', label: `Not finalized (${counted({ stage: 'open' })})` },
+					...REVIEW_STAGES.map(stage => ({ value: stage, label: `${stage} (${counted({ stage })})` }))
 				]} />
-				<Select bind:value={status} label="Decision" options={[
-					{ value: 'pending', label: `Awaiting decision (${counted({ status: 'pending' })})` },
-					...(holds ? [{ value: 'held', label: `Decision set, email not sent (${counted({ status: 'held' })})` }] : []),
-					{ value: 'approved', label: `Accepted (${counted({ status: 'approved' })})` },
-					{ value: 'declined', label: `Not accepted (${counted({ status: 'declined' })})` },
-					...(flags ? [{ value: 'flagged', label: `Flagged (${counted({ status: 'flagged' })})` }] : []),
-					{ value: 'all', label: `Any decision (${counted({ status: 'all' })})` }
+				<Select bind:value={filters.review} label="Your review" on:change={refilter} options={[
+					{ value: 'any', label: `Reviewed or not (${counted({ review: 'any' })})` },
+					{ value: 'todo', label: `Not reviewed by me (${counted({ review: 'todo' })})` },
+					{ value: 'done', label: `Reviewed by me (${counted({ review: 'done' })})` }
 				]} />
-				<Select bind:value={feedback} label="Facilitator feedback" options={[
-					{ value: 'any', label: 'Any facilitator feedback' },
-					{ value: 'given', label: `Facilitator feedback in (${counted({ feedback: 'given' })})` },
-					{ value: 'awaited', label: `Waiting on facilitator (${counted({ feedback: 'awaited' })})` }
+				<Select bind:value={filters.decision} label="Decision" on:change={refilter} options={[
+					{ value: 'any', label: `Any decision (${counted({ decision: 'any' })})` },
+					{ value: 'none', label: `No decision yet (${counted({ decision: 'none' })})` },
+					{ value: 'made', label: `Decision made (${counted({ decision: 'made' })})` },
+					...decisions.map(decision => ({ value: decision, label: `${decision} (${counted({ decision })})` }))
 				]} />
 				<Select bind:value={order} label="Order" options={[
 					{ value: 'newest', label: 'Newest first' }, { value: 'oldest', label: 'Oldest first' }, { value: 'fewest', label: 'Fewest reviews first' }
 				]} />
+				<label class="tick p-small" title="Show only fellows whose facilitator has not given feedback yet"><input type="checkbox" bind:checked={filters.waiting} on:change={refilter} /> Waiting on facilitator feedback ({counted({ waiting: true })})</label>
+				{#if flags}<label class="tick p-small" title="Show only applications flagged for exec review"><input type="checkbox" bind:checked={filters.flaggedOnly} on:change={refilter} /> Flagged ({counted({ flaggedOnly: true })})</label>{/if}
 			{/if}
 		</div>
 		{#if exec}
 			<div class="filters second">
-				<span class="p-small p-muted">Showing {list.length} of {mine.length}{#if filtered} · <button type="button" class="p-link" on:click={() => { reset(); query = ''; }}>Clear filters</button>{/if}</span>
+				<span class="p-small p-muted">Showing {list.length} of {mine.length} {#if filtered}<button type="button" class="p-link clear" on:click={reset}>Clear filters</button>{/if}</span>
 				<span class="ticks">
 					<label class="tick p-small" title="Hide other reviewers' ratings and comments, so they do not sway yours"><input type="checkbox" checked={hideOthers} on:change={event => setHideOthers(event.currentTarget.checked)} /> Hide others' reviews</label>
 					<label class="tick p-small" title="Show the résumé next to the answers when you open an application"><input type="checkbox" checked={beside} on:change={event => setBeside(event.currentTarget.checked)} /> Résumé side by side</label>
@@ -584,6 +591,7 @@
 	.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 	.tick { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 	button.p-link { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+	.clear { margin-left: 10px; }
 	.filters input[type='search'] { width: 220px; }
 	li { padding: 0 !important; }
 	.none { padding: 14px 16px !important; }
@@ -668,8 +676,8 @@
 	.past li > span:first-child { flex: 1 1 50%; min-width: 50%; overflow-wrap: anywhere; }
 	.past li > span:last-child:not(:first-child) { flex: 0 1 auto; max-width: 50%; text-align: right; overflow-wrap: anywhere; }
 	.box p.email-state { margin: 0; }
-	/* Status and decision. Decision is wider, so "Accept (not local)" fits on a phone. */
-	.pair { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 10px; }
+	/* Status and decision, half the width each. */
+	.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 	.pair :global(.p-select) { width: 100%; }
 	.box h3.then { margin-top: 16px; }
 	.decisions { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px !important; color: var(--maia-muted); }
@@ -680,8 +688,12 @@
 	.star { color: var(--p-warn); font-size: 11px; margin-right: 6px; }
 	.weeks .present { color: var(--p-ok); }
 	.weeks .makeup { color: var(--maia-accent); }
-	/* On a phone the four standings share one row. */
+	/* On a phone the four standings share one row, the filters fill the width, and the decision gets more
+	   room for its text. */
 	@media (max-width: 560px) {
+		.filters input[type='search'] { width: 100%; }
+		.filters > :global(.p-select) { flex: 1 1 auto; }
+		.pair :global(.p-select) { padding-inline: 8px; gap: 4px; }
 		.rule dl { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 		.rule dt:not(:first-child) { margin-top: 8px; }
 		.five { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
