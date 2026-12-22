@@ -77,3 +77,13 @@ test('newest first, for a person and between people', () => {
 	assert.equal(lastActive([{ kind: 'Applied', date: '2024-02-01' }, { kind: 'Other', date: '2026-12-03' }]), '2024-02-01', 'being mailed is not activity');
 	assert.equal(lastActive([]), '');
 });
+
+test('an AISF term is one line: fellow or facilitator when they were in it, else how the application ended', () => {
+	const row = (kind, term, detail, date) => ({ kind, program: 'AISF', term, detail, date });
+	assert.deepEqual(pastLines([row('Role', 'FA26', 'Fellow, 6 sessions'), row('Applied', 'FA26', undefined, '2026-09-20'), row('Role', 'SP26', 'Facilitator'), row('Accepted', 'FA25', 'Did not take part'), row('Waitlisted', 'SU25', 'Offered a place in a later term')],
+		[{ role: 'Fellow', term: 'FA26', program: 'AISF' }, { role: 'Organizer', term: 'SP26', program: 'AISF' }]),
+	["AISF FA'26: fellow, 6 sessions", "Organizer, SP'26", "AISF SP'26: facilitator", "AISF FA'25: accepted, did not take part", "AISF SU'25: waitlisted, offered a place in a later term"]);
+	assert.deepEqual(pastLines([row('Role', 'FA26', 'Fellow, 1 session')], [{ role: 'Fellow', term: 'FA26', program: 'Hermes' }]), ["Fellow, FA'26", "AISF FA'26: fellow, 1 session"]);
+	assert.equal(lastActive([row('Role', 'FA25', 'Fellow')], '2026-12-22'), '2025-12-14');
+	assert.equal(lastActive([row('Role', 'FA26', 'Fellow')], '2026-10-01'), '2026-10-01', 'a term still running counts to today');
+});

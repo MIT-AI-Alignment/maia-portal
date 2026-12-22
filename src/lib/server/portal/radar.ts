@@ -73,11 +73,11 @@ const notes = async () => (await list(PROSPECTS, `{Channel} = ${quote(CHANNEL)}`
 async function shown(p: RadarPerson, few: boolean, but?: string): Promise<{ record: string; name: string; blocks: Block[] }> {
 	const [history, roles, said, accounts] = await Promise.all([
 		p.maiaId ? historyOf(p.maiaId) : [],
-		list(INVOLVEMENT, `FIND(${quote(p.maiaId)}, ARRAYJOIN({Person}))`, ['Person', 'Role', 'Term']).catch(() => [] as Row[]),
+		list(INVOLVEMENT, `FIND(${quote(p.maiaId)}, ARRAYJOIN({Person}))`, ['Person', 'Role', 'Term', 'Program']).catch(() => [] as Row[]),
 		notes(),
 		sql()<{ id: string }[]>`select id from portal.people where lower(email) in ${sql()([...p.emails, ''])} or lower(id) = ${p.kerberos ?? ''}`
 	]);
-	const held = roles.filter(row => (row.fields.Person as string[] | undefined)?.includes(p.record)).map(row => ({ role: String(row.fields.Role ?? ''), term: String(row.fields.Term ?? '') })).filter(row => row.role);
+	const held = roles.filter(row => (row.fields.Person as string[] | undefined)?.includes(p.record)).map(row => ({ role: String(row.fields.Role ?? ''), term: String(row.fields.Term ?? ''), program: String(row.fields.Program ?? '') })).filter(row => row.role);
 	const origin = (env.PORTAL_ORIGIN || 'https://portal.mitaialignment.org').replace(/\/$/, '');
 	const [past, earlier] = [pastLines(history, held), said.filter(note => note.person === p.record && note.id !== but)];
 	const links = [

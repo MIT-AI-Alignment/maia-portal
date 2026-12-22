@@ -47,14 +47,15 @@ function status(kind: string, detail: string) {
 		const role = detail.split(',')[0].trim();
 		// An AISF term has eight sessions; a larger count in an older record is not attendance and is left off.
 		// (Fall 2026's own counts come from the portal: scripts/portal-aisf-sessions.mjs.)
-		const sessions = detail.match(/(\d+) sessions/)?.[1];
+		const sessions = detail.match(/(\d+) sessions?\b/)?.[1];
 		const named = ['Fellow', 'Facilitator', 'Member', 'Exec', 'Organizer'].includes(role) ? role : 'Took part';
-		return sessions && Number(sessions) <= 8 ? `${named}, ${sessions} sessions` : named;
+		return sessions && Number(sessions) <= 8 ? `${named}, ${sessions} ${sessions === '1' ? 'session' : 'sessions'}` : named;
 	}
 	if (kind === 'Attended') {
 		const [, came, of] = detail.match(/present (\d+) of (\d+)/) ?? [];
 		return came ? `Attended ${came} of ${of}` : 'Attended';
 	}
+	if (kind === 'Accepted' && detail === 'Did not take part') return 'Accepted, did not take part';
 	return ({ Facilitated: 'Facilitator', Organized: 'Organizer' } as Record<string, string>)[kind] ?? kind;
 }
 
