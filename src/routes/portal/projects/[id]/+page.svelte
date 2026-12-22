@@ -450,7 +450,7 @@
 	.state { font-size: 13px; }
 	.state:empty { display: none; }
 	/* The same size as the photos on the project cards. */
-	.member :global(.p-avatar) { width: 32px; height: 32px; font-size: 12px; border-radius: 7px; }
+	.member :global(.p-avatar) { width: 32px; height: 32px; font-size: 12px; }
 	.member.off :global(.p-avatar) { opacity: 0.55; }
 	.sum { min-width: 3em; text-align: right; white-space: nowrap; color: var(--maia-muted); }
 	.logrow { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 12px; }

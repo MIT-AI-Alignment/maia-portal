@@ -248,11 +248,11 @@
 }
 
 .portal .p-avatar {
-	display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 6px;
+	display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 50%;
 	background: color-mix(in srgb, var(--maia-accent) 16%, var(--maia-card)); color: var(--maia-ink);
 	font-weight: 650; font-size: 11px; width: 28px; height: 28px;
 }
-.portal .p-avatar.small { width: 22px; height: 22px; font-size: 10px; border-radius: 5px; }
+.portal .p-avatar.small { width: 22px; height: 22px; font-size: 10px; }
 
 .portal .p-demo { font-size: 12px; color: var(--maia-muted); padding: 0 8px; }
 .portal .p-demo button { text-decoration: underline; text-underline-offset: 2px; }
