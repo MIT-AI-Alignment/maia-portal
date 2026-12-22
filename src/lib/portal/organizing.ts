@@ -12,6 +12,9 @@ const first = (name: string) => name.trim().split(/\s+/)[0];
 /** What they ticked, or that they are not sure yet when that is all they said. */
 const waysOf = (answers: Answers) => ticked(answers.ways).filter(way => way !== NOT_SURE).join(', ') || (answers.projects || answers.idea?.trim() ? '' : 'Not sure yet');
 
+/** Whether they want a call. Not asked of someone who does not want to organize. */
+const callOf = (answers: Answers) => (answers.organizer === 'No' ? '' : answers.call ?? '');
+
 /** As a quote. Slack takes 3,000 characters in one block, so a longer answer is cut; the whole of it is in Airtable. */
 function quoted(note: string): string {
 	const shown = (words: string) => words.split('\n').map(line => `> ${escaped(line)}`).join('\n');
@@ -29,7 +32,8 @@ export function opening(person: { name: string; slack: string; about: string }, 
 	const lines = [
 		...(ways ? [`*Wants to help with:* ${escaped(ways)}`] : []),
 		...(projects.length ? [`*Current projects:* ${projects.join(', ')}`] : []),
-		`*Interested in becoming an organizer:* ${escaped(answers.organizer)}`
+		`*Interested in becoming an organizer:* ${escaped(answers.organizer)}`,
+		...(callOf(answers) ? [`*Interested in a call about organizing:* ${escaped(callOf(answers))}`] : [])
 	];
 	const section = (words: string): Block => ({ type: 'section', text: { type: 'mrkdwn', text: words } });
 	return {
@@ -48,6 +52,7 @@ export function opening(person: { name: string; slack: string; about: string }, 
 export function openingEmail(name: string, answers: Answers): { subject: string; text: string } {
 	const said = [
 		['Wants to help with', waysOf(answers)], ['Current projects', ticked(answers.projects).join(', ')], ['Interested in becoming an organizer', answers.organizer],
+		['Interested in a call about organizing', callOf(answers)],
 		['Your own project idea', (answers.idea ?? '').trim()], ['For exec to know', (answers.note ?? '').trim()]
 	];
 	return {

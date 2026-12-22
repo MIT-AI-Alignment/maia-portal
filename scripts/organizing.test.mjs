@@ -9,7 +9,7 @@ const projects = [
 	project('Socials'), project('AISF facilitation', { tool: 'aisf' }), project('Old', { status: 'closed' }), project('Idea', { status: 'proposed' }),
 	project('Doing Good', { tool: 'activity' }), project('Secret', { visibility: 'exec' }), project('Private', { visibility: 'private' }), project('example-p')
 ];
-const answers = { ways: `Hosting speakers\n${NOT_SURE}`, projects: 'Socials', idea: 'A reading group', organizer: 'Maybe', note: 'I ran <events>\nbefore & after' };
+const answers = { ways: `Hosting speakers\n${NOT_SURE}`, projects: 'Socials', idea: 'A reading group', organizer: 'Maybe', call: 'Yes', note: 'I ran <events>\nbefore & after' };
 
 test('only live projects everyone may see are offered', () => {
 	assert.deepEqual(helpable(projects).map(p => p.name), ['AISF facilitation', 'Socials']);
@@ -22,6 +22,14 @@ test('only live projects everyone may see are offered', () => {
 	assert.deepEqual(problems(form, none, '2026-12-22'), { ways: 'Choose at least one' });
 	assert.deepEqual(problems(form, { ...none, projects: 'Socials' }, '2026-12-22'), {});
 	assert.deepEqual(problems(form, { ...none, idea: 'A reading group' }, '2026-12-22'), {});
+});
+test('a call is asked about unless they do not want to organize', () => {
+	const form = withProjects(PORTAL_FORMS.organizing, projects);
+	assert.ok(problems(form, { ...answers, call: '' }, '2026-12-22').call);
+	assert.deepEqual(problems(form, { ...answers, organizer: 'No', call: '' }, '2026-12-22'), {});
+	const said = more => JSON.stringify(opening({ name: 'S', slack: 'U1', about: '' }, { ...answers, ...more }, () => undefined)) + openingEmail('S', { ...answers, ...more }).text;
+	assert.ok(said({}).includes('*Interested in a call about organizing:* Yes') && said({}).includes('organizing: Yes'));
+	assert.ok(!said({ organizer: 'No' }).includes('call about organizing'));
 });
 test('everyone signed in may send it', () => {
 	for (const role of ['fellow', 'member', 'organizer', 'exec']) assert.ok(mayFill(PORTAL_FORMS.organizing, role));
