@@ -66,13 +66,15 @@ const same = (a: Review, b: Review) => a.by === b.by && a.stance === b.stance &&
 export async function pushReviews(d: Database, applicationId?: string): Promise<{ written: number; waiting: number }> {
 	const people = d.people.filter(p => !isExample(p.id));
 	const done: { id: string; review: Review }[] = [];
+	type Taken = { id: string; by: string; note?: string };
+	const emptied: Taken[] = [];
 	type Final = { id: string; value?: string; stage?: string };
-	const patches: { id: string; fields: Record<string, string | null>; reviews: { id: string; review: Review }[]; final?: Final }[] = [];
+	const patches: { id: string; fields: Record<string, string | null>; reviews: { id: string; review: Review }[]; taken: Taken[]; final?: Final }[] = [];
 	const finals: Final[] = [];
 	let waiting = 0;
 	for (const m of d.membership) {
 		if (applicationId && m.id !== applicationId) continue;
-		const patch = { id: m.airtable?.row ?? '', fields: {} as Record<string, string | null>, reviews: [] as { id: string; review: Review }[] };
+		const patch = { id: m.airtable?.row ?? '', fields: {} as Record<string, string | null>, reviews: [] as { id: string; review: Review }[], taken: [] as Taken[] };
 		for (const review of m.reviews.filter(r => r.pending)) {
 			const person = people.find(p => p.id === review.by);
 			const cells = person && reviewCells(person, people, review);
@@ -80,24 +82,32 @@ export async function pushReviews(d: Database, applicationId?: string): Promise<
 			if (!patch.id || !cells) waiting++;
 			else Object.assign(patch.fields, cells), patch.reviews.push({ id: m.id, review });
 		}
+		// A rating taken back: its cell is emptied, and the comment left with it is kept.
+		for (const { by, note, pending } of m.airtable?.withdrawn ?? []) {
+			if (!pending) continue;
+			const person = people.find(p => p.id === by);
+			const cells = person && reviewCells(person, people, { stance: '', note });
+			if (!patch.id || !cells) waiting++;
+			else Object.assign(patch.fields, cells), patch.taken.push({ id: m.id, by, note });
+		}
 		// A decision or review status saved here: the option, or an empty cell. Nothing else on the row changes.
 		const cells = finalCells(m);
 		const final = cells ? { id: m.id, value: 'Decision' in cells ? cells.Decision ?? '' : undefined, stage: 'Review status' in cells ? cells['Review status'] ?? '' : undefined } : undefined;
 		if (cells) Object.assign(patch.fields, cells);
-		if (patch.reviews.length || final) patches.push({ ...patch, final });
+		if (patch.reviews.length || patch.taken.length || final) patches.push({ ...patch, final });
 	}
 	if (patches.length && !token()) return { written: 0, waiting: waiting + patches.reduce((sum, p) => sum + p.reviews.length, 0) };
 	// typecast: a rating, Decision or Review status option the table doesn't list yet (Accept (not local), AISF apply) is added on first use.
 	for (let at = 0; at < patches.length; at += 10) {
 		const batch = patches.slice(at, at + 10);
 		const response = await fetch(TABLE, { method: 'PATCH', headers: headers(), signal: AbortSignal.timeout(15000), body: JSON.stringify({ records: batch.map(({ id, fields }) => ({ id, fields })), typecast: true }) });
-		if (response.ok) done.push(...batch.flatMap(patch => patch.reviews)), finals.push(...batch.flatMap(patch => (patch.final ? [patch.final] : [])));
+		if (response.ok) done.push(...batch.flatMap(patch => patch.reviews)), emptied.push(...batch.flatMap(patch => patch.taken)), finals.push(...batch.flatMap(patch => (patch.final ? [patch.final] : [])));
 		else {
 			waiting += batch.reduce((sum, patch) => sum + patch.reviews.length, 0);
 			console.error(`Writing exec reviews to Airtable failed: ${response.status} ${(await response.text()).slice(0, 200)}`);
 		}
 	}
-	if (done.length || finals.length) {
+	if (done.length || emptied.length || finals.length) {
 		await transact(async (tx, now) => {
 			// A review or decision changed again since it was read is still to be written.
 			const membership = now.membership.map(m => {
@@ -105,6 +115,8 @@ export async function pushReviews(d: Database, applicationId?: string): Promise<
 				if (final) m = { ...m, airtable: { ...m.airtable, finalPending: undefined } };
 				const stage = finals.find(item => item.id === m.id && m.airtable?.stagePending && (m.airtable.stage ?? '') === item.stage);
 				if (stage) m = { ...m, airtable: { ...m.airtable, stagePending: undefined } };
+				const gone = (w: { by: string; note?: string }) => emptied.some(item => item.id === m.id && item.by === w.by && item.note === w.note);
+				if (m.airtable?.withdrawn?.some(w => w.pending && gone(w))) m = { ...m, airtable: { ...m.airtable, withdrawn: m.airtable.withdrawn.map(w => (w.pending && gone(w) ? { by: w.by, note: w.note } : w)) } };
 				const written = done.filter(item => item.id === m.id);
 				if (!written.some(item => m.reviews.some(r => r.pending && same(r, item.review)))) return m;
 				return { ...m, reviews: m.reviews.map(r => (r.pending && written.some(item => same(r, item.review)) ? { by: r.by, stance: r.stance, note: r.note, at: r.at } : r)) };

@@ -423,7 +423,8 @@ export type MembershipApplication = {
 	at: string;
 	/** Each reviewer's rating: one of STANCES, or an older option on a review from before. `pending` marks one
 	 * saved in the portal that has not reached the reviewer's columns in Airtable yet. */
-	reviews: { by: string; stance: string; note?: string; at: string; pending?: true }[];
+	// `older` marks one from the columns used before each reviewer had their own.
+	reviews: { by: string; stance: string; note?: string; at: string; pending?: true; older?: true }[];
 	/** The résumé and anything else attached to the form. */
 	files?: FileRef[];
 	/** What the fellow's facilitators say about them: a percentile on each axis and a note. Context for exec, not a vote. */
@@ -435,6 +436,8 @@ export type MembershipApplication = {
 		finalPending?: true;
 		/** Whether the ratings set `final` (decisionRule.ts) and may change it again. False once someone has picked or cleared one by hand. */
 		finalAuto?: boolean;
+		/** Reviewers who took their rating back, with the comment they left. `pending` while their column still has to be emptied. */
+		withdrawn?: { by: string; note?: string; pending?: true }[];
 		/** Where the review stands (REVIEW_STAGES), from the row's Review status. */
 		stage?: string;
 		/** Whether the portal chose `stage` and may change it again. False once someone has picked one by hand. */
