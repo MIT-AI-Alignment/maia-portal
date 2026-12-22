@@ -17,7 +17,7 @@ import { decided } from './memberApps.ts';
 import { ROLES, can, currentWeek, directsAisf, isExample, slackUrl, roleLabel, standing, type Database, type Feedback, type Person, type PortalEvent, type Project } from './model.ts';
 import { PORTAL_FORMS } from './portalForms.ts';
 import { canSeeProject, leadsProject, onProject } from './projects.ts';
-import { hasPulse, pulseNow, pulses } from './pulse.ts';
+import { hasPulse, pulseName, pulseNow, pulses } from './pulse.ts';
 import { notOpen } from './opening.ts';
 import { stageOf } from './reviewStage.ts';
 import { overTime, semesterName, type Asked } from './atlasHistory.ts';
@@ -203,12 +203,13 @@ function projects(d: Database, person: Person, scope: Scope, origin: string, wan
 		`Leads: ${p.leadIds.map(name).join(', ') || 'none'}. Contributors: ${p.contributorIds.map(name).join(', ') || 'none'}.${p.inactiveIds.length ? ` Marked inactive: ${p.inactiveIds.map(name).join(', ')}.` : ''}`,
 		...(p.facts?.slack ? [`Slack: #${p.facts.slack}${p.facts.slackId ? ` ${slackUrl(p.facts.slackId)}` : ''}`] : []),
 		...(p.facts?.drive ? [`Drive folder: ${p.facts.drive}`] : []),
+		...(p.facts?.doc ? [`Google Doc with its updates, open to comments: ${p.facts.doc}`] : []),
 		...(p.links.length ? [`Links: ${p.links.map(link => `${link.label} ${link.url}`).join('; ')}`] : []),
 		...(scope.kind !== 'project' && leadsProject(p, person) && p.requestIds.length ? [`Asked to join: ${p.requestIds.map(name).join(', ')}`] : []),
 		`Hours logged since the project started: ${each(total) || 'none'}.`,
 		...(byTerm.size > 1 ? [`Hours by term: ${[...byTerm].map(([term, some]) => `${term}: ${each(some)}`).join('; ')}.`] : []),
-		...(hasPulse(p) ? [`Project update, the summary due on the 1st and 15th: ${pulseNow(p, now).late ? `the one due ${pulseNow(p, now).due} is late` : `the next is due ${pulseNow(p, now).due}${pulseNow(p, now).written ? ', already written' : ''}`}.`] : []),
-		...pulses(p).slice(0, 6).map(one => `- Update for ${one.due}, ${name(one.by)}: ${cut(one.text, 600)}`),
+		...(hasPulse(p) ? [`Project update, the summary due on the 7th and 21st: ${pulseNow(p, now).late ? `the one due ${pulseNow(p, now).due} is late` : `the next is due ${pulseNow(p, now).due}${pulseNow(p, now).written ? ', already written' : ''}`}.`] : []),
+		...pulses(p).slice(0, 6).map(one => `- ${one.term ? `${one.term} recap` : `Update for ${pulseName(one)}, ${name(one.by)}`}: ${cut(one.text, 600)}`),
 		...remarks(d, d.feedback.filter(f => f.projectId === p.id), 'Feedback'),
 		'Latest activity:', ...entries.slice(0, 15).map(entry => `- [entry ${entry.id}] ${entry.date}, ${name(entry.authorId)}${entry.hours ? `, ${entry.hours} h` : ''}: ${cut(entry.text, 200)}`)
 	];
