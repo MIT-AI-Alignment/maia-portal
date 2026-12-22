@@ -147,7 +147,8 @@ export async function findPerson(asked: { name?: string; email?: string; maia_id
 	}
 	const exact = ids.length ? (await list(PEOPLE, `OR(${ids.map(id => `{MAIA ID} = ${quote(id)}`).join(', ')})`, FIELDS)).map(personOf) : email ? await byAddress(email) : [];
 	const found = exact.length ? exact : asked.name?.trim() ? await byName(asked.name) : [];
-	const waiting = asked.name?.trim() ? possible((await notes()).filter(note => !note.person), asked.name) : [];
+	const called = asked.name?.trim() || (found.length === 1 ? found[0].name : '');
+	const waiting = called ? possible((await notes()).filter(note => !note.person), called) : [];
 	const loose = waiting.length ? ` Notes under that name not linked to anyone in MAIA People, which are not shown under your reply, so quote each one word for word when they ask about the person or what was said: ${waiting.slice(0, 5).map(note => `[row ${note.id}] ${note.name}, by ${note.by} on ${note.date}: ${note.note}`).join('; ')}.` : '';
 	if (!found.length) return { text: `Nobody in MAIA People fits.${loose}` };
 	if (found.length === 1) {
@@ -165,18 +166,19 @@ export async function findPerson(asked: { name?: string; email?: string; maia_id
 }
 
 /** Saves one note about one person, and links it when an address says who it is. */
-export async function saveNote(by: { name: string; slack: string; wrote: string[] }, asked: { name?: string; email?: string; note?: string }, from: string | undefined, now: Date, few: boolean): Promise<Filed> {
+export async function saveNote(by: { name: string; slack: string; wrote: string[] }, asked: { name?: string; email?: string; maia_id?: string; note?: string }, from: string | undefined, now: Date, few: boolean): Promise<Filed> {
 	const [name, note, email] = [asked.name?.trim() ?? '', asked.note?.trim() ?? '', address(asked.email)];
 	if (!name || !note) return { text: 'Not saved. Ask who it is about and what they want to say.' };
 	const wrong = misquoted(note, by.wrote);
 	if (wrong) return { text: `Not saved: ${wrong} Call save_person_note again with that put right.` };
 	if (asked.email?.trim() && !email) return { text: 'Not saved: that is not a full email address. Ask for it again, or save without it.' };
-	const [exact, named] = await Promise.all([email ? byAddress(email) : [], byName(name)]);
+	const id = asked.maia_id?.toUpperCase().match(/\bM\d+\b/)?.[0];
+	const [exact, named] = await Promise.all([email ? byAddress(email) : id ? list(PEOPLE, `{MAIA ID} = ${quote(id)}`, FIELDS).then(rows => rows.map(personOf)) : [], byName(name)]);
 	const { records: [row] } = (await airtable(NOTES, { method: 'POST', body: JSON.stringify({ records: [{ fields: {
 		Name: exact.length === 1 ? exact[0].name : name, Note: note, 'Written By': by.name, Date: dayKey(now),
 		...(from ? { 'Slack Message': from } : {}), ...(exact.length === 1 ? { Person: [exact[0].record] } : email ? { Email: email } : {})
 	} }] }) })) as { records: Row[] };
-	if (exact.length === 1) return { text: `Saved and linked by address to ${brief(exact[0])}. The note, where it is kept and their history are shown under your reply: do not repeat them.`, shown: { saved: await savedOn(exact[0], row.id, note), people: [await shown(exact[0], few, row.id)] } };
+	if (exact.length === 1) return { text: `Saved and linked to ${brief(exact[0])}. The note, where it is kept and their history are shown under your reply: do not repeat them.`, shown: { saved: await savedOn(exact[0], row.id, note), people: [await shown(exact[0], few, row.id)] } };
 	const could = exact.length ? exact : named;
 	if (could.length) return {
 		text: `Saved, but only a name says who it is about. The note is shown under your reply, and buttons ask ${could.length === 1 ? 'if it is the one person of that name' : 'which person it is'}${could.length > OFFERED ? `; ${could.length} fit and ${OFFERED} are shown, so an email address would settle it` : ''}. Reply only that it is saved for ${name}: the buttons ask the rest, and your words stay after one is pressed.`,
