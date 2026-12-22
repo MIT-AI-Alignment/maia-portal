@@ -18,7 +18,7 @@
 	import { aisfHome, aisfViews, runsAisf } from '$lib/portal/aisf';
 	import { ROLES, can, directsAisf, isExample, runsOperations } from '$lib/portal/model';
 	import { SUPPORT_FORM } from '$lib/portal/forms';
-	import { notOpen } from '$lib/portal/opening';
+	import { notOpen, notOpenFor } from '$lib/portal/opening';
 	import { theme } from '$lib/stores/theme';
 	import { tips } from '$lib/portal/tips';
 	import { inApp, offerPush, platform, ready, startApp, tick } from '$lib/portal/native';
@@ -181,7 +181,7 @@
 	// The sidebar has two parts: what everyone uses, then one entry per project the
 	// person is involved in, each opening to its pages. `phone` marks the entries that
 	// sit in the phone tab bar.
-	type Item = { href: string; label: string; short?: string; icon: string; phone?: boolean; closed?: boolean };
+	type Item = { href: string; label: string; short?: string; icon: string; phone?: boolean; closed?: boolean; about?: string };
 	// What each page holds, shown beside a sidebar entry on hover.
 	const ABOUT: Record<string, string> = {
 		'/portal/': 'Your next event, the two weeks after it, and what happened at MAIA lately.',
@@ -230,7 +230,10 @@
 	$: general = [
 		{ href: '/portal/', label: 'Home', short: 'Home', icon: 'fa-solid fa-house', phone: true },
 		{ href: '/portal/events/', label: 'Events', icon: 'fa-solid fa-calendar-days', phone: true },
-		{ href: '/portal/forum/', label: 'Forum', icon: 'fa-solid fa-comments', phone: true },
+		// Fellows and members have only the Forum's forecasting rounds so far (opening.ts), so it is named for them.
+		notOpenFor($me?.role)
+			? { href: '/portal/forum/', label: 'Forecasts', icon: 'fa-solid fa-chart-line', phone: true, about: 'Questions about the year ahead, scored on a leaderboard.' }
+			: { href: '/portal/forum/', label: 'Forum', icon: 'fa-solid fa-comments', phone: true },
 		// People and Meetups are one entry, Community, with tabs on the pages (PeopleTabs). Fellows have Meetups only.
 		can($me?.role, 'directory')
 			? { href: '/portal/people/', label: 'Community', icon: 'fa-solid fa-user-group', phone: true }
@@ -369,7 +372,7 @@
 								<i class={item.icon} aria-hidden="true"></i><span class="long">{item.label}</span><span class="short">{item.short ?? item.label}</span>
 							</a>
 						{:else}
-						<a href={item.href} class:extra={!item.phone} aria-current={current(item.href, $page.url.pathname) ? 'page' : undefined} title={ABOUT[item.href] ?? item.label} data-tip-label={item.label} data-tip-side="right">
+						<a href={item.href} class:extra={!item.phone} aria-current={current(item.href, $page.url.pathname) ? 'page' : undefined} title={item.about ?? ABOUT[item.href] ?? item.label} data-tip-label={item.label} data-tip-side="right">
 							{#if current(item.href, $page.url.pathname)}<span class="p-pill" in:receive={{ key: 'nav' }} out:send={{ key: 'nav' }}></span>{/if}
 							<i class={item.icon} aria-hidden="true"></i><span class="long">{item.label}</span><span class="short">{item.short ?? item.label}</span>
 							{#if counts[item.href]}<span class="p-count" title="{counts[item.href]} waiting">{counts[item.href]}</span>{/if}

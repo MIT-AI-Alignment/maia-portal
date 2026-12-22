@@ -276,7 +276,8 @@ test('what is personal stays in a direct message, and what is for exec stays wit
 	assert.doesNotMatch(look(exec, EXEC, 'admin'), /Halal/);
 	assert.match(look(facilitator, DM, 'admin'), /for exec and Operations/);
 	assert.match(look(facilitator, DM, 'aisf_applications'), /for its directors/);
-	assert.match(look(fellow, DM, 'forum'), /not open/);
+	assert.match(look(fellow, DM, 'forum'), /not open to them yet[\s\S]*2027 round/);
+	assert.doesNotMatch(look(fellow, DM, 'forum'), /Posts:|Polls:|Forecasts members asked/);
 	assert.match(look(fellow, DM, 'people'), /not open/);
 });
 

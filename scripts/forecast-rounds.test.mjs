@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { answerOf, dayNumberOf, entrants, placeOf, points, progress, roundBoard, roundsDue, sealed, show, valueAt } from '../src/lib/portal/rounds.ts';
+import { ROUNDS, answerOf, dayNumberOf, entrants, placeOf, points, progress, roundBoard, roundsDue, sealed, show, valueAt } from '../src/lib/portal/rounds.ts';
 import { QUESTIONS_2027 } from '../src/lib/portal/rounds/2027.ts';
 import { ACTIONS } from '../src/lib/portal/actions.ts';
+import { dues } from '../src/lib/portal/home.ts';
+import { notOpen } from '../src/lib/portal/opening.ts';
 import { seed } from '../src/lib/portal/seed.ts';
 import { view } from '../src/lib/server/portal/view.ts';
 
@@ -81,4 +83,17 @@ test('answering, hiding others until it closes, and settling', () => {
 	assert.equal(progress(d, exec, round, new Date('2027-01-09')), undefined);
 	assert.equal(roundsDue(d, exec, new Date('2026-12-23')).length, 1);
 	assert.equal(roundsDue({ ...d, forecasts: [] }, exec, new Date('2027-01-09')).length, 0);
+});
+
+test('fellows and members have the rounds, and the rest of the forum stays closed to them', () => {
+	for (const role of ['fellow', 'member']) {
+		assert.ok(!notOpen(role, '/portal/forum/') && !notOpen(role, '/portal/forum'));
+		for (const path of ['/portal/forum/some-post/', '/portal/people/', '/portal/meet/']) assert.ok(notOpen(role, path), `${role} ${path}`);
+	}
+	for (const path of ['/portal/forum/some-post/', '/portal/people/']) assert.ok(!notOpen('organizer', path));
+	const d = { ...seed(), forecasts: [] };
+	const now = new Date(Date.parse(ROUNDS[0].closes) - 864e5);
+	const person = d.people.find(p => p.role === 'fellow');
+	const { now: undated, dated } = dues(d, person, [], false, now);
+	assert.deepEqual([...undated, ...dated].map(item => item.action), ['Forecast']);
 });

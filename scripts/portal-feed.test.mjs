@@ -26,7 +26,10 @@ test('updates, past events, posts and forecasts are one list, newest first', () 
 });
 
 test('posts are left out while the forum is closed to someone', () => {
-	assert.ok(!homeFeed(d, by('member'), past, false, now).some(e => e.kind === 'post'));
+	const feed = homeFeed(d, by('member'), past, false, now);
+	assert.ok(!feed.some(e => e.kind === 'post'));
+	assert.ok(!feed.some(e => e.kind === 'question' && !e.question.round), 'nor members’ own questions');
+	assert.equal(feed.filter(e => e.kind === 'round').length, 1, 'the round everyone answers stays');
 });
 
 test('a calendar title’s label is taken off it', () => {

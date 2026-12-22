@@ -113,7 +113,9 @@ export const TOURS: Tour[] = [
 		id: 'forum', on: path => path === '/portal/forum/',
 		steps: [
 			{ at: '.p-main .posts', title: 'Posts', text: 'Articles people posted. Open one to comment, highlight passages and react.' },
-			{ at: '.bar', title: 'Posts, Polls and Forecasts', text: 'Members post articles, and in a post you can select text to react to it or add a margin note. Anyone can ask a poll. Forecasts has the 2027 set, which everyone answers in full for one leaderboard, and yes-or-no questions members ask.' }
+			{ at: '.bar', title: 'Posts, Polls and Forecasts', text: 'Members post articles, and in a post you can select text to react to it or add a margin note. Anyone can ask a poll. Forecasts has the 2027 set, which everyone answers in full for one leaderboard, and yes-or-no questions members ask.' },
+			{ at: '.p-main .questions .p-card', title: 'Forecasts', text: 'Drag the marks, or type a value, to say what you expect. You can change an answer until the round closes.' },
+			{ at: '.p-main .side .p-card', title: 'How far you are', text: 'Answer every question to be on the leaderboard.' }
 		]
 	},
 	{

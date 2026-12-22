@@ -5,6 +5,9 @@
 	import { fade } from 'svelte/transition';
 	import { BOOKS, docUrl } from '$lib/portal/handbook';
 
+	/** Names the entry to show where one route shows different people different things. */
+	export let route: string | undefined = undefined;
+
 	type Help = { title: string; intro: string; notes?: string[]; book: string };
 	const PAGES: Record<string, Help> = {
 		'/portal': { title: 'Home', intro: 'Your next event, the two weeks after it, and what happened at MAIA lately. Things waiting on you are under the bell in the top right.', book: 'logistics' },
@@ -15,6 +18,7 @@
 		},
 		'/portal/attendance': { title: 'Your attendance', intro: 'The events and AISF sessions you were checked in to.', book: 'programs' },
 		'/portal/forum': { title: 'Forum', intro: 'Articles members want to talk about, with discussion on the text itself. Polls anyone can ask, for everyone, fellows or organizers. Forecasts: a set about the year that everyone answers in full, and yes-or-no questions members ask.', book: 'logistics' },
+		forecasts: { title: 'Forecasts', intro: 'Questions about the year ahead. Everyone answers all of them by the same day, and points come in as the answers are known.', book: 'logistics' },
 		'/portal/forum/[id]': { title: 'A forum post', intro: 'Select a passage to react to it or add a margin note. Comments are below the post.', book: 'logistics' },
 		'/portal/projects': { title: 'Projects', intro: 'What MAIA is working on. Anyone can help with a project. People on one log their hours there, except on AISF facilitation, which the portal counts for them.', book: 'programs' },
 		'/portal/projects/[id]': { title: 'A project', intro: 'The project’s people, its activity log and its pages. People on it log what they did and the hours it took. For AISF facilitation, the MAIA portal adds three hours for every session run.', book: 'programs' },
@@ -35,7 +39,7 @@
 	};
 
 	// Each form has its own words, though they share a route.
-	$: help = PAGES[($page.route.id ?? '').replace(/\/$/, '')] ?? PAGES[$page.url.pathname.replace(/\/$/, '')];
+	$: help = PAGES[route ?? ''] ?? PAGES[($page.route.id ?? '').replace(/\/$/, '')] ?? PAGES[$page.url.pathname.replace(/\/$/, '')];
 	$: book = BOOKS.find(item => item.id === help?.book);
 
 	let open = false;
