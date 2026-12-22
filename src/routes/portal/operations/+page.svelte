@@ -4,14 +4,13 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import Who from '$lib/portal/components/Who.svelte';
-	import { db, live, me } from '$lib/portal/store';
-	import { ROLES, TERM, can, roleLabel, isExample, runsOperations, standing, type Person } from '$lib/portal/model';
+	import { db, me } from '$lib/portal/store';
+	import { ROLES, TERM, roleLabel, isExample, runsOperations, standing, type Person } from '$lib/portal/model';
 	import { seesChecks } from '$lib/portal/checks';
 	import { DIETARY, splitDietary } from '$lib/portal/dietary';
 	import { WEEKDAYS, ago, clock, day, time } from '$lib/portal/format';
 	import ChecksView from './ChecksView.svelte';
 	import PromptnessView from './PromptnessView.svelte';
-	import OrganizersView from './OrganizersView.svelte';
 	import type { Promptness } from '$lib/portal/promptness';
 
 	$: person = $me!;
@@ -30,7 +29,7 @@
 	$: logins = $db.people.filter(p => seen?.[p.id]).sort((a, b) => seen![b.id].localeCompare(seen![a.id]));
 	// How promptly each person answers Atlas and arrives to AISF sessions: exec only (promptness.ts).
 	$: prompt = ($page.data.portal as { promptness?: Record<string, Promptness> } | null)?.promptness;
-	$: tabs = [{ id: 'food', label: 'Food' }, ...($live && can(person.role, 'roles') ? [{ id: 'organizers', label: 'Organizers' }] : []), ...(seesChecks(person) ? [{ id: 'checks', label: 'Checks' }] : []), ...(seen ? [{ id: 'logins', label: 'Logins' }] : []), ...(prompt ? [{ id: 'promptness', label: 'Promptness' }] : []), ...(viewAs ? [{ id: 'view', label: 'View as' }] : [])];
+	$: tabs = [{ id: 'food', label: 'Food' }, ...(seesChecks(person) ? [{ id: 'checks', label: 'Checks' }] : []), ...(seen ? [{ id: 'logins', label: 'Logins' }] : []), ...(prompt ? [{ id: 'promptness', label: 'Promptness' }] : []), ...(viewAs ? [{ id: 'view', label: 'View as' }] : [])];
 
 	// One example account per role. They belong to nobody and see only example records (worlds.ts).
 	const AS = [
@@ -93,9 +92,7 @@
 		</div>
 	{/if}
 
-	{#if tab === 'organizers'}
-		<OrganizersView />
-	{:else if tab === 'checks'}
+	{#if tab === 'checks'}
 		<ChecksView />
 	{:else if tab === 'logins'}
 		<section class="p-card">

@@ -93,7 +93,7 @@
 			{#if editing}
 				<button type="button" class="p-btn" title="Lock roles again" on:click={() => (editing = false)}>Done editing</button>
 			{:else}
-				<button type="button" class="p-btn unlock" title="Unlock everyone’s role for editing. Changes save as you make them." on:click={() => (editing = true)}>Edit roles</button>
+				<button type="button" class="p-btn unlock" title="Unlock everyone’s role for editing. Changes save as you make them and go on record in MAIA People with your name." on:click={() => (editing = true)}>Edit roles</button>
 			{/if}
 		{/if}
 	</div>
