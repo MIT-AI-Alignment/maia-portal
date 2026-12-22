@@ -349,7 +349,7 @@ test('a rating taken back leaves its cell, and an older rating does not come bac
 test('the current review cycle leaves out what an earlier one settled', async () => {
 	const { isEarlier } = await import('../src/lib/portal/reviewCycle.ts');
 	const app = (id, at, more = {}) => ({ id, email: `${id}@mit.edu`, at, status: 'pending', ...more });
-	const answered = app('a', '2026-09-05', { status: 'declined', airtable: { emailedAt: '2026-11-12' } });
+	const answered = app('a', '2026-09-05', { status: 'declined', airtable: { emailedAt: '2026-12-08' } });
 	const unanswered = app('b', '2026-09-16', { airtable: { final: 'No decision recorded' } });
 	const now = app('c', '2026-11-20', { status: 'approved', airtable: { emailedAt: '2026-12-23' } });
 	const old = app('d', '2026-11-20', { email: 'Same@mit.edu' });

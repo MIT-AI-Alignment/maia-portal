@@ -2,7 +2,7 @@
 import type { MembershipApplication } from './model.ts';
 
 /** The current cycle: its name, and the day the last one's decision emails went out. Change both when the next one starts. */
-export const CYCLE = { name: 'End of FA26', after: '2026-11-12' };
+export const CYCLE = { name: 'End of FA26', after: '2026-12-08' };
 
 type Application = Pick<MembershipApplication, 'id' | 'personId' | 'email' | 'at' | 'status' | 'airtable'>;
 
