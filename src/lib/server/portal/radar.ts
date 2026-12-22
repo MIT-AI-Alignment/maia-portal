@@ -90,20 +90,21 @@ async function savedOn(p: RadarPerson, row: string, note: string): Promise<Block
 
 /** Someone as Slack shows them: their past with MAIA, earlier notes and the pages to open. `few` keeps it to a few
  * lines, and `but` leaves out the note just written. */
-async function shown(p: RadarPerson, few: boolean, but?: string): Promise<{ record: string; name: string; blocks: Block[] }> {
+async function shown(p: RadarPerson, few: boolean, but?: string): Promise<{ record: string; name: string; blocks: Block[]; told: string }> {
 	const [history, roles, said, profile] = await Promise.all([
 		p.maiaId ? historyOf(p.maiaId) : [],
-		list(INVOLVEMENT, `FIND(${quote(p.maiaId)}, ARRAYJOIN({Person}))`, ['Person', 'Role', 'Term']).catch(() => [] as Row[]),
+		list(INVOLVEMENT, `FIND(${quote(p.maiaId)}, ARRAYJOIN({Person}))`, ['Person', 'Role', 'Term', 'Program']).catch(() => [] as Row[]),
 		notes(),
 		profileOf(p)
 	]);
-	const held = roles.filter(row => (row.fields.Person as string[] | undefined)?.includes(p.record)).map(row => ({ role: String(row.fields.Role ?? ''), term: String(row.fields.Term ?? '') })).filter(row => row.role);
+	const held = roles.filter(row => (row.fields.Person as string[] | undefined)?.includes(p.record)).map(row => ({ role: String(row.fields.Role ?? ''), term: String(row.fields.Term ?? ''), program: String(row.fields.Program ?? '') })).filter(row => row.role);
 	const [past, earlier] = [pastLines(history, held), said.filter(note => note.person === p.record && note.id !== but)];
 	const links = [
 		...(profile ? [{ label: 'Open Profile', url: profile }] : []),
 		{ label: 'Open in Airtable', url: `https://airtable.com/appsXTn00J4MHSPWb/tblNp7yj8b90SOEXk/${p.record}` }
 	];
-	return { record: p.record, name: p.name, blocks: few ? [short(p, past, earlier, links)] : card(p, past, earlier, links) };
+	const told = earlier.length ? `Exec's notes on them: ${earlier.slice(0, 5).map(one => `${one.by} on ${one.date}: ${one.note}`).join('; ')}.` : 'Exec have no other notes on file about them.';
+	return { record: p.record, name: p.name, told, blocks: few ? [short(p, past, earlier, links)] : card(p, past, earlier, links) };
 }
 
 /** Puts a note on someone's record, under the name they have there. */
@@ -149,10 +150,13 @@ export async function findPerson(asked: { name?: string; email?: string; maia_id
 	const waiting = asked.name?.trim() ? possible((await notes()).filter(note => !note.person), asked.name) : [];
 	const loose = waiting.length ? ` Notes under that name not linked to anyone in MAIA People: ${waiting.slice(0, 5).map(note => `[row ${note.id}] ${note.name}, by ${note.by} on ${note.date}: ${note.note}`).join('; ')}.` : '';
 	if (!found.length) return { text: `Nobody in MAIA People fits.${loose}` };
-	if (found.length === 1) return {
-		text: `${exact.length ? 'Matched exactly' : 'Matched by name only, so it may be someone else of that name'}: ${brief(found[0])}. Their history and buttons are shown under your reply: do not repeat them.${loose}`,
-		shown: { people: [await shown(found[0], few)] }
-	};
+	if (found.length === 1) {
+		const one = await shown(found[0], few);
+		return {
+			text: `${exact.length ? 'Matched exactly' : 'Matched by name only, so it may be someone else of that name'}: ${brief(found[0])}. Their history and buttons are shown under your reply: do not repeat them. ${one.told}${loose}`,
+			shown: { people: [one] }
+		};
+	}
 	const told = found.slice(0, TOLD).map(p => `${p.name}, ${p.maiaId}${about(p) ? `, ${about(p)}` : ''}${p.emails[0] ? `, ${p.emails[0]}` : ''}`).join('; ');
 	return {
 		text: `${found.length} people fit, the most recently active first: ${told}${found.length > TOLD ? '; and others' : ''}. If you can tell which one is meant, call person_history again with their maia_id: only they will be shown, so do not mention the others. If not, the first ${Math.min(CARDS, found.length)} are shown under your reply: ask which one is meant.${loose}`,
