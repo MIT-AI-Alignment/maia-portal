@@ -6,14 +6,17 @@
 	import Heart from './Heart.svelte';
 	import Who from './Who.svelte';
 	import { canSee, db, live, peopleById } from '../store';
-	import { ago, shortDay } from '../format';
-	import { homeFeed } from '../feed';
+	import { ago, shortDay, time } from '../format';
+	import { comingUp, homeFeed } from '../feed';
 	import type { PastEvent } from '../feed';
-	import type { Person } from '../model';
+	import { rsvpHost } from '../events';
+	import type { Person, PortalEvent } from '../model';
 
 	export let person: Person;
 	/** Whether the forum is open to this person. */
 	export let forum: boolean;
+	/** Everything this person can attend (schedule.ts). Their own cohort's sessions and project due dates are left out. */
+	export let schedule: PortalEvent[];
 
 	let calendar: PastEvent[] = [];
 	/** Whether there are older events still to fetch. */
@@ -55,14 +58,16 @@
 		return () => watch.disconnect();
 	});
 
-	// Without its database the portal's own events are made up, so only the calendar's are shown.
-	$: own = $live ? $db.events.filter(event => canSee(event.audience, person.role)).map((event): PastEvent => ({
+	const asPast = (event: PortalEvent): PastEvent => ({
 		id: event.id, title: event.title, start: event.start, end: event.end, location: event.location, url: event.url, summary: event.description,
 		...(event.poster ? { image: { src: event.poster, alt: '', kind: 'artwork' } } : {})
-	})) : [];
+	});
+	$: ahead = comingUp(schedule.filter(event => event.source !== 'aisf' && event.source !== 'updates').map(asPast));
+	// Without its database the portal's own events are made up, so only the calendar's are shown.
+	$: own = $live ? $db.events.filter(event => canSee(event.audience, person.role)).map(asPast) : [];
 	// Nothing older than the last event fetched shows until the events around it are here too, so nothing appears above what was read.
 	$: reached = more && !failed ? calendar[calendar.length - 1]?.start ?? '9999' : '';
-	$: entries = homeFeed($db, person, [...own, ...calendar], forum).filter(entry => entry.at >= reached);
+	$: entries = [...ahead, ...homeFeed($db, person, [...own, ...calendar], forum).filter(entry => entry.at >= reached)];
 	const site = (url: string) => new URL(url).hostname.replace(/^www\./, '');
 </script>
 
@@ -86,10 +91,11 @@
 						<span class="mark" aria-hidden="true"><i class="fa-solid fa-calendar-check"></i></span>
 						<div class="event" class:pictured={entry.event.image && !broken.has(entry.id)}>
 							<div>
-								<div class="p-small p-muted">{entry.label}, {shortDay(entry.at)}</div>
+								<div class="p-small p-muted">{#if entry.ahead}<strong class="soon">Upcoming</strong>{' '}{/if}{entry.label}, {shortDay(entry.at)}{entry.ahead && time(entry.at) ? `, ${time(entry.at)}` : ''}</div>
 								{#if entry.event.url}<a class="title" href={entry.event.url} target="_blank" rel="noopener">{entry.event.title}</a>{:else}<span class="title">{entry.event.title}</span>{/if}
 								{#if entry.event.summary}<p class="p-clamp">{entry.event.summary}</p>{/if}
 								{#if entry.event.came || entry.event.location}<div class="p-small p-muted">{[entry.event.came ? `${entry.event.came.about && typeof entry.event.came.count === 'number' ? 'About ' : ''}${entry.event.came.count} came` : '', entry.event.location?.split(/,|\s*\(/)[0] ?? ''].filter(Boolean).join(', ')}</div>{/if}
+								<div class="acts"><Heart on="event:{entry.event.id}" />{#if rsvpHost(entry.event.url)}<a class="page" class:ahead={entry.ahead} href={entry.event.url} target="_blank" rel="noopener" title="Open {entry.event.title} on {rsvpHost(entry.event.url)}">{entry.ahead ? `RSVP on ${rsvpHost(entry.event.url)}` : rsvpHost(entry.event.url)}<i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>{/if}</div>
 							</div>
 							{#if entry.event.image && !broken.has(entry.id)}
 								<img class={entry.event.image.kind ?? 'photo'} src={entry.event.image.src} alt={entry.event.image.alt} loading="lazy" on:error={() => (broken = new Set([...broken, entry.id]))} />
@@ -107,6 +113,7 @@
 								<span class="excerpt">{entry.post.paragraphs[0]}</span>
 								<span class="p-small p-muted">{entry.comments} {entry.comments === 1 ? 'comment' : 'comments'}</span>
 							</a>
+							<div class="acts"><Heart on="post:{entry.post.id}" /></div>
 						</div>
 					</div>
 				{/if}
@@ -127,7 +134,7 @@
 	li { padding: 20px 0; }
 	.end { padding: 24px 0 48px; border-top: 1px solid var(--maia-border); text-align: center; }
 	li + li { border-top: 1px solid var(--maia-border); }
-	.line { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: start; }
+	.line { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 12px; align-items: start; }
 	.mark { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 6px; font-size: 12px; color: var(--maia-accent); background: color-mix(in srgb, var(--maia-accent) 14%, transparent); }
 	.title { display: inline-block; margin-top: 2px; font-weight: 600; font-size: 16px; color: inherit; overflow-wrap: anywhere; }
 	a.title:hover, .article:hover strong { color: var(--maia-accent); }
@@ -141,6 +148,12 @@
 	.article:hover { border-color: color-mix(in srgb, var(--maia-accent) 55%, transparent); }
 	.article strong { font-size: 18px; line-height: 1.3; font-weight: 600; }
 	.excerpt { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 14.5px; }
+	.acts { display: flex; align-items: center; gap: 18px; margin-top: 10px; }
+	.page { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; line-height: 1; color: var(--maia-accent); }
+	.page i { font-size: 10px; }
+	.page:hover { text-decoration: underline; text-underline-offset: 3px; }
+	.page.ahead { padding: 9px 14px; border-radius: 999px; font-weight: 600; color: #fff; background: var(--maia-action); }
+	.soon { margin-right: 6px; font-weight: 600; color: var(--maia-accent); }
 	@media (max-width: 700px) {
 		.event.pictured { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 		.event.pictured img { order: -1; }

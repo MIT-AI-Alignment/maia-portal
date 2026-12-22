@@ -13,7 +13,7 @@ export type PastEvent = {
 
 export type FeedEntry = { id: string; at: string } & (
 	| ({ kind: 'update' } & FeedItem)
-	| { kind: 'event'; event: PastEvent; label: string }
+	| { kind: 'event'; event: PastEvent; label: string; /** Still to come. */ ahead?: boolean }
 	| { kind: 'post'; post: Post; comments: number }
 );
 
@@ -38,4 +38,13 @@ export function homeFeed(d: Pick<Database, 'projects' | 'posts' | 'comments'>, p
 		}),
 		...(forum ? d.posts.map((post): FeedEntry => ({ kind: 'post', id: `post-${post.id}`, at: post.createdAt, post, comments: d.comments.filter(c => c.postId === post.id).length })) : [])
 	].sort((a, b) => b.at.localeCompare(a.at));
+}
+
+/** The next events, soonest first, for the top of the feed. */
+export function comingUp(events: PastEvent[], now = new Date(), most = 5): FeedEntry[] {
+	const nowIso = now.toISOString();
+	return events.filter(event => (event.end ?? event.start) >= nowIso && !isDeadline(event.title)).sort((a, b) => a.start.localeCompare(b.start)).slice(0, most).map(event => {
+		const { label, title } = splitTitle(event.title);
+		return { kind: 'event', id: `event-${event.id}`, at: event.start, label, ahead: true, event: { ...event, title } };
+	});
 }

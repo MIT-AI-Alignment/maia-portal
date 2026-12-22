@@ -26,7 +26,7 @@ export function dueWords(due: string, now = new Date()): string {
 }
 
 /** The updates this person leads that are late, or due within a week. `pretend` moves the date, for trying the reminder out
- * (UpdateOptions.svelte): days from today. */
+ * (UpdateTrial.svelte): days from today. */
 export function owedBy(projects: Project[], person: Person, pretend: number | null = null, now = new Date()): Owed[] {
 	return projects.filter(p => hasPulse(p) && p.leadIds.includes(person.id) && !p.inactiveIds.includes(person.id)).flatMap(project => {
 		const at = pulseNow(project, now);

@@ -5,6 +5,7 @@
 // treats its arguments as untrusted.
 import { SCORE_FLOOR, scoreOf } from './karma.ts';
 import { AUDIENCES, NUDGE_DAYS, mayAnswer, pollOpen, driveFolder, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, REVIEW_STAGES, MEASURES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, can, directsAisf } from './model.ts';
+import { notOpenFor } from './opening.ts';
 import { pickStage, settleStage } from './reviewStage.ts';
 import { GRACE_DAYS, automatic, canSeeProject, daysQuiet, editsEntry, iconFor, leadsProject, listsProject, onProject, PROJECT_ICONS } from './projects.ts';
 import { activity } from './activity.ts';
@@ -910,6 +911,20 @@ export const ACTIONS = {
 		const project = d.projects.find(p => p.id === id);
 		if (!project || !listsProject(project, me) || !project.pulse?.some(item => item.due === due)) return;
 		return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, pulse: p.pulse!.map(item => (item.due === due ? { ...item, hearts: toggle(item.hearts, me.id) } : item)) } : p)) };
+	},
+
+	/** Heart an event or a forum post in Home's feed, or take the heart back. `on` is `event:<id>` or `post:<id>`. */
+	heart({ d, me }: Ctx, on: string): Out {
+		const [, kind, id] = (typeof on === 'string' && on.length <= 300 && on.match(/^(event|post):(.+)$/)) || [];
+		if (!kind) return;
+		if (kind === 'post' && (notOpenFor(me.role) || !d.posts.some(p => p.id === id))) return;
+		if (kind === 'event') {
+			// Calendar events are not in the database: theirs is the calendar's id and the day, "abc@google.com/2026-11-23".
+			const event = d.events.find(e => e.id === id);
+			if (event ? !canSee(event.audience, me.role) : !/^(organizers:)?[^\s/]+\/\d{4}-\d\d-\d\d[\dTZ:]*$/.test(id)) return;
+			if (id.startsWith('organizers:') && !can(me.role, 'organizerEvents')) return;
+		}
+		return { ...d, hearts: { ...d.hearts, [on]: toggle(d.hearts?.[on], me.id) } };
 	},
 
 	// --- Project pages: notes, tables and forms ------------------------------------

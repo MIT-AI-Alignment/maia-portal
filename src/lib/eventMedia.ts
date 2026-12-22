@@ -405,6 +405,12 @@ const eventMediaEntries: (EventMedia & { partifulId?: string; calendarId: string
   }
 ];
 
+/** The Partiful page of a calendar event whose picture came from it, for events the calendar has no link for. */
+export function partifulPage(eventId: string): string | undefined {
+ const id = eventMediaEntries.find(entry => entry.calendarId === eventId.split('@')[0])?.partifulId;
+ return id && `https://partiful.com/e/${id}`;
+}
+
 export function getEventMedia(event: CalendarEvent): EventMedia | undefined {
  const calendarId = event.id.split('@')[0];
  const linkedContent = [event.url, event.description, ...(event.descriptionParts ?? []).map(part => part.href)].filter(Boolean).join(' ');

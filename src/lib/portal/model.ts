@@ -644,6 +644,8 @@ export type Database = {
 	events: PortalEvent[];
 	rsvps: Record<string, string[]>;
 	checkins: Record<string, string[]>;
+	/** Who hearted an event or a forum post in Home's feed, by `event:<id>` or `post:<id>`. A project update holds its own. */
+	hearts?: Record<string, string[]>;
 	posts: Post[];
 	annotations: Annotation[];
 	comments: Comment[];

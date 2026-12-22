@@ -1,18 +1,23 @@
 <script lang="ts">
-	// The heart on a project update: how many people hearted it, and who on hover. Pressing it adds or takes back yours.
-	import { heartPulse, me, peopleById } from '../store';
+	// The heart on a project update, an event or a forum post: how many people hearted it, and who on hover. Pressing it adds or
+	// takes back yours.
+	import { db, heart, heartPulse, me, peopleById } from '../store';
 	import type { Project, Pulse } from '../model';
 
-	export let project: Project;
-	export let item: Pulse;
+	/** A project update, or `on`: `event:<id>` or `post:<id>`. */
+	export let project: Project | undefined = undefined;
+	export let item: Pulse | undefined = undefined;
+	export let on = '';
 
-	$: hearts = item.hearts ?? [];
-	$: on = !!$me && hearts.includes($me.id);
+	$: hearts = (item ? item.hearts : $db.hearts?.[on]) ?? [];
+	$: what = item ? 'update' : on.startsWith('post:') ? 'post' : 'event';
+	const press = () => (project && item ? heartPulse(project.id, item.due) : heart(on));
+	$: mine = !!$me && hearts.includes($me.id);
 	$: names = hearts.map(id => (id === $me?.id ? 'You' : $peopleById.get(id)?.name ?? 'Someone')).sort((a, b) => Number(b === 'You') - Number(a === 'You') || a.localeCompare(b));
 </script>
 
-<button type="button" class="heart" class:on aria-pressed={on} aria-label="Heart this update{hearts.length ? `, ${hearts.length} so far` : ''}" title={names.length ? names.join(', ') : 'Heart this update'} on:click={() => heartPulse(project.id, item.due)}>
-	<i class="{on ? 'fa-solid' : 'fa-regular'} fa-heart" aria-hidden="true"></i>{#if hearts.length}<span class="p-num">{hearts.length}</span>{/if}
+<button type="button" class="heart" class:on={mine} aria-pressed={mine} aria-label="Heart this {what}{hearts.length ? `, ${hearts.length} so far` : ''}" title={names.length ? names.join(', ') : `Heart this ${what}`} on:click={press}>
+	<i class="{mine ? 'fa-solid' : 'fa-regular'} fa-heart" aria-hidden="true"></i>{#if hearts.length}<span class="p-num">{hearts.length}</span>{/if}
 </button>
 
 <style>

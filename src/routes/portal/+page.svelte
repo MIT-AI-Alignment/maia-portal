@@ -160,7 +160,7 @@
 		</section>
 	</div>
 
-	<Feed {person} {forum} />
+	<Feed {person} {forum} {schedule} />
 </div>
 
 <style>

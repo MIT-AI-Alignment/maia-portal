@@ -10,6 +10,7 @@
 //                               read the events; without it only the link is shown
 import { env } from '$env/dynamic/private';
 import { CONFIG } from '$lib/config';
+import { eventLink } from '$lib/eventSources';
 import { can, type Audience, type Capability, type PortalEvent, type Role } from '$lib/portal/model';
 import { readCalendarEvents } from '$lib/server/calendar';
 import { waitUntil } from './later';
@@ -56,7 +57,7 @@ async function events(fetch: typeof globalThis.fetch, key: string, ics: string, 
 				const membersOnly = audience === 'everyone' && MEMBERS_ONLY.test(event.title);
 				return {
 					id: key === 'public' ? event.id : `${key}:${event.id}`, title: membersOnly ? event.title.replace(MEMBERS_ONLY, '') : event.title,
-					start: event.start, end: event.end, location: event.location || undefined, url: event.url,
+					start: event.start, end: event.end, location: event.location || undefined, url: event.url ?? eventLink(event),
 					audience: membersOnly ? 'members' : audience, source: 'calendar'
 				};
 			});

@@ -40,7 +40,7 @@ function rows(d: Database, name: keyof Database): Row[] {
 	const value = d[name];
 	return Array.isArray(value)
 		? (value as Row[])
-		: Object.entries(value).filter(([, people]) => people.length).map(([id, people]) => ({ id, people }));
+		: Object.entries(value ?? {}).filter(([, people]) => people.length).map(([id, people]) => ({ id, people }));
 }
 
 let columns: Promise<Map<string, string[]>> | undefined;

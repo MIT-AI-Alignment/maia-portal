@@ -15,11 +15,9 @@
 	import { HELP_OPEN, asksLeads, automatic, canSeeProject, helpForm, listsProject, mayHelp, onProject } from '$lib/portal/projects';
 	import { ago, dayKey, shortDay } from '$lib/portal/format';
 	import { hasPulse, pulseNow } from '$lib/portal/pulse';
-	import { owedBy, write } from '$lib/portal/updatePost';
-	import { options } from '$lib/portal/updateOptions';
+	import { owedBy } from '$lib/portal/updatePost';
+	import { pretend } from '$lib/portal/updateTrial';
 	import UpdateReminder from '$lib/portal/components/UpdateReminder.svelte';
-	import DueMark from '$lib/portal/components/DueMark.svelte';
-	import PostButton from '$lib/portal/components/PostButton.svelte';
 
 	$: person = $me!;
 	// Two views of the same work: the projects themselves and what is being logged on them.
@@ -29,8 +27,7 @@
 	const show = (id: string) => goto(id ? `?view=${id}` : '/portal/projects/', { noScroll: true, keepFocus: true });
 	$: allowed = can(person.role, 'projects');
 	// Leads are asked here, and nowhere else on the portal, for an update that is late or due within a week.
-	$: owed = owedBy($db.projects, person, $options.due);
-	$: ask = new Map($options.reminder === 'card' ? owed.map(item => [item.project.id, item]) : []);
+	$: owed = owedBy($db.projects, person, $pretend);
 	$: exec = can(person.role, 'approvals');
 	$: name = (id: string) => $peopleById.get(id)?.name ?? 'Someone';
 	// By first name, so a list reads the same every time.
@@ -112,14 +109,13 @@
 			</section>
 		{/if}
 
-		<UpdateReminder {owed} kind={$options.reminder} />
+		<UpdateReminder {owed} />
 
 		{#if yours.length}
 			<h2 class="section">Your projects</h2>
 			<ul class="cards">
 				{#each yours as project (project.id)}
-					{@const due = ask.get(project.id)}
-					<li class="p-card card" class:due={!!due}>
+					<li class="p-card card">
 						<div class="top">
 							<i class={project.icon} aria-hidden="true"></i>
 							<a class="title" href="/portal/projects/{project.id}/">{project.name}</a>
@@ -136,12 +132,6 @@
 							<span class="when p-small p-muted">{myLast(project) ? `Last logged ${ago(myLast(project) + 'T12:00:00')}` : 'Nothing logged yet'}</span>
 							{#if !automatic(project) && !project.inactiveIds.includes(person.id)}<a class="p-btn small primary act" href="/portal/projects/{project.id}/#log" title="Open the project and log what you did">Log hours</a>{/if}
 						</div>
-						{#if due}
-							<div class="owes">
-								<span class="flag"><DueMark size={24} /><span><strong>Update {due.words.toLowerCase().replace(/^(\d)/, 'is $1')}</strong><span class="p-small p-muted">Goes in everyone’s Home feed</span></span></span>
-								<PostButton wide title="Write the update for {project.name}" on:click={() => write(project, due.due)} />
-							</div>
-						{/if}
 					</li>
 				{/each}
 			</ul>
@@ -243,12 +233,6 @@
 	.figure { white-space: nowrap; }
 	.figure strong { font-size: 16px; font-weight: 600; }
 	.when { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-	/* An update is due: the card is ringed in red, with the button to post it at its foot. */
-	.card.p-card.due { border: 1px solid #e5383b; box-shadow: 0 0 0 1px #e5383b; }
-	.owes { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 12px; padding-top: 14px; border-top: 1px solid var(--maia-border); }
-	.flag { display: flex; align-items: center; gap: 10px; }
-	.flag > span { display: flex; flex-direction: column; line-height: 1.35; }
-	.flag strong { font-weight: 600; }
 	.beat { position: relative; z-index: 1; margin-left: auto; white-space: nowrap; font-weight: 600; }
 	.beat:hover { text-decoration: underline; text-underline-offset: 3px; }
 	/* The button sits above the card's link. */

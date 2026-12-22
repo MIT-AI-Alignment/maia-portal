@@ -30,7 +30,7 @@
 	import Welcome from '$lib/portal/components/Welcome.svelte';
 	import ConfirmModal from '$lib/portal/components/ConfirmModal.svelte';
 	import PostUpdate from '$lib/portal/components/PostUpdate.svelte';
-	import UpdateOptions from '$lib/portal/components/UpdateOptions.svelte';
+	import UpdateTrial from '$lib/portal/components/UpdateTrial.svelte';
 	import EventModal from '$lib/portal/components/EventModal.svelte';
 	import HoverCard from '$lib/portal/components/HoverCard.svelte';
 	import ThemeSwitch from '$lib/portal/components/ThemeSwitch.svelte';
@@ -327,7 +327,7 @@
 
 <div class="portal" use:tips>
 	<DesignPanel />
-	{#if /^\/portal\/(projects\/.*|setup\/?)?$/.test($page.url.pathname)}<UpdateOptions />{/if}
+	{#if /^\/portal\/(projects\/.*|setup\/?)?$/.test($page.url.pathname)}<UpdateTrial />{/if}
 	{#if onLogin}
 		<slot />
 	{:else if $me && bare}

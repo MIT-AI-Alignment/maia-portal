@@ -7,7 +7,7 @@ import { canSeeProject, listsProject, pagesFor } from '../../portal/projects.ts'
 import type { Database, Person } from '../../portal/model.ts';
 
 export const EMPTY: Database = {
-	people: [], events: [], rsvps: {}, checkins: {}, posts: [], annotations: [], comments: [], questions: [],
+	people: [], events: [], rsvps: {}, checkins: {}, hearts: {}, posts: [], annotations: [], comments: [], questions: [],
 	forecasts: [], polls: [], thanks: [], cohorts: [], applications: [], forms: [], register: [], standouts: [], reflections: [], switches: [], membership: [],
 	projects: [], rounds: [], meetings: []
 };

@@ -9,7 +9,6 @@
 	import { db, me, savePulse } from '../store';
 	import { PULSE_LENGTH } from '../pulse';
 	import { composing, draftKey, drafts, posted } from '../updatePost';
-	import { options } from '../updateOptions';
 
 	let words = '';
 	let problem = '';
@@ -82,7 +81,7 @@
 					<textarea bind:this={box} bind:value={words} on:input={typed} maxlength={PULSE_LENGTH} rows="4" aria-label="Your update" placeholder="What got done, and what’s next?"></textarea>
 				</div>
 			</div>
-			{#if $options.popup === 'preview' && said}
+			{#if said}
 				<div class="look" transition:fade={{ duration: 140 }}>
 					<span class="p-small p-muted">How it looks in the feed</span>
 					<div class="card">

@@ -33,7 +33,8 @@ const OWNED: { [K in keyof Database]: Database[K] extends unknown[] ? (row: Data
 	projects: () => false,
 	rounds: () => false,
 	rsvps: null,
-	checkins: null
+	checkins: null,
+	hearts: null
 };
 
 const ID_LISTS = ['leadIds', 'contributorIds', 'requestIds', 'inactiveIds'] as const;
@@ -60,6 +61,7 @@ export function world(d: Database, examples: boolean): Database {
 	const view = out as Database;
 	view.rsvps = splitMap(d.rsvps, examples);
 	view.checkins = splitMap(d.checkins, examples);
+	view.hearts = splitMap(d.hearts ?? {}, examples);
 	if (!examples) {
 		view.projects = d.projects.map(project => onlyIds(project, false));
 		return view;
@@ -82,16 +84,17 @@ export function merge(before: Database, after: Database, examples: boolean): Dat
 		const test = owned as (r: Row) => boolean;
 		out[name] = [...(before[key] as Row[]).filter(row => test(row) !== examples), ...(after[key] as Row[]).filter(row => test(row) === examples)];
 	}
-	const both = (map: 'rsvps' | 'checkins') => {
-		const keys = new Set([...Object.keys(before[map]), ...Object.keys(after[map])]);
+	const both = (map: 'rsvps' | 'checkins' | 'hearts') => {
+		const keys = new Set([...Object.keys(before[map] ?? {}), ...Object.keys(after[map] ?? {})]);
 		return Object.fromEntries([...keys].map(key => [key, [
-			...(before[map][key] ?? []).filter(id => isExample(id) !== examples),
-			...(after[map][key] ?? []).filter(id => isExample(id) === examples)
+			...(before[map]?.[key] ?? []).filter(id => isExample(id) !== examples),
+			...(after[map]?.[key] ?? []).filter(id => isExample(id) === examples)
 		]]));
 	};
 	const d = out as Database;
 	d.rsvps = both('rsvps');
 	d.checkins = both('checkins');
+	d.hearts = both('hearts');
 	// Events: a real account changes every event except the examples' own; an example account only its own.
 	d.events = [...before.events.filter(e => ex(e.createdBy) !== examples), ...after.events.filter(e => ex(e.createdBy) === examples)];
 	// Projects: a real account owns the project itself, and the example people on it and their entries are kept

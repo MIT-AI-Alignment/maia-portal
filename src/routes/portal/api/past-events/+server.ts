@@ -5,7 +5,6 @@ import { getEventAttendance } from '$lib/eventAttendance';
 import { orientationSummary } from '$lib/eventCollections';
 import { getEventMedia } from '$lib/eventMedia';
 import eventPageMetadata from '$lib/eventPageMetadata.json';
-import { EVENT_SOURCE_LINKS } from '$lib/eventSources';
 import { isDeadline, type PastEvent } from '$lib/portal/feed';
 import { isExample, type Role } from '$lib/portal/model';
 import { calendarsFor } from '$lib/server/portal/calendars';
@@ -23,7 +22,7 @@ export async function GET({ fetch, cookies, url }) {
 	const from = Math.max(0, Math.floor(Number(url.searchParams.get('from'))) || 0);
 	const all = calendar.filter(event => (event.end ?? event.start) < now && !isDeadline(event.title)).sort((a, b) => b.start.localeCompare(a.start) || a.id.localeCompare(b.id));
 	const past = all.slice(from, from + PAGE)
-		.map(event => ({ ...event, kind: 'event' as const, url: event.url ?? EVENT_SOURCE_LINKS[event.id.split('/')[0]], summary: orientationSummary({ ...event, kind: 'event' }) }));
+		.map(event => ({ ...event, kind: 'event' as const, summary: orientationSummary({ ...event, kind: 'event' }) }));
 	const events = (await enrichEventPages(past, fetch, eventPageMetadata, { budgetMs: 3000 })).map((event): PastEvent => {
 		const media = getEventMedia(event);
 		const turnout = getEventAttendance(event);

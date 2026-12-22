@@ -52,7 +52,7 @@ export function narrow(d: Database, person: Person, scope: Scope): Database {
 		meetings: d.meetings.filter(m => m.roundId).map(({ note: _note, place: _place, at: _at, ...m }) => m)
 	};
 	const none: Database = {
-		...shared, people: [], events: d.events.filter(e => e.audience === 'everyone'), rsvps: {}, checkins: {}, posts: [], annotations: [], comments: [], questions: [],
+		...shared, people: [], events: d.events.filter(e => e.audience === 'everyone'), rsvps: {}, checkins: {}, hearts: {}, posts: [], annotations: [], comments: [], questions: [],
 		cohorts: [], applications: [], forms: [], register: [], standouts: [], reflections: [], switches: [], membership: [], projects: []
 	};
 	if (scope.kind === 'public') return none;

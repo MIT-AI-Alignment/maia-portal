@@ -1,16 +1,14 @@
 <script lang="ts">
-	// Localhost only: a bar for comparing versions of the update reminder and pop-up (updateOptions.ts).
+	// Localhost only: a bar for trying the update reminder out (updateTrial.ts): pretend one is due, and look as someone else.
+	// Not shown once the portal runs on its database.
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { db, live, me, sessionId } from '../store';
 	import { pulseNow } from '../pulse';
 	import { owedBy } from '../updatePost';
-	import { options, trying } from '../updateOptions';
-	import type { Options } from '../updateOptions';
+	import { pretend, trying } from '../updateTrial';
 
 	let open = true;
-	const REMINDERS: [Options['reminder'], string][] = [['banner', '1 Banner'], ['composer', '2 Composer'], ['card', '3 On the card'], ['floating', '4 Floating']];
-	const POPUPS: [Options['popup'], string][] = [['simple', 'Simple'], ['preview', 'With preview']];
 	const DUES: [number | null, string][] = [[3, 'In 3 days'], [0, 'Tonight'], [-2, 'Late'], [null, 'Real date']];
 	const PEOPLE = [['tlindq', 'Lead'], ['praman', 'Member'], ['swhit', 'Fellow']];
 	// Setup and the guides are marked done first, so switching opens the page and not the setup steps.
@@ -20,7 +18,6 @@
 		sessionId.set(id);
 		if ($page.url.pathname.startsWith('/portal/setup')) goto('/portal/projects/');
 	}
-	const set = (patch: Partial<Options>) => options.update(value => ({ ...value, ...patch }));
 
 	$: person = $me;
 	$: posted = !!person && !owedBy($db.projects, person, 0).length && $db.projects.some(p => p.leadIds.includes(person?.id ?? '') && pulseNow(p).written);
@@ -32,15 +29,13 @@
 	<div class="bar" class:open>
 		{#if open}
 			{#if $page.url.pathname.startsWith('/portal/projects')}
-				<div class="set"><span>Reminder</span>{#each REMINDERS as [id, label]}<button type="button" aria-pressed={$options.reminder === id} on:click={() => set({ reminder: id })}>{label}</button>{/each}</div>
-				<div class="set"><span>Pop-up</span>{#each POPUPS as [id, label]}<button type="button" aria-pressed={$options.popup === id} on:click={() => set({ popup: id })}>{label}</button>{/each}</div>
-				<div class="set"><span>Due</span>{#each DUES as [id, label]}<button type="button" aria-pressed={$options.due === id} on:click={() => set({ due: id })}>{label}</button>{/each}</div>
+				<div class="set"><span>Due</span>{#each DUES as [id, label]}<button type="button" aria-pressed={$pretend === id} on:click={() => ($pretend = id)}>{label}</button>{/each}</div>
 			{/if}
 			<div class="set"><span>View as</span>{#each PEOPLE as [id, label]}<button type="button" aria-pressed={person.id === id} on:click={() => view(id)}>{label}</button>{/each}</div>
 			{#if posted}<button type="button" class="again" on:click={again}>Undo post and try again</button>{/if}
 			<button type="button" class="hide" on:click={() => (open = false)}>Hide</button>
 		{:else}
-			<button type="button" on:click={() => (open = true)}>Compare options</button>
+			<button type="button" on:click={() => (open = true)}>Try it out</button>
 		{/if}
 	</div>
 {/if}
