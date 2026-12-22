@@ -8,7 +8,7 @@
 	import EventRow from '$lib/portal/components/EventRow.svelte';
 	import { editing as eventForm } from '$lib/portal/eventEdit';
 	// One project. Opening it shows its Overview (description, Slack channel, Drive folder, links and notes)
-	// at the top, where leads edit the name, description and links, then its people with the leads' settings beneath, a place to log activity and the
+	// at the top, where leads edit the name, description and links, then its people, a place to log activity and the
 	// stream of it. Its other pages are listed under the project in the sidebar; ?page=<id> opens one.
 	import { goto } from '$app/navigation';
 	import PageView from './PageView.svelte';
@@ -21,9 +21,9 @@
 	} from '$lib/portal/store';
 	import { confirm } from '$lib/portal/confirm';
 	import { runsAisf } from '$lib/portal/aisf';
-	import { PROJECT_FACTS, VISIBILITY, runsOperations, slackId, slackUrl, type LogEntry, type Visibility } from '$lib/portal/model';
+	import { PROJECT_FACTS, can, runsOperations, slackId, slackUrl, type LogEntry } from '$lib/portal/model';
 	import { SESSION_HOURS, activity } from '$lib/portal/activity';
-	import { ICON_COLUMNS, PROJECT_ICONS, audience, automatic, canSeeProject, contactOf, editsEntry, leadsProject, listsProject, onProject, otherPages, overviewOf, pagesFor } from '$lib/portal/projects';
+	import { ICON_COLUMNS, PROJECT_ICONS, automatic, canSeeProject, contactOf, editsEntry, leadsProject, listsProject, onProject, otherPages, overviewOf, pagesFor } from '$lib/portal/projects';
 	import { dayKey, shortDay } from '$lib/portal/format';
 	import FoodList from '$lib/portal/components/FoodList.svelte';
 	import { fromHtml } from '$lib/portal/rich';
@@ -36,6 +36,8 @@
 	$: visible = !!project && listsProject(project, person);
 	$: inside = !!project && canSeeProject(project, person);
 	$: stepped = !!project?.inactiveIds.includes(person.id);
+	// Under the name: only what is out of the ordinary, an archived or undecided project, or that you are inactive on it.
+	$: headNote = project ? [project.status === 'closed' ? 'Archived' : project.status === 'active' ? '' : project.status === 'proposed' ? 'Proposed' : 'Declined', stepped ? (project.status === 'active' ? 'You are inactive' : 'you are inactive') : ''].filter(Boolean).join(', ') : '';
 	$: mine = !!project && onProject(project, person.id);
 	$: lead = !!project && leadsProject(project, person);
 	// This project's events still to come, soonest first.
@@ -122,7 +124,6 @@
 	$: codes = new Set($db.cohorts.map(c => c.id));
 	$: words = (text: string) => text.split(/\b([A-Z]\d{2})\b/).map(part => ({ text: part, cohort: follows && codes.has(part) }));
 	$: follows = !!person && runsAisf($db, person);
-	let settings = false;
 	let picking = false;
 	// The Overview's one Edit button: leads edit the name, description, notes, Slack channel, Drive folder and
 	// symbol together and save them with one button; contributors edit the notes alone.
@@ -195,8 +196,6 @@
 			redo += 1; // the dropdown goes back to showing Lead
 		} else problem = setProjectRole(project!.id, id, value === 'remove' ? null : (value as 'lead' | 'contributor')) ?? '';
 	}
-	const JOINING = [{ value: 'ask', label: 'Anyone who can see it can ask to join' }, { value: 'join', label: 'Anyone who can see it can join' }];
-	const see = (value: unknown) => updateProject(project!.id, { visibility: value as Visibility });
 	const ROLES = [{ value: 'lead', label: 'Lead' }, { value: 'contributor', label: 'Contributor' }, { value: 'remove', label: 'Remove from project' }];
 	const CONTACT = { value: 'contact', label: 'Make point of contact' };
 </script>
@@ -205,14 +204,12 @@
 
 <div class="p-page">
 	{#if !project || !visible}
-		<p class="p-card p-empty">This project does not exist, or you cannot see it. <a class="p-link" href="/portal/projects/">All projects</a></p>
+		<p class="p-card p-empty">This project does not exist, or you cannot see it.{#if can(person.role, 'projects')} <a class="p-link" href="/portal/projects/">All projects</a>{/if}</p>
 	{:else}
 		<div class="p-head">
 			<div>
 				<h1><i class="{project.icon} mark" aria-hidden="true"></i>{#if current}<a href="/portal/projects/{project.id}/" title="Open the project’s people and activity">{project.name}</a>{:else}{project.name}{/if}<PageHelp /></h1>
-				<p class="p-muted">
-					{audience(project)}{project.anyoneJoins ? ', anyone can join' : ''}{project.status !== 'active' ? `, ${project.status === 'closed' ? 'archived' : project.status}` : ''}{stepped ? ', you are inactive' : ''}
-				</p>
+				{#if headNote}<p class="p-muted">{headNote}</p>{/if}
 			</div>
 			<div class="buttons">
 				{#if lead && project.status === 'active'}<button type="button" class="p-btn" title="Add a session to the calendar and send everyone on {project.name} an invite" on:click={() => eventForm.set({ session: project.id })}><i class="fa-solid fa-calendar-plus" aria-hidden="true"></i>Add session</button>{/if}
@@ -222,10 +219,13 @@
 					</button>
 					<button title="Take yourself off this project. Your logged activity stays." type="button" class="p-btn danger" on:click={leave}><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>Leave project</button>
 				{/if}
+				{#if lead && project.status === 'closed'}
+					<button title="Make the project active again. It returns to people’s sidebars." type="button" class="p-btn" on:click={() => updateProject(project.id, { status: 'active' })}>Restore project</button>
+				{:else if lead && project.status === 'active'}
+					<button title="Archive the project for everyone. Its activity is kept. You are asked to confirm." type="button" class="p-btn danger" on:click={archive}><i class="fa-solid fa-box-archive" aria-hidden="true"></i>Archive project</button>
+				{/if}
 				{#if !mine && inside && project.status === 'active'}
-					{#if project.anyoneJoins}
-						<button title="Add yourself to this project as a contributor" type="button" class="p-btn primary" on:click={() => askToJoin(project.id)}>Join project</button>
-					{:else if asked}
+					{#if asked}
 						<button title="Take back your request to join" type="button" class="p-btn" aria-pressed="true" on:click={() => askToJoin(project.id)}>Withdraw request</button>
 					{:else}
 						<button title="Ask the leads to add you to this project" type="button" class="p-btn primary" on:click={() => askToJoin(project.id)}>Ask to join</button>
@@ -344,34 +344,6 @@
 					{/if}
 				</section>
 
-				{#if lead}
-					<!-- The leads' settings, folded away to start with. -->
-					<section class="p-card settings">
-						<header>
-							<h2><i class="fa-solid fa-gear" aria-hidden="true"></i>Settings</h2>
-							<button type="button" class="fold" aria-expanded={settings} aria-label={settings ? 'Hide settings' : 'Show settings'} title={settings ? 'Hide the settings' : 'Show the settings'} on:click={() => (settings = !settings)}>
-								<i class="fa-solid fa-chevron-down turn" class:up={settings} aria-hidden="true"></i>
-							</button>
-						</header>
-						{#if settings}
-							<div class="p-pad p-stack" transition:slide={{ duration: 260, easing: cubicOut }}>
-								<div class="p-field"><span>Visibility</span>
-									<Select value={project.visibility} label="Visibility" options={Object.entries(VISIBILITY).map(([value, label]) => ({ value, label }))} on:change={event => see(event.detail)} />
-								</div>
-								<div class="p-field"><span>Joining</span>
-									<Select value={project.anyoneJoins ? 'join' : 'ask'} label="Joining" options={JOINING} on:change={event => updateProject(project.id, { anyoneJoins: event.detail === 'join' })} />
-								</div>
-								<div class="ends">
-									{#if project.status === 'closed'}
-										<button title="Make the project active again. It returns to people’s sidebars." type="button" class="p-btn" on:click={() => updateProject(project.id, { status: 'active' })}>Restore project</button>
-									{:else}
-										<button title="Archive the project for everyone. Its activity and pages are kept. You are asked to confirm." type="button" class="p-btn danger" on:click={archive}><i class="fa-solid fa-box-archive" aria-hidden="true"></i>Archive project</button>
-									{/if}
-								</div>
-							</div>
-						{/if}
-					</section>
-				{/if}
 				{#if others.length}
 					<section class="p-card">
 						<header><h2>Pages</h2></header>
@@ -508,7 +480,7 @@
 	.problem { margin: -6px 0 16px; }
 	.overview .facts { margin: 0; padding-top: 12px; }
 	.overview header .edit { margin-left: auto; margin-right: 4px; }
-	.overview header, .settings header { display: flex; align-items: center; justify-content: space-between; }
+	.overview header { display: flex; align-items: center; justify-content: space-between; }
 	.found { margin: -6px 0 0; }
 	.summary { margin: 0; font-size: 15px; white-space: pre-line; }
 	.about .row { display: flex; gap: 8px; justify-content: flex-end; }
@@ -518,9 +490,6 @@
 	/* People sit in a plain list, no rules between them. */
 	ul.plain { padding: 6px 0; }
 	ul.plain > li { border-bottom: 0; padding-top: 6px; padding-bottom: 6px; }
-	/* Settings sit under People and fold away. */
-	.settings h2 { display: flex; align-items: center; gap: 8px; }
-	.settings h2 i { font-size: 14px; color: var(--maia-muted); }
 	/* Just an arrow: no box, no words. */
 	.fold { width: 28px; height: 28px; display: inline-grid; place-items: center; border-radius: 6px; }
 	.fold:hover { background: var(--p-hover); }
@@ -528,6 +497,5 @@
 	.turn { font-size: 12px; color: var(--maia-muted); transition: transform 220ms ease, color 120ms ease; }
 	.auto { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--maia-muted); }
 	.auto .on { color: var(--maia-accent); border-color: color-mix(in srgb, var(--maia-accent) 45%, transparent); }
-	.ends { display: flex; justify-content: flex-end; padding-top: 12px; }
 	.turn.up { transform: rotate(180deg); }
 </style>

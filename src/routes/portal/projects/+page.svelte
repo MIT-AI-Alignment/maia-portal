@@ -8,10 +8,9 @@
 	import { page } from '$app/stores';
 	import Everyone from '../activity/Everyone.svelte';
 	import Recent from './Recent.svelte';
-	import Select from '$lib/portal/components/Select.svelte';
 	import { db, me, peopleById, proposeProject, reviewProject } from '$lib/portal/store';
-	import { TERM, VISIBILITY, can, type Project, type Visibility } from '$lib/portal/model';
-	import { audience, automatic, onProject } from '$lib/portal/projects';
+	import { TERM, can, type Project } from '$lib/portal/model';
+	import { automatic, onProject } from '$lib/portal/projects';
 	import { ago, dayKey } from '$lib/portal/format';
 
 	$: person = $me!;
@@ -19,7 +18,7 @@
 	const VIEWS = [{ id: '', label: 'Projects' }, { id: 'activity', label: 'Summary' }, { id: 'recent', label: 'Recent' }];
 	$: view = VIEWS.find(item => item.id === $page.url.searchParams.get('view'))?.id ?? '';
 	const show = (id: string) => goto(id ? `?view=${id}` : '/portal/projects/', { noScroll: true, keepFocus: true });
-	$: allowed = can(person.role, 'jobs');
+	$: allowed = can(person.role, 'projects');
 	$: exec = can(person.role, 'approvals');
 	$: name = (id: string) => $peopleById.get(id)?.name ?? 'Someone';
 	// By first name, so a list reads the same every time.
@@ -44,7 +43,7 @@
 	let proposing = false;
 	let draft = blank();
 	function blank() {
-		return { name: '', summary: '', visibility: 'organizers' as Visibility, anyoneJoins: false };
+		return { name: '', summary: '' };
 	}
 	function propose() {
 		const id = proposeProject(draft);
@@ -83,14 +82,6 @@
 				<div class="p-pad p-stack">
 					<label class="p-field"><span>Name</span><input class="p-input" bind:value={draft.name} required maxlength="80" /></label>
 					<label class="p-field"><span>What is it, and why now?</span><textarea class="p-input" bind:value={draft.summary} required></textarea></label>
-					<div class="cols">
-						<div class="p-field"><span>Visibility</span>
-							<Select bind:value={draft.visibility} label="Visibility" options={Object.entries(VISIBILITY).map(([value, label]) => ({ value, label }))} />
-						</div>
-						<div class="p-field"><span>Joining</span>
-							<Select value={draft.anyoneJoins ? 'join' : 'ask'} label="Joining" options={[{ value: 'ask', label: 'Anyone who can see it can ask to join' }, { value: 'join', label: 'Anyone who can see it can join' }]} on:change={event => (draft.anyoneJoins = event.detail === 'join')} />
-						</div>
-					</div>
 					<div class="actions">
 						<button title="Close without proposing a project" type="button" class="p-btn" on:click={() => (proposing = false)}>Cancel</button>
 						<button title={exec ? 'Create the project and make it live' : 'Send the proposal to exec to approve'} type="submit" class="p-btn primary">{exec ? 'Create project' : 'Send proposal'}</button>
@@ -125,7 +116,7 @@
 						<div class="words">
 							<strong>{project.name}</strong>
 							<p class="p-clamp">{project.summary}</p>
-							<p class="p-small p-muted">Proposed by <Who id={project.proposedBy} />, {ago(project.createdAt)}. {VISIBILITY[project.visibility]}.</p>
+							<p class="p-small p-muted">Proposed by <Who id={project.proposedBy} />, {ago(project.createdAt)}.</p>
 						</div>
 						{#if exec}
 							<div class="actions">
@@ -147,7 +138,6 @@
 					<span class="name">
 						<i class={project.icon} aria-hidden="true"></i>
 						<a class="title" href="/portal/projects/{project.id}/">{project.name}</a>
-						<span class="p-tag see" title="Who can see this project">{audience(project)}</span>
 					</span>
 					<span class="about p-cut p-muted">{project.summary}</span>
 					<span class="leads p-small p-cut">{#each sorted(project.leadIds) as id, i (id)}{i ? ', ' : ''}<Who {id} />{/each}</span>
@@ -174,8 +164,6 @@
 
 <style>
 	.new { margin-bottom: 28px; max-width: 820px; }
-	.cols { display: grid; grid-template-columns: 1fr 1.3fr; gap: 12px; }
-	.cols > * { min-width: 0; }
 	.actions { display: flex; justify-content: flex-end; gap: 8px; }
 	.section { font-size: 15px; margin: 28px 0 10px; }
 	.section:first-of-type { margin-top: 0; }
@@ -191,7 +179,6 @@
 	.title { color: inherit; text-decoration: none; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.title::before { content: ''; position: absolute; inset: 0; }
 	.line:hover .title { color: var(--maia-accent); }
-	.name .p-tag { flex: none; }
 	.figure { white-space: nowrap; }
 	.figure strong { font-size: 16px; font-weight: 600; }
 	.when { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -218,6 +205,5 @@
 		.other .tally { grid-column: 2; grid-row: 2; }
 		.other .tally :global(.spark), .other .leads { display: none; }
 	}
-	@media (max-width: 700px) { .cols { grid-template-columns: 1fr; } }
 	.old > span:first-child { display: inline-flex; align-items: center; gap: 10px; }
 </style>

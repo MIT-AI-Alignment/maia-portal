@@ -185,7 +185,7 @@
 		'/portal/meetings/': 'Upcoming member meetings, and how many you have been to this month.',
 		'/portal/people/': 'The member directory, and meetups: one-on-ones, weekly pairs and dinners.',
 		'/portal/meet/': 'One-on-ones with your facilitators and members, weekly pairs and group dinners.',
-		'/portal/operations/': 'For exec: setup checks, logins, promptness and View as.',
+		'/portal/operations/': 'Reimbursement, conference travel and compute requests. For exec, also setup checks, logins, promptness and View as.',
 		'/portal/checks/': 'Setup checks: what is connected and what still needs attention.',
 		'/portal/aisf/': 'Your AISF cohort: sessions, readings and attendance.',
 		'/portal/membership/': 'Membership and AISF applications.'
@@ -229,7 +229,7 @@
 			? { href: '/portal/people/', label: 'Community', icon: 'fa-solid fa-user-group', phone: true }
 			: { href: '/portal/meet/', label: 'Meetups', icon: 'fa-solid fa-mug-hot', phone: true },
 		// Projects: one entry, a page of cards with your own first and where you log hours.
-		...(jobs ? [{ href: '/portal/projects/', label: 'Projects', icon: 'fa-solid fa-shapes', phone: false }] : []),
+		...(can($me?.role, 'projects') ? [{ href: '/portal/projects/', label: 'Projects', icon: 'fa-solid fa-shapes', phone: false }] : []),
 		// What only exec and Operations use: Applications, then Admin last.
 		...(reviews ? [{ href: '/portal/membership/', label: 'Applications', short: 'Apps', icon: 'fa-solid fa-user-check', phone: false }] : []),
 		// Admin, for exec and the Operations title.

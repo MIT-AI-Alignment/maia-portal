@@ -255,35 +255,31 @@ test('Big/Little: people ask and offer, exec matches, and a Big and Little can a
 	assert.equal(typeof ACTIONS.assignBig(ctx(as('exec'), d), big.id, little.id), 'string');
 });
 
-test('projects: a private project is seen and changed only by the people on it, exec included', async () => {
-	const { canSeeProject, listsProject } = await import('../src/lib/portal/projects.ts');
+test('projects: new ones are organizers only; exec see and run every project, a private one left over from before included', async () => {
+	const { canSeeProject, leadsProject, listsProject } = await import('../src/lib/portal/projects.ts');
 	const exec = as('exec');
 	const member = as('member');
-	const outside = { ...exec, id: 'other-exec' };
-	const base = { ...world, people: [...world.people, outside] };
-	let d = ACTIONS.proposeProject(ctx(exec, base), { name: 'Quiet work', summary: 'For two people', visibility: 'private', open: false });
+	let d = ACTIONS.proposeProject(ctx(exec), { name: 'Quiet work', summary: 'For two people', visibility: 'private' });
 	const id = d.projects[0].id;
-	assert.equal(d.projects[0].status, 'active');
-	for (const person of [outside, member]) {
-		assert.equal(canSeeProject(d.projects[0], person), false);
-		assert.equal(listsProject(d.projects[0], person), false);
-		assert.ok(!view(d, person).projects.some(p => p.id === id));
-		assert.equal(ACTIONS.updateProject(ctx(person, d), id, { visibility: 'members' }), undefined);
-		assert.equal(ACTIONS.logUpdate(ctx(person, d), id, { date: '2026-11-24', hours: 1, text: 'Hello' }), undefined);
-	}
-	assert.ok(view(d, exec).projects.some(p => p.id === id));
-	d = { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, contributorIds: [member.id] } : p)) };
-	assert.ok(view(d, member).projects.some(p => p.id === id));
-	// A proposal still reaches the exec who decide on it.
-	const proposal = ACTIONS.proposeProject(ctx(member, base), { name: 'Quiet idea', summary: 'An idea', visibility: 'private' });
-	assert.equal(canSeeProject(proposal.projects[0], outside), true);
+	assert.equal(d.projects[0].visibility, 'organizers');
+	assert.equal(d.projects[0].open, true);
+	d = { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, visibility: 'private', leadIds: [] } : p)) };
+	assert.equal(canSeeProject(d.projects[0], member), false);
+	assert.equal(listsProject(d.projects[0], member), false);
+	assert.ok(!view(d, member).projects.some(p => p.id === id));
+	assert.equal(ACTIONS.logUpdate(ctx(member, d), id, { date: '2026-11-24', hours: 1, text: 'Hello' }), undefined);
+	const outside = { ...exec, id: 'other-exec' };
+	assert.equal(canSeeProject(d.projects[0], outside), true);
+	assert.equal(leadsProject(d.projects[0], outside), true);
+	// Visibility is not something anyone changes.
+	assert.equal(ACTIONS.updateProject(ctx(exec, d), id, { visibility: 'members' }).projects[0].visibility, 'private');
 });
 
 test('projects: proposals need an exec, access follows the project, and the logbook belongs to people on it', async () => {
 	const { canSeeProject, iconFor, overdue } = await import('../src/lib/portal/projects.ts');
 	assert.equal(iconFor('Group dinners'), 'fa-solid fa-utensils');
 	assert.equal(iconFor('Something new'), 'fa-solid fa-shapes');
-	const member = as('member');
+	const member = as('organizer');
 	const exec = as('exec');
 	let d = ACTIONS.proposeProject(ctx(member), { name: 'Reading sprint', summary: 'A week of papers', visibility: 'organizers' });
 	const id = d.projects[0].id;
@@ -292,16 +288,19 @@ test('projects: proposals need an exec, access follows the project, and the logb
 	d = ACTIONS.reviewProject(ctx(exec, d), id, true);
 	assert.equal(d.projects[0].status, 'active');
 
-	// Organizer-level: another member cannot see it or ask to join; the proposer leads it.
-	const other = world.people.find(p => p.role === 'member' && p.id !== member.id);
+	// Members see no projects at all. An exec-only project is out of reach of other organizers too; the proposer leads it.
+	assert.equal(canSeeProject(d.projects[0], as('member')), false);
+	assert.ok(!view(d, as('member')).projects.some(p => p.id === id));
+	d = { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, visibility: 'exec' } : p)) };
+	const other = world.people.find(p => p.role === 'organizer' && p.id !== member.id);
 	assert.equal(canSeeProject(d.projects[0], other), false);
 	// The logbook and who is on it are public; its links, pages and requests are not sent.
-	assert.deepEqual(view(d, other).projects.find(p => p.id === id).pages, []);
+	assert.ok(!view(d, other).projects.some(p => p.id === id));
 	assert.equal(view(d, as('fellow')).projects.length, 0);
 	assert.equal(ACTIONS.askToJoin(ctx(other, d), id), undefined);
 	assert.equal(ACTIONS.logUpdate(ctx(other, d), id, { date: '2026-11-24', hours: 2, text: 'Sneaking in' }), undefined);
 
-	d = ACTIONS.updateProject(ctx(member, d), id, { visibility: 'members' });
+	d = { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, visibility: 'organizers' } : p)) };
 	d = ACTIONS.askToJoin(ctx(other, d), id);
 	assert.deepEqual(d.projects[0].requestIds, [other.id]);
 	assert.equal(ACTIONS.reviewJoin(ctx(other, d), id, other.id, true), undefined);
@@ -334,7 +333,7 @@ test('projects: proposals need an exec, access follows the project, and the logb
 	// The only lead can leave; the project then shows on Checks as having no lead.
 	assert.deepEqual(ACTIONS.leaveProject(ctx(member, d), id).projects[0].leadIds.includes(member.id), false);
 
-	const third = world.people.find(p => p.role === 'member' && p.id !== member.id && p.id !== other.id);
+	const third = world.people.find(p => p.role === 'organizer' && p.id !== member.id && p.id !== other.id);
 	// Changes of place are noted: someone made a contributor joined, a contributor made a lead became one, and so on.
 	const top = db => db.projects[0].log[0];
 	let moved = ACTIONS.setProjectRole(ctx(member, d), id, third.id, 'contributor');
@@ -355,7 +354,7 @@ test('projects: proposals need an exec, access follows the project, and the logb
 	assert.deepEqual(overdue(d.projects[0], later).map(row => row.personId), [member.id]);
 
 	// Pages: a table the people on the project fill in, and a form anyone who sees the project can answer.
-	const outsider = world.people.find(p => p.role === 'member' && p.id !== member.id && p.id !== other.id);
+	const outsider = world.people.find(p => p.role === 'organizer' && ![member.id, other.id, third.id].includes(p.id));
 	assert.equal(ACTIONS.addPage(ctx(outsider, d), id, { title: 'Sneaky', kind: 'table' }), undefined);
 	// Leads add pages; a contributor fills them in.
 	assert.equal(ACTIONS.addPage(ctx(other, d), id, { title: 'Not a lead', kind: 'table' }), undefined);
@@ -395,10 +394,13 @@ test('projects: proposals need an exec, access follows the project, and the logb
 	assert.equal(ACTIONS.updatePage(ctx(other, d), id, budget.id, { body: 'Mine now' }).projects[0].pages[2].body, undefined);
 	assert.equal(ACTIONS.updatePage(ctx(other, d), id, table.id, { leadsOnly: true }).projects[0].pages[0].leadsOnly, undefined);
 	assert.equal(ACTIONS.removePage(ctx(other, d), id, table.id), undefined);
-	// A link for organizers is not sent to a member, even one on the project.
+	// A member is sent no project at all, even one they are on.
+	const onIt = as('member');
+	const withMember = { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, contributorIds: [...p.contributorIds, onIt.id] } : p)) };
+	assert.ok(!view(withMember, onIt).projects.some(p => p.id === id));
+	assert.equal(ACTIONS.logUpdate(ctx(onIt, withMember), id, { date: '2026-11-24', hours: 1, text: 'Hello' }), undefined);
 	const linked = { ...d, projects: d.projects.map(p => ({ ...p, links: [{ label: 'Page', url: 'https://example.com' }, { label: 'Invite', url: 'https://example.com/invite', organizersOnly: true }] })) };
 	const linksSeen = person => view(linked, person).projects.find(p => p.id === id).links.map(link => link.label);
-	assert.deepEqual(linksSeen(member), ['Page']);
 	assert.deepEqual(linksSeen(as('organizer')), ['Page', 'Invite']);
 	assert.deepEqual(linksSeen(exec), ['Page', 'Invite']);
 	// Leads set anyone's place on the project, other leads included.
@@ -554,9 +556,9 @@ test('rounds run themselves once a week, and only with enough people', async () 
 
 test('informational notices can be dismissed; ones that need you cannot', async () => {
 	const { notices } = await import('../src/lib/portal/notices.ts');
-	const member = as('member');
+	const member = world.people.find(p => p.role === 'organizer' && !world.projects.find(q => q.id === 'p-speakers').leadIds.includes(p.id));
 	const now = new Date('2026-11-24T12:00:00Z');
-	const fresh = { ...world, projects: world.projects.map(p => (p.id === 'p-speakers' ? { ...p, visibility: 'members', createdAt: '2026-11-22T12:00:00.000Z', contributorIds: [], requestIds: [] } : p)) };
+	const fresh = { ...world, projects: world.projects.map(p => (p.id === 'p-speakers' ? { ...p, createdAt: '2026-11-22T12:00:00.000Z', contributorIds: [], requestIds: [] } : p)) };
 	const before = notices(fresh, member, now);
 	const item = before.find(n => n.kind === 'newProject');
 	assert.equal(item.dismiss, 'project:p-speakers');
@@ -784,9 +786,9 @@ test('lines that start with a bullet or a number become a list, with highlights 
 
 test('projects: someone can ask to join as inactive, and stays inactive once accepted', () => {
 	const exec = as('exec');
-	const lead = as('member');
-	const other = world.people.find(p => p.role === 'member' && p.id !== lead.id);
-	let d = ACTIONS.proposeProject(ctx(lead), { name: 'Poster run', summary: 'Posters around campus', visibility: 'members' });
+	const lead = as('organizer');
+	const other = world.people.find(p => p.role === 'organizer' && p.id !== lead.id);
+	let d = ACTIONS.proposeProject(ctx(lead), { name: 'Poster run', summary: 'Posters around campus' });
 	const id = d.projects[0].id;
 	d = ACTIONS.reviewProject(ctx(exec, d), id, true);
 	const project = db => db.projects.find(p => p.id === id);
@@ -1710,18 +1712,26 @@ test('dietary restrictions: any number of choices from the list, and anything el
 	assert.deepEqual(airtableChoices(['Halal', 'Kosher']), ['Halal', 'Kosher']);
 });
 
-test('projects default to organizers; on one anyone can join, people join without asking', () => {
+test('joining a project is always by asking; leads make leads and the point of contact; exec answer when there are no leads', () => {
 	const lead = as('organizer');
+	const exec = as('exec');
 	let d = ACTIONS.proposeProject(ctx(lead), { name: 'Sticker run', summary: 'Stickers around campus' });
 	const id = d.projects[0].id;
-	assert.equal(d.projects[0].visibility, 'organizers');
 	d = { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, status: 'active' } : p)) };
-	d = ACTIONS.updateProject(ctx(lead, d), id, { anyoneJoins: true });
-	const other = world.people.find(p => p.role === 'organizer' && p.id !== lead.id);
+	const [other, third] = world.people.filter(p => p.role === 'organizer' && p.id !== lead.id);
 	d = ACTIONS.askToJoin(ctx(other, d), id);
-	const project = d.projects.find(p => p.id === id);
-	assert.ok(project.contributorIds.includes(other.id));
-	assert.deepEqual(project.requestIds, []);
+	assert.deepEqual(d.projects[0].requestIds, [other.id]);
+	assert.ok(!d.projects[0].contributorIds.includes(other.id));
+	d = ACTIONS.reviewJoin(ctx(lead, d), id, other.id, true);
+	d = ACTIONS.setProjectRole(ctx(lead, d), id, other.id, 'lead');
+	d = ACTIONS.setProjectContact(ctx(lead, d), id, other.id);
+	assert.equal(d.projects[0].contactId, other.id);
+	// With no leads left, exec still answers requests.
+	d = { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, leadIds: [], contactId: undefined } : p)) };
+	d = ACTIONS.askToJoin(ctx(third, d), id);
+	assert.equal(ACTIONS.reviewJoin(ctx(third, d), id, third.id, true), undefined);
+	d = ACTIONS.reviewJoin(ctx(exec, d), id, third.id, true);
+	assert.ok(d.projects[0].contributorIds.includes(third.id));
 });
 
 test('event attendance: marked present or absent by hand, and the host is asked until everyone invited is marked', async () => {

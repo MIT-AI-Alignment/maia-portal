@@ -11,7 +11,7 @@
 	import { asking } from '../confirm';
 	import { can, TERM } from '../model';
 	import { activity, hours, lastWeeks, weekly } from '../activity';
-	import { audience, contactOf } from '../projects';
+	import { contactOf } from '../projects';
 	import { shortTerm } from '../history';
 	import { WEEKDAYS, ago, clock, dayKey } from '../format';
 	import ProfileBody from './ProfileBody.svelte';
@@ -112,7 +112,7 @@
 			{:else if project}
 				<div class="head">
 					<i class="{project.icon} mark" aria-hidden="true"></i>
-					<div class="grow"><strong>{project.name}</strong><div class="p-small p-muted">{audience(project)}{project.status === 'closed' ? ', archived' : project.anyoneJoins ? ', anyone can join' : ''}</div></div>
+					<div class="grow"><strong>{project.name}</strong>{#if project.status === 'closed'}<div class="p-small p-muted">Archived</div>{/if}</div>
 				</div>
 				{#if project.summary}<p class="text clamp">{project.summary}</p>{/if}
 				<dl>

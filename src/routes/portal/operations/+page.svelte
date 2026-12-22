@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Admin: for exec, the setup checks, logins, promptness and View as. Food is on each program's own Operations tab.
+	// Admin: requests for money and compute, for exec and Operations; for exec alone, the setup checks, logins, promptness and View as. Food is on each program's own Operations tab.
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import Who from '$lib/portal/components/Who.svelte';
@@ -8,6 +8,7 @@
 	import { seesChecks } from '$lib/portal/checks';
 	import { ago, day, time } from '$lib/portal/format';
 	import ChecksView from './ChecksView.svelte';
+	import RequestsView from './RequestsView.svelte';
 	import PromptnessView from './PromptnessView.svelte';
 	import type { Promptness } from '$lib/portal/promptness';
 
@@ -27,7 +28,7 @@
 	$: logins = $db.people.filter(p => seen?.[p.id]).sort((a, b) => seen![b.id].localeCompare(seen![a.id]));
 	// How promptly each person answers Atlas and arrives to AISF sessions: exec only (promptness.ts).
 	$: prompt = ($page.data.portal as { promptness?: Record<string, Promptness> } | null)?.promptness;
-	$: tabs = [...(seesChecks(person) ? [{ id: 'checks', label: 'Checks' }] : []), ...(seen ? [{ id: 'logins', label: 'Logins' }] : []), ...(prompt ? [{ id: 'promptness', label: 'Promptness' }] : []), ...(viewAs ? [{ id: 'view', label: 'View as' }] : [])];
+	$: tabs = [{ id: 'requests', label: 'Requests' }, ...(seesChecks(person) ? [{ id: 'checks', label: 'Checks' }] : []), ...(seen ? [{ id: 'logins', label: 'Logins' }] : []), ...(prompt ? [{ id: 'promptness', label: 'Promptness' }] : []), ...(viewAs ? [{ id: 'view', label: 'View as' }] : [])];
 
 	// One example account per role. They belong to nobody and see only example records (worlds.ts).
 	const AS = [
@@ -65,7 +66,9 @@
 		</div>
 	{/if}
 
-	{#if tab === 'checks'}
+	{#if tab === 'requests'}
+		<RequestsView />
+	{:else if tab === 'checks'}
 		<ChecksView />
 	{:else if tab === 'logins'}
 		<section class="p-card">

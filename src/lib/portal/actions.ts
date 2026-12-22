@@ -4,7 +4,7 @@
 // one that counts, so each action checks the actor's permissions itself and
 // treats its arguments as untrusted.
 import { SCORE_FLOOR, scoreOf } from './karma.ts';
-import { AUDIENCES, NUDGE_DAYS, mayAnswer, pollOpen, driveFolder, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, REVIEW_STAGES, MEASURES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, VISIBILITY, can, directsAisf } from './model.ts';
+import { AUDIENCES, NUDGE_DAYS, mayAnswer, pollOpen, driveFolder, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, REVIEW_STAGES, MEASURES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, can, directsAisf } from './model.ts';
 import { pickStage, settleStage } from './reviewStage.ts';
 import { GRACE_DAYS, automatic, canSeeProject, daysQuiet, editsEntry, iconFor, leadsProject, onProject, PROJECT_ICONS } from './projects.ts';
 import { activity } from './activity.ts';
@@ -16,7 +16,7 @@ import { dinnerGroups, encode, matchByAvailability, pairFellows, pairUp, sharedS
 import type {
 	Standing,
 	Annotation, Audience, CardStatus, Cell, ChartSpec, Column, ColumnType, Comment, Contact, Database, Decision, LogEntry, Meeting, PageKind, PairingKind, Person,
-	PortalEvent, Post, Project, ProjectFacts, ProjectPage, Question, ReactionKey, RegisterStatus, Role, Row, Stance, Visibility, WeeklyForm
+	PortalEvent, Post, Project, ProjectFacts, ProjectPage, Question, ReactionKey, RegisterStatus, Role, Row, Stance, WeeklyForm
 } from './model.ts';
 
 /** The notification channels someone turned off. At least one stays on: a choice that turns all of them off keeps the old one. */
@@ -123,7 +123,7 @@ const entryOf = ({ d, now }: Ctx, project: Project, entryId: string) =>
 /** Applies a change to one project if the actor is on it (or, with `leadOnly`, leads it or is exec). */
 function editProject({ d, me }: Ctx, id: string, leadOnly: boolean, change: (project: Project) => Project): Database | void {
 	const project = d.projects.find(p => p.id === id);
-	if (!project || !(leadsProject(project, me) || (!leadOnly && onProject(project, me.id)))) return;
+	if (!project || !canSeeProject(project, me) || !(leadsProject(project, me) || (!leadOnly && onProject(project, me.id)))) return;
 	return { ...d, projects: d.projects.map(p => (p.id === id ? change(p) : p)) };
 }
 /** Changes one page. A page only leads can see can only be changed by leads. */
@@ -737,12 +737,12 @@ export const ACTIONS = {
 	},
 
 	/** Anyone who can see projects may propose one; an exec approves it. Exec proposals start active. */
-	proposeProject({ d, me, uid, now }: Ctx, draft: { name: string; summary: string; visibility?: Visibility; anyoneJoins?: boolean }): Out {
-		if (!can(me.role, 'jobs') || !text(draft?.name, 80) || !text(draft.summary, 2000)) return;
+	proposeProject({ d, me, uid, now }: Ctx, draft: { name: string; summary: string }): Out {
+		if (!can(me.role, 'projects') || !text(draft?.name, 80) || !text(draft.summary, 2000)) return;
 		const project: Project = {
 			id: uid(), name: text(draft.name, 80), summary: text(draft.summary, 2000), icon: iconFor(text(draft.name, 80), text(draft.summary, 2000)),
 			status: can(me.role, 'approvals') ? 'active' : 'proposed',
-			visibility: has(VISIBILITY, draft.visibility) ? draft.visibility! : 'organizers', open: true, anyoneJoins: draft.anyoneJoins === true || undefined,
+			visibility: 'organizers', open: true,
 			leadIds: [me.id], contributorIds: [], requestIds: [], inactiveIds: [], links: [],
 			// Every project starts with one blank page to describe itself on.
 			pages: [{ id: uid(), title: 'Overview', kind: 'notes', columns: [], rows: [] }],
@@ -757,7 +757,7 @@ export const ACTIONS = {
 	},
 
 	/** Leads (and exec) edit a project's name, description and access, or mark it finished. */
-	updateProject(ctx: Ctx, id: string, patch: Partial<Pick<Project, 'name' | 'summary' | 'visibility' | 'anyoneJoins' | 'status' | 'icon'>>): Out {
+	updateProject(ctx: Ctx, id: string, patch: Partial<Pick<Project, 'name' | 'summary' | 'status' | 'icon'>>): Out {
 		return editProject(ctx, id, true, project => {
 			const name = text(patch?.name, 80) || project.name;
 			const summary = text(patch.summary, 2000) || project.summary;
@@ -765,8 +765,6 @@ export const ACTIONS = {
 				...project, name, summary,
 				// A symbol the leads picked stays; one that was chosen from the name follows the name.
 				icon: PROJECT_ICONS.includes(patch.icon ?? '') ? patch.icon! : project.icon === iconFor(project.name, project.summary) ? iconFor(name, summary) : project.icon,
-				visibility: has(VISIBILITY, patch.visibility) ? patch.visibility! : project.visibility,
-				open: true, anyoneJoins: typeof patch.anyoneJoins === 'boolean' ? patch.anyoneJoins || undefined : project.anyoneJoins,
 				status: project.status !== 'proposed' && (patch.status === 'active' || patch.status === 'closed') ? patch.status : project.status
 			};
 		});
@@ -809,18 +807,11 @@ export const ACTIONS = {
 	},
 
 	/** Ask to join a project you can see, as active or inactive, or withdraw the request. Inactive: on the project, with no
-	 * reminders. On a project anyone can join, you are on it at once. With no leads, exec answers the requests. */
+	 * reminders. Its leads or exec answer; with no leads, exec. */
 	askToJoin(ctx: Ctx, id: string, inactive?: boolean): Out {
 		const { d, me } = ctx;
 		const project = d.projects.find(p => p.id === id);
 		if (!project || project.status !== 'active' || !canSeeProject(project, me) || onProject(project, me.id)) return;
-		if (project.anyoneJoins) {
-			const others = project.inactiveIds.filter(item => item !== me.id);
-			return { ...d, projects: d.projects.map(p => (p.id === id ? {
-				...p, requestIds: p.requestIds.filter(item => item !== me.id), contributorIds: [...p.contributorIds, me.id],
-				inactiveIds: inactive === true ? [...others, me.id] : others, log: [placed(ctx, me.id, 'joined', 'joined as a contributor'), ...p.log]
-			} : p)) };
-		}
 		const asking = !project.requestIds.includes(me.id);
 		const others = project.inactiveIds.filter(item => item !== me.id);
 		return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, requestIds: toggle(p.requestIds, me.id), inactiveIds: asking && inactive === true ? [...others, me.id] : others } : p)) };

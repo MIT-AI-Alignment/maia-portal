@@ -212,7 +212,7 @@ function people(ask: Ask): string {
 	const { d, person, origin, name: wanted = '' } = ask;
 	if (notOpen(person.role, '/portal/people/')) return 'The directory is not open to them yet.';
 	if (!d.people.length) return 'The directory is not looked up in this channel. Ask in a direct message.';
-	const roster = d.people.filter(p => !isExample(p.id) && !p.name.includes('@'));
+	const roster = d.people.filter(p => !isExample(p.id) && !p.unlisted && !p.name.includes('@'));
 	const query = wanted.trim().toLowerCase();
 	const label = (p: Person) => roleLabel(p.role, standing(p));
 	if (!query) return `${roster.length} people: ${count(roster.map(label))}. ${origin}/portal/people/`;
@@ -388,7 +388,7 @@ function work(full: Database, d: Database, person: Person, asked: Change, now: D
 			if (onProject(p, person.id)) return 'They are already on it.';
 			// Asking twice would take the request back.
 			if (full.projects.find(one => one.id === p.id)?.requestIds.includes(person.id)) return 'They have already asked to join, and a lead has not answered yet.';
-			return { name: 'askToJoin', args: [p.id], summary: p.anyoneJoins ? `Join ${p.name}` : `Ask to join ${p.name}`, done: p.anyoneJoins ? `You are on ${p.name}.` : `Asked to join ${p.name}. A lead will answer.`, then: page(p) };
+			return { name: 'askToJoin', args: [p.id], summary: `Ask to join ${p.name}`, done: `Asked to join ${p.name}. A lead will answer.`, then: page(p) };
 		}
 		case 'set_active_on_project': {
 			const active = asked.active !== false;
