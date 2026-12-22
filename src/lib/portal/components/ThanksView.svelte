@@ -1,13 +1,11 @@
 <script lang="ts">
-	import { majorLabel } from '../courses';
 	// Appreciation, a tab of the Account page: what people thanked you for, what you thanked others for, and
 	// the form to thank someone. A thank-you carries no name unless its sender adds theirs.
 	// ?to=<id> opens the form on that person, ?new=1 opens it empty.
 	import { page } from '$app/stores';
 	import { db, me, thank } from '../store';
 	import { ago } from '../format';
-	import { ROLES } from '../model';
-	import { studiesLine } from '../studies';
+	import { pickPeople } from '../pickPeople';
 	import Select from './Select.svelte';
 	import Who from './Who.svelte';
 
@@ -15,11 +13,8 @@
 	$: received = $db.thanks.filter(t => t.toId === person.id);
 	$: given = $db.thanks.filter(t => t.fromId === person.id);
 	let pane: 'received' | 'given' = 'received';
-	// A few old records have a mailing-list address for a name ("[Mailinglist] someone@mit.edu"); they are left out.
 	// Whoever a profile's Send thanks opened the form on is always listed, so the form never sends to someone it does not show.
-	// Year and course tell people with the same name apart; fellows are not sent those, so they see the role.
-	$: options = $db.people.filter(p => p.id !== person.id && (p.id === toId || (!p.alum && !p.name.includes('@')))).sort((a, b) => a.name.localeCompare(b.name))
-		.map(p => ({ value: p.id, label: p.name, personId: p.id, detail: [studiesLine(p), majorLabel(p.course)].filter(Boolean).join(', ') || ROLES[p.role].label }));
+	$: options = pickPeople($db.people.filter(p => p.id !== person.id && (p.id === toId || !p.alum)).sort((a, b) => a.name.localeCompare(b.name)));
 
 	let open = false;
 	let toId = '';

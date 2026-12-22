@@ -158,7 +158,7 @@
 	<Scanner
 		title="{cohortId}, {weekLabel(week)}"
 		expected={expected.map(row => ({ id: row.id, name: name(row.id) }))}
-		everyone={$db.people.filter(p => p.cohortId).map(p => ({ id: p.id, name: p.name }))}
+		everyone={$db.people.filter(p => p.cohortId)}
 		{present}
 		checkIn={scanIn}
 		on:close={() => ((scanning = false), (joined = []))}
