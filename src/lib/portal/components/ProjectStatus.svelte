@@ -4,6 +4,7 @@
 	import { slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import Who from './Who.svelte';
+	import Heart from './Heart.svelte';
 	import { savePulse } from '../store';
 	import { shortDay } from '../format';
 	import { PULSE_LENGTH, hasPulse, pulseNow, pulses, writesPulse } from '../pulse';
@@ -80,7 +81,7 @@
 					{:else}
 						<div class="what">
 							<p>{item.text}</p>
-							<span class="by p-small p-muted"><Who id={item.by} />{#if writes}<button type="button" class="p-link undo" title="Change this status" on:click={() => write(item.due, item.text)}>Edit</button>{/if}</span>
+							<span class="by p-small p-muted"><Who id={item.by} />{#if writes}<button type="button" class="p-link undo" title="Change this status" on:click={() => write(item.due, item.text)}>Edit</button>{/if}<Heart {project} {item} /></span>
 						</div>
 					{/if}
 				</li>
@@ -105,7 +106,7 @@
 	.when { flex: none; width: var(--dates); font-size: 13px; font-weight: 600; color: var(--maia-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 	.what { flex: 1; min-width: 0; }
 	.what p { margin: 0; max-width: 72ch; white-space: pre-line; overflow-wrap: anywhere; }
-	.by { display: inline-flex; gap: 10px; margin-top: 3px; }
+	.by { display: inline-flex; align-items: center; gap: 10px; margin-top: 3px; }
 	.undo { color: var(--maia-accent); }
 	.p-empty { margin: 0; }
 	.more { padding: 0 16px 14px; }

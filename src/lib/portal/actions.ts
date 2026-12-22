@@ -6,7 +6,7 @@
 import { SCORE_FLOOR, scoreOf } from './karma.ts';
 import { AUDIENCES, NUDGE_DAYS, mayAnswer, pollOpen, driveFolder, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, REVIEW_STAGES, MEASURES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, can, directsAisf } from './model.ts';
 import { pickStage, settleStage } from './reviewStage.ts';
-import { GRACE_DAYS, automatic, canSeeProject, daysQuiet, editsEntry, iconFor, leadsProject, onProject, PROJECT_ICONS } from './projects.ts';
+import { GRACE_DAYS, automatic, canSeeProject, daysQuiet, editsEntry, iconFor, leadsProject, listsProject, onProject, PROJECT_ICONS } from './projects.ts';
 import { activity } from './activity.ts';
 import { PULSE_LENGTH, pulseNow, pulses, writesPulse } from './pulse.ts';
 import { ALL_MEMBERS, absentKey, addsForAll, canEditEvent, eventProjects, isKind } from './events.ts';
@@ -901,8 +901,15 @@ export const ACTIONS = {
 		if (!old && pulseNow(project, new Date(ctx.now())).due !== due) return;
 		if ((old?.text ?? '') !== was) return 'Someone else saved this status while you were writing. Copy your text, reload the page and add to theirs.';
 		if (said === old?.text) return;
-		const next = { due, text: said, by: ctx.me.id, at: ctx.now() };
+		const next = { ...old, due, text: said, by: ctx.me.id, at: ctx.now() };
 		return { ...ctx.d, projects: ctx.d.projects.map(p => (p.id === id ? { ...p, pulse: pulses({ ...p, pulse: [next, ...(p.pulse ?? []).filter(item => item.due !== due)] }) } : p)) };
+	},
+
+	/** Heart a project's status, or take the heart back. Anyone who can see the project. */
+	heartPulse({ d, me }: Ctx, id: string, due: string): Out {
+		const project = d.projects.find(p => p.id === id);
+		if (!project || !listsProject(project, me) || !project.pulse?.some(item => item.due === due)) return;
+		return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, pulse: p.pulse!.map(item => (item.due === due ? { ...item, hearts: toggle(item.hearts, me.id) } : item)) } : p)) };
 	},
 
 	// --- Project pages: notes, tables and forms ------------------------------------

@@ -302,6 +302,7 @@ export const logUpdate = (id: string, entry: { date: string; hours: number; text
 export const editLogEntry = (id: string, entryId: string, entry: { date: string; hours: number; text: string }) => void run('editLogEntry', id, entryId, entry);
 export const removeLogEntry = (id: string, entryId: string) => void run('removeLogEntry', id, entryId);
 /** Returns a message when the change is refused. */
+export const heartPulse = (id: string, due: string) => run('heartPulse', id, due);
 export const savePulse = (id: string, due: string, words: string, was: string) => run('savePulse', id, due, words, was).error;
 export const dismissNotice = (key: string) => void run('dismissNotice', key);
 

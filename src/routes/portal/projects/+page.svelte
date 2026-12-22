@@ -9,15 +9,17 @@
 	import { page } from '$app/stores';
 	import Everyone from '../activity/Everyone.svelte';
 	import Recent from './Recent.svelte';
-	import { db, me, peopleById, proposeProject, reviewProject } from '$lib/portal/store';
+	import StatusList from '../activity/StatusList.svelte';
+	import { askToJoin, db, me, peopleById, proposeProject, reviewProject } from '$lib/portal/store';
 	import { TERM, can, type Project } from '$lib/portal/model';
-	import { automatic, onProject } from '$lib/portal/projects';
+	import { HELP_OPEN, asksLeads, automatic, canSeeProject, helpForm, listsProject, mayHelp, onProject } from '$lib/portal/projects';
 	import { ago, dayKey, shortDay } from '$lib/portal/format';
 	import { hasPulse, pulseNow } from '$lib/portal/pulse';
 
 	$: person = $me!;
 	// Two views of the same work: the projects themselves and what is being logged on them.
-	const VIEWS = [{ id: '', label: 'Projects' }, { id: 'activity', label: 'Summary' }, { id: 'recent', label: 'Recent' }];
+	// Fellows are not sent hours or logged work, so their second view is every project's Status alone.
+	$: VIEWS = allowed ? [{ id: '', label: 'Projects' }, { id: 'activity', label: 'Summary' }, { id: 'recent', label: 'Recent' }] : [{ id: '', label: 'Projects' }, { id: 'activity', label: 'Status' }];
 	$: view = VIEWS.find(item => item.id === $page.url.searchParams.get('view'))?.id ?? '';
 	const show = (id: string) => goto(id ? `?view=${id}` : '/portal/projects/', { noScroll: true, keepFocus: true });
 	$: allowed = can(person.role, 'projects');
@@ -27,7 +29,7 @@
 	$: sorted = (ids: string[]) => [...ids].sort((a, b) => name(a).localeCompare(name(b)));
 	// Alphabetical, whether or not you are on them; the Joined mark shows which are yours. Programs kept as
 	// projects (tool 'activity') are on the Programs page instead.
-	$: active = $db.projects.filter(p => p.status === 'active' && p.tool !== 'activity').sort((a, b) => a.name.localeCompare(b.name));
+	$: active = $db.projects.filter(p => p.status === 'active' && p.tool !== 'activity' && listsProject(p, person)).sort((a, b) => a.name.localeCompare(b.name));
 	// Yours first, as larger cards with your own hours; then the rest.
 	$: yours = active.filter(p => onProject(p, person.id));
 	$: rest = active.filter(p => !onProject(p, person.id));
@@ -36,8 +38,8 @@
 	$: mine = (project: Project) => total(myEntries(project), TERM.start);
 	$: termHours = (project: Project) => total(activity($db, project), TERM.start);
 	$: myLast = (project: Project) => myEntries(project).map(entry => entry.date).sort().at(-1);
-	$: proposed = $db.projects.filter(p => p.status === 'proposed');
-	$: closed = $db.projects.filter(p => p.status === 'closed');
+	$: proposed = $db.projects.filter(p => p.status === 'proposed' && canSeeProject(p, person));
+	$: closed = $db.projects.filter(p => p.status === 'closed' && canSeeProject(p, person));
 	// Logged hours plus the ones counted automatically (facilitated sessions).
 	$: hours = (project: Project) => total(activity($db, project));
 	const weeks = lastWeeks(8, dayKey(new Date()));
@@ -72,16 +74,12 @@
 		{#if allowed && !proposing && !view}<button title="Suggest a new project. An exec approves it before it goes live." type="button" class="p-btn primary" on:click={() => (proposing = true)}>Propose a project</button>{/if}
 	</div>
 
-	{#if allowed}
-		<div class="p-tabs" role="tablist">
-			{#each VIEWS as item}<button role="tab" aria-selected={view === item.id} on:click={() => show(item.id)}>{item.label}</button>{/each}
-		</div>
-	{/if}
+	<div class="p-tabs" role="tablist">
+		{#each VIEWS as item}<button role="tab" aria-selected={view === item.id} on:click={() => show(item.id)}>{item.label}</button>{/each}
+	</div>
 
-	{#if !allowed}
-		<p class="p-card p-empty">Only members and organizers can see this page.</p>
-	{:else if view === 'activity'}
-		<Everyone />
+	{#if view === 'activity'}
+		{#if allowed}<Everyone />{:else}<StatusList />{/if}
 	{:else if view === 'recent'}
 		<Recent />
 	{:else}
@@ -97,6 +95,13 @@
 					</div>
 				</div>
 			</form>
+		{/if}
+
+		{#if HELP_OPEN && mayHelp(person)}
+			<section class="p-card help" data-tour="help">
+				<div><h2>Want to help with a project?</h2><p>You don’t need to be an organizer. Tell exec what interests you and they’ll get back to you.</p></div>
+				<a class="p-btn primary" href={helpForm()} title="Open the organizing interest form">I want to help</a>
+			</section>
 		{/if}
 
 		{#if yours.length}
@@ -161,12 +166,17 @@
 						<span class="faces">{#each crew(project).slice(0, FACES).reverse() as id (id)}<span class="face" title={name(id)}><Avatar {id} name={name(id)} /></span>{/each}</span>
 						<span class="p-small p-muted">{count(project)}</span>
 					</div>
-					<div class="foot">
-						<span class="tally"><Spark values={bars(project)} label="Hours on {project.name}" /><span class="p-num" title="Hours logged on this project">{hours(project)} h</span></span>
-					</div>
+					{#if canSeeProject(project, person) || (HELP_OPEN && mayHelp(person))}<div class="foot">
+						{#if canSeeProject(project, person)}<span class="tally"><Spark values={bars(project)} label="Hours on {project.name}" /><span class="p-num" title="Hours logged on this project">{hours(project)} h</span></span>{/if}
+						{#if mayHelp(person) && !automatic(project)}
+							{#if !asksLeads(person)}{#if HELP_OPEN}<a class="p-btn small act" href={helpForm(project)} title="Tell exec you want to help with {project.name}">Help with this project</a>{/if}
+							{:else if project.requestIds.includes(person.id)}<button type="button" class="p-btn small act" title="Take back your request to join {project.name}" aria-pressed="true" on:click={() => askToJoin(project.id)}>Withdraw request</button>
+							{:else}<button type="button" class="p-btn small act" title="Ask the leads to add you to {project.name}" on:click={() => askToJoin(project.id)}>Ask to join</button>{/if}
+						{/if}
+					</div>{/if}
 				</li>
 			{:else}
-				<li class="p-card p-empty">{yours.length ? 'No other projects.' : 'No projects yet. Propose the first one.'}</li>
+				<li class="p-card p-empty">{yours.length ? 'No other projects.' : allowed ? 'No projects yet. Propose the first one.' : 'No projects yet.'}</li>
 			{/each}
 		</ul>
 
@@ -187,6 +197,11 @@
 <style>
 	.new { margin-bottom: 28px; max-width: 820px; }
 	.actions { display: flex; justify-content: flex-end; gap: 8px; }
+	.help { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 16px; margin-bottom: 28px; }
+	.help h2 { font-size: 16px; margin: 0; }
+	.help p { margin: 4px 0 0; font-size: 14px; color: var(--maia-muted); }
+	.help .p-btn { flex: none; }
+	@media (max-width: 560px) { .help { flex-direction: column; align-items: stretch; } }
 	.section { font-size: 15px; margin: 28px 0 10px; }
 	.section:first-of-type { margin-top: 0; }
 	.rows > li + li { border-top: 1px solid var(--maia-border); }

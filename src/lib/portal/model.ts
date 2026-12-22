@@ -11,7 +11,8 @@ export const ROLES: Record<Role, { label: string; rank: number; summary: string;
 		grants: [
 			'Fellow-only socials, education events and meetings',
 			'Your cohort and the weekly form during AISF',
-			'Read and comment in the forum, place forecasts'
+			'Read and comment in the forum, place forecasts',
+			'See projects, heart their Status and offer to help with one'
 		]
 	},
 	member: {
@@ -483,8 +484,8 @@ export type LogEntry = {
 	hidden?: true;
 };
 
-/** One of a project's twice-monthly summaries, shown as Status (pulse.ts). `due` is the date it was for, `by` and `at` who saved it last and when. */
-export type Pulse = { due: string; text: string; by: string; at: string };
+/** One of a project's twice-monthly summaries, shown as Status (pulse.ts). `due` is the date it was for, `by` and `at` who saved it last and when, `hearts` who hearted it. */
+export type Pulse = { due: string; text: string; by: string; at: string; hearts?: string[] };
 
 // A project can grow pages of its own: notes, a table, or a form whose answers land in a table.
 export const COLUMN_TYPES = { text: 'Short text', long: 'Long text', number: 'Number', date: 'Date', check: 'Checkbox', choice: 'Choice' } as const;

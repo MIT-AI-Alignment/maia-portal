@@ -16,7 +16,7 @@
 		'/portal/attendance': { title: 'Your attendance', intro: 'The events and AISF sessions you were checked in to.', book: 'programs' },
 		'/portal/forum': { title: 'Forum', intro: 'Articles members want to talk about, with discussion on the text itself. Polls anyone can ask, each open to a role and up. Yes-or-no forecasting questions about AI and MAIA, scored against everyone else when they resolve.', book: 'logistics' },
 		'/portal/forum/[id]': { title: 'A forum post', intro: 'Select a passage to react to it or add a margin note. Comments are below the post.', book: 'logistics' },
-		'/portal/projects': { title: 'Projects', intro: 'What MAIA is working on. Join one, propose one, and see the hours everyone has logged. You log your own hours on each project, except AISF facilitation, which the MAIA portal counts for you.', book: 'programs' },
+		'/portal/projects': { title: 'Projects', intro: 'What MAIA is working on. Anyone can help with a project. People on one log their hours there, except on AISF facilitation, which the portal counts for them.', book: 'programs' },
 		'/portal/projects/[id]': { title: 'A project', intro: 'The project’s people, its activity log and its pages. People on it log what they did and the hours it took. For AISF facilitation, the MAIA portal adds three hours for every session run.', book: 'programs' },
 		'/portal/meetings': { title: 'Member meetings', intro: 'Discussion meetings for members, and how many you have been to this month.', book: 'programs' },
 		'/portal/people': { title: 'Community', intro: 'The directory: everyone in MAIA this term, their roles and titles, and who is active, an affiliate or an alum.', notes: ['Click a name anywhere in the MAIA portal to open their profile.'], book: 'roles' },

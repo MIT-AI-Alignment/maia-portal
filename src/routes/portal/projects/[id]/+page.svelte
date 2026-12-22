@@ -23,7 +23,7 @@
 	import { runsAisf } from '$lib/portal/aisf';
 	import { PROJECT_FACTS, can, runsOperations, slackId, slackUrl, type LogEntry } from '$lib/portal/model';
 	import { SESSION_HOURS, activity } from '$lib/portal/activity';
-	import { ICON_COLUMNS, PROJECT_ICONS, automatic, canSeeProject, contactOf, editsEntry, leadsProject, listsProject, onProject, otherPages, overviewOf, pagesFor } from '$lib/portal/projects';
+	import { HELP_OPEN, ICON_COLUMNS, PROJECT_ICONS, asksLeads, automatic, canSeeProject, contactOf, editsEntry, helpForm, leadsProject, listsProject, mayHelp, onProject, otherPages, overviewOf, pagesFor } from '$lib/portal/projects';
 	import { dayKey, shortDay } from '$lib/portal/format';
 	import ProjectStatus from '$lib/portal/components/ProjectStatus.svelte';
 	import { hasPulse } from '$lib/portal/pulse';
@@ -34,7 +34,7 @@
 
 	$: person = $me!;
 	$: project = $db.projects.find(p => p.id === $page.params.id);
-	// Everyone with Projects sees the activity and who is on it; `inside` is the rest (pages, asking to help).
+	// Everyone sees what a live project is, who is on it and its Status; `inside` is the rest (hours, activity, pages, links).
 	$: visible = !!project && listsProject(project, person);
 	$: inside = !!project && canSeeProject(project, person);
 	$: stepped = !!project?.inactiveIds.includes(person.id);
@@ -74,7 +74,7 @@
 	$: sittings = project && operates ? [{ id: project.id, name: 'Everyone taking part', when: '', people: members.filter(m => !m.inactive).flatMap(m => $peopleById.get(m.id) ?? []) }] : [];
 	let showOverview = true;
 	let writingOverview = false;
-	$: candidates = $db.people.filter(p => p.role !== 'fellow' && project && !onProject(project, p.id)).sort((a, b) => a.name.localeCompare(b.name));
+	$: candidates = $db.people.filter(p => project && !onProject(project, p.id)).sort((a, b) => a.name.localeCompare(b.name));
 
 	// The hours box starts at a usual amount: a session's three hours for AISF facilitation, one elsewhere.
 	$: usual = project && automatic(project) ? SESSION_HOURS : 1;
@@ -101,7 +101,7 @@
 	// The Slack channel (a link once its id is known) and the Drive folder, each shown only when a lead has filled it in.
 	$: shownFacts = (Object.keys(PROJECT_FACTS) as (keyof typeof PROJECT_FACTS)[])
 		.map(key => ({ label: PROJECT_FACTS[key], value: project?.facts?.[key] ? (key === 'slack' ? '#' + project.facts[key] : 'Open folder') : '', href: key === 'drive' ? project?.facts?.drive : project?.facts?.slackId ? slackUrl(project.facts.slackId) : undefined }))
-		.filter(fact => fact.value);
+		.filter(fact => inside && fact.value);
 	// Bumped when a change is cancelled, so the dropdown goes back to what is stored.
 	let redo = 0;
 	async function archive() {
@@ -208,7 +208,7 @@
 
 <div class="p-page">
 	{#if !project || !visible}
-		<p class="p-card p-empty">This project does not exist, or you cannot see it.{#if can(person.role, 'projects')} <a class="p-link" href="/portal/projects/">All projects</a>{/if}</p>
+		<p class="p-card p-empty">This project does not exist, or you cannot see it. <a class="p-link" href="/portal/projects/">All projects</a></p>
 	{:else}
 		<div class="p-head">
 			<div>
@@ -228,7 +228,9 @@
 				{:else if lead && project.status === 'active'}
 					<button title="Archive the project for everyone. Its activity is kept. You are asked to confirm." type="button" class="p-btn danger" on:click={archive}><i class="fa-solid fa-box-archive" aria-hidden="true"></i>Archive project</button>
 				{/if}
-				{#if !mine && inside && project.status === 'active'}
+				{#if !mine && mayHelp(person) && !asksLeads(person) && HELP_OPEN && project.status === 'active'}
+					<a class="p-btn primary" href={helpForm(project)} title="Tell exec you want to help with {project.name}">Help with this project</a>
+				{:else if !mine && inside && (asksLeads(person) || !mayHelp(person)) && project.status === 'active'}
 					{#if asked}
 						<button title="Take back your request to join" type="button" class="p-btn" aria-pressed="true" on:click={() => askToJoin(project.id)}>Withdraw request</button>
 					{:else}
@@ -304,10 +306,10 @@
 							{#key overview.id}<PageView bare bind:writing={writingOverview} {project} page={overview} edit={mine || lead} {lead} onRemoved={() => undefined} />{/key}
 						{/if}
 						<!-- Where the project talks and keeps its files, and its own links, under the text. -->
-						{#if !editingAbout && (shownFacts.length || project.links.length)}
+						{#if !editingAbout && (shownFacts.length || (inside && project.links.length))}
 							<dl class="facts">
 								{#each shownFacts as fact}<div><dt>{fact.label}</dt><dd>{#if fact.href}<a class="p-link" href={fact.href} target="_blank" rel="noopener">{fact.value}</a>{:else}{fact.value}{/if}</dd></div>{/each}
-								{#each project.links as link}<div><dt>{rsvpHost(link.url) || 'Link'}</dt><dd><a class="p-link" href={link.url} target="_blank" rel="noopener" title="Open {link.label} on {rsvpHost(link.url) || 'its site'}">{link.label}</a></dd></div>{/each}
+								{#each inside ? project.links : [] as link}<div><dt>{rsvpHost(link.url) || 'Link'}</dt><dd><a class="p-link" href={link.url} target="_blank" rel="noopener" title="Open {link.label} on {rsvpHost(link.url) || 'its site'}">{link.label}</a></dd></div>{/each}
 							</dl>
 						{/if}
 					</div>
@@ -316,7 +318,7 @@
 
 			{#if project.status !== 'proposed' && project.status !== 'declined' && (hasPulse(project) || project.pulse?.length)}{#key project.id}<ProjectStatus {project} {person} />{/key}{/if}
 
-			<div class="activity">
+			<div class="activity" class:one={!inside && !sessions.length}>
 				<div class="p-stack">
 				<section class="p-card">
 					<header><h2>People</h2><span class="p-muted">{members.length}</span></header>
@@ -326,7 +328,7 @@
 								<Avatar name={name(member.id)} small />
 								<span class="grow">{#if member.id === contact}<span class="contact" title="Point of contact"><Who id={member.id} /></span>{:else}<Who id={member.id} />{/if}</span>
 								<span class="state p-muted">{member.inactive ? 'Inactive' : ''}</span>
-								<span class="p-num sum">{byPerson.get(member.id) ?? 0} h</span>
+								{#if inside}<span class="p-num sum">{byPerson.get(member.id) ?? 0} h</span>{/if}
 								{#if lead}
 									{#key redo}<Select small value={member.place} options={member.place === 'lead' && member.id !== contact ? [ROLES[0], CONTACT, ...ROLES.slice(1)] : ROLES} label="Place of {name(member.id)} on the project" on:change={event => role(member.id, event.detail)} />{/key}
 								{:else}
@@ -389,7 +391,7 @@
 						</form>
 					{/if}
 
-					<section class="p-card stream">
+					{#if inside}<section class="p-card stream">
 						<header><h2>Activity</h2></header>
 						<ul style:--dates={dates}>
 							{#each stream as item (item.id)}
@@ -417,7 +419,7 @@
 							{/each}
 						</ul>
 						{#if entries.length > stream.length}<div class="p-pad more"><button title="Show every entry. Only the latest 30 are listed now." type="button" class="p-btn small" on:click={() => (all = true)}>Show all {entries.length}</button></div>{/if}
-					</section>
+					</section>{/if}
 				</div>
 			</div>
 		{/if}
@@ -433,6 +435,7 @@
 	.icons button:hover { background: var(--p-hover); color: var(--maia-ink); }
 	.icons button.on { border-color: var(--maia-accent); color: var(--maia-accent); }
 	.activity { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+	.activity.one { grid-template-columns: minmax(0, 1fr); }
 	.member { display: flex; align-items: center; gap: 10px; }
 	.grow { flex: 1; min-width: 0; }
 	.place { width: 110px; }

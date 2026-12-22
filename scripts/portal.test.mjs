@@ -125,7 +125,12 @@ test('a fellow is not sent what only organizers and execs may see', () => {
 	const fellow = as('fellow');
 	const seen = view(world, fellow);
 	assert.equal(seen.applications.length, 0);
-	assert.equal(seen.projects.length, 0);
+	// Projects they are not on: what each is, who is on it and its Status, and none of the rest.
+	assert.ok(seen.projects.length > 0);
+	for (const p of seen.projects.filter(p => !p.leadIds.includes(fellow.id) && !p.contributorIds.includes(fellow.id))) {
+		assert.deepEqual([p.log, p.links, p.pages, p.requestIds, p.inactiveIds, p.facts], [[], [], [], [], [], undefined], p.name);
+		assert.ok(p.status === 'active' && p.tool !== 'aisf' && p.tool !== 'activity', p.name);
+	}
 	assert.ok(seen.forms.every(f => f.personId === fellow.id));
 	assert.ok(seen.register.every(r => r.personId === fellow.id));
 	assert.ok(seen.switches.every(s => s.personId === fellow.id));
@@ -288,16 +293,16 @@ test('projects: proposals need an exec, access follows the project, and the logb
 	d = ACTIONS.reviewProject(ctx(exec, d), id, true);
 	assert.equal(d.projects[0].status, 'active');
 
-	// Members see live projects; fellows see none. An exec-only project left from before is out of reach of other organizers; the proposer leads it.
+	// Members see all of a live project; fellows are shown it with less. An exec-only project left from before is out of reach of other organizers; the proposer leads it.
 	assert.equal(canSeeProject(d.projects[0], as('member')), true);
 	assert.equal(canSeeProject(d.projects[0], as('fellow')), false);
-	assert.ok(!view(d, as('fellow')).projects.some(p => p.id === id));
+	assert.ok(view(d, as('fellow')).projects.some(p => p.id === id));
 	d = { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, visibility: 'exec' } : p)) };
 	const other = world.people.find(p => p.role === 'organizer' && p.id !== member.id);
 	assert.equal(canSeeProject(d.projects[0], other), false);
 	// The logbook and who is on it are public; its links, pages and requests are not sent.
 	assert.ok(!view(d, other).projects.some(p => p.id === id));
-	assert.equal(view(d, as('fellow')).projects.length, 0);
+	assert.ok(!view(d, as('fellow')).projects.some(p => p.id === id));
 	assert.equal(ACTIONS.askToJoin(ctx(other, d), id), undefined);
 	assert.equal(ACTIONS.logUpdate(ctx(other, d), id, { date: '2026-11-24', hours: 2, text: 'Sneaking in' }), undefined);
 
@@ -395,11 +400,11 @@ test('projects: proposals need an exec, access follows the project, and the logb
 	assert.equal(ACTIONS.updatePage(ctx(other, d), id, budget.id, { body: 'Mine now' }).projects[0].pages[2].body, undefined);
 	assert.equal(ACTIONS.updatePage(ctx(other, d), id, table.id, { leadsOnly: true }).projects[0].pages[0].leadsOnly, undefined);
 	assert.equal(ACTIONS.removePage(ctx(other, d), id, table.id), undefined);
-	// A fellow is sent no project at all, even one they are on.
+	// A fellow on a project is sent all of it and logs work like anyone else on it.
 	const onIt = as('fellow');
 	const withMember = { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, contributorIds: [...p.contributorIds, onIt.id] } : p)) };
-	assert.ok(!view(withMember, onIt).projects.some(p => p.id === id));
-	assert.equal(ACTIONS.logUpdate(ctx(onIt, withMember), id, { date: '2026-11-24', hours: 1, text: 'Hello' }), undefined);
+	assert.deepEqual(view(withMember, onIt).projects.find(p => p.id === id).pages.map(page => page.title), ['Overview', 'Papers', 'Suggest a paper']);
+	assert.equal(ACTIONS.logUpdate(ctx(onIt, withMember), id, { date: '2026-11-24', hours: 1, text: 'Hello' }).projects[0].log[0].authorId, onIt.id);
 	const linked = { ...d, projects: d.projects.map(p => ({ ...p, links: [{ label: 'Page', url: 'https://example.com' }, { label: 'Invite', url: 'https://example.com/invite', organizersOnly: true }] })) };
 	const linksSeen = person => view(linked, person).projects.find(p => p.id === id).links.map(link => link.label);
 	assert.deepEqual(linksSeen(as('organizer')), ['Page', 'Invite']);

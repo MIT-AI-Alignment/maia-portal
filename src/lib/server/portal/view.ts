@@ -75,15 +75,14 @@ export function view(all: Database, me: Person): Database {
 			if (m.personId && m.personId !== me.id && myCohorts.has(cohortOf.get(m.personId) ?? '')) return [{ ...m, reviews: [], airtable: m.airtable?.emailedAt ? { emailedAt: m.airtable.emailedAt } : undefined, context: (m.context ?? []).filter(c => c.by === me.id) }];
 			return m.personId === me.id ? [{ ...m, reviews: [], ai: undefined, airtable: undefined, context: undefined }] : [];
 		}),
-		// Anyone with Projects sees every live project's name, people and logbook. Its links,
-		// pages and join requests go only to those the project's own setting lets in.
+		// Fellows are sent every live project's name, description, people and Status. Its hours and logbook, Slack channel,
+		// Drive folder, links, pages and join requests go only to members and up, and to the people on it.
 		projects: d.projects.flatMap(project => {
 			// Member applications are not a project any more: exec review them under Applications.
 			if (project.tool === 'membership') return [];
 			// Pages marked for leads go only to the project's leads, and to exec. Links marked for organizers go only to organizers and exec.
 			if (canSeeProject(project, me)) return [{ ...project, pages: pagesFor(project, me), links: project.links.filter(link => organizer || !link.organizersOnly) }];
-			// The Drive folder's address goes with the links: not to people the project keeps out.
-			return listsProject(project, me) ? [{ ...project, links: [], pages: [], requestIds: [], facts: project.facts?.slack ? { slack: project.facts.slack } : undefined }] : [];
+			return listsProject(project, me) ? [{ ...project, log: [], links: [], pages: [], requestIds: [], inactiveIds: [], facts: undefined }] : [];
 		}),
 		rounds: exec ? d.rounds : d.rounds.map(round => ({ ...round, unpaired: [] })),
 		// Your own one-on-ones. Execs also get round pairings, without the details, to see how a round went.

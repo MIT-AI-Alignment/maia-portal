@@ -78,3 +78,28 @@ test('real people and the example accounts keep their own', () => {
 	assert.deepEqual(of(merge(d, after, false)).pulse.map(p => p.text).sort(), ['Example', 'Real']);
 	assert.deepEqual(of(merge(d, world(d, false), false)), of(d), 'an untouched project is stored as it was');
 });
+
+test('everyone who sees a project can heart its status, fellows included, and an edit keeps the hearts', () => {
+	const due = '2027-01-15';
+	const fellow = all.people.find(p => p.role === 'fellow' && !project.leadIds.includes(p.id) && !project.contributorIds.includes(p.id));
+	const heart = (d, me, id = project.id, when = due) => ACTIONS.heartPulse({ d, me, uid: ids('n'), now: () => at(due).toISOString() }, id, when);
+	const hearts = d => of(d).pulse[0].hearts;
+	const d = save(all, lead, '2027-01-14', due, 'Booked the room', '');
+	let next = d;
+	for (const me of [fellow, outsider, helper, exec]) next = heart(next, me);
+	assert.deepEqual(hearts(next), [fellow.id, outsider.id, helper.id, exec.id]);
+	assert.deepEqual(hearts(view(next, fellow)), hearts(next));
+	assert.deepEqual(hearts(heart(next, outsider)), [fellow.id, helper.id, exec.id], 'pressing again takes it back');
+	assert.deepEqual(hearts(save(next, helper, '2027-01-16', due, 'Booked the big room', 'Booked the room')), hearts(next));
+	assert.equal(heart(d, fellow, project.id, '2027-02-01'), undefined, 'nothing written for that date');
+	const shut = { ...d, projects: d.projects.map(p => (p.id === project.id ? { ...p, visibility: 'exec' } : p)) };
+	assert.equal(heart(shut, fellow), undefined);
+	assert.deepEqual(hearts(merge(d, heart(world(d, false), fellow), false)), [fellow.id]);
+});
+
+test('a fellow put on a project sees all of it', () => {
+	const fellow = all.people.find(p => p.role === 'fellow');
+	const d = { ...all, projects: all.projects.map(p => (p.id === project.id ? { ...p, contributorIds: [...p.contributorIds, fellow.id] } : p)) };
+	assert.equal(of(view(d, fellow)).log.length, project.log.length);
+	assert.equal(of(view(all, fellow)).log.length, 0);
+});
