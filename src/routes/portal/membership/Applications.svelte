@@ -73,13 +73,14 @@
 		try { on ? localStorage.setItem(SIDE_KEY, '1') : localStorage.removeItem(SIDE_KEY); } catch { /* storage refused */ }
 	}
 
-	// How many applications each exec has reviewed this academic year (from August 1), and how many in the last week.
+	// How many applications each exec has reviewed this academic year (from August 1), how many in the last week,
+	// and the characters in the comments of those reviews.
 	const DAY = 86_400_000;
 	$: yearStart = (() => { const now = new Date(); return `${now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1}-08-01`; })();
 	$: weekAgo = new Date(Date.now() - 7 * DAY).toISOString().slice(0, 10);
 	$: tally = $db.people.filter(p => p.role === 'exec' && !p.id.startsWith('example-')).map(p => {
 		const done = $db.membership.flatMap(m => m.reviews.filter(r => r.by === p.id && (r.at >= yearStart || m.at >= yearStart)));
-		return { id: p.id, name: p.name.split(' ')[0], total: done.length, week: done.filter(r => r.at >= weekAgo).length };
+		return { id: p.id, name: p.name.split(' ')[0], total: done.length, week: done.filter(r => r.at >= weekAgo).length, characters: done.reduce((sum, r) => sum + (r.note?.trim().length ?? 0), 0) };
 	}).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
 	let query = '';
 	let open = '';
@@ -297,9 +298,10 @@
 	</section>
 	<section class="p-card tally" aria-label="Reviews this academic year">
 		{#each tally as t (t.id)}
-			<div title="{t.total} reviewed since {yearStart.slice(0, 4)}-08-01, {t.week} in the last 7 days">
+			<div title="{t.total} reviewed since {yearStart.slice(0, 4)}-08-01, {t.week} in the last 7 days. {t.characters.toLocaleString('en-US')} characters in their comments">
 				<span class="p-small p-muted">{t.name}</span>
 				<strong>{t.total}</strong>{#if t.week}<span class="p-small up">+{t.week}</span>{/if}
+				<span class="p-small p-muted characters">{t.characters.toLocaleString('en-US')} chars</span>
 			</div>
 		{/each}
 	</section>
@@ -595,6 +597,7 @@
 	.tally > div { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 6px; padding: 0 8px; border-left: 1px solid var(--maia-border); overflow-wrap: anywhere; }
 	.tally > div:first-child { border-left: 0; }
 	.tally strong { font-variant-numeric: tabular-nums; }
+	.tally .characters { flex-basis: 100%; text-align: center; font-variant-numeric: tabular-nums; }
 	.tally .up { color: var(--p-ok); font-variant-numeric: tabular-nums; }
 	/* On a phone, four to a row with the name above its count. */
 	@media (max-width: 700px) {
