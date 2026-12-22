@@ -513,7 +513,13 @@ export type LogEntry = {
 };
 
 /** One of a project's biweekly updates (pulse.ts). `due` is the date it was for, `by` and `at` who saved it last and when, `hearts` who hearted it. */
-export type Pulse = { due: string; text: string; by: string; at: string; hearts?: string[] };
+export type Pulse = {
+	due: string; text: string; at: string; hearts?: string[];
+	/** Empty on a recap nobody signed. */
+	by: string;
+	/** A recap of a whole term, "Fall 2026". */
+	term?: string;
+};
 
 /** Feedback on a project or a comment on an event (feedback.ts). Without a name there is no `authorId`, and `at` is only the day,
  * so that nothing kept says who wrote it. `eventTitle` and `audience` are copied from an event on MAIA's calendars. */
@@ -573,8 +579,11 @@ export const NUDGE_DAYS = 7;
 export const PROJECT_FACTS = { slack: 'Slack channel', drive: 'Google Drive folder' } as const;
 /** The id in a Drive folder's address, or empty when the address is not a folder's. */
 export const driveFolder = (value: string) => value.trim().match(/^https:\/\/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/([A-Za-z0-9_-]{10,})/)?.[1] ?? '';
-/** A project's channel and folder. `slackId` is the channel's id in Slack, taken from its link, which is what makes the name a link. */
-export type ProjectFacts = Partial<Record<keyof typeof PROJECT_FACTS, string>> & { slackId?: string };
+/** A project's channel and folder. `slackId` is the channel's id in Slack, taken from its link, which is what makes the name a link. `doc` is the Google Doc
+ * its updates are discussed in. */
+export type ProjectFacts = Partial<Record<keyof typeof PROJECT_FACTS, string>> & { slackId?: string; doc?: string };
+/** The address of a Google Doc, or empty when it is not one. */
+export const googleDoc = (value: string) => value.trim().match(/^https:\/\/docs\.google\.com\/document\/(?:u\/\d+\/)?d\/[A-Za-z0-9_-]{10,}(?:[/?#]\S*)?$/)?.[0] ?? '';
 /** A Slack channel: its name, and its id when known. */
 export type SlackChannel = { name: string; id?: string };
 /** The channel id in a link copied from Slack ("…/archives/C0123ABCD"), in the portal's own channel link, or an id on its own. Empty when there is none. */

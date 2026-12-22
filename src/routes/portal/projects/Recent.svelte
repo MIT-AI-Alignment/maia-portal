@@ -22,7 +22,7 @@
 	// Starting over at the top when what is listed changes.
 	$: project, who, (shown = STEP);
 
-	$: written = $db.projects.filter(p => p.status === 'active').flatMap(p => (p.pulse ?? []).map((update): Line => ({
+	$: written = $db.projects.filter(p => p.status === 'active').flatMap(p => (p.pulse ?? []).filter(item => !item.term).map((update): Line => ({
 		id: `pulse-${update.due}`, authorId: update.by, date: dayKey(update.at), at: update.at, hours: 0, text: update.text, project: p, update
 	})));
 	$: all = $me ? [...(feed($db) as Line[]), ...written].filter(line => listsProject(line.project, $me!)).sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at)) : [];

@@ -1,13 +1,14 @@
 <script lang="ts">
-	// Every written project update (pulse.ts) as a card, by the half of the month it is about, newest first. Beside a half that is
-	// late or due within a week are the projects still to write theirs.
+	// Every written project update (pulse.ts) as a card, by the half of the month it is about, newest first, with each term's recaps
+	// under the term's name. Beside a half that is late or due soon are the projects still to write theirs.
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import Heart from '$lib/portal/components/Heart.svelte';
+	import UpdatesDoc from '$lib/portal/components/UpdatesDoc.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import { shortDay } from '$lib/portal/format';
 	import type { Project, Pulse } from '$lib/portal/model';
 	import { listsProject } from '$lib/portal/projects';
-	import { PULSE_FROM, halfFor, halfName, hasPulse, pulseNow } from '$lib/portal/pulse';
+	import { PULSE_FROM, halfFor, hasPulse, pulseName, pulseNow } from '$lib/portal/pulse';
 	import { db, me, peopleById } from '$lib/portal/store';
 
 	const STEP = 4;
@@ -25,29 +26,30 @@
 		return { destroy: () => watch.disconnect() };
 	}
 
-	type Half = { half: string; cards: { project: Project; item: Pulse }[]; waiting: { project: Project; due: string; late: boolean }[] };
+	type Half = { name: string; from: string; cards: { project: Project; item: Pulse }[]; waiting: { project: Project; due: string; late: boolean }[] };
 
 	$: halves = group($db.projects.filter(p => (p.status === 'active' || p.status === 'closed') && !!$me && listsProject(p, $me)).sort((a, b) => a.name.localeCompare(b.name)));
 	function group(projects: Project[]): Half[] {
 		const all = new Map<string, Half>();
-		const at = (due: string) => {
-			const half = halfFor(due);
-			return all.get(half) ?? all.set(half, { half, cards: [], waiting: [] }).get(half)!;
+		// A recap is put by the day it was made for, after the halves it covers.
+		const at = (item: { due: string; term?: string }) => {
+			const name = pulseName(item);
+			return all.get(name) ?? all.set(name, { name, from: item.term ? item.due : halfFor(item.due), cards: [], waiting: [] }).get(name)!;
 		};
 		for (const project of projects) {
-			for (const item of project.pulse ?? []) at(item.due).cards.push({ project, item });
+			for (const item of project.pulse ?? []) at(item).cards.push({ project, item });
 			const now = pulseNow(project);
-			if (hasPulse(project) && now.open) at(now.due).waiting.push({ project, due: now.due, late: now.late });
+			if (hasPulse(project) && now.open) at(now).waiting.push({ project, due: now.due, late: now.late });
 		}
-		return [...all.values()].sort((a, b) => b.half.localeCompare(a.half));
+		return [...all.values()].sort((a, b) => b.from.localeCompare(a.from));
 	}
 </script>
 
 <div data-tour="status">
-	{#each halves.slice(0, shown) as { half, cards, waiting } (half)}
+	{#each halves.slice(0, shown) as { name, cards, waiting } (name)}
 		<section>
 			<header>
-				<h2>{halfName(half)}</h2>
+				<h2>{name}</h2>
 				{#if waiting.length}
 					<p class="p-small p-muted"><span class:p-warn={waiting[0].late}>{waiting[0].late ? 'Late' : `Due ${shortDay(waiting[0].due)}`}:</span>
 						{#each waiting as { project }, i (project.id)}{i ? ', ' : ' '}<a href="/portal/projects/{project.id}/#status" title="Open the updates of {project.name}">{project.name}</a>{/each}</p>
@@ -61,7 +63,7 @@
 							<h3><i class={project.icon} aria-hidden="true"></i><a class="p-cut" href="/portal/projects/{project.id}/#status" title="Open the updates of {project.name}">{project.name}</a></h3>
 							<p class="words" class:cut={!open.has(key)} use:measure={key}>{open.has(key) ? item.text : item.text.replace(/\n\s*\n/g, '\n')}</p>
 							{#if long.has(key) && !open.has(key)}<button type="button" class="p-link p-small whole" title="Show the whole update" on:click={() => (open = new Set([...open, key]))}>Read more</button>{/if}
-							<div class="foot"><Avatar small id={item.by} name={$peopleById.get(item.by)?.name ?? ''} /><span class="who p-small"><Who id={item.by} /></span><Heart {project} {item} /></div>
+							<div class="foot">{#if item.by}<Avatar small id={item.by} name={$peopleById.get(item.by)?.name ?? ''} /><span class="who p-small"><Who id={item.by} /></span>{/if}{#if project.facts?.doc}<UpdatesDoc href={project.facts.doc} name={project.name} />{/if}<Heart {project} {item} /></div>
 						</li>
 					{/each}
 				</ul>
@@ -70,7 +72,7 @@
 	{:else}
 		<p class="p-card p-empty">No updates yet. The first are due {shortDay(PULSE_FROM)}.</p>
 	{/each}
-	{#if halves.length > shown}<button type="button" class="p-btn small" title="Show the updates from before {halfName(halves[shown - 1].half)}" on:click={() => (shown += STEP)}>Show earlier</button>{/if}
+	{#if halves.length > shown}<button type="button" class="p-btn small" title="Show the updates from before {halves[shown - 1].name}" on:click={() => (shown += STEP)}>Show earlier</button>{/if}
 </div>
 
 <style>
@@ -90,6 +92,9 @@
 	.words { margin: 0; font-size: 15px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
 	.cut { display: -webkit-box; -webkit-line-clamp: 8; line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden; }
 	.whole { align-self: flex-start; }
+	.foot > :global(a) { margin-left: 8px; }
+	.foot > :global(a:first-child) { margin-left: 0; }
 	.foot { display: flex; align-items: center; gap: 8px; margin-top: auto; }
-	.who { flex: 1; min-width: 0; }
+	.who { min-width: 0; }
+	.foot > :global(:last-child) { margin-left: auto; }
 </style>
