@@ -91,6 +91,18 @@ export const inOrder = (requests: Request[], stage: Stage) => requests.filter(re
 
 export const dollars = (amount: number) => amount.toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: Number.isInteger(amount) ? 0 : 2 });
 
+/** A description up to this long is read in full in the row itself once it is open. */
+const LONG = 80;
+export const fitsRow = (request: Pick<Request, 'what'>) => request.what.length <= LONG;
+/** What an open request lists: its details, with the description said once, in the row or here. */
+export function linesOf(request: Pick<Request, 'what' | 'details'>): Request['details'] {
+	const { what, details } = request;
+	if (fitsRow(request)) return details.filter(line => line.value !== what);
+	return details.some(line => line.value.startsWith(what)) ? details : [{ label: 'For', value: what }, ...details];
+}
+/** The notes as people read them, without the line each row got when it was copied from the old base. */
+export const readableNotes = (notes: string) => notes.replace(/^Copied from the Ops Hub on .*(\n|$)/gm, '').trim();
+
 /** Made-up requests, for the example accounts and the browser-only demo. */
 export const EXAMPLES: Request[] = [
 	{
@@ -108,7 +120,11 @@ export const EXAMPLES: Request[] = [
 	},
 	{
 		id: 'example-3', kind: 'compute', name: 'Wen Zhao', email: 'wzhao@mit.edu', what: 'RunPod GPUs, Claude API', amount: 300, sent: '2026-12-19T14:30:00Z', status: '', notes: '',
-		details: [{ label: 'Use', value: 'Access to: RunPod GPUs, Claude API\n\nTraining sparse autoencoders on a 2B model for the interpretability project.' }, { label: 'Needed until', value: '2027-01-31' }], files: []
+		details: [{ label: 'Use', value: 'Training sparse autoencoders on a 2B model for the interpretability project.' }, { label: 'Needed until', value: '2027-01-31' }], files: []
+	},
+	{
+		id: 'example-6', kind: 'compute', name: 'Noor Haddad', email: 'nhaddad@mit.edu', what: 'I want to rent GPUs by the hour for a paper replication, since the shared cluster is full most evenings and the queue is longer than my runs.', amount: 1500, sent: '2025-12-01T14:30:00Z', status: '', notes: '',
+		details: [{ label: 'Use', value: 'I want to rent GPUs by the hour for a paper replication, since the shared cluster is full most evenings and the queue is longer than my runs.' }, { label: 'Needed until', value: '2025-12-31' }], files: []
 	},
 	{
 		id: 'example-4', kind: 'reimbursement', name: 'Theo Lindqvist', email: 'tlindq@mit.edu', what: 'Posters for the speaker event', amount: 42, sent: '2026-12-10T18:00:00Z', status: 'Approved', notes: '2026-12-11, Maya Okafor: Approved',

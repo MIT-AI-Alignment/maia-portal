@@ -19,6 +19,8 @@ export const day = (value: string | Date) => dayFormat.format(date(value));
 export const shortDay = (value: string | Date) =>
 	(yearOf.format(date(value)) === yearOf.format(new Date()) ? shortFormat : yearFormat).format(date(value));
 export const time = (value: string) => (value.length === 10 ? '' : timeFormat.format(date(value)));
+/** "Tue, Nov 24", with the year added when it is not this year. */
+export const datedDay = (value: string | Date) => day(value).replace(/[^,]+$/, ` ${shortDay(value)}`);
 /** YYYY-MM-DD in Eastern time, for grouping by calendar day. */
 export const dayKey = (value: string | Date) => keyFormat.format(date(value));
 

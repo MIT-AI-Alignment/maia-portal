@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { EXAMPLES, KINDS, MOVES, handlesRequests, inOrder, movesFor, noteLine, stageOf, statusAfter, statusLabel } from '../src/lib/portal/requests.ts';
+import { EXAMPLES, KINDS, MOVES, handlesRequests, inOrder, linesOf, movesFor, noteLine, readableNotes, stageOf, statusAfter, statusLabel } from '../src/lib/portal/requests.ts';
 
 const move = (kind, id) => MOVES[kind].find(one => one.id === id);
 
@@ -36,7 +36,20 @@ test('Approving part of a trip is recorded as partly approved', () => {
 });
 
 test('The soonest deadline comes first, then the oldest', () => {
-	assert.deepEqual(inOrder(EXAMPLES, 'decide').map(one => one.id), ['example-2', 'example-1', 'example-3']);
+	assert.deepEqual(inOrder(EXAMPLES, 'decide').map(one => one.id), ['example-2', 'example-6', 'example-1', 'example-3']);
 	assert.equal(statusLabel('Yes'), 'Approved');
 	assert.equal(noteLine('2026-12-22', 'Kofi Mensah', 'Approved', ' for January '), '2026-12-22, Kofi Mensah: Approved. for January');
+});
+
+test('An open request says its description once', () => {
+	const long = 'a'.repeat(100);
+	assert.deepEqual(linesOf({ what: 'Pizza', details: [{ label: 'Event', value: 'Retreat' }] }), [{ label: 'Event', value: 'Retreat' }]);
+	assert.deepEqual(linesOf({ what: 'Retreat', details: [{ label: 'Event', value: 'Retreat' }] }), []);
+	assert.deepEqual(linesOf({ what: long, details: [] }), [{ label: 'For', value: long }]);
+	assert.deepEqual(linesOf({ what: long, details: [{ label: 'Use', value: `${long}\nmore` }] }).map(line => line.label), ['Use']);
+});
+
+test('The note left by the old base is not shown, and what people wrote is', () => {
+	assert.equal(readableNotes('Copied from the Ops Hub on 2026-12-16 (rec0). Submitted 2026-09-26, type there: Exec.\n2026-12-22, Kofi Mensah: Approved'), '2026-12-22, Kofi Mensah: Approved');
+	assert.equal(readableNotes('Copied from the Ops Hub on 2026-12-16 (rec0). Submitted 2026-09-26, type there: Exec.'), '');
 });

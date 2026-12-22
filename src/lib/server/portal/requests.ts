@@ -66,7 +66,9 @@ const SOURCES: Record<Kind, Source> = {
 				// The portal's own form opens with what they need access to; CBAI's form goes straight to the use, so its first line stands in.
 				what: use.match(/^Access to: (.+)/)?.[1] ?? use.split('\n')[0],
 				details: filled([
-					['Use', use.replace(/^Access to: .+\s*/, '')], ['Estimated cost', text(f.fldvOn8takyL6vPoP)], ['Needed until', text(f.fldDb3rBefxAdWTHD)], ['Notes', text(f.fldaRUtRKBbdoZzzl)]
+					['Use', use.replace(/^Access to: .+\s*/, '')],
+					// The row shows a plain amount. Anything else they wrote ("~$800-900") is shown as written.
+					['Estimated cost', money(text(f.fldvOn8takyL6vPoP)) === null ? text(f.fldvOn8takyL6vPoP) : ''], ['Needed until', text(f.fldDb3rBefxAdWTHD)], ['Notes', text(f.fldaRUtRKBbdoZzzl)]
 				]),
 				files: []
 			};
