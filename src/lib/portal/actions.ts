@@ -4,6 +4,7 @@
 // one that counts, so each action checks the actor's permissions itself and
 // treats its arguments as untrusted.
 import { SCORE_FLOOR, scoreOf } from './karma.ts';
+import { readsFeedback } from './feedback.ts';
 import { AUDIENCES, FEEDBACK_LENGTH, NUDGE_DAYS, mayAnswer, pollOpen, driveFolder, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, REVIEW_STAGES, MEASURES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, can, directsAisf, isExample } from './model.ts';
 import { notOpenFor } from './opening.ts';
 import { didAisf, ownDecision, settleDecision } from './decisionRule.ts';
@@ -926,12 +927,21 @@ export const ACTIONS = {
 		return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, pulse: p.pulse!.map(item => (item.due === due ? { ...item, hearts: toggle(item.hearts, me.id) } : item)) } : p)) };
 	},
 
-	/** Heart an event, a forum post or a forecasting question in Home's feed, or take the heart back. `on` is `event:<id>`, `post:<id>` or `question:<id>`. */
+	/** Heart an event, a forum post or a forecasting question in Home's feed, a thank-you you were sent, or feedback you can read, or
+	 * take the heart back. `on` is `event:<id>`, `post:<id>`, `question:<id>`, `thanks:<id>` or `feedback:<id>`. */
 	heart({ d, me }: Ctx, on: string): Out {
-		const [, kind, id] = (typeof on === 'string' && on.length <= 300 && on.match(/^(event|post|question):(.+)$/)) || [];
+		const [, kind, id] = (typeof on === 'string' && on.length <= 300 && on.match(/^(event|post|question|thanks|feedback):(.+)$/)) || [];
 		if (!kind || !d.hearts) return;
 		if (kind === 'post' && (notOpenFor(me.role) || !d.posts.some(p => p.id === id))) return;
 		if (kind === 'question' && (notOpenFor(me.role) || !d.questions.some(q => q.id === id))) return;
+		if (kind === 'thanks' && !d.thanks.some(t => t.id === id && t.toId === me.id)) return;
+		if (kind === 'feedback') {
+			// Said in words, since anyone in the team's Slack channel can press the button there.
+			const item = d.feedback.find(f => f.id === id);
+			if (!item) return 'This was deleted from the portal.';
+			if (item.authorId === me.id) return 'You wrote this one.';
+			if (!readsFeedback(d, item, me)) return item.projectId ? 'Only people on this project in the portal, and exec, can heart its feedback.' : 'You can’t see this event in the portal.';
+		}
 		if (kind === 'event') {
 			// Calendar events are not in the database: theirs is the calendar's id and the day, "abc@google.com/2026-11-23".
 			const event = d.events.find(e => e.id === id);
@@ -968,7 +978,8 @@ export const ACTIONS = {
 	removeFeedback({ d, me }: Ctx, id: string): Out {
 		const item = d.feedback.find(one => one.id === id);
 		if (!item || (item.authorId !== me.id && !can(me.role, 'approvals'))) return;
-		return { ...d, feedback: d.feedback.filter(one => one !== item) };
+		const { [`feedback:${id}`]: _gone, ...hearts } = d.hearts ?? {};
+		return { ...d, feedback: d.feedback.filter(one => one !== item), ...(d.hearts ? { hearts } : {}) };
 	},
 
 	// --- Project pages: notes, tables and forms ------------------------------------

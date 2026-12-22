@@ -8,6 +8,8 @@ import { runAtlas } from '$lib/server/portal/atlas';
 import { waitUntil } from '$lib/server/portal/later';
 import { pushNotifications, pushProfile } from '$lib/server/portal/maiaPeople';
 import { calendarEvent } from '$lib/server/portal/feedback';
+import { showHearts } from '$lib/server/portal/hearts';
+import { inSlack } from '$lib/portal/hearts';
 import { recordRoleChange } from '$lib/server/portal/roleChanges';
 import { isExample, type Role } from '$lib/portal/model';
 import { heldTags, newer } from '$lib/server/portal/reply';
@@ -42,6 +44,8 @@ export async function POST({ request, cookies }) {
 	}
 	const { state, changed } = await perform(personId, name, args, nonce).catch(refused);
 	if (changed && PROMPT.has(name) && !isExample(personId)) waitUntil(runAtlas({ send: true }).catch(problem => console.error('Atlas run after a change failed', problem)));
+	// A heart on a thank-you or on feedback also shows on Atlas's message about it.
+	if (changed && name === 'heart' && inSlack(args[0]) && !isExample(personId)) waitUntil(showHearts(args[0]).catch(problem => console.error('Hearts were not shown in Slack', problem)));
 	// MAIA People holds dietary restrictions, class year and graduation year; a change made here goes there too.
 	const profile = name === 'updateProfile' ? (args[0] as { dietary?: string; gradYear?: number | null; gradTerm?: 'December' | null; channelsOff?: unknown } | undefined) : undefined;
 	if (changed && profile?.dietary !== undefined) waitUntil(pushProfile(personId, profile.gradYear !== undefined || profile.gradTerm !== undefined));
