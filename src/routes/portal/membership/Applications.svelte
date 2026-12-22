@@ -11,7 +11,7 @@
 	// Membership view, only applicants from your own cohorts, even for exec who facilitate).
 	import Select from '$lib/portal/components/Select.svelte';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
-	import { db, decideMembership, giveContext, me, peopleById, stageMembership, weighIn } from '$lib/portal/store';
+	import { db, decideMembership, filling, giveContext, me, peopleById, stageMembership, weighIn } from '$lib/portal/store';
 	import { CONTEXT_AXES, FINAL_DECISIONS, PERCENTILES, REVIEW_STAGES, STANCES, TERM, can, currentWeek, type ContextAxis, type MembershipApplication, type RegisterStatus } from '$lib/portal/model';
 	import { WEEKS, runsAisf } from '$lib/portal/aisf';
 	import { shortTerm } from '$lib/portal/history';
@@ -362,6 +362,7 @@
 							</div>
 						{/if}
 						<dl>
+							{#if $filling && !application.answers.length}<dd class="p-muted" role="status">Loading answers</dd>{/if}
 							{#each application.answers as answer, index}
 								{#if !PROFILE.includes(answer.label)}
 								<dt>{answer.label}</dt>

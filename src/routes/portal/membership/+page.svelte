@@ -19,7 +19,7 @@
 	$: TABS = [
 		...(exec ? [{ id: 'members', label: 'Membership' }] : []),
 		...(facilitates ? [{ id: 'fellows', label: 'My fellows' }] : []),
-		...(directsAisf($db, person) ? [{ id: 'aisf', label: 'All of AISF' }] : []),
+		...(directsAisf($db, person) ? [{ id: 'aisf', label: 'AISF' }] : []),
 		...(exec ? [{ id: 'check-in', label: 'Spring check-in' }] : [])
 	];
 	$: allowed = TABS.length > 0;

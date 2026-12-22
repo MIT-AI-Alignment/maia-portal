@@ -6,7 +6,7 @@
 	import { onMount } from 'svelte';
 	import Select from '$lib/portal/components/Select.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
-	import { db, me, peopleById, rateApplication, setDecision } from '$lib/portal/store';
+	import { db, filling, me, peopleById, rateApplication, setDecision } from '$lib/portal/store';
 	import { DECISIONS, directsAisf, type Application, type Decision } from '$lib/portal/model';
 	import { shortDay } from '$lib/portal/format';
 	import { answerHtml } from '$lib/portal/rich';
@@ -113,7 +113,7 @@
 										<dt>{answer.label}</dt>
 										<dd><div class="answer p-answer">{@html answerHtml(answer.text)}</div></dd>
 									{:else}
-										<dd class="p-muted">Answers not imported.</dd>
+										<dd class="p-muted">{$filling ? 'Loading answers' : 'Answers not imported.'}</dd>
 									{/each}
 								</dl>
 
