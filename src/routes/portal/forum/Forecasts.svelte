@@ -14,6 +14,8 @@
 
 	/** Set by the forum page's Ask a question button; cleared here when the question is posted or cancelled. */
 	export let asking = false;
+	/** For people the rest of the forum isn't open to yet: the rounds, without the questions members ask. */
+	export let roundsOnly = false;
 
 	const nowIso = new Date().toISOString();
 
@@ -25,7 +27,7 @@
 	const linked = $page.url.hash.slice(1);
 	let picked = $page.url.searchParams.get('set') ?? (linked && !$db.questions.find(q => q.id === linked)?.round ? 'open' : '');
 	$: if (asking) picked = 'open';
-	$: round = picked === 'open' ? undefined : rounds.find(one => one.id === picked) ?? rounds[0];
+	$: round = picked === 'open' && !roundsOnly ? undefined : rounds.find(one => one.id === picked) ?? rounds[0];
 	function pick(set: string) {
 		picked = set;
 		if (set !== 'open') asking = false;
@@ -76,14 +78,16 @@
 	const pickTopic = (value: unknown) => (question.topic = value as 'AI' | 'MAIA');
 </script>
 
-	{#if rounds.length}
+	{#if roundsOnly ? rounds.length > 1 : rounds.length}
 		<div class="sets" role="tablist">
 			{#each rounds as one (one.id)}<button role="tab" type="button" title="The set everyone answers in full" aria-selected={round?.id === one.id} on:click={() => pick(one.id)}>{one.name}{left(one.id, $db)}</button>{/each}
-			<button role="tab" type="button" title="Yes-or-no questions members ask" aria-selected={!round} on:click={() => pick('open')}>Members’ questions ({open.length})</button>
+			{#if !roundsOnly}<button role="tab" type="button" title="Yes-or-no questions members ask" aria-selected={!round} on:click={() => pick('open')}>Members’ questions ({open.length})</button>{/if}
 		</div>
 	{/if}
 	{#if round}
 		{#key round.id}<Round {round} />{/key}
+	{:else if roundsOnly}
+		<p class="p-card p-empty">No questions yet.</p>
 	{:else}
 	{#if asking}
 		<form class="p-card ask" on:submit|preventDefault={ask}>

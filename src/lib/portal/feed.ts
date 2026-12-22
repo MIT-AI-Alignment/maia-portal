@@ -54,7 +54,7 @@ export function questionAt(question: Question, forecasts: Forecast[]): string {
 	return question.at ?? forecasts.filter(f => f.questionId === question.id).map(f => f.at).sort()[0] ?? question.closes;
 }
 
-/** `forum` is whether the forum is open to this person (opening.ts); its posts and questions are left out until it is.
+/** `forum` is whether the whole forum is open to this person (opening.ts); until it is, its posts and members' questions are left out and the rounds stay.
  * A round's questions are answered together on the forum, so while it is open the round is one card, and each question is here once it has its answer.
  * A question that has closed and waits for its answer is left out too: there is nothing to do with it and no news in it yet. */
 export function homeFeed(d: Pick<Database, 'projects' | 'posts' | 'comments' | 'questions' | 'forecasts'>, person: Person, past: PastEvent[], forum: boolean, now = new Date()): FeedEntry[] {
@@ -66,12 +66,12 @@ export function homeFeed(d: Pick<Database, 'projects' | 'posts' | 'comments' | '
 			return { kind: 'event', id: `event-${event.id}`, at: event.start, label: event.sort ?? label, event: { ...event, title } };
 		}),
 		...(forum ? d.posts.map((post): FeedEntry => ({ kind: 'post', id: `post-${post.id}`, at: post.createdAt, post, comments: d.comments.filter(c => c.postId === post.id).length })) : []),
-		...(forum ? ROUNDS.flatMap((round): FeedEntry[] => {
+		...ROUNDS.flatMap((round): FeedEntry[] => {
 			const far = progress(d, person, round, now);
 			const at = inRound(d.questions, round.id)[0]?.at;
 			return far && at ? [{ kind: 'round', id: `round-${round.id}`, at, round, ...far }] : [];
-		}) : []),
-		...(forum ? d.questions.filter(q => settled(q) || (!q.round && q.closes >= nowIso)).map((question): FeedEntry => ({ kind: 'question', id: `question-${question.id}`, at: questionAt(question, d.forecasts), question })) : [])
+		}),
+		...d.questions.filter(q => (q.round ? settled(q) : forum && (settled(q) || q.closes >= nowIso))).map((question): FeedEntry => ({ kind: 'question', id: `question-${question.id}`, at: questionAt(question, d.forecasts), question }))
 	].sort((a, b) => b.at.localeCompare(a.at));
 }
 

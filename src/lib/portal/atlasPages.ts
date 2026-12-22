@@ -11,7 +11,7 @@ import { clock, dayKey, longDay, percent, shortDay, when, WEEKDAYS } from './for
 import { facilitated, fellowWeeks, involvement } from './history.ts';
 import { MEETINGS_PER_MONTH, isMeeting, lastMonths, monthRecord, seesMeetings } from './meetings.ts';
 import { CARD, PAIRINGS, audienceOf, can, currentWeek, directsAisf, isExample, pollOpen, roleLabel, runsOperations, standing, tally, type Cohort, type Database, type Person, type WeeklyForm } from './model.ts';
-import { notOpen } from './opening.ts';
+import { notOpen, notOpenFor } from './opening.ts';
 import { ROUNDS, answerOf, entrants, inRound, loose, roundBoard, settled, show } from './rounds.ts';
 import type { Promptness } from './promptness.ts';
 import { byPerson, spent, totals, type Usage } from './atlasUsage.ts';
@@ -297,11 +297,12 @@ export function recentActivity(ask: Ask): string {
  * own probability is given. */
 export function forum({ d, person, scope, origin, now, name }: Ask): string {
 	if (!inside(scope)) return ELSEWHERE;
-	if (notOpen(person.role, '/portal/forum/')) return 'The forum is not open to them yet.';
+	// Fellows and members have the forecasting rounds only (opening.ts).
+	const all = !notOpenFor(person.role);
 	const who = nameIn(d);
 	const wanted = name?.trim().toLowerCase();
 	const about = (id: string) => ({ comments: d.comments.filter(c => c.postId === id), notes: d.annotations.filter(a => a.postId === id && a.note) });
-	if (wanted) {
+	if (wanted && all) {
 		const post = d.posts.find(p => has(p.title, wanted));
 		if (post) {
 			const { comments, notes } = about(post.id);
@@ -329,6 +330,7 @@ export function forum({ d, person, scope, origin, now, name }: Ask): string {
 			...(top.length ? [`Leaders: ${top.map(row => `${row.rank}. ${who(row.personId)}, ${Math.round(row.points)} points`).join('; ')}.`] : [])
 		];
 	});
+	if (!all) return ['Posts, polls and members’ own questions are not open to them yet. Forecasting rounds are.', ...rounds, `Page: ${origin}/portal/forum/?tab=forecasts`].join('\n');
 	const posts = d.posts.filter(p => fits(p.title)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 	return [
 		`Posts: ${posts.length}`, ...posts.slice(0, 15).map(p => `- ${p.title}, by ${who(p.authorId)}, ${shortDay(p.createdAt)}, ${about(p.id).comments.length} comments. ${origin}/portal/forum/${p.id}/`),

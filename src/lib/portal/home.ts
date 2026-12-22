@@ -39,14 +39,14 @@ export function posterOf(event: PortalEvent): { label: string; title: string } {
 
 export type Due = { at: string; text: string; note?: string; href: string; action: string; dismiss?: string };
 
-/** Waiting on you: notices, and forecasting questions and polls you have not answered yet. */
+/** Waiting on you: notices, forecasting rounds, and, where the whole forum is open to you (`forum`), questions and polls you have not answered yet. */
 export function dues(d: Database, person: Person, waiting: Notice[], forum: boolean, now = new Date()): { now: Due[]; dated: Due[] } {
 	const nowIso = now.toISOString();
 	const end = new Date(now.getTime() + DAYS * 864e5).toISOString();
 	const all: Due[] = waiting.map(n => ({ at: n.until ?? '', text: n.text, note: n.note, href: n.href, action: n.action, dismiss: n.dismiss }));
+	all.push(...roundsDue(d, person, now));
 	if (forum) {
 		const forecast = new Set(d.forecasts.filter(f => f.personId === person.id).map(f => f.questionId));
-		all.push(...roundsDue(d, person, now));
 		for (const q of loose(d.questions)) {
 			if (q.outcome !== undefined || q.closes <= nowIso || forecast.has(q.id)) continue;
 			all.push({ at: q.closes, text: `Forecast: ${q.title}`, href: `/portal/forum/?tab=forecasts#${q.id}`, action: 'Forecast' });

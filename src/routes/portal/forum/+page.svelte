@@ -8,6 +8,7 @@
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import PostForm from './PostForm.svelte';
 	import Polls from './Polls.svelte';
+	import { notOpenFor } from '$lib/portal/opening';
 	import { settled } from '$lib/portal/rounds';
 	import Forecasts from './Forecasts.svelte';
 
@@ -16,6 +17,8 @@
 	type Tab = 'posts' | 'polls' | 'forecasts';
 	const asked = $page.url.searchParams.get('tab');
 	let tab: Tab = asked === 'polls' || asked === 'forecasts' ? asked : 'posts';
+	// Fellows and members have the forecasting rounds only, until the rest opens to them.
+	$: roundsOnly = notOpenFor($me?.role);
 	let askingPoll = false;
 	let askingQuestion = false;
 	const nowIso = new Date().toISOString();
@@ -56,15 +59,18 @@
 	}
 </script>
 
-<svelte:head><title>Forum | MAIA portal</title></svelte:head>
+<svelte:head><title>{roundsOnly ? 'Forecasts' : 'Forum'} | MAIA portal</title></svelte:head>
 
 <div class="p-page">
 	<div class="p-head">
 		<div>
-			<h1>Forum<PageHelp /></h1>
+			<h1>{roundsOnly ? 'Forecasts' : 'Forum'}<PageHelp route={roundsOnly ? 'forecasts' : undefined} /></h1>
 		</div>
 	</div>
 
+	{#if roundsOnly}
+		<Forecasts roundsOnly />
+	{:else}
 	<div class="bar">
 		<div class="p-tabs" role="tablist">
 			<button role="tab" title="Articles members shared, to read and discuss" aria-selected={tab === 'posts'} on:click={() => pick('posts')}>Posts ({posts.length})</button>
@@ -102,6 +108,7 @@
 			<li class="p-muted">No posts yet.</li>
 		{/each}
 	</ul>
+	{/if}
 	{/if}
 </div>
 

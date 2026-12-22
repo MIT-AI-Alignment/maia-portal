@@ -984,7 +984,7 @@ export const ACTIONS = {
 			if (!entry || entry.status) return;
 		}
 		if (kind === 'post' && (notOpenFor(me.role) || !d.posts.some(p => p.id === id))) return;
-		if (kind === 'question' && (notOpenFor(me.role) || !d.questions.some(q => q.id === id))) return;
+		if (kind === 'question' && !d.questions.some(q => q.id === id && (q.round || !notOpenFor(me.role)))) return;
 		if (kind === 'thanks' && !d.thanks.some(t => t.id === id && t.toId === me.id)) return;
 		if (kind === 'feedback') {
 			// Said in words, since anyone in the team's Slack channel can press the button there.
