@@ -33,6 +33,7 @@ import { NEWS, named, reminders, type Reminder } from '../../portal/atlas.ts';
 import type { Deed } from '../../portal/notices.ts';
 import { ASKED_DEEDS } from '../../portal/askAtlas.ts';
 import { answered } from '../../portal/radar.ts';
+import { answeredWords } from '../../portal/atlasVoice.ts';
 import { settleNote } from './radar.ts';
 import { can, isExample, notifiedBy, type Person } from '../../portal/model.ts';
 import { reminderEmail } from './reminderEmail.ts';
@@ -349,8 +350,17 @@ export async function pressed(press: Press) {
 		await slack('reactions.remove', { channel, timestamp: deed.m, name: 'eyes' }).catch(() => undefined);
 	}
 	if (press.container?.type === 'message' && channel && ts && press.message?.blocks) {
-		const next = press.message.blocks.flatMap(block => (block.block_id === action.block_id ? after : [block]));
-		const text = press.message.text ?? '';
+		// With no change left to confirm, the words that asked for it go too.
+		const over = (asked || dropped) && !press.message.blocks.some(block => block.block_id !== action.block_id && /^asked/.test(String(block.block_id ?? '')));
+		const lead = press.message.text ?? '';
+		const text = over ? answeredWords(lead) || words : lead;
+		const next = press.message.blocks.flatMap((block, i) => {
+			if (block.block_id === action.block_id) return after;
+			const said = (block.text as { text?: string } | undefined)?.text;
+			if (!over || i || block.type !== 'section' || !said) return [block];
+			const left = answeredWords(said);
+			return left ? [{ ...block, text: { type: 'mrkdwn', text: left } }] : [];
+		});
 		const edited = await slack('chat.update', { channel, ts, text, blocks: JSON.stringify(next) }).catch(() => ({ ok: false }));
 		if (dropped) return;
 		if (edited.ok) await sql()`update portal.atlas_messages set blocks = ${sql().json(next as never)} where slack_channel = ${channel} and slack_ts = ${ts}`;

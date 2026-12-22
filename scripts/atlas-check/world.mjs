@@ -42,6 +42,7 @@ function slack(method, body) {
 		case 'chat.scheduleMessage': { const one = { id: `Q${++tick}`, channel_id: body.channel, post_at: Number(body.post_at), text: body.text }; scheduled.push(one); return { ok: true, scheduled_message_id: one.id }; }
 		case 'chat.scheduledMessages.list': return { ok: true, scheduled_messages: scheduled.filter(one => !body.channel || one.channel_id === body.channel) };
 		case 'chat.deleteScheduledMessage': { const at = scheduled.findIndex(one => one.id === body.scheduled_message_id && one.channel_id === body.channel); if (at < 0) return { ok: false, error: 'invalid_scheduled_message_id' }; scheduled.splice(at, 1); return { ok: true }; }
+		case 'views.publish': return { ok: true };
 		case 'reactions.add': { const message = find(); (message.reactions ??= []).push(body.name); return { ok: true }; }
 		case 'reactions.remove': { const message = find(); message.reactions = (message.reactions ?? []).filter(name => name !== body.name); return { ok: true }; }
 		default: throw new Error(`Slack ${method} is not made up here`);

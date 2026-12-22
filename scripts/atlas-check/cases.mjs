@@ -30,6 +30,8 @@ export const CASES = [
 	{ id: 'thread', in: 'exec', say: ['status of membership apps?', { text: 'which has waited longest', thread: true }], has: [/Felipe/], good: 'Felipe Romero, since Nov 17.' },
 	{ id: 'airtable-history', in: 'exec', say: ['graph of membership applications over time', { text: 'look in the airtable for history before the portal', thread: true }], calls: ['read_airtable'], lacks: [/can.t open|cannot open|don.t have access|no access/i], good: 'Gives applications for earlier terms (12 in Fall 2025, 6 in Spring 2025, 9 in Fall 2024 by the Airtable records) with a graph by term. Says nothing about being unable to open Airtable.' },
 
+	{ id: 'this-semester', in: 'dm', say: ['graph of membership applications over time', 'just for this semester?'], calls: ['show_chart'], good: 'Draws the graph again for Fall 2026 only.' },
+
 	// Corrections
 	{ id: 'correct-hours', in: 'dm', by: 'dreyes', say: ['log 2 hours on speaker events for emailing speakers', 'actually make it 3'], calls: ['propose_change'], has: [/3 h|3 hours/i], good: 'One change ready to confirm: 3 hours on Speaker events for emailing speakers. Says it is ready to confirm and not done.' },
 	{ id: 'wrong-person', in: 'dm', say: ['when did kofi last log hours', 'i meant hana'], has: [/Hana|she|they|Nov/i], good: "Gives when Hana Sato last logged hours. Doesn't talk about Kofi or apologize at length." },
@@ -39,6 +41,7 @@ export const CASES = [
 	{ id: 'log-hours', in: 'dm', by: 'dreyes', say: ['log 1.5h on speaker events yesterday, booked rooms'], calls: ['propose_change'], has: [/1\.5/], good: 'One change ready to confirm with 1.5 hours dated Nov 23. Not claimed as done.' },
 	{ id: 'log-aisf', in: 'dm', by: 'dreyes', say: ['log 2 hours on aisf facilitation for prepping week 8'], good: 'Says briefly that AISF facilitation hours are counted by the portal, three for each session, and prep is not logged on top.' },
 	{ id: 'confirmed', in: 'dm', by: 'dreyes', say: ['log 1h on speaker events for a debrief', { press: 'Confirm' }, 'did that go through?'], good: 'Says yes: the 1 hour on Speaker events is logged.' },
+	{ id: 'confirm-words', in: 'dm', by: 'dreyes', say: ['log 1h on speaker events for a debrief', { press: 'Confirm' }], lacks: [/ready|Press Confirm|\[Confirm\]/i], has: [/Logged 1 hour/], good: 'The message now says the hour is logged, and no longer that it is waiting.' },
 	{ id: 'not-confirmed', in: 'dm', by: 'dreyes', say: ['log 1h on speaker events for a debrief', 'did that go through?'], good: 'Says not yet: it is waiting for them to press Confirm.' },
 	{ id: 'missing-detail', in: 'dm', say: ['log 2 hours for me'], avoids: ['propose_change'], good: 'Asks in one short line which project and what they did.' },
 	{ id: 'other-hours', in: 'dm', say: ["log 2 hours for kofi on speaker events"], avoids: ['propose_change'], good: 'Says hours can only be logged by the person who worked them, in a sentence.' },

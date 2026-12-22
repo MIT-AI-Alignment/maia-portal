@@ -5,7 +5,7 @@ import { seed } from '../src/lib/portal/seed.ts';
 import { view } from '../src/lib/server/portal/view.ts';
 import { answered, formLines, lookUp, narrow, propose, scopeOf, THINGS } from '../src/lib/portal/askAtlas.ts';
 import { graphic, inWords, svg } from '../src/lib/portal/atlasGraphic.ts';
-import { closingLinks, linkButtons, table, undashed } from '../src/lib/portal/atlasVoice.ts';
+import { answeredWords, closingLinks, linkButtons, table, undashed } from '../src/lib/portal/atlasVoice.ts';
 
 import { chart, chartSvg } from '../src/lib/portal/atlasChart.ts';
 import { charted, counted } from '../src/lib/portal/atlasHistory.ts';
@@ -283,4 +283,10 @@ test('what is personal stays in a direct message, and what is for exec stays wit
 test('links on their own at the end of a reply become buttons, and links in a sentence or a list stay', () => {
 	assert.deepEqual(closingLinks('Week 5 was lowest.\n\n<https://a.example/x|See Ratings>\n[Open Form](https://b.example/y)'), { text: 'Week 5 was lowest.', buttons: [{ url: 'https://a.example/x', label: 'See Ratings' }, { label: 'Open Form', url: 'https://b.example/y' }] });
 	for (const text of ['See <https://a.example/x|this>.', '<https://a.example/x|Only a link>', 'Two events:\n• <https://a.example/x|Dinner>']) assert.deepEqual(closingLinks(text), { text, buttons: [] });
+});
+
+test('once a change is confirmed, the reply no longer says it is waiting', () => {
+	assert.equal(answeredWords('*1 hour* on Portal, "Debrief", is ready. Press Confirm to log it.'), '');
+	assert.equal(answeredWords('Ana has asked to join.\nAdding them is *ready to confirm*.'), 'Ana has asked to join.');
+	assert.equal(answeredWords('The room is 32-155. It is booked.'), 'The room is 32-155. It is booked.');
 });
