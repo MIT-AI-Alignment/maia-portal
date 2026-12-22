@@ -208,3 +208,15 @@ test('a curved line keeps to its values: never past a peak or under the axis', (
 	}
 	assert.equal(pieces.length, values.length - 1);
 });
+
+test('a series that starts late says so, a lone point gets a dot, and no line crosses a gap', () => {
+	const labels = ['Nov 23', 'Nov 30', 'Dec 7', 'Dec 14', 'This week'];
+	const drawn = series => chartSvg(chart({ kind: 'line', title: 'x', labels, open: true, series }));
+	const steady = { name: 'a', values: [3, 0, 0, 2, 0] };
+	const late = drawn([steady, { name: 'Reviews', values: [null, null, 5, 9, 1] }]);
+	assert.match(late, /Reviews since Dec 7/);
+	assert.match(late, /Reviews: not known before Dec 7/);
+	assert.doesNotMatch(drawn([steady, steady]), /not known| since /);
+	assert.match(drawn([steady, { name: 'b', values: [null, null, 1, null, 4] }]), /<circle[^>]*r="3" fill="#1a93c4"/);
+	assert.equal(drawn([{ name: 'b', values: [1, 2, null, 4, 3] }]).match(/<path[^>]*fill="none"/g).length, 2);
+});

@@ -41,6 +41,18 @@ function ticks(most: number): number[] {
 }
 
 type Spot = [number, number];
+/** A series' unbroken stretches, as first and last place. Nothing is drawn across a time nothing is known about. */
+function stretches(values: (number | null)[]): [number, number][] {
+	const out: [number, number][] = [];
+	values.forEach((n, i) => {
+		if (n === null) return;
+		if (out.length && out[out.length - 1][1] === i - 1) out[out.length - 1][1] = i;
+		else out.push([i, i]);
+	});
+	return out;
+}
+/** Where a series that starts late starts, or 0. */
+const starts = (values: (number | null)[]) => Math.max(0, values.findIndex(n => n !== null));
 /** A gently curved line through every point, one piece for each step. The slope at a point is never steeper than the
  * steps beside it allow (a monotone cubic), so it neither overshoots a peak nor dips under the axis. */
 function curve(at: Spot[]): string[] {
@@ -80,8 +92,9 @@ export function chartSvg(c: Chart): string {
 			if (c.kind === 'line') out.push(`<rect x="${x}" y="17.5" width="14" height="3" fill="${COLOURS[i]}"/>`);
 			else out.push(`<rect x="${x}" y="14" width="10" height="10" fill="${COLOURS[i]}"/>`);
 			x += c.kind === 'line' ? 20 : 16;
-			out.push(`<text x="${x.toFixed(1)}" y="23.5" font-size="13" fill="${muted}"><tspan fill="${ink}" font-weight="600">${total}</tspan>${safe(one.name)}</text>`);
-			x += wide(total + one.name, 12) + 14;
+			const name = one.name + (starts(one.values) ? ` since ${c.labels[starts(one.values)]}` : '');
+			out.push(`<text x="${x.toFixed(1)}" y="23.5" font-size="13" fill="${muted}"><tspan fill="${ink}" font-weight="600">${total}</tspan>${safe(name)}</text>`);
+			x += wide(total + name, 12) + 14;
 		});
 	}
 	for (const n of marks) {
@@ -102,17 +115,36 @@ export function chartSvg(c: Chart): string {
 		text(Math.min(at, right - w / 2), over, words, 11.5, ink, `font-weight="600" text-anchor="middle" stroke="${ground}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"`);
 	};
 
+	// A series that starts late says so in the empty part, or it looks like a line that went missing.
+	const late = c.series.map((one, s) => ({ s, i: starts(one.values), name: one.name })).filter(one => one.i);
+	const said: number[] = [];
+	for (const { s, i, name } of late) {
+		const edge = line ? x(i) : left + slot * i;
+		const words = `${name}: not known before ${c.labels[i]}`;
+		const end = Math.max(edge - 8, left + 8 + wide(words, 11));
+		const near = c.series.flatMap(one => one.values.flatMap((n, at) => (n !== null && x(at) > end - wide(words, 11) - 10 && x(at) < end + 10 ? [y(n)] : [])));
+		// The first row clear of the lines and of the numbers over them.
+		const rows = Array.from({ length: Math.floor((base - roof - 12) / 16) }, (_, row) => roof + 14 + row * 16).filter(row => !said.some(one => Math.abs(one - row) < 14));
+		const row = rows.find(at => near.every(one => one - at > 26 || at - one > 16)) ?? rows[0];
+		said.push(row);
+		out.push(`<line x1="${edge.toFixed(1)}" y1="${roof}" x2="${edge.toFixed(1)}" y2="${base}" stroke="${COLOURS[s]}" stroke-width="1" stroke-dasharray="2 4"/>`);
+		text(end, row, words, 11, muted, `text-anchor="end" stroke="${ground}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"`);
+	}
+
 	if (line) {
 		c.series.forEach((one, s) => {
-			const at = one.values.flatMap((n, i): Spot[] => (n === null ? [] : [[x(i), y(n)]]));
-			if (!at.length) return;
-			const pieces = curve(at);
 			const from = ([px, py]: Spot) => `M${px.toFixed(1)},${py.toFixed(1)}`;
 			const stroke = `fill="none" stroke="${COLOURS[s]}" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"`;
-			const running = !!c.open && at.length > 2;
-			if (c.series.length === 1) out.push(`<path d="${from(at[0])} ${pieces.join(' ')} V${base} H${at[0][0].toFixed(1)} Z" fill="${mix(COLOURS[s], 0.12)}"/>`);
-			out.push(`<path d="${from(at[0])} ${(running ? pieces.slice(0, -1) : pieces).join(' ')}" ${stroke}/>`);
-			if (running) out.push(`<path d="${from(at[at.length - 2])} ${pieces[pieces.length - 1]}" ${stroke} stroke-dasharray="3 5"/>`);
+			for (const [first, last] of stretches(one.values)) {
+				const at = one.values.slice(first, last + 1).map((n, i): Spot => [x(first + i), y(n!)]);
+				if (at.length === 1) { out.push(`<circle cx="${at[0][0].toFixed(1)}" cy="${at[0][1].toFixed(1)}" r="3" fill="${COLOURS[s]}"/>`); continue; }
+				const pieces = curve(at);
+				const running = !!c.open && last === count - 1;
+				const whole = running ? pieces.slice(0, -1) : pieces;
+				if (c.series.length === 1) out.push(`<path d="${from(at[0])} ${pieces.join(' ')} V${base} H${at[0][0].toFixed(1)} Z" fill="${mix(COLOURS[s], 0.12)}"/>`);
+				if (whole.length) out.push(`<path d="${from(at[0])} ${whole.join(' ')}" ${stroke}/>`);
+				if (running) out.push(`<path d="${from(at[at.length - 2])} ${pieces[pieces.length - 1]}" ${stroke} stroke-dasharray="3 5"/>`);
+			}
 		});
 		// Each line's highest point is the one number written on it, with a dot.
 		c.series.map((one, s) => { const n = Math.max(...one.values.map(m => m ?? 0)); return { s, i: one.values.indexOf(n), n }; }).filter(one => one.n).sort((a, b) => b.n - a.n).forEach(({ s, i, n }) => {
