@@ -7,6 +7,7 @@ import { Refused, perform } from '$lib/server/portal/act';
 import { runAtlas } from '$lib/server/portal/atlas';
 import { waitUntil } from '$lib/server/portal/later';
 import { pushNotifications, pushProfile } from '$lib/server/portal/maiaPeople';
+import { recordRoleChange } from '$lib/server/portal/roleChanges';
 import { isExample } from '$lib/portal/model';
 import { heldTags, newer } from '$lib/server/portal/reply';
 
@@ -25,10 +26,13 @@ export async function POST({ request, cookies }) {
 	const raw = await request.text();
 	if (raw.length > 100_000) error(413, 'Too long');
 	const { name, args, nonce, tags } = JSON.parse(raw) as { name: string; args: unknown[]; nonce: string; tags?: unknown };
-	const { state, changed } = await perform(personId, name, args, nonce).catch((problem: unknown) => {
+	const refused = (problem: unknown): never => {
 		if (problem instanceof Refused) error(problem.status, problem.message);
 		throw problem;
-	});
+	};
+	// A role change goes on record in MAIA People first; if it cannot be recorded, it is not made (roleChanges.ts).
+	if (name === 'setRole' && Array.isArray(args)) await recordRoleChange(personId, args).catch(refused);
+	const { state, changed } = await perform(personId, name, args, nonce).catch(refused);
 	if (changed && PROMPT.has(name) && !isExample(personId)) waitUntil(runAtlas({ send: true }).catch(problem => console.error('Atlas run after a change failed', problem)));
 	// MAIA People holds dietary restrictions, class year and graduation year; a change made here goes there too.
 	const profile = name === 'updateProfile' ? (args[0] as { dietary?: string; gradYear?: number | null; gradTerm?: 'December' | null; channelsOff?: unknown } | undefined) : undefined;

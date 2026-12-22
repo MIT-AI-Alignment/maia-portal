@@ -12,6 +12,3 @@ export function involvementTerm(date: string): { term: string; start: string; ye
 
 /** "FA26" as "FA'26". */
 export const termLabel = (term: string) => term.replace(/^([A-Z]+)(\d\d)$/, "$1'$2");
-
-/** One row exec added in the portal, as the Admin page lists them. */
-export type AddedRow = { id: string; personId?: string; name: string; role: string; term: string; started: string; byId?: string; by: string };

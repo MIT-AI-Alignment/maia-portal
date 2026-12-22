@@ -13,7 +13,7 @@ import { involvementTerm } from '../../portal/involvement.ts';
 import { card, choose, pastLines, possible, short, type RadarNote, type RadarPerson } from '../../portal/radar.ts';
 import { sql } from './db.ts';
 import { historyOf, quote, recordsOf } from './maiaPeople.ts';
-import { BASE, INVOLVEMENT, PEOPLE, airtable, list } from './organizers.ts';
+import { BASE, INVOLVEMENT, PEOPLE, airtable, list } from './maiaBase.ts';
 
 const PROSPECTS = `${BASE}/tblxNhGmooRhl4Bkg`;
 const CHANNEL = 'Exec Radar';
