@@ -24,7 +24,7 @@ import { chart, chartInWords, type Chart } from '../../portal/atlasChart.ts';
 import { charted, MEASURES, SPANS, type Asked } from '../../portal/atlasHistory.ts';
 import { graphicUrl } from './graphic.ts';
 import { addAddress, findPerson, radarReady, saveNote, type Filed } from './radar.ts';
-import { RADAR } from '../../portal/radar.ts';
+import { RADAR, together, type Shown } from '../../portal/radar.ts';
 import { WHY_ATLAS } from '../../portal/atlas.ts';
 import { readDrive, reachOf, searchDrive } from '../../portal/askDrive.ts';
 import { calendarsFor } from './calendars.ts';
@@ -233,8 +233,8 @@ const DRIVE_TOOLS: Anthropic.Tool[] = [
 const RADAR_TOOLS: Anthropic.Tool[] = [
 	{
 		name: 'person_history',
-		description: "Finds someone in MAIA People, which holds far more people than the portal, by email or name, and shows their history with MAIA and exec's earlier notes under your reply. For an exec who asks about a person's past or what exec have said about them. With neither, it lists the newest notes, for who is on the radar. Not needed after save_person_note, which shows it too.",
-		input_schema: { type: 'object', additionalProperties: false, properties: { name: { type: 'string' }, email: { type: 'string', description: 'A full address. A Kerberos username is that name @mit.edu.' } } }
+		description: "Finds someone in MAIA People, which holds far more people than the portal, by email, MAIA ID or name, and shows their history with MAIA and exec's earlier notes under your reply. For an exec who asks about a person's past or what exec have said about them. Everyone it finds is shown, so look up only who was asked about. When several people fit a name and you can tell which is meant, call it again with that one's maia_id. With nothing given, it lists the newest notes, for who is on the radar. Not needed after save_person_note, which shows it too.",
+		input_schema: { type: 'object', additionalProperties: false, properties: { name: { type: 'string' }, email: { type: 'string', description: 'A full address. A Kerberos username is that name @mit.edu.' }, maia_id: { type: 'string', description: 'M and five digits, from an earlier look-up.' } } }
 	},
 	{
 		name: 'save_person_note',
@@ -408,20 +408,21 @@ export async function answer(event: SlackEvent) {
 	const deeds: AskedDeed[] = [];
 	let links: object[] = [];
 	const visuals: object[] = [];
-	const people: object[] = [];
+	const found: Shown[] = [];
 	let noted = false;
 	/** The tools about people exec have met, which read and write MAIA People. */
 	const scout = async (call: Anthropic.ToolUseBlock): Promise<string> => {
 		if (!scouting || !person) return 'That is only for exec.';
 		// Slack takes 50 blocks in a message.
-		if (people.length > 30) return 'That is as many people as fit in one reply. Say who is left, and ask them to send those again.';
+		if (together(found).length > 30) return 'That is as many people as fit in one reply. Say who is left, and ask them to send those again.';
+		// In the channel each person is kept short, for everyone to skim. The whole card is for a thread or a direct message.
+		const few = radar && !thread;
 		let filed: Filed;
 		if (call.name === 'save_person_note') {
 			const from = (await slack('chat.getPermalink', { channel: event.channel, message_ts: event.ts }).catch(() => undefined))?.permalink;
-			filed = await saveNote({ name: person.name, slack: event.user! }, call.input as Parameters<typeof saveNote>[1], from, now);
-		} else filed = call.name === 'person_history' ? await findPerson(call.input as Parameters<typeof findPerson>[0]) : await addAddress(call.input as Parameters<typeof addAddress>[0]);
-		// In the channel each person is kept short, for everyone to skim. The whole card is for a thread or a direct message.
-		people.push(...((radar && !thread && filed.lines) || filed.blocks));
+			filed = await saveNote({ name: person.name, slack: event.user! }, call.input as Parameters<typeof saveNote>[1], from, now, few);
+		} else filed = call.name === 'person_history' ? await findPerson(call.input as Parameters<typeof findPerson>[0], few) : await addAddress(call.input as Parameters<typeof addAddress>[0], few);
+		if (filed.shown) found.push(filed.shown);
 		if (call.name === 'save_person_note') noted = true;
 		return filed.text;
 	};
@@ -510,6 +511,7 @@ export async function answer(event: SlackEvent) {
 			}
 			if (noted) { await seenIt; await settle(REACTIONS.noted); }
 			const text = undashed(response.content.flatMap(block => (block.type === 'text' ? [block.text] : [])).join('\n').trim());
+			const people = together(found);
 			if (response.stop_reason === 'refusal') await reply(`I can't help with that one. You can email ${EXEC}.`);
 			else if (deeds.length || visuals.length || links.length || people.length) {
 				const words = text || (deeds.length ? 'Ready when you are.' : 'Here it is.');

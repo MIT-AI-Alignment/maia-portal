@@ -41,26 +41,68 @@ const ROLE_ORDER = ['Exec', 'Organizer', 'Member', 'Fellow'];
 const SEASON = ['IAP', 'SP', 'SU', 'FA'];
 const order = (term = '') => { const [, season, year] = term.match(/^([A-Z]+)(\d\d)$/) ?? []; return season ? Number(year) * 10 + SEASON.indexOf(season) : -1; };
 
-/** Someone's past with MAIA, newest term first, one line for each program in a term: "AISF FA'25: applied, accepted, attended 6". */
+const STARTS: Record<string, string> = { IAP: '01-01', SP: '02-01', SU: '06-01', FA: '09-01' };
+/** When something happened: its date, or else the start of its term. */
+const when = ({ date, term = '' }: Past) => { const [, season, year] = term.match(/^([A-Z]+)(\d\d)$/) ?? []; return date || (STARTS[season] ? `20${year}-${STARTS[season]}` : ''); };
+/** The last day someone did anything with MAIA, or '' when nothing says. Being mailed, or anything else that only happened to them, is not counted. */
+export const lastActive = (rows: Past[]) => rows.filter(row => KINDS[row.kind] || row.kind === 'Role').map(when).sort().at(-1) ?? '';
+
+/** One outcome where the record holds both an acceptance and a rejection for the same program and term, as when someone
+ * was put in a planned cohort and then turned down. Taking part settles it, then the newest dated decision. */
+function outcome(rows: Past[], tookPart: boolean): string {
+	const decided = rows.filter(row => row.kind === 'Accepted' || row.kind === 'Not accepted');
+	if (new Set(decided.map(row => row.kind)).size < 2) return '';
+	if (tookPart) return 'Accepted';
+	const newest = decided.map(row => row.date ?? '').sort().at(-1);
+	const last = new Set(decided.filter(row => newest && row.date === newest).map(row => row.kind));
+	return last.size === 1 ? [...last][0] : 'unclear';
+}
+
+/** Someone's past with MAIA, newest term first and their roles before the rest of a term, one line for each program in
+ * a term: "AISF FA'25: applied, accepted, attended 6". */
 export function pastLines(rows: Past[], roles: { role: string; term: string }[], most = 6): string[] {
-	const groups = new Map<string, { program: string; term: string; kinds: Map<string, number> }>();
+	const groups = new Map<string, { program: string; term: string; rows: Past[] }>();
 	for (const row of rows) {
-		const kind = KINDS[row.kind];
 		// Organizing is said by their roles.
-		if (!kind || row.program === 'Organizing') continue;
+		if (!KINDS[row.kind] || row.program === 'Organizing') continue;
 		const [program, term] = [row.program || 'MAIA', row.term ?? ''];
-		const group = groups.get(`${program}|${term}`) ?? { program, term, kinds: new Map() };
-		group.kinds.set(kind, (group.kinds.get(kind) ?? 0) + 1);
+		const group = groups.get(`${program}|${term}`) ?? { program, term, rows: [] };
+		group.rows.push(row);
 		groups.set(`${program}|${term}`, group);
 	}
-	const asked = Object.values(KINDS);
-	const lines = [...groups.values()].sort((a, b) => order(b.term) - order(a.term)).map(({ program, term, kinds }) =>
-		`${[program, termLabel(term)].filter(Boolean).join(' ')}: ${[...kinds].sort((a, b) => asked.indexOf(a[0]) - asked.indexOf(b[0])).map(([kind, n]) => (n > 1 && kind === 'attended' ? `${kind} ${n}` : kind)).join(', ')}`);
+	const lines = [...groups.values()].map(({ program, term, rows: all }) => {
+		const tookPart = all.some(row => row.kind === 'Attended' || row.kind === 'Facilitated') || (program === 'AISF' && roles.some(one => one.role === 'Fellow' && one.term === term));
+		const settled = outcome(all, tookPart);
+		const said = Object.keys(KINDS).flatMap(kind => {
+			const n = all.filter(row => row.kind === kind).length;
+			if (!n || (settled && settled !== kind && (kind === 'Accepted' || kind === 'Not accepted'))) return [];
+			// Whoever applied was interested.
+			if (kind === 'Interest form' && all.some(row => row.kind === 'Applied')) return [];
+			return [n > 1 && kind === 'Attended' ? `${KINDS[kind]} ${n}` : KINDS[kind]];
+		});
+		if (settled === 'unclear') said.push('decision unclear');
+		return { at: order(term), rank: ROLE_ORDER.length + 1, day: all.map(when).sort().at(-1) ?? '', line: `${[program, termLabel(term)].filter(Boolean).join(' ')}: ${said.join(', ')}` };
+	});
 	const held = new Map<string, string[]>();
 	for (const { role, term } of [...roles].sort((a, b) => order(b.term) - order(a.term))) if (!held.get(role)?.includes(term)) held.set(role, [...(held.get(role) ?? []), term]);
 	const rank = (role: string) => { const at = ROLE_ORDER.indexOf(role); return at < 0 ? ROLE_ORDER.length : at; };
-	const all = [...[...held].sort((a, b) => rank(a[0]) - rank(b[0])).map(([role, terms]) => `${role}, ${terms.map(termLabel).join(', ')}`), ...lines];
+	const all = [...[...held].map(([role, terms]) => ({ at: order(terms[0]), rank: rank(role), day: '', line: `${role}, ${terms.map(termLabel).join(', ')}` })), ...lines]
+		.sort((a, b) => b.at - a.at || a.rank - b.rank || b.day.localeCompare(a.day)).map(one => one.line);
 	return all.length > most ? [...all.slice(0, most), `${all.length - most} more`] : all;
+}
+
+/** What one look-up or note puts under a reply: people, or a question about a note. `asked` is the name it searched for
+ * when several people fit, so they are only candidates; `name` is who a question is about. */
+export type Shown = { people?: { record: string; name: string; blocks: Block[] }[]; asked?: string; question?: Block[]; name?: string };
+
+/** Everything the look-ups for one reply found, as it is shown: each person once, and no candidates for a name once
+ * another look-up said who it was. */
+export function together(found: Shown[]): Block[] {
+	const known = found.flatMap(one => (one.asked ? [] : [...(one.people ?? []), ...(one.name ? [{ name: one.name }] : [])]));
+	const kept = found.filter(one => !one.asked || !possible(known, one.asked).length);
+	const people = new Map(kept.flatMap(one => one.people ?? []).map(person => [person.record, person.blocks]));
+	const parts = [...people.values(), ...kept.flatMap(one => (one.question ? [one.question] : []))];
+	return parts.flatMap((blocks, i) => (i ? [{ type: 'divider' }, ...blocks] : blocks));
 }
 
 export const escaped = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

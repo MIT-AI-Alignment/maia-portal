@@ -1,7 +1,7 @@
 // #exec-atlas: who a name could mean, and how someone's past is shown (src/lib/portal/radar.ts). Every name is made up.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { about, card, choose, pastLines, possible, short } from '../src/lib/portal/radar.ts';
+import { about, card, choose, lastActive, pastLines, possible, short, together } from '../src/lib/portal/radar.ts';
 
 const people = ['Michael Okafor', 'Mina Okafor', 'Sam Lindqvist', 'José Alvarez Ruiz', 'Sam Tan'].map((name, i) => ({ name, record: `rec${i}`, maiaId: `M9000${i}`, emails: [] }));
 const names = asked => possible(people, asked).map(p => p.name);
@@ -42,4 +42,38 @@ test('in the channel a person is a few lines and one button', () => {
 	assert.equal(block.text.text, "*Michael Okafor*, Class of 2029\nFellow, FA'26. AISF FA'26: applied\nAda, Nov 5, 2026: Note 3 &lt;!here&gt;\nAda, Nov 4, 2026: Note 2 &lt;!here&gt;\n1 more earlier note");
 	assert.equal(block.accessory.text.text, 'Open Profile');
 	assert.match(short(people[0], [], [], []).text.text, /Nothing on file with MAIA yet$/);
+});
+
+const shownAs = (i, words = people[i].name) => ({ record: people[i].record, name: people[i].name, blocks: [{ type: 'section', text: words }] });
+const words = blocks => blocks.map(block => block.text ?? block.type);
+
+test('a person found twice is shown once', () => {
+	assert.deepEqual(words(together([{ people: [shownAs(0, 'first')] }, { people: [shownAs(0, 'again')] }])), ['again']);
+	assert.deepEqual(words(together([{ people: [shownAs(0)] }, { people: [shownAs(4)] }])), ['Michael Okafor', 'divider', 'Sam Tan'], 'two people asked about are both shown, apart');
+});
+
+test('candidates for a name go once it is known who was meant', () => {
+	const sams = { asked: 'Sam', people: [shownAs(2), shownAs(4)] };
+	assert.deepEqual(words(together([sams])), ['Sam Lindqvist', 'divider', 'Sam Tan']);
+	assert.deepEqual(words(together([sams, { people: [shownAs(4)] }])), ['Sam Tan']);
+	assert.deepEqual(words(together([{ people: [shownAs(4)] }, sams])), ['Sam Tan'], 'in either order');
+	assert.deepEqual(words(together([{ ...sams, people: [shownAs(2)] }, { people: [shownAs(4)] }])), ['Sam Tan'], 'also when they were not among those shown');
+	assert.deepEqual(words(together([sams, { people: [shownAs(0)] }])), ['Sam Lindqvist', 'divider', 'Sam Tan', 'divider', 'Michael Okafor'], 'someone of another name settles nothing');
+	assert.deepEqual(words(together([sams, { name: 'Sam', question: [{ type: 'section', text: 'Which Sam?' }] }])), ['Which Sam?']);
+});
+
+test('an acceptance and a rejection for one term are never both shown', () => {
+	const both = more => pastLines([{ kind: 'Accepted', program: 'AISF', term: 'FA26' }, { kind: 'Not accepted', program: 'AISF', term: 'FA26', date: '2026-09-28' }, { kind: 'Applied', program: 'AISF', term: 'FA26', date: '2026-09-25' }, { kind: 'Interest form', program: 'AISF', term: 'FA26', date: '2026-09-09' }, ...more], []);
+	assert.deepEqual(both([]), ["AISF FA'26: applied, not accepted"], 'the dated decision stands');
+	assert.deepEqual(both([{ kind: 'Accepted', program: 'AISF', term: 'FA26', date: '2026-10-02' }]), ["AISF FA'26: applied, accepted"], 'the newest one does');
+	assert.deepEqual(both([{ kind: 'Attended', program: 'AISF', term: 'FA26' }]), ["AISF FA'26: applied, accepted, attended"], 'whoever came was let in');
+	assert.deepEqual(pastLines([{ kind: 'Accepted', program: 'AISF', term: 'FA26' }, { kind: 'Not accepted', program: 'AISF', term: 'FA26' }], []), ["AISF FA'26: decision unclear"]);
+});
+
+test('newest first, for a person and between people', () => {
+	assert.deepEqual(pastLines([{ kind: 'Applied', program: 'AISF', term: 'SP25' }, { kind: 'Applied', program: 'Membership', term: 'FA26' }], [{ role: 'Fellow', term: 'SP25' }, { role: 'Member', term: 'FA26' }]),
+		["Member, FA'26", "Membership FA'26: applied", "Fellow, SP'25", "AISF SP'25: applied"]);
+	assert.equal(lastActive([{ kind: 'Applied', term: 'SP26' }, { kind: 'Attended', term: 'FA25', date: '2025-10-02' }]), '2026-02-01');
+	assert.equal(lastActive([{ kind: 'Applied', date: '2024-02-01' }, { kind: 'Other', date: '2026-12-03' }]), '2024-02-01', 'being mailed is not activity');
+	assert.equal(lastActive([]), '');
 });
