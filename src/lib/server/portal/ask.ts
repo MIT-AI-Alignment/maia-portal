@@ -7,7 +7,7 @@
 // With DRIVE_SERVICE_ACCOUNT set it can also search and read the shared Google Drive, by the same places and by what
 // the asker can open in Drive (askDrive.ts). When none of these says, it says so and points to exec@. A change
 // someone asks for (log hours, RSVP) comes back as a button, and is made when they press it (atlas.ts, `pressed`), by the portal's own rules.
-// Needs, on top of Atlas's reminder scopes: app_mentions:read, im:history, channels:history and groups:history (to
+// Needs, on top of Atlas's reminder scopes: app_mentions:read, im:history, reactions:write, channels:history and groups:history (to
 // read the thread being answered), channels:read and groups:read (which channel it is), and the events app_mention,
 // message.im and message.groups (every message in #exec-atlas, radar.ts). For now it answers exec only (`answered` in askAtlas.ts).
 import Anthropic from '@anthropic-ai/sdk';
@@ -251,6 +251,14 @@ const RADAR_TOOLS: Anthropic.Tool[] = [
 		input_schema: { type: 'object', additionalProperties: false, required: ['row', 'email'], properties: { row: { type: 'string' }, email: { type: 'string' } } }
 	}
 ];
+/** What a reaction from Atlas means. Eyes and the green check are added without Claude: when a message is taken up, and
+ * when something asked for has been done. Needs the scope reactions:write; without it Atlas answers in words alone. */
+const REACTIONS = { compliment: 'purple_heart', noted: '+1' } as const;
+const REACT: Anthropic.Tool = {
+	name: 'react',
+	description: 'Reacts to the message you are answering. compliment, a purple heart: they thank or praise you. noted, a thumbs up: they tell you something that needs no answer, such as a correction, a preference or "ok". Not for questions or requests. A reaction alone is usually enough.',
+	input_schema: { type: 'object', additionalProperties: false, required: ['kind', 'alone'], properties: { kind: { type: 'string', enum: Object.keys(REACTIONS) }, alone: { type: 'boolean', description: 'True when the reaction is the whole answer, so no message is sent.' } } }
+};
 const STAY_SILENT: Anthropic.Tool = {
 	name: 'stay_silent', description: 'Sends no reply. For messages between exec that are neither a note about a person they met nor something you could answer or do.',
 	input_schema: { type: 'object', additionalProperties: false, properties: {} }
@@ -274,7 +282,7 @@ const PLACE: Record<Scope['kind'], string> = {
 
 const escaped = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 /** The reply with its graphic or table under it, then its changes, each with the buttons that make it or drop it. */
-function laidOut(text: string, visuals: object[], links: object[], deeds: AskedDeed[], asker: string, people: object[] = []) {
+function laidOut(text: string, visuals: object[], links: object[], deeds: AskedDeed[], asker: string, message: string, people: object[] = []) {
 	const button = (label: string, id: string, value: object, primary = false) => ({ type: 'button', text: { type: 'plain_text', text: label }, action_id: id, value: JSON.stringify(value), ...(primary ? { style: 'primary' } : {}) });
 	return [
 		...(text.match(/[\s\S]{1,2900}/g) ?? []).map(part => ({ type: 'section', text: { type: 'mrkdwn', text: part } })),
@@ -284,7 +292,7 @@ function laidOut(text: string, visuals: object[], links: object[], deeds: AskedD
 		...deeds.flatMap((deed, index) => [
 			{ type: 'section', text: { type: 'mrkdwn', text: `*${escaped(deed.summary).replace(/\*/g, '')}*` } },
 			{ type: 'actions', block_id: `asked${index}`, elements: [
-				button('Confirm', `ask:${index}`, { n: deed.name, a: deed.args, d: escaped(deed.done), t: deed.then, u: asker }, true),
+				button('Confirm', `ask:${index}`, { n: deed.name, a: deed.args, d: escaped(deed.done), t: deed.then, u: asker, m: message }, true),
 				button('Cancel', `drop:${index}`, { n: '', a: [], d: 'Cancelled.', u: asker })
 			] }
 		])
@@ -348,6 +356,10 @@ export async function answer(event: SlackEvent) {
 	const thread = event.thread_ts;
 	const reply = (text: string, blocks?: object[]) => slack('chat.postMessage', { channel: event.channel, text, ...(thread ? { thread_ts: thread } : {}), ...(blocks ? { blocks: JSON.stringify(blocks) } : {}), unfurl_links: 'false' });
 
+	const react = (name: string, add = true) => slack(`reactions.${add ? 'add' : 'remove'}`, { channel: event.channel, timestamp: event.ts, name }).then(got => got.ok || got.error === 'already_reacted', () => false);
+	/** One reaction at a time after the eyes: what became of the message takes their place. */
+	const settle = async (name: string) => { const added = await react(name); if (added) await react('eyes', false); return added; };
+
 	const dm = event.channel_type === 'im';
 	const [info, about] = await Promise.all([
 		slack('users.info', { user: event.user }).catch(() => ({ ok: false }) as SlackAnswer),
@@ -369,6 +381,9 @@ export async function answer(event: SlackEvent) {
 		await reply("I only answer exec here, and the portal doesn't have you as exec. An exec can change that in the portal, under Community, Edit roles.");
 		return;
 	}
+	// In #exec-atlas a message without a mention may not be for Atlas, so the eyes wait until that is known.
+	const unsure = radar && event.type === 'message';
+	const seenIt = unsure ? undefined : react('eyes');
 	const scouting = !!person && can(person.role, 'approvals') && (scope.kind === 'exec' || scope.kind === 'own') && radarReady();
 	const mine = all && person ? view(all, person) : undefined;
 	// The events on MAIA's Google calendars, which the portal shows beside its own.
@@ -377,7 +392,7 @@ export async function answer(event: SlackEvent) {
 	const seen = full && person ? narrow(full, person, scope) : undefined;
 	lines.push(PLACE[scope.kind]);
 	if (scouting) lines.push(radar ? RADAR_PLACE : RADAR_ELSEWHERE);
-	const tools = [...TOOLS, ...(driveConfigured() && !radar ? DRIVE_TOOLS : []), ...(scouting ? RADAR_TOOLS : []), ...(scouting && radar && event.type === 'message' ? [STAY_SILENT] : [])];
+	const tools = [...TOOLS, REACT, ...(driveConfigured() && !radar ? DRIVE_TOOLS : []), ...(scouting ? RADAR_TOOLS : []), ...(scouting && radar && event.type === 'message' ? [STAY_SILENT] : [])];
 	if (!all || !person) lines.push('The asker is not in the MAIA portal, so nothing can be looked up or changed for them. Answer from the handbook and the forms.');
 	else if (scope.kind === 'own') lines.push(portalFacts(all, person, now));
 	else lines.push(`Asker: ${person.name}${scope.kind === 'public' ? '' : `, ${person.role}`}.`);
@@ -394,6 +409,7 @@ export async function answer(event: SlackEvent) {
 	let links: object[] = [];
 	const visuals: object[] = [];
 	const people: object[] = [];
+	let noted = false;
 	/** The tools about people exec have met, which read and write MAIA People. */
 	const scout = async (call: Anthropic.ToolUseBlock): Promise<string> => {
 		if (!scouting || !person) return 'That is only for exec.';
@@ -406,11 +422,13 @@ export async function answer(event: SlackEvent) {
 		} else filed = call.name === 'person_history' ? await findPerson(call.input as Parameters<typeof findPerson>[0]) : await addAddress(call.input as Parameters<typeof addAddress>[0]);
 		// In the channel each person is kept short, for everyone to skim. The whole card is for a thread or a direct message.
 		people.push(...((radar && !thread && filed.lines) || filed.blocks));
+		if (call.name === 'save_person_note') noted = true;
 		return filed.text;
 	};
 	/** Runs one tool Claude asked for, and gives back what it is told. */
 	const run = async (call: Anthropic.ToolUseBlock): Promise<string> => {
 		if (RADAR_TOOLS.some(tool => tool.name === call.name)) return scout(call);
+		if (call.name === 'react') return 'Done, unless Slack refused it. Now reply in a few words.';
 		if (call.name === 'add_buttons') {
 			const made = linkButtons((call.input as { buttons: LinkButton[] }).buttons);
 			if (typeof made === 'string') return made;
@@ -472,6 +490,12 @@ export async function answer(event: SlackEvent) {
 			const response = await client.messages.create({ model: MODEL, max_tokens: 4000, output_config: { effort: 'low' }, system, tools, messages });
 			const calls = response.content.filter((block): block is Anthropic.ToolUseBlock => block.type === 'tool_use');
 			if (calls.some(call => call.name === 'stay_silent')) return;
+			if (unsure && round === 1) await react('eyes');
+			const reaction = calls.find(call => call.name === 'react')?.input as { kind: keyof typeof REACTIONS; alone?: boolean } | undefined;
+			if (reaction && REACTIONS[reaction.kind]) {
+				await seenIt;
+				if ((await settle(REACTIONS[reaction.kind])) && reaction.alone && calls.length === 1) return;
+			}
 			if (response.stop_reason === 'tool_use' && calls.length && round < ROUNDS) {
 				messages.push({ role: 'assistant', content: response.content });
 				// One after another: two new people added at once would be given the same MAIA ID.
@@ -484,15 +508,16 @@ export async function answer(event: SlackEvent) {
 				messages.push({ role: 'user', content: results });
 				continue;
 			}
+			if (noted) { await seenIt; await settle(REACTIONS.noted); }
 			const text = undashed(response.content.flatMap(block => (block.type === 'text' ? [block.text] : [])).join('\n').trim());
 			if (response.stop_reason === 'refusal') await reply(`I can't help with that one. You can email ${EXEC}.`);
 			else if (deeds.length || visuals.length || links.length || people.length) {
 				const words = text || (deeds.length ? 'Ready when you are.' : 'Here it is.');
-				const sent = await reply(words, laidOut(words, visuals, links, deeds, event.user, people));
+				const sent = await reply(words, laidOut(words, visuals, links, deeds, event.user, event.ts, people));
 				// A graphic Slack will not take must not lose the answer: it goes again without.
 				if (!sent.ok && visuals.length) {
 					console.error('Slack refused a graphic or table', sent.error);
-					await reply(words, laidOut(words, [], links, deeds, event.user, people));
+					await reply(words, laidOut(words, [], links, deeds, event.user, event.ts, people));
 				}
 			}
 			else await reply(text || `I couldn't work that one out. Try asking it another way, or email ${EXEC}.`);

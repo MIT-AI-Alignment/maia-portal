@@ -4,7 +4,8 @@ import { cut, ground, ink, mix, muted, number, safe, WIDTH } from './atlasGraphi
 import { CURRENT } from './design.ts';
 
 export type Chart = {
-	kind: 'line' | 'bars' | 'stacked'; title: string; labels: string[]; series: { name: string; values: number[] }[];
+	kind: 'line' | 'bars' | 'stacked'; title: string; labels: string[];
+	/** A null is a time nothing is known about, before a series starts. */ series: { name: string; values: (number | null)[] }[];
 	/** '%' after the numbers. */ unit?: '%';
 	/** Whether each series' sum means something, and goes beside its name. */ totals?: boolean;
 	/** Whether the last period is still running: it is drawn lighter. */ open?: boolean;
@@ -21,15 +22,15 @@ export function chart(asked: Chart): Chart | string {
 	if (typeof title !== 'string' || !title.trim()) return 'Give it a title.';
 	if (!Array.isArray(labels) || labels.length < 2 || labels.length > 62) return 'It takes 2 to 62 points along the bottom.';
 	if (!Array.isArray(series) || !series.length || series.length > 4) return 'It takes one to four series.';
-	if (series.some(one => typeof one?.name !== 'string' || !one.name.trim() || !Array.isArray(one.values) || one.values.length !== labels.length || one.values.some(n => !Number.isFinite(n) || n < 0))) return 'Every series needs a name and one number, not below zero, for each label.';
+	if (series.some(one => typeof one?.name !== 'string' || !one.name.trim() || !Array.isArray(one.values) || one.values.length !== labels.length || one.values.some(n => n !== null && (!Number.isFinite(n) || n < 0)))) return 'Every series needs a name and one number, not below zero, for each label.';
 	if (!series.some(one => one.values.some(Boolean))) return 'Every number is zero. Say it in words.';
 	return {
-		kind, title: cut(title.trim(), 60), labels: labels.map(one => cut(String(one).trim(), 14)), series: series.map(one => ({ name: cut(one.name.trim(), 24), values: one.values.map(n => Math.round(n * 10) / 10) })),
+		kind, title: cut(title.trim(), 60), labels: labels.map(one => cut(String(one).trim(), 14)), series: series.map(one => ({ name: cut(one.name.trim(), 24), values: one.values.map(n => (n === null ? null : Math.round(n * 10) / 10)) })),
 		...(asked.unit === '%' ? { unit: '%' } : {}), ...(asked.totals ? { totals: true } : {}), ...(asked.open ? { open: true } : {})
 	};
 }
 
-export const chartInWords = (c: Chart) => cut(`${c.title}. ${c.series.map(one => `${one.name}: ${c.labels.map((label, i) => `${label} ${number(one.values[i])}`).join(', ')}`).join('. ')}`, 1900);
+export const chartInWords = (c: Chart) => cut(`${c.title}. ${c.series.map(one => `${one.name}: ${c.labels.map((label, i) => `${label} ${one.values[i] === null ? 'not known' : number(one.values[i]!)}`).join(', ')}`).join('. ')}`, 1900);
 
 /** Round numbers up the side, from zero to at least the highest value. */
 function ticks(most: number): number[] {
@@ -39,13 +40,30 @@ function ticks(most: number): number[] {
 	return Array.from({ length: Math.ceil(most / step) + 1 }, (_, i) => i * step);
 }
 
+type Spot = [number, number];
+/** A gently curved line through every point, one piece for each step. The slope at a point is never steeper than the
+ * steps beside it allow (a monotone cubic), so it neither overshoots a peak nor dips under the axis. */
+function curve(at: Spot[]): string[] {
+	const steps = at.slice(1).map(([x, y], i) => (y - at[i][1]) / (x - at[i][0]));
+	const slope = at.map((_, i) => {
+		const [before, after] = [steps[i - 1], steps[i]];
+		if (before === undefined || after === undefined) return before ?? after ?? 0;
+		return before * after <= 0 ? 0 : (2 * before * after) / (before + after);
+	});
+	return at.slice(1).map(([x, y], i) => {
+		// A third of the step would be the full curve. A quarter keeps it closer to straight lines.
+		const reach = (x - at[i][0]) / 4;
+		return `C${[at[i][0] + reach, at[i][1] + slope[i] * reach, x - reach, y - slope[i + 1] * reach, x, y].map(n => n.toFixed(1)).join(',')}`;
+	});
+}
+
 export function chartSvg(c: Chart): string {
 	const out: string[] = [];
 	const wide = (words: string, size: number) => words.length * size * 0.6;
 	const text = (x: number, y: number, words: string, size: number, fill: string, more = '') => out.push(`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${size}" fill="${fill}" ${more}>${safe(words)}</text>`);
 	const count = c.labels.length;
-	const stacks = c.labels.map((_, i) => c.series.reduce((all, one) => all + one.values[i], 0));
-	const marks = ticks(Math.max(1, ...(c.kind === 'stacked' ? stacks : c.series.flatMap(one => one.values))));
+	const stacks = c.labels.map((_, i) => c.series.reduce((all, one) => all + (one.values[i] ?? 0), 0));
+	const marks = ticks(Math.max(1, ...(c.kind === 'stacked' ? stacks : c.series.flatMap(one => one.values.map(n => n ?? 0)))));
 	const top = marks[marks.length - 1];
 	const unit = c.unit ?? '';
 	const left = 16 + Math.max(...marks.map(n => wide(number(n) + unit, 11))) + 8;
@@ -58,7 +76,7 @@ export function chartSvg(c: Chart): string {
 	if (named) {
 		let x = 16;
 		c.series.forEach((one, i) => {
-			const total = c.totals ? `${number(one.values.reduce((all, n) => all + n, 0))}${unit} ` : '';
+			const total = c.totals ? `${number(one.values.reduce<number>((all, n) => all + (n ?? 0), 0))}${unit} ` : '';
 			if (c.kind === 'line') out.push(`<rect x="${x}" y="17.5" width="14" height="3" fill="${COLOURS[i]}"/>`);
 			else out.push(`<rect x="${x}" y="14" width="10" height="10" fill="${COLOURS[i]}"/>`);
 			x += c.kind === 'line' ? 20 : 16;
@@ -86,17 +104,21 @@ export function chartSvg(c: Chart): string {
 
 	if (line) {
 		c.series.forEach((one, s) => {
-			const at = one.values.map((n, i) => `${x(i).toFixed(1)},${y(n).toFixed(1)}`);
-			const solid = c.open && count > 2 ? at.slice(0, -1) : at;
-			if (c.series.length === 1) out.push(`<path d="M${x(0).toFixed(1)},${base} L${at.join(' L')} L${x(count - 1).toFixed(1)},${base} Z" fill="${mix(COLOURS[s], 0.12)}"/>`);
-			out.push(`<path d="M${solid.join(' L')}" fill="none" stroke="${COLOURS[s]}" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>`);
-			if (solid !== at) out.push(`<path d="M${at.slice(-2).join(' L')}" fill="none" stroke="${COLOURS[s]}" stroke-width="2.25" stroke-dasharray="3 5" stroke-linecap="round"/>`);
+			const at = one.values.flatMap((n, i): Spot[] => (n === null ? [] : [[x(i), y(n)]]));
+			if (!at.length) return;
+			const pieces = curve(at);
+			const from = ([px, py]: Spot) => `M${px.toFixed(1)},${py.toFixed(1)}`;
+			const stroke = `fill="none" stroke="${COLOURS[s]}" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"`;
+			const running = !!c.open && at.length > 2;
+			if (c.series.length === 1) out.push(`<path d="${from(at[0])} ${pieces.join(' ')} V${base} H${at[0][0].toFixed(1)} Z" fill="${mix(COLOURS[s], 0.12)}"/>`);
+			out.push(`<path d="${from(at[0])} ${(running ? pieces.slice(0, -1) : pieces).join(' ')}" ${stroke}/>`);
+			if (running) out.push(`<path d="${from(at[at.length - 2])} ${pieces[pieces.length - 1]}" ${stroke} stroke-dasharray="3 5"/>`);
 		});
 		// Each line's highest point is the one number written on it, with a dot.
-		c.series.map((one, s) => ({ s, i: one.values.indexOf(Math.max(...one.values)), n: Math.max(...one.values) })).filter(one => one.n).sort((a, b) => b.n - a.n).forEach(({ s, i, n }) => {
+		c.series.map((one, s) => { const n = Math.max(...one.values.map(m => m ?? 0)); return { s, i: one.values.indexOf(n), n }; }).filter(one => one.n).sort((a, b) => b.n - a.n).forEach(({ s, i, n }) => {
 			out.push(`<circle cx="${x(i).toFixed(1)}" cy="${y(n).toFixed(1)}" r="4.5" fill="${COLOURS[s]}" stroke="${ground}" stroke-width="2"/>`);
 			// Under the dot when another line runs just above it.
-			const crowded = c.series.some((one, other) => other !== s && one.values[i] > n && y(n) - y(one.values[i]) < 28) && y(n) + 19 < base;
+			const crowded = c.series.some((one, other) => other !== s && (one.values[i] ?? 0) > n && y(n) - y(one.values[i]!) < 28) && y(n) + 19 < base;
 			value(x(i), y(n) + (crowded ? 19 : -9), n);
 		});
 	} else {

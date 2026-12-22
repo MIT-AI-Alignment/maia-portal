@@ -184,3 +184,27 @@ test('a graph is drawn whole, with its dates and every series', () => {
 	}
 	for (const bad of [{ ...asked, labels: ['a'] }, { ...asked, series: [{ name: 'a', values: [1] }] }, { ...asked, kind: 'pie' }, { ...asked, series: [{ name: 'a', values: labels.map(() => 0) }] }, {}]) assert.equal(typeof chart(bad), 'string');
 });
+
+test('reviews from before the portal dated them are said to be unknown, not none', () => {
+	const at = new Date('2026-12-21T17:00:00Z');
+	const own = { ...all, membership: [{ ...all.membership[0], id: 'real', personId: undefined, at: '2026-11-02', reviews: [{ by: exec.id, stance: 'Accept', at: '2026-11-02' }, { by: 'x', stance: 'Accept', at: '2026-12-15' }] }] };
+	const asked = { measures: ['applications', 'exec_reviews'] };
+	const { labels, series } = counted(own, exec, { kind: 'own' }, asked, at);
+	assert.equal(series[1].values[labels.indexOf('Nov 30')], null);
+	assert.equal(series[1].values[labels.indexOf('Dec 7')], 0);
+	assert.match(lookUp(own, exec, { kind: 'own' }, { what: 'over_time', ...asked }, ORIGIN, at), /Another 1 were given before/);
+	for (const kind of ['line', 'bars', 'stacked']) assert.doesNotMatch(chartSvg(chart({ kind, title: 'x', labels, series })), /NaN|null/);
+});
+
+test('a curved line keeps to its values: never past a peak or under the axis', () => {
+	const values = [0, 0, 9, 1, 0, 0, 30, 29, 0, 0, 4];
+	const picture = chartSvg(chart({ kind: 'line', title: 'x', labels: values.map(String), series: [{ name: 'a', values }, { name: 'b', values: values.map(() => 0) }] }));
+	const path = picture.match(/<path d="M([^"]+)" fill="none"/)[1];
+	const [start, ...pieces] = path.split(' C').map(piece => piece.split(',').map(Number));
+	let from = start[1];
+	for (const [, a, , b, , to] of pieces) {
+		for (const handle of [a, b]) assert.ok(handle >= Math.min(from, to) - 0.2 && handle <= Math.max(from, to) + 0.2, path);
+		from = to;
+	}
+	assert.equal(pieces.length, values.length - 1);
+});

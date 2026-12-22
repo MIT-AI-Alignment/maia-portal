@@ -291,7 +291,7 @@ export async function pressed(press: Press) {
 	if (press.type !== 'block_actions' || !press.user || !/^(do|ask|drop):/.test(action?.action_id ?? '') || !action?.value) return;
 	// `u` is set on a change someone asked Atlas for (ask.ts): the Slack account of whoever asked, the only one who may
 	// confirm it, since in a channel everyone sees the button.
-	const deed = JSON.parse(action.value) as { n: string; a: unknown[]; d: string; t?: Deed['then']; u?: string };
+	const deed = JSON.parse(action.value) as { n: string; a: unknown[]; d: string; t?: Deed['then']; u?: string; m?: string };
 	const asked = action.action_id.startsWith('ask:');
 	const dropped = action.action_id.startsWith('drop:');
 	if (!dropped && (!(asked ? ASKED_DEEDS as readonly string[] : DEEDS).includes(deed.n) || !Array.isArray(deed.a))) return;
@@ -335,6 +335,11 @@ export async function pressed(press: Press) {
 		...(deed.t ? [{ type: 'actions', elements: [{ type: 'button', text: { type: 'plain_text', text: deed.t.action }, url: `${origin()}${deed.t.href}` }] }] : [])
 	];
 	const [channel, ts] = [press.container?.channel_id, press.container?.message_ts];
+	// A change asked for in a message (`m`) is done: a green check on it takes the place of the eyes (ask.ts).
+	if (asked && deed.m && channel) {
+		await slack('reactions.add', { channel, timestamp: deed.m, name: 'white_check_mark' }).catch(() => undefined);
+		await slack('reactions.remove', { channel, timestamp: deed.m, name: 'eyes' }).catch(() => undefined);
+	}
 	if (press.container?.type === 'message' && channel && ts && press.message?.blocks) {
 		const next = press.message.blocks.flatMap(block => (block.block_id === action.block_id ? after : [block]));
 		const text = press.message.text ?? '';

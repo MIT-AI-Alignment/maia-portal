@@ -44,6 +44,10 @@ const written = (date: string, options: Intl.DateTimeFormatOptions) => new Date(
 const label = (start: string, by: Asked['by']) => by === 'term' ? `${SEASONS[semester(start)]}'${start.slice(2, 4)}`
 	: by === 'month' ? `${written(start, { month: 'short' })} '${start.slice(2, 4)}` : written(start, { month: 'short', day: 'numeric' });
 
+/** The first day the portal dated reviews itself. An earlier one carries the day of its application, since the bases it
+ * was copied from don't say when it was given, so those are left out of counts over time. */
+export const REVIEWS_DATED = '2026-12-08';
+
 type Point = { at: string; n: number };
 /** Every occurrence of one thing, with its day in Boston, or why it can't be counted here. */
 function points(d: Database, person: Person, scope: Scope, measure: Measure, project: string | undefined, now: Date): Point[] | string {
@@ -54,7 +58,7 @@ function points(d: Database, person: Person, scope: Scope, measure: Measure, pro
 		case 'applications': case 'exec_reviews': case 'facilitator_feedback': case 'accepted': case 'not_accepted':
 			if (!board || !can(person.role, 'approvals')) return 'Membership applications are counted for exec only, in a direct message or their own channel.';
 			if (measure === 'applications') return applications.flatMap(m => one(m.at));
-			if (measure === 'exec_reviews') return applications.flatMap(m => m.reviews.flatMap(r => one(r.at)));
+			if (measure === 'exec_reviews') return applications.flatMap(m => m.reviews.flatMap(r => one(dayKey(r.at) >= REVIEWS_DATED ? r.at : undefined)));
 			if (measure === 'facilitator_feedback') return applications.flatMap(m => (m.context ?? []).flatMap(c => one(c.at)));
 			return applications.filter(m => m.status === (measure === 'accepted' ? 'approved' : 'declined')).flatMap(m => one(m.airtable?.emailedAt));
 		case 'aisf_applications':
@@ -80,14 +84,14 @@ function points(d: Database, person: Person, scope: Scope, measure: Measure, pro
 }
 
 /** What was asked for, counted into buckets. Without dates it covers everything on record up to today. */
-export function counted(d: Database, person: Person, scope: Scope, asked: Asked, now = new Date()): { by: NonNullable<Asked['by']>; labels: string[]; series: { name: string; values: number[] }[]; first: string; open: boolean } | string {
+export function counted(d: Database, person: Person, scope: Scope, asked: Asked, now = new Date()): { by: NonNullable<Asked['by']>; labels: string[]; series: { name: string; values: (number | null)[] }[]; first: string; open: boolean } | string {
 	const measures = [...new Set(Array.isArray(asked.measures) ? asked.measures : [])];
 	if (!measures.length || measures.length > 4) return 'Ask for one to four measures.';
-	const got: { name: string; list: Point[] }[] = [];
+	const got: { name: string; list: Point[]; since: string }[] = [];
 	for (const measure of measures) {
 		const list = points(d, person, scope, measure, asked.project, now);
 		if (typeof list === 'string') return list;
-		got.push({ name: MEASURES[measure], list });
+		got.push({ name: MEASURES[measure], list, since: measure === 'exec_reviews' ? REVIEWS_DATED : '' });
 	}
 	const date = (value?: string) => (/^\d{4}-\d{2}-\d{2}$/.test(value ?? '') && !Number.isNaN(Date.parse(value!)) ? value! : undefined);
 	if ((asked.from && !date(asked.from)) || (asked.to && !date(asked.to))) return 'Dates are written YYYY-MM-DD.';
@@ -104,18 +108,19 @@ export function counted(d: Database, person: Person, scope: Scope, asked: Asked,
 	const by = SPANS.slice(SPANS.indexOf(SPANS.includes(asked.by!) ? asked.by! : natural)).find(span => days <= fits[span])!;
 	const starts: string[] = [];
 	for (let at = startOf(from, by); at <= to; at = next(at, by)) starts.push(at);
-	const series = got.map(({ name, list }) => {
+	const series = got.map(({ name, list, since }) => {
 		const sums = new Map<string, number>();
 		for (const p of list) if (p.at >= from && p.at <= to) { const start = startOf(p.at, by); sums.set(start, (sums.get(start) ?? 0) + p.n); }
-		return { name, values: starts.map(start => Math.round((sums.get(start) ?? 0) * 10) / 10) };
+		// Nothing is known before `since`, which is not the same as none.
+		return { name, values: starts.map((start, i) => (since && (starts[i + 1] ?? shift(today, 1)) <= since ? null : Math.round((sums.get(start) ?? 0) * 10) / 10)) };
 	});
 	return { by, labels: starts.map(start => label(start, by)), series, first, open: to === today && by !== 'day' && next(starts[starts.length - 1], by) > shift(today, 1) };
 }
 
-const sum = (values: number[]) => Math.round(values.reduce((all, n) => all + n, 0) * 10) / 10;
+const sum = (values: (number | null)[]) => Math.round(values.reduce<number>((all, n) => all + (n ?? 0), 0) * 10) / 10;
 /** What the counts leave out or can mislead about. */
-const cautions = (asked: Asked) => [
-	...(asked.measures.includes('exec_reviews') ? ['A review made in Airtable counts on the day the portal first read it, so many at once on one early date were made before it.'] : []),
+const cautions = (asked: Asked, undated: number) => [
+	...(asked.measures.includes('exec_reviews') ? [`Reviews are dated from ${REVIEWS_DATED} on. ${undated ? `Another ${undated} were given before that and nobody recorded which day, so they are left out: say so, and never say there were no reviews then. ` : ''}A review made in Airtable counts on the day the portal first read it, so the many on Dec 13 and 14, 2026 may have been given earlier.`] : []),
 	...(asked.measures.some(m => m === 'accepted' || m === 'not_accepted') ? ['Accepted and not accepted count on the day the decision email went out.'] : []),
 	...(asked.measures.includes('applications') ? ['The portal holds membership applications from Fall 2026 on. Counts for earlier terms are in a document in the shared drive.'] : [])
 ];
@@ -125,8 +130,8 @@ export function overTime(d: Database, person: Person, scope: Scope, asked: Asked
 	if (typeof got === 'string') return got;
 	return [
 		`By ${got.by}${got.by === 'week' ? ', each named by its Monday' : ''}${got.open ? `. The last ${got.by} is not over yet` : ''}. Records start on ${got.first}.`,
-		...got.series.map(one => `${one.name}, ${sum(one.values)} in all: ${got.labels.map((name, i) => `${name} ${one.values[i]}`).join(', ')}.`),
-		...cautions(asked)
+		...got.series.map(one => `${one.name}, ${sum(one.values)} in all: ${got.labels.map((name, i) => `${name} ${one.values[i] ?? 'not known'}`).join(', ')}.`),
+		...cautions(asked, d.membership.filter(m => !isExample(m.id) && !isExample(m.personId)).flatMap(m => m.reviews).filter(r => dayKey(r.at) < REVIEWS_DATED).length)
 	].join('\n');
 }
 
