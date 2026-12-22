@@ -1,5 +1,5 @@
-// Setting up an account: the steps shown on their own page after sign-in (/portal/setup/). Every step is required,
-// so the rest of the portal opens once they are done (+layout.svelte sends people here until then).
+// Setting up an account: the steps shown on their own page after sign-in (/portal/setup/). Every step but the
+// phone number is required, so the rest of the portal opens once those are done (+layout.svelte sends people here until then).
 // Google does not say who has added a calendar, so a calendar step is done only once the person says so.
 import { COURSES } from './courses.ts';
 import type { Database, Person } from './model.ts';
@@ -9,6 +9,8 @@ export type Step = {
 	title: string;
 	done: boolean;
 	action: string;
+	/** Asked for, but the portal opens without it. */
+	optional?: boolean;
 	/** Where the step is done, when that is outside the portal (Slack, Google Calendar). Otherwise the page asks for it itself. */
 	href?: string;
 	/** The notice key that marks it done, for what the portal cannot tell on its own. */
@@ -25,7 +27,7 @@ export function setupSteps(_d: Database, person: Person, calendars: { key: strin
 	return [
 		{ key: 'bio', title: 'Your bio', done: !!person.bio?.trim() && dismissed.has(BIO_READ), action: 'Save', confirm: BIO_READ },
 		{ key: 'major', title: 'Your major', done: person.course.split(', ').some(code => Object.hasOwn(COURSES, code)), action: 'Save' },
-		{ key: 'phone', title: 'Phone number', done: !!person.phone, action: 'Save' },
+		{ key: 'phone', title: 'Phone number', done: !!person.phone, action: 'Save', optional: true },
 		// The portal takes photos from Slack, so the step says where to put one.
 		{ key: 'photo', title: 'Add a profile photo on Slack', done: !!person.photo || dismissed.has(NO_PHOTO), action: 'Open Slack', href: 'https://app.slack.com/client' },
 		// Where session invites go, confirmed on purpose before the calendars, even when it is the sign-in address.
@@ -33,6 +35,9 @@ export function setupSteps(_d: Database, person: Person, calendars: { key: strin
 		...calendars.map((c): Step => ({ key: `calendar-${c.key}`, title: `${c.name} on your Google Calendar`, done: dismissed.has(`calendar:${c.key}`), action: 'Add', href: c.addUrl, confirm: `calendar:${c.key}` }))
 	];
 }
+
+/** The steps still holding someone on the setup page. */
+export const stepsLeft = (steps: Step[]) => steps.filter(step => !step.done && !step.optional);
 
 /** Where to go once set up: the portal page someone was on their way to, or home. */
 export const afterSetup = (next: string | null) => (next && /^\/portal\/(?!setup)/.test(next) ? next : '/portal/');

@@ -227,7 +227,7 @@
 	/* Overlapping round photos, each ringed in the card's colour so the edges read. The first sits on top. */
 	.faces { display: inline-flex; flex-direction: row-reverse; justify-content: flex-end; }
 	.face + .face { margin-right: -6px; }
-	.face :global(.p-avatar) { width: 32px; height: 32px; font-size: 11px; border-radius: 50%; box-shadow: 0 0 0 2px var(--maia-card); }
+	.face :global(.p-avatar) { width: 32px; height: 32px; font-size: 11px; box-shadow: 0 0 0 2px var(--maia-card); }
 	.face { position: relative; z-index: 1; display: inline-flex; }
 	.foot { margin-top: auto; display: flex; align-items: center; gap: 12px; min-width: 0; }
 	.figure { white-space: nowrap; }
