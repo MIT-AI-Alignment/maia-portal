@@ -1,6 +1,6 @@
 // What the AISF views work out about one cohort's session in one week.
 import { cohortSessions } from './actions.ts';
-import { TERM, can, directsAisf, weekRange } from './model.ts';
+import { TERM, can, directsAisf, runsOperations, weekRange } from './model.ts';
 import type { Database, Person, SwitchRequest } from './model.ts';
 
 export const WEEKS = Array.from({ length: TERM.weeks }, (_, index) => index + 1);
@@ -61,7 +61,9 @@ export function aisfViews(d: Database, person: Person): { id: string; label: str
 		// Feedback: facilitators see their own cohorts', directors and exec everyone's.
 		// Insights, the term's numbers and charts, is for whoever directs the fellowship. Reviewing AISF applications is under AISF logistics.
 		...(runsAisf(d, person) || can(person.role, 'approvals') ? [{ id: 'feedback', label: 'Feedback' }] : []),
-		...(directsAisf(d, person) ? [{ id: 'insights', label: 'Insights' }] : [])
+		...(directsAisf(d, person) ? [{ id: 'insights', label: 'Insights' }] : []),
+		// Operations: what each session's people cannot eat, for whoever orders the food (the Operations title) and exec.
+		...(runsOperations(person) ? [{ id: 'operations', label: 'Operations' }] : [])
 	];
 }
 

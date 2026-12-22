@@ -21,10 +21,11 @@
 	} from '$lib/portal/store';
 	import { confirm } from '$lib/portal/confirm';
 	import { runsAisf } from '$lib/portal/aisf';
-	import { PROJECT_FACTS, VISIBILITY, slackId, slackUrl, type LogEntry, type Visibility } from '$lib/portal/model';
+	import { PROJECT_FACTS, VISIBILITY, runsOperations, slackId, slackUrl, type LogEntry, type Visibility } from '$lib/portal/model';
 	import { SESSION_HOURS, activity } from '$lib/portal/activity';
 	import { ICON_COLUMNS, PROJECT_ICONS, audience, automatic, canSeeProject, contactOf, editsEntry, leadsProject, listsProject, onProject, otherPages, overviewOf, pagesFor } from '$lib/portal/projects';
 	import { dayKey, shortDay } from '$lib/portal/format';
+	import FoodList from '$lib/portal/components/FoodList.svelte';
 	import { fromHtml } from '$lib/portal/rich';
 
 	const today = dayKey(new Date());
@@ -61,6 +62,10 @@
 	$: overview = project ? pages.find(item => item === overviewOf(project!)) : undefined;
 	$: others = project && inside ? otherPages(project, person) : [];
 	$: current = others.find(item => item.id === $page.url.searchParams.get('page'));
+	// A program kept as a project (Doing Good in the Age of AGI) has an Operations tab with its food, for the Operations title and exec.
+	$: operates = !!project && project.tool === 'activity' && runsOperations(person);
+	$: feeding = operates && $page.url.searchParams.get('page') === 'operations';
+	$: sittings = project && operates ? [{ id: project.id, name: 'Everyone taking part', when: '', people: members.filter(m => !m.inactive).flatMap(m => $peopleById.get(m.id) ?? []) }] : [];
 	let showOverview = true;
 	let writingOverview = false;
 	$: candidates = $db.people.filter(p => p.role !== 'fellow' && project && !onProject(project, p.id)).sort((a, b) => a.name.localeCompare(b.name));
@@ -230,7 +235,14 @@
 		</div>
 		{#if problem}<p class="p-error problem" role="alert">{problem}</p>{/if}
 
-		{#if current}
+		{#if operates && !current}
+			<div class="p-tabs" role="tablist">
+				<button role="tab" aria-selected={!feeding} on:click={() => goto(`/portal/projects/${project.id}/`, { replaceState: true, noScroll: true, keepFocus: true })}>Overview</button>
+				<button role="tab" aria-selected={feeding} on:click={() => goto(`/portal/projects/${project.id}/?page=operations`, { replaceState: true, noScroll: true, keepFocus: true })}>Operations</button>
+			</div>
+		{/if}
+		{#if feeding}<FoodList {sittings} empty="" />
+		{:else if current}
 			{#key current.id}<PageView {project} page={current} edit={mine || lead} {lead} onRemoved={() => goto(`/portal/projects/${project.id}/`)} />{/key}
 		{:else}
 			<!-- The Overview: what the project is, where it talks and keeps its files, and its notes. Open to start with. -->

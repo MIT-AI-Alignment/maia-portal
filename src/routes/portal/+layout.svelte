@@ -184,7 +184,7 @@
 		'/portal/meetings/': 'Upcoming member meetings, and how many you have been to this month.',
 		'/portal/people/': 'The member directory, and meetups: one-on-ones, weekly pairs and dinners.',
 		'/portal/meet/': 'One-on-ones with your facilitators and members, weekly pairs and group dinners.',
-		'/portal/operations/': 'What people cannot eat, by AISF cohort and for everyone; for exec, the setup checks and View as.',
+		'/portal/operations/': 'For exec: setup checks, logins, promptness and View as.',
 		'/portal/checks/': 'Setup checks: what is connected and what still needs attention.',
 		'/portal/aisf/': 'Your AISF cohort: sessions, readings and attendance.',
 		'/portal/membership/': 'Membership and AISF applications.'
@@ -197,11 +197,11 @@
 	// A view is one of the entry's own (?param=id on its base) or, with `href`, a page elsewhere.
 	type Entry = Item & { id: string; views: { id: string; label: string; href?: string }[]; home: string; base: string; param: string };
 	// AISF sits under Programs for everyone in it, shown by role: fellows see their cohort, and
-	// facilitators and directors get the fellowship's pages beneath it. The AISF facilitation
+	// facilitators and directors get the fellowship's pages beneath it (Operations, for whoever orders the food, too). The AISF facilitation
 	// project stays under Projects for the people on it, for logging hours.
 	$: fellow = !!person?.cohortId;
 	$: runs = !!person && runsAisf($db, person);
-	$: aisfPages = runs ? aisfViews($db, person!).filter(view => view.id !== 'mine').map(view => ({ ...view, href: `/portal/aisf/?view=${view.id}` })) : [];
+	$: aisfPages = runs || runsOperations(person ?? undefined) ? aisfViews($db, person!).filter(view => view.id !== 'mine').map(view => ({ ...view, href: `/portal/aisf/?view=${view.id}` })) : [];
 	// Applications (membership and the spring check-in) are the exec board's own entry. Facilitators give
 	// context on their own fellows under AISF.
 	// Exec, facilitators (their fellows' membership applications) and AISF directors (AISF applications).
@@ -209,11 +209,11 @@
 	// Programs that are kept as projects (Doing Good in the Age of AGI) sit under Programs for the people on them.
 	$: joined = person ? $db.projects.filter(p => p.status === 'active' && onProject(p, person.id)).sort((a, b) => a.name.localeCompare(b.name)) : [];
 	$: programs = [
-		...(fellow || runs ? [{
+		...(fellow || runs || aisfPages.length ? [{
 			id: 'aisf', href: '/portal/aisf/', label: 'AISF', icon: 'fa-solid fa-graduation-cap', phone: !jobs,
 			views: aisfPages, home: '', base: '', param: ''
 		} as Entry] : []),
-		...(seesMeetings($me) ? [{ id: 'meetings', href: '/portal/meetings/', label: 'Member meetings', short: 'Meetings', icon: 'fa-solid fa-calendar-check', phone: false, views: [], home: '', base: '', param: '' } as Entry] : []),
+		...(seesMeetings($me) || runsOperations($me ?? undefined) ? [{ id: 'meetings', href: '/portal/meetings/', label: 'Member meetings', short: 'Meetings', icon: 'fa-solid fa-calendar-check', phone: false, views: [], home: '', base: '', param: '' } as Entry] : []),
 		...joined.filter(p => p.tool === 'activity').map((project): Entry => ({
 			id: project.id, href: `/portal/projects/${project.id}/`, label: project.name, icon: project.icon, phone: false,
 			views: otherPages(project, person!).map(item => ({ id: item.id, label: item.title })), home: '', base: `/portal/projects/${project.id}/`, param: 'page'
@@ -231,7 +231,7 @@
 		...(jobs ? [{ href: '/portal/projects/', label: 'Projects', icon: 'fa-solid fa-shapes', phone: false }] : []),
 		// What only exec and Operations use: Applications, then Admin last.
 		...(reviews ? [{ href: '/portal/membership/', label: 'Applications', short: 'Apps', icon: 'fa-solid fa-user-check', phone: false }] : []),
-		// One entry for Operations (Food, for the Operations title and exec) and, for exec, its Checks tab.
+		// Admin, for exec and the Operations title.
 		...(runsOperations($me ?? undefined) ? [{ href: '/portal/operations/', label: 'Admin', icon: 'fa-solid fa-clipboard-check', phone: true }] : [])
 	].map(item => ({ ...item, closed: notOpen($me?.role, item.href) })) as Item[];
 	// A page that isn't open to this person yet (opening.ts) goes to home.

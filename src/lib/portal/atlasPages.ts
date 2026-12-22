@@ -349,7 +349,7 @@ export function meetups({ d, person, scope, origin, now }: Ask): string {
 
 // --- Admin -----------------------------------------------------------------------
 
-/** Admin: food for whoever orders it, and for exec the setup checks, logins and promptness. */
+/** Food for whoever orders it, from the programs' Operations tabs, and for exec what Admin holds: the setup checks, logins and promptness. */
 export function admin({ d, person, scope, origin, extra, name }: Ask): string {
 	if (!inside(scope)) return ELSEWHERE;
 	if (!runsOperations(person)) return 'Admin is for exec and Operations.';
@@ -377,5 +377,5 @@ export function admin({ d, person, scope, origin, extra, name }: Ask): string {
 		const rows = live.filter(p => typeof extra.promptness![p.id]?.score === 'number' && (!wanted || has(p.name, wanted))).sort((a, b) => extra.promptness![b.id].score! - extra.promptness![a.id].score!);
 		lines.push(`Promptness out of 100, from how fast someone answers Atlas and whether they come to AISF on time: ${rows.slice(0, 60).map(p => `${p.name} ${extra.promptness![p.id].score}`).join(', ') || 'nobody has enough to go on'}.`);
 	}
-	return [...lines, `Page: ${origin}/portal/operations/`].join('\n');
+	return [...lines, `Page: ${origin}/portal/operations/ (food: ${origin}/portal/aisf/?view=operations and ${origin}/portal/meetings/?view=operations)`].join('\n');
 }
