@@ -277,7 +277,7 @@ async function conversation(event: SlackEvent, atlas: string | undefined): Promi
 		const start = earlier[0];
 		if (event.channel_type !== 'im' && start && (start.bot_id || start.user === atlas)) {
 			const before = await get('conversations.history', { latest: event.thread_ts, limit: '10' });
-			const asked = before.find(m => !m.bot_id && !m.thread_ts && (event.channel === RADAR || m.text?.includes(`<@${atlas}>`)));
+			const asked = before.find(m => !m.bot_id && (!m.thread_ts || m.thread_ts === m.ts) && (event.channel === RADAR || m.text?.includes(`<@${atlas}>`)));
 			if (asked) earlier = [asked, ...earlier];
 			else earlier = [{ ts: '', text: 'Atlas posted this in the channel:' }, ...earlier];
 		}
