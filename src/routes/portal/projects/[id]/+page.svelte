@@ -19,6 +19,7 @@
 		askToJoin, db, editLogEntry, leaveProject, logUpdate, me, peopleById, removeLogEntry,
 		reviewJoin, setProjectActive, setProjectContact, setProjectFacts, setProjectRole, updatePage, updateProject
 	} from '$lib/portal/store';
+	import { pickPeople } from '$lib/portal/pickPeople';
 	import { confirm } from '$lib/portal/confirm';
 	import { runsAisf } from '$lib/portal/aisf';
 	import { PROJECT_FACTS, can, runsOperations, slackId, slackUrl, type LogEntry } from '$lib/portal/model';
@@ -75,7 +76,7 @@
 	$: sittings = project && operates ? [{ id: project.id, name: 'Everyone taking part', when: '', people: members.filter(m => !m.inactive).flatMap(m => $peopleById.get(m.id) ?? []) }] : [];
 	let showOverview = true;
 	let writingOverview = false;
-	$: candidates = $db.people.filter(p => project && !onProject(project, p.id)).sort((a, b) => a.name.localeCompare(b.name));
+	$: candidates = pickPeople($db.people.filter(p => project && !onProject(project, p.id)).sort((a, b) => a.name.localeCompare(b.name)));
 
 	// The hours box starts at a usual amount: a session's three hours for AISF facilitation, one elsewhere.
 	$: usual = project && automatic(project) ? SESSION_HOURS : 1;
@@ -348,7 +349,7 @@
 					</ul>
 					{#if lead}
 						<div class="p-pad add">
-							<Select small searchable value="" placeholder="Add someone" label="Add someone to the project" options={candidates.map(p => ({ value: p.id, label: p.name }))} on:change={event => role(String(event.detail), 'contributor')} />
+							<Select small searchable value="" placeholder="Add someone" label="Add someone to the project" options={candidates} on:change={event => role(String(event.detail), 'contributor')} />
 						</div>
 					{/if}
 				</section>

@@ -5,6 +5,7 @@
 	import { page } from '$app/stores';
 	import PeopleTabs from '$lib/portal/components/PeopleTabs.svelte';
 	import { assignBig, bookMeeting, canMeet, db, matchBigs, me, pairingPool, peopleById, proposeTime, respondMeeting, runPairing, setAvailability, setBigLittle, setPairUp } from '$lib/portal/store';
+	import { pickPeople } from '$lib/portal/pickPeople';
 	import { DAYS, DAY_NAMES, PLACES, tableLabel, week, type Place } from '$lib/portal/pairing';
 	import { PAIRINGS, can, type Meeting, type PairingKind } from '$lib/portal/model';
 	import { shortDay, when } from '$lib/portal/format';
@@ -126,7 +127,7 @@
 					<header><h2>Book a one-on-one</h2></header>
 					<div class="p-pad p-stack">
 						<label class="p-field"><span>With</span>
-							<Select bind:value={form.withId} searchable label="With" placeholder="Choose a person" options={options.map(option => ({ value: option.id, label: option.name }))} />
+							<Select bind:value={form.withId} searchable label="With" placeholder="Choose a person" options={pickPeople(options)} />
 						</label>
 						<div class="cols">
 							<label class="p-field"><span>When</span><input class="p-input" type="datetime-local" bind:value={form.at} required /></label>
@@ -254,7 +255,7 @@
 						{#each waiting as little (little.id)}
 							<div class="p-row">
 								<span>{little.name}</span>
-								<Select small searchable value="" placeholder="Choose a Big" label="Big for {little.name}" options={offers.filter(o => o.id !== little.id).map(o => ({ value: o.id, label: o.name }))} on:change={event => give(little.id, event.detail)} />
+								<Select small searchable value="" placeholder="Choose a Big" label="Big for {little.name}" options={pickPeople(offers.filter(o => o.id !== little.id))} on:change={event => give(little.id, event.detail)} />
 							</div>
 						{/each}
 					</div>
