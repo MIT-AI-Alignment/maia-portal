@@ -53,3 +53,27 @@ test('The note left by the old base is not shown, and what people wrote is', () 
 	assert.equal(readableNotes('Copied from the Ops Hub on 2026-12-16 (rec0). Submitted 2026-09-26, type there: Exec.\n2026-12-22, Kofi Mensah: Approved'), '2026-12-22, Kofi Mensah: Approved');
 	assert.equal(readableNotes('Copied from the Ops Hub on 2026-12-16 (rec0). Submitted 2026-09-26, type there: Exec.'), '');
 });
+
+test('the page opens with the last copy, and an older reading never undoes a decision', async t => {
+	const { first, heldFor, keep, latest } = await import('../src/lib/portal/requestsCopy.ts');
+	const [one, two] = [EXAMPLES[0], EXAMPLES.find(r => r.kind !== EXAMPLES[0].kind)];
+	const asked = [];
+	let answer = {};
+	t.mock.method(globalThis, 'fetch', async url => (asked.push(url), { ok: true, json: async () => answer }));
+
+	answer = { requests: [one, two], unread: [], old: true };
+	const [a, b] = await Promise.all([first('sam'), first('sam')]);
+	assert.equal(asked.length, 1, 'one read for two askers');
+	assert.equal(a, b);
+	assert.equal((await first('sam')).old, true);
+	assert.equal(asked.length, 1, 'then from memory');
+	assert.equal(heldFor('kim'), undefined, 'never shown to another account');
+
+	const changed = { ...one, status: 'Approved' };
+	const reading = latest('sam');
+	keep('sam', changed);
+	assert.equal((await reading).requests[0].status, 'Approved');
+
+	answer = { requests: [changed], unread: [two.kind] };
+	assert.deepEqual((await latest('sam')).requests, [changed, two], 'a table that could not be read keeps its rows');
+});

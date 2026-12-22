@@ -5,6 +5,7 @@ import { world } from './worlds.ts';
 import { canSee } from '../../portal/actions.ts';
 import { canSeeProject, listsProject, pagesFor } from '../../portal/projects.ts';
 import { readsFeedback } from '../../portal/feedback.ts';
+import { heartsFor } from '../../portal/hearts.ts';
 import type { Database, Person } from '../../portal/model.ts';
 
 export const EMPTY: Database = {
@@ -26,15 +27,22 @@ export function view(all: Database, me: Person): Database {
 	const facilitators = new Set(d.cohorts.find(c => c.id === me.cohortId)?.facilitatorIds ?? []);
 	const mine = <T extends { personId: string }>(list: T[]) => list.filter(item => item.personId === me.id);
 
+	const thanks = d.thanks.filter(t => t.toId === me.id || t.fromId === me.id);
+	const feedback = d.feedback.filter(item => readsFeedback(d, item, me));
+	const hearts = heartsFor(d.hearts, thanks, feedback);
+
 	return {
 		...d,
+		// Which thank-yous and feedback there are is told only to whoever is sent them, so their hearts are too.
+		// Hearts on logged work go to whoever is sent the logbook.
+		hearts: hearts && (member ? hearts : Object.fromEntries(Object.entries(hearts).filter(([on]) => !on.startsWith('log:') || d.projects.some(p => on.startsWith(`log:${p.id}/`) && canSeeProject(p, me))))),
 		// A poll goes to the people it is for, whoever asked it and exec. Everyone's answers but your own are sent without names.
 		polls: d.polls.filter(p => mayAnswer(p, me.role) || p.authorId === me.id || exec).map(p => ({
 			...p,
 			votes: Object.fromEntries(Object.entries(p.votes).map(([id, option], index) => [id === me.id ? id : `answer-${index}`, option]))
 		})),
 		// Thanks go to whoever they are for, without the sender's name unless the sender added it, and to whoever sent them.
-		thanks: d.thanks.filter(t => t.toId === me.id || t.fromId === me.id).map(t => (t.fromId === me.id || t.named ? t : { ...t, fromId: '' })),
+		thanks: thanks.map(t => (t.fromId === me.id || t.named ? t : { ...t, fromId: '' })),
 		// A cohort's Slack channels: its facilitators and whoever directs AISF get both, its fellows the cohort's own.
 		cohorts: d.cohorts.map(c => {
 			if (!c.channels || director || exec || c.facilitatorIds.includes(me.id)) return c;
@@ -86,9 +94,7 @@ export function view(all: Database, me: Person): Database {
 			return listsProject(project, me) ? [{ ...project, log: [], links: [], pages: [], requestIds: [], inactiveIds: [], facts: undefined }] : [];
 		}),
 		// One sent without a name has none stored, so there is none to leave out here.
-		// Hearts on logged work go to whoever is sent the logbook.
-		hearts: d.hearts && (member ? d.hearts : Object.fromEntries(Object.entries(d.hearts).filter(([on]) => !on.startsWith('log:') || d.projects.some(p => on.startsWith(`log:${p.id}/`) && canSeeProject(p, me))))),
-		feedback: d.feedback.filter(item => readsFeedback(d, item, me)),
+		feedback,
 		rounds: exec ? d.rounds : d.rounds.map(round => ({ ...round, unpaired: [] })),
 		// Your own one-on-ones. Execs also get round pairings, without the details, to see how a round went.
 		meetings: d.meetings.flatMap(m => {
