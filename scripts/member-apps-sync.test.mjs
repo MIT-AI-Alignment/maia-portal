@@ -345,3 +345,15 @@ test('a rating taken back leaves its cell, and an older rating does not come bac
 	assert.deepEqual(by({ 'Dana Decision': 'Accept' }, known({ by: 'dana' })), []);
 	assert.deepEqual(by({ 'Dana rating': 'Reject' }, known({ by: 'dana' })), ['Reject'], 'rated again in the table');
 });
+
+test('the current review cycle leaves out what an earlier one settled', async () => {
+	const { isEarlier } = await import('../src/lib/portal/reviewCycle.ts');
+	const app = (id, at, more = {}) => ({ id, email: `${id}@mit.edu`, at, status: 'pending', ...more });
+	const answered = app('a', '2026-09-05', { status: 'declined', airtable: { emailedAt: '2026-11-12' } });
+	const unanswered = app('b', '2026-09-16', { airtable: { final: 'No decision recorded' } });
+	const now = app('c', '2026-11-20', { status: 'approved', airtable: { emailedAt: '2026-12-23' } });
+	const old = app('d', '2026-11-20', { email: 'Same@mit.edu' });
+	const again = app('e', '2026-12-03', { email: 'same@mit.edu' });
+	const all = [answered, unanswered, now, old, again];
+	assert.deepEqual(all.filter(m => isEarlier(m, all)).map(m => m.id), ['a', 'd']);
+});

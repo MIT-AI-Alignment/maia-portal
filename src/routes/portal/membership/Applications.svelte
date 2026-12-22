@@ -17,6 +17,7 @@
 	import { shortTerm } from '$lib/portal/history';
 	import { decided, essayParts } from '$lib/portal/memberApps';
 	import { stageOf } from '$lib/portal/reviewStage';
+	import { CYCLE, isEarlier } from '$lib/portal/reviewCycle';
 	import { ACCEPT_FROM, AISF_FROM, RATING_POINTS, average } from '$lib/portal/decisionRule';
 	import { shortDay } from '$lib/portal/format';
 	import { answerHtml, richHtml } from '$lib/portal/rich';
@@ -47,8 +48,8 @@
 	// Exec filter on where the review stands, whether they have reviewed it themselves and its decision, and can keep
 	// only fellows whose facilitator has not written yet, or only flagged ones. The list opens on what is theirs to
 	// review among those not finalized. Facilitators have no filters: their list is laid out by stage.
-	type Filters = { stage: string; review: 'todo' | 'done' | 'any'; decision: string; waiting: boolean; flaggedOnly: boolean };
-	const START: Filters = { stage: 'open', review: 'todo', decision: 'any', waiting: false, flaggedOnly: false };
+	type Filters = { cycle: 'current' | 'earlier'; stage: string; review: 'todo' | 'done' | 'any'; decision: string; waiting: boolean; flaggedOnly: boolean };
+	const START: Filters = { cycle: 'current', stage: 'open', review: 'todo', decision: 'any', waiting: false, flaggedOnly: false };
 	const ANY: Filters = { ...START, stage: 'any', review: 'any' };
 	let filters: Filters = { ...START };
 	let order = 'newest';
@@ -90,6 +91,9 @@
 	$: theirs = new Set($db.cohorts.filter(c => c.facilitatorIds.includes(person.id)).map(c => c.id));
 	// Exec mode lists everyone who applied; facilitator mode only the applicants from your own cohorts.
 	$: mine = $db.membership.filter(m => m.personId !== person.id && (exec || theirs.has($peopleById.get(m.personId ?? '')?.cohortId ?? '')));
+	// Exec see one review cycle at a time. A facilitator's list has no cycles.
+	$: earlier = new Set(exec ? mine.filter(m => isEarlier(m, mine)).map(m => m.id) : []);
+	$: pool = exec ? mine.filter(m => earlier.has(m.id) === (filters.cycle === 'earlier')) : mine;
 	$: came = new Set([...$db.register.filter(r => r.status === 'present' || r.status === 'makeup').map(r => r.personId), ...$db.forms.map(f => f.personId)]);
 	$: fellows = $db.people.filter(p => p.cohortId && theirs.has(p.cohortId) && came.has(p.id)).length;
 	// What a facilitator has said about this fellow, and the form for saying it.
@@ -132,22 +136,27 @@
 	const settled = (m: MembershipApplication) => !!finalOf(m) || m.status !== 'pending';
 	$: named = (m: MembershipApplication) => !query.trim() || m.name.toLowerCase().includes(query.trim().toLowerCase());
 	// How many each choice would show, given the other filters as they are.
-	$: counted = (patch: Partial<Filters>) => mine.filter(m => named(m) && matches(m, { ...filters, ...patch })).length;
+	$: counted = (patch: Partial<Filters>) => pool.filter(m => named(m) && matches(m, { ...filters, ...patch })).length;
 	// Only the decisions some application has, in the order they are offered, then any older ones.
-	$: decisions = [...new Set([...FINAL_DECISIONS, ...mine.map(finalOf)])].filter(option => option && (option === filters.decision || mine.some(m => finalOf(m) === option)));
+	$: decisions = [...new Set([...FINAL_DECISIONS, ...pool.map(finalOf)])].filter(option => option && (option === filters.decision || pool.some(m => finalOf(m) === option)));
 	// The application you have open stays put when a rating, status or decision you give it takes it out of the
 	// filters, until you close it. Changing the filters themselves closes it if it no longer fits.
 	async function refilter() {
 		await tick();
 		const m = mine.find(item => item.id === open);
-		if (m && !matches(m, filters)) open = '';
+		if (m && !(pool.includes(m) && matches(m, filters))) open = '';
+	}
+	// Earlier applications are all settled, so the usual filters would hide them: they open unfiltered.
+	function recycle() {
+		filters = filters.cycle === 'earlier' ? { ...ANY, cycle: 'earlier' } : { ...START };
+		refilter();
 	}
 	const SORTS: Record<string, (a: MembershipApplication, b: MembershipApplication) => number> = {
 		newest: (a, b) => b.at.localeCompare(a.at),
 		oldest: (a, b) => a.at.localeCompare(b.at),
 		fewest: (a, b) => a.reviews.length - b.reviews.length || a.at.localeCompare(b.at)
 	};
-	$: list = mine.filter(m => named(m) && (m.id === open || matches(m, filters))).sort(SORTS[order] ?? SORTS.newest);
+	$: list = pool.filter(m => named(m) && (m.id === open || matches(m, filters))).sort(SORTS[order] ?? SORTS.newest);
 	// Exec filter one list. A facilitator's list is laid out by stage: what is waiting on them first,
 	// then what they have given feedback on, moving down as exec decide. An application exec decide
 	// before the facilitator gets to it goes straight to its outcome.
@@ -164,7 +173,7 @@
 		{ label: 'Accepted', items: found.filter(m => m.status === 'approved'), empty: '' },
 		{ label: 'Not accepted', items: found.filter(m => m.status === 'declined'), empty: '' }
 	].filter((group, index) => index === 0 || group.items.length);
-	$: flags = mine.filter(m => m.airtable?.flag).length;
+	$: flags = pool.filter(m => m.airtable?.flag).length;
 	$: cohort = (m: MembershipApplication) => $peopleById.get(m.personId ?? '')?.cohortId;
 	$: reviewer = (id: string) => $peopleById.get(id)?.name ?? id;
 	$: own = (m: MembershipApplication) => (exec ? m.reviews.find(r => r.by === person.id) : said(m));
@@ -238,7 +247,7 @@
 		const wanted = $page.url.searchParams.get('open');
 		const m = wanted && mine.find(item => item.id === wanted);
 		if (!m) return;
-		filters = { ...ANY };
+		filters = { ...ANY, cycle: earlier.has(m.id) ? 'earlier' : 'current' };
 		toggle(m);
 		await tick();
 		document.getElementById(`app-${m.id}`)?.scrollIntoView({ block: 'start' });
@@ -302,6 +311,10 @@
 		<div class="filters">
 			<input class="p-input" type="search" bind:value={query} placeholder="Search applicants" aria-label="Search applicants" />
 			{#if exec}
+				<Select bind:value={filters.cycle} label="Review cycle" on:change={recycle} options={[
+					{ value: 'current', label: `${CYCLE.name} (${mine.length - earlier.size})` },
+					{ value: 'earlier', label: `Earlier applications (${earlier.size})` }
+				]} />
 				<Select bind:value={filters.stage} label="Status" on:change={refilter} options={[
 					{ value: 'any', label: `Any status (${counted({ stage: 'any' })})` },
 					{ value: 'open', label: `Not finalized (${counted({ stage: 'open' })})` },
@@ -327,7 +340,7 @@
 		</div>
 		{#if exec}
 			<div class="filters second">
-				<span class="p-small p-muted">Showing {list.length} of {mine.length} {#if filtered}<button type="button" class="p-link clear" on:click={reset}>Clear filters</button>{/if}</span>
+				<span class="p-small p-muted">Showing {list.length} of {pool.length} {#if filtered}<button type="button" class="p-link clear" on:click={reset}>Clear filters</button>{/if}</span>
 				<span class="ticks">
 					<label class="tick p-small" title="Hide other reviewers' ratings and comments, so they do not sway yours"><input type="checkbox" checked={hideOthers} on:change={event => setHideOthers(event.currentTarget.checked)} /> Hide others' reviews</label>
 					<label class="tick p-small" title="Show the résumé next to the answers when you open an application"><input type="checkbox" checked={beside} on:change={event => setBeside(event.currentTarget.checked)} /> Résumé side by side</label>
