@@ -259,8 +259,8 @@ const drafts: Project[] = [
 		leadIds: ['tlindq'], contributorIds: ['ivarga', 'hsato'],
 		// Written before the biweekly dates start in spring, so home's feed has something to show.
 		pulse: [
-			{ due: '2026-12-13', text: 'All eight weeks of readings are final and the facilitator guides are in the Drive folder.\n\nNext: go through the fellows’ feedback and pick what to swap out for spring.', by: 'tlindq', at: '2026-12-13T21:20:00.000Z', hearts: ['hsato', 'praman', 'mokafor'] },
-			{ due: '2026-11-29', text: 'Week 8 is drafted. Weeks 6 and 7 got shorter readings after fellows said they ran long.', by: 'tlindq', at: '2026-11-29T23:05:00.000Z', hearts: ['ivarga'] }
+			{ due: '2026-12-07', text: 'All eight weeks of readings are final and the facilitator guides are in the Drive folder.\n\nNext: go through the fellows’ feedback and pick what to swap out for spring.', by: 'tlindq', at: '2026-12-06T21:20:00.000Z', hearts: ['hsato', 'praman', 'mokafor'] },
+			{ due: '2026-11-21', text: 'Week 8 is drafted. Weeks 6 and 7 got shorter readings after fellows said they ran long.', by: 'tlindq', at: '2026-11-20T23:05:00.000Z', hearts: ['ivarga'] }
 		],
 		links: [{ label: 'Public curriculum', url: 'https://mitaialignment.org/aisf/' }],
 		log: [
@@ -282,7 +282,7 @@ const drafts: Project[] = [
 		summary: 'Guest talks: inviting speakers, booking rooms and getting people in the door.',
 		leadIds: ['kmensah'], contributorIds: ['lferrei'], requestIds: ['praman'],
 		pulse: [
-			{ due: '2026-12-13', text: 'The January speaker is confirmed for the 21st in 32-155.\n\nNext: invite two people for February. Suggestions are welcome on the form.', by: 'kmensah', at: '2026-12-13T18:40:00.000Z', hearts: ['lferrei', 'praman'] }
+			{ due: '2026-12-07', text: 'The January speaker is confirmed for the 21st in 32-155.\n\nNext: invite two people for February. Suggestions are welcome on the form.', by: 'kmensah', at: '2026-12-06T18:40:00.000Z', hearts: ['lferrei', 'praman'] }
 		],
 		facts: { slack: 'team-speakers', drive: 'https://drive.google.com/drive/folders/0SpeakerEventsFolder' },
 		links: [{ label: 'Speaker wishlist', url: 'https://example.com/speaker-wishlist' }],

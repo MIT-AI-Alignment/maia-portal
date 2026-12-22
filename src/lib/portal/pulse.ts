@@ -8,11 +8,11 @@ import { leadsProject, listsProject, onProject } from './projects.ts';
 import type { Person, PortalEvent, Project, Pulse } from './model.ts';
 
 /** The days of the month one is due. */
-export const PULSE_DAYS = [1, 15];
+export const PULSE_DAYS = [7, 21];
 /** The first one due. */
-export const PULSE_FROM = '2027-01-15';
-/** Days before it is due that the writing box opens on its own. Until then a button opens it. */
-export const PULSE_OPENS = 7;
+export const PULSE_FROM = '2027-01-21';
+/** Days before it is due that it is asked for: once the half of the month it is about is over. */
+export const PULSE_OPENS = 5;
 /** The most one holds, in characters. */
 export const PULSE_LENGTH = 1500;
 
@@ -32,15 +32,18 @@ const before = (day: string) => step(shift(day, -1), -1);
 
 /** The half of a month a day falls in, by its first day: the 1st to the 15th, then the 16th to the end. */
 export const halfOf = (day: string) => `${day.slice(0, 8)}${Number(day.slice(8, 10)) > 15 ? '16' : '01'}`;
-/** The half an update is about: the one that ends as it is due. One due on the 15th is about the 1st to the 15th, and one due
- * on the 1st is about the 16th to the end of the month before. */
-export const halfFor = (due: string) => halfOf(shift(due, -1));
+/** The half an update is about, the last one over by the time it is due: due on the 21st, the 1st to the 15th; due on the 7th,
+ * the 16th to the end of the month before. */
+export const halfFor = (due: string) => (Number(due.slice(8)) > 15 ? `${due.slice(0, 8)}01` : halfOf(shift(`${due.slice(0, 8)}01`, -1)));
 /** "Nov 1–15", with the year added when it is not this year. */
 export function halfName(half: string): string {
 	const [year, month] = half.split('-').map(Number);
 	const last = half.endsWith('01') ? 15 : new Date(Date.UTC(year, month, 0)).getUTCDate();
 	return shortDay(half).replace(/\b(1|16)\b/, `$1–${last}`);
 }
+
+/** What an update is called: the half of the month it is about, or the term a recap covers. */
+export const pulseName = (item: Pick<Pulse, 'due' | 'term'>) => item.term ?? halfName(halfFor(item.due));
 
 /** Whether a project writes one: every live project with someone on it, except programs people take part in and AISF facilitation, whose
  * activity the portal counts itself. */
@@ -54,7 +57,7 @@ export const pulses = (project: Project): Pulse[] => [...(project.pulse ?? [])].
 export type PulseNow = {
 	/** The date of the one to write now: the last one due, if it is missing, and otherwise the next. */
 	due: string;
-	/** The due date before it, which is where the time it covers starts. */
+	/** The first day of the time it covers. */
 	since: string;
 	late: boolean;
 	/** Late, or due within PULSE_OPENS days, and not written. */
@@ -70,7 +73,7 @@ export function pulseNow(project: Project, now = new Date()): PulseNow {
 	const late = last >= first && !find(last);
 	const due = late ? last : from(today > first ? today : first);
 	const written = find(due);
-	return { due, since: before(due), late, open: !written && (late || shift(due, -PULSE_OPENS) <= today), written };
+	return { due, since: halfFor(due), late, open: !written && (late || shift(due, -PULSE_OPENS) <= today), written };
 }
 
 /** Every due date up to the end of the next DATES_AHEAD days. */
@@ -97,9 +100,9 @@ export function pulseEvents(projects: Project[], person: Person, now = new Date(
 }
 
 export type FeedItem = { project: Project; item: Pulse };
-/** Every update this person can read, newest first. */
+/** Every update this person can read, newest first. A term's recaps are on the Summary tab, not here. */
 export const pulseFeed = (projects: Project[], person: Person): FeedItem[] =>
-	projects.filter(p => p.status === 'active' && listsProject(p, person)).flatMap(project => (project.pulse ?? []).map(item => ({ project, item })))
+	projects.filter(p => p.status === 'active' && listsProject(p, person)).flatMap(project => (project.pulse ?? []).filter(item => !item.term).map(item => ({ project, item })))
 		.sort((a, b) => b.item.at.localeCompare(a.item.at));
 
 /** What Atlas posts in the channel of a project whose status is late, or nothing. It @s every lead who

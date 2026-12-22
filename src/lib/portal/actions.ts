@@ -5,7 +5,7 @@
 // treats its arguments as untrusted.
 import { SCORE_FLOOR, scoreOf } from './karma.ts';
 import { readsFeedback } from './feedback.ts';
-import { AUDIENCES, FEEDBACK_LENGTH, NUDGE_DAYS, mayAnswer, pollOpen, driveFolder, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, REVIEW_STAGES, MEASURES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, MAX_POST, can, directsAisf, editsPost, isExample } from './model.ts';
+import { AUDIENCES, FEEDBACK_LENGTH, NUDGE_DAYS, mayAnswer, pollOpen, driveFolder, googleDoc, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, REVIEW_STAGES, MEASURES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, MAX_POST, can, directsAisf, editsPost, isExample } from './model.ts';
 import { notOpenFor } from './opening.ts';
 import { didAisf, ownDecision, settleDecision } from './decisionRule.ts';
 import { pickStage, settleStage } from './reviewStage.ts';
@@ -828,9 +828,11 @@ export const ACTIONS = {
 		if (text(facts?.slackId, 300) && !slackId(text(facts?.slackId, 300))) return 'Paste the channel’s link from Slack: open the channel, then Copy link.';
 		const folder = text(facts?.drive, 300);
 		if (folder && !driveFolder(folder)) return 'Paste the address of a Google Drive folder, the one that starts with https://drive.google.com/drive/folders/';
+		const doc = text(facts?.doc, 300);
+		if (doc && !googleDoc(doc)) return 'Paste the address of a Google Doc, the one that starts with https://docs.google.com/document/';
 		return editProject(ctx, id, true, project => {
 			// The channel's link gives its id, which is what lets the name open the channel.
-			const kept = { slack: slackName(channel), slackId: slackName(channel) ? slackId(text(facts?.slackId, 300)) : '', drive: folder };
+			const kept = { slack: slackName(channel), slackId: slackName(channel) ? slackId(text(facts?.slackId, 300)) : '', drive: folder, doc: googleDoc(doc) };
 			const filled = Object.fromEntries(Object.entries(kept).filter(([, value]) => value));
 			return { ...project, facts: Object.keys(filled).length ? filled : undefined };
 		});
