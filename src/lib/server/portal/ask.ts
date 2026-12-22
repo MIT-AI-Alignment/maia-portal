@@ -365,13 +365,13 @@ async function conversation(event: SlackEvent, atlas: string | undefined): Promi
 		else messages.push({ role, content: clean(one.text) });
 	}
 	const last = messages[messages.length - 1];
-	if (event.channel === RADAR && last) {
-		// What came before was handled then: only the new message is to be saved.
+	// What came before was handled then, sometimes with only a reaction, which this does not hold: only the new message is
+	// to be saved, answered or reacted to.
+	if (last && (event.channel === RADAR || last.role === 'user')) {
 		const fresh = `The new message, the only one to act on:\n${clean(event.text)}`;
 		if (last.role === 'user') last.content = `${last.content}\n\n${fresh}`;
 		else messages.push({ role: 'user', content: fresh });
-	} else if (last?.role === 'user') last.content = `${last.content}\n\n${clean(event.text)}`;
-	else messages.push({ role: 'user', content: clean(event.text) });
+	} else messages.push({ role: 'user', content: clean(event.text) });
 	return messages;
 }
 
