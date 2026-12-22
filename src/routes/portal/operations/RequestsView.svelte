@@ -29,7 +29,23 @@
 		({ requests, unread } = (await response.json()) as { requests: Request[]; unread: Kind[] });
 		state = 'ready';
 	}
-	onMount(read);
+	onMount(() => {
+		try {
+			const saved: unknown = JSON.parse(localStorage.getItem(FOLDED) ?? 'null');
+			if (Array.isArray(saved)) folded = saved;
+		} catch { /* storage refused */ }
+		read();
+	});
+
+	// Which lists are closed, remembered in this browser. Done starts closed.
+	const FOLDED = 'maia-portal:requests-folded';
+	let folded: Stage[] = ['done'];
+	function fold(stage: Stage) {
+		folded = folded.includes(stage) ? folded.filter(one => one !== stage) : [...folded, stage];
+		try {
+			localStorage.setItem(FOLDED, JSON.stringify(folded));
+		} catch { /* storage refused */ }
+	}
 
 	const LISTS: { stage: Stage; title: string; none: string }[] = [
 		{ stage: 'decide', title: 'To decide', none: 'Nothing to decide.' },
@@ -103,55 +119,65 @@
 	{#each LISTS as list (list.stage)}
 		{@const all = inOrder(wanted, list.stage)}
 		{@const shown = list.stage === 'done' && !everything ? all.slice(0, FIRST) : all}
-		<section class="p-card" aria-busy={state === 'reading'}>
-			<header><h2>{list.title}</h2>{#if state === 'ready'}<span class="p-muted">{all.length}</span>{/if}</header>
-			<ul class="p-list">
-				{#each shown as request (request.id)}
-					{@const sender = byEmail.get(request.email.toLowerCase())}
-					<li class:open={open === request.id}>
-						<button type="button" class="row" aria-expanded={open === request.id} title={open === request.id ? 'Close this request' : 'Open this request'} on:click={() => toggle(request)}>
-							<span class="what"><strong class="p-cut" class:whole={open === request.id && fitsRow(request)}>{request.what || KINDS[request.kind]}</strong><span class="p-cut p-small p-muted">{request.name}</span></span>
-							<span class="kind p-muted p-cut">{KINDS[request.kind]}</span>
-							<span class="date p-muted" title="{request.spent ? 'Spent' : 'Sent'} {datedDay(dated(request))}">{shortDay(dated(request))}</span>
-							<span class="status p-cut {tone(request)}">{#if list.stage === 'decide' && request.by}Needed by {shortDay(request.by)}{:else if request.status && request.status !== 'New'}{statusLabel(request.status)}{:else}<span class="narrow p-muted">{KINDS[request.kind]}</span>{/if}</span>
-							<span class="amount p-num">{(request.approved ?? request.amount) === null ? '' : dollars(request.approved ?? request.amount ?? 0)}</span>
-							<i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
-						</button>
-						{#if open === request.id}
-							<div class="detail">
-								<dl>
-									<div><dt>From</dt><dd><Who id={sender} fallback={request.name} />{#if request.email}, <a class="p-link" href="mailto:{request.email}">{request.email}</a>{/if}</dd></div>
-									{#if list.stage === 'decide' && request.by && request.status && request.status !== 'New'}<div><dt>Status</dt><dd>{statusLabel(request.status)}</dd></div>{/if}
-									{#if request.amount !== null && request.approved !== undefined && request.approved !== request.amount}<div><dt>Asked for</dt><dd>{dollars(request.amount)}</dd></div>{/if}
-									{#each linesOf(request) as line}
-										<div><dt>{line.label}</dt><dd>{#if /^https?:\/\/\S+$/.test(line.value)}<a class="p-link" href={line.value} target="_blank" rel="noreferrer">{line.value}</a>{:else}{isDay(line.value) ? datedDay(line.value) : line.value.replace(/^(\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2})$/, (_, from, to) => `${datedDay(from)} to ${datedDay(to)}`)}{/if}</dd></div>
-									{/each}
-									{#if request.files.length}<div><dt>{request.files.length === 1 ? 'Receipt' : 'Receipts'}</dt><dd class="files">{#each request.files as file}<a class="p-link" href={file.url} target="_blank" rel="noreferrer">{file.name}</a>{/each}</dd></div>{/if}
-									{#if !request.spent}<div class="sent"><dt>Sent</dt><dd>{datedDay(request.sent)}</dd></div>{/if}
-									{#if readableNotes(request.notes)}<div><dt>Exec notes</dt><dd>{readableNotes(request.notes).replace(/^\d{4}-\d{2}-\d{2}(?=, )/gm, date => shortDay(date))}</dd></div>{/if}
-								</dl>
-								<div class="settle">
-									{#if request.kind === 'travel' && list.stage === 'decide'}
-										<label class="p-field money"><span>Amount to approve (USD)</span><input class="p-input" inputmode="decimal" bind:value={approved} /></label>
-									{/if}
-									{#if request.kind !== 'compute'}
-										<label class="p-field note"><span>Note for exec</span><input class="p-input" bind:value={note} maxlength="2000" /></label>
-									{/if}
-									<div class="moves">
-										{#each movesFor(request) as move (move.id)}
-											<button type="button" class="p-btn" class:primary={move.look === 'primary'} class:danger={move.look === 'danger'} title={move.title} disabled={!!busy} on:click={() => press(request, move)}>{busy === move.id ? 'Saving…' : move.label}</button>
+		{@const closed = folded.includes(list.stage)}
+		<section class="p-card" class:closed aria-busy={state === 'reading'}>
+			<header>
+				<h2>
+					<button type="button" class="fold" aria-expanded={!closed} title={closed ? 'Show these requests' : 'Hide these requests'} on:click={() => fold(list.stage)}>
+						{list.title}{#if state === 'ready'}{' '}<span class="count p-muted">{all.length}</span>{/if}
+						<i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+					</button>
+				</h2>
+			</header>
+			{#if !closed}
+				<ul class="p-list">
+					{#each shown as request (request.id)}
+						{@const sender = byEmail.get(request.email.toLowerCase())}
+						<li class:open={open === request.id}>
+							<button type="button" class="row" aria-expanded={open === request.id} title={open === request.id ? 'Close this request' : 'Open this request'} on:click={() => toggle(request)}>
+								<span class="what"><strong class="p-cut" class:whole={open === request.id && fitsRow(request)}>{request.what || KINDS[request.kind]}</strong><span class="p-cut p-small p-muted">{request.name}</span></span>
+								<span class="kind p-muted p-cut">{KINDS[request.kind]}</span>
+								<span class="date p-muted" title="{request.spent ? 'Spent' : 'Sent'} {datedDay(dated(request))}">{shortDay(dated(request))}</span>
+								<span class="status p-cut {tone(request)}">{#if list.stage === 'decide' && request.by}Needed by {shortDay(request.by)}{:else if request.status && request.status !== 'New'}{statusLabel(request.status)}{:else}<span class="narrow p-muted">{KINDS[request.kind]}</span>{/if}</span>
+								<span class="amount p-num">{(request.approved ?? request.amount) === null ? '' : dollars(request.approved ?? request.amount ?? 0)}</span>
+								<i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+							</button>
+							{#if open === request.id}
+								<div class="detail">
+									<dl>
+										<div><dt>From</dt><dd><Who id={sender} fallback={request.name} />{#if request.email}, <a class="p-link" href="mailto:{request.email}">{request.email}</a>{/if}</dd></div>
+										{#if list.stage === 'decide' && request.by && request.status && request.status !== 'New'}<div><dt>Status</dt><dd>{statusLabel(request.status)}</dd></div>{/if}
+										{#if request.amount !== null && request.approved !== undefined && request.approved !== request.amount}<div><dt>Asked for</dt><dd>{dollars(request.amount)}</dd></div>{/if}
+										{#each linesOf(request) as line}
+											<div><dt>{line.label}</dt><dd>{#if /^https?:\/\/\S+$/.test(line.value)}<a class="p-link" href={line.value} target="_blank" rel="noreferrer">{line.value}</a>{:else}{isDay(line.value) ? datedDay(line.value) : line.value.replace(/^(\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2})$/, (_, from, to) => `${datedDay(from)} to ${datedDay(to)}`)}{/if}</dd></div>
 										{/each}
+										{#if request.files.length}<div><dt>{request.files.length === 1 ? 'Receipt' : 'Receipts'}</dt><dd class="files">{#each request.files as file}<a class="p-link" href={file.url} target="_blank" rel="noreferrer">{file.name}</a>{/each}</dd></div>{/if}
+										{#if !request.spent}<div class="sent"><dt>Sent</dt><dd>{datedDay(request.sent)}</dd></div>{/if}
+										{#if readableNotes(request.notes)}<div><dt>Exec notes</dt><dd>{readableNotes(request.notes).replace(/^\d{4}-\d{2}-\d{2}(?=, )/gm, date => shortDay(date))}</dd></div>{/if}
+									</dl>
+									<div class="settle">
+										{#if request.kind === 'travel' && list.stage === 'decide'}
+											<label class="p-field money"><span>Amount to approve (USD)</span><input class="p-input" inputmode="decimal" bind:value={approved} /></label>
+										{/if}
+										{#if request.kind !== 'compute'}
+											<label class="p-field note"><span>Note for exec</span><input class="p-input" bind:value={note} maxlength="2000" /></label>
+										{/if}
+										<div class="moves">
+											{#each movesFor(request) as move (move.id)}
+												<button type="button" class="p-btn" class:primary={move.look === 'primary'} class:danger={move.look === 'danger'} title={move.title} disabled={!!busy} on:click={() => press(request, move)}>{busy === move.id ? 'Saving…' : move.label}</button>
+											{/each}
+										</div>
+										{#if problem}<p class="p-error" role="alert">{problem}</p>{/if}
 									</div>
-									{#if problem}<p class="p-error" role="alert">{problem}</p>{/if}
 								</div>
-							</div>
-						{/if}
-					</li>
-				{:else}
-					<li class="p-muted">{state === 'reading' ? 'Reading Airtable…' : list.none}</li>
-				{/each}
-			</ul>
-			{#if shown.length < all.length}<div class="p-pad"><button type="button" class="p-btn small" title="Show every finished request" on:click={() => (everything = true)}>Show all {all.length}</button></div>{/if}
+							{/if}
+						</li>
+					{:else}
+						<li class="p-muted">{state === 'reading' ? 'Reading Airtable…' : list.none}</li>
+					{/each}
+				</ul>
+				{#if shown.length < all.length}<div class="p-pad"><button type="button" class="p-btn small" title="Show every finished request" on:click={() => (everything = true)}>Show all {all.length}</button></div>{/if}
+			{/if}
 		</section>
 	{/each}
 {/if}
@@ -160,6 +186,15 @@
 	.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
 	.tools p, .settle p { margin: 0; }
 	section + section { margin-top: 20px; }
+	section > header { padding: 0; }
+	section.closed > header { border-bottom: 0; }
+	h2 { flex: 1; margin: 0; }
+	.fold { display: flex; align-items: center; gap: 8px; width: 100%; padding: 12px 16px; font: inherit; color: inherit; letter-spacing: inherit; text-align: left; }
+	.fold:hover { background: var(--p-hover); }
+	.fold:focus-visible { outline: 2px solid var(--maia-accent); outline-offset: -2px; }
+	.count { font-weight: 400; }
+	.fold i { margin-left: auto; font-size: 10px; color: var(--maia-muted); transition: transform 180ms ease; }
+	.fold[aria-expanded='true'] i { transform: rotate(180deg); }
 	.p-list > li:has(> .row) { padding: 0; }
 	.row {
 		display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.2fr) minmax(0, 0.7fr) minmax(0, 1.3fr) minmax(0, 0.8fr) 12px; align-items: center; gap: 14px;
@@ -199,5 +234,5 @@
 		.moves { margin-left: 0; }
 		dl div { grid-template-columns: 104px minmax(0, 1fr); }
 	}
-	@media (prefers-reduced-motion: reduce) { .row i { transition: none; } }
+	@media (prefers-reduced-motion: reduce) { .row i, .fold i { transition: none; } }
 </style>
