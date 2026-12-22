@@ -228,7 +228,7 @@
 			? { href: '/portal/people/', label: 'Community', icon: 'fa-solid fa-user-group', phone: true }
 			: { href: '/portal/meet/', label: 'Meetups', icon: 'fa-solid fa-mug-hot', phone: true },
 		// Projects: one entry, a page of cards with your own first and where you log hours.
-		...(jobs ? [{ href: '/portal/projects/', label: 'Projects', icon: 'fa-solid fa-shapes', phone: false }] : []),
+		...(can($me?.role, 'projects') ? [{ href: '/portal/projects/', label: 'Projects', icon: 'fa-solid fa-shapes', phone: false }] : []),
 		// What only exec and Operations use: Applications, then Admin last.
 		...(reviews ? [{ href: '/portal/membership/', label: 'Applications', short: 'Apps', icon: 'fa-solid fa-user-check', phone: false }] : []),
 		// Admin, for exec and the Operations title.

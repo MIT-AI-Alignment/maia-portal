@@ -22,7 +22,6 @@ export const TOURS: Tour[] = [
 		id: 'projects', on: (path, search) => path === '/portal/projects/' && !search.get('view'),
 		steps: [
 			{ at: '.p-main .cards li, .p-main ul li .card', title: 'Project card', text: 'Leads, contributors, hours logged and the last eight weeks. Click the name to open the project.' },
-			{ at: '.p-main .see', title: 'Visibility', text: 'Who can see the project: members, organizers, or exec only.' },
 			{ at: '.p-head .p-btn.primary', title: 'Propose a project', text: 'Anyone can propose one. An exec approves it before it appears.' }
 		]
 	},
@@ -37,13 +36,12 @@ export const TOURS: Tour[] = [
 	{
 		id: 'project', on: (path, search) => /^\/portal\/projects\/[^/]+\/$/.test(path) && !search.get('page'),
 		steps: [
-			{ at: '.p-main .p-head', title: 'Project', text: 'Its name and who can see it.' },
+			{ at: '.p-main .p-head', title: 'Project', text: 'Its name, and buttons to join, leave or archive it.' },
 			{ at: 'card:Overview', title: 'Overview', text: 'What the project is, its Slack channel and Drive folder, and its notes. Its Edit button changes the name, description, notes, symbol and links. Talk about the project in that channel.' },
-			{ at: 'card:People', title: 'People', text: 'Leads, then contributors, with hours logged. Click a name for their profile.' },
+			{ at: 'card:People', title: 'People', text: 'Leads, then contributors, with hours logged. Click a name for their profile. Leads and exec add people, answer requests to join, and choose who leads and who is the point of contact.' },
 			{ at: 'card:Log activity', title: 'Log activity', text: 'A few words, the hours and the date. “week 7 curriculum” is enough. AISF facilitation has no form: its hours are counted automatically.' },
 			{ at: 'card:Activity', title: 'Activity', text: 'Everything logged on this project, newest first.' },
 			{ at: 'card:Pages', title: 'Pages', text: 'The project’s other pages. They are also under the project in the sidebar.' },
-			{ at: 'card:Settings', title: 'Settings', text: 'Leads choose who can see the project, who can join, and who can open each page.' }
 		]
 	},
 	{

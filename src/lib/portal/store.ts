@@ -12,7 +12,7 @@ import { NO_TEXTS, joinApplications, joinMembership, type Parts, type Tags, type
 import { ACTIONS, ids, isMitEmail, type ActionName, type Ctx } from './actions';
 import type {
 	Annotation, CardStatus, Cell, ChartSpec, ColumnType, Contact, Database, Decision, PairingKind, Person, Project, ProjectFacts, RegisterStatus, Role,
-	ReactionKey, Stance, Visibility, WeeklyForm,
+	ReactionKey, Stance, WeeklyForm,
 	Standing, PageKind
 } from './model';
 
@@ -276,9 +276,9 @@ export const setAvailability = (mine: { free?: string[]; dinners?: boolean }) =>
 export const setPairUp = (on: boolean) => void run('setPairUp', on);
 export const reviewMembership = (id: string, approve: boolean) => void run('reviewMembership', id, approve);
 
-export const proposeProject = (draft: { name: string; summary: string; visibility?: Visibility; anyoneJoins?: boolean }) => run('proposeProject', draft).ids[0];
+export const proposeProject = (draft: { name: string; summary: string }) => run('proposeProject', draft).ids[0];
 export const reviewProject = (id: string, approve: boolean) => void run('reviewProject', id, approve);
-export const updateProject = (id: string, patch: Partial<Pick<Project, 'name' | 'summary' | 'visibility' | 'anyoneJoins' | 'status' | 'icon'>>) => void run('updateProject', id, patch);
+export const updateProject = (id: string, patch: Partial<Pick<Project, 'name' | 'summary' | 'status' | 'icon'>>) => void run('updateProject', id, patch);
 export const setProjectActive = (id: string, active: boolean) => void run('setProjectActive', id, active);
 export const addPage = (id: string, page: { title: string; kind: PageKind; leadsOnly?: boolean }) => void run('addPage', id, page);
 export const updatePage = (id: string, pageId: string, patch: { title?: string; body?: string; open?: boolean; leadsOnly?: boolean; chart?: ChartSpec }) => void run('updatePage', id, pageId, patch);

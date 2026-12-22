@@ -73,7 +73,7 @@ export function notices(d: Database, person: Person, now = new Date()): Notice[]
 			kind: 'requests' as const, text: `${name(project.proposedBy)} proposed a project: ${project.name}`, href: '/portal/projects/', action: 'Review', ask: `proposal:${project.id}`
 		})) : []),
 		...d.projects.filter(p => p.status === 'active' && p.createdAt > recent && !onProject(p, person.id) && canSeeProject(p, person)).map(project => ({
-			kind: 'newProject' as const, text: `New project: ${project.name}`, note: project.anyoneJoins ? 'Anyone can join' : '', href: `/portal/projects/${project.id}/`, action: 'Open', dismiss: `project:${project.id}`
+			kind: 'newProject' as const, text: `New project: ${project.name}`, note: '', href: `/portal/projects/${project.id}/`, action: 'Open', dismiss: `project:${project.id}`
 		})),
 		// Events they host or lead, over in the last week, with someone invited still not marked present or absent.
 		...d.events.filter(e => e.start.length > 10 && (e.end ?? e.start) < now.toISOString() && (e.end ?? e.start) > recent && marksAttendance(d, e, person.id) && unmarked(d, e).length).map(e => ({
