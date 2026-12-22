@@ -1,7 +1,7 @@
 <script lang="ts">
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import Select from '$lib/portal/components/Select.svelte';
-	import { db, me, canSee } from '$lib/portal/store';
+	import { db, dismissNotice, me, canSee } from '$lib/portal/store';
 	import EventCheckIn from './EventCheckIn.svelte';
 	import { isMeeting } from '$lib/portal/meetings';
 	import { runsCheckin } from '$lib/portal/actions';
@@ -59,6 +59,13 @@
 	$: sheet = portalEvents.find(event => event.id === checkinEvent);
 	$: adds = addsEvents($db, person);
 
+	// Google does not say who has added a calendar, so the portal goes by "I've added it", here or on the setup page.
+	$: hasAdded = new Set((person.dismissed ?? []).filter(key => key.startsWith('calendar:')).map(key => key.slice('calendar:'.length)));
+	$: toAdd = data.calendars.filter(calendar => !hasAdded.has(calendar.key));
+	$: added = data.calendars.filter(calendar => hasAdded.has(calendar.key));
+	// Calendars opened in Google from here: the row then asks whether it worked.
+	let opened = new Set<string>();
+
 	// Group the upcoming list by month, or show the day picked on the calendar.
 	$: listed = selected === today ? upcoming : onSelected;
 	$: months = listed.reduce((groups, event) => {
@@ -112,15 +119,31 @@
 			<aside class="side">
 				<section class="p-card cal">
 					<MonthCalendar events={schedule} bind:selected {going} compact />
-					{#if data.calendars.length}
+					{#if toAdd.length}
 						<ul class="p-list cals">
-							{#each data.calendars as calendar (calendar.key)}
+							{#each toAdd as calendar (calendar.key)}
 								<li class="gcal">
-									<span><strong>{calendar.name}</strong><span class="p-small p-muted">{calendar.who}</span></span>
-									<a title="Opens Google Calendar and asks to add this calendar to your own" class="p-btn small" href={calendar.addUrl} target="_blank" rel="noreferrer">Add</a>
+									<span class="name"><strong>{calendar.name}</strong><span class="p-small p-muted">{calendar.who}</span></span>
+									<span class="acts">
+										<a title="Opens Google Calendar and asks to add this calendar to your own" class="p-btn small" href={calendar.addUrl} target="_blank" rel="noreferrer" on:click={() => (opened = new Set([...opened, calendar.key]))}>Add</a>
+										{#if opened.has(calendar.key)}<button type="button" class="p-btn small primary" title="Google doesn’t tell the portal, so say so here" on:click={() => dismissNotice(`calendar:${calendar.key}`)}>I’ve added it</button>{/if}
+									</span>
 								</li>
 							{/each}
 						</ul>
+					{/if}
+					{#if added.length}
+						<details class="cals">
+							<summary>Added calendars<i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+							<ul class="p-list">
+								{#each added as calendar (calendar.key)}
+									<li class="gcal">
+										<span class="name"><strong>{calendar.name}</strong><span class="p-small p-muted">{calendar.who}</span></span>
+										<a title="Opens Google Calendar, in case you want to add it again" class="p-btn small" href={calendar.addUrl} target="_blank" rel="noreferrer"><i class="fa-solid fa-check" aria-hidden="true"></i>Added</a>
+									</li>
+								{/each}
+							</ul>
+						</details>
 					{/if}
 					<p class="p-small p-muted invites">Calendar invites go to {person.inviteEmail || person.email}. <a class="p-link" href="/portal/account/#invites">Change</a></p>
 				</section>
@@ -144,10 +167,17 @@
 	.picked { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 	.picked h2 { margin: 0; }
 	.gcal { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-	.gcal > span { display: flex; flex-direction: column; min-width: 0; }
+	.gcal .name { display: flex; flex-direction: column; min-width: 0; }
+	.gcal .acts { display: flex; flex-shrink: 0; gap: 6px; }
 	.gcal strong { font-weight: 600; }
 	.gcal .p-btn { flex-shrink: 0; }
 	.cals { border-top: 1px solid var(--maia-border); }
+	.cals summary { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; list-style: none; cursor: pointer; font-size: 14px; }
+	.cals summary::-webkit-details-marker { display: none; }
+	.cals summary:hover { background: var(--p-hover); }
+	.cals summary i { font-size: 11px; color: var(--maia-muted); transition: transform 160ms ease; }
+	.cals[open] summary i { transform: rotate(180deg); }
+	@media (prefers-reduced-motion: reduce) { .cals summary i { transition: none; } }
 	.invites { margin: 0; padding: 10px 16px 14px; border-top: 1px solid var(--maia-border); }
 	@media (max-width: 1000px) {
 		.split { grid-template-columns: 1fr; }
