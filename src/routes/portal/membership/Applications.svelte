@@ -452,7 +452,7 @@
 								<textarea class="p-input" bind:value={draft.note} maxlength="2000" aria-label="Your comment on {application.name}"></textarea>
 								<div class="save">
 									<button title={yours && !draft.stance ? 'Take back your rating. Your comment is kept for you.' : 'Save your stance and comment. Other reviewers see them.'} type="submit" class="p-btn primary" disabled={!draft.stance ? !yours : !onOffer(draft.stance) || unchanged(application)}>{yours && !draft.stance ? 'Remove rating' : yours ? 'Save changes' : 'Save review'}</button>
-									{#if yours && unchanged(application)}<span class="p-small p-ok"><i class="fa-solid fa-check" aria-hidden="true"></i> Saved</span>{/if}
+									{#if yours && draft.stance && unchanged(application)}<span class="p-small p-ok"><i class="fa-solid fa-check" aria-hidden="true"></i> Saved</span>{/if}
 								</div>
 							</form>
 
