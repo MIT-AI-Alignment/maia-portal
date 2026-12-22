@@ -14,7 +14,7 @@ import { clock, day, dayKey, longDay, shortDay, when, WEEKDAYS } from './format.
 import { FORMS } from './forms.ts';
 import { rank } from './history.ts';
 import { decided } from './memberApps.ts';
-import { ROLES, can, currentWeek, directsAisf, isExample, slackUrl, roleLabel, standing, type Database, type Person, type PortalEvent, type Project } from './model.ts';
+import { ROLES, can, currentWeek, directsAisf, isExample, slackUrl, roleLabel, standing, type Database, type Feedback, type Person, type PortalEvent, type Project } from './model.ts';
 import { PORTAL_FORMS } from './portalForms.ts';
 import { canSeeProject, leadsProject, onProject } from './projects.ts';
 import { hasPulse, pulseNow, pulses } from './pulse.ts';
@@ -53,7 +53,7 @@ export function narrow(d: Database, person: Person, scope: Scope): Database {
 	};
 	const none: Database = {
 		...shared, people: [], events: d.events.filter(e => e.audience === 'everyone'), rsvps: {}, checkins: {}, posts: [], annotations: [], comments: [], questions: [],
-		cohorts: [], applications: [], forms: [], register: [], standouts: [], reflections: [], switches: [], membership: [], projects: []
+		cohorts: [], applications: [], forms: [], register: [], standouts: [], reflections: [], switches: [], membership: [], projects: [], feedback: []
 	};
 	if (scope.kind === 'public') return none;
 	const projects = d.projects.filter(p => scope.ids.includes(p.id) && (!scope.open || p.visibility === 'members')).map(p => ({
@@ -65,7 +65,9 @@ export function narrow(d: Database, person: Person, scope: Scope): Database {
 	}));
 	const on = new Set(projects.flatMap(p => [...p.leadIds, ...p.contributorIds, ...p.log.map(entry => entry.authorId)]));
 	const events = scope.open ? none.events : d.events.filter(e => e.audience === 'everyone' || (scope.ids.includes(e.projectId ?? '') && e.audience !== 'exec'));
-	return { ...none, projects, events, people: shared.people.filter(p => on.has(p.id)).map(p => ({ ...p, bio: undefined, history: undefined, contactEmail: undefined })) };
+	// What a team's private channel was already told: feedback on its project and comments on its events.
+	const feedback = scope.open ? [] : d.feedback.filter(f => scope.ids.includes(f.projectId ?? '') || events.some(e => e.id === f.eventId && scope.ids.includes(e.projectId ?? '')));
+	return { ...none, projects, events, feedback, people: shared.people.filter(p => on.has(p.id)).map(p => ({ ...p, bio: undefined, history: undefined, contactEmail: undefined })) };
 }
 
 /** The portal's forms and what each asks for, for anyone. Read from the forms themselves, so it is always current. */
@@ -175,6 +177,12 @@ function membership(d: Database, person: Person, scope: Scope, origin: string, w
 	].join('\n');
 }
 
+/** Feedback on a project or comments on an event, newest first. */
+function remarks(d: Database, list: Feedback[], heading: string): string[] {
+	const name = names(d);
+	return list.length ? [`${heading}, ${list.length} in all:`, ...list.slice(0, 15).map(f => `- ${f.at}, ${f.authorId ? name(f.authorId) : 'anonymous'}: ${cut(f.text, 500)}`)] : [];
+}
+
 /** The projects that can be seen from here, or one in full. */
 function projects(d: Database, person: Person, scope: Scope, origin: string, wanted?: string, now = new Date()): string {
 	const name = names(d);
@@ -201,6 +209,7 @@ function projects(d: Database, person: Person, scope: Scope, origin: string, wan
 		...(byTerm.size > 1 ? [`Hours by term: ${[...byTerm].map(([term, some]) => `${term}: ${each(some)}`).join('; ')}.`] : []),
 		...(hasPulse(p) ? [`Status, the summary the project writes twice a month: ${pulseNow(p, now).late ? `the one due ${pulseNow(p, now).due} is late` : `the next is due ${pulseNow(p, now).due}${pulseNow(p, now).written ? ', already written' : ''}`}.`] : []),
 		...pulses(p).slice(0, 6).map(one => `- Status for ${one.due}, ${name(one.by)}: ${cut(one.text, 600)}`),
+		...remarks(d, d.feedback.filter(f => f.projectId === p.id), 'Feedback'),
 		'Latest activity:', ...entries.slice(0, 15).map(entry => `- [entry ${entry.id}] ${entry.date}, ${name(entry.authorId)}${entry.hours ? `, ${entry.hours} h` : ''}: ${cut(entry.text, 200)}`)
 	];
 	for (const page of p.pages.slice(0, 8)) lines.push(page.kind === 'notes' ? `Page "${page.title}": ${cut(page.body ?? '', 2500)}` : [
@@ -242,10 +251,11 @@ function events(d: Database, person: Person, origin: string, past: boolean, aske
 		.sort((a, b) => (past ? b.start.localeCompare(a.start) : a.start.localeCompare(b.start)));
 	const came = (e: PortalEvent) => (past && can(person.role, 'register') && d.checkins[e.id]?.length ? `. ${d.checkins[e.id].length} checked in` : '');
 	const only = words && list.length <= 2 ? list.map(e => eventPeople(d, person, e.id, now)).filter(Boolean) : [];
+	const said = words && list.length <= 5 ? list.flatMap(e => remarks(d, d.feedback.filter(f => f.eventId === e.id), `Comments on ${e.title}`)) : [];
 	const oldest = past ? side.map(e => e.start).sort()[0] : undefined;
 	return [
 		...(list.length > 30 ? [`${list.length} in all, 30 listed.`] : []),
-		list.slice(0, 30).map(e => eventLine(d, e) + came(e)).join('\n') || 'None.', ...only,
+		list.slice(0, 30).map(e => eventLine(d, e) + came(e)).join('\n') || 'None.', ...only, ...said,
 		...(oldest ? [`Events on record go back to ${longDay(oldest)}.`] : []), `All events: ${origin}/portal/events/`
 	].join('\n');
 }

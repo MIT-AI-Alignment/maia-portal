@@ -29,6 +29,7 @@ const OWNED: { [K in keyof Database]: Database[K] extends unknown[] ? (row: Data
 	switches: s => ex(s.personId, s.from, s.to),
 	membership: m => ex(m.id, m.personId),
 	meetings: m => ex(m.a, m.b),
+	feedback: f => f.example === true,
 	// Projects and rounds are shared rows, split field by field below.
 	projects: () => false,
 	rounds: () => false,

@@ -169,12 +169,12 @@ const PERIOD = {
 /** What each look-up covers, page by page. */
 const LOOK_UPS = Object.entries({
 	membership_applications: 'how many are awaiting a decision, reviewed, decided or waiting on facilitators, the past 7 days, who each open one is from and who has reviewed it, each month with outcomes, the acceptance rate and time to a decision. With a name, one application in full: reviews, notes, answers and their past with MAIA, so person_history adds nothing to it.',
-	projects: 'the list, or with a name one project in full: people, hours, its Status (a summary written twice a month), pages and tables, latest activity and entry ids. The list says whose status is late.',
+	projects: 'the list, or with a name one project in full: people, hours, its Status (a summary written twice a month), feedback people left on it, pages and tables, latest activity and entry ids. The list says whose status is late.',
 	hours: 'hours by person and by project over a period, or one person\'s with a name.',
 	recent_activity: 'what people logged, newest first, the last two weeks unless given dates. name is a person or project.',
 	people: 'counts by role, or people by name, role (Exec, Organizer, Member, Fellow) or title. A name gives the profile: studies, bio, involvement by term, projects, AISF and meeting attendance, last visit.',
 	events: 'the next 60 days with event ids, or a period, or a word from the title as name, which also says who is going.',
-	past_events: 'the same for events already held, with who checked in.',
+	past_events: 'the same for events already held, with who checked in, and with a name the comments people left. Nobody can tell who wrote an anonymous comment or piece of feedback, so never guess.',
 	member_meetings: 'member meetings coming and held, and which members are behind on them.',
 	aisf: 'cohorts, how many came each week, AISF applications and earlier terms.',
 	aisf_ratings: 'how fellows rated AISF each week, content and facilitation, over all and by cohort. With a cohort or facilitator as name, or a week, also what fellows wrote and the facilitators\' reflections. This is the measure of engagement and quality.',

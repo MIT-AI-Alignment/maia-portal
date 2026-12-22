@@ -10,6 +10,8 @@
 	import { can } from '../model';
 	import { attendanceHref } from '../attendanceNow';
 	import { editing } from '../eventEdit';
+	import FeedbackBox from './FeedbackBox.svelte';
+	import { takesComments } from '../feedback';
 	import { day, dayNumber, monthShort, time } from '../format';
 	import { AUDIENCE_LABEL } from '../schedule';
 
@@ -28,6 +30,9 @@
 	export let detailed = true;
 	/** False where the list holds sessions that are not the reader's own, as on the Operations page. */
 	export let own = true;
+	/** Offers the event's comments under its details. `opened`: they start open and the row is scrolled to. */
+	export let comments = false;
+	export let opened = false;
 
 	$: past = (event.end ?? event.start) < new Date().toISOString();
 	$: going = !!$me && ($db.rsvps[event.id] ?? []).includes($me.id);
@@ -43,6 +48,10 @@
 	// facilitators) gets a Take attendance button beside the others, from an hour before it starts.
 	$: take = $me ? attendanceHref($db, $me, event) : '';
 	let open = false;
+	$: talks = comments && takesComments(event);
+	$: said = talks ? $db.feedback.filter(item => item.eventId === event.id).length : 0;
+	let talking = opened;
+	const reveal = (row: HTMLElement) => { if (opened) row.scrollIntoView({ block: 'center' }); };
 	$: start = time(event.start);
 	$: hours = start ? start + (event.end ? '–' + time(event.end) : '') : 'All day';
 	$: details = [
@@ -54,7 +63,7 @@
 	$: tags = chips ? [host, event.audience !== 'everyone' && event.source !== 'aisf' ? AUDIENCE_LABEL[event.audience] : ''].filter(Boolean) : [];
 </script>
 
-<div class="fit"><div class="event" class:past class:bare={lead === 'none'} class:chips>
+<div class="fit" use:reveal><div class="event" class:past class:bare={lead === 'none'} class:chips>
 	{#if lead === 'none'}{:else if lead === 'date'}
 		<div class="lead date" aria-hidden="true"><span>{monthShort(event.start)}</span><strong class="p-num">{dayNumber(event.start)}</strong></div>
 	{:else}
@@ -77,7 +86,10 @@
 				{#each event.readings as item}<li class="p-cut">{#if item.url}<a class="p-link out" href={item.url} target="_blank" rel="noopener">{item.title}</a>{:else}{item.title}{/if}</li>{/each}
 			</ol>
 		{/if}
-		{#if photos}<div class="p-small photos"><a class="p-link" href={photos} target="_blank" rel="noopener" title="Opens the photo folder in MAIA’s drive. Make a folder with the event’s name and date, and put the photos in it.">Add photos</a></div>{/if}
+		{#if photos || talks}<div class="p-small under">
+			{#if talks}<button type="button" class="p-link said" aria-expanded={talking} title="{said ? 'Read the comments or add yours' : 'Say something about this event'}. The team that runs it sees comments in Slack." on:click={() => (talking = !talking)}><i class="fa-regular fa-comment" aria-hidden="true"></i>{said ? `${said} ${said === 1 ? 'comment' : 'comments'}` : 'Comment'}</button>{/if}
+			{#if photos}<a class="p-link" href={photos} target="_blank" rel="noopener" title="Opens the photo folder in MAIA’s drive. Make a folder with the event’s name and date, and put the photos in it.">Add photos</a>{/if}
+		</div>{/if}
 	</div>
 	{#if event.source === 'portal'}
 		<div class="side">
@@ -122,6 +134,9 @@
 			{/each}
 		</ul>
 	{/if}
+	{#if talks && talking && $me}
+		<div class="talk" transition:slide={{ duration: 220, easing: cubicOut }}><FeedbackBox about={{ event }} person={$me} /></div>
+	{/if}
 </div></div>
 
 <style>
@@ -137,7 +152,11 @@
 	.date strong { font-size: 18px; font-weight: 600; color: var(--maia-ink); }
 	.title { font-weight: 600; }
 	.title a:hover { color: var(--maia-accent); }
-	.photos { margin-top: 4px; }
+	.under { display: flex; gap: 14px; margin-top: 4px; }
+	.said { display: inline-flex; align-items: center; gap: 5px; color: var(--maia-accent); }
+	.said i { font-size: 11px; }
+	.talk { max-width: 640px; grid-column: 2 / -1; padding: 6px 0 4px; }
+	.bare .talk { grid-column: 1 / -1; }
 	.description { margin-top: 2px; }
 	.readings li { display: list-item; }
 	.readings { margin: 4px 0 0; padding-left: 18px; list-style: decimal; display: flex; flex-direction: column; gap: 2px; }
@@ -155,7 +174,7 @@
 	.name strong { font-weight: 600; }
 	.who { min-width: 0; }
 	.count { white-space: nowrap; }
-	@media (max-width: 700px) { .sections { grid-column: 1 / -1; } .sections li { grid-template-columns: minmax(0, 1fr) auto; } .who { grid-column: 1 / -1; order: 3; } }
+	@media (max-width: 700px) { .talk { grid-column: 1 / -1; } .sections { grid-column: 1 / -1; } .sections li { grid-template-columns: minmax(0, 1fr) auto; } .who { grid-column: 1 / -1; order: 3; } }
 	/* In a narrow box (a phone, home's side column) the RSVP or check-in goes under the details,
 	   so the title and details get the full width. */
 	.fit { container-type: inline-size; }

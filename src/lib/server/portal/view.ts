@@ -4,12 +4,13 @@ import { can, directsAisf, isExample, mayAnswer, runsOperations } from '../../po
 import { world } from './worlds.ts';
 import { canSee } from '../../portal/actions.ts';
 import { canSeeProject, listsProject, pagesFor } from '../../portal/projects.ts';
+import { readsFeedback } from '../../portal/feedback.ts';
 import type { Database, Person } from '../../portal/model.ts';
 
 export const EMPTY: Database = {
 	people: [], events: [], rsvps: {}, checkins: {}, posts: [], annotations: [], comments: [], questions: [],
 	forecasts: [], polls: [], thanks: [], cohorts: [], applications: [], forms: [], register: [], standouts: [], reflections: [], switches: [], membership: [],
-	projects: [], rounds: [], meetings: []
+	projects: [], rounds: [], meetings: [], feedback: []
 };
 
 export function view(all: Database, me: Person): Database {
@@ -84,6 +85,8 @@ export function view(all: Database, me: Person): Database {
 			if (canSeeProject(project, me)) return [{ ...project, pages: pagesFor(project, me), links: project.links.filter(link => organizer || !link.organizersOnly) }];
 			return listsProject(project, me) ? [{ ...project, log: [], links: [], pages: [], requestIds: [], inactiveIds: [], facts: undefined }] : [];
 		}),
+		// One sent without a name has none stored, so there is none to leave out here.
+		feedback: d.feedback.filter(item => readsFeedback(d, item, me)),
 		rounds: exec ? d.rounds : d.rounds.map(round => ({ ...round, unpaired: [] })),
 		// Your own one-on-ones. Execs also get round pairings, without the details, to see how a round went.
 		meetings: d.meetings.flatMap(m => {

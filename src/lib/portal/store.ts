@@ -18,9 +18,9 @@ import type {
 
 export { canMeet, canSee, cohortSessions, cohortSize, isMitEmail, pairingPool } from './actions';
 
-// Raised when the example data gains records an older copy in the browser would hide (v3: résumés to review).
-const DB_KEY = 'maia-portal:db:v3';
-if (browser) try { localStorage.removeItem('maia-portal:db:v2'); } catch { /* storage refused */ }
+// Raised when the example data gains records an older copy in the browser would hide (v4: feedback).
+const DB_KEY = 'maia-portal:db:v4';
+if (browser) try { localStorage.removeItem('maia-portal:db:v3'); } catch { /* storage refused */ }
 const SESSION_KEY = 'maia-portal:session';
 const API = '/portal/api';
 
@@ -304,6 +304,9 @@ export const removeLogEntry = (id: string, entryId: string) => void run('removeL
 /** Returns a message when the change is refused. */
 export const heartPulse = (id: string, due: string) => run('heartPulse', id, due);
 export const savePulse = (id: string, due: string, words: string, was: string) => run('savePulse', id, due, words, was).error;
+/** Returns a message when it is refused. */
+export const leaveFeedback = (about: Parameters<typeof ACTIONS.leaveFeedback>[1], words: string, named: boolean) => run('leaveFeedback', about, words, named).error;
+export const removeFeedback = (id: string) => void run('removeFeedback', id);
 export const dismissNotice = (key: string) => void run('dismissNotice', key);
 
 export const bookMeeting = (withId: string, at: string, place: string, note: string) => void run('bookMeeting', withId, at, place, note);

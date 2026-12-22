@@ -27,7 +27,7 @@ export const kindFor = (project: Pick<Project, 'name'> | undefined): EventKind =
 	!project ? 'other' : /member meeting|^mm\b/i.test(project.name) ? 'meeting' : /speaker|talk/i.test(project.name) ? 'speaker' : /social|bonding|game|dinner/i.test(project.name) ? 'social' : 'other';
 
 /** An event's kind. One from a MAIA calendar carries none, so it is read from the title. */
-const kindOf = (event: PortalEvent): EventKind => event.kind ?? kindFor({ name: event.title });
+export const kindOf = (event: PortalEvent): EventKind => event.kind ?? kindFor({ name: event.title });
 
 /** Where this year's event photos go in MAIA's shared drive: the MAIA Photos 2026-27 folder, where speaker events
  * have a folder of their own. Change both when the next year's folders are made. */

@@ -12,6 +12,6 @@ export const TABLES: Record<keyof Database, Table> = {
 	applications: { key: ['id'] }, forms: { key: ['id'] }, register: { key: ['personId', 'week'] }, standouts: { key: ['personId', 'week'] }, reflections: { key: ['id'] },
 	switches: { key: ['id'], newestFirst: true }, membership: { key: ['id'], newestFirst: true },
 	projects: { key: ['id'], newestFirst: true }, rounds: { key: ['id'], newestFirst: true },
-	meetings: { key: ['id'], newestFirst: true }
+	meetings: { key: ['id'], newestFirst: true }, feedback: { key: ['id'], newestFirst: true }
 };
 export const NAMES = Object.keys(TABLES) as (keyof Database)[];

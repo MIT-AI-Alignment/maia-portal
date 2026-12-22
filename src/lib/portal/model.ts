@@ -487,6 +487,17 @@ export type LogEntry = {
 /** One of a project's twice-monthly summaries, shown as Status (pulse.ts). `due` is the date it was for, `by` and `at` who saved it last and when, `hearts` who hearted it. */
 export type Pulse = { due: string; text: string; by: string; at: string; hearts?: string[] };
 
+/** Feedback on a project or a comment on an event (feedback.ts). Without a name there is no `authorId`, and `at` is only the day,
+ * so that nothing kept says who wrote it. `eventTitle` and `audience` are copied from an event on MAIA's calendars. */
+export type Feedback = {
+	id: string; projectId?: string; eventId?: string; eventTitle?: string; audience?: Audience;
+	authorId?: string; text: string; at: string;
+	/** Written by an example account. */
+	example?: true;
+};
+/** The most one holds, in characters. */
+export const FEEDBACK_LENGTH = 2000;
+
 // A project can grow pages of its own: notes, a table, or a form whose answers land in a table.
 export const COLUMN_TYPES = { text: 'Short text', long: 'Long text', number: 'Number', date: 'Date', check: 'Checkbox', choice: 'Choice' } as const;
 export type ColumnType = keyof typeof COLUMN_TYPES;
@@ -661,6 +672,7 @@ export type Database = {
 	projects: Project[];
 	rounds: PairingRound[];
 	meetings: Meeting[];
+	feedback: Feedback[];
 };
 
 /** Example records for trying the portal: people whose id starts "example-" and the cohort "Example".

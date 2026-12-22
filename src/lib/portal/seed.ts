@@ -427,6 +427,10 @@ export function seed(): Database {
 				airtable: { emailedAt: '2026-11-05' }
 			}
 		],
-		projects, rounds, meetings
+		projects, rounds, meetings,
+		feedback: [
+			{ id: 'fb2', eventId: 'e-capstone', authorId: 'azhou', text: 'Loved the short talks. Five more minutes for questions after each one would help.', at: '2026-12-02' },
+			{ id: 'fb1', eventId: 'e-capstone', text: 'The back half of the room could not hear without a microphone.', at: '2026-12-01' }
+		]
 	} satisfies Database);
 }

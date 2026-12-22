@@ -27,6 +27,7 @@
 	import { dayKey, shortDay } from '$lib/portal/format';
 	import ProjectStatus from '$lib/portal/components/ProjectStatus.svelte';
 	import { hasPulse } from '$lib/portal/pulse';
+	import FeedbackBox from '$lib/portal/components/FeedbackBox.svelte';
 	import FoodList from '$lib/portal/components/FoodList.svelte';
 	import { fromHtml } from '$lib/portal/rich';
 
@@ -365,6 +366,11 @@
 						</ul>
 					</section>
 				{/if}
+
+				{#if project.status === 'active'}{#key project.id}<section class="p-card" id="feedback">
+					<header><h2>Feedback</h2></header>
+					<div class="p-pad"><FeedbackBox about={{ projectId: project.id }} {person} /></div>
+				</section>{/key}{/if}
 				</div>
 
 				<div class="p-stack">
@@ -372,7 +378,7 @@
 					{#if sessions.length}
 						<section class="p-card">
 							<header><h2>Sessions</h2></header>
-							<ul class="p-list">{#each sessions as event (event.id)}<li><EventRow {event} /></li>{/each}</ul>
+							<ul class="p-list">{#each sessions as event (event.id)}<li><EventRow {event} comments /></li>{/each}</ul>
 						</section>
 					{/if}
 					{#if mine && project.status === 'active' && !automatic(project)}

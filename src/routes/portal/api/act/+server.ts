@@ -1,14 +1,15 @@
 // One change from a signed-in person: run the action against the real database
 // and send back their view of the result.
 import { error, json } from '@sveltejs/kit';
-import { configured } from '$lib/server/portal/db';
+import { configured, sql } from '$lib/server/portal/db';
 import { sessionPerson } from '$lib/server/portal/session';
 import { Refused, perform } from '$lib/server/portal/act';
 import { runAtlas } from '$lib/server/portal/atlas';
 import { waitUntil } from '$lib/server/portal/later';
 import { pushNotifications, pushProfile } from '$lib/server/portal/maiaPeople';
+import { calendarEvent } from '$lib/server/portal/feedback';
 import { recordRoleChange } from '$lib/server/portal/roleChanges';
-import { isExample } from '$lib/portal/model';
+import { isExample, type Role } from '$lib/portal/model';
 import { heldTags, newer } from '$lib/server/portal/reply';
 
 // Changes that can make something due for someone else: Atlas runs straight after them, so a request for cover
@@ -32,6 +33,13 @@ export async function POST({ request, cookies }) {
 	};
 	// A role change goes on record in MAIA People first; if it cannot be recorded, it is not made (roleChanges.ts).
 	if (name === 'setRole' && Array.isArray(args)) await recordRoleChange(personId, args).catch(refused);
+	// A comment on an event from a Google calendar: what the event is comes from the calendar and not from the browser.
+	const about = name === 'leaveFeedback' && Array.isArray(args) ? (args[0] as { event?: { id?: unknown } } | null)?.event : undefined;
+	if (about) {
+		const id = String(about.id ?? '');
+		const [person] = await sql()<{ role: Role }[]>`select role from portal.people where id = ${personId}`;
+		args[0] = { event: (await calendarEvent(isExample(personId) ? null : person?.role ?? null, id)) ?? { id } };
+	}
 	const { state, changed } = await perform(personId, name, args, nonce).catch(refused);
 	if (changed && PROMPT.has(name) && !isExample(personId)) waitUntil(runAtlas({ send: true }).catch(problem => console.error('Atlas run after a change failed', problem)));
 	// MAIA People holds dietary restrictions, class year and graduation year; a change made here goes there too.
