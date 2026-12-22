@@ -21,6 +21,7 @@ type Table = {
 	/** Columns worked out from more than one answer. `from` is null when the answers are unsigned. */
 	worked?: (answers: Answers, from: Sender | null) => Promise<Record<string, unknown>> | Record<string, unknown>;
 };
+const placeOf = (from: Sender) => [from.role && ROLES[from.role].label, from.year, from.course].filter(Boolean).join(', ');
 const theirs = (column: string) => async (answers: Answers) => {
 	const id = await idOf(answers.email);
 	return id ? { [column]: id } : {};
@@ -42,7 +43,7 @@ const TABLES: Record<string, Table> = {
 			upfront: 'fldpG3qAOQHoaHMDE', by: 'fldjix2VEdVHRtSAG', travel: 'fldeJUrDLG7mJJWz8', more: 'fldA0mqr3s5QiIbHW', wait: 'fldTIs0SFlxAb3X8Z'
 		},
 		// Their place in MAIA, which the portal knows.
-		worked: (_, from) => (from?.role ? { fldg2phh3ajzlTf5t: [ROLES[from.role].label, from.year, from.course].filter(Boolean).join(', ') } : {})
+		worked: (_, from) => (from?.role ? { fldg2phh3ajzlTf5t: placeOf(from) } : {})
 	},
 	// CBAI's table, shared with AISST: both groups' requests are handled there.
 	compute: {
@@ -70,6 +71,11 @@ const TABLES: Record<string, Table> = {
 	'member-referral': {
 		table: 'tblRMRjTyw8IwFF3C', name: 'fld2H5Q5c28m7imC1', email: 'fldlB4JZuHXrhlosO', maiaId: 'fldqKpdP7nYtC83z1', preset: { fldrb0s7TuwMCfbQx: 'New' },
 		fields: { name: 'fldQFXDgQL6VhJ6lD', email: 'fldqbx5CkECOD3JsY', how: 'fld821UA30CIxyLVk', why: 'fldjecBwP5wNesOXC' }, worked: theirs('fldjXWsaCnCwTn9X1')
+	},
+	organizing: {
+		table: 'tblvxmv3CfqofmBeh', name: 'fldEXIe3QkxQ3s9xS', email: 'fld0Ay4DlvdCP3X2V', maiaId: 'flddavvELHT9qNwU2', preset: { fldugDHv93qRdVtj8: 'Not Yet' },
+		fields: { organizer: 'fldhbk8LLou5R0RrZ', note: 'fldXrodwntyNMbN5t' },
+		worked: (answers, from) => ({ fldloNIKM0GREAmd7: ticked(answers.projects).join('\n'), ...(from?.role ? { fldnbnEDJoSXX2G8j: placeOf(from) } : {}) })
 	},
 	support: {
 		table: 'tblLe6zTPDwPW3oS1', name: 'fldUpwhNBa4k4bC17', email: 'fldK7QQshPDBQDzhI', preset: { fld8BkYU04H47N0BN: 'New' },
@@ -122,6 +128,15 @@ export async function saveAnswers(formId: string, person: Sender, answers: Answe
 	});
 	if (!response.ok) throw new Error(`Airtable responded ${response.status}`);
 	return ((await response.json()) as { id: string }).id;
+}
+
+/** Says on an organizing interest row how the person and exec were put in touch (organizing.ts). */
+export async function noteReached(record: string, how: 'Slack' | 'Email', conversation?: string) {
+	const response = await fetch(`https://api.airtable.com/v0/${BASE}/${TABLES.organizing.table}/${record}`, {
+		method: 'PATCH', headers: headers(), signal: AbortSignal.timeout(15000),
+		body: JSON.stringify({ fields: { fldugDHv93qRdVtj8: how, ...(conversation ? { fld0lp9tMallzlcWl: conversation } : {}) } })
+	});
+	if (!response.ok) throw new Error(`Airtable responded ${response.status}`);
 }
 
 /** Adds one file to a row sent within the last hour. False when the row is older, full, or another person's.

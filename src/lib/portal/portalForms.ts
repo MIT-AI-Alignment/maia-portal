@@ -2,7 +2,7 @@
 // answer. The page draws a form from this, and the server checks the answers against it again before writing
 // them to Airtable (src/lib/server/portal/forms.ts, which says where each answer goes). Name and email are
 // not asked of anyone signed in. Support is also open to people who are not, and asks them.
-import { can, type Role } from './model.ts';
+import { can, isExample, type Project, type Role } from './model.ts';
 
 export type FormField = {
 	id: string;
@@ -23,6 +23,8 @@ export type FormField = {
 	past?: boolean;
 	/** For a date: no earlier than today, or than another question's answer. */
 	from?: string;
+	/** Offers MAIA's live projects by name, ahead of `options` (`withProjects`). */
+	projects?: boolean;
 	/** A heading above it, where a long form starts a new part. */
 	part?: string;
 };
@@ -50,6 +52,8 @@ const missing = (answers: Answers) => [NO_ACCOUNT, EARLIER].some(request => tick
 export const STAYING = ['Yes', 'Taking the semester off', 'Leaving MAIA'];
 export const SECTIONS = ['In the office', 'On campus', 'Either'];
 export const HELP = ['Speaker events', 'Socials', 'AISF curriculum', 'Research projects', 'Outreach and recruiting', 'Operations'];
+/** On the organizing interest form, for someone with no project in mind. */
+export const NOT_SURE = "I'm not sure yet";
 const staying = (answers: Answers) => answers.staying === 'Yes';
 const leaving = (answers: Answers) => !!answers.staying && answers.staying !== 'Yes';
 
@@ -144,6 +148,15 @@ export const PORTAL_FORMS: Record<string, PortalForm> = {
 			{ id: 'help', label: 'What could MAIA do for you this spring?', type: 'text', optional: true, when: staying }
 		]
 	},
+	// Atlas then opens a conversation between them and exec (server/portal/organizing.ts).
+	organizing: {
+		title: 'Help with MAIA', send: 'Send to exec', sent: 'Sent to exec',
+		fields: [
+			{ id: 'projects', label: 'What do you want to help with?', type: 'checks', projects: true, options: [NOT_SURE] },
+			{ id: 'organizer', label: 'Are you interested in becoming an organizer for MAIA?', type: 'switch', options: ['Yes', 'Maybe', 'No'] },
+			{ id: 'note', label: 'Anything you want exec to know?', type: 'text', optional: true }
+		]
+	},
 	'aisf-referral': {
 		title: 'Refer someone to AISF', send: 'Send referral', sent: 'Referral sent',
 		fields: [
@@ -188,6 +201,15 @@ export const PORTAL_FORMS: Record<string, PortalForm> = {
 	}
 };
 
+/** The projects someone can offer to help with: live ones everyone in the portal may see, by name. */
+export const helpable = <T extends Pick<Project, 'id' | 'name' | 'status' | 'tool' | 'visibility'>>(projects: T[]): T[] =>
+	projects.filter(p => p.status === 'active' && (!p.tool || p.tool === 'aisf') && p.visibility !== 'exec' && p.visibility !== 'private' && !isExample(p.id)).sort((a, b) => a.name.localeCompare(b.name));
+/** The form with those projects among its choices. */
+export const withProjects = (form: PortalForm, projects: Parameters<typeof helpable>[0]): PortalForm =>
+	form.fields.some(field => field.projects)
+		? { ...form, fields: form.fields.map(field => (field.projects ? { ...field, options: [...new Set([...helpable(projects).map(p => p.name), ...(field.options ?? [])])] } : field)) }
+		: form;
+
 /** Whether someone may send it: their role, or undefined when they are not signed in. */
 export const mayFill = (form: PortalForm, role: Role | undefined) =>
 	form.draft ? can(role, 'approvals') : role ? !form.members || can(role, 'jobs') : !!form.open;
@@ -224,7 +246,7 @@ export function problems(form: PortalForm, answers: Answers, today: string, gues
 		const answer = (answers[field.id] ?? '').trim();
 		const from = field.from === 'today' ? earliest : field.from ? answers[field.from] ?? '' : '';
 		if (!answer) {
-			if (!field.optional) found[field.id] = { date: 'Choose a date', pick: 'Choose one', checks: 'Choose at least one', agree: 'Tick this to send' }[field.type as string] ?? 'Fill this in';
+			if (!field.optional) found[field.id] = { date: 'Choose a date', pick: 'Choose one', switch: 'Choose one', checks: 'Choose at least one', agree: 'Tick this to send' }[field.type as string] ?? 'Fill this in';
 		} else if (field.type === 'money' && money(answer) === null) found[field.id] = 'Enter an amount, such as 42.50';
 		else if (field.type === 'date' && (!realDate(answer) || (field.past && answer > today))) found[field.id] = 'Choose a date up to today';
 		else if (field.type === 'date' && answer < from) found[field.id] = field.from === 'today' ? 'Choose a date from today on' : 'This is before the first day';

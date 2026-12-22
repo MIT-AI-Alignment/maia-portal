@@ -9,15 +9,15 @@
 	import Select from '$lib/portal/components/Select.svelte';
 	import DateField from '$lib/portal/components/DateField.svelte';
 	import { dayKey } from '$lib/portal/format';
-	import { me } from '$lib/portal/store';
-	import { asked, FILE_LIMIT, FILES_MOST, fileType, mayFill, money, PORTAL_FORMS, problems, ticked, type Answers, type FormField, type PortalForm } from '$lib/portal/portalForms';
+	import { db, me } from '$lib/portal/store';
+	import { asked, FILE_LIMIT, FILES_MOST, fileType, mayFill, money, helpable, PORTAL_FORMS, problems, ticked, withProjects, type Answers, type FormField, type PortalForm } from '$lib/portal/portalForms';
 
 	type Attached = { key: number; name: string; size: number; blob: Blob; type: string; preview: string; sent: boolean; problem: string };
 
 	const formOf = (name: string) => (Object.hasOwn(PORTAL_FORMS, name) ? PORTAL_FORMS[name] : null);
 	$: id = $page.params.form ?? '';
 	$: form = formOf(id);
-	$: open = form && mayFill(form, $me?.role) ? form : null;
+	$: open = form && mayFill(form, $me?.role) ? withProjects(form, $db.projects) : null;
 	$: guest = !$me;
 
 	const blank = (of: PortalForm | null): Answers => Object.fromEntries((of?.fields ?? []).map(field => [field.id, field.start ?? '']));
@@ -25,6 +25,9 @@
 	// The email saying an address has no account links here with that address after the #.
 	const typed = new URLSearchParams($page.url.hash.slice(1)).get('email');
 	if (typed && 'email' in answers) answers.email = typed;
+	// A project's page links here with that project ticked.
+	const chosen = helpable($db.projects).find(project => project.id === $page.url.searchParams.get('project'));
+	if (chosen && 'projects' in answers) answers.projects = chosen.name;
 	// Hidden from people; see api/form.
 	let site = '';
 	let files: Attached[] = [];
@@ -36,6 +39,8 @@
 	// The row the answers went to, once they have: from then on only files are left to send.
 	let record = '';
 	let done = false;
+	// Where exec will talk with someone who offered to help.
+	let reached: 'Slack' | 'Email' | undefined;
 	let node: HTMLFormElement;
 	let count = 0;
 
@@ -111,7 +116,9 @@
 					failed = (await said(response)) ?? 'It could not be sent. Try again.';
 					return;
 				}
-				record = ((await response.json()) as { record: string }).record;
+				const saved = (await response.json()) as { record: string; reached?: 'Slack' | 'Email' };
+				record = saved.record;
+				reached = saved.reached;
 			}
 			for (const file of files.filter(item => !item.sent)) {
 				const query = new URLSearchParams({ record, field: fileField!.id, name: file.name });
@@ -173,6 +180,7 @@
 	{:else if done}
 		<div class="p-head"><h1>{form?.sent}</h1></div>
 		<section class="p-card" aria-live="polite">
+			{#if reached}<p class="reached">{reached === 'Slack' ? 'You have a new Slack conversation with exec.' : `Exec will talk with you by email, at ${address}.`}</p>{/if}
 			<dl>
 				{#each asked(open, answers, guest).map(field => ({ field, text: shown(field) })).filter(row => row.text) as { field, text } (field.id)}
 					<div><dt>{field.label}</dt><dd class:p-num={field.type === 'money'}>{text}</dd></div>
@@ -312,6 +320,7 @@
 	dl div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 12px; padding: 9px 0; }
 	dt { color: var(--maia-muted); }
 	dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+	.reached { margin: 0; padding: 16px 20px 6px; }
 	.after { margin-top: 16px; }
 
 	@media (max-width: 640px) {

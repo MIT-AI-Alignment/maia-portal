@@ -28,6 +28,7 @@
 		'/portal/applications': { title: 'Application review', intro: 'This term’s AISF applications, with each director’s stance, the AI reviews and scores.', book: 'programs' },
 		'/portal/account': { title: 'Account', intro: 'Your status, role, details and notification settings. The handbook link at the top opens its Drive folder. The other tabs have forms, appreciation and your record by term.', book: 'logistics' },
 		'/portal/forms/reimbursement': { title: 'Reimbursement', intro: 'For money you spent for MAIA.', book: 'logistics' },
+		'/portal/forms/organizing': { title: 'Help with MAIA', intro: 'Sending this starts a conversation between you and exec, on Slack or by email.', book: 'roles' },
 		'/portal/forms/travel': { title: 'Conference travel', intro: 'For MAIA funding to attend an AI safety conference.', book: 'logistics' },
 		'/portal/forms/compute': { title: 'Compute', intro: 'GPUs and API credits for AI safety research, paid for by CBAI.', book: 'logistics' },
 		'/portal/checks': { title: 'Checks', intro: 'Whether everything the MAIA portal relies on is connected. Exec only.', book: 'logistics' }
