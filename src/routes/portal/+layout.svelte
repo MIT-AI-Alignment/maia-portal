@@ -327,7 +327,6 @@
 		<ProfileCard />
 		<EventModal />
 		<HoverCard />
-		<DutyFlags />
 		<ConfirmModal />
 		<Tour bind:this={tour} bind:available={guided} />
 		<Welcome bind:this={welcome} bind:available={welcomes} canTour={() => tour.ready()} onTour={() => tour.start()} />
@@ -438,6 +437,7 @@
 				{#if data.portal?.viewingAs}
 					<p class="p-viewas" role="status"><i class="fa-regular fa-eye" aria-hidden="true"></i><span>You're viewing the portal as <strong>{$me.name}</strong> ({ROLES[$me.role].label}). {data.portal.readOnly ? 'This is their real account, so nothing you change here is saved.' : 'Everything here is example data.'}</span> <button title="Stop viewing as this account and go back to your own" type="button" class="p-btn small" on:click={stopViewing}>Back to my account</button></p>
 				{/if}
+				<DutyFlags />
 				{#if $syncError}
 					<p class="p-sync" role="alert">{$syncError} <button title="Hide this message" type="button" class="p-link" on:click={() => syncError.set('')}>Dismiss</button></p>
 				{/if}
