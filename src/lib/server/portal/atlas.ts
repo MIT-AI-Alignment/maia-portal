@@ -283,7 +283,7 @@ async function radarPressed(press: Press, user: string, what: 'is' | 'new' | 'dr
 	const [first] = next as { type?: string; accessory?: object; text?: { text?: string } }[];
 	if (at > 1 && first?.type === 'section' && !first.accessory && first.text?.text && !next.some(one => String(one.block_id ?? '').startsWith('radar:'))) {
 		text = answered(first.text.text, what === 'drop');
-		next.splice(0, 1, ...(text ? [{ ...first, text: { ...first.text, text } }] : []));
+		next.splice(0, 1, ...(text ? [{ ...first, text: { ...first.text, text } } as Block] : []));
 	}
 	const edited = await slack('chat.update', { channel, ts, text: text || (what === 'drop' ? 'Note dropped.' : 'Saved.'), blocks: JSON.stringify(next) });
 	if (!edited.ok) console.error('Slack refused a settled radar note', edited.error);
