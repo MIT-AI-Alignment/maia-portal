@@ -299,7 +299,7 @@ export async function answer(event: SlackEvent) {
 	const person = all?.people.find(p => p.id === id);
 	const scope: Scope = all ? scopeOf(all, person, channel) : { kind: 'public' };
 	if (radar && scope.kind !== 'exec') {
-		await reply("I only take notes from exec here, and the portal doesn't have you as exec. An exec can change that under Admin, Organizers.");
+		await reply("I only take notes from exec here, and the portal doesn't have you as exec. An exec can change that in the portal, under Community, Edit roles.");
 		return;
 	}
 	const scouting = !!person && can(person.role, 'approvals') && (scope.kind === 'exec' || scope.kind === 'own') && radarReady();
