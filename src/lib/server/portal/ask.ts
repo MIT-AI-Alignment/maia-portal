@@ -464,7 +464,7 @@ export async function answer(event: SlackEvent) {
 	const room = typeof about?.channel === 'object' ? about.channel : undefined;
 	const channel: Channel = { id: event.channel, name: room?.name, private: room?.is_private === true, dm };
 	const now = new Date();
-	const lines = [`Today is ${longDay(now)} (${dayKey(now)}).`];
+	const lines = [`Today in Boston is ${longDay(now)} (${dayKey(now)}).`];
 	const all = id && !isExample(id) ? world(await load(sql()), false) : undefined;
 	const person = all?.people.find(p => p.id === id);
 	// Only exec are answered for now, whatever PORTAL_ONLY says about reminders and codes. Take this line out to answer everyone.
