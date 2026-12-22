@@ -58,7 +58,7 @@ const entries: Entry[] = [
 	},
 	{
 		id: '2027-metr', title: 'What will the longest METR time horizon be by September 30?', settles: '2027-09-30',
-		detail: 'The highest 50% time horizon METR has published for any model by September 30, 2027: the length of task, in human working time, that the model completes half the time. METR’s central estimate is used.',
+		detail: 'The highest 50% time horizon METR has published for any model by September 30, 2027: the length of task, in human working time, that the model completes half the time. METR’s central estimate across all its tasks is used, not one for a subset.',
 		today: '40 hours, for GPT-6 Astra, in November 2026. METR puts the doubling time at about 3.6 months, with wide error bars.',
 		ask: { kind: 'number', min: 40, max: 4000, log: true, after: ' hours' }
 	},
