@@ -282,12 +282,12 @@ const RADAR_TOOLS: Anthropic.Tool[] = [
 		input_schema: { type: 'object', additionalProperties: false, required: ['row', 'email'], properties: { row: { type: 'string' }, email: { type: 'string' } } }
 	}
 ];
-/** What a reaction from Atlas means. Eyes and the green check are added without Claude: when a message is taken up, and
+/** What a reaction from Atlas means. Eyes and the green check are added without Claude: when an answer is slow, and
  * when something asked for has been done. Needs the scope reactions:write; without it Atlas answers in words alone. */
 const REACTIONS = { compliment: 'purple_heart', noted: '+1' } as const;
 const REACT: Anthropic.Tool = {
 	name: 'react',
-	description: 'Reacts to the message you are answering. compliment, a purple heart: they thank or praise you. noted, a thumbs up: they tell you something that needs no answer, such as a correction, a preference or "ok". Not for questions or requests. A reaction alone is usually enough.',
+	description: 'Reacts to the message you are answering. compliment, a purple heart: they thank or praise you. noted, a thumbs up: they tell you something that needs no answer, such as a correction, a preference or "ok", and you will send no reply. Never noted on a question, a request or a note about a person, since your reply shows you got it. A reaction alone is usually enough.',
 	input_schema: { type: 'object', additionalProperties: false, required: ['kind', 'alone'], properties: { kind: { type: 'string', enum: Object.keys(REACTIONS) }, alone: { type: 'boolean', description: 'True when the reaction is the whole answer, so no message is sent.' } } }
 };
 const STAY_SILENT: Anthropic.Tool = {
@@ -398,13 +398,12 @@ export async function answer(event: SlackEvent) {
 	const reply = (text: string, blocks?: object[]) => slack('chat.postMessage', { channel: event.channel, text, ...(thread ? { thread_ts: thread } : {}), ...(blocks ? { blocks: JSON.stringify(blocks) } : {}), unfurl_links: 'false' });
 
 	const react = (name: string, add = true) => slack(`reactions.${add ? 'add' : 'remove'}`, { channel: event.channel, timestamp: event.ts, name }).then(got => got.ok || got.error === 'already_reacted', () => false);
-	/** One reaction at a time after the eyes: what became of the message takes their place. */
-	const settle = async (name: string) => { clearTimeout(waiting); await looking; const added = await react(name); if (added && looking) await react('eyes', false); return added; };
-	/** Eyes say that Atlas has seen a message whose answer will take a while: when it has to look something up, or when
-	 * nothing has been sent after four seconds. A quick answer goes without. */
+	/** A reaction only says that a message was received, where nothing else shows it yet. So eyes go on when ten seconds
+	 * have passed without a reply, and come off once there is one. */
 	let looking: Promise<boolean> | undefined;
 	let waiting: ReturnType<typeof setTimeout> | undefined;
-	const eyes = () => { clearTimeout(waiting); looking ??= react('eyes'); };
+	const watch = () => { waiting ??= setTimeout(() => { looking = react('eyes'); }, Math.max(0, 10_000 - (Date.now() - began))); };
+	const answeredNow = async () => { clearTimeout(waiting); if (await looking) await react('eyes', false); };
 
 	const began = Date.now();
 	const dm = event.channel_type === 'im';
@@ -430,7 +429,7 @@ export async function answer(event: SlackEvent) {
 	}
 	// In #exec-atlas a message without a mention may not be for Atlas, so its eyes wait until that is known.
 	const unsure = radar && event.type === 'message';
-	if (!unsure) waiting = setTimeout(eyes, Math.max(0, 4000 - (Date.now() - began)));
+	if (!unsure) watch();
 	const scouting = !!person && can(person.role, 'approvals') && (scope.kind === 'exec' || scope.kind === 'own') && radarReady();
 	const mine = all && person ? view(all, person) : undefined;
 	// The events on MAIA's Google calendars, which the portal shows beside its own.
@@ -456,7 +455,6 @@ export async function answer(event: SlackEvent) {
 	let links: object[] = [];
 	const visuals: object[] = [];
 	const found: Shown[] = [];
-	let noted = false;
 	/** The tools about people exec have met, which read and write MAIA People. */
 	const scout = async (call: Anthropic.ToolUseBlock): Promise<string> => {
 		if (!scouting || !person) return 'That is only for exec.';
@@ -470,13 +468,12 @@ export async function answer(event: SlackEvent) {
 			filed = await saveNote({ name: person.name, slack: event.user! }, call.input as Parameters<typeof saveNote>[1], from, now, few);
 		} else filed = call.name === 'person_history' ? await findPerson(call.input as Parameters<typeof findPerson>[0], few) : await addAddress(call.input as Parameters<typeof addAddress>[0], few);
 		if (filed.shown) found.push(filed.shown);
-		if (call.name === 'save_person_note') noted = true;
 		return filed.text;
 	};
 	/** Runs one tool Claude asked for, and gives back what it is told. */
 	const run = async (call: Anthropic.ToolUseBlock): Promise<string> => {
 		if (RADAR_TOOLS.some(tool => tool.name === call.name)) return scout(call);
-		if (call.name === 'react') return 'Done, unless Slack refused it. Now reply in a few words.';
+		if (call.name === 'react') return (call.input as { kind?: string }).kind === 'noted' ? 'Not added, because this message gets a reply.' : 'Done, unless Slack refused it. Now reply in a few words.';
 		if (call.name === 'add_buttons') {
 			const made = linkButtons((call.input as { buttons: LinkButton[] }).buttons);
 			if (typeof made === 'string') return made;
@@ -541,12 +538,11 @@ export async function answer(event: SlackEvent) {
 			const response = await client.messages.create({ model: MODEL, max_tokens: 4000, output_config: { effort: 'low' }, system, tools, messages });
 			const calls = response.content.filter((block): block is Anthropic.ToolUseBlock => block.type === 'tool_use');
 			if (calls.some(call => call.name === 'stay_silent')) return;
-			if (calls.some(call => call.name !== 'react')) eyes();
-			else if (round === 1 && response.stop_reason !== 'tool_use') clearTimeout(waiting);
-			const reaction = calls.find(call => call.name === 'react')?.input as { kind: keyof typeof REACTIONS; alone?: boolean } | undefined;
-			if (reaction && REACTIONS[reaction.kind]) {
-				if ((await settle(REACTIONS[reaction.kind])) && reaction.alone && calls.length === 1) return;
-			}
+			watch();
+			const kind = (calls.find(call => call.name === 'react')?.input as { kind?: keyof typeof REACTIONS } | undefined)?.kind;
+			// A thumbs up stands in for a reply, so it never goes on a message that gets one.
+			if (kind === 'noted' && calls.length === 1 && await react(REACTIONS.noted)) return;
+			if (kind === 'compliment' && (await react(REACTIONS.compliment)) && calls.length === 1 && (calls[0].input as { alone?: boolean }).alone) return;
 			if (response.stop_reason === 'tool_use' && calls.length && round < ROUNDS) {
 				messages.push({ role: 'assistant', content: response.content });
 				// One after another: two new people added at once would be given the same MAIA ID.
@@ -560,7 +556,6 @@ export async function answer(event: SlackEvent) {
 				messages.push({ role: 'user', content: [...results, ...(calls.every(call => BESIDE.includes(call.name)) ? [{ type: 'text' as const, text: '<note>Nothing has been sent yet. Now write the whole reply, starting with the answer itself.</note>' }] : [])] });
 				continue;
 			}
-			if (noted) await settle(REACTIONS.noted);
 			let text = undashed(response.content.flatMap(block => (block.type === 'text' ? [block.text] : [])).join('\n').trim());
 			const people = together(found);
 			if (!links.length) {
@@ -581,8 +576,9 @@ export async function answer(event: SlackEvent) {
 			return;
 		}
 	} catch (problem) {
-		clearTimeout(waiting);
 		console.error('Atlas could not answer', problem);
 		await reply(`Sorry, I couldn't answer just now. Try again in a minute, or email ${EXEC}.`);
+	} finally {
+		await answeredNow();
 	}
 }
