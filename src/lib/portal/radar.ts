@@ -113,6 +113,24 @@ export const escaped = (text: string) => text.replace(/&/g, '&amp;').replace(/</
 const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
 const said = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
 
+/** Words alone, to tell whether a quote was really written: he'd and he would are the same. */
+const spoken = (text: string) => ` ${text.toLowerCase().replace(/&amp;/g, '&').replace(/[\u2018\u2019]/g, "'").replace(/n't\b/g, ' not').replace(/'d\b/g, ' would').replace(/'ll\b/g, ' will').replace(/'re\b/g, ' are').replace(/'ve\b/g, ' have').replace(/'m\b/g, ' am').replace(/'s\b/g, ' is').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+const QUOTE = /[\u201c"]([^\u201c\u201d"]+)[\u201d"]/g;
+/** What is wrong with a note, or nothing. It has to quote whoever wrote it, word for word but for what is in square
+ * brackets, and outside the quotes it may not guess at he or she. `wrote` is what they wrote. */
+export function misquoted(note: string, wrote: string[]): string | undefined {
+	const quotes = [...note.matchAll(QUOTE)].map(match => match[1]);
+	if (!quotes.length) return 'it has no quote. Put their own words in double quotes, with who said it and about whom around them.';
+	const said = wrote.map(spoken);
+	for (const quote of quotes) for (const part of quote.split(/\[[^\]]*\]|\u2026|\.{3}/)) {
+		const words = spoken(part);
+		if (words.trim() && !said.some(text => text.includes(words))) return `they did not write "${part.trim()}". Quote only words they wrote, in order, and put anything else in square brackets or outside the quotes.`;
+	}
+	if (/\b(he|she|him|her|his|hers)\b/i.test(note.replace(QUOTE, ''))) return 'outside the quotes it says he or she. Use the name, or they.';
+}
+/** What one person wrote in the conversation Claude is given, where each message is headed with its writer's name and the time. */
+export const wroteIn = (turns: string[], name: string) => turns.flatMap(turn => turn.split(/\n(?=\[[^\]\n]+\]\n)|\n\n(?=[(<])/).filter(part => part.trimStart().startsWith(`[${name},`)).map(part => part.slice(part.indexOf(']') + 1).trim()));
+
 type Block = Record<string, unknown>;
 const section = (text: string): Block => ({ type: 'section', text: { type: 'mrkdwn', text: cut(text, 2900) } });
 export const button = (label: string, id: string, extra: object): object => ({ type: 'button', text: { type: 'plain_text', text: cut(label, 75) }, action_id: id, ...extra });
