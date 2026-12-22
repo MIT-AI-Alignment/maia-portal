@@ -7,8 +7,8 @@
 // When neither says, it says so and points to exec@. A change someone asks for (log hours, RSVP) comes back as a
 // button, and is made when they press it (atlas.ts, `pressed`), by the portal's own rules.
 // Needs, on top of Atlas's reminder scopes: app_mentions:read, im:history, channels:history and groups:history (to
-// read the thread being answered), channels:read and groups:read (which channel it is), and the events app_mention
-// and message.im. PORTAL_ONLY limits who it answers.
+// read the thread being answered), channels:read and groups:read (which channel it is), and the events app_mention,
+// message.im and message.groups (every message in #exec-radar, radar.ts). PORTAL_ONLY limits who it answers, except there.
 import Anthropic from '@anthropic-ai/sdk';
 import { env } from '$env/dynamic/private';
 import { load, sql } from './db.ts';
@@ -21,10 +21,12 @@ import { notices } from '../../portal/notices.ts';
 import { CHANGES, formLines, lookUp, narrow, propose, scopeOf, type AskedDeed, type Change, type Channel, type LookUp, type Scope } from '../../portal/askAtlas.ts';
 import { graphic, inWords, type Graphic } from '../../portal/atlasGraphic.ts';
 import { graphicUrl } from './graphic.ts';
+import { addAddress, findPerson, radarReady, saveNote, type Filed } from './radar.ts';
+import { RADAR } from '../../portal/radar.ts';
 import { WHY_ATLAS } from '../../portal/atlas.ts';
 import { linkButtons, table, VOICE, type LinkButton, type Table } from '../../portal/atlasVoice.ts';
 import { dayKey, longDay } from '../../portal/format.ts';
-import { isExample, type Database, type Person } from '../../portal/model.ts';
+import { can, isExample, type Database, type Person } from '../../portal/model.ts';
 
 const MODEL = 'claude-opus-5-6';
 const EXEC = 'exec@mitaialignment.org';
@@ -39,7 +41,7 @@ export type SlackEvent = {
 	channel: string; channel_type?: string; ts: string; thread_ts?: string;
 };
 
-type SlackAnswer = { ok: boolean; error?: string; messages?: { user?: string; bot_id?: string; text?: string; ts: string }[]; user?: { profile?: { email?: string } }; user_id?: string; channel?: { name?: string; is_private?: boolean } | string };
+type SlackAnswer = { ok: boolean; error?: string; messages?: { user?: string; bot_id?: string; text?: string; ts: string }[]; user?: { profile?: { email?: string } }; user_id?: string; channel?: { name?: string; is_private?: boolean } | string; permalink?: string };
 
 async function slack(method: string, body: Record<string, string>): Promise<SlackAnswer> {
 	const response = await fetch(`https://slack.com/api/${method}`, {
@@ -187,6 +189,40 @@ const TOOLS: Anthropic.Tool[] = [
 	}
 ];
 
+/** For exec only, in a direct message or exec's own channels: people exec have met (radar.ts). */
+const RADAR_TOOLS: Anthropic.Tool[] = [
+	{
+		name: 'person_history',
+		description: "Finds someone in MAIA People, which holds far more people than the portal, by email or name, and shows their history with MAIA and exec's earlier notes under your reply. For an exec who asks about a person's past or what exec have said about them. Not needed after save_person_note, which shows it too.",
+		input_schema: { type: 'object', additionalProperties: false, properties: { name: { type: 'string' }, email: { type: 'string', description: 'A full address. A Kerberos username is that name @mit.edu.' } } }
+	},
+	{
+		name: 'save_person_note',
+		description: "Saves what an exec says about someone they met in MAIA People, at once. Call it once for each person a message is about. It finds out whether they are on file and shows their history, or asks which person of that name it is.",
+		input_schema: { type: 'object', additionalProperties: false, required: ['name', 'note'], properties: {
+			name: { type: 'string', description: 'The name as the exec wrote it.' },
+			email: { type: 'string', description: 'Only one the exec gave. A Kerberos username is that name @mit.edu.' },
+			note: { type: 'string', description: "The exec's own words about this person, copied and not summarized, leaving out what is about someone else." }
+		} }
+	},
+	{
+		name: 'add_person_email',
+		description: 'Gives an email address to someone whose saved note is not linked to anyone yet. Take the row id from person_history first.',
+		input_schema: { type: 'object', additionalProperties: false, required: ['row', 'email'], properties: { row: { type: 'string' }, email: { type: 'string' } } }
+	}
+];
+const STAY_SILENT: Anthropic.Tool = {
+	name: 'stay_silent', description: 'Sends no reply. For messages between exec that are neither about a person they met nor meant for you.',
+	input_schema: { type: 'object', additionalProperties: false, properties: {} }
+};
+const RADAR_PLACE = `This is #exec-radar, where exec drop notes about promising people they have met. You get every message, usually without a mention of you.
+- A message that says something about a person is a note: save it with save_person_note, without asking first.
+- A name alone, or a question about someone, is a look-up: use person_history.
+- An email sent later in a thread belongs to the person the thread is about: use person_history, then add_person_email.
+- For anything else not meant for you, call stay_silent.
+Reply in one short line, such as "Saved." with what still needs doing. Don't repeat, judge or add to what they said about the person.`;
+const RADAR_ELSEWHERE = 'The asker is exec, so you can look someone up with person_history. Use save_person_note only when they ask you to note or record something about a person.';
+
 /** What Claude is told about where it was asked. */
 const PLACE: Record<Scope['kind'], string> = {
 	own: 'This is a direct message, seen only by the asker. Anything the portal shows them may be said.',
@@ -197,11 +233,12 @@ const PLACE: Record<Scope['kind'], string> = {
 
 const escaped = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 /** The reply with its graphic or table under it, then its changes, each with the buttons that make it or drop it. */
-function laidOut(text: string, visuals: object[], links: object[], deeds: AskedDeed[], asker: string) {
+function laidOut(text: string, visuals: object[], links: object[], deeds: AskedDeed[], asker: string, people: object[] = []) {
 	const button = (label: string, id: string, value: object, primary = false) => ({ type: 'button', text: { type: 'plain_text', text: label }, action_id: id, value: JSON.stringify(value), ...(primary ? { style: 'primary' } : {}) });
 	return [
 		...(text.match(/[\s\S]{1,2900}/g) ?? []).map(part => ({ type: 'section', text: { type: 'mrkdwn', text: part } })),
 		...visuals,
+		...people,
 		...(links.length ? [{ type: 'actions', block_id: 'links', elements: links }] : []),
 		...deeds.flatMap((deed, index) => [
 			{ type: 'section', text: { type: 'mrkdwn', text: `*${escaped(deed.summary).replace(/\*/g, '')}*` } },
@@ -238,6 +275,9 @@ export async function answer(event: SlackEvent) {
 	if (!answers() || !event.user || event.bot_id || event.subtype || !event.text) return;
 	const atlas = await self();
 	if (event.user === atlas) return;
+	// A mention in #exec-radar comes twice, as a mention and as a message. The mention is answered.
+	const radar = event.channel === RADAR;
+	if (radar && event.type === 'message' && atlas && event.text.includes(`<@${atlas}>`)) return;
 	const thread = event.channel_type === 'im' ? event.thread_ts : event.thread_ts ?? event.ts;
 	const reply = (text: string, blocks?: object[]) => slack('chat.postMessage', { channel: event.channel, text, ...(thread ? { thread_ts: thread } : {}), ...(blocks ? { blocks: JSON.stringify(blocks) } : {}), unfurl_links: 'false' });
 
@@ -247,8 +287,8 @@ export async function answer(event: SlackEvent) {
 		dm ? undefined : slack('conversations.info', { channel: event.channel }).catch(() => ({ ok: false }) as SlackAnswer)
 	]);
 	const id = await personOfSlack(event.user, info.user?.profile?.email).catch(() => undefined);
-	if (id && !reached(id)) return;
-	if (!id && env.PORTAL_ONLY) return;
+	if (id && !reached(id) && !radar) return;
+	if (!id && env.PORTAL_ONLY && !radar) return;
 
 	// A channel Slack will not describe counts as public: the least is said there.
 	const room = typeof about?.channel === 'object' ? about.channel : undefined;
@@ -258,9 +298,16 @@ export async function answer(event: SlackEvent) {
 	const all = id && !isExample(id) ? world(await load(sql()), false) : undefined;
 	const person = all?.people.find(p => p.id === id);
 	const scope: Scope = all ? scopeOf(all, person, channel) : { kind: 'public' };
+	if (radar && scope.kind !== 'exec') {
+		await reply("I only take notes from exec here, and the portal doesn't have you as exec. An exec can change that under Admin, Organizers.");
+		return;
+	}
+	const scouting = !!person && can(person.role, 'approvals') && (scope.kind === 'exec' || scope.kind === 'own') && radarReady();
 	const full = all && person ? view(all, person) : undefined;
 	const seen = full && person ? narrow(full, person, scope) : undefined;
 	lines.push(PLACE[scope.kind]);
+	if (scouting) lines.push(radar ? RADAR_PLACE : RADAR_ELSEWHERE);
+	const tools = scouting ? [...TOOLS, ...RADAR_TOOLS, ...(radar && event.type === 'message' ? [STAY_SILENT] : [])] : TOOLS;
 	if (!all || !person) lines.push('The asker is not in the MAIA portal, so nothing can be looked up or changed for them. Answer from the handbook and the forms.');
 	else if (scope.kind === 'own') lines.push(portalFacts(all, person, now));
 	else lines.push(`Asker: ${person.name}${scope.kind === 'public' ? '' : `, ${person.role}`}.`);
@@ -273,8 +320,23 @@ export async function answer(event: SlackEvent) {
 	const deeds: AskedDeed[] = [];
 	let links: object[] = [];
 	const visuals: object[] = [];
+	const people: object[] = [];
+	/** The tools about people exec have met, which read and write MAIA People. */
+	const scout = async (call: Anthropic.ToolUseBlock): Promise<string> => {
+		if (!scouting || !person) return 'That is only for exec.';
+		// Slack takes 50 blocks in a message.
+		if (people.length > 30) return 'That is as many people as fit in one reply. Say who is left, and ask them to send those again.';
+		let filed: Filed;
+		if (call.name === 'save_person_note') {
+			const from = (await slack('chat.getPermalink', { channel: event.channel, message_ts: event.ts }).catch(() => undefined))?.permalink;
+			filed = await saveNote({ name: person.name, slack: event.user! }, call.input as Parameters<typeof saveNote>[1], from, now);
+		} else filed = call.name === 'person_history' ? await findPerson(call.input as Parameters<typeof findPerson>[0]) : await addAddress(call.input as Parameters<typeof addAddress>[0]);
+		people.push(...filed.blocks);
+		return filed.text;
+	};
 	/** Runs one tool Claude asked for, and gives back what it is told. */
-	const run = (call: Anthropic.ToolUseBlock): string => {
+	const run = async (call: Anthropic.ToolUseBlock): Promise<string> => {
+		if (RADAR_TOOLS.some(tool => tool.name === call.name)) return scout(call);
 		if (call.name === 'add_buttons') {
 			const made = linkButtons((call.input as { buttons: LinkButton[] }).buttons);
 			if (typeof made === 'string') return made;
@@ -311,26 +373,30 @@ export async function answer(event: SlackEvent) {
 		const system: Anthropic.TextBlockParam[] = [{ type: 'text', text: SYSTEM(await handbook()), cache_control: { type: 'ephemeral', ttl: '1h' } }];
 		const ROUNDS = 6;
 		for (let round = 1; ; round++) {
-			const response = await client.messages.create({ model: MODEL, max_tokens: 4000, output_config: { effort: 'low' }, system, tools: TOOLS, messages });
+			const response = await client.messages.create({ model: MODEL, max_tokens: 4000, output_config: { effort: 'low' }, system, tools, messages });
 			const calls = response.content.filter((block): block is Anthropic.ToolUseBlock => block.type === 'tool_use');
+			if (calls.some(call => call.name === 'stay_silent')) return;
 			if (response.stop_reason === 'tool_use' && calls.length && round < ROUNDS) {
 				messages.push({ role: 'assistant', content: response.content });
-				messages.push({ role: 'user', content: calls.map(call => {
+				// One after another: two new people added at once would be given the same MAIA ID.
+				const results: Anthropic.ToolResultBlockParam[] = [];
+				for (const call of calls) {
 					let content: string;
-					try { content = run(call); } catch (problem) { console.error('Atlas could not look something up', problem); content = 'That could not be read just now.'; }
-					return { type: 'tool_result' as const, tool_use_id: call.id, content };
-				}) });
+					try { content = await run(call); } catch (problem) { console.error('Atlas could not look something up', problem); content = call.name === 'save_person_note' ? 'That could not be saved just now. Say so plainly.' : 'That could not be read just now.'; }
+					results.push({ type: 'tool_result', tool_use_id: call.id, content });
+				}
+				messages.push({ role: 'user', content: results });
 				continue;
 			}
 			const text = response.content.flatMap(block => (block.type === 'text' ? [block.text] : [])).join('\n').trim();
 			if (response.stop_reason === 'refusal') await reply(`I can't help with that one. You can email ${EXEC}.`);
-			else if (deeds.length || visuals.length || links.length) {
+			else if (deeds.length || visuals.length || links.length || people.length) {
 				const words = text || (deeds.length ? 'Ready when you are.' : 'Here it is.');
-				const sent = await reply(words, laidOut(words, visuals, links, deeds, event.user));
+				const sent = await reply(words, laidOut(words, visuals, links, deeds, event.user, people));
 				// A graphic Slack will not take must not lose the answer: it goes again without.
 				if (!sent.ok && visuals.length) {
 					console.error('Slack refused a graphic or table', sent.error);
-					await reply(words, laidOut(words, [], links, deeds, event.user));
+					await reply(words, laidOut(words, [], links, deeds, event.user, people));
 				}
 			}
 			else await reply(text || `I couldn't work that one out. Try asking it another way, or email ${EXEC}.`);

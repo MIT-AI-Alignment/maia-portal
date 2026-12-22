@@ -9,9 +9,9 @@ import { involvementTerm, type AddedRow } from '$lib/portal/involvement';
 import { headers, quote, recordsOf } from './maiaPeople';
 import { sql } from './db';
 
-const BASE = 'https://api.airtable.com/v0/appsXTn00J4MHSPWb';
-const INVOLVEMENT = `${BASE}/tblJ6u9Y7XQgLeXni`;
-const PEOPLE = `${BASE}/tblNp7yj8b90SOEXk`;
+export const BASE = 'https://api.airtable.com/v0/appsXTn00J4MHSPWb';
+export const INVOLVEMENT = `${BASE}/tblJ6u9Y7XQgLeXni`;
+export const PEOPLE = `${BASE}/tblNp7yj8b90SOEXk`;
 /** The roles exec can give from Admin, as Involvement writes them. */
 export const GIVES: Partial<Record<Role, string>> = { organizer: 'Organizer', exec: 'Exec' };
 
@@ -21,13 +21,13 @@ type Who = { id: string; email: string; name: string };
 /** Why a role was not recorded, said so that an exec knows what to do about it. */
 export class NotRecorded extends Error {}
 
-async function airtable(url: string | URL, init: RequestInit = {}) {
+export async function airtable(url: string | URL, init: RequestInit = {}) {
 	const response = await fetch(url, { ...init, headers: headers(), signal: AbortSignal.timeout(15000) });
 	if (!response.ok) throw new Error(`Airtable responded ${response.status}: ${(await response.text()).slice(0, 200)}`);
 	return response.json();
 }
 
-async function list(url: string, formula: string, fields: string[]) {
+export async function list(url: string, formula: string, fields: string[]) {
 	const found: Record_[] = [];
 	let offset: string | undefined;
 	do {

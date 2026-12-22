@@ -184,7 +184,11 @@ const leftOut = (f: Record<string, string | undefined>) =>
 export async function personHistory(email: string): Promise<{ maiaId: string; rows: HistoryRow[] } | null> {
 	if (!env.PORTAL_PEOPLE_TOKEN) return null;
 	const maiaId = await maiaIdOf(email);
-	if (!maiaId) return null;
+	return maiaId ? { maiaId, rows: await historyOf(maiaId) } : null;
+}
+
+/** Everything the History table holds under one MAIA ID, oldest first. */
+export async function historyOf(maiaId: string): Promise<HistoryRow[]> {
 	const found: HistoryRow[] = [];
 	let offset: string | undefined;
 	do {
@@ -202,5 +206,5 @@ export async function personHistory(email: string): Promise<{ maiaId: string; ro
 		});
 		offset = page.offset;
 	} while (offset);
-	return { maiaId, rows: found };
+	return found;
 }

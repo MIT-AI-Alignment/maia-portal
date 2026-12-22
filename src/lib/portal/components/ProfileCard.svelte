@@ -3,6 +3,7 @@
 	// The page stays usable beside it: it scrolls on its own, another name swaps who it shows, and it
 	// closes with its button, Escape, or by going to another page. On a phone it rises from the bottom.
 	import { afterNavigate } from '$app/navigation';
+	import { page } from '$app/stores';
 	import { fly } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { peopleById } from '../store';
@@ -11,7 +12,12 @@
 
 	$: person = $profile ? $peopleById.get($profile.id) : undefined;
 	const close = () => profile.set(null);
-	afterNavigate(close);
+	// A link can open someone's profile on arrival (/portal/people/?person=<id>, from Atlas in Slack).
+	afterNavigate(() => {
+		const id = $page.url.searchParams.get('person');
+		if (id) profile.set({ id, x: 0, y: 0 });
+		else close();
+	});
 	let panel: HTMLElement;
 	// A new person starts at the top of the panel.
 	$: if (panel && $profile?.id) panel.scrollTop = 0;
