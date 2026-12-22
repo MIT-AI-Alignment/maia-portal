@@ -325,7 +325,7 @@
 					<ul class="p-list plain">
 						{#each members as member (member.id)}
 							<li class="member" class:off={member.inactive}>
-								<Avatar name={name(member.id)} small />
+								<Avatar id={member.id} name={name(member.id)} />
 								<span class="grow">{#if member.id === contact}<span class="contact" title="Point of contact"><Who id={member.id} /></span>{:else}<Who id={member.id} />{/if}</span>
 								<span class="state p-muted">{member.inactive ? 'Inactive' : ''}</span>
 								{#if inside}<span class="p-num sum">{byPerson.get(member.id) ?? 0} h</span>{/if}
@@ -338,7 +338,7 @@
 						{/each}
 						{#each lead ? project.requestIds : [] as id (id)}
 							<li class="member">
-								<Avatar name={name(id)} small />
+								<Avatar {id} name={name(id)} />
 								<span class="grow"><Who {id} /><span class="p-muted">, asked to join</span></span>
 								<button title="Add them to the project as a contributor" type="button" class="p-btn small primary" on:click={() => reviewJoin(project.id, id, true)}>Accept</button>
 								<button title="Turn the request down. They are not added." type="button" class="p-btn small" on:click={() => reviewJoin(project.id, id, false)}>Decline</button>
@@ -442,6 +442,8 @@
 	/* Columns take only the room they need, so a name wraps only when it truly does not fit. */
 	.state { font-size: 13px; }
 	.state:empty { display: none; }
+	/* The same size as the photos on the project cards. */
+	.member :global(.p-avatar) { width: 32px; height: 32px; font-size: 12px; border-radius: 7px; }
 	.member.off :global(.p-avatar) { opacity: 0.55; }
 	.sum { min-width: 3em; text-align: right; white-space: nowrap; color: var(--maia-muted); }
 	.logrow { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 12px; }
