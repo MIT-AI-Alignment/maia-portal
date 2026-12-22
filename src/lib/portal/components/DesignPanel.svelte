@@ -401,25 +401,12 @@
 							<input type="range" min={n.min} max={n.max} step={n.step ?? 1} value={d[n.key]} on:input={e => set(n.key, +e.currentTarget.value)} />
 						</label>
 					{/each}
-					<span class="lab">Edge</span>
-					<div class="seg three">
-						{#each [['accent', 'accent'], ['rim', 'glass rim'], ['none', 'none']] as [v, label]}
-							<button type="button" class:sel={d.flagEdge === v} on:click={() => set('flagEdge', v)}>{label}</button>
-						{/each}
-					</div>
 					<span class="lab">Where</span>
 					<div class="seg three">
 						{#each [['top-right', 'top right'], ['top-center', 'top middle'], ['bottom-right', 'bottom right']] as [v, label]}
 							<button type="button" class:sel={d.flagSpot === v} on:click={() => set('flagSpot', v)}>{label}</button>
 						{/each}
 					</div>
-					<span class="lab">Icon</span>
-					<div class="seg three">
-						{#each ['circle', 'square', 'none'] as v}
-							<button type="button" class:sel={d.flagIcon === v} on:click={() => set('flagIcon', v)}>{v}</button>
-						{/each}
-					</div>
-					<label class="check"><input type="checkbox" bind:checked={d.flagPole} on:change={edit} /> Accent bar down the left edge</label>
 				{:else}
 					<div class="preview">
 						<button type="button" class="p-btn primary">Primary</button>

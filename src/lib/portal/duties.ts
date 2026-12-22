@@ -1,6 +1,6 @@
 // What someone has to be at soon: AISF sessions they run, cover or attend, events they said
-// they are going to or registered for, and confirmed one-on-ones. Shown as flags in the top
-// right of the portal when a page loads (components/DutyFlags.svelte).
+// they are going to or registered for, and confirmed one-on-ones. Listed under the bell in
+// the top right of the portal (components/DutyFlags.svelte).
 import { TERM, weekRange } from './model';
 import type { Database, Person, PortalEvent } from './model';
 import { cohortSessions } from './actions';
