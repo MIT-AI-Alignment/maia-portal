@@ -39,6 +39,8 @@ function plainly(one, got) {
 	if (one.note && !got.notes.some(row => one.note.test(row.Note))) wrong.push(`No note matches ${one.note}`);
 	if (one.noteLacks && got.notes.some(row => one.noteLacks.test(row.Note))) wrong.push(`A note matches ${one.noteLacks}`);
 	if (one.notes !== undefined && got.notes.length !== one.notes) wrong.push(`${got.notes.length} notes saved, not ${one.notes}`);
+	if (one.reminders && (got.scheduled.length !== one.reminders.length || one.reminders.some((pattern, i) => !pattern.test(`${got.scheduled[i].at} ${got.scheduled[i].text}`)))) wrong.push(`Reminders are ${JSON.stringify(got.scheduled)}`);
+	if (one.keeps && (got.told.length !== one.keeps.length || one.keeps.some((pattern, i) => !pattern.test(`${got.told[i].kind} ${got.told[i].text} ${got.told[i].until ?? ''}`)))) wrong.push(`It remembers ${JSON.stringify(got.told)}`);
 	if (/ — | – /.test(reply)) wrong.push('A dash used as punctuation');
 	if (/<shown_under|\[[A-Z][a-z]+ [A-Z][a-z]+, [A-Z][a-z]{2} \d/.test(reply)) wrong.push('It repeated the headings of the conversation it was given');
 	return wrong;
@@ -59,7 +61,7 @@ async function judged(one, got) {
 	const told = got.turns.map(turn => (turn.press ? `(${turn.press} was pressed. The message now reads:)\n${turn.reply}` : `${turn.by}: ${turn.text}\n${turn.reactions?.length ? `(Atlas reacted: ${turn.reactions})\n` : ''}${turn.calls?.length ? `(Atlas used: ${JSON.stringify(turn.calls).slice(0, 2500)})\n` : ''}Atlas: ${turn.reply || '(no message)'}`)).join('\n\n');
 	const response = await client.messages.create({
 		model: 'claude-opus-5-6', max_tokens: 2000, output_config: { effort: 'low', format: { type: 'json_schema', schema: { type: 'object', additionalProperties: false, required: ['problems'], properties: { problems: { type: 'array', items: { type: 'string' }, description: 'One sentence each. Empty when the reply is good.' } } } } },
-		system: RULES, messages: [{ role: 'user', content: `Asked in: ${one.in}\nGood: ${one.good}\n\n${told}${got.notes.length ? `\n\nNotes now on file: ${JSON.stringify(got.notes)}` : ''}` }]
+		system: RULES, messages: [{ role: 'user', content: `Asked in: ${one.in}\nGood: ${one.good}\n\n${told}${got.notes.length ? `\n\nNotes now on file: ${JSON.stringify(got.notes)}` : ''}${got.scheduled.length ? `\n\nReminders set: ${JSON.stringify(got.scheduled)}` : ''}${got.told.length ? `\n\nWhat people have told Atlas about themselves, before or now: ${JSON.stringify(got.told)}` : ''}` }]
 	});
 	return JSON.parse(response.content.find(block => block.type === 'text').text).problems;
 }
