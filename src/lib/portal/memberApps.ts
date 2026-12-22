@@ -179,12 +179,12 @@ export function finalCells(m: MembershipApplication): Record<string, string | nu
 }
 
 /** The two cells a reviewer's rating and comment go to: "<First name> rating" and "<First name> comments".
- * Null for someone who does not review, or whose first name another reviewer shares. */
+ * An empty rating empties its cell. Null for someone who does not review, or whose first name another reviewer shares. */
 export function reviewCells(person: Person, people: Person[], review: { stance: string; note?: string }): Record<string, string | null> | null {
 	const name = first(person.name);
 	if (!name || person.role !== 'exec' || reviewersNamed(name, people).length !== 1) return null;
 	const column = name[0].toUpperCase() + name.slice(1);
-	return { [`${column} rating`]: stanceNamed(review.stance), [`${column} comments`]: review.note ?? null };
+	return { [`${column} rating`]: stanceNamed(review.stance) || null, [`${column} comments`]: review.note ?? null };
 }
 
 /** One row of the table as the portal's application. Null for a row without a name and an address, and for the
@@ -200,17 +200,17 @@ export function tableApplication(record: AirtableRecord, people: Person[], today
 	// The rating each reviewer gave in their own column, then what the older "<Name> Decision" and
 	// "<Name> Membership Rating" columns hold for reviewers with nothing in a column of their own.
 	const reviews: MembershipApplication['reviews'] = [];
-	const add = (who: string, stance: string | undefined, note?: string) => {
+	const add = (who: string, stance: string | undefined, note?: string, older = false) => {
 		const by = reviewerOf(who, people);
-		if (stance && !reviews.some(review => review.by === by)) reviews.push({ by, stance, note: note || undefined, at: today });
+		if (stance && !reviews.some(review => review.by === by)) reviews.push({ by, stance, note: note || undefined, at: today, ...(older ? { older: true as const } : {}) });
 	};
 	const keys = Object.keys(f).sort();
 	for (const key of keys.filter(key => / rating$/.test(key))) add(key.replace(/ rating$/, ''), stanceNamed(STANCE[cell(key).toLowerCase()] ?? cell(key)), String(f[key.replace(/ rating$/, ' comments')] ?? '').trim());
-	for (const key of keys.filter(key => / Decision$/.test(key) && !/Initial|Final|Preliminary/.test(key))) add(key.replace(' Decision', ''), STANCE[cell(key).toLowerCase()]);
+	for (const key of keys.filter(key => / Decision$/.test(key) && !/Initial|Final|Preliminary/.test(key))) add(key.replace(' Decision', ''), STANCE[cell(key).toLowerCase()], undefined, true);
 	for (const key of keys.filter(key => / Membership Rating$/.test(key))) {
 		// "Reject (Distance)": the rating, with the reason kept as the note.
 		const [, rating, reason] = cell(key).match(/^([^(]+?)\s*(?:\((.+)\))?$/) ?? [];
-		add(key.replace(' Membership Rating', ''), STANCE[(rating ?? '').toLowerCase()], reason);
+		add(key.replace(' Membership Rating', ''), STANCE[(rating ?? '').toLowerCase()], reason, true);
 	}
 	const decision = cell('Decision');
 	const final = decision && decision !== 'No decision recorded' ? decision : cell('Legacy Final Decision');
@@ -279,8 +279,10 @@ export function mergeApplication(fresh: MembershipApplication, known: Membership
 		if (review.pending) return [review];
 		return adopting && owners.has(review.by) && !fresh.reviews.some(r => r.by === review.by && sameReview(r, review)) ? [{ ...review, pending: true as const }] : [];
 	});
+	// A rating taken back is gone until its column is emptied, and one in the older columns does not come back in its place.
+	const withdrawn = (known?.airtable?.withdrawn ?? []).filter(w => w.pending || !fresh.reviews.some(r => r.by === w.by && !r.older));
 	const reviews = [
-		...fresh.reviews.filter(review => !kept.some(k => k.by === review.by)).map(review => {
+		...fresh.reviews.filter(review => !kept.some(k => k.by === review.by) && !withdrawn.some(w => w.by === review.by)).map(review => {
 			const before = known?.reviews.find(k => k.by === review.by && sameReview(k, review));
 			return before ? { ...review, at: before.at } : review;
 		}),
@@ -293,7 +295,7 @@ export function mergeApplication(fresh: MembershipApplication, known: Membership
 		...fresh, id: known?.id ?? fresh.id, personId: fresh.personId ?? known?.personId, name, reviews, status: told ? fresh.status : 'pending',
 		files: known?.files, context: known?.context, ai: known?.ai,
 		airtable: {
-			...fresh.airtable, maiaId: fresh.airtable?.maiaId ?? known?.airtable?.maiaId, past: known?.airtable?.past, pastFlagged: known?.airtable?.pastFlagged,
+			...fresh.airtable, maiaId: fresh.airtable?.maiaId ?? known?.airtable?.maiaId, past: known?.airtable?.past, pastFlagged: known?.airtable?.pastFlagged, ...(withdrawn.length ? { withdrawn } : {}),
 			// A decision saved here that has not reached the Decision column yet stays until it has.
 			// One the ratings gave goes on following them while the table still has it, or an empty cell in its place. Any
 			// other in the table was picked by hand there. One cleared in the portal stays cleared.

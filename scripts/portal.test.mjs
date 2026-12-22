@@ -186,6 +186,13 @@ test('membership applications: exec review, facilitators give context on their o
 	assert.equal(ACTIONS.weighIn(ctx(exec, d), application.id, 'Defer'), undefined, 'an option no longer on offer');
 	const reviewed = ACTIONS.weighIn(ctx(exec, d), application.id, 'Indifferent', 'Engaged all term');
 	assert.deepEqual(reviewed.membership[0].reviews.map(r => [r.by, r.stance, r.pending]), [[exec.id, 'Indifferent', true]]);
+	const back = ACTIONS.weighIn(ctx(exec, reviewed), application.id, '', 'Engaged all term').membership[0];
+	assert.deepEqual([back.reviews, back.airtable.withdrawn], [[], [{ by: exec.id, note: 'Engaged all term', pending: true }]], 'taken back, the comment kept');
+	assert.equal(ACTIONS.weighIn(ctx(exec, d), application.id, ''), undefined, 'nothing to take back');
+	const both = { ...d, membership: d.membership.map(m => (m.id === application.id ? { ...m, reviews: [{ by: 'x', stance: 'Accept', at: '2026-12-01' }] } : m)) };
+	const accepted = ACTIONS.weighIn(ctx(exec, both), application.id, 'Accept');
+	const undone = ACTIONS.weighIn(ctx(exec, accepted), application.id, '');
+	assert.deepEqual([accepted, undone].map(w => w.membership[0].airtable.final), ['Accept', undefined], 'the decision follows');
 	assert.equal(ACTIONS.giveContext(ctx(other, reviewed), application.id, { understanding: 10 }, 'x'), undefined, 'only their own facilitators');
 	assert.equal(ACTIONS.giveContext(ctx(organizer, reviewed), application.id, { understanding: 4 }, ''), undefined, 'a standing is one of the percentiles on offer');
 	const after = ACTIONS.giveContext(ctx(organizer, reviewed), application.id, { understanding: 10, made_up: 5 }, 'Always prepared');

@@ -336,3 +336,12 @@ test('a decision from the ratings follows them, and one picked by hand stays', a
 	assert.equal(merged({ ...two, 'Zed rating': 'Interview', 'Review status': 'In review' }, { ...written(interviewing), airtable: { ...interviewing.airtable, stagePending: undefined } }).airtable.final, 'Accept', 'moved on by hand');
 	assert.equal(merged({ ...two, 'Decision Email Sent': '2026-12-20' }).airtable.final, undefined, 'the email has gone out');
 });
+
+test('a rating taken back leaves its cell, and an older rating does not come back in its place', () => {
+	assert.equal(reviewCells({ id: 'dana', name: 'Dana Lee', role: 'exec' }, [{ id: 'dana', name: 'Dana Lee', role: 'exec' }], { stance: '' })['Dana rating'], null);
+	const known = withdrawn => { const m = read({}); return { ...m, reviews: [], airtable: { ...m.airtable, withdrawn: [withdrawn] } }; };
+	const by = (fields, held) => mergeApplication(read(fields), held, new Set()).reviews.filter(r => r.by === 'dana').map(r => r.stance);
+	assert.deepEqual(by({ 'Dana rating': 'Accept' }, known({ by: 'dana', pending: true })), [], 'the table has not been written yet');
+	assert.deepEqual(by({ 'Dana Decision': 'Accept' }, known({ by: 'dana' })), []);
+	assert.deepEqual(by({ 'Dana rating': 'Reject' }, known({ by: 'dana' })), ['Reject'], 'rated again in the table');
+});

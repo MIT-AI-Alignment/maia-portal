@@ -201,13 +201,15 @@
 	function toggle(m: MembershipApplication) {
 		open = open === m.id ? '' : m.id;
 		sheet = 0;
-		draft = { stance: m.reviews.find(r => r.by === person.id)?.stance ?? '', note: m.reviews.find(r => r.by === person.id)?.note ?? '' };
+		draft = { stance: m.reviews.find(r => r.by === person.id)?.stance ?? '', note: m.reviews.find(r => r.by === person.id)?.note ?? leftNote(m) };
 		about = { ratings: { ...(said(m)?.ratings ?? {}) }, note: said(m)?.note ?? '' };
 	}
+	// The comment left behind by a rating they took back.
+	const leftNote = (m: MembershipApplication) => m.airtable?.withdrawn?.find(w => w.by === person.id)?.note ?? '';
 	const mineOn = (m: MembershipApplication) => m.reviews.find(r => r.by === person.id);
 	const unchanged = (m: MembershipApplication) => draft.stance === (mineOn(m)?.stance ?? '') && draft.note.trim() === (mineOn(m)?.note ?? '');
 	const onOffer = (stance: string): stance is (typeof STANCES)[number] => (STANCES as readonly string[]).includes(stance);
-	const save = (m: MembershipApplication) => onOffer(draft.stance) && weighIn(m.id, draft.stance, draft.note);
+	const save = (m: MembershipApplication) => { if (draft.stance === '' ? mineOn(m) : onOffer(draft.stance)) weighIn(m.id, draft.stance as (typeof STANCES)[number] | '', draft.note); };
 	// The decision, picked from a dropdown and written to Airtable as soon as it is picked.
 	const finalOf = (m: MembershipApplication) => m.airtable?.final ?? '';
 	const decisionOptions = (m: MembershipApplication) => {
@@ -276,7 +278,7 @@
 				<span class="point"><span class="chip" style:background={color('Reject')}>Reject</span> anything else</span>
 			</dd>
 		</dl>
-		<p class="p-small p-muted">Nothing is set while the status is Interviewing. You can still pick a decision yourself, and it stays. Setting a decision doesn't send the email.</p>
+		<p class="p-small p-muted">Click your rating again to clear it. Nothing is set while the status is Interviewing. You can still pick a decision yourself, and it stays. Setting a decision doesn't send the email.</p>
 	</section>
 	<section class="p-card tally" aria-label="Reviews this academic year">
 		{#each tally as t (t.id)}
@@ -443,13 +445,13 @@
 								<h3>Your exec review</h3>
 								<div class="options" role="radiogroup" aria-label="Your stance on {application.name}">
 									{#each STANCES as option}
-										<button type="button" role="radio" class="chip" class:on={draft.stance === option} aria-checked={draft.stance === option} style:background={color(option)} on:click={() => (draft.stance = option)}>{option}</button>
+										<button type="button" role="radio" class="chip" class:on={draft.stance === option} aria-checked={draft.stance === option} style:background={color(option)} title={draft.stance === option ? 'Click again to clear your rating' : undefined} on:click={() => (draft.stance = draft.stance === option ? '' : option)}>{option}</button>
 									{/each}
 								</div>
-								{#if yours && !onOffer(yours.stance)}<p class="p-small earlier">You rated this <span class="chip" style:background={color(yours.stance)}>{yours.stance}</span> before. Pick one above to change it.</p>{/if}
+								{#if yours && !onOffer(yours.stance)}<p class="p-small earlier">You rated this <span class="chip" style:background={color(yours.stance)}>{yours.stance}</span> before. Pick one above to change it{#if draft.stance}, or <button type="button" class="p-link" on:click={() => (draft.stance = '')}>clear it</button>{/if}.</p>{/if}
 								<textarea class="p-input" bind:value={draft.note} maxlength="2000" aria-label="Your comment on {application.name}"></textarea>
 								<div class="save">
-									<button title="Save your stance and comment. Other reviewers see them." type="submit" class="p-btn primary" disabled={!onOffer(draft.stance) || unchanged(application)}>{yours ? 'Save changes' : 'Save review'}</button>
+									<button title={yours && !draft.stance ? 'Take back your rating. Your comment is kept for you.' : 'Save your stance and comment. Other reviewers see them.'} type="submit" class="p-btn primary" disabled={!draft.stance ? !yours : !onOffer(draft.stance) || unchanged(application)}>{yours && !draft.stance ? 'Remove rating' : yours ? 'Save changes' : 'Save review'}</button>
 									{#if yours && unchanged(application)}<span class="p-small p-ok"><i class="fa-solid fa-check" aria-hidden="true"></i> Saved</span>{/if}
 								</div>
 							</form>

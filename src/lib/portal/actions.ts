@@ -576,13 +576,20 @@ export const ACTIONS = {
 	},
 
 	/** An exec member's stance on a membership application. Facilitators give context instead (giveContext).
-	 * It is marked as not yet in the Airtable table; the server writes it there and takes the mark off (sync.ts). */
-	weighIn({ d, me, now }: Ctx, id: string, stance: Stance, note?: string | null): Out {
+	 * An empty stance takes theirs back. It is marked as not yet in the Airtable table; the server writes it there and takes the mark off (sync.ts). */
+	weighIn({ d, me, now }: Ctx, id: string, stance: Stance | '', note?: string | null): Out {
 		const application = d.membership.find(m => m.id === id);
-		if (!application || !(STANCES as readonly string[]).includes(stance)) return;
+		if (!application || (stance && !(STANCES as readonly string[]).includes(stance))) return;
 		if (!can(me.role, 'approvals')) return;
+		const others = application.reviews.filter(r => r.by !== me.id);
+		const withdrawn = (application.airtable?.withdrawn ?? []).filter(w => w.by !== me.id);
+		const settled = (m: typeof application) => ({ ...d, membership: d.membership.map(item => (item.id === id ? settleDecision(settleStage(m), didAisf(d, m)) : item)) });
+		if (!stance) {
+			if (others.length === application.reviews.length) return;
+			return settled({ ...application, reviews: others, airtable: { ...application.airtable, withdrawn: [...withdrawn, { by: me.id, note: text(note, 2000) || undefined, pending: true }] } });
+		}
 		const review = { by: me.id, stance, note: text(note, 2000) || undefined, at: now().slice(0, 10), pending: true as const };
-		return { ...d, membership: d.membership.map(m => (m.id === id ? settleDecision(settleStage({ ...m, reviews: [...m.reviews.filter(r => r.by !== me.id), review] }), didAisf(d, m)) : m)) };
+		return settled({ ...application, reviews: [...others, review], ...(application.airtable ? { airtable: { ...application.airtable, withdrawn: withdrawn.length ? withdrawn : undefined } } : {}) });
 	},
 
 	/** An exec member's decision on a membership application, or none. Like a review it is marked as not yet in
