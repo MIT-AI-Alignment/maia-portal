@@ -484,10 +484,9 @@
 	-webkit-backdrop-filter: var(--fl-blur, blur(18px) saturate(1.4)); backdrop-filter: var(--fl-blur, blur(18px) saturate(1.4));
 	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), var(--d-shade, 0 12px 32px -14px rgb(0 0 0 / 0.45));
 }
-.portal .p-tip.side { max-width: 280px; padding: 10px 12px 10px 14px; font-size: 13px; }
-.portal .p-tip.side::before { content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--maia-accent); }
-.portal .p-tip.side strong { display: block; margin-bottom: 2px; font-size: 13px; font-weight: 650; color: var(--maia-ink); }
-.portal .p-tip.side span { color: var(--maia-muted); }
+.portal .p-tip.side { max-width: 280px; padding: 9px 12px; font-size: 13px; }
+.portal .p-tip.side strong { display: block; font-size: 13px; font-weight: 650; color: var(--maia-ink); }
+.portal .p-tip.side span { display: block; margin-top: 2px; color: var(--maia-muted); }
 
 /* No scrollbars anywhere in the portal: everything still scrolls, by wheel, trackpad or touch. */
 :root:has(.portal), .portal, .portal * { scrollbar-width: none; }

@@ -20,20 +20,24 @@ export function tips(root: HTMLElement) {
 		if (label) {
 			const head = document.createElement('strong');
 			head.textContent = label;
-			const body = document.createElement('span');
-			body.textContent = text;
-			tip.append(head, body);
+			tip.append(head);
+			// An entry with nothing more to say than its heading says it once.
+			if (text !== label) {
+				const body = document.createElement('span');
+				body.textContent = text;
+				tip.append(body);
+			}
 		} else tip.textContent = text;
 		tip.classList.add('on');
 		const box = element.getBoundingClientRect();
 		const own = tip.getBoundingClientRect();
 		// data-tip-side="right" (the sidebar) puts it beside the control instead of above it.
-		const right = element.dataset.tipSide === 'right' && box.right + own.width + 18 < window.innerWidth;
+		const right = element.dataset.tipSide === 'right' && box.right + own.width + 24 < window.innerWidth;
 		const above = box.top - own.height - 8;
 		const top = right
 			? Math.max(8, Math.min(window.innerHeight - own.height - 8, box.top + box.height / 2 - own.height / 2))
 			: above >= 8 ? above : box.bottom + 8;
-		const left = right ? box.right + 10 : Math.max(8, Math.min(window.innerWidth - own.width - 8, box.left + box.width / 2 - own.width / 2));
+		const left = right ? box.right + 16 : Math.max(8, Math.min(window.innerWidth - own.width - 8, box.left + box.width / 2 - own.width / 2));
 		tip.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
 	}
 	function hide() {

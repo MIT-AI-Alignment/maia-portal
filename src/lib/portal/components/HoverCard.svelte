@@ -138,12 +138,12 @@
 {/if}
 
 <style>
-	/* Glass over the page, with a soft edge of the accent. It ignores the pointer, so it can never get in the way of a click. */
+	/* Glass over the page. It ignores the pointer, so it can never get in the way of a click. */
 	.p-peek {
 		position: fixed; z-index: 70; padding: 14px 16px; border-radius: 12px; pointer-events: none; font-size: 14px;
-		border: 1px solid color-mix(in srgb, var(--maia-accent) 26%, var(--maia-border));
+		border: 1px solid var(--maia-border);
 		background: color-mix(in srgb, var(--maia-card) 80%, transparent); backdrop-filter: blur(20px) saturate(1.7); -webkit-backdrop-filter: blur(20px) saturate(1.7);
-		box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 20%, transparent), 0 10px 30px rgba(0, 0, 0, 0.2), 0 0 0 4px color-mix(in srgb, var(--maia-accent) 7%, transparent);
+		box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 20%, transparent), 0 10px 30px rgba(0, 0, 0, 0.2);
 		transform-origin: 24px 0;
 	}
 	.p-peek.above { transform-origin: 24px 100%; }
