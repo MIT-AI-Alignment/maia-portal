@@ -1,9 +1,9 @@
-// #exec-radar: exec tell Atlas about people they have met. This is the part that needs no server: which records a
+// #exec-atlas: exec tell Atlas about people they have met. This is the part that needs no server: which records a
 // name could mean, and how a person's past with MAIA is shown in Slack. The rest is in server/portal/radar.ts.
 import { majorLabel } from './courses.ts';
 import { termLabel } from './involvement.ts';
 
-/** Exec's radar channel in Slack. Known by its id, so renaming another channel can't open it. */
+/** Exec's channel for Atlas in Slack, where every message reaches it. Known by its id, so renaming another channel can't open it. */
 export const RADAR = 'C0CUHSP3Y13';
 
 /** A MAIA People record, as much of it as is shown. */
@@ -11,7 +11,7 @@ export type RadarPerson = {
 	record: string; maiaId: string; name: string; emails: string[]; kerberos?: string;
 	classYear?: number; gradYear?: number; degree?: string; major?: string; standing?: string;
 };
-/** A row of Prospects that exec wrote from #exec-radar. */
+/** A row of Prospects that exec wrote from #exec-atlas. */
 export type RadarNote = { id: string; name: string; note: string; by: string; date: string; person?: string };
 export type Past = { kind: string; program?: string; term?: string; date?: string };
 
@@ -83,12 +83,12 @@ export function card(p: RadarPerson, past: string[], notes: RadarNote[], links: 
 	];
 }
 
-/** A person in one line with a button to their profile, for the channel; the whole card goes in the thread. */
+/** A person in a few lines with a button to their profile, for a reply in the channel: the newest of their past and of what exec said. */
 export function short(p: RadarPerson, past: string[], notes: RadarNote[], links: { label: string; url: string }[]): Block {
 	const who = [`*${escaped(p.name)}*`, escaped(about(p))].filter(Boolean).join(', ');
-	const earlier = notes.length ? `${notes.length} earlier ${notes.length === 1 ? 'note' : 'notes'}` : '';
+	const earlier = notes.slice(0, 2).map(n => `${escaped(n.by)}, ${said(n.date)}: ${escaped(cut(n.note, 200))}`);
 	return {
-		...section([who, [past[0] && escaped(past[0]), earlier].filter(Boolean).join('. ') || 'Nothing on file with MAIA yet'].join('\n')),
+		...section([who, past.length ? past.slice(0, 2).map(escaped).join('. ') : 'Nothing on file with MAIA yet', ...earlier, ...(notes.length > 2 ? [`${notes.length - 2} more earlier ${notes.length === 3 ? 'note' : 'notes'}`] : [])].join('\n')),
 		...(links[0] ? { accessory: button(links[0].label, `link:${p.maiaId}:short`, { url: links[0].url }) } : {})
 	};
 }

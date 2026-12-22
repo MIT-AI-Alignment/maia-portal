@@ -1,7 +1,7 @@
-// #exec-radar: who a name could mean, and how someone's past is shown (src/lib/portal/radar.ts). Every name is made up.
+// #exec-atlas: who a name could mean, and how someone's past is shown (src/lib/portal/radar.ts). Every name is made up.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { about, card, choose, pastLines, possible } from '../src/lib/portal/radar.ts';
+import { about, card, choose, pastLines, possible, short } from '../src/lib/portal/radar.ts';
 
 const people = ['Michael Okafor', 'Mina Okafor', 'Sam Lindqvist', 'José Alvarez Ruiz', 'Sam Tan'].map((name, i) => ({ name, record: `rec${i}`, maiaId: `M9000${i}`, emails: [] }));
 const names = asked => possible(people, asked).map(p => p.name);
@@ -34,4 +34,12 @@ test('a card shows notes safely, and a question can only be answered by whoever 
 	assert.deepEqual(actions.elements.map(e => e.text.text), ['Michael Okafor', 'Mina Okafor', 'Someone New', 'Drop Note']);
 	assert.ok(actions.elements.every(e => JSON.parse(e.value).u === 'U1' && JSON.parse(e.value).note === 'recN'));
 	assert.equal(new Set(actions.elements.map(e => e.action_id)).size, 4, 'Slack refuses two buttons with one id');
+});
+
+test('in the channel a person is a few lines and one button', () => {
+	const note = (n, date) => ({ id: `rec${n}`, name: 'x', note: `Note ${n} <!here>`, by: 'Ada', date });
+	const block = short({ ...people[0], classYear: 2029 }, ["Fellow, FA'26", "AISF FA'26: applied", 'older'], [note(3, '2026-11-05'), note(2, '2026-11-04'), note(1, '2026-11-03')], [{ label: 'Open Profile', url: 'https://portal.example/' }, { label: 'Open in Airtable', url: 'https://airtable.example/' }]);
+	assert.equal(block.text.text, "*Michael Okafor*, Class of 2029\nFellow, FA'26. AISF FA'26: applied\nAda, Nov 5, 2026: Note 3 &lt;!here&gt;\nAda, Nov 4, 2026: Note 2 &lt;!here&gt;\n1 more earlier note");
+	assert.equal(block.accessory.text.text, 'Open Profile');
+	assert.match(short(people[0], [], [], []).text.text, /Nothing on file with MAIA yet$/);
 });

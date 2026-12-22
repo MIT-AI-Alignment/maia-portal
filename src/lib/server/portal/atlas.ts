@@ -254,7 +254,7 @@ export type Press = {
 	view?: { blocks?: Block[] };
 };
 
-/** Whoever wrote a note in #exec-radar says which person it is about (radar.ts). They must still be exec, and
+/** Whoever wrote a note in #exec-atlas says which person it is about (radar.ts). They must still be exec, and
  * PORTAL_ONLY does not hold them back: the channel is only for exec. */
 async function radarPressed(press: Press, user: string, what: 'is' | 'new' | 'drop', block: string, value: string) {
 	const asked = JSON.parse(value) as { note: string; record?: string; u: string };

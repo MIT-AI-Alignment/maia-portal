@@ -1,6 +1,6 @@
 // Where Slack tells the portal that someone pressed a button in a message from Atlas, or on its Home tab (the
 // Request URL under Interactivity in the Slack app's settings; no final slash on the hosted portal), and where its
-// Events API brings messages Atlas should answer: a direct message, a mention in a channel, or any message in #exec-radar (the Request URL
+// Events API brings messages Atlas should answer: a direct message, a mention in a channel, or any message in #exec-atlas (the Request URL
 // under Event Subscriptions, the same address; server/portal/ask.ts). Every call is checked against the app's signing
 // secret, ATLAS_SIGNING_SECRET; without the secret this address does not exist. Slack wants an answer within
 // three seconds, so the answer goes at once and the work carries on after it (server/portal/atlas.ts, `pressed`).
@@ -44,7 +44,7 @@ export async function POST({ request }) {
 		// Slack sends an event again when the first answer was slow; the first is already being answered.
 		const retry = request.headers.has('x-slack-retry-num');
 		const event = body.event;
-		// Slack sends every message from the private channels Atlas is in (message.groups). Only #exec-radar's are read.
+		// Slack sends every message from the private channels Atlas is in (message.groups). Only #exec-atlas's are read.
 		if (body.type === 'event_callback' && event && !retry && (event.type === 'app_mention' || (event.type === 'message' && (event.channel_type === 'im' || event.channel === RADAR))))
 			waitUntil(answer(event).catch(problem => console.error('Atlas could not answer a message', problem)));
 		return new Response(null, { status: 200 });

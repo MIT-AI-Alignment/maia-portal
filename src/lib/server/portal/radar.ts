@@ -1,4 +1,4 @@
-// #exec-radar: exec write about people they have met, and Atlas files it in MAIA People. Each note is a row of its
+// #exec-atlas: exec write about people they have met, and Atlas files it in MAIA People. Each note is a row of its
 // Prospects table (Channel "Exec Radar", the note in Detail, who wrote it in Source, the Slack message in Record
 // Link), saved at once so none is lost, and linked to the person when that is certain:
 //   - an address in the note that is on a MAIA People record links it straight away;
@@ -17,7 +17,7 @@ import { BASE, INVOLVEMENT, PEOPLE, airtable, list } from './maiaBase.ts';
 
 const PROSPECTS = `${BASE}/tblxNhGmooRhl4Bkg`;
 const CHANNEL = 'Exec Radar';
-const SOURCE = 'Slack #exec-radar, ';
+const SOURCE = 'Slack #exec-atlas, ';
 const FIELDS = ['MAIA ID', 'Full Name', 'First Name', 'Last Name', 'Kerberos', 'MIT Email', 'Personal Email', 'Other Emails', 'Class Year', 'Expected Grad Year', 'Degree Type', 'Field of Study', 'Standing', 'Merged Into', 'Involvement'];
 /** How many people a question offers, so the message stays readable. */
 const OFFERED = 5;
@@ -179,7 +179,7 @@ export async function settleNote(what: 'is' | 'new' | 'drop', noteId: string, ch
 	if (what === 'is' && chosen) {
 		const person = await record(chosen);
 		await link(noteId, person.record);
-		return [small('Saved to their record.'), ...(await shown(person, noteId)).blocks];
+		return [small('Saved to their record.'), ...(await shown(person, noteId)).lines];
 	}
 	const email = address(note.note.match(/\n\nEmail: (\S+)$/)?.[1]);
 	if (!email) return [small('Saved in Prospects as someone new. Reply with their email when you have it.')];

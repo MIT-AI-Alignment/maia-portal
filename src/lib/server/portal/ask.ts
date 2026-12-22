@@ -9,7 +9,7 @@
 // someone asks for (log hours, RSVP) comes back as a button, and is made when they press it (atlas.ts, `pressed`), by the portal's own rules.
 // Needs, on top of Atlas's reminder scopes: app_mentions:read, im:history, channels:history and groups:history (to
 // read the thread being answered), channels:read and groups:read (which channel it is), and the events app_mention,
-// message.im and message.groups (every message in #exec-radar, radar.ts). For now it answers exec only (`answered` in askAtlas.ts).
+// message.im and message.groups (every message in #exec-atlas, radar.ts). For now it answers exec only (`answered` in askAtlas.ts).
 import Anthropic from '@anthropic-ai/sdk';
 import { env } from '$env/dynamic/private';
 import { load, sql } from './db.ts';
@@ -227,16 +227,16 @@ const RADAR_TOOLS: Anthropic.Tool[] = [
 	}
 ];
 const STAY_SILENT: Anthropic.Tool = {
-	name: 'stay_silent', description: 'Sends no reply. For messages between exec that are neither about a person they met nor meant for you.',
+	name: 'stay_silent', description: 'Sends no reply. For messages between exec that are neither a note about a person they met nor something you could answer or do.',
 	input_schema: { type: 'object', additionalProperties: false, properties: {} }
 };
-const RADAR_PLACE = `This is #exec-radar, where exec drop notes about promising people they have met. You get every message, usually without a mention of you.
+const RADAR_PLACE = `This is #exec-atlas, exec's channel for working with you: questions about anything you can look up, changes to the portal, and notes about promising people they have met. You get every message, usually without a mention of you, so tell which of these it is.
 - A message that says something about a person is a note: save it with save_person_note, without asking first.
 - A name alone, or a question about someone, is a look-up: use person_history.
-- An email sent later in a thread belongs to the person the thread is about: use person_history, then add_person_email.
-- Any other question you could answer, such as one about applications, is for you: answer it as you would in exec's channel.
-- For anything else, such as exec talking to each other, call stay_silent.
-Reply in one short line that names the person, such as "Saved for Ada Okoro.", with what still needs doing. Your line goes in the channel, and history and buttons go in the thread under the note: when they have to pick a person, say to pick in the thread. Don't repeat, judge or add to what they said about the person.`;
+- An email sent after a note, in the channel or a thread, belongs to the person that note is about: use person_history, then add_person_email.
+- A question or request you could deal with, such as application status, projects, hours, events, AISF, forms or the handbook, is for you: answer it, with buttons, as you would anywhere else.
+- Exec talking to each other, thinking aloud or asking a named person something is not for you: call stay_silent. When it could be either and nothing you can look up would help, stay silent.
+To a note or a look-up of a person, reply in one short line that names the person, such as "Saved for Ada Okoro.", with what still needs doing. A line of their history and any buttons go under it in the same message. Don't repeat, judge or add to what they said about the person.`;
 const RADAR_ELSEWHERE = 'The asker is exec, so you can look someone up with person_history. Use save_person_note only when they ask you to note or record something about a person.';
 
 /** What Claude is told about where it was asked. */
@@ -284,7 +284,7 @@ async function conversation(event: SlackEvent, atlas: string | undefined): Promi
 		}
 	}
 	else if (event.channel_type === 'im') earlier = ((await slack('conversations.history', { channel: event.channel, latest: event.ts, limit: '8' }).catch(() => ({ ok: false }) as SlackAnswer)).messages ?? []).reverse();
-	// A bare message in #exec-radar may be about the one before it ("her email is ..."), and a thread there may hang from Atlas's own reply.
+	// A bare message in #exec-atlas may be about the one before it ("her email is ..."), and a thread there may hang from Atlas's own reply.
 	else if (event.channel === RADAR) earlier = ((await slack('conversations.history', { channel: event.channel, latest: event.ts, limit: '6' }).catch(() => ({ ok: false }) as SlackAnswer)).messages ?? []).reverse();
 	const messages: Anthropic.MessageParam[] = [];
 	for (const one of earlier.filter(m => m.ts !== event.ts && m.text)) {
@@ -314,11 +314,10 @@ export async function answer(event: SlackEvent) {
 	const atlas = await self();
 	if (event.user === atlas) return;
 	const radar = event.channel === RADAR;
-	// A mention in #exec-radar comes twice, as a mention and as a message. The mention is answered.
+	// A mention in #exec-atlas comes twice, as a mention and as a message. The mention is answered.
 	if (radar && event.type === 'message' && atlas && event.text.includes(`<@${atlas}>`)) return;
-	// Everywhere, a message is answered where it was written. In #exec-radar what is shown about the person goes in a thread under the note.
+	// Everywhere, a message is answered where it was written.
 	const thread = event.thread_ts;
-	const under = radar && !event.thread_ts;
 	const reply = (text: string, blocks?: object[]) => slack('chat.postMessage', { channel: event.channel, text, ...(thread ? { thread_ts: thread } : {}), ...(blocks ? { blocks: JSON.stringify(blocks) } : {}), unfurl_links: 'false' });
 
 	const dm = event.channel_type === 'im';
@@ -339,7 +338,7 @@ export async function answer(event: SlackEvent) {
 	if (!radar && !answered(person)) return;
 	const scope: Scope = all ? scopeOf(all, person, channel) : { kind: 'public' };
 	if (radar && scope.kind !== 'exec') {
-		await reply("I only take notes from exec here, and the portal doesn't have you as exec. An exec can change that in the portal, under Community, Edit roles.");
+		await reply("I only answer exec here, and the portal doesn't have you as exec. An exec can change that in the portal, under Community, Edit roles.");
 		return;
 	}
 	const scouting = !!person && can(person.role, 'approvals') && (scope.kind === 'exec' || scope.kind === 'own') && radarReady();
@@ -361,8 +360,6 @@ export async function answer(event: SlackEvent) {
 	let links: object[] = [];
 	const visuals: object[] = [];
 	const people: object[] = [];
-	/** The same people in a line each, for the channel. */
-	const briefs: object[] = [];
 	/** The tools about people exec have met, which read and write MAIA People. */
 	const scout = async (call: Anthropic.ToolUseBlock): Promise<string> => {
 		if (!scouting || !person) return 'That is only for exec.';
@@ -373,8 +370,8 @@ export async function answer(event: SlackEvent) {
 			const from = (await slack('chat.getPermalink', { channel: event.channel, message_ts: event.ts }).catch(() => undefined))?.permalink;
 			filed = await saveNote({ name: person.name, slack: event.user! }, call.input as Parameters<typeof saveNote>[1], from, now);
 		} else filed = call.name === 'person_history' ? await findPerson(call.input as Parameters<typeof findPerson>[0]) : await addAddress(call.input as Parameters<typeof addAddress>[0]);
-		people.push(...filed.blocks);
-		briefs.push(...(filed.lines ?? []));
+		// In the channel each person is kept short, for everyone to skim. The whole card is for a thread or a direct message.
+		people.push(...((radar && !thread && filed.lines) || filed.blocks));
 		return filed.text;
 	};
 	/** Runs one tool Claude asked for, and gives back what it is told. */
@@ -440,11 +437,6 @@ export async function answer(event: SlackEvent) {
 			}
 			const text = undashed(response.content.flatMap(block => (block.type === 'text' ? [block.text] : [])).join('\n').trim());
 			if (response.stop_reason === 'refusal') await reply(`I can't help with that one. You can email ${EXEC}.`);
-			else if (under && people.length) {
-				const words = text || 'Here it is.';
-				await reply(words, laidOut(words, visuals, links, deeds, event.user, briefs));
-				await slack('chat.postMessage', { channel: event.channel, thread_ts: event.ts, text: 'Details', blocks: JSON.stringify(people), unfurl_links: 'false' });
-			}
 			else if (deeds.length || visuals.length || links.length || people.length) {
 				const words = text || (deeds.length ? 'Ready when you are.' : 'Here it is.');
 				const sent = await reply(words, laidOut(words, visuals, links, deeds, event.user, people));
