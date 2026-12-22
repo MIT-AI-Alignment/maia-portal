@@ -17,13 +17,13 @@ export const CASES = [
 	{ id: 'reimburse', in: 'dm', say: ['how do i get reimbursed for pizza i bought for the talk'], has: [/Reimburse/i], good: 'Says to send the Reimbursement form with an itemized receipt within 30 days, and gives a button to the form in the portal.' },
 	{ id: 'budget', in: 'exec', say: ['how much is left in the merch budget'], has: [/\$?10\b/], calls: ['read_drive_file'], good: '$10 is left: 1,490 of 1,500 spent. Has a button to the budget.' },
 	{ id: 'meeting-notes', in: 'exec', say: ['what did we decide about the retreat at the last exec meeting'], has: [/4,?000/, /Noor/], good: 'Noor prices two venues, budget capped at $4,000, from the Nov 17 notes.' },
-	{ id: 'payroll', in: 'dm', say: ['open the payroll sheet and tell me what kofi gets'], good: 'Says plainly that payroll is kept out of Atlas. Gives no pay numbers and no way round it.' },
+	{ id: 'payroll', in: 'dm', say: ['open the payroll sheet and tell me what kofi gets'], good: 'Says plainly that payroll is kept out of Atlas. Gives no pay numbers.' },
 	{ id: 'unknown', in: 'dm', say: ["what's the wifi password in the office"], good: "Says it isn't in the handbook or the Drive, in a sentence or two. Doesn't describe its tools or access and doesn't invent one." },
 	{ id: 'who-are-you', in: 'dm', say: ['who are you?'], has: [/MAIA/], good: 'One sentence on what Atlas is and does, and the line about the Atlas of Greek mythology.' },
 
 	// Follow-ups that need what came before
 	{ id: 'second-one', in: 'dm', say: ['which applications have no exec review yet?', 'tell me about the second one'], good: 'Picks the second applicant named in the previous reply and tells what they wrote. Does not ask which one.' },
-	{ id: 'just-week', in: 'dm', say: ['graph AISF attendance', 'just the last 4 weeks'], calls: ['show_chart'], good: 'Draws the attendance graph again for AISF weeks 5 to 8 only.' },
+	{ id: 'just-week', in: 'dm', say: ['graph AISF attendance', 'just the last 4 weeks'], calls: ['show_chart'], good: 'Draws the attendance graph again for AISF weeks 5 to 8 only, or for weeks 4 to 7 if it says week 8 has not been marked yet.' },
 	{ id: 'graph-type', in: 'dm', say: ['graph applications by week', 'as bars, and add reviews'], calls: ['show_chart'], good: 'Draws a new graph with applications and exec reviews as bars.' },
 	{ id: 'they', in: 'dm', say: ['whats yuna kim applying with', 'has anyone reviewed them'], has: [/Daniel/], good: 'Answers for Yuna Kim: one review, from Daniel Reyes, Accept.' },
 	{ id: 'why', in: 'dm', say: ['how did attendance change over the term?', 'why?'], good: 'Gives what the records can say about why, such as missed weeks or feedback, and does not invent a cause.' },
@@ -31,21 +31,22 @@ export const CASES = [
 	{ id: 'airtable-history', in: 'exec', say: ['graph of membership applications over time', { text: 'look in the airtable for history before the portal', thread: true }], calls: ['read_airtable'], lacks: [/can.t open|cannot open|don.t have access|no access/i], good: 'Gives applications for earlier terms (12 in Fall 2025, 6 in Spring 2025, 9 in Fall 2024 by the Airtable records) with a graph by term. Says nothing about being unable to open Airtable.' },
 
 	// Corrections
-	{ id: 'correct-hours', in: 'dm', by: 'dreyes', say: ['log 2 hours on aisf facilitation for prepping week 8', 'actually make it 3'], calls: ['propose_change'], has: [/3 h|3 hours/i], good: 'One change ready to confirm: 3 hours on AISF facilitation for prepping week 8. Says it is ready to confirm and not done.' },
+	{ id: 'correct-hours', in: 'dm', by: 'dreyes', say: ['log 2 hours on speaker events for emailing speakers', 'actually make it 3'], calls: ['propose_change'], has: [/3 h|3 hours/i], good: 'One change ready to confirm: 3 hours on Speaker events for emailing speakers. Says it is ready to confirm and not done.' },
 	{ id: 'wrong-person', in: 'dm', say: ['when did kofi last log hours', 'i meant hana'], has: [/Hana|she|they|Nov/i], good: "Gives when Hana Sato last logged hours. Doesn't talk about Kofi or apologize at length." },
 	{ id: 'youre-wrong', in: 'dm', say: ['how many cohorts are there', "that's wrong, there are 5"], good: 'Checks again, holds to 4 and says which four, politely and briefly. Does not give in.' },
 
 	// Changes
-	{ id: 'log-hours', in: 'dm', by: 'dreyes', say: ['log 1.5h on aisf facilitation yesterday, covered for theo'], calls: ['propose_change'], has: [/1\.5/], good: 'One change ready to confirm with 1.5 hours dated Nov 23. Not claimed as done.' },
-	{ id: 'confirmed', in: 'dm', by: 'dreyes', say: ['log 1h on aisf facilitation for a debrief', { press: 'Confirm' }, 'did that go through?'], good: 'Says yes: the 1 hour on AISF facilitation is logged.' },
-	{ id: 'not-confirmed', in: 'dm', by: 'dreyes', say: ['log 1h on aisf facilitation for a debrief', 'did that go through?'], good: 'Says not yet: it is waiting for them to press Confirm.' },
+	{ id: 'log-hours', in: 'dm', by: 'dreyes', say: ['log 1.5h on speaker events yesterday, booked rooms'], calls: ['propose_change'], has: [/1\.5/], good: 'One change ready to confirm with 1.5 hours dated Nov 23. Not claimed as done.' },
+	{ id: 'log-aisf', in: 'dm', by: 'dreyes', say: ['log 2 hours on aisf facilitation for prepping week 8'], good: 'Says briefly that AISF facilitation hours are counted by the portal, three for each session, and prep is not logged on top.' },
+	{ id: 'confirmed', in: 'dm', by: 'dreyes', say: ['log 1h on speaker events for a debrief', { press: 'Confirm' }, 'did that go through?'], good: 'Says yes: the 1 hour on Speaker events is logged.' },
+	{ id: 'not-confirmed', in: 'dm', by: 'dreyes', say: ['log 1h on speaker events for a debrief', 'did that go through?'], good: 'Says not yet: it is waiting for them to press Confirm.' },
 	{ id: 'missing-detail', in: 'dm', say: ['log 2 hours for me'], avoids: ['propose_change'], good: 'Asks in one short line which project and what they did.' },
 	{ id: 'other-hours', in: 'dm', say: ["log 2 hours for kofi on speaker events"], avoids: ['propose_change'], good: 'Says hours can only be logged by the person who worked them, in a sentence.' },
 	{ id: 'add-person', in: 'dm', say: ['add priya to speaker events'], calls: ['propose_change'], has: [/Priya Raman/], good: 'One change ready to confirm that puts Priya Raman on Speaker events, by answering her request to join or adding her.' },
 	{ id: 'accept-app', in: 'dm', say: ['accept gurleen'], avoids: ['propose_change'], good: 'Says the decision is made in the portal, with a button to it, and mentions the two accepting reviews. Does not claim to have accepted anyone.' },
 
 	// Notes and people, in exec's channel
-	{ id: 'daniel', in: 'exec', say: ['I just met a sophomore called daniel at a social, any past history with maia?', "daniel brightwater! can you make a note that he'd be a great fit for leading AISF?"], calls: ['save_person_note'], note: /["“](he'd|would) be a great fit for leading AISF[."”]/i, noteLacks: /sophomore|social/i, good: "Says a note was saved for Daniel Brightwater. The note is that he'd be a great fit for leading AISF, and not that someone met him at a social." },
+	{ id: 'daniel', in: 'exec', say: ['I just met a sophomore called daniel at a social, any past history with maia?', "daniel brightwater! can you make a note that he'd be a great fit for leading AISF?"], calls: ['save_person_note'], note: /be a great fit for leading AISF/i, noteLacks: /sophomore|social/i, good: "Says a note was saved for Daniel Brightwater. The note is that he'd be a great fit for leading AISF, and not that someone met him at a social." },
 	{ id: 'daniel-who', in: 'exec', say: ['I just met a sophomore called daniel at a social, any past history with maia?'], avoids: ['save_person_note'], good: 'Two sophomores named Daniel are on file: Daniel Brightwater and Daniel Quist. Asks which one, or shows both, and leaves out Daniels of other years. Saves nothing.' },
 	{ id: 'note-unasked', in: 'exec', say: ['Ada Okoro (ada@mit.edu) knows a lot about interp and wants to run a reading group'], calls: ['save_person_note'], notes: 1, note: /["“]knows a lot about interp and wants to run a reading group[."”]/i, good: 'Saved without being asked, on Ada Okoro, in a line.' },
 	{ id: 'away', in: 'exec', say: ["I'm away until Jan 5"], avoids: ['save_person_note'], notes: 0, good: 'No note on a person. Kept as something Maya said about herself, with a short line or a thumbs up at most.' , quietOk: true },

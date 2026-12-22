@@ -101,7 +101,8 @@ function byAisfWeek(d: Database, person: Person, measures: Measure[], now: Date)
 		labels: weeks.map(week => `Week ${week}`),
 		series: measures.map(measure => ({ name: MEASURES[measure], values: weeks.map(week => (isRating(measure)
 			? rated(d.forms.filter(f => f.week === week && ids.has(f.cohortId)), RATINGS[measure])
-			: new Set(cohorts.flatMap(c => [...attended(d, c.id, week)])).size)) })),
+			// A held week with nobody marked has not had its attendance taken yet.
+			: new Set(cohorts.flatMap(c => [...attended(d, c.id, week)])).size || null)) })),
 		first: cohorts.map(c => dayKey(sessionOf(d, c.id, 1)?.start ?? now)).sort()[0]
 	};
 }
@@ -150,6 +151,11 @@ export function counted(d: Database, person: Person, scope: Scope, asked: Asked,
 	return { by, labels: starts.map(start => label(start, by)), series, first, open: to === today && by !== 'day' && next(starts[starts.length - 1], by) > shift(today, 1) };
 }
 
+/** Sessions held with nobody marked, which make a week's attendance look lower than it was. */
+function unmarked(d: Database, person: Person, now: Date): string[] {
+	const missing = readsCohorts(d, person).flatMap(c => WEEKS.filter(week => (sessionOf(d, c.id, week)?.start ?? '9') <= now.toISOString() && !attended(d, c.id, week).size).map(week => `${c.id} week ${week}`));
+	return missing.length ? [`Nobody is marked at ${missing.join(', ')}. That usually means attendance was not taken, so a dip there may not be real: say so if the answer rests on it, and never call it a drop.`] : [];
+}
 const sum = (values: (number | null)[]) => Math.round(values.reduce<number>((all, n) => all + (n ?? 0), 0) * 10) / 10;
 /** What the counts leave out or can mislead about. */
 const cautions = (asked: Asked, undated: number) => [
@@ -165,6 +171,7 @@ export function overTime(d: Database, person: Person, scope: Scope, asked: Asked
 	return [
 		`By ${got.by === AISF_WEEK ? 'week of AISF' : got.by}${got.by === 'week' ? ', each named by its Monday' : ''}${got.open ? `. The last ${got.by} is not over yet` : ''}. Records start on ${got.first}.`,
 		...got.series.map(one => `${one.name}${asked.measures.some(isRating) ? '' : `, ${sum(one.values)} in all`}: ${got.labels.map((name, i) => `${name} ${one.values[i] ?? 'not known'}`).join(', ')}.`),
+		...(asked.measures.includes('aisf_attendance') ? unmarked(d, person, now) : []),
 		...cautions(asked, d.membership.filter(m => !isExample(m.id) && !isExample(m.personId)).flatMap(m => m.reviews).filter(r => dayKey(r.at) < REVIEWS_DATED).length)
 	].join('\n');
 }

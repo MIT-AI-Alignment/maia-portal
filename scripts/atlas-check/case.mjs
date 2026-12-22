@@ -34,7 +34,8 @@ for (const step of one.say.map(s => (typeof s === 'string' ? { text: s } : s))) 
 	log.calls = [];
 	const before = channel.messages.length;
 	if (step.press) {
-		const message = last(), block = message.blocks.find(b => b.elements?.some(e => e.text?.text === step.press));
+		const message = last(), block = message.blocks?.find(b => b.elements?.some(e => e.text?.text === step.press));
+		if (!block) { turns.push({ press: step.press, reply: `(There was no ${step.press} button.) ${seen(message)}` }); continue; }
 		await pressed({ type: 'block_actions', user: { id: user }, actions: [{ ...block.elements.find(e => e.text?.text === step.press), block_id: block.block_id }], container: { type: 'message', channel_id: channel.id, message_ts: message.ts }, message: structuredClone(message) });
 		turns.push({ press: step.press, reply: seen(message) });
 		continue;
