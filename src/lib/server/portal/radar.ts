@@ -148,7 +148,7 @@ export async function findPerson(asked: { name?: string; email?: string; maia_id
 	const exact = ids.length ? (await list(PEOPLE, `OR(${ids.map(id => `{MAIA ID} = ${quote(id)}`).join(', ')})`, FIELDS)).map(personOf) : email ? await byAddress(email) : [];
 	const found = exact.length ? exact : asked.name?.trim() ? await byName(asked.name) : [];
 	const waiting = asked.name?.trim() ? possible((await notes()).filter(note => !note.person), asked.name) : [];
-	const loose = waiting.length ? ` Notes under that name not linked to anyone in MAIA People: ${waiting.slice(0, 5).map(note => `[row ${note.id}] ${note.name}, by ${note.by} on ${note.date}: ${note.note}`).join('; ')}.` : '';
+	const loose = waiting.length ? ` Notes under that name not linked to anyone in MAIA People, which are not shown under your reply, so quote each one word for word when they ask about the person or what was said: ${waiting.slice(0, 5).map(note => `[row ${note.id}] ${note.name}, by ${note.by} on ${note.date}: ${note.note}`).join('; ')}.` : '';
 	if (!found.length) return { text: `Nobody in MAIA People fits.${loose}` };
 	if (found.length === 1) {
 		const one = await shown(found[0], few);
