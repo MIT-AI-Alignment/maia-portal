@@ -39,7 +39,7 @@ export const overviewOf = (project: Project) => project.pages.find(page => page.
 export const otherPages = (project: Project, person: Person) => pagesFor(project, person).filter(page => page !== overviewOf(project));
 
 /** Whether a project is listed for this person at all. Fellows are shown every live project: what it is, who is on it and its
- * Status, without its hours, activity, pages, Slack channel or Drive folder (view.ts). Programs and AISF facilitation are left out. */
+ * updates, without its hours, activity, pages, Slack channel or Drive folder (view.ts). Programs and AISF facilitation are left out. */
 export const listsProject = (project: Project, person: Person) =>
 	canSeeProject(project, person) || (project.status === 'active' && project.visibility !== 'exec' && project.visibility !== 'private' && (!project.tool || project.tool === 'applications'));
 

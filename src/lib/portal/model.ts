@@ -12,7 +12,7 @@ export const ROLES: Record<Role, { label: string; rank: number; summary: string;
 			'Fellow-only socials, education events and meetings',
 			'Your cohort and the weekly form during AISF',
 			'Read and comment in the forum, place forecasts',
-			'See projects, heart their Status and offer to help with one'
+			'See projects, heart their updates and offer to help with one'
 		]
 	},
 	member: {
@@ -158,7 +158,8 @@ export type PortalEvent = {
 	audience: Audience;
 	/** Where people RSVP when it is not here: the event's Luma or Partiful page. */
 	url?: string;
-	source: 'portal' | 'calendar' | 'aisf';
+	/** `updates` is a date project updates are due (pulse.ts), which nobody attends. */
+	source: 'portal' | 'calendar' | 'aisf' | 'updates';
 	kind?: EventKind;
 	/** The project that runs it. People on that project can change it. */
 	projectId?: string;
@@ -484,7 +485,7 @@ export type LogEntry = {
 	hidden?: true;
 };
 
-/** One of a project's twice-monthly summaries, shown as Status (pulse.ts). `due` is the date it was for, `by` and `at` who saved it last and when, `hearts` who hearted it. */
+/** One of a project's biweekly updates (pulse.ts). `due` is the date it was for, `by` and `at` who saved it last and when, `hearts` who hearted it. */
 export type Pulse = { due: string; text: string; by: string; at: string; hearts?: string[] };
 
 // A project can grow pages of its own: notes, a table, or a form whose answers land in a table.
@@ -579,7 +580,7 @@ export type Project = {
 	proposedBy: string;
 	createdAt: string;
 	log: LogEntry[];
-	/** Its Status summaries, newest first, one for each due date. */
+	/** Its updates, newest first, one for each due date. */
 	pulse?: Pulse[];
 };
 

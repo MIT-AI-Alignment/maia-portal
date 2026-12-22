@@ -891,15 +891,15 @@ export const ACTIONS = {
 		});
 	},
 
-	/** Write the status (pulse.ts) that is due, or change one already written. Anyone on the project and exec. `was` is the text the
+	/** Write the project update (pulse.ts) that is due, or change one already written. Anyone on the project and exec. `was` is the text the
 	 * writer started from: if someone else saved another in the meantime, theirs is not written over. */
 	savePulse(ctx: Ctx, id: string, due: string, words: string, was = ''): Out {
 		const project = ctx.d.projects.find(p => p.id === id);
 		const said = text(words, PULSE_LENGTH);
-		if (!project || !said || !canSeeProject(project, ctx.me) || !writesPulse(project, ctx.me)) return;
+		if (!project || !due || !said || !canSeeProject(project, ctx.me) || !writesPulse(project, ctx.me)) return;
 		const old = project.pulse?.find(item => item.due === due);
 		if (!old && pulseNow(project, new Date(ctx.now())).due !== due) return;
-		if ((old?.text ?? '') !== was) return 'Someone else saved this status while you were writing. Copy your text, reload the page and add to theirs.';
+		if ((old?.text ?? '') !== was) return 'Someone else saved this update while you were writing. Copy your text, reload the page and add to theirs.';
 		if (said === old?.text) return;
 		const next = { ...old, due, text: said, by: ctx.me.id, at: ctx.now() };
 		return { ...ctx.d, projects: ctx.d.projects.map(p => (p.id === id ? { ...p, pulse: pulses({ ...p, pulse: [next, ...(p.pulse ?? []).filter(item => item.due !== due)] }) } : p)) };

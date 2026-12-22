@@ -12,6 +12,7 @@ export const TOURS: Tour[] = [
 		steps: [
 			{ at: '.home .next', title: 'Next event', text: 'When and where it is, who is going and any readings.' },
 			{ at: '.home .week', title: 'Coming up', text: 'The next two weeks: events, your sessions and anything due.' },
+			{ at: '.p-main .feed', title: 'Project updates', text: 'What each project got done and what is next, newest first.' },
 			{ at: '.p-main .updates', title: 'At MAIA', text: 'New posts and comments on the forum, and events you were checked in to.' },
 			{ at: side('/portal/projects/'), title: 'Projects', text: 'Every project at MAIA, with yours first.' },
 			{ at: '.p-user', title: 'Account', text: 'Your bio, year, course and contact details, your check-in QR code, and Sign out at the bottom.' },
@@ -30,7 +31,7 @@ export const TOURS: Tour[] = [
 		id: 'activity', on: (path, search) => path === '/portal/projects/' && search.get('view') === 'activity',
 		steps: [
 			{ at: '[data-tour="hours"]', title: 'Hours by week', text: 'A row per project and a column per week. Darker means more hours. Click a cell to see its entries.' },
-			{ at: '[data-tour="status"]', title: 'Status', text: 'Each project’s latest summary, late ones first.' },
+			{ at: '[data-tour="status"]', title: 'Updates', text: 'Each project’s latest update, late ones first.' },
 			{ at: '[data-tour="log"]', title: 'All entries', text: 'Every entry from every project, newest first. Filter by project or person.' },
 			{ at: '.p-main .p-tabs', title: 'Tabs', text: 'Projects lists the projects. Summary is this page. Recent is every new entry, newest first.' }
 		]
@@ -40,7 +41,7 @@ export const TOURS: Tour[] = [
 		steps: [
 			{ at: '.p-main .p-head', title: 'Project', text: 'Its name, and buttons to join, leave or archive it.' },
 			{ at: 'card:Overview', title: 'Overview', text: 'What the project is, its Slack channel and Drive folder, and its notes. Its Edit button changes the name, description, notes, symbol and links. Talk about the project in that channel.' },
-			{ at: 'card:Status', title: 'Status', text: 'A short summary of the project, due on the 1st and 15th. Anyone can heart one, and anyone on the project can write it. Atlas posts in the project’s Slack channel when one is late.' },
+			{ at: 'card:Updates', title: 'Updates', text: 'A short update from the project’s leads, due every second Sunday of the semester. Anyone can heart one, and anyone on the project can write it. Atlas posts in the project’s Slack channel when one is late.' },
 			{ at: 'card:People', title: 'People', text: 'Leads, then contributors, with hours logged. Click a name for their profile. Leads and exec add people, answer requests to join, and choose who leads and who is the point of contact.' },
 			{ at: 'card:Log activity', title: 'Log activity', text: 'A few words, the hours and the date. “week 7 curriculum” is enough. AISF facilitation has no form: its hours are counted automatically.' },
 			{ at: 'card:Activity', title: 'Activity', text: 'Everything logged on this project, newest first.' },

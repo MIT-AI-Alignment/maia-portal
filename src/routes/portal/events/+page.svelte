@@ -12,6 +12,7 @@
 	import MonthCalendar from '$lib/portal/components/MonthCalendar.svelte';
 	import EventRow from '$lib/portal/components/EventRow.svelte';
 	import { addsEvents } from '$lib/portal/events';
+	import { pulseEvents } from '$lib/portal/pulse';
 	import { editing } from '$lib/portal/eventEdit';
 
 	export let data;
@@ -23,9 +24,10 @@
 	let checkinEvent = '';
 
 	$: person = $me!;
-	$: schedule = scheduleFor($db, person, data.calendar);
+	// The dates project updates are due sit among the events, for everyone who sees projects.
+	$: schedule = [...scheduleFor($db, person, data.calendar), ...(can(person.role, 'projects') ? pulseEvents($db.projects, person) : [])].sort((a, b) => a.start.localeCompare(b.start));
 	$: upcoming = schedule.filter(event => (event.end ?? event.start) >= nowIso);
-	$: past = schedule.filter(event => (event.end ?? event.start) < nowIso).reverse();
+	$: past = schedule.filter(event => event.source !== 'updates' && (event.end ?? event.start) < nowIso).reverse();
 	$: going = new Set(schedule.filter(event => ($db.rsvps[event.id] ?? []).includes(person.id) || event.source === 'aisf').map(event => event.id));
 	$: onSelected = schedule.filter(event => dayKey(event.start) === selected);
 

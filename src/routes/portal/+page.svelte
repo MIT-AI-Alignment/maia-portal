@@ -11,10 +11,12 @@
 	import { TERM, currentWeek, termOver } from '$lib/portal/model';
 	import type { PortalEvent } from '$lib/portal/model';
 	import { AUDIENCE_LABEL, scheduleFor } from '$lib/portal/schedule';
-	import { ago, day, dayKey, dayNumber, longDay, monthShort, relativeDay, shortDay, time } from '$lib/portal/format';
+	import { ago, day, dayKey, dayNumber, easternIso, longDay, monthShort, relativeDay, shortDay, time } from '$lib/portal/format';
 	import { notOpen, notOpenFor } from '$lib/portal/opening';
 	import { isMeeting } from '$lib/portal/meetings';
 	import { rsvpHost } from '$lib/portal/events';
+	import ProjectFeed from '$lib/portal/components/ProjectFeed.svelte';
+	import { hasPulse, pulseNow } from '$lib/portal/pulse';
 	import { dues, goingTo, lookOf, posterOf, timeline } from '$lib/portal/home';
 
 	export let data;
@@ -32,7 +34,12 @@
 	// Waiting on you, then the line.
 	$: waiting = notices($db, person).filter(item => !notOpen(person.role, item.href.split(/[?#]/)[0]));
 	$: due = dues($db, person, waiting, forum, now);
-	$: line = timeline(schedule, due.dated, now);
+	// An update due from a project this person leads is a deadline like any other.
+	$: owed = $db.projects.filter(p => hasPulse(p) && p.leadIds.includes(person.id) && !p.inactiveIds.includes(person.id)).flatMap(project => {
+		const { due, written } = pulseNow(project, now);
+		return due && !written ? [{ at: easternIso(due, '23:59'), text: `Update for ${project.name}`, href: `/portal/projects/${project.id}/#status`, action: 'Write' }] : [];
+	}).filter(item => item.at > nowIso && item.at <= new Date(now.getTime() + 14 * 864e5).toISOString());
+	$: line = timeline(schedule, [...due.dated, ...owed], now);
 	// The next event is always the ticket here; the rest of the two weeks list beside it.
 	$: rest = line.stops.filter(stop => !(stop.kind === 'event' && stop.event.id === next?.id));
 	// The next event, ticket or not, shows who is going, its readings and the check-in code.
@@ -170,6 +177,8 @@
 			</p>
 		</section>
 	</div>
+
+	<ProjectFeed {person} />
 
 	<section class="updates" aria-label="At MAIA">
 		<h2 class="head">At MAIA</h2>

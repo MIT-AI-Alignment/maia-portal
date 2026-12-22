@@ -1,5 +1,5 @@
 <script lang="ts">
-	// The heart on a project's Status: how many people hearted it, and who on hover. Pressing it adds or takes back yours.
+	// The heart on a project update: how many people hearted it, and who on hover. Pressing it adds or takes back yours.
 	import { heartPulse, me, peopleById } from '../store';
 	import type { Project, Pulse } from '../model';
 
@@ -11,7 +11,7 @@
 	$: names = hearts.map(id => (id === $me?.id ? 'You' : $peopleById.get(id)?.name ?? 'Someone')).sort((a, b) => Number(b === 'You') - Number(a === 'You') || a.localeCompare(b));
 </script>
 
-<button type="button" class="heart" class:on aria-pressed={on} aria-label="Heart this status{hearts.length ? `, ${hearts.length} so far` : ''}" title={names.length ? names.join(', ') : 'Heart this status'} on:click={() => heartPulse(project.id, item.due)}>
+<button type="button" class="heart" class:on aria-pressed={on} aria-label="Heart this update{hearts.length ? `, ${hearts.length} so far` : ''}" title={names.length ? names.join(', ') : 'Heart this update'} on:click={() => heartPulse(project.id, item.due)}>
 	<i class="{on ? 'fa-solid' : 'fa-regular'} fa-heart" aria-hidden="true"></i>{#if hearts.length}<span class="p-num">{hearts.length}</span>{/if}
 </button>
 

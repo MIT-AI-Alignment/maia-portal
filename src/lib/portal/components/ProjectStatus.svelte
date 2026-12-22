@@ -1,5 +1,5 @@
 <script lang="ts">
-	// A project's Status (pulse.ts): the box to write the one that is due, for the people on the project and exec, then
+	// A project's updates (pulse.ts): the box to write the one that is due, for the people on the project and exec, then
 	// every one written, newest first. The box opens a week before the date; until then a button opens it.
 	import { slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
@@ -46,11 +46,11 @@
 
 <section class="p-card pulse" id="status">
 	<header>
-		<h2>Status</h2>
+		<h2>Updates</h2>
 		{#if live}
 			<div class="side">
-				<span class="p-small" class:p-warn={now.late} class:p-muted={!now.late}>{now.late ? `${shortDay(now.due)} is late` : now.written ? `${shortDay(now.due)} is written` : `Due ${shortDay(now.due)}`}</span>
-				{#if writes && !now.written && !draft}<button type="button" class="p-btn small" title="Write the status due {shortDay(now.due)}" on:click={() => write(now.due)}>Write</button>{/if}
+				<span class="p-small" class:p-warn={now.late} class:p-muted={!now.late}>{!now.due ? 'None due until next semester' : now.late ? `${shortDay(now.due)} is late` : now.written ? `${shortDay(now.due)} is written` : `Due ${shortDay(now.due)}`}</span>
+				{#if writes && now.due && !now.written && !draft}<button type="button" class="p-btn small" title="Write the update due {shortDay(now.due)}" on:click={() => write(now.due)}>Write</button>{/if}
 			</div>
 		{/if}
 	</header>
@@ -60,7 +60,7 @@
 			{#if problem}<p class="p-error" role="alert">{problem}</p>{/if}
 			<div class="row">
 				<button type="button" class="p-btn" title="Close without saving" on:click={cancel}>Cancel</button>
-				<button type="submit" class="p-btn primary" title="Save this status. Anyone on the project can edit it later." disabled={!draft.words.trim()}>Save</button>
+				<button type="submit" class="p-btn primary" title="Save this update. Anyone on the project can edit it later." disabled={!draft.words.trim()}>Save</button>
 			</div>
 		</form>
 	{/if}
@@ -71,7 +71,7 @@
 					<span class="when">{shortDay(item.due)}</span>
 					{#if draft?.due === item.due}
 						<form class="what write" on:submit|preventDefault={save}>
-							<textarea class="p-input" aria-label="Status for {shortDay(item.due)}" bind:value={draft.words} maxlength={PULSE_LENGTH} rows="4" required></textarea>
+							<textarea class="p-input" aria-label="Update for {shortDay(item.due)}" bind:value={draft.words} maxlength={PULSE_LENGTH} rows="4" required></textarea>
 							{#if problem}<p class="p-error" role="alert">{problem}</p>{/if}
 							<div class="row">
 								<button type="button" class="p-btn small" title="Keep it as it was" on:click={cancel}>Cancel</button>
@@ -81,13 +81,13 @@
 					{:else}
 						<div class="what">
 							<p>{item.text}</p>
-							<span class="by p-small p-muted"><Who id={item.by} />{#if writes}<button type="button" class="p-link undo" title="Change this status" on:click={() => write(item.due, item.text)}>Edit</button>{/if}<Heart {project} {item} /></span>
+							<span class="by p-small p-muted"><Who id={item.by} />{#if writes}<button type="button" class="p-link undo" title="Change this update" on:click={() => write(item.due, item.text)}>Edit</button>{/if}<Heart {project} {item} /></span>
 						</div>
 					{/if}
 				</li>
 			{/each}
 		</ol>
-		{#if list.length > FIRST && !all}<div class="more"><button type="button" class="p-btn small" title="Show every status this project has written" on:click={() => (all = true)}>Show all {list.length}</button></div>{/if}
+		{#if list.length > FIRST && !all}<div class="more"><button type="button" class="p-btn small" title="Show every update this project has written" on:click={() => (all = true)}>Show all {list.length}</button></div>{/if}
 	{:else if !(draft && fresh)}
 		<p class="p-empty">Nothing written yet.</p>
 	{/if}

@@ -34,7 +34,7 @@
 
 	$: person = $me!;
 	$: project = $db.projects.find(p => p.id === $page.params.id);
-	// Everyone sees what a live project is, who is on it and its Status; `inside` is the rest (hours, activity, pages, links).
+	// Everyone sees what a live project is, who is on it and its updates; `inside` is the rest (hours, activity, pages, links).
 	$: visible = !!project && listsProject(project, person);
 	$: inside = !!project && canSeeProject(project, person);
 	$: stepped = !!project?.inactiveIds.includes(person.id);

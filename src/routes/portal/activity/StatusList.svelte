@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Each project's latest status, with its heart. Late ones first: they are what someone has to do something about.
+	// Each project's latest update, with its heart. Late ones first: they are what someone has to do something about.
 	import Heart from '$lib/portal/components/Heart.svelte';
 	import { db, me } from '$lib/portal/store';
 	import { shortDay } from '$lib/portal/format';
@@ -13,14 +13,14 @@
 
 {#if beats.length}
 	<section class="p-card beats" data-tour="status">
-		<header><h2>Status</h2>{#if behind}<span class="p-small p-warn">{behind} late</span>{/if}</header>
+		<header><h2>Updates</h2>{#if behind}<span class="p-small p-warn">{behind} late</span>{/if}</header>
 		<ul class="p-list">
 			{#each beats as { project, now, latest } (project.id)}
 				<li>
-					<a class="name" href="/portal/projects/{project.id}/#status" title="Open the status of {project.name}"><i class={project.icon} aria-hidden="true"></i><span class="p-cut">{project.name}</span></a>
+					<a class="name" href="/portal/projects/{project.id}/#status" title="Open the updates of {project.name}"><i class={project.icon} aria-hidden="true"></i><span class="p-cut">{project.name}</span></a>
 					<span class="words" class:p-muted={!latest}>{#if latest}<span class="p-clamp">{latest.text}</span>{:else}Nothing written yet{/if}</span>
 					<span>{#if latest}<Heart {project} item={latest} />{/if}</span>
-					<span class="date p-small" class:p-warn={now.late} class:p-muted={!now.late}>{now.late ? `${shortDay(now.due)} late` : latest ? shortDay(latest.due) : `Due ${shortDay(now.due)}`}</span>
+					<span class="date p-small" class:p-warn={now.late} class:p-muted={!now.late}>{now.late ? `${shortDay(now.due)} late` : latest ? shortDay(latest.due) : now.due ? `Due ${shortDay(now.due)}` : ''}</span>
 				</li>
 			{/each}
 		</ul>

@@ -44,7 +44,7 @@
 	$: take = $me ? attendanceHref($db, $me, event) : '';
 	let open = false;
 	$: start = time(event.start);
-	$: hours = start ? start + (event.end ? '–' + time(event.end) : '') : 'All day';
+	$: hours = event.source === 'updates' ? 'by midnight' : start ? start + (event.end ? '–' + time(event.end) : '') : 'All day';
 	$: details = [
 		lead === 'date' ? `${day(event.start).split(',')[0]} ${hours}` : chips ? hours : event.end && start ? `until ${time(event.end)}` : '',
 		event.location,
@@ -62,7 +62,7 @@
 	{/if}
 	<div class="body">
 		{#if titled}<div class="title">
-			{#if event.url && !chips}<a class="p-link" href={event.url} target="_blank" rel="noopener">{event.title}</a>{:else}{event.title}{/if}
+			{#if event.url && !chips}<a class="p-link" href={event.url} target={event.url.startsWith('/') ? null : '_blank'} rel="noopener">{event.title}</a>{:else}{event.title}{/if}
 		</div>{/if}
 		{#if detailed}<div class="p-small p-muted">{details.join(', ')}{#each tags as tag}<span class="chip">{tag}</span>{/each}</div>{/if}
 		{#if comers.length}

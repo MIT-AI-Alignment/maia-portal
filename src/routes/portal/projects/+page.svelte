@@ -18,8 +18,8 @@
 
 	$: person = $me!;
 	// Two views of the same work: the projects themselves and what is being logged on them.
-	// Fellows are not sent hours or logged work, so their second view is every project's Status alone.
-	$: VIEWS = allowed ? [{ id: '', label: 'Projects' }, { id: 'activity', label: 'Summary' }, { id: 'recent', label: 'Recent' }] : [{ id: '', label: 'Projects' }, { id: 'activity', label: 'Status' }];
+	// Fellows are not sent hours or logged work, so their second view is every project's updates alone.
+	$: VIEWS = allowed ? [{ id: '', label: 'Projects' }, { id: 'activity', label: 'Summary' }, { id: 'recent', label: 'Recent' }] : [{ id: '', label: 'Projects' }, { id: 'activity', label: 'Updates' }];
 	$: view = VIEWS.find(item => item.id === $page.url.searchParams.get('view'))?.id ?? '';
 	const show = (id: string) => goto(id ? `?view=${id}` : '/portal/projects/', { noScroll: true, keepFocus: true });
 	$: allowed = can(person.role, 'projects');
@@ -118,7 +118,7 @@
 						<div class="people">
 							<span class="faces">{#each crew(project).slice(0, FACES).reverse() as id (id)}<span class="face" title={name(id)}><Avatar {id} name={name(id)} /></span>{/each}</span>
 							<span class="p-small p-muted">{count(project)}</span>
-							{#if hasPulse(project) && pulseNow(project).open}<a class="beat p-small" class:p-warn={pulseNow(project).late} href="/portal/projects/{project.id}/#status" title="Write the status">{pulseNow(project).late ? 'Status late' : `Status due ${shortDay(pulseNow(project).due)}`}</a>{/if}
+							{#if hasPulse(project) && pulseNow(project).open}<a class="beat p-small" class:p-warn={pulseNow(project).late} href="/portal/projects/{project.id}/#status" title="Write the update">{pulseNow(project).late ? 'Update late' : `Update due ${shortDay(pulseNow(project).due)}`}</a>{/if}
 						</div>
 						<div class="foot">
 							<span class="figure" title="You logged {mine(project)} h of the {termHours(project)} h logged on {project.name} this term"><strong class="p-num">{mine(project)} h</strong> <span class="p-num p-muted">of {termHours(project)}</span></span>

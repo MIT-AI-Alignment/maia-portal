@@ -15,7 +15,7 @@
 // ATLAS_ALERT, people's ids, are told (once a day) when a run fails.
 // PORTAL_ONLY (gate.ts), a comma-separated list of people's ids, limits sending to them for testing. Everyone else's
 // reminders are recorded as held, not kept: someone let in later is sent what comes due from then on, not a backlog.
-// One reminder goes to a channel and not a person: a project's Status that is late (pulseReminders).
+// One reminder goes to a channel and not a person: a project's update that is late (pulseReminders).
 // A run comes every ten minutes from the scheduled job, and straight after a change that can make something due
 // for someone else (PROMPT in act.ts), so asking for cover reaches people in seconds. Runs can overlap: each
 // reminder is claimed in portal.atlas_sent before it is sent, so it goes once.
@@ -45,7 +45,7 @@ export type AtlasRun = {
 	sending: boolean;
 	/** Reminders due and not sent before, by kind. Each person gets them in one message. */
 	due: Record<string, number>;
-	/** Messages sent: one per person, and one per late Status. */
+	/** Messages sent: one per person, and one per late project update. */
 	sent: number;
 	/** Email and Slack both unchecked, or no way to reach them on the ones that are checked. */
 	skipped: { off: number; noWay: number; failed: number; held: number; later: number; night: number };
@@ -404,7 +404,7 @@ export async function markQuiet() {
 	for (const row of marked) await sql()`update portal.atlas_asks set lapsed_at = now() where person_id = ${row.person_id} and ask = ${row.ask} and answered_at is null and lapsed_at is null`;
 }
 
-/** A project's Status that is late (pulse.ts), said once in the project's own Slack channel. When it is written, "Written." takes the
+/** A project's update that is late (pulse.ts), said once in the project's own Slack channel. When it is written, "Written." takes the
  * button's place. While PORTAL_ONLY is set these are recorded as held, like everyone else's reminders. A project with no
  * channel is left out: Checks lists those. */
 async function pulseReminders(d: Database, now: Date, already: ReadonlySet<string>, sending: boolean, night: boolean, book: ReturnType<typeof directory>, run: AtlasRun) {
@@ -451,7 +451,7 @@ async function pulseReminders(d: Database, now: Date, already: ReadonlySet<strin
 			await sql()`delete from portal.atlas_sent where key = ${reminder.key} and slack_ts is null`;
 			run.skipped.failed++;
 			console.error('Atlas could not post a late status', project.id, posted.error);
-			await alert(`Atlas could not post in #${project.facts?.slack ?? channel} that the status of ${project.name} is late (${posted.error ?? 'no answer'}).`);
+			await alert(`Atlas could not post in #${project.facts?.slack ?? channel} that the update for ${project.name} is late (${posted.error ?? 'no answer'}).`);
 			continue;
 		}
 		const place = posted.channel ?? channel;
