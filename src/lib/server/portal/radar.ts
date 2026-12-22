@@ -153,8 +153,8 @@ export async function findPerson(asked: { name?: string; email?: string; maia_id
 	if (found.length === 1) {
 		const one = await shown(found[0], few);
 		return {
-		text: `${exact.length ? 'Matched exactly' : 'Matched by name only, so it may be someone else of that name'}: ${brief(found[0])}. Their history and buttons are shown under your reply: do not repeat them. ${one.told}${loose}`,
-		shown: { people: [one] }
+			text: `${exact.length ? 'Matched exactly' : 'Matched by name only, so it may be someone else of that name'}: ${brief(found[0])}. Their history and buttons are shown under your reply: do not repeat them. ${one.told}${loose}`,
+			shown: { people: [one] }
 		};
 	}
 	const told = found.slice(0, TOLD).map(p => `${p.name}, ${p.maiaId}${about(p) ? `, ${about(p)}` : ''}${p.emails[0] ? `, ${p.emails[0]}` : ''}`).join('; ');
