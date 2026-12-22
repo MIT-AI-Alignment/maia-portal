@@ -83,9 +83,9 @@ const rowUrl = (id: string) => `https://airtable.com/appsXTn00J4MHSPWb/${NOTES_T
 /** Where a linked note can be read, in words. */
 const placed = (profile?: string) => (profile ? 'Saved in MAIA People. Exec can read it on their portal profile.' : 'Saved in MAIA People. They have no portal profile.');
 /** The note just saved about someone, as the reply shows it. */
-async function savedOn(p: RadarPerson, row: string, note: string): Promise<Block[]> {
+async function savedOn(p: RadarPerson, row: string, note: string, where?: string): Promise<Block[]> {
 	const profile = await profileOf(p);
-	return savedNote(note, profile ?? rowUrl(row), placed(profile));
+	return savedNote(note, profile ?? rowUrl(row), where ?? placed(profile));
 }
 
 /** Someone as Slack shows them: their past with MAIA, earlier notes and the pages to open. `few` keeps it to a few
@@ -140,12 +140,12 @@ const brief = (p: RadarPerson) => `${p.name} (${p.maiaId}${p.emails[0] ? `, ${p.
 /** Someone's history, by address, MAIA ID or name. A name can mean several people: they are candidates, and shown in
  * a few lines each unless a second look-up says which one it is (`together`). */
 export async function findPerson(asked: { name?: string; email?: string; maia_id?: string }, few: boolean): Promise<Filed> {
-	const [email, id] = [address(asked.email), asked.maia_id?.trim().toUpperCase() ?? ''];
-	if (!email && !id && !asked.name?.trim()) {
+	const [email, ids] = [address(asked.email), [...new Set(asked.maia_id?.toUpperCase().match(/\bM\d+\b/g) ?? [])].slice(0, CARDS)];
+	if (!email && !ids.length && !asked.name?.trim()) {
 		const all = await notes();
 		return { text: all.length ? `${all.length} notes so far, the newest first: ${all.slice(0, 20).map(note => `[row ${note.id}] ${note.name}, by ${note.by} on ${note.date}: ${note.note}`).join('; ')}` : 'Exec have not written about anyone yet.' };
 	}
-	const exact = /^M\d+$/.test(id) ? (await list(PEOPLE, `{MAIA ID} = ${quote(id)}`, FIELDS)).map(personOf) : email ? await byAddress(email) : [];
+	const exact = ids.length ? (await list(PEOPLE, `OR(${ids.map(id => `{MAIA ID} = ${quote(id)}`).join(', ')})`, FIELDS)).map(personOf) : email ? await byAddress(email) : [];
 	const found = exact.length ? exact : asked.name?.trim() ? await byName(asked.name) : [];
 	const waiting = asked.name?.trim() ? possible((await notes()).filter(note => !note.person), asked.name) : [];
 	const loose = waiting.length ? ` Notes under that name not linked to anyone in MAIA People: ${waiting.slice(0, 5).map(note => `[row ${note.id}] ${note.name}, by ${note.by} on ${note.date}: ${note.note}`).join('; ')}.` : '';
@@ -159,7 +159,7 @@ export async function findPerson(asked: { name?: string; email?: string; maia_id
 	}
 	const told = found.slice(0, TOLD).map(p => `${p.name}, ${p.maiaId}${about(p) ? `, ${about(p)}` : ''}${p.emails[0] ? `, ${p.emails[0]}` : ''}`).join('; ');
 	return {
-		text: `${found.length} people fit, the most recently active first: ${told}${found.length > TOLD ? '; and others' : ''}. If you can tell which one is meant, call person_history again with their maia_id: only they will be shown, so do not mention the others. If not, the first ${Math.min(CARDS, found.length)} are shown under your reply: ask which one is meant.${loose}`,
+		text: `${found.length} people fit, the most recently active first: ${told}${found.length > TOLD ? '; and others' : ''}. If you can tell which one is meant, call person_history again with their maia_id: only they will be shown, so do not mention the others. If what was said rules some out, such as a class year, call it again with the maia_id of each who is left. If not, the first ${Math.min(CARDS, found.length)} are shown under your reply: ask which one is meant.${loose}`,
 		shown: { asked: asked.name?.trim() || found[0].name, people: await Promise.all(found.slice(0, CARDS).map(p => shown(p, true))) }
 	};
 }
@@ -185,7 +185,7 @@ export async function saveNote(by: { name: string; slack: string; wrote: string[
 	if (!email) return { text: `Saved under ${name}, who is not in MAIA People. The note is shown under your reply. An email address gets them a MAIA ID: say so in a few words.`, shown: { name, saved: savedNote(note, rowUrl(row.id), 'Saved in MAIA People, not linked to anyone yet.') } };
 	const made = await added(name, email);
 	await link(row.id, made);
-	return { text: `Saved. ${name} is new, and is now in MAIA People as ${made.maiaId}. The note is shown under your reply.`, shown: { name, saved: await savedOn(made, row.id, note) } };
+	return { text: `Saved. ${name} is new, and is now in MAIA People as ${made.maiaId}. The note is shown under your reply.`, shown: { name, saved: await savedOn(made, row.id, note, `Their MAIA ID is ${made.maiaId}. They have no portal profile yet.`) } };
 }
 
 /** An address for someone whose notes wait for one: links the row to its owner, new or not. */

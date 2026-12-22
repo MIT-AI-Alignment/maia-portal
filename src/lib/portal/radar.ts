@@ -123,10 +123,10 @@ export function pastLines(rows: Past[], roles: Held[], most = 6): string[] {
 export type Shown = { saved?: Block[]; people?: { record: string; name: string; blocks: Block[] }[]; asked?: string; question?: Block[]; name?: string };
 
 /** Everything the look-ups for one reply found, as it is shown: each person once, and no candidates for a name once
- * another look-up said who it was. */
+ * another look-up said who it was, or narrowed it down. */
 export function together(found: Shown[]): Block[] {
 	const known = found.flatMap(one => (one.asked ? [] : [...(one.people ?? []), ...(one.name ? [{ name: one.name }] : [])]));
-	const kept = found.filter(one => !one.asked || !possible(known, one.asked).length);
+	const kept = found.filter((one, i) => !one.asked || !possible([...known, ...found.slice(i + 1).flatMap(later => (later.asked ? later.people ?? [] : []))], one.asked).length);
 	const people = new Map(kept.flatMap(one => one.people ?? []).map(person => [person.record, person.blocks]));
 	const parts = [
 		// The note just saved comes before whoever it is about, also when they were looked up as well.
@@ -189,6 +189,11 @@ export const savedNote = (note: string, url: string, where?: string): Block[] =>
 	{ ...section(escaped(cut(note, 1500)).split('\n').map(line => `> ${line}`).join('\n')), accessory: button('See Note', 'link:note', { url }) },
 	...(where ? [{ type: 'context', elements: [{ type: 'mrkdwn', text: where }] }] : [])
 ];
+
+/** Atlas's words above a note once its question has been answered: without what they said about the question, or about
+ * the note being saved when it was dropped. Nothing may be left. */
+export const answered = (text: string, dropped: boolean) => text.split('\n').map(line => line.split(/(?<=[.!?])\s+/)
+	.filter(part => !/\b(buttons?|(isn't|isn’t|not) (yet )?linked|(which|right|pick|choose|confirm)\b.*\b(one|person|it is|is it|you mean|is meant))\b/i.test(part) && !(dropped && /\bsaved\b/i.test(part))).join(' ')).join('\n').trim();
 
 /** Asks whoever wrote a note, already saved as row `noteId` of Exec Notes, which person they mean. Each answer is a button; `u` is the only account that may press it. */
 export const choose = (noteId: string, name: string, people: RadarPerson[], asker: string): Block[] => [

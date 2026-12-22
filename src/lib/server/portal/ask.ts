@@ -288,8 +288,8 @@ const AIRTABLE: Anthropic.Tool = {
 const RADAR_TOOLS: Anthropic.Tool[] = [
 	{
 		name: 'person_history',
-		description: "Finds someone in MAIA People, which holds far more people than the portal, by email, MAIA ID or name, and shows their history with MAIA and exec's earlier notes under your reply. For an exec who asks about a person's past or what exec have said about them. Everyone it finds is shown, so look up only who was asked about. When several people fit a name and you can tell which is meant, call it again with that one's maia_id. With nothing given, it lists the newest notes, for who is on the radar. Not needed after save_person_note, which shows it too.",
-		input_schema: { type: 'object', additionalProperties: false, properties: { name: { type: 'string' }, email: { type: 'string', description: 'A full address. A Kerberos username is that name @mit.edu.' }, maia_id: { type: 'string', description: 'M and five digits, from an earlier look-up.' } } }
+		description: "Finds someone in MAIA People, which holds far more people than the portal, by email, MAIA ID or name, and shows their history with MAIA and exec's earlier notes under your reply. For an exec who asks about a person's past or what exec have said about them. Everyone it finds is shown, so look up only who was asked about. When several people fit a name and you can tell which is meant, call it again with that one's maia_id, and when you can only rule some out, with the maia_id of each one left. With nothing given, it lists the newest notes, for who is on the radar. Not needed after save_person_note, which shows it too.",
+		input_schema: { type: 'object', additionalProperties: false, properties: { name: { type: 'string' }, email: { type: 'string', description: 'A full address. A Kerberos username is that name @mit.edu.' }, maia_id: { type: 'string', description: 'M and five digits, from an earlier look-up. Several, separated by commas, when a few people are left who could be meant.' } } }
 	},
 	{
 		name: 'save_person_note',

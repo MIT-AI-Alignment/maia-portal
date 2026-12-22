@@ -1,7 +1,7 @@
 // #exec-atlas: who a name could mean, and how someone's past is shown (src/lib/portal/radar.ts). Every name is made up.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { about, card, choose, lastActive, misquoted, pastLines, possible, savedNote, short, together, wroteIn } from '../src/lib/portal/radar.ts';
+import { about, answered, card, choose, lastActive, misquoted, pastLines, possible, savedNote, short, together, wroteIn } from '../src/lib/portal/radar.ts';
 
 const people = ['Michael Okafor', 'Mina Okafor', 'Sam Lindqvist', 'José Alvarez Ruiz', 'Sam Tan'].map((name, i) => ({ name, record: `rec${i}`, maiaId: `M9000${i}`, emails: [] }));
 const names = asked => possible(people, asked).map(p => p.name);
@@ -58,6 +58,7 @@ test('candidates for a name go once it is known who was meant', () => {
 	assert.deepEqual(words(together([sams, { people: [shownAs(4)] }])), ['Sam Tan']);
 	assert.deepEqual(words(together([{ people: [shownAs(4)] }, sams])), ['Sam Tan'], 'in either order');
 	assert.deepEqual(words(together([{ ...sams, people: [shownAs(2)] }, { people: [shownAs(4)] }])), ['Sam Tan'], 'also when they were not among those shown');
+	assert.deepEqual(words(together([sams, { asked: 'Sam', people: [shownAs(4)] }])), ['Sam Tan'], 'a second look-up that rules some out replaces the first');
 	assert.deepEqual(words(together([sams, { people: [shownAs(0)] }])), ['Sam Lindqvist', 'divider', 'Sam Tan', 'divider', 'Michael Okafor'], 'someone of another name settles nothing');
 	assert.deepEqual(words(together([sams, { name: 'Sam', question: [{ type: 'section', text: 'Which Sam?' }] }])), ['Which Sam?']);
 });
@@ -127,4 +128,11 @@ test('a note quotes what was written, with anything else in brackets', () => {
 test('only what the writer wrote can be quoted as theirs', () => {
 	const turns = ['[Sam Tan, Dec 1, 6:10 PM]\nmet Ada\nat a social\n\n[Mina Okafor, Dec 1, 6:11 PM]\nshe is sharp', '<shown>\n[x]\n</shown>\n\nThe new message, the only one to act on.\n[Sam Tan, Dec 1, 6:12 PM]\nshe wants to facilitate'];
 	assert.deepEqual(wroteIn(turns, 'Sam Tan'), ['met Ada\nat a social', 'she wants to facilitate']);
+});
+
+test('once a question is answered, the words above the note no longer ask it', () => {
+	assert.equal(answered("Saved your note, but it isn't linked to anyone yet. Pick the right Sam Tan with the buttons below.", false), '');
+	assert.equal(answered('Saved for *Sam Tan*. Use the buttons to say which one it is.', false), 'Saved for *Sam Tan*.');
+	assert.equal(answered('Saved for Sam Tan.\nYour next event is on Friday.', true), 'Your next event is on Friday.');
+	assert.equal(answered('Saved for Sam Tan. The Friday meeting is in the right room.', false), 'Saved for Sam Tan. The Friday meeting is in the right room.');
 });

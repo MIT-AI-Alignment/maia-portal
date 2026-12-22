@@ -32,6 +32,7 @@ import { pushTo } from './push.ts';
 import { NEWS, named, reminders, type Reminder } from '../../portal/atlas.ts';
 import type { Deed } from '../../portal/notices.ts';
 import { ASKED_DEEDS } from '../../portal/askAtlas.ts';
+import { answered } from '../../portal/radar.ts';
 import { settleNote } from './radar.ts';
 import { can, isExample, notifiedBy, type Person } from '../../portal/model.ts';
 import { reminderEmail } from './reminderEmail.ts';
@@ -277,7 +278,14 @@ async function radarPressed(press: Press, user: string, what: 'is' | 'new' | 'dr
 	// The question is the block above its buttons, and both give way to what happened.
 	const at = press.message.blocks.findIndex(one => one.block_id === block);
 	const next = at < 0 ? [...press.message.blocks, ...after] : [...press.message.blocks.slice(0, Math.max(0, at - 1)), ...after, ...press.message.blocks.slice(at + 1)];
-	const edited = await slack('chat.update', { channel, ts, text: press.message.text ?? '', blocks: JSON.stringify(next) });
+	// Atlas's own words come first, and may still say that the question is open.
+	let text = press.message.text ?? '';
+	const [first] = next as { type?: string; accessory?: object; text?: { text?: string } }[];
+	if (at > 1 && first?.type === 'section' && !first.accessory && first.text?.text && !next.some(one => String(one.block_id ?? '').startsWith('radar:'))) {
+		text = answered(first.text.text, what === 'drop');
+		next.splice(0, 1, ...(text ? [{ ...first, text: { ...first.text, text } }] : []));
+	}
+	const edited = await slack('chat.update', { channel, ts, text: text || (what === 'drop' ? 'Note dropped.' : 'Saved.'), blocks: JSON.stringify(next) });
 	if (!edited.ok) console.error('Slack refused a settled radar note', edited.error);
 }
 
