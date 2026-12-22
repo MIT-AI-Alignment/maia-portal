@@ -5,25 +5,11 @@
 // Sending never throws: a phone that cannot be reached is skipped, and one Apple or Google says is gone is forgotten.
 import { env } from '$env/dynamic/private';
 import { sql } from './db.ts';
+import { googleToken, jwt as signed } from './googleAccount.ts';
 
 const BUNDLE = 'org.mitaialignment.portal';
 
 export type Push = { title: string; body: string; href?: string };
-
-const base64url = (data: string | ArrayBuffer) => {
-	const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : new Uint8Array(data);
-	return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-};
-
-/** Signs `text` with a PEM private key: ES256 for Apple, RS256 for Google. Web Crypto's ECDSA signature is
- * already the raw r||s form a JWT wants. */
-async function signJwt(text: string, pem: string, alg: 'ES256' | 'RS256') {
-	const der = Uint8Array.from(atob(pem.replace(/\\n/g, '\n').replace(/-----[^-]+-----|\s/g, '')), char => char.charCodeAt(0));
-	const algorithm = alg === 'ES256' ? { name: 'ECDSA', namedCurve: 'P-256' } : { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
-	const key = await crypto.subtle.importKey('pkcs8', der, algorithm, false, ['sign']);
-	const signature = await crypto.subtle.sign(alg === 'ES256' ? { name: 'ECDSA', hash: 'SHA-256' } : 'RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(text));
-	return `${text}.${base64url(signature)}`;
-}
 
 export const pushConfigured = () => apnsReady() || !!env.FCM_SERVICE_ACCOUNT;
 const apnsReady = () => !!(env.APNS_KEY && env.APNS_KEY_ID && env.APNS_TEAM_ID);
@@ -52,9 +38,7 @@ type Result = 'ok' | 'gone' | 'failed' | 'off';
 let apnsToken: { value: string; at: number } | null = null;
 async function apnsJwt() {
 	if (apnsToken && Date.now() - apnsToken.at < 50 * 60_000) return apnsToken.value;
-	const head = base64url(JSON.stringify({ alg: 'ES256', kid: env.APNS_KEY_ID }));
-	const claims = base64url(JSON.stringify({ iss: env.APNS_TEAM_ID, iat: Math.floor(Date.now() / 1000) }));
-	apnsToken = { value: await signJwt(`${head}.${claims}`, env.APNS_KEY!, 'ES256'), at: Date.now() };
+	apnsToken = { value: await signed({ kid: env.APNS_KEY_ID }, { iss: env.APNS_TEAM_ID, iat: Math.floor(Date.now() / 1000) }, env.APNS_KEY!, 'ES256'), at: Date.now() };
 	return apnsToken.value;
 }
 
@@ -96,32 +80,11 @@ async function apns(token: string, push: Push): Promise<Result> {
 	});
 }
 
-// FCM: an OAuth access token from the service account (RS256 assertion), good for an hour; reused for 50 minutes.
-let fcmToken: { value: string; at: number; project: string } | null = null;
-async function fcmAccess() {
-	if (fcmToken && Date.now() - fcmToken.at < 50 * 60_000) return fcmToken;
-	const account = JSON.parse(env.FCM_SERVICE_ACCOUNT!) as { client_email: string; private_key: string; project_id: string };
-	const now = Math.floor(Date.now() / 1000);
-	const head = base64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
-	const claims = base64url(JSON.stringify({
-		iss: account.client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging',
-		aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600
-	}));
-	const assertion = await signJwt(`${head}.${claims}`, account.private_key, 'RS256');
-	const response = await fetch('https://oauth2.googleapis.com/token', {
-		method: 'POST',
-		body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion })
-	});
-	if (!response.ok) throw new Error(`FCM token ${response.status}`);
-	const { access_token } = (await response.json()) as { access_token: string };
-	fcmToken = { value: access_token, at: Date.now(), project: account.project_id };
-	return fcmToken;
-}
-
+// FCM: an access token from the service account.
 async function fcm(token: string, push: Push): Promise<Result> {
 	if (!env.FCM_SERVICE_ACCOUNT) return 'off';
 	try {
-		const access = await fcmAccess();
+		const access = await googleToken(env.FCM_SERVICE_ACCOUNT, 'https://www.googleapis.com/auth/firebase.messaging');
 		const response = await fetch(`https://fcm.googleapis.com/v1/projects/${access.project}/messages:send`, {
 			method: 'POST',
 			headers: { authorization: `Bearer ${access.value}`, 'content-type': 'application/json' },

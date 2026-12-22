@@ -10,7 +10,7 @@
 import { env } from '$env/dynamic/private';
 import { dayKey } from '../../portal/format.ts';
 import { involvementTerm } from '../../portal/involvement.ts';
-import { card, choose, pastLines, possible, type RadarNote, type RadarPerson } from '../../portal/radar.ts';
+import { card, choose, pastLines, possible, short, type RadarNote, type RadarPerson } from '../../portal/radar.ts';
 import { sql } from './db.ts';
 import { historyOf, quote, recordsOf } from './maiaPeople.ts';
 import { BASE, INVOLVEMENT, PEOPLE, airtable, list } from './maiaBase.ts';
@@ -24,7 +24,8 @@ const OFFERED = 5;
 
 type Row = { id: string; fields: Record<string, unknown> };
 type Block = Record<string, unknown>;
-export type Filed = { text: string; blocks: Block[] };
+/** What Claude is told, what is shown about the person, and the same in a line each for a reply in the channel. */
+export type Filed = { text: string; blocks: Block[]; lines?: Block[] };
 
 export const radarReady = () => !!env.PORTAL_PEOPLE_TOKEN;
 const isAddress = (text: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(text);
@@ -60,7 +61,7 @@ const noteOf = ({ id, fields: f }: Row): RadarNote => ({
 const notes = async () => (await list(PROSPECTS, `{Channel} = ${quote(CHANNEL)}`, ['Name', 'Detail', 'Source', 'Date', 'Person'])).map(noteOf).sort((a, b) => b.date.localeCompare(a.date));
 
 /** Someone as Slack shows them: their past with MAIA, earlier notes and the pages to open. `but` leaves out the note just written. */
-async function shown(p: RadarPerson, but?: string): Promise<Block[]> {
+async function shown(p: RadarPerson, but?: string): Promise<{ blocks: Block[]; lines: Block[] }> {
 	const [history, roles, said, accounts] = await Promise.all([
 		p.maiaId ? historyOf(p.maiaId) : [],
 		list(INVOLVEMENT, `FIND(${quote(p.maiaId)}, ARRAYJOIN({Person}))`, ['Person', 'Role', 'Term']).catch(() => [] as Row[]),
@@ -69,10 +70,11 @@ async function shown(p: RadarPerson, but?: string): Promise<Block[]> {
 	]);
 	const held = roles.filter(row => (row.fields.Person as string[] | undefined)?.includes(p.record)).map(row => ({ role: String(row.fields.Role ?? ''), term: String(row.fields.Term ?? '') })).filter(row => row.role);
 	const origin = (env.PORTAL_ORIGIN || 'https://portal.mitaialignment.org').replace(/\/$/, '');
-	return card(p, pastLines(history, held), said.filter(note => note.person === p.record && note.id !== but), [
+	const parts = [p, pastLines(history, held), said.filter(note => note.person === p.record && note.id !== but), [
 		...(accounts.length === 1 ? [{ label: 'Open Profile', url: `${origin}/portal/people/?person=${encodeURIComponent(accounts[0].id)}` }] : []),
 		{ label: 'Open in Airtable', url: `https://airtable.com/appsXTn00J4MHSPWb/tblNp7yj8b90SOEXk/${p.record}` }
-	]);
+	]] as const;
+	return { blocks: card(parts[0], parts[1], parts[2], [...parts[3]]), lines: [short(parts[0], parts[1], parts[2], [...parts[3]])] };
 }
 
 const link = (note: string, person: string) => airtable(`${PROSPECTS}/${note}`, { method: 'PATCH', body: JSON.stringify({ fields: { Person: [person] } }) });
@@ -113,9 +115,10 @@ export async function findPerson(asked: { name?: string; email?: string }): Prom
 	const loose = waiting.length ? ` Notes under that name not linked to anyone in MAIA People: ${waiting.slice(0, 5).map(note => `[row ${note.id}] ${note.name}, by ${note.by} on ${note.date}: ${note.note}`).join('; ')}.` : '';
 	if (!found.length) return { text: `Nobody in MAIA People fits.${loose}`, blocks: [] };
 	const few = found.slice(0, 3);
+	const cards = await Promise.all(few.map(p => shown(p)));
 	return {
 		text: `${exact.length ? 'Matched by address' : found.length > 1 ? `${found.length} people have a name like that, so say which are shown` : 'Matched by name only, so it may be someone else of that name'}: ${few.map(brief).join('; ')}. Their history and buttons are shown under your reply: do not repeat them.${loose}`,
-		blocks: (await Promise.all(few.map(p => shown(p)))).flat()
+		blocks: cards.flatMap(one => one.blocks), lines: cards.flatMap(one => one.lines)
 	};
 }
 
@@ -131,7 +134,7 @@ export async function saveNote(by: { name: string; slack: string }, asked: { nam
 		Name: exact.length === 1 ? exact[0].name : name, Date: today, Term: involvementTerm(today).term, Channel: CHANNEL, Detail: detail, Source: `${SOURCE}${by.name}`,
 		...(from ? { 'Record Link': from } : {}), ...(exact.length === 1 ? { Person: [exact[0].record] } : {})
 	} }] }) })) as { records: Row[] };
-	if (exact.length === 1) return { text: `Saved and linked by address to ${brief(exact[0])}. Their history and buttons are shown under your reply: do not repeat them.`, blocks: await shown(exact[0], row.id) };
+	if (exact.length === 1) return { text: `Saved and linked by address to ${brief(exact[0])}. Their history and buttons are shown under your reply: do not repeat them.`, ...(await shown(exact[0], row.id)) };
 	const could = exact.length ? exact : named;
 	if (could.length) return {
 		text: `Saved, not linked to anyone yet. Buttons under your reply ask which person it is${could.length > OFFERED ? `; ${could.length} fit and ${OFFERED} are shown, so an email address would settle it` : ''}. Do not list them again.`,
@@ -154,7 +157,7 @@ export async function addAddress(asked: { row?: string; email?: string }): Promi
 	if (found.length > 1) return { text: 'Two MAIA People records have that address. They need merging in Airtable first.', blocks: [] };
 	const person = found[0] ?? (await added(note.name, email));
 	await link(note.id, person.record);
-	return { text: `${found.length ? 'Linked to' : 'Added to MAIA People as'} ${brief(person)}.`, blocks: found.length ? await shown(person, note.id) : [] };
+	return { text: `${found.length ? 'Linked to' : 'Added to MAIA People as'} ${brief(person)}.`, ...(found.length ? await shown(person, note.id) : { blocks: [] }) };
 }
 
 /** One of `choose`'s buttons: the note is about this person, about someone new, or not wanted. What Slack shows in its place. */
@@ -172,7 +175,7 @@ export async function settleNote(what: 'is' | 'new' | 'drop', noteId: string, ch
 	if (what === 'is' && chosen) {
 		const person = await record(chosen);
 		await link(noteId, person.record);
-		return [small('Saved to their record.'), ...(await shown(person, noteId))];
+		return [small('Saved to their record.'), ...(await shown(person, noteId)).blocks];
 	}
 	const email = address(note.note.match(/\n\nEmail: (\S+)$/)?.[1]);
 	if (!email) return [small('Saved in Prospects as someone new. Reply with their email when you have it.')];

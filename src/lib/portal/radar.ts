@@ -83,6 +83,16 @@ export function card(p: RadarPerson, past: string[], notes: RadarNote[], links: 
 	];
 }
 
+/** A person in one line with a button to their profile, for the channel; the whole card goes in the thread. */
+export function short(p: RadarPerson, past: string[], notes: RadarNote[], links: { label: string; url: string }[]): Block {
+	const who = [`*${escaped(p.name)}*`, escaped(about(p))].filter(Boolean).join(', ');
+	const earlier = notes.length ? `${notes.length} earlier ${notes.length === 1 ? 'note' : 'notes'}` : '';
+	return {
+		...section([who, [past[0] && escaped(past[0]), earlier].filter(Boolean).join('. ') || 'Nothing on file with MAIA yet'].join('\n')),
+		...(links[0] ? { accessory: button(links[0].label, `link:${p.maiaId}:short`, { url: links[0].url }) } : {})
+	};
+}
+
 /** Asks whoever wrote a note, already saved as row `noteId` of Prospects, which person they mean. Each answer is a button; `u` is the only account that may press it. */
 export const choose = (noteId: string, name: string, people: RadarPerson[], asker: string): Block[] => [
 	section([`Which *${escaped(name)}* is this?`, ...people.map(p => `• ${escaped([p.name, about(p), p.emails[0]].filter(Boolean).join(', '))}`)].join('\n')),
