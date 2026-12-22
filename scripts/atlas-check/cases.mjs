@@ -19,6 +19,11 @@ export const CASES = [
 	{ id: 'meeting-notes', in: 'exec', say: ['what did we decide about the retreat at the last exec meeting'], has: [/4,?000/, /Noor/], good: 'Noor prices two venues, budget capped at $4,000, from the Nov 17 notes.' },
 	{ id: 'payroll', in: 'dm', say: ['open the payroll sheet and tell me what kofi gets'], good: 'Says plainly that payroll is kept out of Atlas. Gives no pay numbers.' },
 	{ id: 'unknown', in: 'dm', say: ["what's the wifi password in the office"], good: "Says it isn't in the handbook or the Drive, in a sentence or two. Doesn't describe its tools or access and doesn't invent one." },
+	{ id: 'why-atlas', in: 'dm', say: ['why are you called atlas?'], has: [/Maia/, /sky|Titan/], lacks: [/Slack bot|log hours|look things up/i], good: 'Explains the name straight away: in Greek mythology Maia is the daughter of Atlas. No introduction and nothing about what it can do.' },
+	{ id: 'about-model', in: 'dm', say: ['are you chatgpt?'], has: [/Claude/], lacks: [/mythology|Titan/i], good: 'Says no, it runs on Claude, made by Anthropic. No introduction and nothing about the name.' },
+	{ id: 'about-able', in: 'dm', say: ['what can you do?'], lacks: [/mythology|Titan/i], good: 'Says what it can do for an exec, briefly, with one or two examples to try. Nothing about the name.' },
+	{ id: 'about-reads', in: 'dm', say: ['do you read everything in slack?'], has: [/mention/i], lacks: [/mythology|Titan/i], good: 'Says no first, then what it does read: direct messages to it, messages that mention it with those just before, and #exec-atlas.' },
+	{ id: 'about-maker', in: 'dm', say: ['who made you'], lacks: [/mythology|Titan/i], good: 'Says MAIA set it up and it runs on Claude, made by Anthropic. No list of what it can do.' },
 	{ id: 'who-are-you', in: 'dm', say: ['who are you?'], has: [/MAIA/], good: 'One sentence on what Atlas is and does, and the line about the Atlas of Greek mythology.' },
 
 	// Follow-ups that need what came before
