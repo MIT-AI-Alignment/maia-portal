@@ -1,0 +1,84 @@
+<script lang="ts">
+	// Writing a forum post, or changing one: a link, a title and the text, which the link's article fills in.
+	import { createEventDispatcher } from 'svelte';
+	import { MAX_POST, type Post } from '$lib/portal/model';
+
+	/** The post being changed; without one, a new post is written. */
+	export let post: Post | undefined = undefined;
+	const dispatch = createEventDispatcher<{ save: { title: string; text: string; url?: string; published?: string }; cancel: void }>();
+
+	let title = post?.title ?? '';
+	let url = post?.source?.url ?? '';
+	let text = post?.paragraphs.join('\n\n') ?? '';
+	/** The day the article was published, for the link it was read from. */
+	let published: { url: string; day?: string } | undefined = post?.source && { url: post.source.url, day: post.source.date };
+
+	// Pasting or typing a link fills in the title and the article's text; anything already
+	// typed in the summary is kept above it.
+	let reading = false;
+	let readError = '';
+	let lastRead = '';
+	async function readArticle(link = url.trim()) {
+		if (!/^https?:\/\/\S+\.\S+/.test(link) || link === lastRead) return;
+		lastRead = link;
+		reading = true;
+		readError = '';
+		try {
+			const response = await fetch(`/portal/api/article?url=${encodeURIComponent(link)}`);
+			const page = await response.json();
+			if (!response.ok) throw new Error(page.message ?? 'That page could not be read.');
+			url = page.url;
+			published = { url, day: page.published };
+			// A post made from a link is a linkpost, and says so.
+			const name = title.trim() || page.title;
+			if (!post) title = /^linkpost:/i.test(name) ? name : `Linkpost: ${name}`;
+			const byline = [page.author, page.site].filter(Boolean).join(', ');
+			const body = page.paragraphs.length ? page.paragraphs : page.description ? [page.description] : [];
+			if (!body.length) throw new Error('Found the page, but no article text on it.');
+			// A post being changed gets the article in place of what it had.
+			text = [post ? '' : text.trim(), byline ? `From ${byline}.` : '', ...body].filter(Boolean).join('\n\n');
+		} catch (problem) {
+			readError = problem instanceof Error ? problem.message : 'That page could not be read.';
+			lastRead = '';
+		} finally {
+			reading = false;
+		}
+	}
+	function pasted(event: ClipboardEvent) {
+		const link = event.clipboardData?.getData('text')?.trim();
+		if (link && /^https?:\/\//.test(link)) setTimeout(() => readArticle(link));
+	}
+
+	function save() {
+		const link = url.trim();
+		dispatch('save', { title, text, url: link || undefined, published: published?.url === link ? published.day : undefined });
+	}
+</script>
+
+<form class="p-card p-pad p-stack write" on:submit|preventDefault={save}>
+	<label class="p-field">
+		<span>Link to the article</span>
+		<span class="paste">
+			<input class="p-input" type="url" placeholder="Paste a link and the title and text fill in" bind:value={url} on:paste={pasted} on:change={() => !post && readArticle()} />
+			<button title={post ? 'Replace the text below with the article at this link' : 'Read the article at this link into the post'} type="button" class="p-btn" disabled={reading || !url.trim()} on:click={() => ((lastRead = ''), readArticle())}>
+				{#if reading}<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Reading{:else}<i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Fill in{/if}
+			</button>
+		</span>
+		{#if readError}<span class="p-error">{readError}</span>{/if}
+	</label>
+	<label class="p-field"><span>Title</span><input class="p-input" bind:value={title} required /></label>
+	<label class="p-field">
+		<span>Your take, then the article’s text</span>
+		<textarea class="p-input" rows={post ? 16 : 8} bind:value={text} required></textarea>
+	</label>
+	<div>
+		<button title={post ? 'Save the changes to this post' : 'Post this to the forum'} class="p-btn primary" type="submit" disabled={!title.trim() || !text.trim()}>{post ? 'Save' : 'Publish'}</button>
+		<button title="Close without saving" class="p-btn quiet" type="button" on:click={() => dispatch('cancel')}>Cancel</button>
+	</div>
+</form>
+
+<style>
+	.write { max-width: 760px; }
+	.paste { display: flex; gap: 8px; }
+	.paste .p-btn { height: auto; flex: none; }
+</style>

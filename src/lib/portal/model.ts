@@ -213,6 +213,9 @@ export const REACTION_HELP: Record<ReactionKey, string> = {
 };
 export const REACTION_LIST = Object.entries(REACTIONS) as [ReactionKey, string][];
 
+/** The most characters a forum post can hold. */
+export const MAX_POST = 150_000;
+
 export type Post = {
 	id: string;
 	title: string;
@@ -224,6 +227,9 @@ export type Post = {
 	byline?: string;
 	paragraphs: string[];
 };
+
+/** Who may change a post: whoever posted it, and exec. */
+export const editsPost = (post: Post, person: Person | null | undefined) => !!person && (post.authorId === person.id || can(person.role, 'approvals'));
 
 // A highlighted span of a post paragraph, optionally with a reaction or a margin note.
 export type Annotation = {

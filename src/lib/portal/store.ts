@@ -245,6 +245,7 @@ export const addAnnotation = (annotation: Pick<Annotation, 'postId' | 'para' | '
 export const removeAnnotation = (id: string) => void run('removeAnnotation', id);
 /** Returns the new post's id. */
 export const addPost = (title: string, text: string, url?: string, published?: string): string | undefined => run('addPost', title, text, url, published).ids[0];
+export const editPost = (postId: string, title: string, text: string, url?: string, published?: string) => void run('editPost', postId, title, text, url, published);
 
 export const placeForecast = (questionId: string, p: number) => run('placeForecast', questionId, p).error;
 /** Returns a message when the question is refused. */

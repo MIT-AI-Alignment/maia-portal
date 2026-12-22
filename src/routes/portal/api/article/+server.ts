@@ -8,9 +8,10 @@ import { isIP } from 'node:net';
 import { configured } from '$lib/server/portal/db';
 import { local, sessionPerson } from '$lib/server/portal/session';
 import { articleDate } from '$lib/portal/articleDate';
+import { MAX_POST } from '$lib/portal/model';
 
 const MAX_BYTES = 3_000_000;
-const MAX_TEXT = 50_000;
+const MAX_TEXT = MAX_POST - 5000; // leaves room for the poster's own words above it
 
 function privateAddress(ip: string): boolean {
 	if (isIP(ip) === 6) {
@@ -30,6 +31,12 @@ async function safe(link: URL) {
 	if (!addresses.length) error(400, 'That site could not be found.');
 	if (addresses.some((a: { address: string }) => privateAddress(a.address))) error(400, 'That address cannot be read.');
 }
+
+/** An arXiv link opens the paper's abstract; its full text is a page of its own, which not every paper has. */
+const paperText = (link: URL) => {
+	const id = /^(www\.)?arxiv\.org$/.test(link.hostname) && link.pathname.match(/^\/(?:abs|pdf)\/(.+?)(?:\.pdf)?\/?$/)?.[1];
+	return id ? new URL(`https://arxiv.org/html/${id}`) : undefined;
+};
 
 async function download(start: URL) {
 	let link = start;
@@ -83,8 +90,11 @@ function meta(html: string, ...names: string[]) {
 	return '';
 }
 
-function paragraphs(html: string) {
+function paragraphs(html: string, paper = false) {
 	let body = html
+		// A formula carries its LaTeX source beside what is shown.
+		.replace(/<annotation(-xml)?\b[\s\S]*?<\/annotation\1>/gi, '')
+		.replace(/&#x20(?:61|62|63|64);|[\u2061-\u2064\u200b]/gi, '')
 		.replace(/<!--[\s\S]*?-->/g, '')
 		.replace(/<(script|style|noscript|svg|template|iframe|form|button|nav|header|footer|aside|figure|table|sup)\b[\s\S]*?<\/\1>/gi, '');
 	// The article itself when the page marks it; otherwise the main part; otherwise everything.
@@ -95,6 +105,8 @@ function paragraphs(html: string) {
 	for (const m of body.matchAll(/<(p|h2|h3|li|blockquote)\b[^>]*>([\s\S]*?)<\/\1>/gi)) {
 		const text = clean(m[2]);
 		const heading = /^h/i.test(m[1]);
+		// A paper's references and appendices stay with the original.
+		if (paper && heading && /^references$/i.test(text)) break;
 		const short = heading ? text.length < 3 : text.length < (/^li$/i.test(m[1]) ? 60 : 40);
 		if (!text || short || out[out.length - 1] === text) continue;
 		out.push(text);
@@ -116,19 +128,24 @@ export async function GET({ url, cookies }) {
 	} catch {
 		error(400, 'That does not look like a link.');
 	}
+	const full = paperText(link);
+	if (full) link = new URL(full.pathname.replace('/html/', '/abs/'), full);
 	const page = await download(link);
 	const html = page.html;
 	const published = articleDate(html, page.url.href);
 	// Home's feed asks only for the date, for posts from before they kept it.
 	if (url.searchParams.has('date')) return json({ published }, { headers: { 'cache-control': 'private, max-age=86400' } });
+	// A paper's page names each author in a tag of its own, last name first.
+	const authors = [...html.matchAll(/<meta\s+name=["']citation_author["']\s+content=["']([^"']+)["']/gi)].map(m => clean(m[1]).split(', ').reverse().join(' '));
 	const title = meta(html, 'og:title', 'twitter:title') || clean(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '');
+	const paper = full && (await download(full).catch(() => undefined));
 	return json({
 		url: page.url.href,
 		published,
 		title: title.slice(0, 200),
 		site: meta(html, 'og:site_name') || page.url.hostname.replace(/^www\./, ''),
-		author: meta(html, 'author', 'article:author', 'parsely-author', 'twitter:creator'),
+		author: authors.join(', ') || meta(html, 'author', 'article:author', 'parsely-author', 'twitter:creator'),
 		description: meta(html, 'og:description', 'description', 'twitter:description'),
-		paragraphs: paragraphs(html)
+		paragraphs: paper ? paragraphs(paper.html, true) : paragraphs(html)
 	});
 }
