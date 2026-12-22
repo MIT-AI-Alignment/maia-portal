@@ -1,6 +1,6 @@
 // What someone has told Atlas about themselves, and where it may be used. It is only ever read for the person who said
 // it (server/portal/personal.ts). Others read a reply in a channel, so there Atlas gets only how they like their answers
-// and what they said in that same channel. What exec say about other people is not kept here: that is radar.ts.
+// and what they said in that same channel. What exec say about other people is not kept here: that is execNotes.ts.
 
 export type Note = { id: string; kind: 'fact' | 'preference'; text: string; place: string; until?: string | null };
 export type Told = { text?: string; kind?: string; until?: string; replaces?: string };

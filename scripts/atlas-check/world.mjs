@@ -51,8 +51,8 @@ function slack(method, body) {
 
 // MAIA People: everyone in the portal's example data, and some who are only on file there.
 const OPERATIONS = 'app1M6JuPzwIFSo00';
-const TABLES = { tblNp7yj8b90SOEXk: 'People', tblJkAJFjLUfOyBLt: 'History', tblJ6u9Y7XQgLeXni: 'Involvement', tblxNhGmooRhl4Bkg: 'Prospects', tblzXpoQVBYQL00tt: 'Exec Notes', History: 'History', People: 'People' };
-const base = { People: [], History: [], Involvement: [], Prospects: [], 'Exec Notes': [] };
+const TABLES = { tblNp7yj8b90SOEXk: 'People', tblJkAJFjLUfOyBLt: 'History', tblJ6u9Y7XQgLeXni: 'Involvement', tblxNhGmooRhl4Bkg: 'Prospects', History: 'History', People: 'People' };
+const base = { People: [], History: [], Involvement: [], Prospects: [] };
 export const airtable = base;
 let made = 0;
 const insert = (table, fields) => { const row = { id: `rec${String(++made).padStart(14, '0')}`, createdTime: new Date().toISOString(), fields }; base[table].push(row); return row; };

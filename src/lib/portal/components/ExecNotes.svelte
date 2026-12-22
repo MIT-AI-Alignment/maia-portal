@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Exec only: what exec have written about someone in Slack, newest first (server/portal/radar.ts).
+	// Exec only: what exec have written about someone in Slack, newest first (server/portal/execNotes.ts).
 	import { shortDay } from '../format';
 	import type { Person } from '../model';
 
