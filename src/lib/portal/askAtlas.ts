@@ -16,6 +16,7 @@ import { decided } from './memberApps.ts';
 import { ROLES, can, currentWeek, directsAisf, isExample, slackUrl, roleLabel, standing, type Database, type Person, type PortalEvent, type Project } from './model.ts';
 import { PORTAL_FORMS } from './portalForms.ts';
 import { canSeeProject, leadsProject, onProject } from './projects.ts';
+import { stageOf } from './reviewStage.ts';
 import type { Deed } from './notices.ts';
 
 export type Scope = { kind: 'own' } | { kind: 'exec' } | { kind: 'project'; ids: string[]; open: boolean } | { kind: 'public' };
@@ -94,7 +95,7 @@ function membership(d: Database, person: Person, scope: Scope, origin: string, w
 		if (typeof m === 'string') return m;
 		const lines = [`${m.name}: applied ${shortDay(m.at)}, ${m.status === 'pending' ? 'awaiting a decision' : m.status === 'approved' ? 'accepted' : 'not accepted'}.`];
 		if (exec) {
-			lines.push(`Stage: ${m.airtable?.stage ?? 'none set'}. Final decision: ${m.airtable?.final ?? 'none'}. Decision email: ${m.airtable?.emailedAt ? `sent ${shortDay(m.airtable.emailedAt)}` : 'not sent'}.`);
+			lines.push(`Review status: ${stageOf(m)}. Decision: ${m.airtable?.final ?? 'none'}. Decision email: ${m.airtable?.emailedAt ? `sent ${shortDay(m.airtable.emailedAt)}` : 'not sent'}.`);
 			lines.push(m.reviews.length ? `Exec reviews: ${m.reviews.map(r => `${name(r.by)}: ${r.stance}${r.note ? ` (${cut(r.note, 300)})` : ''}`).join('; ')}` : 'No exec reviews yet.');
 			if (m.airtable?.flag) lines.push(`Flagged: ${m.airtable.flag}`);
 		}
@@ -136,7 +137,7 @@ function membership(d: Database, person: Person, scope: Scope, origin: string, w
 		`Awaiting a decision: ${open.length}${oldest ? `, the oldest from ${shortDay(oldest)}` : ''}.`,
 		`- No exec review yet: ${open.filter(m => !m.reviews.length).length}. One review: ${open.filter(m => m.reviews.length === 1).length}. Two or more: ${open.filter(m => m.reviews.length > 1).length}.`,
 		`- Not yet reviewed by the asker: ${undecidedApplications({ ...d, membership: open }, person)}.`,
-		`- By review stage: ${count(open.map(m => m.airtable?.stage ?? 'no stage set')) || 'none'}.`,
+		`- By review status: ${count(open.map(stageOf)) || 'none'}. Discuss means the exec reviews conflict, or someone set it.`,
 		`- Waiting on facilitator feedback: ${awaited.length}${facilitators.length ? ` (${facilitators.map(({ c, n }) => `${c.id}, ${c.facilitatorIds.map(name).join(' and ')}: ${n}`).join('; ')})` : ''}.`,
 		`Decision set but email not sent: ${set.length}${set.length ? ` (${count(set.map(m => m.airtable?.final ?? ''))})` : ''}.`,
 		`Decided and closed: ${decidedOnes.length} (accepted ${list.filter(m => m.status === 'approved').length}, not accepted ${list.filter(m => m.status === 'declined').length}).`,

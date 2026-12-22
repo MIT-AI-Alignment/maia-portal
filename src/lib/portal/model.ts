@@ -377,12 +377,19 @@ export type SwitchRequest = {
 // Reviews given before these were the options keep the rating they were given (Weak accept, Discuss and so on).
 export const STANCES = ['Strong accept', 'Accept', 'AISF accept', 'AISF apply', 'Defer', 'Reject', 'Distance', 'Interview'] as const;
 export type Stance = (typeof STANCES)[number];
-// The final decision on a membership application: one option per decision email, in the order of the Airtable
+// The decision on a membership application: one option per decision email, in the order of the Airtable
 // table's Decision column. Older rows keep the decision they were given (Do AISF, Non-local reject and so on).
 // Setting one sends nothing: the decision email goes out only when someone ticks "Send decision email" in the table.
 export const FINAL_DECISIONS = ['Accept', 'Accept (not local)', 'AISF accept', 'AISF apply', 'Defer', 'Reject'] as const;
-// Where an application stands before its final decision: the options of the table's Review status column.
-export const REVIEW_STAGES = ['In review', 'Interviewing', 'Discussing'] as const;
+// Where a review stands: the options of the table's Review status column. An application starts In review. It moves
+// to Discuss when its reviews conflict and to Finalized once its decision email has gone out, unless someone has
+// picked a status by hand (reviewStage.ts).
+export const REVIEW_STAGES = ['In review', 'Interview', 'Discuss', 'Finalized'] as const;
+export type ReviewStage = (typeof REVIEW_STAGES)[number];
+// Reviews conflict when one rating is from the first list and another from the second. The rest (AISF accept,
+// AISF apply, Distance, Interview) count for neither side.
+export const CONFLICT_FOR = ['Strong accept', 'Accept', 'Weak accept'];
+export const CONFLICT_AGAINST = ['Defer', 'Reject', 'Weak reject', 'Strong reject'];
 /** What a facilitator is asked about a fellow who has applied for membership: where the fellow stands on each
  * axis among the facilitator's own fellows who came to at least one session. */
 export const CONTEXT_AXES = {
@@ -416,8 +423,10 @@ export type MembershipApplication = {
 		notes?: string; interview?: string; initial?: string; final?: string;
 		/** `final` was set in the portal (or cleared, when it is missing) and has not reached the row's Decision column yet. */
 		finalPending?: true;
-		/** Where it stands before the final decision (REVIEW_STAGES), from the row's Review status. */
+		/** Where the review stands (REVIEW_STAGES), from the row's Review status. */
 		stage?: string;
+		/** Whether the portal chose `stage` and may change it again. False once someone has picked one by hand. */
+		stageAuto?: boolean;
 		/** `stage` was set in the portal and has not reached the row's Review status column yet. */
 		stagePending?: true;
 		/** The application's row in the Membership Applications table, which the portal reads and writes reviews to. */

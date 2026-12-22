@@ -59,8 +59,8 @@ export async function probe(): Promise<{ token: boolean; read?: number; write?: 
 type Review = MembershipApplication['reviews'][number];
 const same = (a: Review, b: Review) => a.by === b.by && a.stance === b.stance && (a.note ?? '') === (b.note ?? '');
 
-/** Writes reviews saved in the portal to their reviewers' columns, and final decisions to the Decision column,
- * then marks them as written. Only for `applicationId` when one is given. Gives back how many reviews were
+/** Writes reviews saved in the portal to their reviewers' columns, and decisions and statuses to the row's
+ * Decision and Review status, then marks them as written. Only for `applicationId` when one is given. Gives back how many reviews were
  * written and how many could not be. */
 export async function pushReviews(d: Database, applicationId?: string): Promise<{ written: number; waiting: number }> {
 	const people = d.people.filter(p => !isExample(p.id));
@@ -79,7 +79,7 @@ export async function pushReviews(d: Database, applicationId?: string): Promise<
 			if (!patch.id || !cells) waiting++;
 			else Object.assign(patch.fields, cells), patch.reviews.push({ id: m.id, review });
 		}
-		// A final decision or review status saved here: the option, or an empty cell. Nothing else on the row changes.
+		// A decision or review status saved here: the option, or an empty cell. Nothing else on the row changes.
 		const cells = finalCells(m);
 		const final = cells ? { id: m.id, value: 'Decision' in cells ? cells.Decision ?? '' : undefined, stage: 'Review status' in cells ? cells['Review status'] ?? '' : undefined } : undefined;
 		if (cells) Object.assign(patch.fields, cells);
@@ -173,6 +173,8 @@ export async function syncApplications(dry = false): Promise<ApplicationSync | n
 		return { rows: rows.length, applications: fresh.length, added, changed, outside: outside.length, next: { ...d, membership } };
 	});
 	const { next, ...counts } = run;
+	// A status the run just gave goes to the table now, before anyone there picks one over the old.
+	if (!dry && next.membership.some(m => m.airtable?.stagePending)) await pushReviews(next);
 	// Pangram results are the portal's: each goes to its row's four Pangram cells, where they differ.
 	const cells = new Map(rows.map(row => [row.id, row.fields]));
 	const results = next.membership.flatMap(m => {

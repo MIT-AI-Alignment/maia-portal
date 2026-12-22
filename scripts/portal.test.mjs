@@ -209,6 +209,19 @@ test('membership applications: only exec set the final decision, from the Decisi
 	assert.deepEqual([cleared.membership[0].airtable.final, cleared.membership[0].airtable.finalPending], [undefined, true]);
 });
 
+test('membership applications: a review that conflicts sets the status to Discuss, and only exec can pick one', () => {
+	const exec = as('exec');
+	const base = { ...world, membership: [{ ...world.membership[0], reviews: [{ by: 'someone', stance: 'Accept', at: '2026-12-01' }] }] };
+	const id = base.membership[0].id;
+	const rated = ACTIONS.weighIn(ctx(exec, base), id, 'Reject').membership[0];
+	assert.deepEqual([rated.airtable.stage, rated.airtable.stagePending, rated.status], ['Discuss', true, base.membership[0].status]);
+	assert.equal(ACTIONS.stageMembership(ctx(as('organizer'), base), id, 'Interview'), undefined);
+	assert.equal(ACTIONS.stageMembership(ctx(exec, base), id, 'Interviewing'), undefined, 'an old name');
+	const picked = ACTIONS.stageMembership(ctx(exec, base), id, 'Interview');
+	assert.equal(ACTIONS.weighIn(ctx(exec, picked), id, 'Reject').membership[0].airtable.stage, 'Interview', 'picked by hand, so it stays');
+	assert.equal(view(picked, picked.people.find(p => p.id === picked.membership[0].personId)).membership[0].airtable, undefined, 'the applicant is not shown it');
+});
+
 test('standouts are marked by organizers and hidden from fellows; weekly pairs are public', () => {
 	const fellow = as('fellow');
 	const organizer = as('organizer');
