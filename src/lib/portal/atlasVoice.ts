@@ -79,6 +79,20 @@ export function linkButtons(asked: LinkButton[]): object[] | string {
 	return asked.map((one, i) => ({ type: 'button', action_id: `link:${i}`, text: { type: 'plain_text', text: cut(one.label.trim(), 40) }, url: one.url, ...(i ? {} : { style: 'primary' }) }));
 }
 
+/** Turns closing lines that hold nothing but links into buttons, for when the model wrote a link where a button belongs.
+ * A list of several things keeps its links, and so does a reply that is only links. */
+export function closingLinks(text: string): { text: string; buttons: LinkButton[] } {
+	const lines = text.split('\n'), buttons: LinkButton[] = [];
+	while (lines.length) {
+		const line = lines[lines.length - 1].trim();
+		const link = /^<(https:\/\/[^\s<>|]+)\|([^<>|]+)>$/.exec(line) ?? /^\[([^\[\]]+)\]\((https:\/\/[^\s()<>|]+)\)$/.exec(line);
+		if (line && !link) break;
+		if (link) buttons.unshift(line.startsWith('<') ? { url: link[1], label: link[2] } : { label: link[1], url: link[2] });
+		lines.pop();
+	}
+	return lines.length && buttons.length && buttons.length <= 4 ? { text: lines.join('\n').trimEnd(), buttons } : { text, buttons: [] };
+}
+
 /** Slack's block for a table, or why it can't be drawn. Slack refuses a whole message over one bad block, so its
  * limits are checked here. */
 export function table(asked: Table): object | string {

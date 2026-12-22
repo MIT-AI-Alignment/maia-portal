@@ -35,7 +35,7 @@ import { promptness } from '../../portal/promptness.ts';
 import { timeliness } from '../../portal/timeliness.ts';
 import type { Extra } from '../../portal/atlasPages.ts';
 import { drive, driveConfigured, driveFolders, driveList } from './drive.ts';
-import { linkButtons, table, undashed, VOICE, type LinkButton, type Table } from '../../portal/atlasVoice.ts';
+import { closingLinks, linkButtons, table, undashed, VOICE, type LinkButton, type Table } from '../../portal/atlasVoice.ts';
 import { dayKey, longDay } from '../../portal/format.ts';
 import { can, isExample, type Database, type Person } from '../../portal/model.ts';
 
@@ -129,7 +129,7 @@ Never send someone to Airtable or a spreadsheet to work out an answer you can lo
 
 What you may say depends on where you were asked, which each question tells you. If look_up says something can't be seen from here, say so in a few words and suggest a direct message to you. Never hint at what it might be.
 
-Only what you write after your last tool call is sent. Anything written before or beside a call is lost, so call the tools first, and then write the whole answer, with the main fact in it.
+Only what you write after your last tool call is sent. Anything written before or beside a call is lost, so call the tools first, add_buttons for the pages your answer points to among them, and then write the whole answer, with the main fact in it.
 
 To change something in the portal, call propose_change. It changes nothing: it puts Confirm and Cancel buttons under your reply, and the change happens when the asker presses Confirm. Say briefly what is ready to confirm, and never say it is done. If a detail is missing, ask for it. Changes are always the asker's own, with their own permissions: you can't log hours in someone else's name. For anything propose_change can't do, such as reviewing or deciding applications, link the portal page.
 
@@ -561,8 +561,12 @@ export async function answer(event: SlackEvent) {
 				continue;
 			}
 			if (noted) await settle(REACTIONS.noted);
-			const text = undashed(response.content.flatMap(block => (block.type === 'text' ? [block.text] : [])).join('\n').trim());
+			let text = undashed(response.content.flatMap(block => (block.type === 'text' ? [block.text] : [])).join('\n').trim());
 			const people = together(found);
+			if (!links.length) {
+				const closing = closingLinks(text), made = linkButtons(closing.buttons);
+				if (typeof made !== 'string') { links = made; text = closing.text; }
+			}
 			if (response.stop_reason === 'refusal') await reply(`I can't help with that one. You can email ${EXEC}.`);
 			else if (deeds.length || visuals.length || links.length || people.length) {
 				const words = text || (deeds.length ? 'Ready when you are.' : 'Here it is.');
