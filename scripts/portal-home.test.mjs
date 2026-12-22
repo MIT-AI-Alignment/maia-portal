@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { seed } from '../src/lib/portal/seed.ts';
 import { dues, posterOf, timeline } from '../src/lib/portal/home.ts';
-import { BIO_READ, NO_PHOTO, afterSetup, setupSteps } from '../src/lib/portal/setup.ts';
+import { BIO_READ, NO_PHOTO, afterSetup, setupSteps, stepsLeft } from '../src/lib/portal/setup.ts';
 
 const d = seed();
 const someone = d.people.find(p => p.role === 'member');
@@ -57,6 +57,14 @@ test('someone whose photo cannot come from Slack is not held at the photo step',
 	const photo = dismissed => setupSteps(d, { ...someone, photo: undefined, dismissed }, []).find(s => s.key === 'photo').done;
 	assert.equal(photo([]), false);
 	assert.equal(photo([NO_PHOTO]), true);
+});
+
+test('the phone number is asked for but holds nobody on the setup page', () => {
+	const ready = { ...someone, bio: 'I work on evals.', course: '6-3', phone: undefined, dismissed: [BIO_READ, NO_PHOTO, 'calendar:invites'] };
+	const steps = setupSteps(d, ready, []);
+	assert.equal(steps.find(s => s.key === 'phone').done, false);
+	assert.deepEqual(stepsLeft(steps), []);
+	assert.deepEqual(stepsLeft(setupSteps(d, { ...ready, bio: '' }, [])).map(s => s.key), ['bio']);
 });
 
 test('setup goes on to the portal page someone was after, and nowhere else', () => {

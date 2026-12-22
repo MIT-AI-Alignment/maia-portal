@@ -1,13 +1,13 @@
 <script lang="ts">
-	// Setting up an account, on a page of its own after sign-in (setup.ts). Every step is done here, and all of
-	// them before the rest of the portal opens; then it goes on to the page someone was after (`next`).
+	// Setting up an account, on a page of its own after sign-in (setup.ts). Every step is done here, and all
+	// but the phone number before the rest of the portal opens; then it goes on to the page someone was after (`next`).
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import Select from '$lib/portal/components/Select.svelte';
 	import { COURSES, COURSE_OPTIONS, majorCodes } from '$lib/portal/courses';
 	import { oneLine } from '$lib/portal/format';
 	import { BIO, PHONE, phoneFormat, written } from '$lib/portal/profileFields';
-	import { BIO_READ, NO_PHOTO, afterSetup, setupSteps } from '$lib/portal/setup';
+	import { BIO_READ, NO_PHOTO, afterSetup, setupSteps, stepsLeft } from '$lib/portal/setup';
 	import { db, dismissNotice, me, refresh, signOut, updateProfile } from '$lib/portal/store';
 	import { theme } from '$lib/stores/theme';
 
@@ -15,7 +15,9 @@
 
 	$: person = $me!;
 	$: steps = setupSteps($db, person, data.calendars);
-	$: done = steps.filter(step => step.done).length;
+	$: required = steps.filter(step => !step.optional).length;
+	$: left = stepsLeft(steps).length;
+	$: done = required - left;
 	$: first = person.name.split(/\s+/)[0];
 	// A link opened here: its row then asks whether it worked.
 	let opened = new Set<string>();
@@ -40,6 +42,12 @@
 		if (!inviteOk) return;
 		save({ inviteEmail: invite.trim() });
 		dismissNotice('calendar:invites');
+	}
+
+	function enter() {
+		// A whole number typed but not saved is kept.
+		if (phoneOk && !person.phone) save({ phone });
+		goto(afterSetup($page.url.searchParams.get('next')));
 	}
 
 	let checking = false;
@@ -68,15 +76,16 @@
 	<div class="box">
 		<img class="brand" src={$theme === 'dark' ? '/images/brand/maia-horizontal-size-5-dark-transparent.svg' : '/images/brand/maia-horizontal-size-5-light-transparent.svg'} alt="MAIA" />
 		<h1>Welcome, {first}</h1>
-		<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax={steps.length} aria-valuenow={done} aria-label="Steps done">
-			<span class="bar"><i style:width="{(done / steps.length) * 100}%"></i></span>
-			<span class="p-small p-muted">{done} of {steps.length} done</span>
+		<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax={required} aria-valuenow={done} aria-label="Steps done">
+			<span class="bar"><i style:width="{(done / required) * 100}%"></i></span>
+			<span class="p-small p-muted">{done} of {required} done</span>
 		</div>
 		<ul class="steps">
 			{#each steps as step (step.key)}
 				<li class:done={step.done} class:tall={step.key === 'bio' && !step.done}>
 					<span class="tick" aria-hidden="true">{#if step.done}<i class="fa-solid fa-check"></i>{/if}</span>
 					<span class="title">{step.title}{#if step.key === 'invites' && step.done} <span class="p-muted">{person.inviteEmail || person.email}</span>{/if}<span class="sr-only">{step.done ? ', done' : ''}</span>
+						{#if step.key === 'phone' && !step.done}<span class="p-small p-muted note">Optional but recommended. Only organizers can see it.</span>{/if}
 						{#if step.key === 'photo' && photoNote && !step.done}<span class="p-error note" role="status">{photoNote}</span>{/if}</span>
 					{#if step.done}
 						<!-- Nothing left to do on this one. -->
@@ -93,7 +102,7 @@
 						</form>
 					{:else if step.key === 'phone'}
 						<form class="acts field" on:submit|preventDefault={() => phoneOk && save({ phone })}>
-							<input class="p-input" type="tel" inputmode="tel" autocomplete="tel" aria-label="Phone number" title="It is only used if MAIA needs to reach you quickly, and only organizers can see it." value={phone} on:input={event => (phone = event.currentTarget.value = phoneFormat(event.currentTarget.value))} />
+							<input class="p-input" type="tel" inputmode="tel" autocomplete="tel" aria-label="Phone number" title="It is only used if MAIA needs to reach you quickly." value={phone} on:input={event => (phone = event.currentTarget.value = phoneFormat(event.currentTarget.value))} />
 							<button type="submit" class="p-btn small primary" disabled={!phoneOk}>{step.action}</button>
 						</form>
 					{:else if step.key === 'invites'}
@@ -116,7 +125,7 @@
 		</ul>
 		<div class="go">
 			<button type="button" class="p-btn quiet" on:click={signOut}>Sign out</button>
-			<button type="button" class="p-btn primary" disabled={done < steps.length} title={done < steps.length ? 'Finish every step first' : undefined} on:click={() => goto(afterSetup($page.url.searchParams.get('next')))}>Go to the portal</button>
+			<button type="button" class="p-btn primary" disabled={left > 0} title={left > 0 ? 'Finish the required steps first' : undefined} on:click={enter}>Go to the portal</button>
 		</div>
 	</div>
 </main>

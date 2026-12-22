@@ -24,8 +24,9 @@
 	// When they last opened the portal: sent to exec only.
 	$: seen = ($page.data.portal as { lastSeen?: Record<string, string> } | null)?.lastSeen;
 	$: leads = can($me?.role, 'register') ? $db.projects.filter(p => p.status === 'active' && p.leadIds.includes(person.id)) : [];
-	// Phone numbers are sent to organizers and exec only.
-	$: phone = can($me?.role, 'register') ? person.phone : undefined;
+	// Phone numbers are sent to organizers and exec only, and left off the cards opened in Community.
+	$: community = /^\/portal\/(people|meet)\//.test($page.url.pathname);
+	$: phone = !community && can($me?.role, 'register') ? person.phone : undefined;
 </script>
 
 <div class="head">

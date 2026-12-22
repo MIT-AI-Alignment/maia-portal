@@ -25,7 +25,7 @@
 	import PullRefresh from '$lib/portal/components/PullRefresh.svelte';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import ProfileCard from '$lib/portal/components/ProfileCard.svelte';
-	import { setupSteps } from '$lib/portal/setup';
+	import { setupSteps, stepsLeft } from '$lib/portal/setup';
 	import Tour from '$lib/portal/components/Tour.svelte';
 	import Welcome from '$lib/portal/components/Welcome.svelte';
 	import ConfirmModal from '$lib/portal/components/ConfirmModal.svelte';
@@ -309,7 +309,7 @@
 	afterNavigate(() => {
 		more = false;
 		// Setting up comes first: until every step is done, any page leads there and then back to itself.
-		if ($me && !onLogin && !bare && $page.route.id && !$page.url.pathname.startsWith(SUPPORT_FORM) && !data.portal?.viewingAs && setupSteps($db, $me, data.calendars).some(step => !step.done))
+		if ($me && !onLogin && !bare && $page.route.id && !$page.url.pathname.startsWith(SUPPORT_FORM) && !data.portal?.viewingAs && stepsLeft(setupSteps($db, $me, data.calendars)).length)
 			goto(`/portal/setup/?next=${encodeURIComponent($page.url.pathname + $page.url.search + $page.url.hash)}`, { replaceState: true });
 	});
 	// Inside a tab (a project's page under Projects) that tab is lit, not More.

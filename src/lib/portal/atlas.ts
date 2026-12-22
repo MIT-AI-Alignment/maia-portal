@@ -42,6 +42,8 @@ export type Reminder = {
 	/** What the first button does when pressed in Slack, where one press can settle it (see `Deed`). Without it,
 	 * and wherever Slack cannot reach the portal, the button opens `href`. */
 	do?: Deed;
+	/** What its heart button in Slack hearts (hearts.ts). */
+	heart?: string;
 	/** Set where the person is asked to do something, with when the chance runs out (see notices.ts): the sender
 	 * keeps when it asked and when it was done, which is their responsiveness. */
 	ask?: string;
@@ -336,7 +338,7 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 	// Thanks someone left for you: the words, who from when they added their name, and where to thank someone in turn.
 	for (const thanks of d.thanks) {
 		add(people.get(thanks.toId), {
-			key: `thanks:${thanks.id}`, news: true, kind: 'thanks', href: '/portal/account/?tab=appreciation', action: 'See your appreciation',
+			key: `thanks:${thanks.id}`, heart: `thanks:${thanks.id}`, news: true, kind: 'thanks', href: '/portal/account/?tab=appreciation', action: 'See your appreciation',
 			also: { action: 'Thank someone', href: '/portal/account/?tab=appreciation&new=1' },
 			text: `${thanks.named && people.has(thanks.fromId) ? who(thanks.fromId) : 'Someone'} thanked you: “${thanks.text}”`
 		});

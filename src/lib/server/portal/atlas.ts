@@ -36,6 +36,8 @@ import { ASKED_DEEDS } from '../../portal/askAtlas.ts';
 import { answered } from '../../portal/execNotes.ts';
 import { answeredWords } from '../../portal/atlasVoice.ts';
 import { settleNote } from './execNotes.ts';
+import { showHearts } from './hearts.ts';
+import { heartButton, inSlack } from '../../portal/hearts.ts';
 import { can, isExample, notifiedBy, type Database, type Person } from '../../portal/model.ts';
 import { reminderEmail } from './reminderEmail.ts';
 import { latePulse } from '../../portal/pulse.ts';
@@ -62,7 +64,7 @@ const interactive = () => !!env.ATLAS_SIGNING_SECRET;
 /** The changes a button in Slack may make. */
 const DEEDS: string[] = ['answerSession', 'coverSession', 'setProjectActive', 'respondMeeting', 'registerSection'] satisfies Deed['name'][];
 
-async function slack(method: string, body: Record<string, string>) {
+export async function slack(method: string, body: Record<string, string>) {
 	const response = await fetch(`https://slack.com/api/${method}`, {
 		method: 'POST', headers: { authorization: `Bearer ${token()}`, 'content-type': 'application/x-www-form-urlencoded' },
 		body: new URLSearchParams(body), signal: AbortSignal.timeout(8000)
@@ -97,7 +99,7 @@ const blocks = (person: Person, list: Reminder[], name: (id: string) => string, 
 			...(index ? [{ type: 'divider' }] : []),
 			{ type: 'section', text: text(greet && list.length === 1 && !reminder.news ? `Hi ${first}. ${reminder.text}` : reminder.text) },
 			...(reminder.note ? [{ type: 'context', elements: [text(reminder.note)] }] : []),
-			{ type: 'actions', block_id: `r${index}`, elements: [button(reminder.action, reminder.href, reminder.do, `${index}:0`), ...(reminder.also ? [button(reminder.also.action, reminder.also.href, reminder.also.do, `${index}:1`)] : [])] }
+			{ type: 'actions', block_id: `r${index}`, elements: [...(reminder.heart && interactive() ? [heartButton(reminder.heart, 0, String(index))] : []), button(reminder.action, reminder.href, reminder.do, `${index}:0`), ...(reminder.also ? [button(reminder.also.action, reminder.also.href, reminder.also.do, `${index}:1`)] : [])] }
 		])
 	];
 };
@@ -167,7 +169,7 @@ const fingerprint = (words: string) => {
 	return `${words.length}-${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`;
 };
 
-type Block = { type: string; block_id?: string } & Record<string, unknown>;
+export type Block = { type: string; block_id?: string } & Record<string, unknown>;
 /** Edits messages Atlas sent: the buttons of each of these reminders give way to a few small words. */
 async function settle(rows: { key: string; slack_channel: string; slack_ts: string; block_id: string }[], words: string) {
 	for (const row of rows) {
@@ -294,6 +296,30 @@ async function notePressed(press: Press, user: string, what: 'is' | 'new' | 'dro
 	if (!edited.ok) console.error('Slack refused a settled note', edited.error);
 }
 
+/** Whose Slack account this is. Slack is asked for its address only when the account is not known yet. */
+const whose = async (user: string) => (await personOfSlack(user)) ?? (await personOfSlack(user, (await slack('users.info', { user }).catch(() => ({ ok: false }) as Awaited<ReturnType<typeof slack>>)).user?.profile?.email));
+
+/** The heart under a thank-you or feedback (hearts.ts): adds this person's, or takes it back. PORTAL_ONLY does not hold it
+ * back, as it does not hold back the feedback itself. */
+async function heartPressed(press: Press, user: string, on: string) {
+	const say = async (text: string) => {
+		if (press.response_url) await fetch(press.response_url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ response_type: 'ephemeral', replace_original: false, text }), signal: AbortSignal.timeout(8000) }).catch(() => {});
+	};
+	const me = await whose(user);
+	if (!me || isExample(me)) return say('Atlas could not find you in the MAIA portal.');
+	try {
+		const { state, changed } = await perform(me, 'heart', [on], randomToken(4));
+		if (!changed) return say('That did not work. Try it in the portal.');
+		// In a channel the button only shows how many there are.
+		if (!on.startsWith('thanks:') && !state.hearts?.[on]?.includes(me)) await say('You took back your heart.');
+	} catch (problem) {
+		if (!(problem instanceof Refused)) console.error('Atlas could not add a heart', problem);
+		return say(problem instanceof Refused && problem.status === 409 ? problem.message : 'That did not work. Try it in the portal.');
+	}
+	const [channel, ts] = [press.container?.channel_id, press.container?.message_ts];
+	await showHearts(on, channel && ts && press.message?.blocks ? { channel, ts, text: press.message.text ?? '', blocks: press.message.blocks } : undefined);
+}
+
 /** A button was pressed in Slack. Where it carries a change, the change is made as the person who pressed it,
  * through the same rules as the portal; the message then says what happened in the buttons' place. On the Home
  * tab, which has no message to edit or answer, the tab is redrawn at once with what happened at the top. A change
@@ -301,6 +327,7 @@ async function notePressed(press: Press, user: string, what: 'is' | 'new' | 'dro
 export async function pressed(press: Press) {
 	const action = press.actions?.[0];
 	if (press.type === 'block_actions' && press.user && action?.value && /^note:(is|new|drop)\b/.test(action.action_id)) return notePressed(press, press.user.id, action.action_id.split(':')[1] as 'is' | 'new' | 'drop', action.block_id, action.value);
+	if (press.type === 'block_actions' && press.user && action?.action_id.startsWith('heart:') && inSlack(action.value)) return heartPressed(press, press.user.id, action.value);
 	if (press.type !== 'block_actions' || !press.user || !/^(do|ask|drop):/.test(action?.action_id ?? '') || !action?.value) return;
 	// `u` is set on a change someone asked Atlas for (ask.ts): the Slack account of whoever asked, the only one who may
 	// confirm it, since in a channel everyone sees the button.
@@ -325,8 +352,7 @@ export async function pressed(press: Press) {
 	const saving = onHome && press.view?.blocks
 		? slack('views.publish', { user_id: user, view: JSON.stringify({ type: 'home', blocks: press.view.blocks.map(block => (block.block_id === action.block_id ? small('Saving…') : block)) }) }).catch(() => undefined)
 		: undefined;
-	// Slack is asked for their address only when the account is not known yet.
-	const mine = (await personOfSlack(user)) ?? (await personOfSlack(user, (await slack('users.info', { user }).catch(() => ({ ok: false }) as Awaited<ReturnType<typeof slack>>)).user?.profile?.email));
+	const mine = await whose(user);
 	const me = mine ? { id: mine } : undefined;
 	if (!me || isExample(me.id)) return say('Atlas could not find you in the MAIA portal.');
 	if ((asked || dropped) && deed.u !== user) return say('Only the person who asked for this can answer it.');

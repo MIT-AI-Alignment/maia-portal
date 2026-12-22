@@ -6,6 +6,7 @@
 	import { db, me, thank } from '../store';
 	import { ago } from '../format';
 	import { pickPeople } from '../pickPeople';
+	import Heart from './Heart.svelte';
 	import Select from './Select.svelte';
 	import Who from './Who.svelte';
 
@@ -77,7 +78,7 @@
 			{#each received as item (item.id)}
 				<li class="item">
 					<p>{item.text}</p>
-					<span class="p-small p-muted">{#if item.fromId}<Who id={item.fromId} />{:else}No name{/if}, {ago(item.at)}</span>
+					<div class="foot"><span class="p-small p-muted">{#if item.fromId}<Who id={item.fromId} />{:else}No name{/if}, {ago(item.at)}</span><Heart on="thanks:{item.id}" /></div>
 				</li>
 			{:else}
 				<li class="p-muted">Nobody has thanked you here yet.</li>
@@ -86,7 +87,7 @@
 			{#each given as item (item.id)}
 				<li class="item">
 					<p>{item.text}</p>
-					<span class="p-small p-muted">To <Who id={item.toId} />, {item.named ? 'with your name' : 'without your name'}, {ago(item.at)}</span>
+					<div class="foot"><span class="p-small p-muted">To <Who id={item.toId} />, {item.named ? 'with your name' : 'without your name'}, {ago(item.at)}</span><Heart own on="thanks:{item.id}" /></div>
 				</li>
 			{:else}
 				<li class="p-muted">You have not thanked anyone here yet.</li>
@@ -105,5 +106,6 @@
 	/* Tabs inside a card, inset like the rows below. */
 	.panes { margin: 0; padding: 0 16px; }
 	.item { display: flex; flex-direction: column; gap: 4px; }
+	.foot { display: flex; align-items: center; gap: 12px; }
 	.item p { margin: 0; white-space: pre-line; }
 </style>
