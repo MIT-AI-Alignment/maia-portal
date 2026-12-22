@@ -116,7 +116,7 @@ const post: Post = {
 	title: 'Linkpost: “Perplexity and Intelligence” (Jakub Pachocki, OpenAI)',
 	authorId: 'praman',
 	createdAt: '2026-11-22T21:10:00-05:00',
-	source: { label: 'openai.com, November 22, 2026', url: 'https://openai.com/index/perplexity-and-intelligence/' },
+	source: { label: 'openai.com', url: 'https://openai.com/index/perplexity-and-intelligence/', date: '2026-11-22' },
 	paragraphs: [
 		'OpenAI’s chief scientist published a post yesterday arguing that one number, how well a model predicts the next token on held-out text, tracks general capability closely enough to anchor shared safety standards. This is my summary for Tuesday’s reading group. Please read the original; I have compressed a lot.',
 		'The starting claim is that modern AI is mostly one simple, poorly understood process: train a predictor (equivalently, a compressor) on a very large corpus. If that is right, progress on compression is the thing to watch, and perplexity, or cross-entropy loss, measures it directly. Lower is better.',
@@ -383,7 +383,7 @@ const polls: Poll[] = [
 
 export function seed(): Database {
 	return toUtc({
-		people, events, rsvps, checkins,
+		people, events, rsvps, checkins, hearts: {},
 		posts: [post], annotations, comments,
 		questions, forecasts, polls,
 		thanks: [
@@ -436,6 +436,10 @@ export function seed(): Database {
 				airtable: { emailedAt: '2026-11-05' }
 			}
 		],
-		projects, rounds, meetings
+		projects, rounds, meetings,
+		feedback: [
+			{ id: 'fb2', eventId: 'e-talk-nov', authorId: 'azhou', text: 'Loved the talk. Ten more minutes for questions would help.', at: '2026-11-06' },
+			{ id: 'fb1', eventId: 'e-talk-nov', text: 'The back half of the room could not hear without a microphone.', at: '2026-11-05' }
+		]
 	} satisfies Database);
 }

@@ -4,20 +4,21 @@
 // one that counts, so each action checks the actor's permissions itself and
 // treats its arguments as untrusted.
 import { SCORE_FLOOR, scoreOf } from './karma.ts';
-import { AUDIENCES, NUDGE_DAYS, mayAnswer, pollOpen, driveFolder, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, REVIEW_STAGES, MEASURES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, can, directsAisf } from './model.ts';
+import { AUDIENCES, FEEDBACK_LENGTH, NUDGE_DAYS, mayAnswer, pollOpen, driveFolder, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, REVIEW_STAGES, MEASURES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, can, directsAisf, isExample } from './model.ts';
 import { notOpenFor } from './opening.ts';
 import { pickStage, settleStage } from './reviewStage.ts';
 import { GRACE_DAYS, automatic, canSeeProject, daysQuiet, editsEntry, iconFor, leadsProject, listsProject, onProject, PROJECT_ICONS } from './projects.ts';
 import { activity } from './activity.ts';
+import { publishedDay } from './articleDate.ts';
 import { PULSE_LENGTH, pulseNow, pulses, writesPulse } from './pulse.ts';
 import { ALL_MEMBERS, absentKey, addsForAll, canEditEvent, eventProjects, isKind } from './events.ts';
 import { COURSES, YEARS } from './courses.ts';
 import { classOf } from './studies.ts';
-import { oneLine } from './format.ts';
+import { dayKey, oneLine } from './format.ts';
 import { dinnerGroups, encode, matchByAvailability, pairFellows, pairUp, sharedSlots, stretches, week } from './pairing.ts';
 import type {
 	Standing,
-	Annotation, Audience, CardStatus, Cell, ChartSpec, Column, ColumnType, Comment, Contact, Database, Decision, LogEntry, Meeting, PageKind, PairingKind, Person,
+	Annotation, Audience, CardStatus, Cell, ChartSpec, Column, ColumnType, Comment, Contact, Database, Decision, Feedback, LogEntry, Meeting, PageKind, PairingKind, Person,
 	PortalEvent, Post, Project, ProjectFacts, ProjectPage, Question, ReactionKey, RegisterStatus, Role, Row, Stance, WeeklyForm
 } from './model.ts';
 
@@ -370,7 +371,7 @@ export const ACTIONS = {
 		return { ...d, annotations: d.annotations.filter(a => a.id !== id || a.authorId !== me.id) };
 	},
 
-	addPost({ d, me, uid, now }: Ctx, title: string, body: string, url?: string | null): Out {
+	addPost({ d, me, uid, now }: Ctx, title: string, body: string, url?: string | null, published?: string | null): Out {
 		if (!can(me.role, 'post') || !text(title, 200)) return;
 		const paragraphs = text(body, 60000).split(/\n\s*\n/).map(p => p.trim().replace(/\s+/g, ' ')).filter(Boolean);
 		if (!paragraphs.length) return;
@@ -378,7 +379,10 @@ export const ACTIONS = {
 		try {
 			// Only web links: a malformed or script link is dropped rather than rendered.
 			const link = url ? new URL(url) : undefined;
-			if (link && /^https?:$/.test(link.protocol)) source = { label: link.hostname.replace(/^www\./, ''), url: link.href };
+			if (link && /^https?:$/.test(link.protocol)) {
+				const date = publishedDay(published, new Date(now()));
+				source = { label: link.hostname.replace(/^www\./, ''), url: link.href, ...(date ? { date } : {}) };
+			}
 		} catch {
 			source = undefined;
 		}
@@ -916,7 +920,7 @@ export const ACTIONS = {
 	/** Heart an event, a forum post or a forecasting question in Home's feed, or take the heart back. `on` is `event:<id>`, `post:<id>` or `question:<id>`. */
 	heart({ d, me }: Ctx, on: string): Out {
 		const [, kind, id] = (typeof on === 'string' && on.length <= 300 && on.match(/^(event|post|question):(.+)$/)) || [];
-		if (!kind) return;
+		if (!kind || !d.hearts) return;
 		if (kind === 'post' && (notOpenFor(me.role) || !d.posts.some(p => p.id === id))) return;
 		if (kind === 'question' && (notOpenFor(me.role) || !d.questions.some(q => q.id === id))) return;
 		if (kind === 'event') {
@@ -926,6 +930,36 @@ export const ACTIONS = {
 			if (id.startsWith('organizers:') && !can(me.role, 'organizerEvents')) return;
 		}
 		return { ...d, hearts: { ...d.hearts, [on]: toggle(d.hearts?.[on], me.id) } };
+	},
+
+	// --- Feedback on projects, comments on events (feedback.ts) --------------------
+
+	/** Anyone who can see a project or an event can leave feedback on it. Unless `named` is true, nothing about who wrote it is
+	 * kept. An event that is not the portal's own comes with its details, which the server fills in from the calendar itself. */
+	leaveFeedback({ d, me, uid, now }: Ctx, about: { projectId?: string; event?: Pick<PortalEvent, 'id'> & Partial<PortalEvent> }, words: string, named: boolean): Out {
+		const said = text(words, FEEDBACK_LENGTH);
+		if (!said) return;
+		let on: Partial<Feedback>;
+		if (about?.projectId) {
+			const project = d.projects.find(p => p.id === about.projectId);
+			if (!project || !listsProject(project, me)) return;
+			on = { projectId: project.id };
+		} else {
+			const own = d.events.find(event => event.id === about?.event?.id);
+			const event = own ?? about?.event;
+			if (!event?.id || !event.title || !event.audience) return 'This event was not found. Reload the page and try again.';
+			if (!canSee(event.kind === 'meeting' ? 'members' : event.audience, me.role)) return;
+			on = { eventId: event.id, ...(own ? {} : { eventTitle: text(event.title, 200), audience: event.audience }) };
+		}
+		const item: Feedback = { id: uid(), ...on, ...(named === true ? { authorId: me.id } : {}), text: said, at: dayKey(now()), ...(isExample(me.id) ? { example: true as const } : {}) };
+		return { ...d, feedback: [item, ...d.feedback] };
+	},
+
+	/** Whoever signed it, and exec. What Atlas posted in Slack stays there. */
+	removeFeedback({ d, me }: Ctx, id: string): Out {
+		const item = d.feedback.find(one => one.id === id);
+		if (!item || (item.authorId !== me.id && !can(me.role, 'approvals'))) return;
+		return { ...d, feedback: d.feedback.filter(one => one !== item) };
 	},
 
 	// --- Project pages: notes, tables and forms ------------------------------------

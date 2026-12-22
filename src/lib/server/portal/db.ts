@@ -25,13 +25,15 @@ const quote = (name: string) => `"${name.replace(/"/g, '""')}"`;
 
 export async function load(tx: Sql): Promise<Database> {
 	const known = await tableColumns(tx);
-	// Code can reach a deployment before its migration has run. A table still to be made reads as empty, so the portal stays up.
+	// Code can reach a deployment before its migration has run. A list still to be made reads as empty and a map is left out,
+	// so the portal stays up; Heart.svelte is not shown until `hearts` is there.
 	const lists = await Promise.all(NAMES.map(name => !known.has(name) ? [] :
 		tx.unsafe<{ doc: Row }[]>(
 			`select jsonb_strip_nulls(to_jsonb(t) - '_seq') as doc from portal.${quote(name)} t order by _seq ${TABLES[name].newestFirst ? 'desc' : 'asc'}`
 		)));
 	const out: Record<string, unknown> = {};
 	NAMES.forEach((name, index) => {
+		if (TABLES[name].byEvent && !known.has(name)) return;
 		const rows = lists[index].map(row => row.doc);
 		out[name] = TABLES[name].byEvent ? Object.fromEntries(rows.map(row => [row.id, row.people])) : rows;
 	});
@@ -65,6 +67,8 @@ export async function save(tx: Sql, before: Database, after: Database) {
 	const cols = await tableColumns(tx);
 	for (const name of NAMES) {
 		if (before[name] === after[name]) continue;
+		if (!cols.has(name) && !rows(after, name).length) continue;
+		if (!cols.has(name)) throw new Error(`portal.${name} does not exist yet: run its migration.`);
 		const { key, newestFirst } = TABLES[name];
 		const id = (row: Row) => key.map(column => row[column]).join('\u0000');
 		const old = new Map(rows(before, name).map(row => [id(row), row]));

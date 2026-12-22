@@ -3,7 +3,7 @@
 	// operating system's menu. Works with the keyboard (arrows, Enter, Escape, typing a
 	// letter). `multiple` keeps the list open and ticks each choice; `searchable` adds a
 	// filter box for long lists. An option with `personId` shows that person's photo, and
-	// `detail` under the name, to tell people with the same name apart.
+	// `detail` at the end of the row, to tell people apart (pickPeople.ts makes these).
 	import { createEventDispatcher, tick } from 'svelte';
 	import Avatar from './Avatar.svelte';
 
@@ -34,13 +34,16 @@
 	$: text = picked.length ? picked.map(o => o.label).join(', ') : placeholder;
 	$: face = !multiple && picked[0]?.personId ? picked[0] : undefined;
 
-	async function show() {
+	function position() {
 		const box = button.getBoundingClientRect();
 		const below = innerHeight - box.bottom;
 		// Fixed to the viewport so tables and cards cannot clip it; opens upward near the bottom edge.
 		const left = Math.min(box.left, innerWidth - 248);
 		place = `left:${left}px;min-width:${box.width}px;max-width:min(360px, ${innerWidth - left - 8}px);` +
 			(below < 260 && box.top > below ? `bottom:${innerHeight - box.top + 4}px;max-height:${Math.min(320, box.top - 16)}px` : `top:${box.bottom + 4}px;max-height:${Math.min(320, below - 16)}px`);
+	}
+	async function show() {
+		position();
 		query = '';
 		active = Math.max(0, options.findIndex(o => chosen.includes(o.value)));
 		open = true;
@@ -59,6 +62,8 @@
 			const list = Array.isArray(value) ? value : [];
 			value = list.includes(option.value) ? list.filter(item => item !== option.value) : [...list, option.value];
 			dispatch('change', value);
+			// A choice can change what is above the button, such as an error going away.
+			tick().then(() => { if (open) position(); });
 		} else {
 			value = option.value;
 			dispatch('change', value);
@@ -107,7 +112,7 @@
 	on:keydown={event => { if (!open && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) { event.preventDefault(); show(); } }}
 >
 	{#if face}
-		<span class="person"><Avatar name={face.label} id={face.personId} /><span class="text">{face.label}{#if face.detail}<span class="p-small p-muted detail">{face.detail}</span>{/if}</span></span>
+		<span class="person"><Avatar small name={face.label} id={face.personId} /><span class="text">{face.label}</span>{#if face.detail}<span class="p-small p-muted detail">{face.detail}</span>{/if}</span>
 	{:else}<span class="text">{text}</span>{/if}
 	<i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
 </button>
@@ -124,7 +129,7 @@
 					class:active={index === active} on:click={() => pick(option)} on:pointermove={() => (active = index)}
 				>
 					{#if option.personId}
-						<span class="person"><Avatar name={option.label} id={option.personId} /><span class="text">{option.label}{#if option.detail}<span class="p-small p-muted detail">{option.detail}</span>{/if}</span></span>
+						<span class="person"><Avatar small name={option.label} id={option.personId} /><span class="text">{option.label}</span>{#if option.detail}<span class="p-small p-muted detail">{option.detail}</span>{/if}</span>
 					{:else}<span>{option.label}</span>{/if}
 					{#if chosen.includes(option.value)}<i class="fa-solid fa-check" aria-hidden="true"></i>{/if}
 				</li>
@@ -136,7 +141,7 @@
 {/if}
 
 <style>
-	.person { display: flex; align-items: center; gap: 10px; min-width: 0; }
-	.person .text { min-width: 0; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.detail { display: block; font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
+	.person { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; }
+	.person .text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.detail { flex: none; max-width: 60%; margin-left: auto; padding-left: 6px; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

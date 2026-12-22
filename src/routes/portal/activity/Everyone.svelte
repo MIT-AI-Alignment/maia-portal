@@ -5,6 +5,7 @@
 	import StatusList from './StatusList.svelte';
 	import ActivityStream from '$lib/portal/components/ActivityStream.svelte';
 	import { db, peopleById } from '$lib/portal/store';
+	import { pickPeople } from '$lib/portal/pickPeople';
 	import { feed, lastWeeks, weekStart } from '$lib/portal/activity';
 	import { dayKey, shortDay } from '$lib/portal/format';
 
@@ -36,7 +37,7 @@
 	const cell = (project: string, week: string) => (pick = pick.project === project && pick.week === week ? { ...pick, project: '', week: '' } : { ...pick, project, week });
 	const column = (week: string) => (pick = { ...pick, week: pick.week === week ? '' : week });
 	$: shown = all.filter(entry => (!pick.project || entry.project.id === pick.project) && (!pick.week || weekStart(entry.date) === pick.week) && (!pick.who || entry.authorId === pick.who));
-	$: authors = [...new Set(all.map(entry => entry.authorId))].map(id => ({ value: id, label: $peopleById.get(id)?.name ?? 'Someone' })).sort((a, b) => a.label.localeCompare(b.label));
+	$: authors = pickPeople([...new Set(all.map(entry => entry.authorId))].flatMap(id => $peopleById.get(id) ?? [])).sort((a, b) => a.label.localeCompare(b.label));
 	const round = (value: number) => Math.round(value * 10) / 10;
 </script>
 

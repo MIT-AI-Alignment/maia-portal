@@ -40,6 +40,8 @@
 	let title = '';
 	let url = '';
 	let text = '';
+	/** The day the article was published, for the link it was read from. */
+	let published: { url: string; day?: string } | undefined;
 
 	$: canPost = can($me?.role, 'post');
 	$: posts = $db.posts.map(post => {
@@ -66,6 +68,7 @@
 			const page = await response.json();
 			if (!response.ok) throw new Error(page.message ?? 'That page could not be read.');
 			url = page.url;
+			published = { url, day: page.published };
 			// A post made from a link is a linkpost, and says so.
 			const name = title.trim() || page.title;
 			title = /^linkpost:/i.test(name) ? name : `Linkpost: ${name}`;
@@ -86,7 +89,7 @@
 	}
 
 	function publish() {
-		const id = addPost(title, text, url.trim() || undefined);
+		const id = addPost(title, text, url.trim() || undefined, published?.url === url.trim() ? published.day : undefined);
 		if (id) goto(`/portal/forum/${id}/`);
 	}
 </script>

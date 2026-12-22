@@ -19,6 +19,7 @@
 		askToJoin, db, editLogEntry, leaveProject, logUpdate, me, peopleById, removeLogEntry,
 		reviewJoin, setProjectActive, setProjectContact, setProjectFacts, setProjectRole, updatePage, updateProject
 	} from '$lib/portal/store';
+	import { pickPeople } from '$lib/portal/pickPeople';
 	import { confirm } from '$lib/portal/confirm';
 	import { runsAisf } from '$lib/portal/aisf';
 	import { PROJECT_FACTS, can, runsOperations, slackId, slackUrl, type LogEntry } from '$lib/portal/model';
@@ -27,6 +28,7 @@
 	import { dayKey, shortDay } from '$lib/portal/format';
 	import ProjectStatus from '$lib/portal/components/ProjectStatus.svelte';
 	import { hasPulse } from '$lib/portal/pulse';
+	import FeedbackBox from '$lib/portal/components/FeedbackBox.svelte';
 	import FoodList from '$lib/portal/components/FoodList.svelte';
 	import { fromHtml } from '$lib/portal/rich';
 
@@ -74,7 +76,7 @@
 	$: sittings = project && operates ? [{ id: project.id, name: 'Everyone taking part', when: '', people: members.filter(m => !m.inactive).flatMap(m => $peopleById.get(m.id) ?? []) }] : [];
 	let showOverview = true;
 	let writingOverview = false;
-	$: candidates = $db.people.filter(p => project && !onProject(project, p.id)).sort((a, b) => a.name.localeCompare(b.name));
+	$: candidates = pickPeople($db.people.filter(p => project && !onProject(project, p.id)).sort((a, b) => a.name.localeCompare(b.name)));
 
 	// The hours box starts at a usual amount: a session's three hours for AISF facilitation, one elsewhere.
 	$: usual = project && automatic(project) ? SESSION_HOURS : 1;
@@ -325,7 +327,7 @@
 					<ul class="p-list plain">
 						{#each members as member (member.id)}
 							<li class="member" class:off={member.inactive}>
-								<Avatar name={name(member.id)} small />
+								<Avatar id={member.id} name={name(member.id)} />
 								<span class="grow">{#if member.id === contact}<span class="contact" title="Point of contact"><Who id={member.id} /></span>{:else}<Who id={member.id} />{/if}</span>
 								<span class="state p-muted">{member.inactive ? 'Inactive' : ''}</span>
 								{#if inside}<span class="p-num sum">{byPerson.get(member.id) ?? 0} h</span>{/if}
@@ -338,7 +340,7 @@
 						{/each}
 						{#each lead ? project.requestIds : [] as id (id)}
 							<li class="member">
-								<Avatar name={name(id)} small />
+								<Avatar {id} name={name(id)} />
 								<span class="grow"><Who {id} /><span class="p-muted">, asked to join</span></span>
 								<button title="Add them to the project as a contributor" type="button" class="p-btn small primary" on:click={() => reviewJoin(project.id, id, true)}>Accept</button>
 								<button title="Turn the request down. They are not added." type="button" class="p-btn small" on:click={() => reviewJoin(project.id, id, false)}>Decline</button>
@@ -347,7 +349,7 @@
 					</ul>
 					{#if lead}
 						<div class="p-pad add">
-							<Select small searchable value="" placeholder="Add someone" label="Add someone to the project" options={candidates.map(p => ({ value: p.id, label: p.name }))} on:change={event => role(String(event.detail), 'contributor')} />
+							<Select small searchable value="" placeholder="Add someone" label="Add someone to the project" options={candidates} on:change={event => role(String(event.detail), 'contributor')} />
 						</div>
 					{/if}
 				</section>
@@ -365,6 +367,11 @@
 						</ul>
 					</section>
 				{/if}
+
+				{#if project.status === 'active'}{#key project.id}<section class="p-card" id="feedback">
+					<header><h2>Feedback</h2></header>
+					<div class="p-pad"><FeedbackBox about={{ projectId: project.id }} {person} /></div>
+				</section>{/key}{/if}
 				</div>
 
 				<div class="p-stack">
@@ -372,7 +379,7 @@
 					{#if sessions.length}
 						<section class="p-card">
 							<header><h2>Sessions</h2></header>
-							<ul class="p-list">{#each sessions as event (event.id)}<li><EventRow {event} /></li>{/each}</ul>
+							<ul class="p-list">{#each sessions as event (event.id)}<li><EventRow {event} comments /></li>{/each}</ul>
 						</section>
 					{/if}
 					{#if mine && project.status === 'active' && !automatic(project)}
@@ -442,6 +449,8 @@
 	/* Columns take only the room they need, so a name wraps only when it truly does not fit. */
 	.state { font-size: 13px; }
 	.state:empty { display: none; }
+	/* The same size as the photos on the project cards. */
+	.member :global(.p-avatar) { width: 32px; height: 32px; font-size: 12px; border-radius: 7px; }
 	.member.off :global(.p-avatar) { opacity: 0.55; }
 	.sum { min-width: 3em; text-align: right; white-space: nowrap; color: var(--maia-muted); }
 	.logrow { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 12px; }

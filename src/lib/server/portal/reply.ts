@@ -7,7 +7,7 @@ const tagOf = async (json: string) => btoa(String.fromCharCode(...new Uint8Array
 
 async function cut(state: Database, meId: string) {
 	const parts = split(state, meId);
-	const entries = await Promise.all(Object.entries(parts).map(async ([name, value]) => {
+	const entries = await Promise.all(Object.entries(parts).filter(([, value]) => value !== undefined).map(async ([name, value]) => {
 		const json = JSON.stringify(value);
 		return { name: name as keyof Parts, value, json, tag: await tagOf(json) };
 	}));

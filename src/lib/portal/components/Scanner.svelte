@@ -4,6 +4,8 @@
 	// session can be let in with one tap. Names can always be picked by hand instead.
 	import { createEventDispatcher, onDestroy, onMount } from 'svelte';
 	import { live } from '$lib/portal/store';
+	import { pickPeople } from '$lib/portal/pickPeople';
+	import type { Person } from '$lib/portal/model';
 	import { DEMO_SECRET, readCode } from '$lib/portal/qr';
 	import { feel } from '$lib/portal/native';
 
@@ -12,7 +14,7 @@
 	/** The people who belong to this session. */
 	export let expected: { id: string; name: string }[];
 	/** Everyone who could be let in by hand. */
-	export let everyone: { id: string; name: string }[];
+	export let everyone: Person[];
 	/** Who is checked in already. */
 	export let present: Set<string>;
 	/** Checks someone in. `belongs` is false for someone let in who is not part of the session. */
@@ -37,8 +39,9 @@
 	$: belongs = new Set(expected.map(p => p.id));
 	$: here = expected.filter(p => present.has(p.id)).length;
 	$: guests = [...present].filter(id => !belongs.has(id) && byId.has(id)).map(id => byId.get(id)!);
+	$: options = pickPeople(everyone);
 	$: matches = search.trim()
-		? everyone.filter(p => p.name.toLowerCase().includes(search.trim().toLowerCase())).sort((a, b) => Number(belongs.has(b.id)) - Number(belongs.has(a.id)) || a.name.localeCompare(b.name)).slice(0, 8)
+		? options.filter(p => p.label.toLowerCase().includes(search.trim().toLowerCase())).sort((a, b) => Number(belongs.has(b.value)) - Number(belongs.has(a.value)) || a.label.localeCompare(b.label)).slice(0, 8)
 		: [];
 
 	function show(next: Result, ms = 1800) {
@@ -176,13 +179,13 @@
 				</label>
 				{#if matches.length}
 					<ul class="p-card p-list">
-						{#each matches as person (person.id)}
+						{#each matches as person (person.value)}
 							<li class="p-row">
-								<span>{person.name}{#if !belongs.has(person.id)}<span class="p-small p-muted"> (not in this session)</span>{/if}</span>
-								{#if present.has(person.id)}
+								<span>{person.label} <span class="p-small p-muted">{person.detail}{belongs.has(person.value) ? '' : ', not in this session'}</span></span>
+								{#if present.has(person.value)}
 									<span class="p-small p-ok">Checked in</span>
 								{:else}
-									<button type="button" class="p-btn small" title="Check {person.name} in" on:click={() => letIn(person.id)}>Check in</button>
+									<button type="button" class="p-btn small" title="Check {person.label} in" on:click={() => letIn(person.value)}>Check in</button>
 								{/if}
 							</li>
 						{/each}

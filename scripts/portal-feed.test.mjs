@@ -4,6 +4,8 @@ import test from 'node:test';
 import { ACTIONS } from '../src/lib/portal/actions.ts';
 import { comingUp, homeFeed, splitTitle } from '../src/lib/portal/feed.ts';
 import { seed } from '../src/lib/portal/seed.ts';
+import { newer, opening } from '../src/lib/server/portal/reply.ts';
+import { merge, world } from '../src/lib/server/portal/worlds.ts';
 
 const d = seed();
 const now = new Date('2026-12-22T12:00:00Z');
@@ -61,4 +63,13 @@ test('open and resolved forecasting questions are in the feed, closed ones waiti
 	assert.deepEqual(shown(false), []);
 	assert.deepEqual(ACTIONS.heart({ d: db, me: organizer }, 'question:open').hearts['question:open'], [organizer.id]);
 	assert.equal(ACTIONS.heart({ d: db, me: by('member') }, 'question:open'), undefined, 'the forum is closed to members');
+});
+
+test('before the database can hold hearts, there are none to add and everything else still saves', async () => {
+	const { hearts: _none, ...without } = d;
+	const member = by('member');
+	assert.equal(ACTIONS.heart({ d: without, me: member, uid: () => 'x', now: () => now.toISOString() }, `event:${d.events[0].id}`), undefined);
+	for (const examples of [true, false]) assert.equal(merge(without, world(without, examples), examples).hearts, undefined);
+	assert.ok(!('hearts' in JSON.parse(await newer(without, member.id, {})).parts));
+	assert.ok((await opening(without, member.id)).tags.people);
 });

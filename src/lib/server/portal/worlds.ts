@@ -29,6 +29,7 @@ const OWNED: { [K in keyof Database]: Database[K] extends unknown[] ? (row: Data
 	switches: s => ex(s.personId, s.from, s.to),
 	membership: m => ex(m.id, m.personId),
 	meetings: m => ex(m.a, m.b),
+	feedback: f => f.example === true,
 	// Projects and rounds are shared rows, split field by field below.
 	projects: () => false,
 	rounds: () => false,
@@ -61,7 +62,7 @@ export function world(d: Database, examples: boolean): Database {
 	const view = out as Database;
 	view.rsvps = splitMap(d.rsvps, examples);
 	view.checkins = splitMap(d.checkins, examples);
-	view.hearts = splitMap(d.hearts ?? {}, examples);
+	view.hearts = d.hearts && splitMap(d.hearts, examples);
 	if (!examples) {
 		view.projects = d.projects.map(project => onlyIds(project, false));
 		return view;
@@ -94,7 +95,7 @@ export function merge(before: Database, after: Database, examples: boolean): Dat
 	const d = out as Database;
 	d.rsvps = both('rsvps');
 	d.checkins = both('checkins');
-	d.hearts = both('hearts');
+	d.hearts = before.hearts && both('hearts');
 	// Events: a real account changes every event except the examples' own; an example account only its own.
 	d.events = [...before.events.filter(e => ex(e.createdBy) !== examples), ...after.events.filter(e => ex(e.createdBy) === examples)];
 	// Projects: a real account owns the project itself, and the example people on it and their entries are kept

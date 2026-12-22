@@ -12,6 +12,7 @@
 	import StatusList from '../activity/StatusList.svelte';
 	import { askToJoin, db, me, peopleById, proposeProject, reviewProject } from '$lib/portal/store';
 	import { TERM, can, type Project } from '$lib/portal/model';
+	import { HELP_WORDS } from '$lib/portal/portalForms';
 	import { HELP_OPEN, asksLeads, automatic, canSeeProject, helpForm, listsProject, mayHelp, onProject } from '$lib/portal/projects';
 	import { ago, dayKey, shortDay } from '$lib/portal/format';
 	import { hasPulse, pulseNow } from '$lib/portal/pulse';
@@ -104,7 +105,7 @@
 
 		{#if HELP_OPEN && mayHelp(person)}
 			<section class="p-card help" data-tour="help">
-				<div><h2>Want to help with a project?</h2><p>You don’t need to be an organizer. Tell exec what interests you and they’ll get back to you.</p></div>
+				<div><h2>Want to help with a project?</h2><p>{HELP_WORDS}</p></div>
 				<a class="p-btn primary" href={helpForm()} title="Open the organizing interest form">I want to help</a>
 			</section>
 		{/if}

@@ -1,5 +1,5 @@
 // Reading an article for a new forum post: given a link, fetch the page and send back its
-// title, site, author and the paragraphs of its main text, so the post form can fill itself in.
+// title, site, author, date and the paragraphs of its main text, so the post form can fill itself in.
 // Signed-in people only (or anyone on localhost in the demo), public addresses only, no
 // private networks, a few seconds and a few megabytes at most.
 import { error, json } from '@sveltejs/kit';
@@ -7,6 +7,7 @@ import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { configured } from '$lib/server/portal/db';
 import { local, sessionPerson } from '$lib/server/portal/session';
+import { articleDate } from '$lib/portal/articleDate';
 
 const MAX_BYTES = 3_000_000;
 const MAX_TEXT = 50_000;
@@ -117,9 +118,13 @@ export async function GET({ url, cookies }) {
 	}
 	const page = await download(link);
 	const html = page.html;
+	const published = articleDate(html, page.url.href);
+	// Home's feed asks only for the date, for posts from before they kept it.
+	if (url.searchParams.has('date')) return json({ published }, { headers: { 'cache-control': 'private, max-age=86400' } });
 	const title = meta(html, 'og:title', 'twitter:title') || clean(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '');
 	return json({
 		url: page.url.href,
+		published,
 		title: title.slice(0, 200),
 		site: meta(html, 'og:site_name') || page.url.hostname.replace(/^www\./, ''),
 		author: meta(html, 'author', 'article:author', 'parsely-author', 'twitter:creator'),

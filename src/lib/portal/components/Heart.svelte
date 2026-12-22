@@ -16,15 +16,17 @@
 	$: names = hearts.map(id => (id === $me?.id ? 'You' : $peopleById.get(id)?.name ?? 'Someone')).sort((a, b) => Number(b === 'You') - Number(a === 'You') || a.localeCompare(b));
 </script>
 
-<button type="button" class="heart" class:on={mine} aria-pressed={mine} aria-label="Heart this {what}{hearts.length ? `, ${hearts.length} so far` : ''}" title={names.length ? names.join(', ') : `Heart this ${what}`} on:click={press}>
+{#if item || $db.hearts}
+<button type="button" class="heart" aria-pressed={mine} aria-label="Heart this {what}{hearts.length ? `, ${hearts.length} so far` : ''}" title={names.length ? names.join(', ') : `Heart this ${what}`} on:click={press}>
 	<i class="{mine ? 'fa-solid' : 'fa-regular'} fa-heart" aria-hidden="true"></i>{#if hearts.length}<span class="p-num">{hearts.length}</span>{/if}
 </button>
+{/if}
 
 <style>
-	.heart { position: relative; display: inline-flex; align-items: center; gap: 5px; font-size: 13px; line-height: 1; color: var(--maia-muted); transition: color 140ms ease; }
+	.heart { position: relative; display: inline-flex; align-items: center; gap: 5px; font-size: 13px; line-height: 1; color: var(--maia-accent); }
 	/* A finger-sized target without a taller row. */
 	.heart::after { content: ''; position: absolute; inset: -10px -8px; }
-	.heart:hover, .heart.on { color: var(--maia-accent); }
+	.heart:hover i { scale: 1.12; }
 	.heart i { transition: scale 160ms ease; }
 	.heart:active i { scale: 1.25; }
 	@media (prefers-reduced-motion: reduce) { .heart i { transition: none; } }

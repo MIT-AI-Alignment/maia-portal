@@ -74,8 +74,9 @@ const TABLES: Record<string, Table> = {
 	},
 	organizing: {
 		table: 'tblvxmv3CfqofmBeh', name: 'fldEXIe3QkxQ3s9xS', email: 'fld0Ay4DlvdCP3X2V', maiaId: 'flddavvELHT9qNwU2', preset: { fldugDHv93qRdVtj8: 'Not Yet' },
-		fields: { organizer: 'fldhbk8LLou5R0RrZ', note: 'fldXrodwntyNMbN5t' },
-		worked: (answers, from) => ({ fldloNIKM0GREAmd7: ticked(answers.projects).join('\n'), ...(from?.role ? { fldnbnEDJoSXX2G8j: placeOf(from) } : {}) })
+		fields: { idea: 'fldIe8abzODyDYh3r', organizer: 'fldhbk8LLou5R0RrZ', note: 'fldXrodwntyNMbN5t' },
+		// Text columns, one choice to a line.
+		worked: (answers, from) => ({ fldloNIKM0GREAmd7: answers.ways, fldTstyWlA3xdLDt4: answers.projects, ...(from?.role ? { fldnbnEDJoSXX2G8j: placeOf(from) } : {}) })
 	},
 	support: {
 		table: 'tblLe6zTPDwPW3oS1', name: 'fldUpwhNBa4k4bC17', email: 'fldK7QQshPDBQDzhI', preset: { fld8BkYU04H47N0BN: 'New' },

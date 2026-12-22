@@ -79,6 +79,23 @@
 			console.error(error);
 		}
 	}
+	/** When each article was published, for posts that were made before they kept it (api/article). */
+	let dates: Record<string, string> = {};
+	const read = new Set<string>();
+	async function dated(urls: string[]) {
+		for (const url of urls) {
+			if (read.has(url)) continue;
+			read.add(url);
+			try {
+				const response = await fetch(`/portal/api/article?date&${new URLSearchParams({ url })}`);
+				// A site that cannot be read leaves the card with the day the post was shared.
+				const day = response.ok ? (await response.json()).published : undefined;
+				if (day) dates = { ...dates, [url]: day };
+			} catch (error) {
+				console.error(error);
+			}
+		}
+	}
 	/** An event with its page's cover, unless a poster was uploaded for it here, and how many have signed up: on its page, or here when it has none. */
 	const withPage = (event: PastEvent, known: typeof pages): PastEvent => {
 		const page = known[event.url ?? ''];
@@ -101,6 +118,7 @@
 	// Nothing older than the last event fetched shows until the events around it are here too, so nothing appears above what was read.
 	$: reached = more && !failed ? calendar[calendar.length - 1]?.start ?? '9999' : '';
 	$: entries = [...ahead, ...homeFeed($db, person, [...own.map(event => withPage(event, pages)), ...calendar], forum).filter(entry => entry.at >= reached)];
+	$: if (browser) void dated(entries.flatMap(entry => (entry.kind === 'post' && entry.post.source && !entry.post.source.date ? [entry.post.source.url] : [])));
 	const thisYear = String(new Date().getFullYear());
 	/** The address up to its first comma, and nothing for a place never filled in. */
 	const place = (event: PastEvent) => (/^tb[dac]$/i.test(event.location?.trim() ?? '') ? '' : event.location?.split(/,|\s*\(/)[0] ?? '');
@@ -154,10 +172,10 @@
 				{:else if entry.kind === 'post'}
 					<span class="mark" aria-hidden="true"><i class="fa-solid fa-comments"></i></span>
 					<article>
-						<div class="kind"><span>Forum post</span><time datetime={entry.at}>{ago(entry.at)}</time></div>
+						<div class="kind"><span>Forum post</span><time datetime={entry.at}>{entry.post.source ? 'Shared ' : ''}{ago(entry.at)}</time></div>
 						<div class="by first"><Avatar small id={entry.post.authorId} name={$peopleById.get(entry.post.authorId)?.name ?? ''} /><Who id={entry.post.authorId} /></div>
 						<a class="card" href="/portal/forum/{entry.post.id}/" title="Read and discuss it on the forum">
-							{#if entry.post.source}<span class="from">{site(entry.post.source.url)}</span>{/if}
+							{#if entry.post.source}{@const day = entry.post.source.date ?? dates[entry.post.source.url]}<span class="from">{site(entry.post.source.url)}{#if day}<time datetime={day}>Published {shortDay(day)}</time>{/if}</span>{/if}
 							<h3>{entry.post.title.replace(/^Linkpost:\s*/i, '')}</h3>
 							<span class="excerpt">{entry.post.paragraphs[0]}</span>
 						</a>
@@ -236,7 +254,7 @@
 	/* An article shared on the forum, as a card. */
 	.card { display: block; padding: 16px 18px; border: 1px solid var(--maia-border); border-radius: 10px; color: inherit; background: var(--maia-card); transition: border-color 140ms ease; }
 	.card:hover { border-color: color-mix(in srgb, var(--maia-accent) 55%, transparent); }
-	.from { font-size: 13px; color: var(--maia-muted); }
+	.from { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; font-size: 13px; color: var(--maia-muted); }
 	.excerpt { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin-top: 8px; font-size: 15px; line-height: 1.55; color: color-mix(in srgb, var(--maia-ink) 82%, transparent); }
 
 	dl { display: flex; flex-wrap: wrap; gap: 8px 36px; margin: 14px 0 0; }

@@ -67,7 +67,7 @@
 	<Scanner
 		title="{shortDay(event.start)}, {event.title}"
 		expected={invited.map(id => ({ id, name: name(id) }))}
-		everyone={$db.people.map(p => ({ id: p.id, name: p.name }))}
+		everyone={$db.people}
 		{present}
 		checkIn={id => checkIn(event.id, id)}
 		on:close={() => (scanning = false)}

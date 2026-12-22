@@ -2,7 +2,7 @@
 // saved. The portal's pages send changes here through api/act, and Atlas does when someone presses a button in
 // Slack (atlas.ts).
 import { ACTIONS, ids, type Ctx } from '../../portal/actions.ts';
-import { isExample, type Database } from '../../portal/model.ts';
+import { isExample, type Database, type PortalEvent } from '../../portal/model.ts';
 import { save, transact } from './db.ts';
 import { view } from './view.ts';
 import { merge, world } from './worlds.ts';
@@ -12,6 +12,7 @@ import { pushFacilitatorFeedback } from './aisfReview.ts';
 import { pushReview } from './sync.ts';
 import { sendInvites } from './invites.ts';
 import { waitUntil } from './later.ts';
+import { postFeedback } from './feedback.ts';
 
 let marks: Promise<unknown> = Promise.resolve();
 
@@ -33,6 +34,7 @@ export async function perform(personId: string, name: string, args: unknown[], n
 	let attendance: { d: Database; byName: string } | undefined;
 	let feedback: Database | undefined;
 	let review: Database | undefined;
+	let left: Database | undefined;
 	const done = await transact(async (tx, d) => {
 		const me = d.people.find(p => p.id === personId);
 		if (!me) throw new Refused(401, 'Sign in again');
@@ -53,6 +55,7 @@ export async function perform(personId: string, name: string, args: unknown[], n
 		if (!examples && name === 'setRegister') attendance = { d: next, byName: me.name };
 		if (!examples && name === 'giveContext') feedback = next;
 		if (!examples && (name === 'weighIn' || name === 'decideMembership' || name === 'stageMembership')) review = next;
+		if (!examples && name === 'leaveFeedback') left = next;
 		return { state: view(next, next.people.find(p => p.id === personId) ?? me), changed: true };
 	});
 	// Once the change is saved: anyone it added to a project is added to that project's Slack channel.
@@ -72,5 +75,7 @@ export async function perform(personId: string, name: string, args: unknown[], n
 	if (review) waitUntil(pushReview(review, String(args[0])));
 	// Calendar invitations, updates and cancellations for sessions marked to send them, once the change is saved.
 	if (grant) waitUntil(sendInvites(...grant));
+	// Feedback on a project or an event goes to the team's Slack channel. The event is the one api/act read from the calendar.
+	if (left) waitUntil(postFeedback(left, left.feedback[0], left.events.find(e => e.id === left!.feedback[0].eventId) ?? (args[0] as { event?: PortalEvent }).event));
 	return done;
 }

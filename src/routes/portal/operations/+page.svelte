@@ -4,7 +4,8 @@
 	import { page } from '$app/stores';
 	import Who from '$lib/portal/components/Who.svelte';
 	import { db, me } from '$lib/portal/store';
-	import { ROLES, roleLabel, isExample, runsOperations, standing } from '$lib/portal/model';
+	import { pickPeople } from '$lib/portal/pickPeople';
+	import { ROLES, isExample, runsOperations } from '$lib/portal/model';
 	import { seesChecks } from '$lib/portal/checks';
 	import { ago, day, time } from '$lib/portal/format';
 	import ChecksView from './ChecksView.svelte';
@@ -19,9 +20,8 @@
 	// David alone is also offered every real person (session.ts); looking through one is read-only.
 	$: viewAnyone = !!($page.data.portal as { viewAsAnyone?: boolean } | null)?.viewAsAnyone;
 	let who = '';
-	// Leave out records whose name is still an email address, like the "[Mailinglist]" ones.
 	$: anyone = viewAnyone
-		? $db.people.filter(p => !isExample(p.id) && p.id !== person.id && !p.name.includes('@') && p.name.toLowerCase().includes(who.trim().toLowerCase())).sort((a, b) => a.name.localeCompare(b.name))
+		? pickPeople($db.people.filter(p => !isExample(p.id) && p.id !== person.id)).filter(p => p.label.toLowerCase().includes(who.trim().toLowerCase())).sort((a, b) => a.label.localeCompare(b.label))
 		: [];
 	// When each person last opened the portal, newest first: sent to exec only (seen.ts).
 	$: seen = ($page.data.portal as { lastSeen?: Record<string, string> } | null)?.lastSeen;
@@ -110,13 +110,13 @@
 				<p class="p-pad p-small p-muted intro">You see the portal as that person sees it, with their real data. You can't change anything while you look, and only you have this.</p>
 				<div class="find"><input class="p-input" type="search" bind:value={who} aria-label="Find a person to view as" placeholder="Find a person" /></div>
 				<ul class="p-list scroll">
-					{#each anyone as p (p.id)}
+					{#each anyone as p (p.value)}
 						<li class="p-row as">
 							<div>
-								<strong>{p.name}</strong>
-								<p class="p-small p-muted">{standing(p) === 'active' ? ROLES[p.role].label : roleLabel(p.role, standing(p))}</p>
+								<strong>{p.label}</strong>
+								<p class="p-small p-muted">{p.detail}</p>
 							</div>
-							<button title="Open the portal as {p.name} sees it" type="button" class="p-btn small" disabled={!!switching} on:click={() => viewAsRole(p.id)}>{switching === p.id ? 'Opening…' : 'View as'}</button>
+							<button title="Open the portal as {p.label} sees it" type="button" class="p-btn small" disabled={!!switching} on:click={() => viewAsRole(p.value)}>{switching === p.value ? 'Opening…' : 'View as'}</button>
 						</li>
 					{:else}
 						<li class="p-muted">Nobody matches.</li>

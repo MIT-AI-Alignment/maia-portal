@@ -18,9 +18,9 @@ import type {
 
 export { canMeet, canSee, cohortSessions, cohortSize, isMitEmail, pairingPool } from './actions';
 
-// Raised when the example data gains records an older copy in the browser would hide (v3: résumés to review).
+// Raised when the example data gains records an older copy in the browser would hide (v4: feedback).
 const DB_KEY = 'maia-portal:db:v4';
-if (browser) try { localStorage.removeItem('maia-portal:db:v2'); localStorage.removeItem('maia-portal:db:v3'); } catch { /* storage refused */ }
+if (browser) try { localStorage.removeItem('maia-portal:db:v3'); } catch { /* storage refused */ }
 const SESSION_KEY = 'maia-portal:session';
 const API = '/portal/api';
 
@@ -49,13 +49,15 @@ function write(key: string, value: unknown) {
 export const live = writable(false);
 /** Set when the server refuses or cannot save a change. */
 export const syncError = writable('');
-/** The copy kept in this browser, with any example questions added since it was saved. */
+/** The copy kept in this browser, with any kinds of records and example questions added since it was saved. */
 function kept(): Database | undefined {
 	const saved = read<Database>(DB_KEY);
 	if (!saved) return;
 	const examples = seed();
 	const added = examples.questions.filter(q => q.at && !saved.questions.some(old => old.id === q.id));
-	return { ...saved, questions: [...saved.questions, ...added], forecasts: [...saved.forecasts, ...examples.forecasts.filter(f => added.some(q => q.id === f.questionId))] };
+	// An example post saved before articles had dates gets its own.
+	const posts = saved.posts.map(post => (post.source && !post.source.date ? { ...post, source: examples.posts.find(p => p.id === post.id)?.source ?? post.source } : post));
+	return { ...examples, ...saved, posts, questions: [...saved.questions, ...added], forecasts: [...saved.forecasts, ...examples.forecasts.filter(f => added.some(q => q.id === f.questionId))] };
 }
 export const db = writable<Database>(kept() ?? seed());
 export const sessionId = writable<string | null>(read<string>(SESSION_KEY) ?? null);
@@ -242,7 +244,7 @@ export const addAnnotation = (annotation: Pick<Annotation, 'postId' | 'para' | '
 	void run('addAnnotation', annotation);
 export const removeAnnotation = (id: string) => void run('removeAnnotation', id);
 /** Returns the new post's id. */
-export const addPost = (title: string, text: string, url?: string): string | undefined => run('addPost', title, text, url).ids[0];
+export const addPost = (title: string, text: string, url?: string, published?: string): string | undefined => run('addPost', title, text, url, published).ids[0];
 
 export const placeForecast = (questionId: string, p: number) => run('placeForecast', questionId, p).error;
 /** Returns a message when the question is refused. */
@@ -313,6 +315,9 @@ export const removeLogEntry = (id: string, entryId: string) => void run('removeL
 export const heart = (on: string) => run('heart', on);
 export const heartPulse = (id: string, due: string) => run('heartPulse', id, due);
 export const savePulse = (id: string, due: string, words: string, was: string) => run('savePulse', id, due, words, was).error;
+/** Returns a message when it is refused. */
+export const leaveFeedback = (about: Parameters<typeof ACTIONS.leaveFeedback>[1], words: string, named: boolean) => run('leaveFeedback', about, words, named).error;
+export const removeFeedback = (id: string) => void run('removeFeedback', id);
 export const dismissNotice = (key: string) => void run('dismissNotice', key);
 
 export const bookMeeting = (withId: string, at: string, place: string, note: string) => void run('bookMeeting', withId, at, place, note);

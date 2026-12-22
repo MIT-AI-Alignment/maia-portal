@@ -41,12 +41,16 @@
 	// ?tab=checkin&event=<id> opens the sheet for one event, e.g. from the Member meetings page.
 	// Read once per address, so a Check-in button on an event row here opens that event's sheet too.
 	let seen = '';
+	let commentsOn = '';
 	$: if ($page.url.search !== seen) {
 		seen = $page.url.search;
 		if ($page.url.searchParams.get('tab') === 'checkin') {
 			tab = 'checkin';
 			checkinEvent = $page.url.searchParams.get('event') ?? checkinEvent;
 		}
+		// ?comments=<id> opens an event's comments, from the button under one in Slack.
+		commentsOn = $page.url.searchParams.get('comments') ?? '';
+		if (commentsOn) tab = past.some(event => event.id === commentsOn) ? 'past' : 'upcoming';
 	}
 	let scanning = $page.url.searchParams.get('scan') === '1';
 	$: if (!checkinEvent && portalEvents.length) {
@@ -99,7 +103,7 @@
 				{#each months as month}
 					<section>
 						{#if selected === today}<h2 class="month">{month.label}</h2>{/if}
-						<ul class="p-card p-list">{#each month.events as event (event.id)}<li><EventRow {event} faces /></li>{/each}</ul>
+						<ul class="p-card p-list">{#each month.events as event (event.id)}<li><EventRow {event} faces comments opened={event.id === commentsOn} /></li>{/each}</ul>
 					</section>
 				{:else}
 					<p class="p-card p-empty">{selected === today ? 'Nothing scheduled.' : 'No events on this day.'}</p>
@@ -124,7 +128,7 @@
 		</div>
 	{:else if tab === 'past'}
 		<ul class="p-card p-list">
-			{#each past as event (event.id)}<li><EventRow {event} /></li>{:else}<li class="p-muted">No past events.</li>{/each}
+			{#each past as event (event.id)}<li><EventRow {event} comments opened={event.id === commentsOn} /></li>{:else}<li class="p-muted">No past events.</li>{/each}
 		</ul>
 	{:else if !sheet}
 		<p class="p-card p-pad p-muted">No events to check people in to.</p>

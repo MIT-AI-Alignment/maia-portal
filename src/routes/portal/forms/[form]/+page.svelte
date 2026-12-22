@@ -25,7 +25,7 @@
 	// The email saying an address has no account links here with that address after the #.
 	const typed = new URLSearchParams($page.url.hash.slice(1)).get('email');
 	if (typed && 'email' in answers) answers.email = typed;
-	// A project's page links here with that project ticked.
+	// A project's page links here with that project chosen.
 	const chosen = helpable($db.projects).find(project => project.id === $page.url.searchParams.get('project'));
 	if (chosen && 'projects' in answers) answers.projects = chosen.name;
 	// Hidden from people; see api/form.
@@ -47,7 +47,8 @@
 	const today = dayKey(new Date());
 	$: address = $me?.contactEmail || $me?.email || '';
 	const size = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
-	const clear = (field: string) => { if (wrong[field]) { const { [field]: _, ...rest } = wrong; wrong = rest; } };
+	/** Takes away the errors an answer settles: its own, and that of a question it can stand in for. */
+	const clear = (field: string) => { if (Object.keys(wrong).length) wrong = Object.fromEntries(Object.entries(wrong).filter(([id]) => id !== field && !open?.fields.find(one => one.id === id)?.or?.includes(field))); };
 
 	/** A large photo made small enough to send; anything the browser cannot draw is left as it is. */
 	async function shrink(file: File, type: string): Promise<{ blob: Blob; type: string; name: string }> {
@@ -189,7 +190,7 @@
 		</section>
 		<div class="after"><button type="button" class="p-btn" title="Start another one" on:click={again}>Send another</button></div>
 	{:else}
-		<div class="p-head"><h1>{open.title}<PageHelp /></h1></div>
+		<div class="p-head"><div><h1>{open.title}<PageHelp /></h1>{#if open.intro}<p>{open.intro}</p>{/if}</div></div>
 		<form class="p-card" bind:this={node} on:submit|preventDefault={send} novalidate>
 			<!-- Whose name and email go with the answers. A form that can be unsigned asks at the end instead. -->
 			{#if $me && !open.unsigned}<div class="account">
@@ -218,9 +219,12 @@
 						{:else if field.type === 'switch'}
 							<div class="switch" role="radiogroup" aria-labelledby="label-{field.id}">
 								{#each field.options ?? [] as option}
-									<label class:on={answers[field.id] === option}><input type="radio" name={field.id} value={option} bind:group={answers[field.id]} />{named(option)}</label>
+									<label class:on={answers[field.id] === option}><input type="radio" name={field.id} value={option} bind:group={answers[field.id]} on:change={() => clear(field.id)} />{named(option)}</label>
 								{/each}
 							</div>
+						{:else if field.projects}
+							<Select label={field.label} multiple searchable={(field.options ?? []).length > 10} options={(field.options ?? []).map(value => ({ value, label: value }))} value={ticked(answers[field.id])}
+								on:change={event => { answers[field.id] = [event.detail].flat().join('\n'); clear(field.id); }} />
 						{:else if field.type === 'checks'}
 							<div class="checks" role="group" aria-labelledby="label-{field.id}">
 								{#each field.options ?? [] as option}

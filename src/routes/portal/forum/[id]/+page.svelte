@@ -5,7 +5,7 @@
 	import { page } from '$app/stores';
 	import { addAnnotation, addComment, db, me, peopleById, removeAnnotation } from '$lib/portal/store';
 	import { REACTIONS, REACTION_HELP, REACTION_ICONS, REACTION_LIST, type Annotation, type ReactionKey } from '$lib/portal/model';
-	import { ago } from '$lib/portal/format';
+	import { ago, shortDay } from '$lib/portal/format';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import RoleTag from '$lib/portal/components/RoleTag.svelte';
 	import CommentThread from '$lib/portal/components/CommentThread.svelte';
@@ -137,9 +137,10 @@
 					<strong><Who id={author?.id} /></strong>
 					{#if author}<RoleTag role={author.role} />{/if}
 				{/if}
-				<span class="p-muted p-small">{ago(post.createdAt)}</span>
+				<span class="p-muted p-small">{post.source ? 'Shared ' : ''}{ago(post.createdAt)}</span>
 				{#if post.source}
 					<a class="p-link p-small" href={post.source.url} target="_blank" rel="noopener">Original: {post.source.label}</a>
+					{#if post.source.date}<span class="p-muted p-small">Published {shortDay(post.source.date)}</span>{/if}
 				{/if}
 			</div>
 		</header>
