@@ -279,6 +279,8 @@ async function radarPressed(press: Press, user: string, what: 'is' | 'new' | 'dr
 	// The question is the block above its buttons, and both give way to what happened.
 	const at = press.message.blocks.findIndex(one => one.block_id === block);
 	const next = at < 0 ? [...press.message.blocks, ...after] : [...press.message.blocks.slice(0, Math.max(0, at - 1)), ...after, ...press.message.blocks.slice(at + 1)];
+	// A dropped note has no page for its button to open.
+	if (what === 'drop' && at > 1 && next[at - 2]?.accessory) next[at - 2] = { ...next[at - 2], accessory: undefined };
 	// Atlas's own words come first, and may still say that the question is open.
 	let text = press.message.text ?? '';
 	const [first] = next as { type?: string; accessory?: object; text?: { text?: string } }[];
