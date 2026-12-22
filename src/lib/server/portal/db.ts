@@ -64,9 +64,16 @@ function tableColumns(tx: Sql) {
 
 /** Writes the rows that differ between two versions of the database. */
 export async function save(tx: Sql, before: Database, after: Database) {
-	const cols = await tableColumns(tx);
+	let cols = await tableColumns(tx);
+	let looked = false;
 	for (const name of NAMES) {
 		if (before[name] === after[name]) continue;
+		// A server still running from before a migration looks again, so a value for a new column is not lost.
+		if (!looked && rows(after, name).some(row => Object.keys(row).some(key => !cols.get(name)?.includes(key)))) {
+			looked = true;
+			columns = undefined;
+			cols = await tableColumns(tx);
+		}
 		if (!cols.has(name) && !rows(after, name).length) continue;
 		if (!cols.has(name)) throw new Error(`portal.${name} does not exist yet: run its migration.`);
 		const { key, newestFirst } = TABLES[name];

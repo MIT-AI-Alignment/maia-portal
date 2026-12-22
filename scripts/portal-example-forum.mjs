@@ -130,20 +130,20 @@ const posts = [
 // ---------------------------------------------------------------- polls
 
 const polls = [
-	{ id: 'example-forum-poll-dinner', title: 'Which night works for the end-of-term dinner?', options: ['Tuesday Dec 15', 'Wednesday Dec 16', 'Thursday Dec 17'], audience: 'fellow', authorId: 'example-exec', at: '2026-12-02T10:00:00-05:00', closes: '2026-12-11T23:59:00-05:00' },
-	{ id: 'example-forum-poll-spring', title: 'Would you facilitate an AISF cohort in the spring?', detail: 'Not a commitment. It helps us plan how many cohorts to open.', options: ['Yes', 'Maybe, depending on my schedule', 'Not this spring'], audience: 'member', authorId: 'example-facilitator', at: '2026-12-01T14:00:00-05:00', closes: '2026-12-18T23:59:00-05:00' },
-	{ id: 'example-forum-poll-reading', title: 'Next reading group topic?', options: ['Interpretability', 'AI control', 'Evaluations and red-teaming', 'Governance and policy'], audience: 'fellow', authorId: 'example-member', at: '2026-11-30T18:00:00-05:00' },
-	{ id: 'example-forum-poll-format', title: 'Member meetings: one long session or two short ones a month?', options: ['One two-hour session', 'Two one-hour sessions'], audience: 'member', authorId: 'example-exec', at: '2026-11-27T12:00:00-05:00', closes: '2026-12-14T23:59:00-05:00' },
-	{ id: 'example-forum-poll-retreat', title: 'Where should the exec retreat be?', options: ['Office, with catered lunch', 'Somewhere off campus'], audience: 'exec', authorId: 'example-exec', at: '2026-11-25T09:00:00-05:00' },
-	{ id: 'example-forum-poll-snacks', title: 'Snacks for weekly sessions', options: ['Fruit and granola bars', 'Pizza', 'Whatever is cheapest'], audience: 'fellow', authorId: 'example-facilitator-2', at: '2026-10-20T12:00:00-04:00', closedAt: '2026-10-27T12:00:00-04:00' },
-	{ id: 'example-forum-poll-talk', title: 'Which speaker should we invite first in January?', options: ['An interpretability researcher', 'A policy researcher', 'A lab safety team lead'], audience: 'member', authorId: 'example-exec', at: '2026-11-03T10:00:00-05:00', closes: '2026-11-17T23:59:00-05:00' }
+	{ id: 'example-forum-poll-dinner', title: 'Which night works for the end-of-term dinner?', options: ['Tuesday Dec 15', 'Wednesday Dec 16', 'Thursday Dec 17'], audience: 'everyone', authorId: 'example-exec', at: '2026-12-02T10:00:00-05:00', closes: '2026-12-11T23:59:00-05:00' },
+	{ id: 'example-forum-poll-spring', title: 'Would you facilitate an AISF cohort in the spring?', detail: 'Not a commitment. It helps us plan how many cohorts to open.', options: ['Yes', 'Maybe, depending on my schedule', 'Not this spring'], audience: 'fellows', authorId: 'example-facilitator', at: '2026-12-01T14:00:00-05:00', closes: '2026-12-18T23:59:00-05:00' },
+	{ id: 'example-forum-poll-reading', title: 'Next reading group topic?', options: ['Interpretability', 'AI control', 'Evaluations and red-teaming', 'Governance and policy'], audience: 'everyone', authorId: 'example-member', at: '2026-11-30T18:00:00-05:00' },
+	{ id: 'example-forum-poll-format', title: 'Member meetings: one long session or two short ones a month?', options: ['One two-hour session', 'Two one-hour sessions'], audience: 'fellows', authorId: 'example-exec', at: '2026-11-27T12:00:00-05:00', closes: '2026-12-14T23:59:00-05:00' },
+	{ id: 'example-forum-poll-retreat', title: 'Where should the organizer retreat be?', options: ['Office, with catered lunch', 'Somewhere off campus'], audience: 'organizers', authorId: 'example-exec', at: '2026-11-25T09:00:00-05:00' },
+	{ id: 'example-forum-poll-snacks', title: 'Snacks for weekly sessions', options: ['Fruit and granola bars', 'Pizza', 'Whatever is cheapest'], audience: 'everyone', authorId: 'example-facilitator-2', at: '2026-10-20T12:00:00-04:00', closedAt: '2026-10-27T12:00:00-04:00' },
+	{ id: 'example-forum-poll-talk', title: 'Which speaker should we invite first in January?', options: ['An interpretability researcher', 'A policy researcher', 'A lab safety team lead'], audience: 'fellows', authorId: 'example-exec', at: '2026-11-03T10:00:00-05:00', closes: '2026-11-17T23:59:00-05:00' }
 ];
-const ROLE_RANK = { fellow: 0, member: 1, organizer: 2, exec: 3 };
+const AUDIENCE_RANK = { everyone: 0, fellows: 0, organizers: 2 };
 const RANK_OF = id => (id === 'example-exec' ? 3 : id.startsWith('example-facilitator') ? 2 : id === 'example-member' ? 1 : 0);
 for (const poll of polls) {
 	poll.votes = {};
 	for (const id of some(EVERYONE)) {
-		if (RANK_OF(id) < ROLE_RANK[poll.audience] || unit('skip' + poll.id + id) < 0.25) continue;
+		if (RANK_OF(id) < AUDIENCE_RANK[poll.audience] || unit('skip' + poll.id + id) < 0.25) continue;
 		// Answers lean toward one option per poll, so the bars look like a real group.
 		const lean = Math.floor(unit('lean' + poll.id) * poll.options.length);
 		poll.votes[id] = unit('vote' + poll.id + id) < 0.5 ? lean : Math.floor(unit('pick' + poll.id + id) * poll.options.length);

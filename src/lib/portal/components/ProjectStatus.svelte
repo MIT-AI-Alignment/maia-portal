@@ -5,9 +5,10 @@
 	import Heart from './Heart.svelte';
 	import DueMark from './DueMark.svelte';
 	import PostButton from './PostButton.svelte';
+	import UpdatesDoc from './UpdatesDoc.svelte';
 	import { write } from '../updatePost';
 	import { shortDay } from '../format';
-	import { hasPulse, pulseNow, pulses, writesPulse } from '../pulse';
+	import { hasPulse, pulseName, pulseNow, pulses, writesPulse } from '../pulse';
 	import type { Person, Project } from '../model';
 
 	export let project: Project;
@@ -22,17 +23,20 @@
 	$: list = pulses(project);
 	$: shown = all ? list : list.slice(0, FIRST);
 	// A date from another year carries the year, and the date column widens to hold it.
-	$: dates = shown.some(item => shortDay(item.due).includes(',')) ? '6.6em' : '3.8em';
+	$: dates = shown.some(item => pulseName(item).includes(',')) ? '8.6em' : '5.4em';
 </script>
 
 <section class="p-card pulse" id="status">
 	<header>
 		<h2>Updates</h2>
-		{#if live}
+		{#if live || project.facts?.doc}
 			<div class="side">
+				{#if project.facts?.doc}<UpdatesDoc href={project.facts.doc} name={project.name} />{/if}
+				{#if live}
 				{#if now.open}<DueMark size={20} />{/if}
 				<span class="p-small" class:p-warn={now.late} class:p-muted={!now.late}>{now.late ? `${shortDay(now.due)} is late` : now.written ? `${shortDay(now.due)} is written` : `Due ${shortDay(now.due)}`}</span>
 				{#if writes && now.due && !now.written}<PostButton title="Write the update due {shortDay(now.due)}" on:click={() => write(project, now.due)} />{/if}
+				{/if}
 			</div>
 		{/if}
 	</header>
@@ -40,10 +44,10 @@
 		<ol style:--dates={dates}>
 			{#each shown as item (item.due)}
 				<li>
-					<span class="when">{shortDay(item.due)}</span>
+					<span class="when" title={item.term ? undefined : `Due ${shortDay(item.due)}`}>{pulseName(item)}</span>
 						<div class="what">
 							<p>{item.text}</p>
-							<span class="by p-small p-muted"><Who id={item.by} />{#if writes}<button type="button" class="p-link undo" title="Change this update" on:click={() => write(project, item.due, item.text)}>Edit</button>{/if}<Heart {project} {item} /></span>
+							<span class="by p-small p-muted">{#if item.by}<Who id={item.by} />{/if}{#if writes}<button type="button" class="p-link undo" title="Change this update" on:click={() => write(project, item.due, item.text)}>Edit</button>{/if}<Heart {project} {item} /></span>
 						</div>
 				</li>
 			{/each}
@@ -56,7 +60,8 @@
 
 <style>
 	.pulse { margin-bottom: 20px; scroll-margin-top: 72px; }
-	.side { display: flex; align-items: center; gap: 12px; }
+	header { flex-wrap: wrap; gap: 8px 12px; }
+	.side { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; white-space: nowrap; }
 	/* Set like the activity ledger below it: the date on the left, the words beside it. */
 	ol { list-style: none; margin: 0; padding: 14px 16px; display: flex; flex-direction: column; gap: 16px; }
 	li { display: flex; align-items: baseline; gap: 12px; }

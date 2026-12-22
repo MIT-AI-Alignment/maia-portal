@@ -24,8 +24,9 @@
 	import { runsAisf } from '$lib/portal/aisf';
 	import { PROJECT_FACTS, can, runsOperations, slackId, slackUrl, type LogEntry } from '$lib/portal/model';
 	import { SESSION_HOURS, activity } from '$lib/portal/activity';
-	import { HELP_OPEN, ICON_COLUMNS, PROJECT_ICONS, asksLeads, automatic, canSeeProject, contactOf, editsEntry, helpForm, leadsProject, listsProject, mayHelp, onProject, otherPages, overviewOf, pagesFor } from '$lib/portal/projects';
+	import { HELP_OPEN, ICON_COLUMNS, PROJECT_ICONS, asksLeads, automatic, canSeeProject, contactOf, editsEntry, heartOf, helpForm, leadsProject, listsProject, mayHelp, onProject, otherPages, overviewOf, pagesFor } from '$lib/portal/projects';
 	import { dayKey, shortDay } from '$lib/portal/format';
+	import Heart from '$lib/portal/components/Heart.svelte';
 	import ProjectStatus from '$lib/portal/components/ProjectStatus.svelte';
 	import { hasPulse } from '$lib/portal/pulse';
 	import FeedbackBox from '$lib/portal/components/FeedbackBox.svelte';
@@ -134,10 +135,10 @@
 	// The Overview's one Edit button: leads edit the name, description, notes, Slack channel, Drive folder and
 	// symbol together and save them with one button; contributors edit the notes alone.
 	let editingAbout = false;
-	let about = { name: '', summary: '', notes: '', slack: '', slackId: '', drive: '' };
+	let about = { name: '', summary: '', notes: '', slack: '', slackId: '', drive: '', doc: '' };
 	let factsProblem = '';
 	let aboutFor = '';
-	$: stored = project ? { name: project.name, summary: project.summary, notes: overview?.body ?? '', slack: project.facts?.slack ?? '', slackId: project.facts?.slackId ? slackUrl(project.facts.slackId) : '', drive: project.facts?.drive ?? '' } : { name: '', summary: '', notes: '', slack: '', slackId: '', drive: '' };
+	$: stored = project ? { name: project.name, summary: project.summary, notes: overview?.body ?? '', slack: project.facts?.slack ?? '', slackId: project.facts?.slackId ? slackUrl(project.facts.slackId) : '', drive: project.facts?.drive ?? '', doc: project.facts?.doc ?? '' } : { name: '', summary: '', notes: '', slack: '', slackId: '', drive: '', doc: '' };
 	// Pasting a channel's link fills in its name: from a channel the portal already knows
 	// (a cohort's, another project's), otherwise from Slack. Only if neither knows it is the name asked for.
 	$: channel = slackId(about.slackId);
@@ -166,7 +167,7 @@
 	}
 	$: dirty = JSON.stringify(about) !== JSON.stringify(stored);
 	function saveAbout() {
-		factsProblem = setProjectFacts(project!.id, { slack: channel || !about.slackId ? about.slack : '', slackId: about.slackId, drive: about.drive }) ?? '';
+		factsProblem = setProjectFacts(project!.id, { slack: channel || !about.slackId ? about.slack : '', slackId: about.slackId, drive: about.drive, doc: about.doc }) ?? '';
 		if (factsProblem) return;
 		updateProject(project!.id, { name: about.name, summary: about.summary });
 		if (overview && about.notes !== (overview.body ?? '')) updatePage(project!.id, overview.id, { body: about.notes });
@@ -279,6 +280,7 @@
 									<label class="p-field"><span>Channel name</span><input class="p-input" bind:value={about.slack} maxlength="90" title="The channel’s name as Slack shows it, for example aisf-facilitators" /></label>
 								{/if}
 								<label class="p-field"><span>Google Drive folder</span><input class="p-input" type="url" bind:value={about.drive} maxlength="300" placeholder="Paste the folder’s address" title="The address of the project’s Drive folder, linked from the Overview." /></label>
+								<label class="p-field"><span>Google Doc for updates</span><input class="p-input" type="url" bind:value={about.doc} maxlength="300" placeholder="Paste the doc’s address" title="Where people comment on the project’s updates. Linked from each update for everyone who gets the Drive folder." /></label>
 								<div class="auto" title="When someone is added to the project they are added to the Slack channel. Leaving the project does not take them out of it.">
 									<span class="p-small p-muted">Added automatically</span>
 									<span class="p-tag" class:on={links.slack}>Slack {links.slack ? 'connected' : 'not connected'}</span>
@@ -418,6 +420,7 @@
 										</form>
 									{:else}
 										<span class="what"><Who id={item.authorId} /> {#each words(item.text) as part}{#if part.cohort}<a class="p-link" href="/portal/aisf/?view=attendance&cohort={part.text}" title="This cohort’s attendance">{part.text}</a>{:else}{part.text}{/if}{/each}{#if editsEntry(project, person, item)}<span class="acts"><button title="Change this entry’s description, hours or date" type="button" class="p-link p-small undo" on:click={() => startEdit(item)}>Edit</button><button title="Delete this entry" type="button" class="p-link p-small undo" on:click={() => removeEntry(item)}>Delete</button></span>{/if}</span>
+										{#if !item.status}<Heart on={heartOf(project, item)} />{/if}
 										<span class="hours" title="Hours logged">{item.status ? '' : `${item.hours} h`}</span>
 									{/if}
 								</li>

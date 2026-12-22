@@ -4,10 +4,10 @@
 import { valueAt } from './rounds.ts';
 import { QUESTIONS_2027 } from './rounds/2027.ts';
 import type {
-	Annotation, Application, CardStatus, Cohort, Comment, Database, Forecast, Project, Meeting, PairingRound,
+	Annotation, Application, PollAudience, CardStatus, Cohort, Comment, Database, Forecast, Project, Meeting, PairingRound,
 	Person, Poll, PortalEvent, Post, Question, ReactionKey, RegisterEntry, Role, WeeklyForm
 } from './model.ts';
-import { OPERATIONS, ROLES, weekRange } from './model.ts';
+import { OPERATIONS, inAudience, weekRange } from './model.ts';
 import { pairFellows } from './pairing.ts';
 import { iconFor } from './projects.ts';
 
@@ -272,8 +272,8 @@ const drafts: Project[] = [
 		leadIds: ['tlindq'], contributorIds: ['ivarga', 'hsato'],
 		// Written before the biweekly dates start in spring, so home's feed has something to show.
 		pulse: [
-			{ due: '2026-12-13', text: 'All eight weeks of readings are final and the facilitator guides are in the Drive folder.\n\nNext: go through the fellows’ feedback and pick what to swap out for spring.', by: 'tlindq', at: '2026-12-13T21:20:00.000Z', hearts: ['hsato', 'praman', 'mokafor'] },
-			{ due: '2026-11-29', text: 'Week 8 is drafted. Weeks 6 and 7 got shorter readings after fellows said they ran long.', by: 'tlindq', at: '2026-11-29T23:05:00.000Z', hearts: ['ivarga'] }
+			{ due: '2026-12-07', text: 'All eight weeks of readings are final and the facilitator guides are in the Drive folder.\n\nNext: go through the fellows’ feedback and pick what to swap out for spring.', by: 'tlindq', at: '2026-12-06T21:20:00.000Z', hearts: ['hsato', 'praman', 'mokafor'] },
+			{ due: '2026-11-21', text: 'Week 8 is drafted. Weeks 6 and 7 got shorter readings after fellows said they ran long.', by: 'tlindq', at: '2026-11-20T23:05:00.000Z', hearts: ['ivarga'] }
 		],
 		links: [{ label: 'Public curriculum', url: 'https://mitaialignment.org/aisf/' }],
 		log: [
@@ -295,7 +295,7 @@ const drafts: Project[] = [
 		summary: 'Guest talks: inviting speakers, booking rooms and getting people in the door.',
 		leadIds: ['kmensah'], contributorIds: ['lferrei'], requestIds: ['praman'],
 		pulse: [
-			{ due: '2026-12-13', text: 'The January speaker is confirmed for the 21st in 32-155.\n\nNext: invite two people for February. Suggestions are welcome on the form.', by: 'kmensah', at: '2026-12-13T18:40:00.000Z', hearts: ['lferrei', 'praman'] }
+			{ due: '2026-12-07', text: 'The January speaker is confirmed for the 21st in 32-155.\n\nNext: invite two people for February. Suggestions are welcome on the form.', by: 'kmensah', at: '2026-12-06T18:40:00.000Z', hearts: ['lferrei', 'praman'] }
 		],
 		facts: { slack: 'team-speakers', drive: 'https://drive.google.com/drive/folders/0SpeakerEventsFolder' },
 		links: [{ label: 'Speaker wishlist', url: 'https://example.com/speaker-wishlist' }],
@@ -383,15 +383,15 @@ function toUtc<T>(value: T): T {
 }
 
 // Each example person answers most polls they are allowed to.
-const poll = (id: string, authorId: string, at: string, audience: Role, title: string, options: string[], more: Partial<Poll> = {}): Poll => ({
+const poll = (id: string, authorId: string, at: string, audience: PollAudience, title: string, options: string[], more: Partial<Poll> = {}): Poll => ({
 	id, authorId, at, audience, title, options, ...more,
-	votes: Object.fromEntries(people.filter(p => ROLES[p.role].rank >= ROLES[audience].rank && unit('poll' + id + p.id) < 0.7)
+	votes: Object.fromEntries(people.filter(p => inAudience(audience, p) && unit('poll' + id + p.id) < 0.7)
 		.map(p => [p.id, Math.floor(unit('pick' + id + p.id) ** 1.6 * options.length)]))
 });
 const polls: Poll[] = [
-	poll('poll-night', 'dreyes', '2026-11-22T10:00:00-05:00', 'fellow', 'Which evening works best for a weekly reading group?', ['Monday', 'Tuesday', 'Wednesday', 'Thursday']),
-	poll('poll-retreat', 'mokafor', '2026-11-20T15:00:00-05:00', 'member', 'Where should the spring retreat be?', ['Cape Cod', 'Western Massachusetts', 'New Hampshire', 'Stay in Cambridge'], { detail: 'One night, the first weekend of March.', closes: '2026-12-15T23:59:00-05:00' }),
-	poll('poll-snacks', 'tlindq', '2026-11-05T12:00:00-05:00', 'fellow', 'What should the office stock more of?', ['Fruit', 'Seltzer', 'Instant noodles'], { closedAt: '2026-11-15T12:00:00-05:00' })
+	poll('poll-night', 'dreyes', '2026-11-22T10:00:00-05:00', 'everyone', 'Which evening works best for a weekly reading group?', ['Monday', 'Tuesday', 'Wednesday', 'Thursday']),
+	poll('poll-retreat', 'mokafor', '2026-11-20T15:00:00-05:00', 'fellows', 'Where should the spring retreat be?', ['Cape Cod', 'Western Massachusetts', 'New Hampshire', 'Stay in Cambridge'], { detail: 'One night, the first weekend of March.', closes: '2026-12-15T23:59:00-05:00' }),
+	poll('poll-snacks', 'tlindq', '2026-11-05T12:00:00-05:00', 'everyone', 'What should the office stock more of?', ['Fruit', 'Seltzer', 'Instant noodles'], { closedAt: '2026-11-15T12:00:00-05:00' })
 ];
 
 export function seed(): Database {

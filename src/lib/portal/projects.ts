@@ -13,6 +13,9 @@ export const leadsProject = (project: Project, person: Person) => project.leadId
 export const editsEntry = (project: Project, person: Person, entry: LogEntry) =>
 	leadsProject(project, person) || (!entry.status && !entry.id.startsWith('auto:') && entry.authorId === person.id);
 
+/** What a heart on logged work is kept under. */
+export const heartOf = (project: Project, entry: Pick<LogEntry, 'id'>) => `log:${project.id}/${entry.id}`;
+
 /** Who to go to about a project: the lead named for it, otherwise the first lead. */
 export const contactOf = (project: Project) => (project.contactId && project.leadIds.includes(project.contactId) ? project.contactId : project.leadIds[0]);
 

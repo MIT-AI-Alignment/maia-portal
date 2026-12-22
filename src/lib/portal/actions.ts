@@ -6,7 +6,7 @@
 import { settled } from './rounds.ts';
 import { SCORE_FLOOR, scoreOf } from './karma.ts';
 import { readsFeedback } from './feedback.ts';
-import { AUDIENCES, FEEDBACK_LENGTH, NUDGE_DAYS, mayAnswer, pollOpen, driveFolder, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, REVIEW_STAGES, MEASURES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, MAX_POST, can, directsAisf, editsPost, isExample } from './model.ts';
+import { AUDIENCES, FEEDBACK_LENGTH, NUDGE_DAYS, inAudience, mayAnswer, pollOpen, driveFolder, googleDoc, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, REVIEW_STAGES, MEASURES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, MAX_POST, can, directsAisf, editsPost, isExample } from './model.ts';
 import { notOpenFor } from './opening.ts';
 import { didAisf, ownDecision, settleDecision } from './decisionRule.ts';
 import { pickStage, settleStage } from './reviewStage.ts';
@@ -20,6 +20,7 @@ import { classOf } from './studies.ts';
 import { dayKey, oneLine } from './format.ts';
 import { dinnerGroups, encode, matchByAvailability, pairFellows, pairUp, sharedSlots, stretches, week } from './pairing.ts';
 import type {
+	PollAudience,
 	Standing,
 	Annotation, Audience, CardStatus, Cell, ChartSpec, Column, ColumnType, Comment, Contact, Database, Decision, Feedback, LogEntry, Meeting, PageKind, PairingKind, Person,
 	PortalEvent, Post, Project, ProjectFacts, ProjectPage, Question, ReactionKey, RegisterStatus, Role, Row, Stance, WeeklyForm
@@ -475,14 +476,14 @@ export const ACTIONS = {
 		return { ...d, questions: d.questions.map(q => (q.id === questionId ? next : q)) };
 	},
 
-	/** Anyone poses a poll, for their own role and up or a lower one: a question, two to six answers, and optionally the day it closes. */
-	askPoll({ d, me, uid, now }: Ctx, poll: { title: string; detail?: string; options: string[]; audience: Role; closes?: string }): Out {
+	/** Anyone poses a poll, to an audience they are in themselves: a question, two to six answers, and optionally the day it closes. */
+	askPoll({ d, me, uid, now }: Ctx, poll: { title: string; detail?: string; options: string[]; audience: PollAudience; closes?: string }): Out {
 		const title = text(poll?.title, 200), detail = text(poll?.detail, 1000);
 		if (title.length < 10) return 'Write the question out in full.';
 		const options = [...new Set((Array.isArray(poll.options) ? poll.options : []).map(option => text(option, 80)).filter(Boolean))];
 		if (options.length < 2) return 'Give at least two different answers to pick from.';
 		if (options.length > 6) return 'Six answers at most.';
-		if (!AUDIENCES.some(a => a.value === poll.audience) || ROLES[poll.audience].rank > ROLES[me.role].rank) return 'Pick who can respond.';
+		if (!AUDIENCES.some(a => a.value === poll.audience) || !inAudience(poll.audience, me)) return 'Pick who can respond.';
 		let closes: string | undefined;
 		if (poll.closes) {
 			if (typeof poll.closes !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(poll.closes)) return 'Pick the day it closes.';
@@ -504,7 +505,7 @@ export const ACTIONS = {
 	/** One answer each, changeable while the poll is open. */
 	votePoll({ d, me, now }: Ctx, pollId: string, option: number): Out {
 		const poll = d.polls.find(p => p.id === pollId);
-		if (!poll || !mayAnswer(poll, me.role) || !Number.isInteger(option) || option < 0 || option >= poll.options.length) return;
+		if (!poll || !mayAnswer(poll, me) || !Number.isInteger(option) || option < 0 || option >= poll.options.length) return;
 		if (!pollOpen(poll, now())) return 'This poll has closed.';
 		return { ...d, polls: d.polls.map(p => (p.id === pollId ? { ...p, votes: { ...p.votes, [me.id]: option } } : p)) };
 	},
@@ -838,9 +839,11 @@ export const ACTIONS = {
 		if (text(facts?.slackId, 300) && !slackId(text(facts?.slackId, 300))) return 'Paste the channel’s link from Slack: open the channel, then Copy link.';
 		const folder = text(facts?.drive, 300);
 		if (folder && !driveFolder(folder)) return 'Paste the address of a Google Drive folder, the one that starts with https://drive.google.com/drive/folders/';
+		const doc = text(facts?.doc, 300);
+		if (doc && !googleDoc(doc)) return 'Paste the address of a Google Doc, the one that starts with https://docs.google.com/document/';
 		return editProject(ctx, id, true, project => {
 			// The channel's link gives its id, which is what lets the name open the channel.
-			const kept = { slack: slackName(channel), slackId: slackName(channel) ? slackId(text(facts?.slackId, 300)) : '', drive: folder };
+			const kept = { slack: slackName(channel), slackId: slackName(channel) ? slackId(text(facts?.slackId, 300)) : '', drive: folder, doc: googleDoc(doc) };
 			const filled = Object.fromEntries(Object.entries(kept).filter(([, value]) => value));
 			return { ...project, facts: Object.keys(filled).length ? filled : undefined };
 		});
@@ -967,11 +970,19 @@ export const ACTIONS = {
 		return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, pulse: p.pulse!.map(item => (item.due === due ? { ...item, hearts: toggle(item.hearts, me.id) } : item)) } : p)) };
 	},
 
-	/** Heart an event, a forum post or a forecasting question in Home's feed, a thank-you you were sent, or feedback you can read, or
-	 * take the heart back. `on` is `event:<id>`, `post:<id>`, `question:<id>`, `thanks:<id>` or `feedback:<id>`. */
-	heart({ d, me }: Ctx, on: string): Out {
-		const [, kind, id] = (typeof on === 'string' && on.length <= 300 && on.match(/^(event|post|question|thanks|feedback):(.+)$/)) || [];
+	/** Heart an event, a forum post or a forecasting question in Home's feed, logged work on a project, a thank-you you were sent, or
+	 * feedback you can read, or take the heart back. `on` is `event:<id>`, `post:<id>`, `question:<id>`, `log:<project>/<entry>`
+	 * (`heartOf` in projects.ts), `thanks:<id>` or `feedback:<id>`. */
+	heart(ctx: Ctx, on: string): Out {
+		const { d, me } = ctx;
+		const [, kind, id] = (typeof on === 'string' && on.length <= 300 && on.match(/^(event|post|question|log|thanks|feedback):(.+)$/)) || [];
 		if (!kind || !d.hearts) return;
+		if (kind === 'log') {
+			// Whoever can read a project's logbook. Notes in it (joined, went inactive) are not work, and take none.
+			const project = d.projects.find(p => id.startsWith(p.id + '/'));
+			const entry = project && canSeeProject(project, me) ? entryOf(ctx, project, id.slice(project.id.length + 1)) : undefined;
+			if (!entry || entry.status) return;
+		}
 		if (kind === 'post' && (notOpenFor(me.role) || !d.posts.some(p => p.id === id))) return;
 		if (kind === 'question' && (notOpenFor(me.role) || !d.questions.some(q => q.id === id))) return;
 		if (kind === 'thanks' && !d.thanks.some(t => t.id === id && t.toId === me.id)) return;
