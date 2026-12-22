@@ -25,6 +25,8 @@
 	import { SESSION_HOURS, activity } from '$lib/portal/activity';
 	import { ICON_COLUMNS, PROJECT_ICONS, automatic, canSeeProject, contactOf, editsEntry, leadsProject, listsProject, onProject, otherPages, overviewOf, pagesFor } from '$lib/portal/projects';
 	import { dayKey, shortDay } from '$lib/portal/format';
+	import ProjectStatus from '$lib/portal/components/ProjectStatus.svelte';
+	import { hasPulse } from '$lib/portal/pulse';
 	import FoodList from '$lib/portal/components/FoodList.svelte';
 	import { fromHtml } from '$lib/portal/rich';
 
@@ -57,6 +59,8 @@
 	const PLACE: Record<string, string> = { lead: 'Lead', contributor: 'Contributor' };
 	let all = false;
 	$: stream = all ? entries : entries.slice(0, 30);
+	// A date from another year carries the year, and the date column widens to hold it.
+	$: dates = stream.some(item => shortDay(item.date).includes(',')) ? '6.6em' : '3.8em';
 
 	// Every page this person may see, Overview included (the leads' settings list them all);
 	// the Overview is shown at the top of the project, the others open on their own.
@@ -310,6 +314,8 @@
 				{/if}
 			</section>
 
+			{#if project.status !== 'proposed' && project.status !== 'declined' && (hasPulse(project) || project.pulse?.length)}{#key project.id}<ProjectStatus {project} {person} />{/key}{/if}
+
 			<div class="activity">
 				<div class="p-stack">
 				<section class="p-card">
@@ -385,7 +391,7 @@
 
 					<section class="p-card stream">
 						<header><h2>Activity</h2></header>
-						<ul>
+						<ul style:--dates={dates}>
 							{#each stream as item (item.id)}
 								<li class:note={!!item.status}>
 									<span class="when">{shortDay(item.date)}</span>
@@ -442,7 +448,7 @@
 	   what was done in the middle, and the hours in their own column down the right. */
 	.stream ul { list-style: none; margin: 0; padding: 12px 16px 14px; font-size: 15px; line-height: 1.5; color: color-mix(in srgb, var(--maia-ink) 72%, transparent); display: flex; flex-direction: column; gap: 9px; }
 	.stream li { display: flex; align-items: baseline; gap: 12px; }
-	.stream .when { flex: none; width: 3.8em; font-size: 13px; font-weight: 600; color: var(--maia-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+	.stream .when { flex: none; width: var(--dates); font-size: 13px; font-weight: 600; color: var(--maia-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 	.stream .what { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 	.stream .hours { flex: none; min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; color: var(--maia-ink); white-space: nowrap; }
 	.stream .undo { margin-left: 10px; }

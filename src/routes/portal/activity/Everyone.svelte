@@ -1,11 +1,12 @@
 <script lang="ts">
-	// What work is being done across projects: hours by project and week, then every
+	// What work is being done across projects: hours by project and week, each project's latest status, then every
 	// logbook entry, both narrowed by picking a cell, a project or a person.
 	import Select from '$lib/portal/components/Select.svelte';
 	import ActivityStream from '$lib/portal/components/ActivityStream.svelte';
 	import { db, peopleById } from '$lib/portal/store';
 	import { feed, lastWeeks, weekStart } from '$lib/portal/activity';
 	import { dayKey, shortDay } from '$lib/portal/format';
+	import { hasPulse, pulseNow, pulses } from '$lib/portal/pulse';
 
 	const WEEKS = 10;
 	const today = dayKey(new Date());
@@ -29,6 +30,10 @@
 	$: busy = rows.flatMap(row => row.cells.map(cell => cell.hours)).filter(Boolean).sort((a, b) => a - b);
 	$: top = busy[Math.floor(busy.length * 0.95)] ?? busy.at(-1) ?? 1;
 	$: thisWeek = rows.reduce((sum, row) => ({ hours: sum.hours + row.cells[WEEKS - 1].hours, people: new Set([...sum.people, ...row.cells[WEEKS - 1].people]) }), { hours: 0, people: new Set<string>() });
+
+	$: beats = $db.projects.filter(hasPulse).map(project => ({ project, now: pulseNow(project), latest: pulses(project)[0] }))
+		.sort((a, b) => Number(b.now.late) - Number(a.now.late) || a.project.name.localeCompare(b.project.name));
+	$: behind = beats.filter(beat => beat.now.late).length;
 
 	// What the list below is narrowed to.
 	let pick = { project: '', week: '', who: '' };
@@ -75,6 +80,22 @@
 		</div>
 	</section>
 
+	<!-- Each project's latest status. Late ones first: they are what someone has to do something about. -->
+	{#if beats.length}
+		<section class="p-card beats" data-tour="status">
+			<header><h2>Status</h2>{#if behind}<span class="p-small p-warn">{behind} late</span>{/if}</header>
+			<ul class="p-list">
+				{#each beats as { project, now, latest } (project.id)}
+					<li>
+						<a class="name" href="/portal/projects/{project.id}/#status" title="Open the status of {project.name}"><i class={project.icon} aria-hidden="true"></i><span class="p-cut">{project.name}</span></a>
+						<span class="words" class:p-muted={!latest}>{#if latest}<span class="p-clamp">{latest.text}</span>{:else}Nothing written yet{/if}</span>
+						<span class="date p-small" class:p-warn={now.late} class:p-muted={!now.late}>{now.late ? `${shortDay(now.due)} late` : latest ? shortDay(latest.due) : `Due ${shortDay(now.due)}`}</span>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
+
 	<section class="p-card" data-tour="log">
 		<header class="bar">
 			<h2>Logged{pick.week ? `, week of ${shortDay(pick.week)}` : ''}</h2>
@@ -114,6 +135,18 @@
 	.cell:hover { filter: brightness(1.12); box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 22%, transparent), 0 3px 8px color-mix(in srgb, var(--maia-accent) 22%, transparent); }
 	.cell.empty:hover { background: color-mix(in srgb, var(--maia-ink) 10%, transparent); box-shadow: none; }
 	.cell.on { box-shadow: 0 0 0 2px var(--maia-card), 0 0 0 4px var(--maia-accent); }
+	.beats { margin-bottom: 20px; }
+	.beats li { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr) auto; gap: 4px 20px; align-items: baseline; }
+	.beats li + li { border-top: 1px solid var(--maia-border); }
+	.name { display: flex; align-items: baseline; min-width: 0; font-weight: 600; font-size: 14px; }
+	.name i { flex: none; color: var(--maia-accent); font-size: 12px; width: 16px; margin-right: 8px; text-align: center; }
+	.name:hover { color: var(--maia-accent); }
+	.words { min-width: 0; font-size: 14px; }
+	.date { white-space: nowrap; }
+	@media (max-width: 700px) {
+		.beats li { grid-template-columns: minmax(0, 1fr) auto; }
+		.words { grid-area: 2 / 1 / auto / -1; }
+	}
 	.bar { flex-wrap: wrap; gap: 10px; }
 	.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 	@keyframes settle { from { opacity: 0; scale: 0.86; } }

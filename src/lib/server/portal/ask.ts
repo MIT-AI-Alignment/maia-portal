@@ -169,7 +169,7 @@ const PERIOD = {
 /** What each look-up covers, page by page. */
 const LOOK_UPS = Object.entries({
 	membership_applications: 'how many are awaiting a decision, reviewed, decided or waiting on facilitators, the past 7 days, who each open one is from and who has reviewed it, each month with outcomes, the acceptance rate and time to a decision. With a name, one application in full: reviews, notes, answers and their past with MAIA, so person_history adds nothing to it.',
-	projects: 'the list, or with a name one project in full: people, hours, pages and tables, latest activity and entry ids.',
+	projects: 'the list, or with a name one project in full: people, hours, its Status (a summary written twice a month), pages and tables, latest activity and entry ids. The list says whose status is late.',
 	hours: 'hours by person and by project over a period, or one person\'s with a name.',
 	recent_activity: 'what people logged, newest first, the last two weeks unless given dates. name is a person or project.',
 	people: 'counts by role, or people by name, role (Exec, Organizer, Member, Fellow) or title. A name gives the profile: studies, bio, involvement by term, projects, AISF and meeting attendance, last visit.',

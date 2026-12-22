@@ -15,6 +15,7 @@
 // ATLAS_ALERT, people's ids, are told (once a day) when a run fails.
 // PORTAL_ONLY (gate.ts), a comma-separated list of people's ids, limits sending to them for testing. Everyone else's
 // reminders are recorded as held, not kept: someone let in later is sent what comes due from then on, not a backlog.
+// One reminder goes to a channel and not a person: a project's Status that is late (pulseReminders).
 // A run comes every ten minutes from the scheduled job, and straight after a change that can make something due
 // for someone else (PROMPT in act.ts), so asking for cover reaches people in seconds. Runs can overlap: each
 // reminder is claimed in portal.atlas_sent before it is sent, so it goes once.
@@ -23,7 +24,7 @@ import { load, save, sql, transact } from './db.ts';
 import { calendarsFor } from './calendars.ts';
 import { view } from './view.ts';
 import { perform, Refused } from './act.ts';
-import { maySignIn, reached } from './gate.ts';
+import { maySignIn, postsInChannels, reached } from './gate.ts';
 import { personOfSlack, slackIdOf } from './slackPeople.ts';
 import { autoInactive, ids } from '../../portal/actions.ts';
 import { GRACE_DAYS, OLD_GRACE_DAYS, SHORTER_GRACE_FROM } from '../../portal/projects.ts';
@@ -35,15 +36,16 @@ import { ASKED_DEEDS } from '../../portal/askAtlas.ts';
 import { answered } from '../../portal/execNotes.ts';
 import { answeredWords } from '../../portal/atlasVoice.ts';
 import { settleNote } from './execNotes.ts';
-import { can, isExample, notifiedBy, type Person } from '../../portal/model.ts';
+import { can, isExample, notifiedBy, type Database, type Person } from '../../portal/model.ts';
 import { reminderEmail } from './reminderEmail.ts';
+import { latePulse } from '../../portal/pulse.ts';
 import type { Ask } from '../../portal/responsiveness.ts';
 
 export type AtlasRun = {
 	sending: boolean;
 	/** Reminders due and not sent before, by kind. Each person gets them in one message. */
 	due: Record<string, number>;
-	/** Messages sent: one per person. */
+	/** Messages sent: one per person, and one per late Status. */
 	sent: number;
 	/** Email and Slack both unchecked, or no way to reach them on the ones that are checked. */
 	skipped: { off: number; noWay: number; failed: number; held: number; later: number; night: number };
@@ -190,7 +192,7 @@ export async function alert(words: string) {
 }
 
 /** The people a reminder names by id. */
-const mentions = (list: Reminder[]) => list.flatMap(item => [...`${item.text} ${item.note ?? ''}`.matchAll(/@\[([^\]]+)\]/g)].map(match => match[1]));
+const mentions = (list: Pick<Reminder, 'text' | 'note'>[]) => list.flatMap(item => [...`${item.text} ${item.note ?? ''}`.matchAll(/@\[([^\]]+)\]/g)].map(match => match[1]));
 /** People's Slack accounts (slackPeople.ts), each looked up once. `linked` gives the way to write the people a
  * list of reminders names: linked to their Slack account where there is one, by name otherwise. */
 function directory(people: Map<string, Person>) {
@@ -202,7 +204,7 @@ function directory(people: Map<string, Person>) {
 		}
 		return found.get(id);
 	};
-	const linked = async (list: Reminder[]) => {
+	const linked = async (list: Pick<Reminder, 'text' | 'note'>[]) => {
 		for (const id of mentions(list)) await slackId(id);
 		return (id: string) => (found.get(id) ? `<@${found.get(id)}>` : plain(id));
 	};
@@ -402,6 +404,64 @@ export async function markQuiet() {
 	for (const row of marked) await sql()`update portal.atlas_asks set lapsed_at = now() where person_id = ${row.person_id} and ask = ${row.ask} and answered_at is null and lapsed_at is null`;
 }
 
+/** A project's Status that is late (pulse.ts), said once in the project's own Slack channel. When it is written, "Written." takes the
+ * button's place. While PORTAL_ONLY is set these are recorded as held, like everyone else's reminders. A project with no
+ * channel is left out: Checks lists those. */
+async function pulseReminders(d: Database, now: Date, already: ReadonlySet<string>, sending: boolean, night: boolean, book: ReturnType<typeof directory>, run: AtlasRun) {
+	const late = d.projects.flatMap(project => {
+		const reminder = isExample(project.id) ? undefined : latePulse(project, now);
+		return reminder ? [{ project, reminder }] : [];
+	});
+	if (sending) {
+		const still = new Set(late.map(({ reminder }) => reminder.key));
+		const sent = await sql()<{ key: string; slack_channel: string; slack_ts: string; block_id: string }[]>`
+			select key, slack_channel, slack_ts, block_id from portal.atlas_sent where key like 'pulse:%' and resolved_at is null and slack_ts is not null`;
+		for (const row of sent.filter(row => !still.has(row.key))) {
+			const [, id, due] = row.key.split(':');
+			await settle([row], d.projects.find(p => p.id === id)?.pulse?.some(item => item.due === due) ? 'Written.' : 'No longer needed.');
+		}
+	}
+	for (const { project, reminder } of late) {
+		const channel = project.facts?.slackId;
+		if (already.has(reminder.key) || !channel) continue;
+		run.due.pulse = (run.due.pulse ?? 0) + 1;
+		if (!sending) {
+			run.preview.push({ to: `#${project.facts?.slack ?? channel}`, text: named(reminder.text, book.plain), notes: [], buttons: [reminder.action] });
+			continue;
+		}
+		if (!postsInChannels()) {
+			await sql()`insert into portal.atlas_sent (key, person_id, channel) values (${reminder.key}, '', 'held') on conflict (key) do nothing`;
+			run.skipped.held++;
+			continue;
+		}
+		if (night) {
+			run.skipped.night++;
+			continue;
+		}
+		const [claimed] = await sql()`insert into portal.atlas_sent (key, person_id, channel) values (${reminder.key}, '', 'slack') on conflict (key) do nothing returning key`;
+		if (!claimed) continue;
+		const text = named(reminder.text, await book.linked([reminder]));
+		const drawn = [
+			{ type: 'section', text: { type: 'mrkdwn', text } },
+			{ type: 'actions', block_id: 'r0', elements: [{ type: 'button', text: { type: 'plain_text', text: reminder.action }, action_id: 'open:0:0', url: address(reminder.href) }] }
+		];
+		const posted: Awaited<ReturnType<typeof slack>> = await slack('chat.postMessage', { channel, text, blocks: JSON.stringify(drawn), unfurl_links: 'false' }).catch((problem: unknown) => ({ ok: false, error: String(problem) }));
+		if (!posted.ok || !posted.ts) {
+			// Not sent: the claim is given up, so the next run tries again.
+			await sql()`delete from portal.atlas_sent where key = ${reminder.key} and slack_ts is null`;
+			run.skipped.failed++;
+			console.error('Atlas could not post a late status', project.id, posted.error);
+			await alert(`Atlas could not post in #${project.facts?.slack ?? channel} that the status of ${project.name} is late (${posted.error ?? 'no answer'}).`);
+			continue;
+		}
+		const place = posted.channel ?? channel;
+		await sql()`insert into portal.atlas_messages (slack_channel, slack_ts, text, blocks) values (${place}, ${posted.ts}, ${text}, ${sql().json(drawn as never)}) on conflict do nothing`;
+		await sql()`update portal.atlas_sent set slack_channel = ${place}, slack_ts = ${posted.ts}, block_id = 'r0' where key = ${reminder.key}`;
+		run.sent++;
+		await new Promise(resolve => setTimeout(resolve, 1100));
+	}
+}
+
 /** How long one run keeps sending, in milliseconds: inside the five minutes its address is allowed (api/atlas). */
 const BUDGET = 240_000;
 
@@ -452,6 +512,8 @@ export async function runAtlas({ send, drawn }: { send: boolean; drawn?: string 
 			select key, slack_channel, slack_ts, block_id from portal.atlas_sent where key like 'cover:%' and resolved_at is null and slack_ts is not null`;
 		await settle(covers.filter(row => !still.has(row.key)), 'This session no longer needs cover.');
 	}
+
+	await pulseReminders(d, now, already, sending, night, book, run);
 
 	// One message per person per run, listing everything due for them.
 	const byPerson = new Map<string, Reminder[]>();

@@ -1,0 +1,80 @@
+// A project's twice-monthly Status: when one is due, who writes it and what Atlas posts (src/lib/portal/pulse.ts).
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { ACTIONS, ids } from '../src/lib/portal/actions.ts';
+import { seed } from '../src/lib/portal/seed.ts';
+import { hasPulse, latePulse, pulseNow } from '../src/lib/portal/pulse.ts';
+import { merge, world } from '../src/lib/server/portal/worlds.ts';
+import { view } from '../src/lib/server/portal/view.ts';
+
+const at = day => new Date(`${day}T17:00:00Z`);
+const all = seed();
+const project = all.projects.find(p => p.status === 'active' && !p.tool && p.leadIds.length && p.contributorIds.length);
+const person = id => all.people.find(p => p.id === id);
+const lead = person(project.leadIds[0]), helper = person(project.contributorIds[0]);
+const outsider = all.people.find(p => p.role === 'member' && !project.leadIds.includes(p.id) && !project.contributorIds.includes(p.id));
+const exec = all.people.find(p => p.role === 'exec');
+const save = (d, me, day, ...args) => ACTIONS.savePulse({ d, me, uid: ids('n'), now: () => at(day).toISOString() }, project.id, ...args);
+const of = d => d.projects.find(p => p.id === project.id);
+
+test('due on the 1st and 15th, from 15 January 2027', () => {
+	const due = day => { const { due, since, late, open } = pulseNow(project, at(day)); return [due, since, late, open]; };
+	assert.deepEqual(due('2026-12-22'), ['2027-01-15', '2027-01-01', false, false]);
+	assert.deepEqual(due('2027-01-07'), ['2027-01-15', '2027-01-01', false, false]);
+	assert.deepEqual(due('2027-01-08'), ['2027-01-15', '2027-01-01', false, true]);
+	assert.deepEqual(due('2027-01-15'), ['2027-01-15', '2027-01-01', false, true], 'the day itself is on time');
+	assert.deepEqual(due('2027-01-16'), ['2027-01-15', '2027-01-01', true, true]);
+	assert.deepEqual(due('2027-02-20'), ['2027-02-15', '2027-02-01', true, true], 'only the latest one missed is asked for');
+	// Midnight is Eastern: 11 pm on the 15th is still on time.
+	assert.equal(pulseNow(project, new Date('2027-01-16T04:00:00Z')).late, false);
+	assert.equal(pulseNow(project, new Date('2027-01-16T05:30:00Z')).late, true);
+});
+
+test('a project less than a week old starts with the next date', () => {
+	assert.equal(pulseNow({ ...project, createdAt: '2027-01-12T15:00:00Z' }, at('2027-01-16')).due, '2027-02-01');
+	assert.equal(pulseNow({ ...project, createdAt: '2027-01-08T15:00:00Z' }, at('2027-01-16')).late, true);
+});
+
+test('leads, contributors and exec write it; nobody else, and only the one that is due', () => {
+	for (const me of [lead, helper, exec]) assert.equal(of(save(all, me, '2027-01-14', '2027-01-15', ' Done. ', '')).pulse[0].text, 'Done.');
+	assert.equal(save(all, outsider, '2027-01-14', '2027-01-15', 'Hi', ''), undefined);
+	assert.equal(save(all, lead, '2027-01-14', '2027-02-01', 'Early', ''), undefined);
+	assert.equal(save(all, lead, '2027-01-14', '2027-01-15', '  ', ''), undefined);
+	const once = save(all, lead, '2027-01-16', '2027-01-15', 'Late but here', '');
+	assert.equal(pulseNow(of(once), at('2027-01-16')).due, '2027-02-01');
+	const twice = save(once, helper, '2027-01-17', '2027-02-01', 'Next', '');
+	assert.deepEqual(of(twice).pulse.map(p => p.due), ['2027-02-01', '2027-01-15']);
+	assert.equal(of(save(twice, helper, '2027-03-20', '2027-01-15', 'Fixed a typo', 'Late but here')).pulse[1].by, helper.id, 'a past one can be edited');
+	assert.equal(typeof save(twice, helper, '2027-01-17', '2027-01-15', 'Mine', ''), 'string', 'what someone else saved is not written over');
+});
+
+test('members read it', () => {
+	const d = save(all, lead, '2027-01-14', '2027-01-15', 'Booked the room', '');
+	assert.equal(of(view(d, outsider)).pulse[0].text, 'Booked the room');
+});
+
+test('Atlas asks once a status is late, naming the leads who are active', () => {
+	assert.equal(latePulse(project, at('2027-01-15')), undefined);
+	const late = latePulse(project, at('2027-01-16'));
+	assert.equal(late.key, `pulse:${project.id}:2027-01-15`);
+	assert.ok(late.text.startsWith(`@[${lead.id}]`));
+	assert.ok(latePulse({ ...project, leadIds: [lead.id, helper.id], contributorIds: [] }, at('2027-01-16')).text.startsWith(`@[${lead.id}] @[${helper.id}] The`), 'every active lead');
+	assert.ok(!latePulse({ ...project, inactiveIds: project.leadIds }, at('2027-01-16')).text.includes('@['), 'nobody who marked themselves inactive');
+	assert.equal(latePulse({ ...project, status: 'closed' }, at('2027-01-16')), undefined);
+	assert.equal(latePulse(of(save(all, lead, '2027-01-16', '2027-01-15', 'Here', '')), at('2027-01-16')), undefined);
+});
+
+test('programs, AISF facilitation and projects with nobody on them have none', () => {
+	assert.equal(hasPulse({ ...project, tool: 'aisf' }), false);
+	assert.equal(hasPulse({ ...project, tool: 'activity' }), false);
+	assert.equal(hasPulse({ ...project, tool: 'applications' }), true);
+	assert.equal(hasPulse({ ...project, leadIds: [], contributorIds: [] }), false, 'nobody on it to write one');
+});
+
+test('real people and the example accounts keep their own', () => {
+	const d = { ...all, projects: all.projects.map(p => (p.id === project.id ? { ...p, pulse: [{ due: '2027-01-15', text: 'Example', by: 'example-lead', at: '2027-01-14T00:00:00Z' }] } : p)) };
+	assert.deepEqual(of(world(d, false)).pulse, []);
+	const after = save(world(d, false), lead, '2027-01-14', '2027-01-15', 'Real', '');
+	assert.deepEqual(of(merge(d, after, false)).pulse.map(p => p.text).sort(), ['Example', 'Real']);
+	assert.deepEqual(of(merge(d, world(d, false), false)), of(d), 'an untouched project is stored as it was');
+});

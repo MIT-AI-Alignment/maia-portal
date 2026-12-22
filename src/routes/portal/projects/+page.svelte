@@ -12,7 +12,8 @@
 	import { db, me, peopleById, proposeProject, reviewProject } from '$lib/portal/store';
 	import { TERM, can, type Project } from '$lib/portal/model';
 	import { automatic, onProject } from '$lib/portal/projects';
-	import { ago, dayKey } from '$lib/portal/format';
+	import { ago, dayKey, shortDay } from '$lib/portal/format';
+	import { hasPulse, pulseNow } from '$lib/portal/pulse';
 
 	$: person = $me!;
 	// Two views of the same work: the projects themselves and what is being logged on them.
@@ -112,6 +113,7 @@
 						<div class="people">
 							<span class="faces">{#each crew(project).slice(0, FACES) as id (id)}<span class="face" title={name(id)}><Avatar small {id} name={name(id)} /></span>{/each}</span>
 							<span class="p-small p-muted">{count(project)}</span>
+							{#if hasPulse(project) && pulseNow(project).open}<a class="beat p-small" class:p-warn={pulseNow(project).late} href="/portal/projects/{project.id}/#status" title="Write the status">{pulseNow(project).late ? 'Status late' : `Status due ${shortDay(pulseNow(project).due)}`}</a>{/if}
 						</div>
 						<div class="foot">
 							<span class="figure" title="You logged {mine(project)} h of the {termHours(project)} h logged on {project.name} this term"><strong class="p-num">{mine(project)} h</strong> <span class="p-num p-muted">of {termHours(project)}</span></span>
@@ -206,6 +208,8 @@
 	.figure { white-space: nowrap; }
 	.figure strong { font-size: 16px; font-weight: 600; }
 	.when { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.beat { position: relative; z-index: 1; margin-left: auto; white-space: nowrap; font-weight: 600; }
+	.beat:hover { text-decoration: underline; text-underline-offset: 3px; }
 	/* The button sits above the card's link. */
 	.act { position: relative; z-index: 1; margin-left: auto; }
 	.proposal { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 12px 16px; }

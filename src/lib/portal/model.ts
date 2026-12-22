@@ -483,6 +483,9 @@ export type LogEntry = {
 	hidden?: true;
 };
 
+/** One of a project's twice-monthly summaries, shown as Status (pulse.ts). `due` is the date it was for, `by` and `at` who saved it last and when. */
+export type Pulse = { due: string; text: string; by: string; at: string };
+
 // A project can grow pages of its own: notes, a table, or a form whose answers land in a table.
 export const COLUMN_TYPES = { text: 'Short text', long: 'Long text', number: 'Number', date: 'Date', check: 'Checkbox', choice: 'Choice' } as const;
 export type ColumnType = keyof typeof COLUMN_TYPES;
@@ -575,6 +578,8 @@ export type Project = {
 	proposedBy: string;
 	createdAt: string;
 	log: LogEntry[];
+	/** Its Status summaries, newest first, one for each due date. */
+	pulse?: Pulse[];
 };
 
 /** What someone can be told about. Everyone is told about all of it, by email and on Slack (`CONTACT`). */

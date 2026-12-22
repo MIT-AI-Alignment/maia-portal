@@ -45,7 +45,8 @@ const onlyIds = (project: Project, examples: boolean): Project => ({
 	...project,
 	...Object.fromEntries(ID_LISTS.map(key => [key, (project[key] ?? []).filter(id => isExample(id) === examples)])),
 	contactId: project.contactId && isExample(project.contactId) === examples ? project.contactId : undefined,
-	log: project.log.filter(entry => onSide(entry, examples))
+	log: project.log.filter(entry => onSide(entry, examples)),
+	...(project.pulse ? { pulse: project.pulse.filter(item => isExample(item.by) === examples) } : {})
 });
 const splitMap = (map: Record<string, string[]>, examples: boolean) =>
 	Object.fromEntries(Object.entries(map).map(([key, people]) => [key, people.filter(id => isExample(id) === examples)]));
@@ -106,8 +107,8 @@ export function merge(before: Database, after: Database, examples: boolean): Dat
 			// Unchanged by this account: keep the stored row exactly as it was.
 			if (JSON.stringify(project) === JSON.stringify(onlyIds(earlier, false))) return earlier;
 			// The project as this account left it, with the people and entries it was never sent put back.
-			const { leadIds, contributorIds, requestIds, inactiveIds, contactId, log } = withSide(earlier, project, false);
-			return { ...project, leadIds, contributorIds, requestIds, inactiveIds, contactId, log };
+			const { leadIds, contributorIds, requestIds, inactiveIds, contactId, log, pulse } = withSide(earlier, project, false);
+			return { ...project, leadIds, contributorIds, requestIds, inactiveIds, contactId, log, ...(pulse ? { pulse } : {}) };
 		});
 	if (!examples) d.rounds = after.rounds;
 	return d;
@@ -123,6 +124,7 @@ function withSide(base: Project, from: Project, examples: boolean): Project {
 		...Object.fromEntries(ID_LISTS.map(key => [key, [...(kept[key] ?? []), ...(side[key] ?? [])]])),
 		contactId: base.contactId && isExample(base.contactId) !== examples ? base.contactId : side.contactId ?? kept.contactId,
 		// Newest first, as the log is kept.
-		log: [...kept.log, ...side.log].sort((a, b) => b.at.localeCompare(a.at))
+		log: [...kept.log, ...side.log].sort((a, b) => b.at.localeCompare(a.at)),
+		...(kept.pulse || side.pulse ? { pulse: [...(kept.pulse ?? []), ...(side.pulse ?? [])].sort((a, b) => b.due.localeCompare(a.due)) } : {})
 	};
 }

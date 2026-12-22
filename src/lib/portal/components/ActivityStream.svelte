@@ -7,7 +7,8 @@
 	import { shortDay } from '../format';
 	import type { LogEntry, Project } from '../model';
 
-	export let entries: (LogEntry & { project: Project })[];
+	/** `pulse` marks a line saying a project's status was written, which `href` opens. */
+	export let entries: (Omit<LogEntry, 'status'> & { status?: LogEntry['status'] | 'pulse'; href?: string; project: Project })[];
 	/** Leave the name off when every entry is the same person's. */
 	export let named = true;
 	export let step = 40;
@@ -18,14 +19,16 @@
 	// A cohort code in an entry links to that cohort, for people who can open it.
 	$: words = (text: string) => text.split(/\b([A-Z]\d{2})\b/).map(part => ({ text: part, cohort: follows && codes.has(part) }));
 	$: list = entries.slice(0, shown);
+	// A date from another year carries the year, and the date column widens to hold it.
+	$: dates = list.some(item => shortDay(item.date).includes(',')) ? '6.6em' : '3.8em';
 </script>
 
-<ul class="ledger">
+<ul class="ledger" style:--dates={dates}>
 	{#each list as item, index (item.project.id + item.id)}
 		<li style:--i={Math.min(index, 14)} class:note={!!item.status}>
 			<span class="when">{shortDay(item.date)}</span>
 			<span class="what">{#if named}<Who id={item.authorId} /> {/if}{#each words(item.text) as part}{#if part.cohort}<a class="p-link" href="/portal/aisf/?view=attendance&cohort={part.text}" title="This cohort’s attendance">{part.text}</a>{:else}{part.text}{/if}{/each}
-				<a class="where" href="/portal/projects/{item.project.id}/" title="Open this project"><i class={item.project.icon} aria-hidden="true"></i>{item.project.name}</a></span>
+				<a class="where" href={item.href ?? `/portal/projects/${item.project.id}/`} title="Open this project"><i class={item.project.icon} aria-hidden="true"></i>{item.project.name}</a></span>
 			<span class="hours" title="Hours logged">{item.status ? '' : `${item.hours} h`}</span>
 		</li>
 	{:else}
@@ -39,7 +42,7 @@
 <style>
 	.ledger { list-style: none; margin: 0; padding: 12px 16px 14px; font-size: 15px; line-height: 1.5; color: color-mix(in srgb, var(--maia-ink) 72%, transparent); display: flex; flex-direction: column; gap: 9px; }
 	.ledger li { display: flex; align-items: baseline; gap: 12px; animation: rise 320ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; animation-delay: calc(var(--i) * 18ms); }
-	.when { flex: none; width: 3.8em; font-size: 13px; font-weight: 600; color: var(--maia-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+	.when { flex: none; width: var(--dates); font-size: 13px; font-weight: 600; color: var(--maia-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 	.what { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 	.where { margin-left: 8px; font-size: 13px; color: var(--maia-muted); white-space: nowrap; }
 	.where i { font-size: 11px; margin-right: 5px; color: var(--maia-accent); }

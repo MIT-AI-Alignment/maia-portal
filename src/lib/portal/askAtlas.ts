@@ -17,6 +17,7 @@ import { decided } from './memberApps.ts';
 import { ROLES, can, currentWeek, directsAisf, isExample, slackUrl, roleLabel, standing, type Database, type Person, type PortalEvent, type Project } from './model.ts';
 import { PORTAL_FORMS } from './portalForms.ts';
 import { canSeeProject, leadsProject, onProject } from './projects.ts';
+import { hasPulse, pulseNow, pulses } from './pulse.ts';
 import { notOpen } from './opening.ts';
 import { stageOf } from './reviewStage.ts';
 import { overTime, semesterName, type Asked } from './atlasHistory.ts';
@@ -180,7 +181,7 @@ function projects(d: Database, person: Person, scope: Scope, origin: string, wan
 	const live = d.projects.filter(p => p.status === 'active' || (p.status === 'proposed' && canSeeProject(p, person)));
 	const url = (p: Project) => `${origin}/portal/projects/${p.id}/`;
 	if (!wanted?.trim() && live.length !== 1) return live.length ? live.map(p =>
-		`${p.name}${p.status === 'proposed' ? ' (proposed, waiting for exec)' : ''}: ${cut(p.summary, 160)} Leads: ${p.leadIds.map(name).join(', ') || 'none'}. ${p.contributorIds.length} others on it. ${url(p)}`).join('\n') : 'No projects can be seen from here.';
+		`${p.name}${p.status === 'proposed' ? ' (proposed, waiting for exec)' : ''}: ${cut(p.summary, 160)} Leads: ${p.leadIds.map(name).join(', ') || 'none'}. ${p.contributorIds.length} others on it.${hasPulse(p) && pulseNow(p, now).late ? ` Its ${pulseNow(p, now).due} status is late.` : ''} ${url(p)}`).join('\n') : 'No projects can be seen from here.';
 	const p = wanted?.trim() ? pick(live, wanted, 'project') : live[0];
 	if (typeof p === 'string') return p;
 	const entries = activity(d, p, now);
@@ -198,6 +199,8 @@ function projects(d: Database, person: Person, scope: Scope, origin: string, wan
 		...(scope.kind !== 'project' && leadsProject(p, person) && p.requestIds.length ? [`Asked to join: ${p.requestIds.map(name).join(', ')}`] : []),
 		`Hours logged since the project started: ${each(total) || 'none'}.`,
 		...(byTerm.size > 1 ? [`Hours by term: ${[...byTerm].map(([term, some]) => `${term}: ${each(some)}`).join('; ')}.`] : []),
+		...(hasPulse(p) ? [`Status, the summary the project writes twice a month: ${pulseNow(p, now).late ? `the one due ${pulseNow(p, now).due} is late` : `the next is due ${pulseNow(p, now).due}${pulseNow(p, now).written ? ', already written' : ''}`}.`] : []),
+		...pulses(p).slice(0, 6).map(one => `- Status for ${one.due}, ${name(one.by)}: ${cut(one.text, 600)}`),
 		'Latest activity:', ...entries.slice(0, 15).map(entry => `- [entry ${entry.id}] ${entry.date}, ${name(entry.authorId)}${entry.hours ? `, ${entry.hours} h` : ''}: ${cut(entry.text, 200)}`)
 	];
 	for (const page of p.pages.slice(0, 8)) lines.push(page.kind === 'notes' ? `Page "${page.title}": ${cut(page.body ?? '', 2500)}` : [

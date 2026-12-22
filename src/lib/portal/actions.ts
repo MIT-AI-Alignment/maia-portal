@@ -8,6 +8,7 @@ import { AUDIENCES, NUDGE_DAYS, mayAnswer, pollOpen, driveFolder, slackId, slack
 import { pickStage, settleStage } from './reviewStage.ts';
 import { GRACE_DAYS, automatic, canSeeProject, daysQuiet, editsEntry, iconFor, leadsProject, onProject, PROJECT_ICONS } from './projects.ts';
 import { activity } from './activity.ts';
+import { PULSE_LENGTH, pulseNow, pulses, writesPulse } from './pulse.ts';
 import { ALL_MEMBERS, absentKey, addsForAll, canEditEvent, eventProjects, isKind } from './events.ts';
 import { COURSES, YEARS } from './courses.ts';
 import { classOf } from './studies.ts';
@@ -888,6 +889,20 @@ export const ACTIONS = {
 			const rest = project.log.filter(item => item !== found);
 			return { ...project, log: entryId.startsWith('auto:') ? [{ ...found, hours: 0, text: '', hidden: true as const }, ...rest] : rest };
 		});
+	},
+
+	/** Write the status (pulse.ts) that is due, or change one already written. Anyone on the project and exec. `was` is the text the
+	 * writer started from: if someone else saved another in the meantime, theirs is not written over. */
+	savePulse(ctx: Ctx, id: string, due: string, words: string, was = ''): Out {
+		const project = ctx.d.projects.find(p => p.id === id);
+		const said = text(words, PULSE_LENGTH);
+		if (!project || !said || !canSeeProject(project, ctx.me) || !writesPulse(project, ctx.me)) return;
+		const old = project.pulse?.find(item => item.due === due);
+		if (!old && pulseNow(project, new Date(ctx.now())).due !== due) return;
+		if ((old?.text ?? '') !== was) return 'Someone else saved this status while you were writing. Copy your text, reload the page and add to theirs.';
+		if (said === old?.text) return;
+		const next = { due, text: said, by: ctx.me.id, at: ctx.now() };
+		return { ...ctx.d, projects: ctx.d.projects.map(p => (p.id === id ? { ...p, pulse: pulses({ ...p, pulse: [next, ...(p.pulse ?? []).filter(item => item.due !== due)] }) } : p)) };
 	},
 
 	// --- Project pages: notes, tables and forms ------------------------------------

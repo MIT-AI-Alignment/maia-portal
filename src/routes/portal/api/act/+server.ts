@@ -16,7 +16,7 @@ import { heldTags, newer } from '$lib/server/portal/reply';
 // Atlas asked of the person themselves (the last line): their Slack messages and Home tab show it done at once.
 const PROMPT = new Set(['requestCover', 'coverSession', 'answerSession', 'setAway', 'registerSection', 'requestMakeup', 'cancelMakeup', 'reviewSwitch', 'setRegister',
 	'reviewMembership', 'askToJoin', 'reviewJoin', 'setProjectRole', 'proposeProject', 'reviewProject', 'thank', 'bookMeeting', 'proposeTime', 'respondMeeting', 'runPairing',
-	'logUpdate', 'setProjectActive', 'leaveProject', 'submitWeeklyForm', 'giveContext', 'weighIn', 'decideMembership', 'markEvent', 'checkIn', 'toggleCheckin']);
+	'logUpdate', 'savePulse', 'setProjectActive', 'leaveProject', 'submitWeeklyForm', 'giveContext', 'weighIn', 'decideMembership', 'markEvent', 'checkIn', 'toggleCheckin']);
 
 export async function POST({ request, cookies }) {
 	if (!configured()) error(404);
