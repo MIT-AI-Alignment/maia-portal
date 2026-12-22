@@ -13,10 +13,11 @@ import { MEETINGS_PER_MONTH, isMeeting, lastMonths, monthRecord, seesMeetings } 
 import { AUDIENCES, CARD, PAIRINGS, can, currentWeek, directsAisf, isExample, pollOpen, roleLabel, runsOperations, standing, tally, type Cohort, type Database, type Person, type WeeklyForm } from './model.ts';
 import { notOpen } from './opening.ts';
 import type { Promptness } from './promptness.ts';
+import { byPerson, spent, totals, type Usage } from './atlasUsage.ts';
 import type { Scope } from './askAtlas.ts';
 
 /** What some pages show that is not part of the portal's data: read only when it is asked for (server/portal/ask.ts). */
-export type Extra = { seen?: Record<string, string>; promptness?: Record<string, Promptness>; channels?: string[] | null };
+export type Extra = { seen?: Record<string, string>; promptness?: Record<string, Promptness>; channels?: string[] | null; usage?: Usage[] };
 export type Ask = { d: Database; person: Person; scope: Scope; origin: string; now: Date; name?: string; week?: number; from?: string; to?: string; extra?: Extra };
 
 export const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
@@ -349,7 +350,7 @@ export function meetups({ d, person, scope, origin, now }: Ask): string {
 
 // --- Admin -----------------------------------------------------------------------
 
-/** Food for whoever orders it, from the programs' Operations tabs, and for exec what Admin holds: the setup checks, logins and promptness. */
+/** Food for whoever orders it, from the programs' Operations tabs, and for exec what Admin holds: the setup checks, logins, promptness and what Atlas costs. */
 export function admin({ d, person, scope, origin, extra, name }: Ask): string {
 	if (!inside(scope)) return ELSEWHERE;
 	if (!runsOperations(person)) return 'Admin is for exec and Operations.';
@@ -376,6 +377,13 @@ export function admin({ d, person, scope, origin, extra, name }: Ask): string {
 	if (extra?.promptness) {
 		const rows = live.filter(p => typeof extra.promptness![p.id]?.score === 'number' && (!wanted || has(p.name, wanted))).sort((a, b) => extra.promptness![b.id].score! - extra.promptness![a.id].score!);
 		lines.push(`Promptness out of 100, from how fast someone answers Atlas and whether they come to AISF on time: ${rows.slice(0, 60).map(p => `${p.name} ${extra.promptness![p.id].score}`).join(', ') || 'nobody has enough to go on'}.`);
+	}
+	if (extra?.usage) {
+		const { asked, left, cost } = totals(extra.usage);
+		const names = new Map(live.map(p => [p.id, p.name]));
+		lines.push(asked.prompts + left.prompts
+			? `What Atlas cost in API fees over the last 30 days (counted since December 22, 2026): ${spent(cost)} for ${asked.prompts} prompts, ${spent(asked.average)} each on average${left.prompts ? `, with ${spent(left.cost)} of it for ${left.prompts} messages in #exec-atlas it read and left alone` : ''}. By person: ${byPerson(extra.usage).map(one => `${names.get(one.personId ?? '') ?? 'someone'} ${one.prompts} for ${spent(one.cost)}`).join(', ') || 'nobody'}. Each one is on ${origin}/portal/operations/?tab=atlas`
+			: 'What Atlas costs is counted since December 22, 2026, and nothing is counted yet.');
 	}
 	return [...lines, `Page: ${origin}/portal/operations/ (food: ${origin}/portal/aisf/?view=operations and ${origin}/portal/meetings/?view=operations)`].join('\n');
 }
