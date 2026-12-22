@@ -1,6 +1,6 @@
 <script lang="ts">
-	// The heart on a project update, an event, a forum post, a thank-you or feedback: outlined until you press it, then
-	// filled. Pressing again takes yours back. Beside it are the faces of whoever hearted it, which open the list of names.
+	// The heart on a project update, an event, a forum post, logged work, a thank-you or feedback: outlined until
+	// you press it, then filled. Pressing again takes yours back. Beside it are the faces of whoever hearted it, which open the list of names.
 	import { scale } from 'svelte/transition';
 	import { backOut } from 'svelte/easing';
 	import { db, heart, heartPulse, me, peopleById } from '../store';
@@ -8,7 +8,7 @@
 	import Who from './Who.svelte';
 	import type { Project, Pulse } from '../model';
 
-	/** A project update, or `on`: `event:<id>`, `post:<id>`, `question:<id>`, `thanks:<id>` or `feedback:<id>`. */
+	/** A project update, or `on`: `event:<id>`, `post:<id>`, `question:<id>`, `log:<project>/<entry>`, `thanks:<id>` or `feedback:<id>`. */
 	export let project: Project | undefined = undefined;
 	export let item: Pulse | undefined = undefined;
 	export let on = '';
@@ -16,7 +16,7 @@
 	export let own = false;
 
 	$: hearts = (item ? item.hearts : $db.hearts?.[on]) ?? [];
-	const WHAT: Record<string, string> = { thanks: 'thank-you' };
+	const WHAT: Record<string, string> = { thanks: 'thank-you', log: 'work' };
 	$: kind = on.split(':')[0];
 	$: what = item ? 'update' : WHAT[kind] ?? kind;
 	$: mine = !!$me && hearts.includes($me.id);
@@ -83,6 +83,8 @@
 
 <style>
 	.hearted { --from: #8a5cf0; --via: #e0488f; --to: #ff8a5c; display: inline-flex; align-items: center; gap: 8px; vertical-align: middle; }
+	/* An empty piece of text, so that a row lined up by its text centers the heart on the words beside it. */
+	.hearted::before { content: '\200b'; width: 0; margin-right: -8px; font-size: 15px; line-height: 1; }
 	.heart { position: relative; display: inline-flex; line-height: 0; color: var(--maia-muted); }
 	/* A finger-sized target without a taller row. */
 	button.heart::after { content: ''; position: absolute; inset: -11px -8px -11px -12px; }

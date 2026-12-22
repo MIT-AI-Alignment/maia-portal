@@ -7,7 +7,7 @@
 	import PostButton from './PostButton.svelte';
 	import { write } from '../updatePost';
 	import { shortDay } from '../format';
-	import { hasPulse, pulseNow, pulses, writesPulse } from '../pulse';
+	import { halfFor, halfName, hasPulse, pulseNow, pulses, writesPulse } from '../pulse';
 	import type { Person, Project } from '../model';
 
 	export let project: Project;
@@ -22,7 +22,7 @@
 	$: list = pulses(project);
 	$: shown = all ? list : list.slice(0, FIRST);
 	// A date from another year carries the year, and the date column widens to hold it.
-	$: dates = shown.some(item => shortDay(item.due).includes(',')) ? '6.6em' : '3.8em';
+	$: dates = shown.some(item => halfName(halfFor(item.due)).includes(',')) ? '8.6em' : '5.4em';
 </script>
 
 <section class="p-card pulse" id="status">
@@ -40,7 +40,7 @@
 		<ol style:--dates={dates}>
 			{#each shown as item (item.due)}
 				<li>
-					<span class="when">{shortDay(item.due)}</span>
+					<span class="when" title="Due {shortDay(item.due)}">{halfName(halfFor(item.due))}</span>
 						<div class="what">
 							<p>{item.text}</p>
 							<span class="by p-small p-muted"><Who id={item.by} />{#if writes}<button type="button" class="p-link undo" title="Change this update" on:click={() => write(project, item.due, item.text)}>Edit</button>{/if}<Heart {project} {item} /></span>

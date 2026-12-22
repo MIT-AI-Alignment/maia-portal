@@ -29,11 +29,13 @@ export function view(all: Database, me: Person): Database {
 
 	const thanks = d.thanks.filter(t => t.toId === me.id || t.fromId === me.id);
 	const feedback = d.feedback.filter(item => readsFeedback(d, item, me));
+	const hearts = heartsFor(d.hearts, thanks, feedback);
 
 	return {
 		...d,
 		// Which thank-yous and feedback there are is told only to whoever is sent them, so their hearts are too.
-		hearts: heartsFor(d.hearts, thanks, feedback),
+		// Hearts on logged work go to whoever is sent the logbook.
+		hearts: hearts && (member ? hearts : Object.fromEntries(Object.entries(hearts).filter(([on]) => !on.startsWith('log:') || d.projects.some(p => on.startsWith(`log:${p.id}/`) && canSeeProject(p, me))))),
 		// A poll goes to the people it is for, whoever asked it and exec. Everyone's answers but your own are sent without names.
 		polls: d.polls.filter(p => mayAnswer(p, me.role) || p.authorId === me.id || exec).map(p => ({
 			...p,
