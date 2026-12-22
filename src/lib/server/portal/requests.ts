@@ -36,7 +36,7 @@ const SOURCES: Record<Kind, Source> = {
 	reimbursement: {
 		base: OPERATIONS_BASE, table: 'tblS6qESExhgA4G0R', status: 'flddPaAEeMC2bdeCo', notes: 'fld9UbXRNAHN2IChk', by: 'fldtkzoNKaKVjfm4c',
 		read: ({ fields: f }) => ({
-			name: text(f.fldAlcmVwpERRNk4G), email: text(f.fldrszq41ZHdDYBYb), what: text(f.fldPh0jFvnbwJ8Oz3), amount: amount(f.fldRquJSa9ox87zVZ),
+			name: text(f.fldAlcmVwpERRNk4G), email: text(f.fldrszq41ZHdDYBYb), what: text(f.fldPh0jFvnbwJ8Oz3) || text(f.fldtq0YU4cIA9iInE), spent: text(f.fld7sSsJan6s15vkZ) || undefined, amount: amount(f.fldRquJSa9ox87zVZ),
 			details: filled([
 				['Event', text(f.fldtq0YU4cIA9iInE) || text(f.fldziDiPObxv8Nrpa)], ['Expense date', text(f.fld7sSsJan6s15vkZ)], ['Payment', text(f.fld88w3aCKooAulEh)],
 				['PayPal email', text(f.fldLLIqMNyzZgbZKz)], ['Approved by', text(f.fldtkzoNKaKVjfm4c)], ['Notes', text(f.fldJS0ahlJXVYKFIc)]

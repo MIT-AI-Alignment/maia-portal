@@ -9,7 +9,7 @@
 	import { dayKey, shortDay, day } from '$lib/portal/format';
 	import { isExample } from '$lib/portal/model';
 	import { money } from '$lib/portal/portalForms';
-	import { EXAMPLES, KINDS, dollars, inOrder, movesFor, noteLine, stageOf, statusAfter, statusLabel, type Kind, type Move, type Request, type Stage } from '$lib/portal/requests';
+	import { EXAMPLES, KINDS, dated, dollars, inOrder, movesFor, noteLine, stageOf, statusAfter, statusLabel, type Kind, type Move, type Request, type Stage } from '$lib/portal/requests';
 
 	// With no server, or in an example account, the made-up requests stand in and changes stay in this tab.
 	$: pretend = !$page.data.portal || isExample($me!.id);
@@ -98,7 +98,7 @@
 {:else}
 	<div class="tools">
 		<Select small bind:value={kind} options={FILTER} label="Show" />
-		{#if unread.length}<p class="p-error" role="alert">{unread.map(one => KINDS[one]).join(' and ')} requests could not be read from Airtable.</p>{/if}
+		{#if unread.length}<p class="p-error" role="alert">{unread.map(one => KINDS[one]).join(' and ')} requests could not be read from Airtable.{#if unread.includes('compute')}{' '}<a class="p-link" href="https://airtable.com/appTt9u5DVOpinDbq/tblz2B5yJQDwlYcQh" target="_blank" rel="noreferrer">Open the compute table</a>{/if}</p>{/if}
 	</div>
 	{#each LISTS as list (list.stage)}
 		{@const all = inOrder(wanted, list.stage)}
@@ -112,7 +112,7 @@
 						<button type="button" class="row" aria-expanded={open === request.id} title={open === request.id ? 'Close this request' : 'Open this request'} on:click={() => toggle(request)}>
 							<span class="what"><strong class="p-cut">{request.what || KINDS[request.kind]}</strong><span class="p-cut p-small p-muted">{request.name}</span></span>
 							<span class="kind p-muted p-cut">{KINDS[request.kind]}</span>
-							<span class="date p-muted" title="Sent {day(request.sent)}">{shortDay(request.sent)}</span>
+							<span class="date p-muted" title="{request.spent ? 'Spent' : 'Sent'} {day(dated(request))}">{shortDay(dated(request))}</span>
 							<span class="status p-cut {tone(request)}">{#if list.stage === 'decide' && request.by}Needed by {shortDay(request.by)}{:else if request.status && request.status !== 'New'}{statusLabel(request.status)}{:else}<span class="narrow p-muted">{KINDS[request.kind]}</span>{/if}</span>
 							<span class="amount p-num">{(request.approved ?? request.amount) === null ? '' : dollars(request.approved ?? request.amount ?? 0)}</span>
 							<i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
@@ -120,6 +120,7 @@
 						{#if open === request.id}
 							<div class="detail">
 								<dl>
+									{#if request.what}<div><dt>For</dt><dd>{request.what}</dd></div>{/if}
 									<div><dt>From</dt><dd><Who id={sender} fallback={request.name} />{#if request.email}, <a class="p-link" href="mailto:{request.email}">{request.email}</a>{/if}</dd></div>
 									{#if request.status && request.status !== 'New'}<div><dt>Status</dt><dd>{statusLabel(request.status)}</dd></div>{/if}
 									{#if request.amount !== null && request.approved !== undefined && request.approved !== request.amount}<div><dt>Asked for</dt><dd>{dollars(request.amount)}</dd></div>{/if}

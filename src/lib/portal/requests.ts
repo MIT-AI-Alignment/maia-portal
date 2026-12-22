@@ -20,6 +20,8 @@ export type Request = {
 	/** What was approved, when it is not the amount asked for. */
 	approved?: number;
 	sent: string;
+	/** For a reimbursement, the day the money was spent. */
+	spent?: string;
 	/** As Airtable has it. Empty when nobody has touched the row. */
 	status: string;
 	/** The day they need an answer by. */
@@ -80,9 +82,12 @@ export const statusAfter = (request: Pick<Request, 'kind' | 'amount'>, move: Mov
 /** One line added to a request's notes: the day, who, what they did and anything they wrote. */
 export const noteLine = (day: string, who: string, did: string, note: string) => `${day}, ${who}: ${did}${note.trim() ? `. ${note.trim()}` : ''}`;
 
+/** The day a request is listed and sorted by: when the money was spent, otherwise when it was sent. */
+export const dated = (request: Pick<Request, 'spent' | 'sent'>) => request.spent ?? request.sent;
+
 /** Those with something to do come first by the day an answer is needed, then the oldest. Finished ones, newest first. */
 export const inOrder = (requests: Request[], stage: Stage) => requests.filter(request => stageOf(request) === stage).sort((a, b) =>
-	stage === 'done' ? b.sent.localeCompare(a.sent) : (a.by ?? '9999').localeCompare(b.by ?? '9999') || a.sent.localeCompare(b.sent));
+	stage === 'done' ? dated(b).localeCompare(dated(a)) : (a.by ?? '9999').localeCompare(b.by ?? '9999') || dated(a).localeCompare(dated(b)));
 
 export const dollars = (amount: number) => amount.toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: Number.isInteger(amount) ? 0 : 2 });
 
