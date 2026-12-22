@@ -7,6 +7,8 @@
 	import { runsAisf } from '$lib/portal/aisf';
 	import { MEETINGS_PER_MONTH, seesMeetings } from '$lib/portal/meetings';
 
+	import { runsOperations } from '$lib/portal/model';
+
 	$: person = $me!;
 	$: cohort = $db.cohorts.find(c => c.id === person.cohortId);
 	$: runs = runsAisf($db, person);
@@ -22,7 +24,7 @@
 			id: 'meetings', label: 'Member meetings', icon: 'fa-solid fa-calendar-check',
 			about: `Meetings for active members, ${MEETINGS_PER_MONTH} a month, in the office or a room on campus.`,
 			yours: seesMeetings(person) ? 'You are an active member.' : '',
-			href: seesMeetings(person) ? '/portal/meetings/' : '',
+			href: seesMeetings(person) || runsOperations(person) ? '/portal/meetings/' : '',
 			go: 'Open member meetings'
 		},
 		...$db.projects.filter(p => p.tool === 'activity' && p.status === 'active' && listsProject(p, person)).map(project => {

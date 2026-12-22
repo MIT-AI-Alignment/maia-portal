@@ -14,6 +14,8 @@
 	import Term from './Term.svelte';
 	import Feedback from './Feedback.svelte';
 	import Insights from './Insights.svelte';
+	import FoodList from '$lib/portal/components/FoodList.svelte';
+	import { WEEKDAYS, clock } from '$lib/portal/format';
 
 	// Fellows see their own cohort. Facilitators and exec see the whole fellowship: Attendance,
 	// Membership and Feedback, each with tabs.
@@ -48,6 +50,12 @@
 		week = n;
 		goto(`?view=attendance&tab=fellows&cohort=${id}&week=${n}`, { replaceState: true, noScroll: true, keepFocus: true });
 	}
+
+	// Operations: each cohort's session, which feeds its fellows and its facilitators.
+	$: sittings = $db.cohorts.slice().sort((a, b) => ((a.day + 4) % 7) - ((b.day + 4) % 7) || a.time.localeCompare(b.time)).map(c => ({
+		id: c.id, name: c.id, when: `${WEEKDAYS[c.day]} ${clock(c.time)}${c.room ? `, ${c.room}` : ''}`,
+		people: $db.people.filter(p => p.cohortId === c.id || c.facilitatorIds.includes(p.id))
+	}));
 
 	// The session the Sessions view shows.
 	// A notice about a session links straight to it with ?cohort= and ?week=.
@@ -98,6 +106,7 @@
 				</div>
 				{#if feedbackPart === 'sessions'}<Feedback />{:else}<Term bind:cohortId />{/if}
 			{:else if tab === 'insights'}<Insights />
+			{:else if tab === 'operations'}<FoodList {sittings} empty="No cohorts this term." />
 			{:else}
 				<div class="p-card p-pad">
 					<p>You are not in a cohort this term. The <a class="p-link" href="/aisf/">curriculum</a> is public.</p>

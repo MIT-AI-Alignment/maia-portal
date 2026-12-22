@@ -1,6 +1,8 @@
 // What someone cannot eat. MAIA People (Airtable) holds it as any number of choices from a fixed list and a
 // line for anything else; the portal keeps the two as one line of text, the choices first.
 
+import type { Person } from './model.ts';
+
 /** The choices MAIA People's "Dietary Restrictions" field offers, besides None. */
 export const DIETARY = ['Vegetarian', 'Pescatarian', 'Vegan', 'Halal', 'Kosher', 'Gluten-Free', 'Dairy-Free', 'Nut-Free', 'Jain'] as const;
 
@@ -29,3 +31,13 @@ export const joinDietary = (choices: readonly string[], other: string) =>
 /** MAIA People's "Dietary Restrictions" value as a list of choices: a list, or one choice from when it held one. */
 export const airtableChoices = (value: unknown): string[] =>
 	(Array.isArray(value) ? value : typeof value === 'string' ? [value] : []).filter(item => item && item !== 'None');
+
+/** What a group cannot eat: how many need each choice, most common first, and who wrote something else. */
+export function tallyDietary(people: Person[]) {
+	const needs = people.map(person => ({ person, ...splitDietary(person.dietary) }));
+	return {
+		counts: DIETARY.map(choice => ({ choice, n: needs.filter(one => one.choices.includes(choice)).length })).filter(c => c.n).sort((a, b) => b.n - a.n),
+		notes: needs.filter(one => one.other).map(one => one.person).sort((a, b) => a.name.localeCompare(b.name))
+	};
+}
+export type Tally = ReturnType<typeof tallyDietary>;

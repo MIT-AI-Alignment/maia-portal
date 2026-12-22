@@ -7,20 +7,31 @@
 	import EventRow from '$lib/portal/components/EventRow.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import { db, me } from '$lib/portal/store';
-	import { can, standing, type PortalEvent } from '$lib/portal/model';
+	import { can, runsOperations, standing, type PortalEvent } from '$lib/portal/model';
 	import { MEETINGS_PER_MONTH, isMeeting, lastMonths, monthRecord, seesMeetings } from '$lib/portal/meetings';
-	import { eventProjects } from '$lib/portal/events';
+	import { eventProjects, invitedTo } from '$lib/portal/events';
 	import { editing } from '$lib/portal/eventEdit';
+	import FoodList from '$lib/portal/components/FoodList.svelte';
+	import { shortDay, time } from '$lib/portal/format';
 
 	const MONTH = new Intl.DateTimeFormat('en-US', { month: 'long', timeZone: 'UTC' });
 	const monthName = (key: string) => MONTH.format(new Date(key + '-15T12:00:00Z'));
 
 	$: person = $me!;
-	$: if (!seesMeetings(person)) goto('/portal/', { replaceState: true });
+	// The Operations tab (food) is for the Operations title and exec, whether or not they come to meetings themselves.
+	$: operates = runsOperations(person);
+	$: tab = operates && (!seesMeetings(person) || $page.url.searchParams.get('view') === 'operations') ? 'operations' : 'meetings';
+	const show = (id: string) => goto(id === 'meetings' ? '/portal/meetings/' : `/portal/meetings/?view=${id}`, { replaceState: true, noScroll: true, keepFocus: true });
+	$: if (!seesMeetings(person) && !operates) goto('/portal/', { replaceState: true });
 	$: calendar = ($page.data.calendar ?? []) as PortalEvent[];
 	$: meetings = [...$db.events, ...calendar].filter(isMeeting).sort((a, b) => a.start.localeCompare(b.start));
 	$: now = new Date().toISOString();
 	$: coming = meetings.filter(event => (event.end ?? event.start) >= now);
+	// Whoever signed up for a meeting eats; before anyone has, or when it takes no sign-ups, every active member.
+	$: sittings = coming.map(event => {
+		const signed = new Set(invitedTo($db, event));
+		return { id: event.id, name: event.title, when: `${shortDay(event.start)}, ${time(event.start)}${event.location ? `, ${event.location}` : ''}`, people: $db.people.filter(p => (signed.size ? signed.has(p.id) : seesMeetings(p))) };
+	});
 	$: held = meetings.filter(event => (event.end ?? event.start) < now).reverse();
 	$: months = lastMonths(4).map(month => monthRecord($db, person.id, month, meetings));
 	$: current = months[0];
@@ -45,6 +56,15 @@
 		{#if adds}<button type="button" class="p-btn primary" title="Put a member meeting on the schedule" on:click={() => editing.set('new-meeting')}>Add member meeting</button>{/if}
 	</div>
 
+	{#if operates && seesMeetings(person)}
+		<div class="p-tabs" role="tablist">
+			<button role="tab" aria-selected={tab === 'meetings'} on:click={() => show('meetings')}>Meetings</button>
+			<button role="tab" aria-selected={tab === 'operations'} on:click={() => show('operations')}>Operations</button>
+		</div>
+	{/if}
+
+	{#if tab === 'operations'}<FoodList {sittings} empty="No member meeting is scheduled." />
+	{:else}
 	<div class="p-grid two">
 		<div class="p-stack">
 			<section class="p-card">
@@ -102,6 +122,7 @@
 			{/if}
 		</div>
 	</div>
+	{/if}
 </div>
 
 <style>
