@@ -224,6 +224,8 @@ export function tableApplication(record: AirtableRecord, people: Person[], today
 			// Notes is the column exec write in. On rows of earlier terms it already repeats the older notes columns.
 			notes: [f.Notes, f['Notes (Please put your name after your note)'], f['Notes (Ops Hub Applications)']].map(note => String(note ?? '').trim()).find(Boolean),
 			interview: String(f['Interview Notes'] ?? '').trim() || undefined, initial: cell('Initial Decision') || undefined, final: final || undefined,
+			// "No decision recorded" was put there on purpose, on older applications: the ratings do not replace it.
+			...(decision === 'No decision recorded' ? { finalAuto: false } : {}),
 			// An option under its old name is written back under its new one.
 			stage: stageNamed(cell('Review status')) || undefined, ...(stageNamed(cell('Review status')) !== cell('Review status') ? { stagePending: true as const } : {}),
 			maiaId: cell('MAIA ID') || undefined, row: record.id, emailedAt: cell('Decision Email Sent').slice(0, 10) || undefined,
@@ -296,7 +298,7 @@ export function mergeApplication(fresh: MembershipApplication, known: Membership
 			// One the ratings gave goes on following them while the table still has it, or an empty cell in its place. Any
 			// other in the table was picked by hand there. One cleared in the portal stays cleared.
 			...(known?.airtable?.finalPending ? { final: known.airtable.final, finalAuto: known.airtable.finalAuto, finalPending: true as const }
-				: known?.airtable?.finalAuto !== undefined ? { finalAuto: fresh.airtable?.final ? known.airtable.finalAuto && fresh.airtable.final === known.airtable.final : known.airtable.finalAuto || !!known.airtable.final } : {}),
+				: fresh.airtable?.finalAuto === undefined && known?.airtable?.finalAuto !== undefined ? { finalAuto: fresh.airtable?.final ? known.airtable.finalAuto && fresh.airtable.final === known.airtable.final : known.airtable.finalAuto || !!known.airtable.final } : {}),
 			...(known?.airtable?.stagePending && known.airtable.stage ? { stage: stageNamed(known.airtable.stage), stageAuto: known.airtable.stageAuto, stagePending: true as const } : {})
 		}
 	}, known);

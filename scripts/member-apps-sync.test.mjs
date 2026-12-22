@@ -327,6 +327,8 @@ test('a decision from the ratings follows them, and one picked by hand stays', a
 	assert.deepEqual([byHand.airtable.final, byHand.airtable.finalPending, byHand.airtable.finalAuto], ['Reject', undefined, false]);
 	assert.equal(merged({ ...two, Decision: 'Reject' }, byHand).airtable.final, 'Reject');
 	assert.equal(merged({ ...two, Decision: 'Non-local reject' }).airtable.final, 'Non-local reject', 'decisions from before stay');
+	assert.equal(merged({ ...two, Decision: 'No decision recorded' }).airtable.final, undefined, 'marked as having none');
+	assert.deepEqual([merged({ ...two, Decision: 'No decision recorded' }, written(first)).airtable.final, merged({ ...two, Decision: 'No decision recorded' }, written(first)).airtable.finalPending], [undefined, undefined]);
 	const cleared = { ...first, airtable: { ...first.airtable, final: undefined, finalAuto: false, finalPending: undefined } };
 	assert.equal(merged(two, cleared).airtable.final, undefined, 'cleared in the portal');
 	const interviewing = merged({ ...two, 'Zed rating': 'Interview' });
