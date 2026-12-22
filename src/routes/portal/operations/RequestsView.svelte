@@ -1,0 +1,194 @@
+<script lang="ts">
+	// Admin > Requests: reimbursements, conference travel and compute, in three lists by what is left to do.
+	// A row opens in place to the whole request and the buttons that settle it (lib/portal/requests.ts).
+	import { onMount } from 'svelte';
+	import { page } from '$app/stores';
+	import Who from '$lib/portal/components/Who.svelte';
+	import Select from '$lib/portal/components/Select.svelte';
+	import { db, me } from '$lib/portal/store';
+	import { dayKey, shortDay, day } from '$lib/portal/format';
+	import { isExample } from '$lib/portal/model';
+	import { money } from '$lib/portal/portalForms';
+	import { EXAMPLES, KINDS, dollars, inOrder, movesFor, noteLine, stageOf, statusAfter, statusLabel, type Kind, type Move, type Request, type Stage } from '$lib/portal/requests';
+
+	// With no server, or in an example account, the made-up requests stand in and changes stay in this tab.
+	$: pretend = !$page.data.portal || isExample($me!.id);
+
+	let requests: Request[] = [];
+	let unread: Kind[] = [];
+	let state: 'reading' | 'ready' | 'failed' = 'reading';
+	async function read() {
+		state = 'reading';
+		if (pretend) {
+			requests = EXAMPLES;
+			state = 'ready';
+			return;
+		}
+		const response = await fetch('/portal/api/requests/').catch(() => null);
+		if (!response?.ok) return void (state = 'failed');
+		({ requests, unread } = (await response.json()) as { requests: Request[]; unread: Kind[] });
+		state = 'ready';
+	}
+	onMount(read);
+
+	const LISTS: { stage: Stage; title: string; none: string }[] = [
+		{ stage: 'decide', title: 'To decide', none: 'Nothing to decide.' },
+		{ stage: 'pay', title: 'To pay', none: 'Nothing to pay.' },
+		{ stage: 'done', title: 'Done', none: 'Nothing here yet.' }
+	];
+	const FILTER = [{ value: 'all', label: 'All requests' }, ...Object.entries(KINDS).map(([value, label]) => ({ value, label }))];
+	let kind = 'all';
+	$: wanted = requests.filter(request => kind === 'all' || request.kind === kind);
+	// Done grows all year, so it starts with the latest.
+	const FIRST = 15;
+	let everything = false;
+
+	$: byEmail = new Map($db.people.flatMap(p => [p.email, p.contactEmail].filter(Boolean).map(address => [address!.toLowerCase(), p.id] as const)));
+
+	let open = '';
+	let note = '';
+	let approved = '';
+	let busy = '';
+	let problem = '';
+	function toggle(request: Request) {
+		open = open === request.id ? '' : request.id;
+		note = '';
+		problem = '';
+		approved = String(request.amount ?? '');
+	}
+	async function press(request: Request, move: Move) {
+		problem = '';
+		const amount = request.kind === 'travel' && move.id === 'approve' ? money(approved) : null;
+		if (request.kind === 'travel' && move.id === 'approve' && amount === null) return void (problem = 'Enter an amount, such as 420.');
+		busy = move.id;
+		let changed: Request | undefined;
+		if (pretend) {
+			const status = statusAfter(request, move, amount);
+			changed = { ...request, status, approved: amount ?? undefined, notes: [request.notes, noteLine(dayKey(new Date()), $me!.name, move.id === 'reopen' ? 'Reopened' : move.id === 'paid' ? 'Marked as paid' : statusLabel(status), note)].filter(Boolean).join('\n') };
+		} else {
+			const response = await fetch('/portal/api/requests/', {
+				method: 'POST', headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ kind: request.kind, id: request.id, move: move.id, seen: request.status, note, approved })
+			}).catch(() => null);
+			if (response?.ok) changed = ((await response.json()) as { request: Request }).request;
+			else problem = `${((await response?.json().catch(() => null)) as { message?: string } | null)?.message ?? 'The portal could not be reached'}. Nothing was changed.`;
+			// Someone else got there first: show what they did.
+			if (response?.status === 409) {
+				const said = problem;
+				await read();
+				problem = said;
+			}
+		}
+		busy = '';
+		if (!changed) return;
+		requests = requests.map(one => (one.id === changed!.id ? changed! : one));
+		note = '';
+		// It has moved to another list, so it closes. One still waiting on an answer stays open.
+		if (stageOf(changed) !== stageOf(request)) open = '';
+	}
+	const isDay = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
+	const tone = (request: Request) => (stageOf(request) !== 'done' ? '' : /declined|withdrawn/i.test(statusLabel(request.status)) ? 'p-bad' : 'p-ok');
+</script>
+
+{#if state === 'failed'}
+	<section class="p-card p-pad">
+		<p class="p-error" role="alert">Requests could not be read just now.</p>
+		<button type="button" class="p-btn" title="Read the requests from Airtable again" on:click={read}>Try again</button>
+	</section>
+{:else}
+	<div class="tools">
+		<Select small bind:value={kind} options={FILTER} label="Show" />
+		{#if unread.length}<p class="p-error" role="alert">{unread.map(one => KINDS[one]).join(' and ')} requests could not be read from Airtable.</p>{/if}
+	</div>
+	{#each LISTS as list (list.stage)}
+		{@const all = inOrder(wanted, list.stage)}
+		{@const shown = list.stage === 'done' && !everything ? all.slice(0, FIRST) : all}
+		<section class="p-card" aria-busy={state === 'reading'}>
+			<header><h2>{list.title}</h2>{#if state === 'ready'}<span class="p-muted">{all.length}</span>{/if}</header>
+			<ul class="p-list">
+				{#each shown as request (request.id)}
+					{@const sender = byEmail.get(request.email.toLowerCase())}
+					<li class:open={open === request.id}>
+						<button type="button" class="row" aria-expanded={open === request.id} title={open === request.id ? 'Close this request' : 'Open this request'} on:click={() => toggle(request)}>
+							<span class="what"><strong class="p-cut">{request.what || KINDS[request.kind]}</strong><span class="p-cut p-small p-muted">{request.name}</span></span>
+							<span class="kind p-muted p-cut">{KINDS[request.kind]}</span>
+							<span class="date p-muted" title="Sent {day(request.sent)}">{shortDay(request.sent)}</span>
+							<span class="status p-cut {tone(request)}">{#if list.stage === 'decide' && request.by}Needed by {shortDay(request.by)}{:else if request.status && request.status !== 'New'}{statusLabel(request.status)}{:else}<span class="narrow p-muted">{KINDS[request.kind]}</span>{/if}</span>
+							<span class="amount p-num">{(request.approved ?? request.amount) === null ? '' : dollars(request.approved ?? request.amount ?? 0)}</span>
+							<i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+						</button>
+						{#if open === request.id}
+							<div class="detail">
+								<dl>
+									<div><dt>From</dt><dd><Who id={sender} fallback={request.name} />{#if request.email}, <a class="p-link" href="mailto:{request.email}">{request.email}</a>{/if}</dd></div>
+									{#if request.status && request.status !== 'New'}<div><dt>Status</dt><dd>{statusLabel(request.status)}</dd></div>{/if}
+									{#if request.amount !== null && request.approved !== undefined && request.approved !== request.amount}<div><dt>Asked for</dt><dd>{dollars(request.amount)}</dd></div>{/if}
+									{#each request.details as line}
+										<div><dt>{line.label}</dt><dd>{#if /^https?:\/\/\S+$/.test(line.value)}<a class="p-link" href={line.value} target="_blank" rel="noreferrer">{line.value}</a>{:else}{isDay(line.value) ? day(line.value) : line.value.replace(/^(\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2})$/, (_, from, to) => `${day(from)} to ${day(to)}`)}{/if}</dd></div>
+									{/each}
+									{#if request.files.length}<div><dt>{request.files.length === 1 ? 'Receipt' : 'Receipts'}</dt><dd class="files">{#each request.files as file}<a class="p-link" href={file.url} target="_blank" rel="noreferrer">{file.name}</a>{/each}</dd></div>{/if}
+									{#if request.notes}<div><dt>Exec notes</dt><dd>{request.notes}</dd></div>{/if}
+								</dl>
+								<div class="settle">
+									{#if request.kind === 'travel' && list.stage === 'decide'}
+										<label class="p-field money"><span>Amount to approve (USD)</span><input class="p-input" inputmode="decimal" bind:value={approved} /></label>
+									{/if}
+									{#if request.kind !== 'compute'}
+										<label class="p-field"><span>Note for exec</span><input class="p-input" bind:value={note} maxlength="2000" /></label>
+									{/if}
+									<div class="moves">
+										{#each movesFor(request) as move (move.id)}
+											<button type="button" class="p-btn" class:primary={move.look === 'primary'} class:danger={move.look === 'danger'} title={move.title} disabled={!!busy} on:click={() => press(request, move)}>{busy === move.id ? 'Saving…' : move.label}</button>
+										{/each}
+									</div>
+									{#if problem}<p class="p-error" role="alert">{problem}</p>{/if}
+								</div>
+							</div>
+						{/if}
+					</li>
+				{:else}
+					<li class="p-muted">{state === 'reading' ? 'Reading Airtable…' : list.none}</li>
+				{/each}
+			</ul>
+			{#if shown.length < all.length}<div class="p-pad"><button type="button" class="p-btn small" title="Show every finished request" on:click={() => (everything = true)}>Show all {all.length}</button></div>{/if}
+		</section>
+	{/each}
+{/if}
+
+<style>
+	.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
+	.tools p, .settle p { margin: 0; }
+	section + section { margin-top: 20px; }
+	.p-list > li:has(> .row) { padding: 0; }
+	.row {
+		display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.2fr) minmax(0, 0.7fr) minmax(0, 1.3fr) minmax(0, 0.8fr) 12px; align-items: center; gap: 14px;
+		width: 100%; padding: 10px 16px; font-size: 14px; text-align: left;
+	}
+	.row:hover { background: var(--p-hover); }
+	.row:focus-visible { outline: 2px solid var(--maia-accent); outline-offset: -2px; }
+	.what { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+	.narrow { display: none; }
+	.amount { text-align: right; font-weight: 600; }
+	.row i { font-size: 10px; color: var(--maia-muted); transition: transform 180ms ease; }
+	.open .row i { transform: rotate(180deg); }
+	.detail { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 24px; padding: 6px 16px 18px; }
+	dl { margin: 0; display: grid; gap: 8px; align-content: start; font-size: 14px; }
+	dl div { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 14px; }
+	dt { color: var(--maia-muted); font-size: 13px; line-height: 21px; }
+	dd { margin: 0; line-height: 21px; white-space: pre-line; overflow-wrap: anywhere; }
+	.files { display: grid; gap: 2px; justify-items: start; }
+	.settle { display: grid; gap: 12px; align-content: start; }
+	.moves { display: flex; flex-wrap: wrap; gap: 8px; }
+	@media (max-width: 760px) {
+		.row { grid-template-columns: minmax(0, 1fr) auto 12px; gap: 2px 12px; }
+		.what { grid-row: 1 / 3; }
+		.kind, .date { display: none; }
+		.narrow { display: inline; }
+		.amount { grid-column: 2; grid-row: 1; }
+		.status { grid-column: 2; grid-row: 2; text-align: right; font-size: 12px; }
+		.row i { grid-column: 3; grid-row: 1 / 3; }
+		.detail { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+		dl div { grid-template-columns: 104px minmax(0, 1fr); }
+	}
+	@media (prefers-reduced-motion: reduce) { .row i { transition: none; } }
+</style>

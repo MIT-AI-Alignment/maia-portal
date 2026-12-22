@@ -32,7 +32,7 @@
 	let year = 'all';
 	$: YEAR_OPTIONS = [
 		{ value: 'all', label: 'Any class' },
-		...[...new Set($db.people.map(p => yearIn(p.year)).filter(Boolean))].sort().reverse().map(year => ({ value: `class:${year}`, label: `Class of ${year}` })),
+		...[...new Set(listed.map(p => yearIn(p.year)).filter(Boolean))].sort().reverse().map(year => ({ value: `class:${year}`, label: `Class of ${year}` })),
 		...[...DEGREES.map(([name]) => name), 'Other'].map(name => ({ value: `degree:${name}`, label: name === 'Undergraduate' ? 'Any undergraduate' : name }))
 	];
 	const yearMatches = (p: { year: string }, chosen: string) =>
@@ -51,7 +51,9 @@
 	$: canEdit = can(person.role, 'roles');
 	// Worked out once for everyone, then used by both the search and the table.
 	$: involved = new Map($db.people.map(p => [p.id, involvement($db, p)]));
-	$: rows = $db.people
+	// Someone with an account who is not part of the community, such as staff, is left out of the list and its counts.
+	$: listed = $db.people.filter(p => !p.unlisted);
+	$: rows = listed
 		.filter(p => filter === 'all' || p.role === filter)
 		.filter(p => status === 'all' || standing(p) === status)
 		.filter(p => yearMatches(p, year))
@@ -77,7 +79,7 @@
 	const ROLE_OPTIONS = ROLE_KEYS.map(key => ({ value: key as string, label: ROLES[key].label }));
 	const ROLE_FILTER = [{ value: 'all', label: 'All roles' }, ...ROLE_OPTIONS];
 	// The counts leave out example people.
-	$: counted = $db.people;
+	$: counted = listed;
 	const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 </script>
 

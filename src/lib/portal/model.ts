@@ -84,6 +84,8 @@ export type Person = {
 	active?: boolean;
 	/** Someone who has left: graduated, or no longer around. Shown greyed, as Alum. */
 	alum?: boolean;
+	/** Has an account but is not on the Community page, such as staff who run Operations. Set in the database. */
+	unlisted?: boolean;
 	/** When they took their current role, if the portal recorded it; otherwise `joined` stands in. */
 	roleSince?: string;
 	/** When they first became a member, an organizer and exec, from MAIA People's Involvement rows (scripts/portal-sync-people.mjs). */

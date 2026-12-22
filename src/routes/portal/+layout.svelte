@@ -184,7 +184,7 @@
 		'/portal/meetings/': 'Upcoming member meetings, and how many you have been to this month.',
 		'/portal/people/': 'The member directory, and meetups: one-on-ones, weekly pairs and dinners.',
 		'/portal/meet/': 'One-on-ones with your facilitators and members, weekly pairs and group dinners.',
-		'/portal/operations/': 'For exec: setup checks, logins, promptness and View as.',
+		'/portal/operations/': 'Reimbursement, conference travel and compute requests. For exec, also setup checks, logins, promptness and View as.',
 		'/portal/checks/': 'Setup checks: what is connected and what still needs attention.',
 		'/portal/aisf/': 'Your AISF cohort: sessions, readings and attendance.',
 		'/portal/membership/': 'Membership and AISF applications.'

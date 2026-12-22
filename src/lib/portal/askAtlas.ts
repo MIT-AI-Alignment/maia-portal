@@ -212,7 +212,7 @@ function people(ask: Ask): string {
 	const { d, person, origin, name: wanted = '' } = ask;
 	if (notOpen(person.role, '/portal/people/')) return 'The directory is not open to them yet.';
 	if (!d.people.length) return 'The directory is not looked up in this channel. Ask in a direct message.';
-	const roster = d.people.filter(p => !isExample(p.id) && !p.name.includes('@'));
+	const roster = d.people.filter(p => !isExample(p.id) && !p.unlisted && !p.name.includes('@'));
 	const query = wanted.trim().toLowerCase();
 	const label = (p: Person) => roleLabel(p.role, standing(p));
 	if (!query) return `${roster.length} people: ${count(roster.map(label))}. ${origin}/portal/people/`;
