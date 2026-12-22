@@ -1,5 +1,5 @@
 // What Atlas may read in MAIA's shared Google Drive, by who asks and where. Nothing here changes a file.
-//   exec, in a direct message or exec's channel: the whole drive, which exec manage;
+//   exec, in a direct message or exec's channel: the whole drive but payroll, which exec manage;
 //   anyone else, in a direct message: the files Drive itself lets their roster address open;
 //   a project's private channel: that project's folder, and of it only what the asker can open;
 //   any other channel: only files in a folder marked public that anyone with the link can open.
@@ -13,6 +13,10 @@ export type Folder = { id: string; name: string; parent?: string };
 type File = { id: string; name: string; mimeType: string; modifiedTime?: string; webViewLink?: string; parents?: string[] };
 /** Asks Drive for an address under /drive/v3/, as JSON or as text. */
 export type Get = { json: (path: string, params: Record<string, string>) => Promise<unknown>; text: (path: string, params: Record<string, string>) => Promise<string> };
+
+/** Never found or opened, whoever asks (David, December 2026): the payroll sheet, under any name, and copies of it. */
+const PAYROLL = '10PXzDch313bqdC6eS69OWvR_GJjQwshaSTaHakhNKcQ';
+const withheld = (file: File) => file.id === PAYROLL || /payroll/i.test(file.name);
 
 const FOLDER = 'application/vnd.google-apps.folder';
 /** The kinds that can be read as words, and what Drive is asked to turn each into. */
@@ -76,7 +80,7 @@ async function files(get: Get, folders: Folder[], reach: Reach, condition: strin
 	};
 	const open = async () => (reach.who === 'exec' && !inside ? [] : (await list([LINKED])).filter(file => markedPublic(above(folders, file.parents?.[0]))));
 	const found = (await Promise.all([own(), open()])).flat();
-	return found.filter((file, i) => found.findIndex(one => one.id === file.id) === i);
+	return found.filter((file, i) => !withheld(file) && found.findIndex(one => one.id === file.id) === i);
 }
 
 const line = (folders: Folder[], file: File) => [

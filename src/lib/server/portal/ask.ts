@@ -286,6 +286,9 @@ async function conversation(event: SlackEvent, atlas: string | undefined): Promi
 	else if (event.channel_type === 'im') earlier = ((await slack('conversations.history', { channel: event.channel, latest: event.ts, limit: '8' }).catch(() => ({ ok: false }) as SlackAnswer)).messages ?? []).reverse();
 	// A bare message in #exec-atlas may be about the one before it ("her email is ..."), and a thread there may hang from Atlas's own reply.
 	else if (event.channel === RADAR) earlier = ((await slack('conversations.history', { channel: event.channel, latest: event.ts, limit: '6' }).catch(() => ({ ok: false }) as SlackAnswer)).messages ?? []).reverse();
+	// Any other channel: a follow-up may come in the channel too, so the last few messages to and from Atlas within the hour.
+	else earlier = ((await slack('conversations.history', { channel: event.channel, latest: event.ts, oldest: String(Number(event.ts) - 3600), limit: '30' }).catch(() => ({ ok: false }) as SlackAnswer)).messages ?? [])
+		.filter(m => (atlas && m.user === atlas) || m.text?.includes(`<@${atlas}>`)).slice(0, 6).reverse();
 	const messages: Anthropic.MessageParam[] = [];
 	for (const one of earlier.filter(m => m.ts !== event.ts && m.text)) {
 		const role = one.bot_id || one.user === atlas ? 'assistant' : 'user';
