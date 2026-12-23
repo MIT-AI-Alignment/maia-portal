@@ -2,7 +2,7 @@
 	// What an answer stands for and scores.
 	// A number: the bell it is scored with (scoring.ts). The dashed line is where the score is 0. Pointing
 	// at the bell reads off the points for that value.
-	// Yes or no: the score at each probability, drawn to scale, one curve for each outcome, with a dot on both at the probability given.
+	// Yes or no: the score at each probability, drawn to scale, one curve for each outcome, with a dot on both at the probability given, once there is one.
 	import type { Ask } from '../model';
 	import { show, valueAt } from '../rounds';
 	import { LEAST_CHANCE, MOST, bell, scoreChance, scoreRange, signed } from '../scoring';
@@ -64,7 +64,7 @@
 		</svg>
 		{#if !ask}
 			{#each dots as dot (dot.word)}
-				<span class="dot" class:no={dot.word === 'No'} style="left: {at[1] * 100}%; top: {y(dot.score)}px"></span>
+				{#if !quiet}<span class="dot" class:no={dot.word === 'No'} style="left: {at[1] * 100}%; top: {y(dot.score)}px"></span>{/if}
 				<span class="tip bare p-num" style="{beside(at[1], dot.left)}; top: {Math.min(height - 10, Math.max(8, y(dot.score)))}px">{dot.word} <b>{signed(dot.score)}</b></span>
 			{/each}
 		{:else if over !== undefined}
@@ -90,8 +90,8 @@
 	.under { fill: color-mix(in srgb, var(--maia-accent) 14%, transparent); }
 	line { stroke: var(--maia-muted); stroke-width: 1; stroke-dasharray: 3 4; opacity: 0.7; }
 	.quiet .line { stroke: color-mix(in srgb, var(--maia-muted) 60%, var(--maia-border)); }
-	.dot { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--maia-accent); pointer-events: none; }
-	.dot.no { background: var(--maia-ink); }
+	.dot { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--maia-accent); box-shadow: 0 0 0 2px var(--maia-card); pointer-events: none; }
+	.dot.no { background: color-mix(in srgb, var(--maia-ink) 70%, var(--maia-card)); }
 	.tip { position: absolute; z-index: 1; transform: translateY(-50%); padding: 2px 8px; border-radius: 4px; font-size: 12px; white-space: nowrap; color: var(--maia-ink); background: var(--maia-card); box-shadow: 0 0 0 1px var(--maia-border); pointer-events: none; }
 	.tip.bare { padding: 0 3px; font-size: 13px; line-height: 1.2; background: color-mix(in srgb, var(--maia-card) 75%, transparent); box-shadow: none; }
 	.tip b { font-weight: 600; }
