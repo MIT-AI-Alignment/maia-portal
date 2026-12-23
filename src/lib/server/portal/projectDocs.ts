@@ -77,8 +77,8 @@ async function sync(d: Pick<Database, 'people'>, project: Project): Promise<void
 	} catch (problem) {
 		console.error('A project doc was not updated', project.id, problem);
 		await sql()`insert into portal.docs (id, checked_at, problem) values (${id}, now(), ${String(problem).slice(0, 300)}) on conflict (id) do update set checked_at = now(), problem = excluded.problem`;
-		// Exec hear about it once, not on every run.
-		if (!row?.problem) await alert(`Atlas could not update the Briefs and Updates doc of ${project.name}. It will keep trying. Check that the doc is shared with Atlas as an Editor.`).catch(() => {});
+		// Exec hear once about a doc Atlas can't open, not on every run. With the API off in Google Cloud, sharing would not help.
+		if (!row?.problem && /Docs (403|404)/.test(String(problem)) && !/SERVICE_DISABLED|has not been used/.test(String(problem))) await alert(`Atlas could not update the Briefs and Updates doc of ${project.name}. It will keep trying. Check that the doc is shared with Atlas as an Editor.`).catch(() => {});
 	}
 }
 
