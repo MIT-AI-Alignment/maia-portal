@@ -17,9 +17,10 @@ export const COURSES: Record<string, string> = {
 	'21L': 'Literature', '21M': 'Music and Theater Arts', '21W': 'Writing', '22': 'Nuclear Science and Engineering',
 	'24-1': 'Philosophy', '24-2': 'Linguistics and Philosophy', 'CMS': 'Comparative Media Studies', 'STS': 'Science, Technology and Society',
 	'MAS': 'Media Arts and Sciences', 'IDS': 'Data, Systems and Society', 'CSE': 'Computational Science and Engineering',
-	'HST': 'Health Sciences and Technology', 'Undeclared': 'Not declared yet', 'Not MIT': 'Studying or working elsewhere'
+	'HST': 'Health Sciences and Technology', 'Undecided': 'Undecided', 'Undeclared': 'Undecided', 'Not MIT': 'Studying or working elsewhere'
 };
-export const COURSE_OPTIONS = Object.entries(COURSES).map(([code, name]) => ({ value: code, label: /^[0-9]/.test(code) ? `${code}, ${name}` : code === name ? code : `${code}, ${name}` }));
+/** What someone picks from, Undecided first. Undeclared is its older name: still read where it is on file, and shown as Undecided. */
+export const COURSE_OPTIONS = [['Undecided', 'Undecided'], ...Object.entries(COURSES).filter(([code]) => !['Undecided', 'Undeclared'].includes(code))].map(([code, name]) => ({ value: code, label: /^[0-9]/.test(code) ? `${code}, ${name}` : code === name ? code : `${code}, ${name}` }));
 
 const CLASSES = [2026, 2027, 2028, 2029, 2030];
 /** Degree and class year together, so neither half can be left out. */
@@ -51,7 +52,7 @@ const NAMED: Record<string, string> = {
 	'political science': '17', 'poli sci': '17', polisci: '17', philosophy: '24', linguistics: '24', 'linguistics and philosophy': '24-2',
 	'civil engineering': '1', 'environmental engineering': '1', 'nuclear engineering': '22', 'nuclear science and engineering': '22', 'urban studies': '11', 'urban planning': '11',
 	'earth atmospheric and planetary sciences': '12', eaps: '12', history: '21H', literature: '21L', music: '21M', writing: '21W', anthropology: '21A',
-	undeclared: 'Undeclared', undecided: 'Undeclared'
+	undeclared: 'Undecided', undecided: 'Undecided'
 };
 const known = (code: string) => Object.hasOwn(COURSES, code) || (/^\d+$/.test(code) && Number(code) >= 1 && Number(code) <= 24);
 const CODE = /(?<![\d.])(\d{1,2})(?:-([0-9]{1,2}|[A-Ca-c])\b|([A-Ca-c])\b)?(?![\d])/g;

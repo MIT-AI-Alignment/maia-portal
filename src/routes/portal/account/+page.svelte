@@ -35,7 +35,7 @@
 		reachAt.phone = phoneFormat((event.currentTarget as HTMLInputElement).value);
 		contactSaved = false;
 	}
-	const listed = (course: string) => course.split(', ').filter(code => Object.hasOwn(COURSES, code));
+	const listed = (course: string) => course.split(', ').filter(code => Object.hasOwn(COURSES, code)).map(code => (code === 'Undeclared' ? 'Undecided' : code));
 	let courses: string[] = [];
 	let interests: Topic[] = [];
 	function pick(topic: Topic) {

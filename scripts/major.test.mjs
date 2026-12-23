@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { majorLabel } from '../src/lib/portal/courses.ts';
+import { COURSES, COURSE_OPTIONS, majorLabel } from '../src/lib/portal/courses.ts';
 import { graduates, yearLabel } from '../src/lib/portal/studies.ts';
 
 test('a major is shown as its course numbers', () => {
@@ -18,6 +18,14 @@ test('a major that names no course, and numbers that are not courses, are left a
 	assert.equal(majorLabel('Operations Research'), 'Operations Research');
 	assert.equal(majorLabel('MBA'), 'MBA');
 	assert.equal(majorLabel('Applied ethics (Duke University 2027 class)'), 'Applied ethics (Duke University 2027 class)');
+});
+
+test('Undecided can be picked, and the older Undeclared reads the same', () => {
+	assert.deepEqual(COURSE_OPTIONS[0], { value: 'Undecided', label: 'Undecided' });
+	assert.ok(!COURSE_OPTIONS.some(option => option.value === 'Undeclared'));
+	assert.equal(majorLabel('Undeclared'), 'Undecided');
+	assert.equal(majorLabel('Undecided'), 'Undecided');
+	for (const code of ['Undecided', 'Undeclared']) assert.ok(Object.hasOwn(COURSES, code));
 });
 
 test('everyone is shown by class, with the degree for graduate students', () => {
