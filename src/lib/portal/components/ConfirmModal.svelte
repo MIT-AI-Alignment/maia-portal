@@ -2,6 +2,7 @@
 	import { fade, scale } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { asking } from '../confirm';
+	import { overPage } from '../overPage';
 
 	let cancel: HTMLButtonElement;
 	// Start on the safe choice, so Enter does not carry out the risky one.
@@ -12,7 +13,7 @@
 
 {#if $asking}
 	<div class="veil" transition:fade={{ duration: 140 }} on:click={() => $asking?.answer(false)} aria-hidden="true"></div>
-	<div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="p-confirm-title" aria-describedby="p-confirm-text" transition:scale={{ start: 0.96, duration: 180, easing: cubicOut }}>
+	<div class="modal" use:overPage role="alertdialog" aria-modal="true" aria-labelledby="p-confirm-title" aria-describedby="p-confirm-text" transition:scale={{ start: 0.96, duration: 180, easing: cubicOut }}>
 		<h2 id="p-confirm-title">{$asking.title}</h2>
 		<p id="p-confirm-text">{$asking.text}</p>
 		<div class="go">

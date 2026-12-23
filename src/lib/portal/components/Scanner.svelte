@@ -2,6 +2,7 @@
 	// Checking people in with the camera: point it at someone's personal QR code (MyCode.svelte)
 	// and they are checked in, with their name shown in green. Someone who is not part of this
 	// session can be let in with one tap. Names can always be picked by hand instead.
+	import { overPage } from '../overPage';
 	import { createEventDispatcher, onDestroy, onMount } from 'svelte';
 	import { live } from '$lib/portal/store';
 	import { pickPeople } from '$lib/portal/pickPeople';
@@ -124,7 +125,7 @@
 
 <svelte:window on:keydown={keys} />
 
-<div class="veil">
+<div class="sheet" use:overPage>
 	<div class="scanner" role="dialog" aria-modal="true" aria-label="Check people in: {title}">
 		<header>
 			<div>
@@ -216,7 +217,7 @@
 </div>
 
 <style>
-	.veil { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; background: rgba(10, 8, 16, 0.5); }
+	.sheet { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; background: rgba(10, 8, 16, 0.5); }
 	.scanner { width: min(920px, 100%); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: 12px; background: var(--maia-card); border: 1px solid var(--maia-border); overflow: auto; }
 	header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 	h2 { margin: 0; font-size: 1.1rem; }

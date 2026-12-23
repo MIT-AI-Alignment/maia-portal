@@ -470,6 +470,8 @@
 		-webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
 		box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 20px 50px -20px rgba(0, 0, 0, 0.7); font-size: 13px;
 	}
+	/* Held behind a pop-up (overPage.ts), it goes under the pop-up's veil too. */
+	.dp:global([inert]), .dp-fab:global([inert]) { z-index: 70; }
 	.dp-fab {
 		position: fixed; z-index: 90; right: 16px; bottom: 16px; width: 44px; height: 44px; border-radius: 50%;
 		background: rgba(18, 16, 26, 0.75); border: 1px solid rgba(255, 255, 255, 0.18); font-size: 17px;

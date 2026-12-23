@@ -15,6 +15,12 @@ export const addsEvents = (d: Database, person: Person) => addsForAll(person) ||
 export const eventProjects = (d: Database, person: Person): Project[] =>
 	d.projects.filter(p => p.status === 'active' && (can(person.role, 'approvals') || onProject(p, person.id))).sort((a, b) => a.name.localeCompare(b.name));
 
+/** The project a member meeting goes under, whoever adds it: Member meetings. With more than one live (a term's each),
+ * one this person is on, else the newest. */
+export const meetingProject = (d: Pick<Database, 'projects'>, person?: Person): Project | undefined =>
+	d.projects.filter(p => p.status === 'active' && kindFor(p) === 'meeting')
+		.sort((a, b) => Number(!!person && onProject(b, person.id)) - Number(!!person && onProject(a, person.id)) || b.createdAt.localeCompare(a.createdAt))[0];
+
 /** Whoever added an event, anyone on its project, and exec can change or remove it. */
 export function canEditEvent(d: Database, person: Person, event: PortalEvent): boolean {
 	if (event.source !== 'portal') return false;

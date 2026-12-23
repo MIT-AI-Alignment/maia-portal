@@ -3,6 +3,7 @@
 	// part in it, its Overview notes, where it talks and keeps its files, and who is on it. Then the page
 	// guide. Projects share one guide: done on any of them, it no longer opens by itself on the others. The
 	// first time has no Skip. Guide in the sidebar shows it again.
+	import { overPage } from '../overPage';
 	import { cubicOut } from 'svelte/easing';
 	import { onDestroy } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
@@ -76,7 +77,7 @@
 <svelte:window on:keydown={key} />
 
 {#if shown}
-	<div class="welcome" role="dialog" aria-modal="true" aria-label={shown.name} tabindex="-1" bind:this={sheet} transition:fade>
+	<div class="welcome" use:overPage role="dialog" aria-modal="true" aria-label={shown.name} tabindex="-1" bind:this={sheet} transition:fade>
 		<header class="top">
 			{#if !first}<button type="button" class="p-btn quiet" title="Close. Guide in the sidebar shows this again." on:click={() => close()}>Close</button>{/if}
 		</header>

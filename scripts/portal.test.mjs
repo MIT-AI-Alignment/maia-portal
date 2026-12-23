@@ -856,7 +856,7 @@ test('events: people on a project add events for it, and a meeting fills its sec
 		title: 'Member meeting', projectId: project.id, kind: 'meeting', start: '2026-12-01T23:00:00.000Z', audience: 'members',
 		sections: [{ name: 'Office', place: 'office', capacity: 1 }, { name: 'Campus', place: 'campus', room: '4-149' }]
 	};
-	assert.equal(ACTIONS.saveEvent(ctx(outsider), draft), undefined);
+	assert.equal(ACTIONS.saveEvent(ctx(outsider), { ...draft, kind: 'social' }), undefined);
 	assert.equal(typeof ACTIONS.saveEvent(ctx(lead), { ...draft, url: 'http://insecure.example' }), 'string');
 	let d = ACTIONS.saveEvent(ctx(lead), draft);
 	const event = db => db.events.find(item => item.title === 'Member meeting');
@@ -881,6 +881,29 @@ test('events: people on a project add events for it, and a meeting fills its sec
 	assert.equal(event(d).sections[0].room, '2-105');
 	assert.equal(ACTIONS.removeEvent(ctx(outsider, d), event(d).id), undefined);
 	assert.equal(event(ACTIONS.removeEvent(ctx(lead, d), event(d).id)), undefined);
+});
+
+test('member meetings: any active member can add one with topics, and only a meeting', async () => {
+	const { meetingProject } = await import('../src/lib/portal/events.ts');
+	const base = world.projects.find(p => p.status === 'active');
+	const project = (id, createdAt, extra = {}) => ({ ...base, id, name: 'Member meetings', leadIds: [], contributorIds: [], createdAt, ...extra });
+	const d = { ...world, projects: [project('mm-old', '2026-09-01'), project('mm-new', '2027-01-10'), project('mm-shut', '2027-02-01', { status: 'closed' })] };
+	const member = as('member');
+	assert.equal(meetingProject(d, member).id, 'mm-new');
+	assert.equal(meetingProject({ projects: [project('mm-old', '2026-09-01', { contributorIds: [member.id] }), d.projects[1]] }, member).id, 'mm-old', 'the one they are on comes first');
+
+	const draft = { title: 'Export controls', projectId: '', kind: 'meeting', start: '2027-02-10T00:00:00.000Z', topics: ['geopolitics', 'made-up', 'control', 'control'], invite: true, sections: [{ name: 'Office', place: 'office' }] };
+	const added = ACTIONS.saveEvent(ctx(member, d), draft).events.at(-1);
+	assert.deepEqual([added.kind, added.audience, added.projectId, added.topics, added.invite, added.createdBy], ['meeting', 'members', 'mm-new', ['control', 'geopolitics'], undefined, member.id]);
+	// Not a social, not for a project they are not on, and not from someone who is no longer active.
+	assert.equal(ACTIONS.saveEvent(ctx(member, d), { ...draft, kind: 'social' }), undefined);
+	assert.equal(ACTIONS.saveEvent(ctx(member, d), { ...draft, projectId: 'mm-old' }).events.at(-1).projectId, 'mm-new');
+	assert.equal(ACTIONS.saveEvent(ctx({ ...member, active: false }, d), draft), undefined);
+	assert.equal(ACTIONS.saveEvent(ctx(as('fellow'), d), draft), undefined);
+	// Changing it cannot turn it into something for everyone.
+	const mine = { ...d, events: [added] };
+	const changed = ACTIONS.saveEvent(ctx(member, mine), { ...draft, id: added.id, title: 'Chips', kind: 'social', audience: 'everyone', topics: [] }).events[0];
+	assert.deepEqual([changed.title, changed.kind, changed.audience, changed.projectId, changed.topics], ['Chips', 'meeting', 'members', 'mm-new', undefined]);
 });
 
 test('history: the same involvement in several terms is one line', async () => {

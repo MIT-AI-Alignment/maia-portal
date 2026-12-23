@@ -15,6 +15,7 @@ import { notOpen, notOpenFor } from './opening.ts';
 import { ROUNDS, answerOf, entrants, inRound, loose, roundBoard, settled, show } from './rounds.ts';
 import type { Promptness } from './promptness.ts';
 import { byPerson, spent, totals, type Usage } from './atlasUsage.ts';
+import { TOPICS } from './topics.ts';
 import type { Scope } from './askAtlas.ts';
 
 /** What some pages show that is not part of the portal's data: read only when it is asked for (server/portal/ask.ts). */
@@ -245,6 +246,7 @@ export function eventPeople(d: Database, person: Person, id: string, now: Date):
 		...(d.rsvps[id]?.length ? [`Said they are going: ${names(d.rsvps[id])}.`] : []),
 		...(event.sections ?? []).map(section => `Signed up for ${section.name}: ${names((event.signups ?? []).filter(one => one.sectionId === section.id).map(one => one.personId))}.`),
 		...(event.start <= now.toISOString() ? [d.checkins[id]?.length ? `Checked in: ${names(d.checkins[id])}.` : 'No check-ins are recorded.'] : []),
+		...(event.topics?.length ? [`Topics: ${event.topics.map(one => TOPICS[one]?.label ?? one).join(', ')}`] : []),
 		...(event.readings?.length ? [`Readings: ${event.readings.map(one => `${one.title}${one.url ? ` ${one.url}` : ''}`).join('; ')}`] : [])
 	].join('\n');
 }
