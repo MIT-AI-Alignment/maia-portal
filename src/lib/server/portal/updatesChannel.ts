@@ -1,9 +1,10 @@
-// Posts briefs and sessions in #organizers-updates, and project updates in their team's channel (lib/portal/updatesChannel.ts), as soon as they are saved, and
+// Posts briefs and sessions in #organizers-updates, and project updates in their team's channel, and the Forum's news in #team-forum (lib/portal/updatesChannel.ts), as soon as they are saved, and
 // changes the message when one is changed. PORTAL_ONLY does not hold these: they are what someone just wrote, not reminders,
 // and nobody is @ed. Each is kept in portal.atlas_sent under what its heart button carries, so it is posted once and hearts.ts finds it.
 import { env } from '$env/dynamic/private';
 import type { Database } from '$lib/portal/model';
-import { channelChanges, type Change } from '$lib/portal/updatesChannel';
+import { ROUNDS } from '$lib/portal/rounds';
+import { channelChanges, setChange, setKey, type Change } from '$lib/portal/updatesChannel';
 import { alert, slack } from './atlas';
 import { sql } from './db';
 import { heartCount } from './hearts';
@@ -40,7 +41,17 @@ export function postUpdates(before: Database, after: Database): Promise<void> {
 	if (!env.ATLAS_SLACK_TOKEN) return Promise.resolve();
 	for (const change of channelChanges(before, after)) queue = queue.then(() => send(change)).catch(async problem => {
 		console.error('An update was not posted to Slack', change.on, problem);
-		await alert(`${change.on.startsWith('news:') ? 'A project update' : 'A brief or session'} was saved in the portal but could not be posted in #${change.channel.name}.`).catch(() => {});
+		await alert(`${change.on.startsWith('forum:') ? 'Something new in the Forum' : change.on.startsWith('news:') ? 'A project update' : 'A brief or session'} was saved in the portal but could not be posted in #${change.channel.name}.`).catch(() => {});
 	});
 	return queue;
+}
+
+/** Posts each open set of forecasts whose questions are in the database, once. One that fails is tried again on the next run. */
+export async function postSets(d: Database): Promise<void> {
+	if (!env.ATLAS_SLACK_TOKEN || env.ATLAS_SEND !== 'true') return;
+	for (const round of ROUNDS) {
+		if (Date.parse(round.closes) < Date.now() || !d.questions.some(q => q.round === round.id)) continue;
+		const [done] = await sql()`select 1 from portal.atlas_sent where key = ${setKey(round)}`;
+		if (!done) await send(setChange(round, d.questions));
+	}
 }

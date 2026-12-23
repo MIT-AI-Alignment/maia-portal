@@ -5,7 +5,9 @@ import { ACTIONS, ids } from '../src/lib/portal/actions.ts';
 import { heartEmoji, heartedBy, heartsFor, inSlack, updateKey, updateOf } from '../src/lib/portal/hearts.ts';
 import { PULSE_FROM } from '../src/lib/portal/pulse.ts';
 import { seed } from '../src/lib/portal/seed.ts';
-import { cancelledMessage, channelChanges } from '../src/lib/portal/updatesChannel.ts';
+import { TEAM_FORUM, cancelledMessage, channelChanges, setChange } from '../src/lib/portal/updatesChannel.ts';
+import { AUDIENCES } from '../src/lib/portal/model.ts';
+import { ROUNDS } from '../src/lib/portal/rounds.ts';
 
 // The example records are never posted, so these stand in for real ones.
 const base = seed();
@@ -82,4 +84,26 @@ test('which reactions are hearts, and what one is for', () => {
 	assert.equal(heartedBy([button('thanks:a'), button('thanks:b')]), undefined, 'a message with two could mean either');
 	assert.ok(inSlack('event:x'));
 	assert.deepEqual(heartsFor({ 'event:x': ['a'], 'thanks:y': ['b'] }, [], []), { 'event:x': ['a'] }, 'only thank-yous and feedback are kept from others');
+});
+
+test('a new Forum post, poll and set of forecasts goes to #team-forum, and votes and comments do not', () => {
+	const exec = base.people.find(p => p.role === 'exec');
+	const run = (db, name, ...args) => ACTIONS[name]({ d: db, me: exec, uid: ids('n'), now: () => '2027-01-02T17:00:00Z' }, ...args);
+	const only = (before, after) => { const list = channelChanges(before, after); assert.equal(list.length, 1); assert.equal(list[0].channel, TEAM_FORUM); return list[0]; };
+	const posted = run(d, 'addPost', 'A <new> post', 'First paragraph.\n\nSecond.');
+	const post = only(d, posted);
+	assert.equal(post.isNew, true);
+	const { blocks } = post.draw(look);
+	assert.ok(blocks[0].text.text.includes(exec.name) && blocks[0].text.text.includes('&lt;new&gt;'));
+	assert.equal(blocks[1].text.text, 'First paragraph.');
+	const edited = run(posted, 'editPost', posted.posts[0].id, 'Another title', 'First paragraph.');
+	assert.deepEqual([only(posted, edited).isNew, only(posted, edited).on], [false, post.on]);
+	const polled = run(d, 'askPoll', { title: 'Which day suits people?', options: ['Mon', 'Tue'], audience: AUDIENCES[0].value });
+	const poll = only(d, polled);
+	assert.match(poll.draw(look).blocks[1].text.text, /• Mon\n• Tue/);
+	assert.deepEqual(channelChanges(polled, run(polled, 'votePoll', polled.polls[0].id, 0)), []);
+	assert.deepEqual([only(polled, run(polled, 'removePoll', polled.polls[0].id)).isNew], [false]);
+	const set = setChange(ROUNDS[0], []);
+	assert.equal(set.channel, TEAM_FORUM);
+	assert.match(set.draw(look).blocks[0].text.text, /New set of forecasts\n\*Welcome to 2027\*/);
 });

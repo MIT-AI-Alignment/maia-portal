@@ -4,7 +4,7 @@
 // posted is not kept, since that would record the minute it was written (feedback.ts), so its message is looked up in the
 // team's channel by the button it carries.
 import { hasHeart, heartEmoji, heartedBy, updateOf, withHearts } from '$lib/portal/hearts';
-import { feedbackChannel, teamFor } from '$lib/portal/feedback';
+import { postedIn } from '$lib/portal/feedback';
 import { isExample, type Feedback, type Pulse } from '$lib/portal/model';
 import { load, sql } from './db';
 import { calendarEvent } from './feedback';
@@ -20,8 +20,7 @@ const DAY = 24 * 60 * 60 * 1000;
 async function postOf(item: Feedback): Promise<Post | undefined> {
 	const d = await load(sql());
 	const event = item.eventId ? d.events.find(e => e.id === item.eventId) ?? (await calendarEvent('exec', item.eventId)) : undefined;
-	const team = item.projectId ? d.projects.find(p => p.id === item.projectId) : event && teamFor(d.projects, event);
-	const channel = feedbackChannel(team, item)?.id;
+	const channel = postedIn(d.projects, item, event)?.channel.id;
 	if (!channel) return;
 	// The day it was written, in Boston, which starts and ends a few hours into the UTC one.
 	const from = Date.parse(`${item.at}T00:00:00Z`);

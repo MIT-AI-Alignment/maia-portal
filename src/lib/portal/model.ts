@@ -571,10 +571,10 @@ export type ProjectUpdate = {
 /** The most one holds, in characters. */
 export const UPDATE_LENGTH = 2000;
 
-/** Feedback on a project or a comment on an event (feedback.ts). Without a name there is no `authorId`, and `at` is only the day,
+/** Feedback on a project, an event or a set of forecasts (feedback.ts; `setId` is the round's id in rounds.ts). Without a name there is no `authorId`, and `at` is only the day,
  * so that nothing kept says who wrote it. `eventTitle` and `audience` are copied from an event on MAIA's calendars. */
 export type Feedback = {
-	id: string; projectId?: string; eventId?: string; eventTitle?: string; audience?: Audience;
+	id: string; projectId?: string; eventId?: string; setId?: string; eventTitle?: string; audience?: Audience;
 	authorId?: string; text: string; at: string;
 	/** The area of the project it is about, as on ProjectUpdate. */
 	part?: string;

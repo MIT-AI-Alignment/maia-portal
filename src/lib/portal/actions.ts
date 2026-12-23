@@ -1117,7 +1117,7 @@ export const ACTIONS = {
 			const item = d.feedback.find(f => f.id === id);
 			if (!item) return 'This was deleted from the portal.';
 			if (item.authorId === me.id) return 'You wrote this one.';
-			if (!readsFeedback(d, item, me)) return item.projectId ? 'Only people on this project in the portal, and exec, can heart its feedback.' : 'You can’t see this event in the portal.';
+			if (!readsFeedback(d, item, me)) return item.setId ? 'Only exec can heart feedback on forecasts.' : item.projectId ? 'Only people on this project in the portal, and exec, can heart its feedback.' : 'You can’t see this event in the portal.';
 		}
 		if (kind === 'event') {
 			// Calendar events are not in the database: theirs is the calendar's id and the day, "abc@google.com/2026-11-23".
@@ -1129,11 +1129,11 @@ export const ACTIONS = {
 		return { ...d, hearts: { ...d.hearts, [on]: toggle(d.hearts?.[on], me.id) } };
 	},
 
-	// --- Feedback on projects and events (feedback.ts) --------------------
+	// --- Feedback on projects, events and sets of forecasts (feedback.ts) --
 
-	/** Anyone who can see a project or an event can leave feedback on it. Unless `named` is true, nothing about who wrote it is
+	/** Anyone who can see a project, an event or a set of forecasts can leave feedback on it. Unless `named` is true, nothing about who wrote it is
 	 * kept. An event that is not the portal's own comes with its details, which the server fills in from the calendar itself. */
-	leaveFeedback({ d, me, uid, now }: Ctx, about: { projectId?: string; part?: string; event?: Pick<PortalEvent, 'id'> & Partial<PortalEvent> }, words: string, named: boolean): Out {
+	leaveFeedback({ d, me, uid, now }: Ctx, about: { projectId?: string; part?: string; setId?: string; event?: Pick<PortalEvent, 'id'> & Partial<PortalEvent> }, words: string, named: boolean): Out {
 		const said = text(words, FEEDBACK_LENGTH);
 		if (!said) return;
 		let on: Partial<Feedback>;
@@ -1143,6 +1143,9 @@ export const ACTIONS = {
 			const area = areaOf(project, about.part);
 			if (project.parts?.length && !area) return `Choose what it is about: ${areasOf(project).map(one => one.name.toLowerCase()).join(', ')}.`;
 			on = { projectId: project.id, ...(area ? { part: area.id } : {}) };
+		} else if (about?.setId) {
+			if (!ROUNDS.some(round => round.id === about.setId)) return;
+			on = { setId: about.setId };
 		} else {
 			const own = d.events.find(event => event.id === about?.event?.id);
 			const event = own ?? about?.event;
