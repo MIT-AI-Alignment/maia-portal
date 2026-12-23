@@ -105,7 +105,8 @@ export const TOURS: Tour[] = [
 	{
 		id: 'membership', on: path => path === '/portal/membership/',
 		steps: [
-			{ at: '.p-main button.row', title: 'Application', text: 'Click a row to read the answers. Text flagged by the AI-writing check is highlighted in orange.' },
+			{ at: '.p-main .row', title: 'Application', text: 'Click a row to read the answers. Text flagged by the AI-writing check is highlighted in orange.' },
+			{ at: '.p-main .row .p-who', title: 'Names', text: 'Click a name for what they have done with MAIA and how much of it they came to.' },
 			{ at: '.p-main .p-card header', title: 'Search and filter', text: 'Search by name, or show only the applications waiting for your review.' }
 		]
 	},

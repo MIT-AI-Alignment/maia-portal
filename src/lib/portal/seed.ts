@@ -420,7 +420,7 @@ export function seed(): Database {
 					{ label: 'What do you want to work on or learn as a member?', text: 'Compute governance. I would like to join the policy reading group and help with the forecasting questions.' },
 					{ label: 'What did you take from AISF?', text: 'That most of the open problems are empirical, and that economists have tools for some of them.' }
 				],
-				airtable: { school: 'MIT', year: "Bachelor's 2029", major: '14', took: '0:45', resume: [{ name: 'Yuna Kim résumé.pdf', url: '/portal-demo/sample-resume-1.pdf' }] },
+				airtable: { past: [{ what: 'Example reading group', when: 'FA26', note: 'Accepted' }, { what: 'Workshop 2 (Nov 13-15)', when: 'FA26', note: 'Attended' }, { what: 'Example fellowship', when: 'SU26', note: 'Attended 5 of 8 sessions' }, { what: 'Membership', when: 'SP26', note: 'Not accepted' }], school: 'MIT', year: "Bachelor's 2029", major: '14', took: '0:45', resume: [{ name: 'Yuna Kim résumé.pdf', url: '/portal-demo/sample-resume-1.pdf' }] },
 				context: [{ by: 'kmensah', ratings: { understanding: 10 }, note: 'Asks the sharpest questions in the room.', at: '2026-11-21' }]
 			},
 			{
