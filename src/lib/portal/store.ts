@@ -217,7 +217,7 @@ export const setProjectContact = (id: string, personId: string) => void run('set
 export const setProjectFacts = (id: string, facts: ProjectFacts) => run('setProjectFacts', id, facts).error;
 export const requestCard = () => void run('requestCard');
 export const setCard = (personId: string, card: CardStatus) => void run('setCard', personId, card);
-export const updateProfile = (patch: Pick<Person, 'name' | 'year' | 'course'> & { gradYear?: number | null; phone?: string; channelsOff?: Contact[]; bio?: string; dietary?: string; contactEmail?: string; inviteEmail?: string }) => void run('updateProfile', patch);
+export const updateProfile = (patch: Pick<Person, 'name' | 'year' | 'course'> & { gradYear?: number | null; interests?: string[]; phone?: string; channelsOff?: Contact[]; bio?: string; dietary?: string; contactEmail?: string; inviteEmail?: string }) => void run('updateProfile', patch);
 
 export const toggleRsvp = (eventId: string) => void run('toggleRsvp', eventId);
 export const saveEvent = (draft: Parameters<typeof ACTIONS.saveEvent>[1]) => run('saveEvent', draft);

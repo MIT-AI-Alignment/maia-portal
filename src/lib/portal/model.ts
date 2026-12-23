@@ -126,6 +126,8 @@ export type Person = {
 	inviteEmail?: string;
 	/** What they cannot eat, for whoever orders food. Sent to them, Operations and exec. */
 	dietary?: string;
+	/** Member meeting topics they want to hear about (topics.ts). Sent to them and to exec. */
+	interests?: Topic[];
 	/** Ways of being notified they unchecked on their Profile. Unset is both on. */
 	channelsOff?: Contact[];
 };
