@@ -175,3 +175,19 @@ test('everyone can heart a set and each of its questions, and everyone sees who 
 });
 
 test('the formulas on the page are the ones in the script', () => assert.ok(typeset.endsWith(`export const FORMULAS = ${JSON.stringify(FORMULAS, null, '\t')};\n`)));
+
+test('the name of whoever curated a set opens their profile, for everyone who can sign in', () => {
+	const d = seed(), { id } = ROUNDS[0].by;
+	const david = { id, name: 'Curator', role: 'exec', bio: 'A bio', phone: '1', email: 'x@mit.edu', year: '', course: '', joined: '2025-01-01' };
+	const all = { ...d, people: [...d.people, david] };
+	const seen = (me, looking) => view({ ...all, people: [...all.people, me] }, me, looking).people.find(p => p.id === id);
+	const base = d.people.find(p => p.role === 'member');
+	for (const role of ['fellow', 'member', 'organizer']) for (const active of [true, false]) {
+		const real = seen({ ...base, id: `real-${role}`, role, active });
+		assert.deepEqual([real.bio, real.unlisted], ['A bio', undefined], role);
+		const example = { ...base, id: 'example-x', role, active };
+		assert.deepEqual([seen(example, true).bio, seen(example, true).unlisted], ['A bio', true], 'through View as');
+		assert.equal(seen(example, false), undefined, 'not with the shared example password');
+	}
+	assert.equal(seen({ ...base, id: 'example-x' }, true).phone, undefined);
+});

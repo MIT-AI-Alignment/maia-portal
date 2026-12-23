@@ -153,7 +153,7 @@
 						<div class="kind"><i class="fa-solid fa-chart-line" aria-hidden="true"></i><span>Forecasts</span><time datetime={entry.at}>{ago(entry.at)}</time></div>
 						<h3><a href="/portal/forum/?tab=forecasts&set={entry.round.id}" title="Open the questions">{entry.round.name}</a></h3>
 						{#if entry.round.by}<span class="said">Curated by <Who id={entry.round.by.id} fallback={entry.round.by.name} /></span>{/if}
-						<p>{entry.total} forecasts for the end of March, from the next Claude and GPT to OpenAI’s IPO. Answer all of them to be ranked. You can change your answers until this set of forecasts closes {closing(entry.round)}.</p>
+						<p>{entry.total} forecasts for the end of March, from the next Claude and GPT to OpenAI’s IPO. Answer all of them to be ranked. You can change your answers until this forecast set closes {closing(entry.round)}.</p>
 						<div class="acts"><a class="p-btn {entry.done < entry.total ? 'primary' : ''}" href="/portal/forum/?tab=forecasts&set={entry.round.id}" title="Open the questions">{entry.done === entry.total ? 'Change answers' : entry.done ? 'Continue' : 'Forecast'}</a><span class="said">{entry.done} of {entry.total} answered</span></div>
 					</div>
 				</li>

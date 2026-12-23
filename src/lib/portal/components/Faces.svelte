@@ -6,6 +6,8 @@
 	import Avatar from './Avatar.svelte';
 	export let ids: string[];
 	export let small = false;
+	/** Side by side, in place of overlapping. */
+	export let apart = false;
 	/** What hovering says, when it is more than the name. */
 	export let label: ((id: string, name: string) => string) | undefined = undefined;
 	$: faces = ids.map(id => {
@@ -15,7 +17,7 @@
 </script>
 
 {#if faces.length}
-	<span class="faces" class:small>
+	<span class="faces" class:small class:apart>
 		{#each faces as { id, name, title }, i (id)}
 			{#if $peopleById.has(id)}<button type="button" class="face" style:z-index={faces.length - i} data-peek-person={id} aria-haspopup="dialog" aria-label={title} {title} on:click|stopPropagation={event => openProfile(event, id)}><Avatar {small} {id} {name} /></button>
 			{:else}<span class="face" style:z-index={faces.length - i} {title}><Avatar {small} {id} {name} /></span>{/if}
@@ -27,6 +29,7 @@
 	/* Above a card's stretched link, so hovering a face says whose it is. */
 	.faces { --over: 6px; --ring: 2px; position: relative; z-index: 1; isolation: isolate; display: inline-flex; flex-wrap: wrap; row-gap: 6px; min-width: 0; padding-left: var(--over); }
 	.small { --over: 4px; --ring: 1.5px; }
+	.apart { --over: -8px; padding-left: 0; margin-left: -8px; row-gap: 8px; }
 	.face { position: relative; display: inline-flex; margin-left: calc(-1 * var(--over)); padding: 0; border: 0; border-radius: 50%; background: none; }
 	.face :global(.p-avatar) { width: 32px; height: 32px; font-size: 11px; box-shadow: 0 0 0 var(--ring) var(--maia-card); }
 	.small .face :global(.p-avatar) { width: 22px; height: 22px; font-size: 9px; }

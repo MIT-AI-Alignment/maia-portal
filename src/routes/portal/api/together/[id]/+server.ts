@@ -34,6 +34,8 @@ export async function GET({ params, cookies, fetch }) {
 	if (!configured()) error(404);
 	const personId = await sessionPerson(cookies);
 	if (!personId) error(401, 'Sign in again');
+	// An example account can open the profile of whoever curated a forecast set, and has done nothing with them.
+	if (isExample(personId) && !isExample(params.id)) return json({ shared: [] }, { headers: { 'cache-control': 'private, no-store' } });
 	const d = world(await sql().begin(tx => load(tx)), isExample(personId));
 	const me = d.people.find(p => p.id === personId);
 	if (!me) error(401, 'Sign in again');

@@ -1,7 +1,7 @@
 // What one signed-in person is sent. The browser holds a copy of the database, so
 // anything they may not see has to be removed here rather than hidden by a page.
 import { can, directsAisf, isExample, mayAnswer, runsOperations } from '../../portal/model.ts';
-import { realMeetings, world } from './worlds.ts';
+import { curators, realMeetings, world } from './worlds.ts';
 import { canSee } from '../../portal/actions.ts';
 import { canSeeProject, listsProject, onProject, pagesFor } from '../../portal/projects.ts';
 import { readsFeedback } from '../../portal/feedback.ts';
@@ -20,7 +20,7 @@ export const EMPTY: Database = {
 /** `looking`: an exec signed in as themselves is using View as. */
 export function view(all: Database, me: Person, looking = false): Database {
 	// Real accounts and example accounts never see each other's records (worlds.ts), but an exec keeps the real
-	// member meetings when they switch to an example account.
+	// member meetings, and the profile of whoever curated a forecast set, when they switch to an example account.
 	const d = world(all, isExample(me.id));
 	const member = can(me.role, 'directory');
 	const organizer = can(me.role, 'register');
@@ -56,7 +56,7 @@ export function view(all: Database, me: Person, looking = false): Database {
 			return { ...c, channels: c.id === me.cohortId && c.channels.cohort ? { cohort: c.channels.cohort } : undefined };
 		}),
 		// Fellows see names, plus contact details for their own facilitators. Card status is for execs.
-		people: d.people.map(p => {
+		people: [...d.people, ...(looking && isExample(me.id) ? curators(all) : [])].map(p => {
 			// Whoever is not sent projects still has the ones they were on in their own history, by name.
 			if (p.id === me.id && !insider(me)) return { ...p, wasOn: ownProjects(d, me).map(({ log: _log, live: _live, ...line }) => line) };
 			if (p.id === me.id || exec) return p;
