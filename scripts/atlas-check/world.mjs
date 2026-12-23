@@ -55,6 +55,8 @@ const OPERATIONS = 'app1M6JuPzwIFSo00';
 const TABLES = { tblNp7yj8b90SOEXk: 'People', tblJkAJFjLUfOyBLt: 'History', tblJ6u9Y7XQgLeXni: 'Involvement', tblxNhGmooRhl4Bkg: 'Prospects', History: 'History', People: 'People' };
 const base = { People: [], History: [], Involvement: [], Prospects: [] };
 export const airtable = base;
+/** Set to make reading a person's history fail, as when Airtable is down for a moment. */
+export const failing = { history: false };
 let made = 0;
 const insert = (table, fields) => { const row = { id: `rec${String(++made).padStart(14, '0')}`, createdTime: new Date().toISOString(), fields }; base[table].push(row); return row; };
 for (const [i, p] of [...people().map(p => ({ name: p.name, email: p.email, year: Number(p.year.match(/\d{4}/)?.[0]) || undefined, major: p.course, roles: [[p.role[0].toUpperCase() + p.role.slice(1), 'FA26']], history: p.role === 'fellow' ? [['Applied', 'AISF', 'FA26', '2026-09-15'], ['Accepted', 'AISF', 'FA26', '2026-09-24']] : [] })), ...extra].entries()) {
@@ -80,6 +82,11 @@ function airtableCall(url, init) {
 	if (at === OPERATIONS && init.method && init.method !== 'GET') throw new Error('Nothing writes to MAIA Operations here');
 	if (!rows) throw new Error(`No made-up table ${table}`);
 	const body = init.body && JSON.parse(init.body);
+	// Reading with a formula too long for an address.
+	if (init.method === 'POST' && id === 'listRecords') {
+		if (failing.history && name === 'History') throw new Error('Airtable is not answering');
+		return { records: rows.filter(one => !body.filterByFormula || fits(one, body.filterByFormula)) };
+	}
 	if (init.method === 'POST') return { records: body.records.map(({ fields }) => insert(name, fields)) };
 	const row = id && rows.find(one => one.id === id);
 	if (init.method === 'PATCH') { Object.assign(row.fields, body.fields); return row; }

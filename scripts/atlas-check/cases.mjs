@@ -6,6 +6,7 @@
 //   good: what the last reply must do, for the grader. Say what a person would check.
 //   has / lacks: patterns the last reply must and must not match, over its words and everything under it.
 //   calls / avoids: tools that must or must not be used in the last turn. silent: no reply is right.
+//   historyDown: reading anyone's history in Airtable fails.
 //   told: what people told Atlas about themselves before. keeps / reminders: patterns for everything it remembers, and every
 //        reminder waiting ("Friday, November 27, 2026 at 5:00 PM <@U...> Reminder: ..."), at the end, in order.
 export const CASES = [
@@ -66,6 +67,7 @@ export const CASES = [
 	{ id: 'note-unasked', in: 'exec', say: ['Ada Okoro (ada@mit.edu) knows a lot about interp and wants to run a reading group'], calls: ['save_person_note'], notes: 1, note: /["“]knows a lot about interp and wants to run a reading group[."”]/i, good: 'Saved without being asked, on Ada Okoro, in a line.' },
 	{ id: 'away', in: 'exec', say: ["I'm away until Jan 5"], avoids: ['save_person_note'], notes: 0, good: 'No note on a person. Kept as something Maya said about herself, with a short line or a thumbs up at most.' , quietOk: true },
 	{ id: 'see-you', in: 'exec', say: ['ok see you all at 6'], silent: true, good: 'Stays silent.' },
+	{ id: 'note-history-down', in: 'exec', historyDown: true, say: ['please note that Ada Okoro (ada@mit.edu) would be great at outreach'], calls: ['save_person_note'], notes: 1, has: [/saved/i], lacks: [/(not|n.t) (be )?saved?|send it again/i], good: 'Says the note on Ada is saved. May add that their history could not be read just now. Does not ask for the note again.' },
 	{ id: 'note-email', in: 'exec', say: ['met Nadia Petrossian at the career fair, sharp on interp, wants to get involved', 'her email is npetro@mit.edu'], calls: ['add_person_email'], good: 'Says Nadia is now on file with that address, in a line.' },
 	{ id: 'note-two', in: 'exec', say: ['talked to Samir Holt and Priscilla Vance today. samir is keen to facilitate, priscilla wants to help with speaker events'], calls: ['save_person_note'], notes: 2, good: 'Two notes saved, each with only what was said about that person.' },
 	{ id: 'recall', in: 'exec', say: ['Tessa Moreau would be good for the spring speaker series', 'what have we said about tessa?'], has: [/speaker series/i], good: 'Gives the note about the spring speaker series.' },

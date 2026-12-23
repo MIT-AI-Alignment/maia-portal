@@ -1,5 +1,5 @@
 // Runs one conversation and prints what happened as JSON. Started by run.mjs, one process for each.
-import { airtable, ATLAS, channels, log, scheduled, stamp } from './world.mjs';
+import { airtable, ATLAS, channels, failing, log, scheduled, stamp } from './world.mjs';
 import { told } from './db.mjs';
 import { CASES } from './cases.mjs';
 import { answer } from '../../src/lib/server/portal/ask.ts';
@@ -10,6 +10,7 @@ const PLACES = {
 	team: { id: 'C0SPEAKERS', name: 'team-speakers', private: true }, general: { id: 'C0GENERAL', name: 'general', private: false }
 };
 const one = CASES.find(c => c.id === process.argv[2]);
+failing.history = !!one.historyDown;
 const channel = { ...PLACES[one.in], messages: [] };
 channels.set(channel.id, channel);
 const last = () => channel.messages.filter(m => m.bot_id).at(-1);
