@@ -14,8 +14,7 @@
 	import RoundQuestion from '$lib/portal/components/RoundQuestion.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import { shortDay } from '$lib/portal/format';
-	import Explainer from './Explainer.svelte';
-	import RoundRules from './RoundRules.svelte';
+	import Scoring from './Scoring.svelte';
 	import { can, type Question } from '$lib/portal/model';
 	import { answerOf, closing, dayKeyOf, dayNumberOf, entrants, forecasters, inRound, roundBoard, settled, type Round } from '$lib/portal/rounds';
 	import { LEAST_CHANCE, MOST, signed } from '$lib/portal/scoring';
@@ -43,7 +42,7 @@
 	let moved = false;
 	let still = false;
 	onMount(() => {
-		how = !matchMedia('(max-width: 900px)').matches;
+		explain = !ranked && !matchMedia('(max-width: 900px)').matches;
 		still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		if (still) {
 			void fill.set(1, { duration: 0 });
@@ -64,11 +63,10 @@
 	const change = (row: (typeof board)[number]) => (known.length > 0 && known.some(q => q.resolvedAt !== latest) ? row.before.rank - row.rank : 0);
 	const nameOf = (id: string) => $peopleById.get(id)?.name ?? 'Someone';
 
+	/** The scoring rules start open beside the questions, and closed on a phone, where they would push the questions down, and on the leaderboard. */
 	let explain = false;
-	/** The question the explainer is about: the first that asks for a number. */
+	/** The question whose density they show: the first that asks for a number. */
 	$: sample = asked.find(q => q.ask?.kind === 'number' && !settled(q)) ?? asked.find(q => q.ask?.kind === 'number');
-	/** The explainer starts open beside the questions, and closed on a phone, where it would push them down. */
-	let how = true;
 	let results: Record<string, string> = {};
 	function settle(q: Question) {
 		const typed = results[q.id];
@@ -85,7 +83,7 @@
 			<h2>Leaderboard</h2>
 			<button title="Show or hide how points are worked out" type="button" class="p-link p-small" aria-expanded={explain} on:click={() => (explain = !explain)}>{explain ? 'Hide scoring details' : 'Scoring details'}</button>
 		</header>
-		{#if explain}<div class="p-pad told">{#if sample}<Explainer question={sample} />{/if}<RoundRules /></div>{/if}
+		{#if explain}<div class="p-pad"><Scoring question={sample} /></div>{/if}
 		<p class="p-small p-muted so">{known.length} of {asked.length} answers are in{#if next}, and the next is due by {shortDay(next)}{/if}.</p>
 		<ol>
 			{#each rows as row (row.personId)}
@@ -163,14 +161,8 @@
 				</div>
 			</section>
 			<section class="p-card">
-				<header><h2>How scoring works</h2><button title="Show or hide how scoring works" type="button" class="p-link p-small" aria-expanded={how} on:click={() => (how = !how)}>{how ? 'Hide' : 'Show'}</button></header>
-				{#if how}
-					<div class="p-pad">
-						{#if sample}<Explainer question={sample} />{/if}
-						<button title="Show or hide the formulas" type="button" class="p-link p-small rules" aria-expanded={explain} on:click={() => (explain = !explain)}>{explain ? 'Hide scoring details' : 'Scoring details'}</button>
-						{#if explain}<RoundRules />{/if}
-					</div>
-				{/if}
+				<header><h2>Scoring details</h2><button title="Show or hide the scoring rules" type="button" class="p-link p-small" aria-expanded={explain} on:click={() => (explain = !explain)}>{explain ? 'Hide' : 'Show'}</button></header>
+				{#if explain}<div class="p-pad"><Scoring question={sample} /></div>{/if}
 			</section>
 		</div>
 	{/if}
@@ -190,7 +182,6 @@
 	.typed .p-input { width: 90px; min-height: 0; height: 26px; }
 
 	.side { position: sticky; top: 24px; max-height: calc(100vh - 48px); overflow-y: auto; }
-	.told { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px 40px; }
 	.tally { margin: 0; }
 	.tally strong { font-size: 28px; font-weight: 600; letter-spacing: -0.03em; margin-right: 4px; }
 	.steps { display: flex; gap: 4px; margin: 10px 0; }
@@ -198,7 +189,6 @@
 	.steps button.on { background-image: linear-gradient(var(--maia-accent), var(--maia-accent)); }
 	.steps button:hover { background-size: 100% 14px; }
 	.steps + p { margin: 0; }
-	.rules { margin: 14px 0 8px; }
 	.who { display: flex; flex-wrap: wrap; gap: 6px; }
 
 	.board { margin-bottom: 20px; }

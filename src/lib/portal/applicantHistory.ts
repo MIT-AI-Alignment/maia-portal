@@ -66,7 +66,9 @@ export function applicantHistory(d: Pick<Database, 'people' | 'register' | 'form
 		}
 		for (const event of went.filter(event => !isMeeting(event))) {
 			const line = { what: event.title, when: termCode(event.start), note: 'Attended' };
-			if (!lines.some(item => same(item, line))) lines.push(line);
+			const found = lines.find(item => same(item, line));
+			if (!found) lines.push(line);
+			else if (found.note === 'RSVP') found.note = line.note;
 		}
 	}
 	const terms = [...new Set(lines.map(line => line.when))].sort((a, b) => rank(b) - rank(a));
