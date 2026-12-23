@@ -3,7 +3,7 @@
 // result; the server runs the same function against the real database and is the
 // one that counts, so each action checks the actor's permissions itself and
 // treats its arguments as untrusted.
-import { settled } from './rounds.ts';
+import { ROUNDS, settled } from './rounds.ts';
 import { SCORE_FLOOR, scoreOf } from './karma.ts';
 import { readsFeedback } from './feedback.ts';
 import { AUDIENCES, FEEDBACK_LENGTH, UPDATE_LENGTH, NUDGE_DAYS, inAudience, mayAnswer, pollOpen, driveFolder, googleDoc, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, REVIEW_STAGES, MEASURES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, MAX_POST, can, directsAisf, editsPost, isExample } from './model.ts';
@@ -1059,12 +1059,12 @@ export const ACTIONS = {
 		return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, pulse: p.pulse!.map(item => (item.due === due ? { ...item, hearts: toggle(item.hearts, me.id) } : item)) } : p)) };
 	},
 
-	/** Heart an event, a forum post or a forecasting question in Home's feed, logged work on a project, a thank-you you were sent, or
-	 * feedback you can read, or take the heart back. `on` is `event:<id>`, `post:<id>`, `question:<id>`, `log:<project>/<entry>`
+	/** Heart an event, a forum post, a forecasting question or a set of them, logged work on a project, a thank-you you were sent, or
+	 * feedback you can read, or take the heart back. `on` is `event:<id>`, `post:<id>`, `question:<id>`, `round:<id>`, `log:<project>/<entry>`
 	 * (`heartOf` in projects.ts), `news:<project>/<id>` (an update), `thanks:<id>` or `feedback:<id>`. `to` sets it one way, for a reaction in Slack. */
 	heart(ctx: Ctx, on: string, to?: boolean): Out {
 		const { d, me } = ctx;
-		const [, kind, id] = (typeof on === 'string' && on.length <= 300 && on.match(/^(event|post|question|log|news|thanks|feedback):(.+)$/)) || [];
+		const [, kind, id] = (typeof on === 'string' && on.length <= 300 && on.match(/^(event|post|question|round|log|news|thanks|feedback):(.+)$/)) || [];
 		if (!kind || !d.hearts) return;
 		if (kind === 'log') {
 			// Whoever can read a project's logbook. Notes in it (joined, went inactive) are not work, and take none.
@@ -1080,6 +1080,7 @@ export const ACTIONS = {
 		}
 		if (kind === 'post' && (notOpenFor(me) || !d.posts.some(p => p.id === id))) return;
 		if (kind === 'question' && !d.questions.some(q => q.id === id && (q.round || !notOpenFor(me)))) return;
+		if (kind === 'round' && !ROUNDS.some(round => round.id === id)) return;
 		if (kind === 'thanks' && !d.thanks.some(t => t.id === id && t.toId === me.id)) return;
 		if (kind === 'feedback') {
 			// Said in words, since anyone in the team's Slack channel can press the button there.

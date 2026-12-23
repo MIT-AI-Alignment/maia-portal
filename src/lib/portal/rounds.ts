@@ -1,12 +1,18 @@
 // Forecasting rounds: a set of questions everyone answers in full by one day, scored in points on one board.
 // Questions are yes or no, a number or a date. Those members ask themselves (no `round`) keep their own
 // board in brier.ts. A round's questions are rows of portal.questions, put there by scripts/portal-round.mjs.
+import { shortDay } from './format.ts';
 import { scoreChance, scoreRange } from './scoring.ts';
 import type { Ask, Database, Forecast, Person, Question } from './model.ts';
 
-export type Round = { id: string; name: string; closes: string };
+/** `by` is who picked the questions: their id in the portal, and their name for where that id is not on the roster.
+ * `until` is what people are told in place of the day it closes. */
+export type Round = { id: string; name: string; closes: string; until?: string; by?: { id: string; name: string } };
 /** Newest first. Rows of a round that is not listed here (the first draft, '2027') stay in the database and show nowhere. */
-export const ROUNDS: Round[] = [{ id: 'welcome-2027', name: 'Welcome to 2027', closes: '2027-01-07T23:59:00-05:00' }];
+export const ROUNDS: Round[] = [{ id: 'welcome-2027', name: 'Welcome to 2027', closes: '2027-01-15T23:59:00-05:00', until: 'sometime in January', by: { id: 'djzhang', name: 'David Zhang' } }];
+
+/** When a round that is still open closes, in words that follow "closes". */
+export const closing = (round: Round) => round.until ?? shortDay(round.closes);
 
 export const settled = (q: Question) => q.outcome !== undefined || q.answer !== undefined;
 /** The questions members ask one at a time, outside any round. */
@@ -101,11 +107,12 @@ export function progress(d: Pick<Database, 'questions' | 'forecasts'>, person: P
 }
 
 /** The one line a round takes on Home until every question is answered, in place of one for each. */
-export function roundsDue(d: Pick<Database, 'questions' | 'forecasts'>, person: Pick<Person, 'id'>, now = new Date()): { at: string; text: string; href: string; action: string }[] {
+export function roundsDue(d: Pick<Database, 'questions' | 'forecasts'>, person: Pick<Person, 'id'>, now = new Date()): { at: string; text: string; note: string; href: string; action: string }[] {
 	return ROUNDS.flatMap(round => {
 		const far = progress(d, person, round, now);
 		if (!far || far.done >= far.total) return [];
-		return [{ at: round.closes, text: `${round.name}: ${far.done} of ${far.total} answered`, href: `/portal/forum/?tab=forecasts&set=${round.id}`, action: 'Forecast' }];
+		// With no day given out it has none on Home either, and waits at Now.
+		return [{ at: round.until ? '' : round.closes, text: `${round.name}: ${far.done} of ${far.total} answered`, note: `Closes ${closing(round)}`, href: `/portal/forum/?tab=forecasts&set=${round.id}`, action: 'Forecast' }];
 	});
 }
 

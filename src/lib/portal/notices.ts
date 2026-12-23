@@ -168,7 +168,7 @@ export function prompts(d: Database, person: Person, now = new Date()): Omit<Not
 		...(!person.course.split(', ').some(code => Object.hasOwn(COURSES, code)) ? [{ text: 'Add your major to your profile', href: '/portal/account/', action: 'Add' }] : []),
 		...(!person.phone ? [{ text: 'Add your phone number', href: '/portal/account/#contact', action: 'Add' }] : []),
 		...(!person.bio?.trim() ? [{ text: 'Write a short bio so people know who you are', href: '/portal/account/', action: 'Write' }] : []),
-		...roundsDue(d, person, now).map(({ at, ...line }) => ({ ...line, note: `Closes ${shortDay(at)}` })),
+		...roundsDue(d, person, now).map(({ at: _at, ...line }) => line),
 		...loose(d.questions).filter(q => q.outcome === undefined && q.closes > now.toISOString() && !mine.has(q.id))
 			.sort((a, b) => a.closes.localeCompare(b.closes)).slice(0, 2)
 			.map(q => ({ text: q.title, note: `Closes ${shortDay(q.closes)}`, href: `/portal/forum/?tab=forecasts#${q.id}`, action: 'Forecast' }))

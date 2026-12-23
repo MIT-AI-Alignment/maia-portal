@@ -7,6 +7,7 @@
 	import { tweened } from 'svelte/motion';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import Faces from '$lib/portal/components/Faces.svelte';
+	import Heart from '$lib/portal/components/Heart.svelte';
 	import DateField from '$lib/portal/components/DateField.svelte';
 	import RangeForecast from '$lib/portal/components/RangeForecast.svelte';
 	import RoundAnswers from '$lib/portal/components/RoundAnswers.svelte';
@@ -15,7 +16,7 @@
 	import Explainer from './Explainer.svelte';
 	import RoundRules from './RoundRules.svelte';
 	import { can, type Question } from '$lib/portal/model';
-	import { answerOf, dayKeyOf, dayNumberOf, entrants, forecasters, inRound, roundBoard, settled, type Round } from '$lib/portal/rounds';
+	import { answerOf, closing, dayKeyOf, dayNumberOf, entrants, forecasters, inRound, roundBoard, settled, type Round } from '$lib/portal/rounds';
 	import { LEAST_CHANCE, MOST, signed } from '$lib/portal/scoring';
 	import { SOURCES } from '$lib/portal/rounds/welcome-2027';
 	import { db, me, peopleById, resolveQuestion } from '$lib/portal/store';
@@ -77,7 +78,7 @@
 	const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' });
 </script>
 
-<div class="named"><h2 class="name-of">{round.name}</h2><a class="p-link p-small" href="/portal/forum/?tab=forecasts" title="Every set of forecasts">All forecasts</a></div>
+<div class="named"><div class="top"><h2 class="name-of">{round.name}</h2><Heart on="round:{round.id}" />{#if round.by}<span class="p-small p-muted">Curated by <Who id={round.by.id} fallback={round.by.name} /></span>{/if}</div><a class="p-link p-small" href="/portal/forum/?tab=forecasts" title="Every set of forecasts">All forecasts</a></div>
 {#if ranked}
 	<section class="p-card board">
 		<header>
@@ -115,7 +116,7 @@
 		{#each listed as question (question.id)}
 			<article class="p-card" id={question.id}>
 				<div class="p-pad">
-					<h3>{question.title}</h3>
+					<div class="asks"><h3>{question.title}</h3><Heart on="question:{question.id}" /></div>
 					<p class="p-small detail">{question.detail}</p>
 					{#if question.today && !closed}<p class="p-small p-muted detail">{question.today}</p>{/if}
 					{#if SOURCES[question.id] && !closed}<p class="p-small sources">{#each SOURCES[question.id] as [name, url] (url)}<a class="p-link" href={url} target="_blank" rel="noopener">{name}</a>{/each}</p>{/if}
@@ -154,7 +155,7 @@
 					<div class="steps">
 						{#each asked as question}<button type="button" class:on={done.has(question.id)} title={question.title} aria-label="{question.title} {done.has(question.id) ? 'Answered' : 'Not answered'}" on:click={() => go(question.id)}></button>{/each}
 					</div>
-					<p class="p-small p-muted">{closed ? `Answers closed ${shortDay(round.closes)}. ${next ? `Scores come in on ${shortDay(next)}.` : ''}` : answered === asked.length ? `Change any answer until ${shortDay(round.closes)}.` : `Answer all ${asked.length} by ${shortDay(round.closes)} to be ranked. They are scored on ${next ? shortDay(next) : 'the day they settle'}.`}</p>
+					<p class="p-small p-muted">{closed ? `Answers closed ${shortDay(round.closes)}. ${next ? `Scores come in on ${shortDay(next)}.` : ''}` : `${answered === asked.length ? '' : `Answer all ${asked.length} to be ranked. `}You can change your answers until this closes ${closing(round)}. Answers are scored on ${next ? shortDay(next) : 'the day they settle'}.`}</p>
 				</div>
 			</section>
 			<section class="p-card">
@@ -181,6 +182,8 @@
 <style>
 	.named { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin: 4px 0 16px; }
 	.name-of { margin: 0; font-size: 24px; font-weight: 600; text-transform: none; letter-spacing: -0.01em; }
+	.top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+	.asks { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 	h3 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.35; text-transform: none; letter-spacing: 0; }
 	article { scroll-margin-top: 72px; }
 	.detail { margin: 6px 0 0; max-width: 70ch; }
