@@ -13,6 +13,7 @@
 	import RoleTag from './RoleTag.svelte';
 	import ExecNotes from './ExecNotes.svelte';
 	import FullHistory from './FullHistory.svelte';
+	import Together from './Together.svelte';
 
 	export let person: Person;
 	/** Shown on hover: the full history, which is read when asked for, stays on the clicked card. */
@@ -63,6 +64,7 @@
 		<a class="p-btn small" href="/portal/account/" title="Change your bio, year, course and contact details">Edit profile</a>
 	{/if}
 </div>
+{#if $me && person.id !== $me.id && !hover}<Together {person} />{/if}
 
 <style>
 	.head { display: flex; align-items: flex-start; gap: 10px; }

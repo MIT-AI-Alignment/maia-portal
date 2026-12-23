@@ -7,7 +7,8 @@ import { shortTerm } from './history.ts';
 import { termCode, type PastLine } from './applicantPast.ts';
 
 const SEASONS = ['IAP', 'SP', 'SU', 'FA'];
-const rank = (when: string) => {
+/** Puts terms written short ("FA26") in order. */
+export const rank = (when: string) => {
 	const [, season, year] = when.match(/^(IAP|SP|SU|FA)(\d\d)$/) ?? [];
 	return season ? Number(year) * 4 + SEASONS.indexOf(season) : -1;
 };

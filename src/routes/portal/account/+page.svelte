@@ -17,6 +17,7 @@
 	import { TOPIC_LIST, type Topic } from '$lib/portal/topics';
 	import { DIETARY, joinDietary, splitDietary } from '$lib/portal/dietary';
 	import HistoryView from '$lib/portal/components/HistoryView.svelte';
+	import PeopleMet from '$lib/portal/components/PeopleMet.svelte';
 	import { roleTerms } from '$lib/portal/history';
 	import ThanksView from '$lib/portal/components/ThanksView.svelte';
 	import MyCode from '$lib/portal/components/MyCode.svelte';
@@ -166,6 +167,7 @@
 	</div>
 
 	{#if tab === 'history'}
+		<PeopleMet />
 		<HistoryView />
 	{:else if tab === 'appreciation'}
 		<ThanksView />
