@@ -1009,7 +1009,8 @@ export const ACTIONS = {
 		if (!old && pulseNow(project, new Date(ctx.now())).due !== due) return;
 		if ((old?.text ?? '') !== was) return 'Someone else saved this update while you were writing. Copy your text, reload the page and add to theirs.';
 		if (said === old?.text) return;
-		const next = { ...old, due, text: said, by: ctx.me.id, at: ctx.now() };
+		// A term's recap is the team's, whoever last corrected it.
+		const next = { ...old, due, text: said, by: old?.term ? old.by : ctx.me.id, at: ctx.now() };
 		return { ...ctx.d, projects: ctx.d.projects.map(p => (p.id === id ? { ...p, pulse: pulses({ ...p, pulse: [next, ...(p.pulse ?? []).filter(item => item.due !== due)] }) } : p)) };
 	},
 
