@@ -18,7 +18,7 @@ export type Undated = {
 };
 
 export const UNDATED: Undated[] = [
-	{ id: 'kickoff-2027', title: 'Kickoff meeting', when: 'Early February', notes: ['mandatory', 'open to the public'], from: '2027-02-01', to: '2027-02-14', audience: 'everyone' },
+	{ id: 'kickoff-2027', title: 'Kickoff meeting', when: 'Early February', notes: ['mandatory', 'open to MIT students'], from: '2027-02-01', to: '2027-02-14', audience: 'everyone' },
 	{ id: 'estimation-2027', title: 'Estimation and forecasting', when: 'February', notes: [], from: '2027-02-01', to: '2027-02-28' }
 ];
 
