@@ -105,7 +105,7 @@ export function roundsDue(d: Pick<Database, 'questions' | 'forecasts'>, person: 
 	return ROUNDS.flatMap(round => {
 		const far = progress(d, person, round, now);
 		if (!far || far.done >= far.total) return [];
-		return [{ at: round.closes, text: `${round.name}: ${far.done} of ${far.total} answered`, href: '/portal/forum/?tab=forecasts', action: 'Forecast' }];
+		return [{ at: round.closes, text: `${round.name}: ${far.done} of ${far.total} answered`, href: `/portal/forum/?tab=forecasts&set=${round.id}`, action: 'Forecast' }];
 	});
 }
 

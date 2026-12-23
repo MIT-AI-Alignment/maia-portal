@@ -13,6 +13,7 @@
 	import { median } from '../brier';
 	import { answerOf, settled, show } from '../rounds';
 	import ForecastControl from './ForecastControl.svelte';
+	import { withoutLoose } from '../opening';
 	import { asFeedEvent, homeFeed, mixed, withCover } from '../feed';
 	import { covers, look } from '../eventCovers';
 	import type { PastEvent } from '../feed';
@@ -21,7 +22,7 @@
 	import type { Person } from '../model';
 
 	export let person: Person;
-	/** Whether the forum is open to this person. */
+	/** Whether the forum's posts are open to this person. */
 	export let forum: boolean;
 
 	let calendar: PastEvent[] = [];
@@ -90,7 +91,7 @@
 	// No event older than the last one fetched shows until those around it are here too, so nothing appears above what was read.
 	$: fetching = more && !failed;
 	$: reached = fetching ? calendar[calendar.length - 1]?.start ?? '9999' : '';
-	$: entries = mixed(homeFeed($db, person, [...own.map(event => ({ ...withCover(event, $covers[event.url ?? '']), ...(checkedIn[event.id] ? { came: { count: checkedIn[event.id], about: false, checked: true } } : {}) })), ...calendar], forum).filter(entry => entry.kind !== 'event' || entry.at >= reached), fetching);
+	$: entries = mixed(homeFeed(withoutLoose($db), person, [...own.map(event => ({ ...withCover(event, $covers[event.url ?? '']), ...(checkedIn[event.id] ? { came: { count: checkedIn[event.id], about: false, checked: true } } : {}) })), ...calendar], forum).filter(entry => entry.kind !== 'event' || entry.at >= reached), fetching);
 	$: if (browser) void dated(entries.flatMap(entry => (entry.kind === 'post' && entry.post.source && !entry.post.source.date ? [entry.post.source.url] : [])));
 	/** The address up to its first comma, and nothing for a place never filled in. */
 	const place = (event: PastEvent) => (/^tb[dac]$/i.test(event.location?.trim() ?? '') ? '' : event.location?.split(/,|\s*\(/)[0] ?? '');

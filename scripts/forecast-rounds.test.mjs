@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ROUNDS, answerOf, dayNumberOf, entrants, placeOf, points, progress, roundBoard, roundsDue, sealed, show, valueAt } from '../src/lib/portal/rounds.ts';
-import { QUESTIONS } from '../src/lib/portal/rounds/welcome-2027.ts';
+import { QUESTIONS, SOURCES } from '../src/lib/portal/rounds/welcome-2027.ts';
 import { density, scoreChance, scoreRange, signed } from '../src/lib/portal/scoring.ts';
 import { ACTIONS } from '../src/lib/portal/actions.ts';
 import { dues } from '../src/lib/portal/home.ts';
-import { notOpen } from '../src/lib/portal/opening.ts';
+import { notOpen, postsOpen, withoutLoose } from '../src/lib/portal/opening.ts';
 import { seed } from '../src/lib/portal/seed.ts';
 import { view } from '../src/lib/server/portal/view.ts';
 
@@ -30,15 +30,15 @@ test('the default earns exactly 0, and a question earns 10 at most', () => {
 	assert.deepEqual([3.44, -12, 0, -0.01].map(signed), ['+3.4', '−12.0', '0.0', '0.0']);
 });
 
-test('a density sums to 1 with 10% on each side of the interval, and nothing jumps', () => {
-	for (const [low, best, high] of places) {
-		const sum = test => every.slice(1).reduce((total, x) => (test(x - 1 / 4000) ? total + density(low, best, high, x - 1 / 4000) / 2000 : total), 0);
-		assert.ok(Math.abs(sum(() => true) - 1) < 0.002, `${[low, best, high]}`);
-		if (low >= 0.1) assert.ok(Math.abs(sum(x => x < low) - 0.1) < 0.008, `${[low, best, high]} low`);
-		if (high <= 0.9) assert.ok(Math.abs(sum(x => x > high) - 0.1) < 0.008, `${[low, best, high]} high`);
-		for (let i = 1; i < every.length; i++) assert.ok(Math.abs(scoreRange(low, best, high, every[i]) - scoreRange(low, best, high, every[i - 1])) < 0.6);
+test('low, median and high are the 10th, 50th and 90th percentiles of one smooth curve, lopsided or not', () => {
+	for (const set of [[0.1, 0.5, 0.9], [0.3, 0.5, 0.7], [0.2, 0.3, 0.6], [0.33, 0.42, 0.55], [0.2, 0.55, 0.75], [0.5, 0.75, 0.9]]) {
+		const under = end => every.slice(1).reduce((sum, x) => (x <= end ? sum + density(...set, x - 1 / 4000) / 2000 : sum), 0);
+		[0.1, 0.5, 0.9, 1].forEach((share, i) => assert.ok(Math.abs(under([...set, 1][i]) - share) < 0.012, `${set} at ${share}: ${under([...set, 1][i])}`));
+		for (let i = 1; i < every.length; i++) assert.ok(Math.abs(scoreRange(...set, every[i]) - scoreRange(...set, every[i - 1])) < 0.6, `${set} at ${every[i]}`);
 	}
-	for (let low = 0; low < 0.499; low += 0.001) assert.ok(Math.abs(scoreRange(low, 0.5, 0.8, 0.45) - scoreRange(low + 0.001, 0.5, 0.8, 0.45)) < 1, String(low));
+	// Moving a handle never makes the score jump, through an even answer and through one narrower than is scored.
+	for (let low = 0; low < 0.499; low += 0.0005) assert.ok(Math.abs(scoreRange(low, 0.5, 0.8, 0.45) - scoreRange(low + 0.0005, 0.5, 0.8, 0.45)) < 0.3, String(low));
+	for (let high = 0.501; high < 1; high += 0.0005) assert.ok(Math.abs(scoreRange(0.3, 0.5, high, 0.6) - scoreRange(0.3, 0.5, high + 0.0005, 0.6)) < 0.3, String(high));
 });
 
 test('stating what you believe scores best on average', () => {
@@ -52,7 +52,8 @@ test('stating what you believe scores best on average', () => {
 });
 
 test('answers past the end of a scale count as the end, and scales read back', () => {
-	assert.equal(points({ ...number, answer: 400 }, { p: 100, low: 100, high: 100 }), 10);
+	assert.equal(points({ ...number, answer: 400 }, { p: 100, low: 100, high: 100 }), points({ ...number, answer: 100 }, { p: 100, low: 100, high: 100 }));
+	assert.ok(points({ ...number, answer: 400 }, { p: 100, low: 100, high: 100 }) > 6);
 	for (const q of QUESTIONS.filter(q => q.ask)) {
 		assert.ok(q.ask.min < q.ask.max && (!q.ask.log || q.ask.min > 0), q.id);
 		assert.equal(valueAt(q.ask, 0), q.ask.min);
@@ -67,6 +68,7 @@ test('answers past the end of a scale count as the end, and scales read back', (
 	assert.equal(QUESTIONS.length, 10);
 	assert.ok(QUESTIONS.every(q => q.settles === '2027-03-31' && q.closes === ROUNDS[0].closes && q.round === ROUNDS[0].id));
 	assert.equal(new Set(QUESTIONS.map(q => q.id)).size, QUESTIONS.length);
+	assert.ok(QUESTIONS.every(q => SOURCES[q.id]?.length && SOURCES[q.id].every(([name, url]) => name && url.startsWith('https://')) && !('sources' in q)));
 });
 
 test('the board ranks only people who answered everything, and remembers where they stood', () => {
@@ -108,13 +110,16 @@ test('answering, hiding others until the answer is known, and settling', () => {
 	assert.equal(roundsDue({ ...d, forecasts: [] }, exec, new Date('2027-01-09')).length, 0);
 });
 
-test('everyone has the rounds, and posts are closed to all', () => {
+test('everyone has the rounds, and posts and polls are open to exec alone', () => {
 	const one = role => seed().people.find(p => p.role === role);
 	for (const role of ['fellow', 'member'].map(one)) {
 		assert.ok(!notOpen(role, '/portal/forum/') && !notOpen(role, '/portal/forum'));
 		for (const path of ['/portal/forum/some-post/', '/portal/people/', '/portal/meet/']) assert.ok(notOpen(role, path), `${role.role} ${path}`);
 	}
-	for (const role of ['organizer', 'exec'].map(one)) assert.ok(notOpen(role, '/portal/forum/some-post/') && !notOpen(role, '/portal/forum/') && !notOpen(role, '/portal/people/'));
+	for (const role of ['organizer', 'exec'].map(one)) assert.ok(!notOpen(role, '/portal/forum/') && !notOpen(role, '/portal/people/'));
+	assert.ok(notOpen(one('organizer'), '/portal/forum/some-post/') && !notOpen(one('exec'), '/portal/forum/some-post/'));
+	assert.deepEqual(['fellow', 'member', 'organizer', 'exec'].map(role => postsOpen(one(role))), [false, false, false, true]);
+	assert.ok(withoutLoose(seed()).questions.every(q => q.round));
 	const d = { ...seed(), forecasts: [] };
 	const now = new Date(Date.parse(ROUNDS[0].closes) - 864e5);
 	const person = d.people.find(p => p.role === 'fellow');

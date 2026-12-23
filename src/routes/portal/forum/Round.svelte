@@ -12,10 +12,12 @@
 	import RoundAnswers from '$lib/portal/components/RoundAnswers.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import { shortDay } from '$lib/portal/format';
+	import Explainer from './Explainer.svelte';
 	import RoundRules from './RoundRules.svelte';
 	import { can, type Question } from '$lib/portal/model';
 	import { answerOf, dayKeyOf, dayNumberOf, entrants, forecasters, inRound, roundBoard, settled, type Round } from '$lib/portal/rounds';
-	import { signed } from '$lib/portal/scoring';
+	import { LEAST_CHANCE, MOST, signed } from '$lib/portal/scoring';
+	import { SOURCES } from '$lib/portal/rounds/welcome-2027';
 	import { db, me, peopleById, resolveQuestion } from '$lib/portal/store';
 
 	export let round: Round;
@@ -40,6 +42,7 @@
 	let moved = false;
 	let still = false;
 	onMount(() => {
+		how = !matchMedia('(max-width: 900px)').matches;
 		still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		if (still) {
 			void fill.set(1, { duration: 0 });
@@ -53,13 +56,18 @@
 	$: latest = known.map(q => q.resolvedAt ?? '').sort().at(-1);
 	$: rows = moved ? board : [...board].sort((a, b) => a.before.rank - b.before.rank || b.before.points - a.before.points);
 	const shown = (row: (typeof board)[number], f: number) => signed(row.before.points + (row.points - row.before.points) * f);
-	// A question's bar grows up from the zero line for points earned and down for points lost, each side on its own scale.
-	const bar = (value: number) => (value >= 0 ? `bottom: 40%; height: ${Math.max(3, value * 6)}%` : `top: 60%; height: ${Math.min(40, Math.max(3, (-value / 30) * 40))}%`);
+	// A question's bar grows up from the zero line for points earned and down for points lost, both on the one scale from -30 to 10.
+	const part = (points: number) => (points / (MOST - LEAST_CHANCE)) * 100;
+	const bar = (value: number) => (value >= 0 ? `bottom: ${100 - part(MOST)}%; height: ${Math.max(2, part(value))}%` : `top: ${part(MOST)}%; height: ${Math.max(2, part(-value))}%`);
 	/** How many places someone moved with the latest answers. */
 	const change = (row: (typeof board)[number]) => (known.length > 0 && known.some(q => q.resolvedAt !== latest) ? row.before.rank - row.rank : 0);
 	const nameOf = (id: string) => $peopleById.get(id)?.name ?? 'Someone';
 
 	let explain = false;
+	/** The question the explainer is about: the first that asks for a number. */
+	$: sample = asked.find(q => q.ask?.kind === 'number' && !settled(q)) ?? asked.find(q => q.ask?.kind === 'number');
+	/** The explainer starts open beside the questions, and closed on a phone, where it would push them down. */
+	let how = true;
 	let results: Record<string, string> = {};
 	function settle(q: Question) {
 		const typed = results[q.id];
@@ -69,14 +77,14 @@
 	const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' });
 </script>
 
-<h2 class="name-of">{round.name}</h2>
+<div class="named"><h2 class="name-of">{round.name}</h2><a class="p-link p-small" href="/portal/forum/?tab=forecasts" title="Every set of forecasts">All forecasts</a></div>
 {#if ranked}
 	<section class="p-card board">
 		<header>
 			<h2>Leaderboard</h2>
 			<button title="Show or hide how points are worked out" type="button" class="p-link p-small" aria-expanded={explain} on:click={() => (explain = !explain)}>{explain ? 'Hide scoring details' : 'Scoring details'}</button>
 		</header>
-		{#if explain}<div class="p-pad"><RoundRules /></div>{/if}
+		{#if explain}<div class="p-pad told">{#if sample}<Explainer question={sample} />{/if}<RoundRules /></div>{/if}
 		<p class="p-small p-muted so">{known.length} of {asked.length} answers are in{#if next}, and the next is due by {shortDay(next)}{/if}.</p>
 		<ol>
 			{#each rows as row (row.personId)}
@@ -110,6 +118,7 @@
 					<h3>{question.title}</h3>
 					<p class="p-small detail">{question.detail}</p>
 					{#if question.today && !closed}<p class="p-small p-muted detail">{question.today}</p>{/if}
+					{#if SOURCES[question.id] && !closed}<p class="p-small sources">{#each SOURCES[question.id] as [name, url] (url)}<a class="p-link" href={url} target="_blank" rel="noopener">{name}</a>{/each}</p>{/if}
 					{#if closed || settled(question)}<RoundAnswers {question} people={inAll} />{:else}<RangeForecast {question} />{/if}
 				</div>
 				{#if canSettle && closed}
@@ -146,8 +155,6 @@
 						{#each asked as question}<button type="button" class:on={done.has(question.id)} title={question.title} aria-label="{question.title} {done.has(question.id) ? 'Answered' : 'Not answered'}" on:click={() => go(question.id)}></button>{/each}
 					</div>
 					<p class="p-small p-muted">{closed ? `Answers closed ${shortDay(round.closes)}. ${next ? `Scores come in on ${shortDay(next)}.` : ''}` : answered === asked.length ? `Change any answer until ${shortDay(round.closes)}.` : `Answer all ${asked.length} by ${shortDay(round.closes)} to be ranked. They are scored on ${next ? shortDay(next) : 'the day they settle'}.`}</p>
-					<button title="Show or hide how points are worked out" type="button" class="p-link p-small rules" aria-expanded={explain} on:click={() => (explain = !explain)}>{explain ? 'Hide scoring details' : 'Scoring details'}</button>
-					{#if explain}<RoundRules />{/if}
 				</div>
 			</section>
 			<section class="p-card">
@@ -157,15 +164,27 @@
 					{#if !started.length}<span class="p-muted">Nobody has started yet.</span>{/if}
 				</div>
 			</section>
+			<section class="p-card">
+				<header><h2>How scoring works</h2><button title="Show or hide how scoring works" type="button" class="p-link p-small" aria-expanded={how} on:click={() => (how = !how)}>{how ? 'Hide' : 'Show'}</button></header>
+				{#if how}
+					<div class="p-pad">
+						{#if sample}<Explainer question={sample} />{/if}
+						<button title="Show or hide the formulas" type="button" class="p-link p-small rules" aria-expanded={explain} on:click={() => (explain = !explain)}>{explain ? 'Hide scoring details' : 'Scoring details'}</button>
+						{#if explain}<RoundRules />{/if}
+					</div>
+				{/if}
+			</section>
 		</div>
 	{/if}
 </div>
 
 <style>
-	.name-of { margin: 4px 0 16px; font-size: 24px; font-weight: 600; text-transform: none; letter-spacing: -0.01em; }
+	.named { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin: 4px 0 16px; }
+	.name-of { margin: 0; font-size: 24px; font-weight: 600; text-transform: none; letter-spacing: -0.01em; }
 	h3 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.35; text-transform: none; letter-spacing: 0; }
 	article { scroll-margin-top: 72px; }
 	.detail { margin: 6px 0 0; max-width: 70ch; }
+	.sources { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 6px 0 0; }
 	footer { display: flex; justify-content: flex-end; padding: 0 16px 10px; color: var(--maia-muted); }
 	details[open] { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 	summary { cursor: pointer; font-weight: 600; list-style: none; }
@@ -174,7 +193,8 @@
 	.typed { display: inline-flex; align-items: center; gap: 4px; }
 	.typed .p-input { width: 90px; min-height: 0; height: 26px; }
 
-	.side { position: sticky; top: 24px; }
+	.side { position: sticky; top: 24px; max-height: calc(100vh - 48px); overflow-y: auto; }
+	.told { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px 40px; }
 	.tally { margin: 0; }
 	.tally strong { font-size: 28px; font-weight: 600; letter-spacing: -0.03em; margin-right: 4px; }
 	.steps { display: flex; gap: 4px; margin: 10px 0; }
@@ -182,7 +202,7 @@
 	.steps button.on { background-image: linear-gradient(var(--maia-accent), var(--maia-accent)); }
 	.steps button:hover { background-size: 100% 14px; }
 	.steps + p { margin: 0; }
-	.rules { margin: 8px 0; }
+	.rules { margin: 14px 0 8px; }
 	.who { display: flex; flex-wrap: wrap; gap: 6px; }
 
 	.board { margin-bottom: 20px; }
@@ -200,17 +220,17 @@
 	.rank-1 .place, .rank-2 .place, .rank-3 .place { color: var(--maia-ink); font-weight: 600; }
 	.rank-2 .points, .rank-3 .points { font-size: 21px; }
 	/* One column per question, filled to the points it earned. */
-	.cells { display: flex; gap: 3px; height: 26px; }
+	.cells { display: flex; gap: 3px; height: 40px; }
 	.cells button { position: relative; flex: 1; min-width: 0; padding: 0; border: 0; border-radius: 3px; overflow: hidden; cursor: pointer; background: color-mix(in srgb, var(--maia-accent) 16%, var(--maia-card)); }
 	.cells button.open { background: color-mix(in srgb, var(--maia-border) 60%, transparent); }
 	.cells button:hover { outline: 1px solid var(--maia-ink); }
-	.cells button:not(.open)::after { content: ''; position: absolute; left: 0; right: 0; top: 60%; height: 1px; background: color-mix(in srgb, var(--maia-ink) 35%, transparent); }
+	.cells button:not(.open)::after { content: ''; position: absolute; left: 0; right: 0; top: 25%; height: 1px; background: color-mix(in srgb, var(--maia-ink) 35%, transparent); }
 	.cells i { position: absolute; left: 0; right: 0; background: var(--maia-accent); }
 	.cells i.lost { background: var(--p-bad); }
 	@media (min-width: 1100px) { .after .questions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; } }
-	@media (max-width: 900px) { .side { position: static; grid-row: 1; } }
+	@media (max-width: 900px) { .side { position: static; grid-row: 1; max-height: none; } }
 	@media (max-width: 640px) {
 		li { grid-template-columns: 20px auto minmax(0, 1fr) auto; gap: 6px 10px; padding: 9px 12px; }
-		.cells { grid-column: 1 / -1; grid-row: 2; height: 18px; }
+		.cells { grid-column: 1 / -1; grid-row: 2; }
 	}
 </style>

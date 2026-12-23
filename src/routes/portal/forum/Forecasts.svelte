@@ -2,7 +2,9 @@
 	import DateField from '$lib/portal/components/DateField.svelte';
 	import { page } from '$app/stores';
 	import Round from './Round.svelte';
-	import { ROUNDS, inRound, loose, progress } from '$lib/portal/rounds';
+	import RoundCard from './RoundCard.svelte';
+	import { MEMBER_QUESTIONS } from '$lib/portal/opening';
+	import { ROUNDS, inRound, loose } from '$lib/portal/rounds';
 	import ForecastControl from '$lib/portal/components/ForecastControl.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import { askQuestion, db, me, removeQuestion, resolveQuestion } from '$lib/portal/store';
@@ -14,32 +16,16 @@
 
 	/** Set by the forum page's Ask a question button; cleared here when the question is posted or cancelled. */
 	export let asking = false;
-	/** For people the rest of the forum isn't open to yet: the rounds, without the questions members ask. */
-	export let roundsOnly = false;
-
 	const nowIso = new Date().toISOString();
 
 	$: person = $me!;
 	$: canResolve = can(person.role, 'resolve');
 	$: mine = new Map($db.forecasts.filter(f => f.personId === person.id).map(f => [f.questionId, f.p]));
-	// The rounds everyone answers in full, newest first, then the questions members ask one at a time.
+	// Sets of questions everyone answers in full are cards, newest first; `set` in the address opens one, as does a link to one of its questions.
 	$: rounds = ROUNDS.filter(round => inRound($db.questions, round.id).length);
-	const linked = $page.url.hash.slice(1);
-	let picked = $page.url.searchParams.get('set') ?? (linked && !$db.questions.find(q => q.id === linked)?.round ? 'open' : '');
-	$: if (asking) picked = 'open';
-	$: round = picked === 'open' && !roundsOnly ? undefined : rounds.find(one => one.id === picked) ?? rounds[0];
-	function pick(set: string) {
-		picked = set;
-		if (set !== 'open') asking = false;
-		const url = new URL($page.url);
-		url.searchParams.set('set', set);
-		url.hash = '';
-		history.replaceState(history.state, '', url);
-	}
-	const left = (id: string, d: typeof $db) => {
-		const far = progress(d, person, ROUNDS.find(one => one.id === id)!);
-		return far && far.done < far.total ? ` (${far.done} of ${far.total})` : '';
-	};
+	$: linked = $db.questions.find(q => q.id === $page.url.hash.slice(1));
+	$: opened = $page.url.searchParams.get('set') ?? linked?.round;
+	$: round = rounds.find(one => one.id === opened);
 
 	$: questions = loose($db.questions);
 	$: open = questions.filter(q => q.outcome === undefined).sort((a, b) => a.closes.localeCompare(b.closes));
@@ -78,17 +64,17 @@
 	const pickTopic = (value: unknown) => (question.topic = value as 'AI' | 'MAIA');
 </script>
 
-	{#if roundsOnly ? rounds.length > 1 : rounds.length}
-		<div class="sets" role="tablist">
-			{#each rounds as one (one.id)}<button role="tab" type="button" title="A set everyone answers in full" aria-selected={round?.id === one.id} on:click={() => pick(one.id)}>{one.name}{left(one.id, $db)}</button>{/each}
-			{#if !roundsOnly}<button role="tab" type="button" title="Yes-or-no questions members ask" aria-selected={!round} on:click={() => pick('open')}>Members’ questions ({open.length})</button>{/if}
-		</div>
-	{/if}
 	{#if round}
 		{#key round.id}<Round {round} />{/key}
-	{:else if roundsOnly}
-		<p class="p-card p-empty">No questions yet.</p>
 	{:else}
+	{#if rounds.length}
+		<ul class="sets">
+			{#each rounds as one (one.id)}<RoundCard round={one} />{/each}
+		</ul>
+	{:else if !MEMBER_QUESTIONS}
+		<p class="p-card p-empty">No questions yet.</p>
+	{/if}
+	{#if MEMBER_QUESTIONS}
 	{#if asking}
 		<form class="p-card ask" on:submit|preventDefault={ask}>
 			<header><h2>Ask a question</h2></header>
@@ -240,14 +226,11 @@
 				</section>
 			</div>
 		</div>
-
+	{/if}
 	{/if}
 
 <style>
-	.sets { display: flex; gap: 4px; margin: -4px 0 16px; }
-	.sets button { height: 30px; padding: 0 12px; border: 0; border-radius: 6px; background: none; color: var(--maia-muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-	.sets button:hover { color: var(--maia-ink); }
-	.sets button[aria-selected='true'] { background: var(--p-hover); color: var(--maia-ink); }
+	.sets { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; margin: 0 0 20px; padding: 0; }
 	.ask { max-width: 720px; margin-bottom: 20px; }
 	.askrow { display: grid; grid-template-columns: 220px 200px; gap: 16px; }
 	.askbuttons { display: flex; gap: 8px; }
