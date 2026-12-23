@@ -86,11 +86,12 @@ test('answering, hiding others until it closes, and settling', () => {
 });
 
 test('fellows and members have the rounds, and the rest of the forum stays closed to them', () => {
-	for (const role of ['fellow', 'member']) {
+	const one = role => seed().people.find(p => p.role === role);
+	for (const role of ['fellow', 'member'].map(one)) {
 		assert.ok(!notOpen(role, '/portal/forum/') && !notOpen(role, '/portal/forum'));
-		for (const path of ['/portal/forum/some-post/', '/portal/people/', '/portal/meet/']) assert.ok(notOpen(role, path), `${role} ${path}`);
+		for (const path of ['/portal/forum/some-post/', '/portal/people/', '/portal/meet/']) assert.ok(notOpen(role, path), `${role.role} ${path}`);
 	}
-	for (const path of ['/portal/forum/some-post/', '/portal/people/']) assert.ok(!notOpen('organizer', path));
+	for (const path of ['/portal/forum/some-post/', '/portal/people/']) assert.ok(!notOpen(one('organizer'), path));
 	const d = { ...seed(), forecasts: [] };
 	const now = new Date(Date.parse(ROUNDS[0].closes) - 864e5);
 	const person = d.people.find(p => p.role === 'fellow');

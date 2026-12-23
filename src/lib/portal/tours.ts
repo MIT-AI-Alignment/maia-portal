@@ -11,8 +11,8 @@ export const TOURS: Tour[] = [
 		id: 'dashboard', on: path => path === '/portal/',
 		steps: [
 			{ at: '.home .upcoming', title: 'Upcoming', text: 'The next events and anything due, with who is going and where to sign up.' },
-			{ at: '.p-main .feed', title: 'Feed', text: 'Project updates, past events, forum posts and forecasts, newest first. Keep scrolling for older ones.' },
-			{ at: side('/portal/projects/'), title: 'Projects', text: 'Every project at MAIA, with yours first.' },
+			{ at: '.p-main .feed', title: 'Feed', text: 'What happened at MAIA, newest first. Keep scrolling for older ones.' },
+			{ at: side('/portal/projects/'), title: 'Projects', text: 'What MAIA is working on.' },
 			{ at: '.p-user', title: 'Account', text: 'Your bio, year, course and contact details, your check-in QR code, and Sign out at the bottom.' },
 			{ at: '[data-tour="guide"]', title: 'Guide', text: 'Opens this walkthrough for the page you are on.' }
 		]
@@ -21,8 +21,8 @@ export const TOURS: Tour[] = [
 		id: 'projects', on: (path, search) => path === '/portal/projects/' && !search.get('view'),
 		steps: [
 			{ at: '.p-main .cards li, .p-main ul li .card', title: 'Project card', text: 'What it is and who is on it. Click the name to open the project.' },
-			{ at: '[data-tour="help"]', title: 'Help out', text: 'Anyone at MAIA can help with a project. Exec read the form and get back to you.' },
-			{ at: '.p-head .p-btn.primary', title: 'Propose a project', text: 'Anyone can propose one. An exec approves it before it appears.' }
+			{ at: '[data-tour="help"]', title: 'Help out', text: 'Offer to help with a project. Exec read the form and get back to you.' },
+			{ at: '.p-head .p-btn.primary', title: 'Propose a project', text: 'Any organizer can propose one. An exec approves it before it appears.' }
 		]
 	},
 	{
@@ -132,7 +132,7 @@ export const TOURS: Tour[] = [
 		id: 'history', on: (path, search) => path === '/portal/account/' && search.get('tab') === 'history',
 		steps: [
 			{ at: '.p-main .term', title: 'Terms', text: 'Newest first. The current term is marked “now”.' },
-			{ at: '.p-main .entry', title: 'Entries', text: 'One for each project, role or term of AISF. Click one to see its details and a button that opens its page.' }
+			{ at: '.p-main .entry', title: 'Entries', text: 'One for each program, and one for the events you were at that term. Click one to see its details.' }
 		]
 	},
 	{

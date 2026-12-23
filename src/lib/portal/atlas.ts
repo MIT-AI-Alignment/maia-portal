@@ -29,6 +29,7 @@ import { running } from './activity.ts';
 import { isMeeting, seesMeetings } from './meetings.ts';
 import { TOPICS } from './topics.ts';
 import { organizersOf, photoFolder, seats, sectionPlace, signupOf, takesPhotos } from './events.ts';
+import { insider } from './opening.ts';
 import { notices, type Deed } from './notices.ts';
 import { can, directsAisf, isExample, type Database, type NoticeKind, type Person, type PortalEvent } from './model.ts';
 
@@ -318,6 +319,8 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 		if (project.status !== 'active' || project.tool || isExample(project.id)) continue;
 		for (const id of project.contributorIds) {
 			if (id === project.proposedBy) continue;
+			// The page it opens is for organizers and exec (opening.ts).
+			if (!insider(people.get(id))) continue;
 			add(people.get(id), {
 				key: `joined:${project.id}:${id}`, news: true, kind: 'requests', href: `/portal/projects/${project.id}/`, action: 'Open project',
 				text: `You are now on ${project.name}${project.leadIds.length ? `, led by ${listed(project.leadIds)}` : ''}.`
@@ -329,7 +332,7 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 	for (const project of d.projects) {
 		if (project.status !== 'active' || isExample(project.id)) continue;
 		for (const entry of project.log) {
-			if (!entry.id.startsWith('quiet-') || !project.inactiveIds.includes(entry.authorId)) continue;
+			if (!entry.id.startsWith('quiet-') || !project.inactiveIds.includes(entry.authorId) || !insider(people.get(entry.authorId))) continue;
 			add(people.get(entry.authorId), {
 				key: `quiet:${entry.id}`, news: true, kind: 'projectUpdate', href: `/portal/projects/${project.id}/`, action: 'Mark myself active',
 				do: { name: 'setProjectActive', args: [project.id, true], done: `You are active on ${project.name} again.` },

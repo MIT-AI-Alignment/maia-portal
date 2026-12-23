@@ -6,12 +6,12 @@ import { ALL_MEMBERS, kindFor, kindOf } from './events.ts';
 import { shortDay } from './format.ts';
 import { EVENT_KINDS, can, isExample, type Database, type Feedback, type Person, type PortalEvent, type Project } from './model.ts';
 import { heartButton } from './hearts.ts';
-import { onProject } from './projects.ts';
+import { canSeeProject, onProject } from './projects.ts';
 
 /** A project's feedback is read by the people on it, exec and whoever signed it; an event's by everyone who can see the event. */
 export function readsFeedback(d: Pick<Database, 'projects' | 'events'>, item: Feedback, person: Person): boolean {
 	if (item.authorId === person.id) return true;
-	if (item.projectId) return can(person.role, 'approvals') || d.projects.some(p => p.id === item.projectId && onProject(p, person.id));
+	if (item.projectId) return can(person.role, 'approvals') || d.projects.some(p => p.id === item.projectId && onProject(p, person.id) && canSeeProject(p, person));
 	const event = d.events.find(e => e.id === item.eventId);
 	return canSee(event?.kind === 'meeting' ? 'members' : event?.audience ?? item.audience ?? 'exec', person.role);
 }

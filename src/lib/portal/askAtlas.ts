@@ -16,9 +16,9 @@ import { rank, shortTerm } from './history.ts';
 import { decided } from './memberApps.ts';
 import { ROLES, can, currentWeek, directsAisf, isExample, slackUrl, roleLabel, standing, type Database, type Feedback, type Person, type PortalEvent, type Project } from './model.ts';
 import { PORTAL_FORMS } from './portalForms.ts';
-import { automatic, canSeeProject, channelsOf, leadsProject, onProject } from './projects.ts';
+import { automatic, canSeeProject, channelsOf, helpForm, leadsProject, onProject } from './projects.ts';
 import { hasPulse, pulseName, pulseNow, pulses } from './pulse.ts';
-import { notOpen } from './opening.ts';
+import { PROJECTS_OPEN, notOpen } from './opening.ts';
 import { stageOf } from './reviewStage.ts';
 import { overTime, semesterName, type Asked } from './atlasHistory.ts';
 import { admin, aisfApplications, aisfFellows, aisfRatings, eventPeople, forum, hours, meetups, memberMeetings, profile, recentActivity, type Ask, type Extra } from './atlasPages.ts';
@@ -77,7 +77,7 @@ export const formLines = (origin: string) => FORMS.map(form => {
 		const options = field.options && field.options.length <= 6 ? ` (${field.options.join(' / ')})` : '';
 		return `${field.label}${options}${field.optional ? ' [optional]' : ''}`;
 	});
-	return `- ${form.label}: ${form.about}. ${form.members ? 'For members, organizers and exec.' : 'For anyone in the portal.'} ${url}${asks?.length ? `\n  It asks for: ${asks.join('; ')}` : ''}`;
+	return `- ${form.label}: ${form.about}. ${form.url === helpForm() && !PROJECTS_OPEN ? 'For organizers and exec for now. It opens to everyone else soon, which will be announced on Slack.' : form.members ? 'For members, organizers and exec.' : 'For anyone in the portal.'} ${url}${asks?.length ? `\n  It asks for: ${asks.join('; ')}` : ''}`;
 }).join('\n');
 
 const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
@@ -224,7 +224,7 @@ function projects(d: Database, person: Person, scope: Scope, origin: string, wan
 /** People by name, role or title, and in full when a name fits only a few. */
 function people(ask: Ask): string {
 	const { d, person, origin, name: wanted = '' } = ask;
-	if (notOpen(person.role, '/portal/people/')) return 'The directory is not open to them yet.';
+	if (notOpen(person, '/portal/people/')) return 'The directory is not open to them yet.';
 	if (!d.people.length) return 'The directory is not looked up in this channel. Ask in a direct message.';
 	const roster = d.people.filter(p => !isExample(p.id) && !p.unlisted && !p.name.includes('@'));
 	const query = wanted.trim().toLowerCase();

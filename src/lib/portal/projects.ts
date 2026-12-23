@@ -1,6 +1,6 @@
 // Who can see a project, who is on it, and who owes it an update.
-import { NUDGE_DAYS, VISIBILITY, can, isAffiliate, standing } from './model.ts';
-import { PORTAL_FORMS } from './portalForms.ts';
+import { NUDGE_DAYS, VISIBILITY, can } from './model.ts';
+import { PROJECTS_OPEN, insider } from './opening.ts';
 import type { LogEntry, Person, Project, SlackChannel } from './model.ts';
 
 export const onProject = (project: Project, personId: string) =>
@@ -59,17 +59,18 @@ export const contactOf = (project: Project) => (project.contactId && project.lea
 export const pagesFor = (project: Project, person: Person) =>
 	leadsProject(project, person) ? project.pages : project.pages.filter(page => !page.leadsOnly);
 
-/** Layers of access: people on a project and exec always see all of it; members and organizers see all of every live project, except
- * one marked exec-only or private before projects lost their settings. A proposal is seen only by exec and whoever proposed it.
- * Fellows see less of a project they are not on (`listsProject`). */
+/** All of a project (its hours, activity, pages, Slack channel and Drive folder) is for organizers and exec only, whoever is on it
+ * (David, 23 Dec 2026). Organizers see all of every live project, except one marked exec-only or private before projects lost their
+ * settings. A proposal is seen only by exec and whoever proposed it. Everyone else sees at most what `listsProject` allows. */
 export function canSeeProject(project: Project, person: Person): boolean {
+	if (!insider(person)) return false;
 	if (onProject(project, person.id)) return true;
 	const undecided = project.status === 'proposed' || project.status === 'declined';
 	if (can(person.role, 'approvals')) return true;
 	if (undecided) return project.proposedBy === person.id;
 	if (project.visibility === 'private') return false;
 	if (project.visibility === 'exec') return false;
-	return can(person.role, 'projects');
+	return true;
 }
 
 /** A project's Overview: its notes page called Overview, shown at the top of the project rather than as a page of its own. */
@@ -80,18 +81,13 @@ export const otherPages = (project: Project, person: Person) => pagesFor(project
 /** A project a team works on, rather than a program people take part in or one that only counts facilitated sessions. */
 export const isTeam = (project: Project) => !project.tool || project.tool === 'applications' || (project.tool === 'aisf' && !!project.parts?.length);
 
-/** Whether a project is listed for this person at all. Fellows are shown every live project: what it is, who is on it and its
- * updates, without its hours, activity, pages, Slack channel or Drive folder (view.ts). Programs, and a project that only counts AISF sessions, are left out. */
-export const listsProject = (project: Project, person: Person) =>
-	canSeeProject(project, person) || (project.status === 'active' && project.visibility !== 'exec' && project.visibility !== 'private' && isTeam(project));
+/** Whether a project is listed for this person at all. Fellows, members and affiliates are shown none until projects open to them
+ * (`open`, opening.ts). Then they get every live one: what it is, who is on it and its updates, without its hours, activity, pages,
+ * Slack channel or Drive folder (view.ts), and with no page of its own to open. Programs, and a project that only counts AISF sessions, are left out. */
+export const listsProject = (project: Project, person: Person, open = PROJECTS_OPEN) =>
+	canSeeProject(project, person) || (open && project.status === 'active' && project.visibility !== 'exec' && project.visibility !== 'private' && isTeam(project));
 
-/** Who is told that they can help: everyone who is not an organizer or exec, affiliates included. */
-export const mayHelp = (person: Person) => !can(person.role, 'register') || isAffiliate(person.role, standing(person));
-/** Active members and up ask a project's leads to join it. Fellows and affiliates fill in the organizing interest form, which goes to exec. */
-export const asksLeads = (person: Person) => can(person.role, 'projects') && !isAffiliate(person.role, standing(person));
-/** Whether that form is on the portal. Its buttons stay off until it is. */
-export const HELP_OPEN = 'organizing' in PORTAL_FORMS;
-/** The organizing interest form, with a project already ticked when one is given. */
+/** The organizing interest form, with a project already chosen when one is given. Where fellows, members and affiliates ask to join one. */
 export const helpForm = (project?: Project) => `/portal/forms/organizing/${project ? `?project=${encodeURIComponent(project.id)}` : ''}`;
 
 /** Who a project is for, in words. */

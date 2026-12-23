@@ -28,7 +28,7 @@
 	import { runsAisf } from '$lib/portal/aisf';
 	import { PROJECT_FACTS, can, runsOperations, slackId, slackUrl, type LogEntry } from '$lib/portal/model';
 	import { SESSION_HOURS, activity } from '$lib/portal/activity';
-	import { HELP_OPEN, ICON_COLUMNS, PROJECT_ICONS, asksLeads, MOVED, automatic, canSeeProject, channelsOf, contactOf, editsEntry, heartOf, helpForm, leadsProject, listsProject, mayHelp, onProject, otherPages, overviewOf, pagesFor, placeLine } from '$lib/portal/projects';
+	import { ICON_COLUMNS, PROJECT_ICONS, MOVED, automatic, canSeeProject, channelsOf, contactOf, editsEntry, heartOf, leadsProject, onProject, otherPages, overviewOf, pagesFor, placeLine } from '$lib/portal/projects';
 	import { dayKey, shortDay } from '$lib/portal/format';
 	import Heart from '$lib/portal/components/Heart.svelte';
 	import ProjectStatus from '$lib/portal/components/ProjectStatus.svelte';
@@ -43,9 +43,8 @@
 	$: project = $db.projects.find(p => p.id === $page.params.id);
 	// A project folded into another opens there, on the same page of it.
 	$: if (browser && !project && MOVED[$page.params.id ?? '']) goto(`/portal/projects/${MOVED[$page.params.id ?? '']}/${$page.url.search}${$page.url.hash}`, { replaceState: true });
-	// Everyone sees what a live project is, who is on it and its updates; `inside` is the rest (hours, activity, pages, links).
-	$: visible = !!project && listsProject(project, person);
-	$: inside = !!project && canSeeProject(project, person);
+	// Organizers and exec only (opening.ts).
+	$: visible = !!project && canSeeProject(project, person);
 	$: stepped = !!project?.inactiveIds.includes(person.id);
 	// Under the name: only what is out of the ordinary, an archived or undecided project, or that you are inactive on it.
 	$: headNote = project ? [project.status === 'closed' ? 'Archived' : project.status === 'active' ? '' : project.status === 'proposed' ? 'Proposed' : 'Declined', stepped ? (project.status === 'active' ? 'You are inactive' : 'you are inactive') : ''].filter(Boolean).join(', ') : '';
@@ -72,9 +71,9 @@
 
 	// Every page this person may see, Overview included (the leads' settings list them all);
 	// the Overview is shown at the top of the project, the others open on their own.
-	$: pages = project && inside ? pagesFor(project, person) : [];
+	$: pages = project && visible ? pagesFor(project, person) : [];
 	$: overview = project ? pages.find(item => item === overviewOf(project!)) : undefined;
-	$: others = project && inside ? otherPages(project, person) : [];
+	$: others = project && visible ? otherPages(project, person) : [];
 	$: current = others.find(item => item.id === $page.url.searchParams.get('page'));
 	// A program kept as a project (Doing Good in the Age of AGI) has an Operations tab with its food, for the Operations title and exec.
 	$: operates = !!project && project.tool === 'activity' && runsOperations(person);
@@ -108,8 +107,8 @@
 	$: contact = project ? contactOf(project) : undefined;
 	// The Slack channel (a link once its id is known) and the Drive folder, each shown only when a lead has filled it in.
 	// A project with roles can have a channel for each as well.
-	$: channels = project && inside ? channelsOf(project) : [];
-	$: folder = inside ? project?.facts?.drive : undefined;
+	$: channels = project && visible ? channelsOf(project) : [];
+	$: folder = visible ? project?.facts?.drive : undefined;
 	// Bumped when a change is cancelled, so the dropdown goes back to what is stored.
 	let redo = 0;
 	async function archive() {
@@ -256,9 +255,7 @@
 				{:else if lead && project.status === 'active'}
 					<button title="Archive the project for everyone. Its activity is kept. You are asked to confirm." type="button" class="p-btn danger" on:click={archive}><i class="fa-solid fa-box-archive" aria-hidden="true"></i>Archive project</button>
 				{/if}
-				{#if !mine && mayHelp(person) && !asksLeads(person) && HELP_OPEN && project.status === 'active'}
-					<a class="p-btn primary" href={helpForm(project)} title="Tell exec you want to help with {project.name}">Help with this project</a>
-				{:else if !mine && inside && (asksLeads(person) || !mayHelp(person)) && project.status === 'active'}
+				{#if !mine && project.status === 'active'}
 					{#if asked}
 						<button title="Take back your request to join" type="button" class="p-btn" aria-pressed="true" on:click={() => askToJoin(project.id)}>Withdraw request</button>
 					{:else}
@@ -346,11 +343,11 @@
 							{#key overview.id}<PageView bare bind:writing={writingOverview} {project} page={overview} edit={mine || lead} {lead} onRemoved={() => undefined} />{/key}
 						{/if}
 						<!-- Where the project talks and keeps its files, and its own links, under the text. -->
-						{#if !editingAbout && (channels.length || folder || (inside && project.links.length))}
+						{#if !editingAbout && (channels.length || folder || project.links.length)}
 							<dl class="facts">
 								{#if channels.length}<div><dt>{channels.length > 1 ? 'Slack channels' : PROJECT_FACTS.slack}</dt>{#each channels as channel (channel.name)}<dd><SlackLink name={channel.name} id={channel.id} /></dd>{/each}</div>{/if}
 								{#if folder}<div><dt>{PROJECT_FACTS.drive}</dt><dd><a class="p-link" href={folder} target="_blank" rel="noopener">Open folder</a></dd></div>{/if}
-								{#each inside ? project.links : [] as link}<div><dt>{rsvpHost(link.url) || 'Link'}</dt><dd><a class="p-link" href={link.url} target="_blank" rel="noopener" title="Open {link.label} on {rsvpHost(link.url) || 'its site'}">{link.label}</a></dd></div>{/each}
+								{#each project.links as link}<div><dt>{rsvpHost(link.url) || 'Link'}</dt><dd><a class="p-link" href={link.url} target="_blank" rel="noopener" title="Open {link.label} on {rsvpHost(link.url) || 'its site'}">{link.label}</a></dd></div>{/each}
 							</dl>
 						{/if}
 					</div>
@@ -359,7 +356,7 @@
 
 			{#if project.status !== 'proposed' && project.status !== 'declined' && (hasPulse(project) || project.pulse?.length)}{#key project.id}<ProjectStatus {project} {person} />{/key}{/if}
 
-			<div class="activity" class:one={!inside && !sessions.length}>
+			<div class="activity">
 				<div class="p-stack">
 				<section class="p-card">
 					<header><h2>People</h2><span class="p-muted">{members.length}</span></header>
@@ -369,7 +366,7 @@
 								<Avatar id={member.id} name={name(member.id)} />
 								<span class="grow">{#if member.id === contact}<span class="contact" title="Point of contact"><Who id={member.id} /></span>{:else}<Who id={member.id} />{/if}</span>
 								<span class="state p-muted">{member.inactive ? 'Inactive' : ''}</span>
-								{#if inside}<span class="p-num sum">{byPerson.get(member.id) ?? 0} h</span>{/if}
+								<span class="p-num sum">{byPerson.get(member.id) ?? 0} h</span>
 								{#if lead && parts.length}
 									{#key redo}<Select small multiple joiner=" & " value={held(member.id)} placeholder="Contributor" options={[ROLES[0], ...(member.place === 'lead' ? [] : parts.map(part => ({ value: part.id, label: part.name }))), ...(member.place === 'lead' && member.id !== contact ? [CONTACT] : []), ROLES[2]]} label="Roles of {name(member.id)} on the project" on:change={event => setHeld(member.id, [event.detail].flat().map(String))} />{/key}
 								{:else if lead}
@@ -440,7 +437,7 @@
 						</form>
 					{/if}
 
-					{#if inside}<section class="p-card stream">
+					<section class="p-card stream">
 						<header><h2>Activity</h2></header>
 						<ul style:--dates={dates}>
 							{#each stream as item (item.id)}
@@ -469,7 +466,7 @@
 							{/each}
 						</ul>
 						{#if entries.length > stream.length}<div class="p-pad more"><button title="Show every entry. Only the latest 30 are listed now." type="button" class="p-btn small" on:click={() => (all = true)}>Show all {entries.length}</button></div>{/if}
-					</section>{/if}
+					</section>
 				</div>
 			</div>
 		{/if}
@@ -486,7 +483,6 @@
 	.icons button:hover { background: var(--p-hover); color: var(--maia-ink); }
 	.icons button.on { border-color: var(--maia-accent); color: var(--maia-accent); }
 	.activity { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
-	.activity.one { grid-template-columns: minmax(0, 1fr); }
 	.member { display: flex; align-items: center; gap: 10px; }
 	.grow { flex: 1; min-width: 0; }
 	.place { width: 110px; }

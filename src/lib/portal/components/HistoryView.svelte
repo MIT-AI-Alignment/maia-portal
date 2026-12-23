@@ -13,6 +13,7 @@
 	import { WEEK_TOPICS } from '$lib/portal/aisf';
 	import { facilitated, fellowWeeks, pastAisf, rank, shortTerm, termOf } from '$lib/portal/history';
 	import { MEETINGS_PER_MONTH, isMeeting, lastMonths, monthRecord } from '$lib/portal/meetings';
+	import { insider } from '$lib/portal/opening';
 	import { onProject } from '$lib/portal/projects';
 	import { WEEKDAYS, clock, dayKey, shortDay } from '$lib/portal/format';
 
@@ -99,7 +100,7 @@
 				list.push({
 					id: `program:${program.id}:${when}`, term: when, icon: program.icon, title: program.name, meta: events.length ? plural(events.length, 'session') : '',
 					lines: [program.leadIds.includes(p.id) ? 'Facilitator' : 'Participant', ...recent(events)],
-					href: `/portal/projects/${program.id}/`, go: 'Go to program page', events
+					href: insider(reader) ? `/portal/projects/${program.id}/` : undefined, go: 'Go to program page', events
 				});
 			}
 		}

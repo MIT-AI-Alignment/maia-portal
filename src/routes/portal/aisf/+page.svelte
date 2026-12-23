@@ -15,6 +15,7 @@
 	import Feedback from './Feedback.svelte';
 	import Insights from './Insights.svelte';
 	import FoodList from '$lib/portal/components/FoodList.svelte';
+	import { pastAisf, shortTerm } from '$lib/portal/history';
 	import { WEEKDAYS, clock } from '$lib/portal/format';
 
 	// Fellows see their own cohort. Facilitators and exec see the whole fellowship: Attendance,
@@ -28,6 +29,7 @@
 	$: askedTab = $page.url.searchParams.get('tab') ?? '';
 	$: wanted = ['cohorts', 'people', 'sessions'].includes(asked) ? 'attendance' : asked;
 	$: lead = leadsAisf($db, person);
+	$: past = pastAisf(person);
 	$: tab = tabs.some(item => item.id === wanted) ? wanted : aisfHome($db, person);
 	// Facilitators' view of their fellows' membership applications moved to Applications.
 	$: if (asked === 'membership') goto('/portal/membership/', { replaceState: true });
@@ -108,8 +110,18 @@
 			{:else if tab === 'insights'}<Insights />
 			{:else if tab === 'operations'}<FoodList {sittings} empty="No cohorts this term." />
 			{:else}
+				<div class="p-stack">
+				{#if past.length}
+					<section class="p-card">
+						<header><h2>Your earlier terms</h2></header>
+						<ul class="p-list">
+							{#each past as item}<li class="p-row"><span>{item.what}{#if item.cohort}<span class="p-small p-muted">, cohort {item.cohort}</span>{/if}</span><span class="p-muted">{shortTerm(item.when ?? '')}</span></li>{/each}
+						</ul>
+					</section>
+				{/if}
 				<div class="p-card p-pad">
 					<p>You are not in a cohort this term. The <a class="p-link" href="/aisf/">curriculum</a> is public.</p>
+				</div>
 				</div>
 			{/if}
 		</div>

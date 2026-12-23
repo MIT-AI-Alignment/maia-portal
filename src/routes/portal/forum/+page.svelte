@@ -18,7 +18,7 @@
 	const asked = $page.url.searchParams.get('tab');
 	let tab: Tab = asked === 'polls' || asked === 'forecasts' ? asked : 'posts';
 	// Fellows and members have the forecasting rounds only, until the rest opens to them.
-	$: roundsOnly = notOpenFor($me?.role);
+	$: roundsOnly = notOpenFor($me);
 	let askingPoll = false;
 	let askingQuestion = false;
 	const nowIso = new Date().toISOString();

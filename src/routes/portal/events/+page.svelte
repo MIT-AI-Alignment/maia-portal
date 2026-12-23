@@ -11,6 +11,7 @@
 	import { dayKey, daySpan, longDay, plusDays, relativeDay, shortDay, weekOf } from '$lib/portal/format';
 	import EventCalendar from '$lib/portal/components/EventCalendar.svelte';
 	import EventRow from '$lib/portal/components/EventRow.svelte';
+	import { insider } from '$lib/portal/opening';
 	import { addsEvents } from '$lib/portal/events';
 	import { pulseEvents } from '$lib/portal/pulse';
 	import { editing } from '$lib/portal/eventEdit';
@@ -27,7 +28,7 @@
 
 	$: person = $me!;
 	// The dates project updates are due sit among the events, for everyone who sees projects.
-	$: schedule = [...scheduleFor($db, person, data.calendar), ...(can(person.role, 'projects') ? pulseEvents($db.projects, person) : [])].sort((a, b) => a.start.localeCompare(b.start));
+	$: schedule = [...scheduleFor($db, person, data.calendar), ...(insider(person) ? pulseEvents($db.projects, person) : [])].sort((a, b) => a.start.localeCompare(b.start));
 	$: upcoming = schedule.filter(event => (event.end ?? event.start) >= nowIso);
 	$: past = schedule.filter(event => event.source !== 'updates' && (event.end ?? event.start) < nowIso).reverse();
 	$: going = new Set(schedule.filter(event => ($db.rsvps[event.id] ?? []).includes(person.id) || event.source === 'aisf').map(event => event.id));

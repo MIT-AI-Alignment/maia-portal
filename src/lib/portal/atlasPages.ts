@@ -300,7 +300,7 @@ export function recentActivity(ask: Ask): string {
 export function forum({ d, person, scope, origin, now, name }: Ask): string {
 	if (!inside(scope)) return ELSEWHERE;
 	// Fellows and members have the forecasting rounds only (opening.ts).
-	const all = !notOpenFor(person.role);
+	const all = !notOpenFor(person);
 	const who = nameIn(d);
 	const wanted = name?.trim().toLowerCase();
 	const about = (id: string) => ({ comments: d.comments.filter(c => c.postId === id), notes: d.annotations.filter(a => a.postId === id && a.note) });
@@ -345,7 +345,7 @@ export function forum({ d, person, scope, origin, now, name }: Ask): string {
 /** One-on-ones, pairing rounds and Big/Little. The asker's own one-on-ones and thanks only in a direct message. */
 export function meetups({ d, person, scope, origin, now }: Ask): string {
 	if (!inside(scope)) return ELSEWHERE;
-	if (notOpen(person.role, '/portal/meet/')) return 'Meetups are not open to them yet.';
+	if (notOpen(person, '/portal/meet/')) return 'Meetups are not open to them yet.';
 	const who = nameIn(d);
 	const live = d.people.filter(p => !isExample(p.id));
 	const families = live.filter(p => live.some(one => one.bigId === p.id));

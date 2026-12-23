@@ -9,6 +9,7 @@
 	import Who from '$lib/portal/components/Who.svelte';
 	import { shortDay } from '$lib/portal/format';
 	import type { Project, Pulse } from '$lib/portal/model';
+	import { insider } from '$lib/portal/opening';
 	import { listsProject, placeLine } from '$lib/portal/projects';
 	import { PULSE_FROM, halfFor, hasPulse, pulseName, pulseNow } from '$lib/portal/pulse';
 	import { db, me, peopleById } from '$lib/portal/store';
@@ -58,7 +59,7 @@
 		<section>
 			<header>
 				<h2>{name}</h2>
-				{#if waiting.length}
+				{#if waiting.length && insider($me)}
 					<p class="p-small p-muted"><span class:p-warn={waiting[0].late}>{waiting[0].late ? 'Late' : `Due ${shortDay(waiting[0].due)}`}:</span>
 						{#each waiting as { project }, i (project.id)}{i ? ', ' : ' '}<a href="/portal/projects/{project.id}/#status" title="Open the updates of {project.name}">{project.name}</a>{/each}</p>
 				{/if}
@@ -70,7 +71,7 @@
 						{@const shownFaces = faces(project)}
 						{@const rest = crew(project).filter(id => !shownFaces.includes(id))}
 						<li class="p-card">
-							<h3><i class={project.icon} aria-hidden="true"></i><a class="p-cut" href="/portal/projects/{project.id}/#status" title="Open the updates of {project.name}">{project.name}</a></h3>
+							<h3><i class={project.icon} aria-hidden="true"></i>{#if insider($me)}<a class="p-cut" href="/portal/projects/{project.id}/#status" title="Open the updates of {project.name}">{project.name}</a>{:else}<span class="p-cut">{project.name}</span>{/if}</h3>
 							{#if crew(project).length}<div class="people"><Faces ids={shownFaces} peek label={(id, name) => `${name}, ${placeLine(project, id).toLowerCase()}`} />{#if rest.length}<span class="p-small p-muted" title={rest.map(id => $peopleById.get(id)?.name ?? 'Someone').join('\n')}>+{rest.length}</span>{/if}</div>{/if}
 							<div class="words" class:cut={!open.has(key)} class:over={long.has(key)} use:measure={key}><UpdateText text={item.text} /></div>
 							{#if long.has(key) && !open.has(key)}<button type="button" class="p-link p-small whole" title="Show the whole update" on:click={() => (open = new Set([...open, key]))}>Read more</button>{/if}

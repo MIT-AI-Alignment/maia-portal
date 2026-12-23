@@ -9,6 +9,8 @@
 	import { COURSES, COURSE_OPTIONS, YEARS } from '$lib/portal/courses';
 	import { BIO, PHONE, WHY_PHONE, phoneFormat, written } from '$lib/portal/profileFields';
 	import { classOf, plainYear } from '$lib/portal/studies';
+	import { HELP_SOON, formClosed, insider } from '$lib/portal/opening';
+	import { helpForm } from '$lib/portal/projects';
 	import { formsFor } from '$lib/portal/forms';
 	import { FOLDER_URL, bookUrl } from '$lib/portal/handbook';
 	import Select from '$lib/portal/components/Select.svelte';
@@ -122,8 +124,11 @@
 				: `${where === 'alum' ? 'Alum, fellow' : where === 'inactive' ? 'Affiliate, past fellow' : 'Fellow'}${application ? `, membership application ${application.status === 'pending' ? `submitted ${shortDay(application.at)}` : MEMBERSHIP[application.status].toLowerCase()}` : ''}`,
 			tone: where === 'active' ? 'ok' : 'muted'
 		},
-		{ label: 'Leading', value: leading.length ? '' : 'No projects', links: linksTo(leading), tone: 'muted' },
-		{ label: 'Contributing', value: contributing.length ? '' : 'No projects', links: linksTo(contributing), tone: 'muted' },
+		// Projects are the organizers' (opening.ts).
+		...(insider(person) ? [
+			{ label: 'Leading', value: leading.length ? '' : 'No projects', links: linksTo(leading), tone: 'muted' },
+			{ label: 'Contributing', value: contributing.length ? '' : 'No projects', links: linksTo(contributing), tone: 'muted' }
+		] : []),
 		{ label: 'Participating', value: participating.length ? '' : 'No programs', links: participating, tone: 'muted' }
 	] as { label: string; value: string; tone: Tone; links?: { label: string; href: string }[] }[];
 	// ?tab=history opens the History tab (old /portal/history/ links land here). Links sent before the
@@ -172,15 +177,17 @@
 	{:else if tab === 'forms'}
 		<div class="forms">
 			{#each formsFor(person.role) as form (form.url)}
-				<section class="p-card p-pad formcard">
+				{@const shut = form.url === helpForm() && formClosed(person, 'organizing')}
+				<section class="p-card p-pad formcard" class:shut aria-disabled={shut || undefined}>
 					<h3>
-						{#if form.url.startsWith('/')}
+						{#if shut}{form.label}
+						{:else if form.url.startsWith('/')}
 							<a href={form.url}>{form.label}</a>
 						{:else}
 							<a href={form.url} target="_blank" rel="noopener" title="Opens in a new tab">{form.label}</a>
 						{/if}
 					</h3>
-					<p class="p-small p-muted">{form.about}</p>
+					<p class="p-small p-muted">{shut ? HELP_SOON : form.about}</p>
 				</section>
 			{/each}
 		</div>
@@ -313,7 +320,9 @@
 	.formcard p { margin: 0; }
 	.formcard a { color: var(--maia-accent); text-decoration: none; }
 	.formcard a::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
-	.formcard:hover, .formcard:focus-within { border-color: var(--maia-accent); }
+	.formcard.shut { cursor: not-allowed; }
+	.formcard.shut h3 { color: var(--maia-muted); }
+	.formcard:not(.shut):is(:hover, :focus-within) { border-color: var(--maia-accent); }
 	.formcard:hover a { text-decoration: underline; text-underline-offset: 3px; }
 	.formcard a:focus-visible { outline: none; }
 	.formcard a:focus-visible::after { outline: 2px solid var(--maia-accent); outline-offset: 2px; }

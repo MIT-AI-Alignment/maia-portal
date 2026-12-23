@@ -9,6 +9,7 @@
 	import Select from '$lib/portal/components/Select.svelte';
 	import DateField from '$lib/portal/components/DateField.svelte';
 	import { dayKey } from '$lib/portal/format';
+	import { HELP_SOON, formClosed } from '$lib/portal/opening';
 	import { db, me } from '$lib/portal/store';
 	import { asked, FILE_LIMIT, FILES_MOST, fileType, mayFill, money, helpable, PORTAL_FORMS, problems, ticked, withProjects, type Answers, type FormField, type PortalForm } from '$lib/portal/portalForms';
 
@@ -17,7 +18,8 @@
 	const formOf = (name: string) => (Object.hasOwn(PORTAL_FORMS, name) ? PORTAL_FORMS[name] : null);
 	$: id = $page.params.form ?? '';
 	$: form = formOf(id);
-	$: open = form && mayFill(form, $me?.role) ? withProjects(form, $db.projects) : null;
+	$: closed = formClosed($me, id);
+	$: open = form && !closed && mayFill(form, $me?.role) ? withProjects(form, $db.projects) : null;
 	$: guest = !$me;
 
 	const blank = (of: PortalForm | null): Answers => Object.fromEntries((of?.fields ?? []).map(field => [field.id, field.start ?? '']));
@@ -177,7 +179,7 @@
 	{:else}<a class="p-back" href={guest ? '/portal/login/' : '/portal/account/?tab=forms'}><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>{guest ? 'Sign in' : 'Forms'}</a>{/if}
 	{#if !open}
 		<div class="p-head"><h1>{form?.title ?? 'No such form'}</h1></div>
-		<p class="p-muted">{form ? 'This form is for members.' : 'There is no form at this address.'}</p>
+		<p class="p-muted">{closed ? HELP_SOON : form ? 'This form is for members.' : 'There is no form at this address.'}</p>
 	{:else if done}
 		<div class="p-head"><h1>{form?.sent}</h1></div>
 		<section class="p-card" aria-live="polite">

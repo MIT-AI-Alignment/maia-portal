@@ -9,6 +9,7 @@
 	import { db, leaveFeedback, removeFeedback } from '../store';
 	import { shortDay } from '../format';
 	import { heardBy, readsFeedback, removesFeedback } from '../feedback';
+	import { insider } from '../opening';
 	import { FEEDBACK_LENGTH, type Feedback, type Person, type PortalEvent } from '../model';
 
 	/** The project or the event it is about. */
@@ -47,7 +48,9 @@
 	<form on:submit|preventDefault={send}>
 		<textarea class="p-input" aria-label="Your feedback" bind:value={words} maxlength={FEEDBACK_LENGTH} rows="2" required></textarea>
 		{#if problem}<p class="p-error" role="alert">{problem}</p>{/if}
-		{#if team}<p class="p-small p-muted slack">Also posted on Slack in {#if team.facts?.slack}<SlackLink name={team.facts.slack} id={team.facts.slackId} />{:else}the team’s channel{/if}</p>{/if}
+		{#if team}<p class="p-small p-muted slack">Also posted on Slack in {#if team.facts?.slack}<SlackLink name={team.facts.slack} id={team.facts.slackId} />{:else}the team’s channel{/if}</p>
+		<!-- Whoever isn't sent the projects (opening.ts) can't be told which channel, only that there may be one. -->
+		{:else if !insider(person)}<p class="p-small p-muted slack">May also be posted in the team’s Slack channel</p>{/if}
 		<div class="row">
 			<div class="as" class:anonymous={!named} role="radiogroup" aria-label="Send as">
 				<label class:on={named}><input type="radio" name="as-{about.projectId ?? about.event?.id}" value={true} bind:group={named} />Include my name</label>
