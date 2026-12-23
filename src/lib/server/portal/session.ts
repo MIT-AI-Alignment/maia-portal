@@ -44,7 +44,9 @@ export async function ensureExample(id: string) {
 		insert into portal.people (id, name, email, role, year, course, joined, active)
 		values (${id}, ${account.name}, ${`${id}@example.org`}, ${account.role}, '', '', ${new Date().toISOString().slice(0, 10)}, true)
 		on conflict (id) do nothing`;
-	if (id === NEWCOMER) await sql()`
+	if (id !== NEWCOMER) return;
+	await sql()`delete from portal.forecasts where "personId" = ${id}`;
+	await sql()`
 		update portal.people set bio = null, course = '', phone = null, photo = null, "contactEmail" = null, "inviteEmail" = null, interests = null, dismissed = null,
 			terms = ${sql().json({ member: [termName(memberTerm(dayKey(new Date())).term)] })}
 		where id = ${id}`;

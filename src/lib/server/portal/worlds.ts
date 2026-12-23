@@ -62,6 +62,8 @@ export function world(d: Database, examples: boolean): Database {
 		if (owned) out[name] = (d[name as keyof Database] as Row[]).filter(row => (owned as (r: Row) => boolean)(row) === examples);
 	}
 	const view = out as Database;
+	// A forecasting round's questions are nobody's, so the examples have them too, to answer among themselves.
+	if (examples) view.questions = d.questions.filter(q => ex(q.authorId) || (q.round && !q.authorId));
 	view.rsvps = splitMap(d.rsvps, examples);
 	view.checkins = splitMap(d.checkins, examples);
 	view.hearts = d.hearts && splitMap(d.hearts, examples);

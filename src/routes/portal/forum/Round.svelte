@@ -11,6 +11,7 @@
 	import DateField from '$lib/portal/components/DateField.svelte';
 	import RangeForecast from '$lib/portal/components/RangeForecast.svelte';
 	import RoundAnswers from '$lib/portal/components/RoundAnswers.svelte';
+	import RoundQuestion from '$lib/portal/components/RoundQuestion.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import { shortDay } from '$lib/portal/format';
 	import Explainer from './Explainer.svelte';
@@ -18,7 +19,6 @@
 	import { can, type Question } from '$lib/portal/model';
 	import { answerOf, closing, dayKeyOf, dayNumberOf, entrants, forecasters, inRound, roundBoard, settled, type Round } from '$lib/portal/rounds';
 	import { LEAST_CHANCE, MOST, signed } from '$lib/portal/scoring';
-	import { SOURCES } from '$lib/portal/rounds/welcome-2027';
 	import { db, me, peopleById, resolveQuestion } from '$lib/portal/store';
 
 	export let round: Round;
@@ -116,10 +116,7 @@
 		{#each listed as question (question.id)}
 			<article class="p-card" id={question.id}>
 				<div class="p-pad">
-					<div class="asks"><h3>{question.title}</h3><Heart on="question:{question.id}" /></div>
-					<p class="p-small detail">{question.detail}</p>
-					{#if question.today && !closed}<p class="p-small p-muted detail">{question.today}</p>{/if}
-					{#if SOURCES[question.id] && !closed}<p class="p-small sources">{#each SOURCES[question.id] as [name, url] (url)}<a class="p-link" href={url} target="_blank" rel="noopener">{name}</a>{/each}</p>{/if}
+					<RoundQuestion {question} {closed} />
 					{#if closed || settled(question)}<RoundAnswers {question} people={inAll} />{:else}<RangeForecast {question} />{/if}
 				</div>
 				{#if canSettle && closed}
@@ -183,11 +180,7 @@
 	.named { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin: 4px 0 16px; }
 	.name-of { margin: 0; font-size: 24px; font-weight: 600; text-transform: none; letter-spacing: -0.01em; }
 	.top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
-	.asks { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-	h3 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.35; text-transform: none; letter-spacing: 0; }
 	article { scroll-margin-top: 72px; }
-	.detail { margin: 6px 0 0; max-width: 70ch; }
-	.sources { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 6px 0 0; }
 	footer { display: flex; justify-content: flex-end; padding: 0 16px 10px; color: var(--maia-muted); }
 	details[open] { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 	summary { cursor: pointer; font-weight: 600; list-style: none; }

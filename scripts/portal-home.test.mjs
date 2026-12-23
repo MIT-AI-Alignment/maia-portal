@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { seed } from '../src/lib/portal/seed.ts';
 import { dues, posterOf, timeline } from '../src/lib/portal/home.ts';
-import { BIO_READ, NO_PHOTO, TOPICS_PICKED, afterSetup, confirmation, setupSteps, stepsLeft } from '../src/lib/portal/setup.ts';
+import { QUESTIONS } from '../src/lib/portal/rounds/welcome-2027.ts';
+import { ROUNDS } from '../src/lib/portal/rounds.ts';
+import { merge, world } from '../src/lib/server/portal/worlds.ts';
+import { BIO_READ, NO_PHOTO, TOPICS_PICKED, afterSetup, confirmation, roundAsked, setupRound, setupSteps, stepsLeft } from '../src/lib/portal/setup.ts';
 
 const d = seed();
 const someone = d.people.find(p => p.role === 'member');
@@ -77,6 +80,36 @@ test('the phone number is asked for but holds nobody on the setup page', () => {
 	assert.equal(steps.find(s => s.key === 'phone').done, false);
 	assert.deepEqual(stepsLeft(steps), []);
 	assert.deepEqual(stepsLeft(setupSteps(d, { ...ready, bio: '' }, [])).map(s => s.key), ['bio']);
+});
+
+test('whoever is still setting up answers the open forecasting round too, until it closes', () => {
+	const open = new Date(Date.parse(ROUNDS[0].closes) - 864e5), closed = new Date(Date.parse(ROUNDS[0].closes) + 1);
+	const ready = { ...someone, bio: 'I work on evals.', course: '6-3', dismissed: [BIO_READ, NO_PHOTO] };
+	const answers = QUESTIONS.map(q => ({ questionId: q.id, personId: someone.id, p: 0.5, at: '' }));
+	const step = (person, forecasts = [], now = open) => setupSteps({ questions: QUESTIONS, forecasts }, person, [], undefined, false, now).find(s => s.key === 'forecasts');
+	const asked = { ...ready, dismissed: [...ready.dismissed, roundAsked(ROUNDS[0])] };
+	// Finished before it was asked for: not sent back.
+	assert.equal(step(ready), undefined);
+	assert.equal(step({ ...ready, bio: '' }).done, false);
+	// With the rest done it still holds them, until every question has an answer.
+	assert.equal(step(asked).done, false);
+	assert.equal(step(asked, answers.slice(1)).done, false);
+	assert.equal(step(asked, answers).done, true);
+	assert.equal(step(asked, answers.map(f => ({ ...f, personId: 'another' }))).done, false);
+	assert.equal(step(asked, [], closed), undefined);
+	assert.equal(setupRound({ questions: QUESTIONS, forecasts: [] }, someone, closed), undefined);
+	assert.match(roundAsked(ROUNDS[0]), /^[a-z]+:[\w-]{1,80}$/i);
+});
+
+test('example accounts have the round’s questions and nobody’s answers but their own', () => {
+	const all = { ...d, questions: [...QUESTIONS, { ...QUESTIONS[0], id: 'asked', round: undefined, authorId: 'someone' }], forecasts: [{ questionId: QUESTIONS[0].id, personId: 'someone', p: 0.4, at: '' }] };
+	const seen = world(all, true);
+	assert.deepEqual(seen.questions.map(q => q.id), QUESTIONS.map(q => q.id));
+	assert.deepEqual(seen.forecasts, []);
+	const mine = { questionId: QUESTIONS[0].id, personId: 'example-newcomer', p: 0.6, at: '' };
+	const after = merge(all, { ...seen, questions: [], forecasts: [mine] }, true);
+	assert.deepEqual(after.questions, all.questions);
+	assert.deepEqual(after.forecasts, [...all.forecasts, mine]);
 });
 
 test('only an active member is told they are confirmed, with the term when it is their first', () => {

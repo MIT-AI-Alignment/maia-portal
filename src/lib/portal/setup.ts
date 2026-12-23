@@ -7,6 +7,7 @@ import { termName } from './involvement.ts';
 import { standing, type Database, type Person } from './model.ts';
 import { INTERESTS_OPEN } from './opening.ts';
 import { memberTerm } from './reviewCycle.ts';
+import { ROUNDS, progress, type Round } from './rounds.ts';
 
 export type Step = {
 	key: string;
@@ -29,10 +30,16 @@ export const BIO_READ = 'bio:confirmed';
 /** Recorded when someone saves the topics they want to hear about, even none. Asked of everyone once. */
 export const TOPICS_PICKED = 'topics:picked';
 
+/** The forecasting round people answer as they set up: the newest one still open, if any. */
+export const setupRound = (d: Pick<Database, 'questions' | 'forecasts'>, person: Pick<Person, 'id'>, now = new Date()): Round | undefined => ROUNDS.find(round => progress(d, person, round, now));
+/** Recorded when someone is here with other steps to do while a round is open, so the round is theirs to finish too. Whoever had
+ * finished setting up before the round was asked for never has it, and is not sent back. */
+export const roundAsked = (round: Round) => `forecasts:${round.id}`;
+
 /** `keepPhoto`: the photo step stays, ticked, for someone who has just done it. Otherwise whoever has a photo is not asked. */
-export function setupSteps(_d: Database, person: Person, calendars: { key: string; name: string; addUrl: string }[], topics = INTERESTS_OPEN, keepPhoto = false): Step[] {
+export function setupSteps(d: Pick<Database, 'questions' | 'forecasts'>, person: Person, calendars: { key: string; name: string; addUrl: string }[], topics = INTERESTS_OPEN, keepPhoto = false, now = new Date()): Step[] {
 	const dismissed = new Set(person.dismissed ?? []);
-	return [
+	const steps: Step[] = [
 		{ key: 'bio', title: 'Your bio', done: !!person.bio?.trim() && dismissed.has(BIO_READ), action: 'Save', confirm: BIO_READ },
 		{ key: 'major', title: 'Your major', done: person.course.split(', ').some(code => Object.hasOwn(COURSES, code)), action: 'Save' },
 		{ key: 'phone', title: 'Phone number', done: !!person.phone, action: 'Save', optional: true },
@@ -41,6 +48,10 @@ export function setupSteps(_d: Database, person: Person, calendars: { key: strin
 		...(!person.photo || keepPhoto ? [{ key: 'photo', title: 'Add a profile photo on Slack', done: !!person.photo || dismissed.has(NO_PHOTO), action: 'Open Slack', href: 'https://app.slack.com/client' }] : []),
 		...calendars.map((c): Step => ({ key: `calendar-${c.key}`, title: `${c.name} on your Google Calendar`, done: dismissed.has(`calendar:${c.key}`), action: 'Add', href: c.addUrl, confirm: `calendar:${c.key}` }))
 	];
+	const round = setupRound(d, person, now);
+	if (!round || !(dismissed.has(roundAsked(round)) || stepsLeft(steps).length)) return steps;
+	const { done, total } = progress(d, person, round, now)!;
+	return [...steps, { key: 'forecasts', title: `${round.name} forecasts`, done: done >= total, action: done ? 'Continue' : 'Start' }];
 }
 
 /** The steps still holding someone on the setup page. */

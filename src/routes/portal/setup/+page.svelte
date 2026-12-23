@@ -12,7 +12,9 @@
 	import TopicPill from '$lib/portal/components/TopicPill.svelte';
 	import { TOPIC_LIST, type Topic } from '$lib/portal/topics';
 	import { seesMeetings } from '$lib/portal/meetings';
-	import { BIO_READ, NO_PHOTO, TOPICS_PICKED, afterSetup, confirmation, setupSteps, stepsLeft } from '$lib/portal/setup';
+	import { BIO_READ, NO_PHOTO, TOPICS_PICKED, afterSetup, confirmation, roundAsked, setupRound, setupSteps, stepsLeft } from '$lib/portal/setup';
+	import { closing, progress } from '$lib/portal/rounds';
+	import Forecasts from './Forecasts.svelte';
 	import { db, dismissNotice, me, refresh, signOut, updateProfile } from '$lib/portal/store';
 	import { theme } from '$lib/stores/theme';
 
@@ -24,6 +26,9 @@
 	$: left = stepsLeft(steps).length;
 	$: done = required - left;
 	$: first = person.name.split(/\s+/)[0];
+	$: round = setupRound($db, person);
+	$: far = round && progress($db, person, round);
+	let forecasting = false;
 	// A link opened here: its row then asks whether it worked.
 	let opened = new Set<string>();
 	const open = (key: string) => (opened = new Set([...opened, key]));
@@ -98,6 +103,9 @@
 		looking = false;
 	}
 	onMount(() => {
+		// Someone still setting up answers the open round too. Looking through a real person's account records nothing on it.
+		const real = data.portal?.viewingAs && data.portal.viewingAs !== 'example-newcomer';
+		if (round && left && !real && !person.dismissed?.includes(roundAsked(round))) dismissNotice(roundAsked(round));
 		look();
 		const every = setInterval(look, LOOK_EVERY);
 		return () => clearInterval(every);
@@ -127,13 +135,16 @@
 			</div>
 			<ul class="steps">
 				{#each steps as step (step.key)}
-					<li class:done={step.done} class:tall={['bio', 'phone', 'topics'].includes(step.key) && !step.done}>
+					<li class:done={step.done} class:tall={(['bio', 'phone', 'topics'].includes(step.key) && !step.done) || (step.key === 'forecasts' && forecasting)}>
 						<span class="tick" aria-hidden="true">{#if step.done}<i class="fa-solid fa-check"></i>{/if}</span>
 						<span class="title">{step.title}{#if step.key === 'phone' && !step.done}{' '}<span class="p-muted">(optional but recommended)</span>{/if}<span class="sr-only">{step.done ? ', done' : ''}</span>
 							{#if step.key === 'phone' && !step.done}<span class="p-small p-muted note">{WHY_PHONE}</span>{/if}
 							{#if step.key === 'topics' && !step.done}<span class="p-small p-muted note">{seesMeetings(person) ? 'We’ll message you the day before a member meeting on one of these.' : 'Members get a message the day before a meeting on one of these.'}</span>{/if}
-							{#if step.key === 'photo' && !step.done}<span class="p-small p-muted note" role="status">{photoNote}</span>{/if}</span>
-						{#if step.done}
+							{#if step.key === 'photo' && !step.done}<span class="p-small p-muted note" role="status">{photoNote}</span>{/if}
+							{#if step.key === 'forecasts' && round && far}<span class="p-small p-muted note">{far.done} of {far.total} answered. You can change your answers later in the Forum. The card closes {closing(round)}.</span>{/if}</span>
+						{#if step.key === 'forecasts' && round}
+							{#if forecasting}<Forecasts {round} on:close={() => (forecasting = false)} />{:else}<span class="acts"><button type="button" class="p-btn small" class:primary={!step.done} on:click={() => (forecasting = true)}>{step.done ? 'Change' : step.action}</button></span>{/if}
+						{:else if step.done}
 							<!-- Nothing left to do on this one. -->
 						{:else if step.key === 'bio'}
 							<form class="write" on:submit|preventDefault={saveBio}>
