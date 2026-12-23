@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Feedback on a project, or comments on an event (feedback.ts): the box to write one, then the ones this person may
+	// Feedback on a project or an event (feedback.ts): the box to write one, then the ones this person may
 	// read, newest first. The name goes with it unless the box is unticked, and then it is not stored at all.
 	import { onDestroy } from 'svelte';
 	import Heart from './Heart.svelte';
@@ -25,7 +25,6 @@
 
 	$: list = $db.feedback.filter(item => (about.projectId ? item.projectId === about.projectId : item.eventId === about.event?.id) && readsFeedback($db, item, person));
 	$: shown = all ? list : list.slice(0, FIRST);
-	$: label = about.projectId ? 'Your feedback' : 'Your comment';
 
 	function send() {
 		const { id, title, start, audience } = about.event ?? ({} as Partial<PortalEvent>);
@@ -38,18 +37,18 @@
 		timer = setTimeout(() => (sent = false), 2000);
 	}
 	async function remove(item: Feedback) {
-		if (await confirm({ title: about.projectId ? 'Delete this feedback?' : 'Delete this comment?', text: 'It leaves the portal. The message in Slack stays.', yes: 'Delete', danger: true })) removeFeedback(item.id);
+		if (await confirm({ title: 'Delete this feedback?', text: 'It leaves the portal. The message in Slack stays.', yes: 'Delete', danger: true })) removeFeedback(item.id);
 	}
 </script>
 
 <div class="p-stack">
 	<form on:submit|preventDefault={send}>
-		<textarea class="p-input" aria-label={label} bind:value={words} maxlength={FEEDBACK_LENGTH} rows="2" required></textarea>
+		<textarea class="p-input" aria-label="Your feedback" bind:value={words} maxlength={FEEDBACK_LENGTH} rows="2" required></textarea>
 		{#if problem}<p class="p-error" role="alert">{problem}</p>{/if}
 		<div class="row">
 			<label class="check" title="Untick to send it anonymously. Your name is then not stored anywhere, so you can’t delete it later."><input type="checkbox" bind:checked={named} /><span>Include my name</span></label>
 			<button type="submit" class="p-btn small primary" class:done={sent} disabled={sent || !words.trim()} title={about.projectId ? 'The people on the project and exec read it here and in the team’s Slack channel' : 'Everyone who can see the event reads it here. The team that runs it also gets it in Slack.'}>
-				{#if sent}<i class="fa-solid fa-check" aria-hidden="true"></i>{about.projectId ? 'Sent' : 'Posted'}{:else}{about.projectId ? 'Send to the team' : 'Post comment'}{/if}
+				{#if sent}<i class="fa-solid fa-check" aria-hidden="true"></i>Sent{:else}{about.projectId ? 'Send to the team' : 'Send feedback'}{/if}
 			</button>
 		</div>
 	</form>

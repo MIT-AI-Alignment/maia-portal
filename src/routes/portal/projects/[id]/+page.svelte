@@ -371,7 +371,7 @@
 				{/if}
 
 				{#if project.status === 'active'}{#key project.id}<section class="p-card" id="feedback">
-					<header><h2>Feedback</h2></header>
+					<header><h2>Feedback and suggestions</h2></header>
 					<div class="p-pad"><FeedbackBox about={{ projectId: project.id }} {person} /></div>
 				</section>{/key}{/if}
 				</div>

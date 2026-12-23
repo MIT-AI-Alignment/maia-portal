@@ -1,4 +1,4 @@
-// Feedback on projects and comments on events. Anyone can leave them where they can see the project or event, with their
+// Feedback on projects and events. Anyone can leave them where they can see the project or event, with their
 // name or without. Without it nothing about the writer is stored or sent on, so nobody can look it up, exec and Atlas
 // included. Atlas posts each one in the team's Slack channel (server/portal/feedback.ts).
 import { canSee } from './actions.ts';
@@ -8,7 +8,7 @@ import { EVENT_KINDS, can, isExample, type Database, type Feedback, type Person,
 import { heartButton } from './hearts.ts';
 import { onProject } from './projects.ts';
 
-/** A project's feedback is read by the people on it, exec and whoever signed it; an event's comments by everyone who can see the event. */
+/** A project's feedback is read by the people on it, exec and whoever signed it; an event's by everyone who can see the event. */
 export function readsFeedback(d: Pick<Database, 'projects' | 'events'>, item: Feedback, person: Person): boolean {
 	if (item.authorId === person.id) return true;
 	if (item.projectId) return can(person.role, 'approvals') || d.projects.some(p => p.id === item.projectId && onProject(p, person.id));
@@ -41,7 +41,7 @@ const escaped = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt
 export function feedbackMessage(item: Feedback, about: { name: string; start?: string }, author: string | undefined, origin: string, hearts = false) {
 	const what = `*${escaped(about.name)}*${about.start ? ` (${shortDay(about.start)})` : ''}`;
 	const who = author && `*${escaped(author)}*`;
-	const head = item.projectId ? (who ? `${who} left feedback on ${what}` : `Anonymous feedback on ${what}`) : (who ? `${who} commented on ${what}` : `Anonymous comment on ${what}`);
+	const head = who ? `${who} left feedback on ${what}` : `Anonymous feedback on ${what}`;
 	const url = item.projectId ? `${origin}/portal/projects/${encodeURIComponent(item.projectId)}/#feedback` : `${origin}/portal/events/?comments=${encodeURIComponent(item.eventId!)}`;
 	return {
 		text: `${head.replace(/\*/g, '')}: ${escaped(item.text)}`,

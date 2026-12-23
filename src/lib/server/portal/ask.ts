@@ -177,7 +177,7 @@ const LOOK_UPS = Object.entries({
 	recent_activity: 'what people logged, newest first, the last two weeks unless given dates. name is a person or project.',
 	people: 'counts by role, or people by name, role (Exec, Organizer, Member, Fellow) or title. A name gives the profile: studies, bio, involvement by term, projects, AISF and meeting attendance, last visit.',
 	events: 'the next 60 days with event ids, or a period, or a word from the title as name, which also says who is going.',
-	past_events: 'the same for events already held, with who checked in, and with a name the comments people left. Nobody can tell who wrote an anonymous comment or piece of feedback, so never guess.',
+	past_events: 'the same for events already held, with who checked in, and with a name the feedback people left. Nobody can tell who wrote anonymous feedback, so never guess.',
 	member_meetings: 'member meetings coming and held, and which members are behind on them.',
 	aisf: 'cohorts, how many came each week, AISF applications and earlier terms.',
 	aisf_ratings: 'how fellows rated AISF each week, content and facilitation, over all and by cohort. With a cohort or facilitator as name, or a week, also what fellows wrote and the facilitators\' reflections. This is the measure of engagement and quality.',

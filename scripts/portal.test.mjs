@@ -1447,7 +1447,7 @@ test('dietary restrictions go to the person, Operations and exec, and Operations
 	assert.equal(cleared.people.find(p => p.id === 'emarch').dietary, undefined);
 });
 
-test('thanks reach the person thanked without a name unless the sender adds theirs, and Atlas passes them on', async () => {
+test('thanks always carry the sender\'s name, older ones sent without stay so, and Atlas passes them on', async () => {
 	const { reminders } = await import('../src/lib/portal/atlas.ts');
 	const d = seed();
 	const who = id => d.people.find(p => p.id === id);
@@ -1456,19 +1456,21 @@ test('thanks reach the person thanked without a name unless the sender adds thei
 	assert.equal(typeof ACTIONS.thank(act('emarch'), 'tlindq', ' '), 'string');
 	assert.equal(typeof ACTIONS.thank(act('emarch'), 'emarch', 'Well done me'), 'string');
 	const after = ACTIONS.thank(act('emarch'), 'hsato', 'Thanks for covering my session.');
-	assert.deepEqual(after.thanks[0], { id: 'new', toId: 'hsato', fromId: 'emarch', text: 'Thanks for covering my session.', named: undefined, at: '2026-12-03T12:00:00.000Z' });
-	// The person thanked is not told who; the sender keeps the record; nobody else is sent it, exec included.
+	assert.deepEqual(after.thanks[0], { id: 'new', toId: 'hsato', fromId: 'emarch', text: 'Thanks for covering my session.', named: true, at: '2026-12-03T12:00:00.000Z' });
+	// A page from before names were always sent cannot have its unnamed one sent with the name.
+	assert.equal(typeof ACTIONS.thank(act('emarch'), 'hsato', 'Thanks for covering.', false), 'string');
+	// The person thanked is told who; the sender keeps the record; nobody else is sent it, exec included.
 	const seen = me => view(after, after.people.find(p => p.id === me)).thanks.filter(t => t.id === 'new');
-	assert.equal(seen('hsato')[0].fromId, '');
+	assert.equal(seen('hsato')[0].fromId, 'emarch');
 	assert.equal(seen('emarch')[0].fromId, 'emarch');
 	assert.equal(seen('mokafor').length, 0);
-	// With a name added, the person thanked is told.
-	assert.equal(view(d, who('kmensah')).thanks.find(t => t.id === 't2').fromId, 'praman');
-	// Atlas tells the person, with the words and no name.
+	// One sent without a name, from before, still does not say who.
+	assert.equal(view(d, who('tlindq')).thanks.find(t => t.id === 't1').fromId, '');
+	// Atlas tells the person, with the words and the name.
 	const told = reminders(after, new Date('2026-12-03T12:00:00.000Z')).filter(r => r.key === 'thanks:new');
 	assert.equal(told.length, 1);
 	assert.equal(told[0].personId, 'hsato');
-	assert.match(told[0].text, /^Someone thanked you: “Thanks for covering my session.”$/);
+	assert.match(told[0].text, /^(?!Someone).+ thanked you: “Thanks for covering my session.”$/);
 	assert.equal(told[0].href, '/portal/account/?tab=appreciation');
 });
 

@@ -98,7 +98,7 @@ test('the Slack message says who and where, and its words cannot mention anyone'
 	assert.deepEqual(blocks[1].text, { type: 'plain_text', text: item.text, emoji: true });
 	assert.ok(!text.includes('<!channel>'));
 	const event = feedbackMessage({ id: 'f', eventId: 'a:b', text: 'x', at: '2026-12-22' }, { name: 'Talk', start: '2026-12-04T22:00:00Z' }, undefined, 'https://p').blocks;
-	assert.equal(event[0].text.text, 'Anonymous comment on *Talk* (Dec 4)');
+	assert.equal(event[0].text.text, 'Anonymous feedback on *Talk* (Dec 4)');
 	assert.equal(event[2].elements[0].url, 'https://p/portal/events/?comments=a%3Ab');
 });
 

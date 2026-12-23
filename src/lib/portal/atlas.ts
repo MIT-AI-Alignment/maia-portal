@@ -335,7 +335,7 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 		}
 	}
 
-	// Thanks someone left for you: the words, who from when they added their name, and where to thank someone in turn.
+	// Thanks someone left for you: the words, who from (unless it was sent without a name, before every one had it), and where to thank someone in turn.
 	for (const thanks of d.thanks) {
 		add(people.get(thanks.toId), {
 			key: `thanks:${thanks.id}`, heart: `thanks:${thanks.id}`, news: true, kind: 'thanks', href: '/portal/account/?tab=appreciation', action: 'See your appreciation',
