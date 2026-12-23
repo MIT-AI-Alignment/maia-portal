@@ -284,7 +284,9 @@ export function mergeApplication(fresh: MembershipApplication, known: Membership
 	const reviews = [
 		...fresh.reviews.filter(review => !kept.some(k => k.by === review.by) && !withdrawn.some(w => w.by === review.by)).map(review => {
 			const before = known?.reviews.find(k => k.by === review.by && sameReview(k, review));
-			return before ? { ...review, at: before.at } : review;
+			// The scores are only in the portal, so they stay whatever the reviewer's columns say.
+			const scores = known?.reviews.find(k => k.by === review.by)?.scores;
+			return { ...review, ...(before ? { at: before.at } : {}), ...(scores ? { scores } : {}) };
 		}),
 		...kept
 	];

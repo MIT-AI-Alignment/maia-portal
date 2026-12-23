@@ -441,7 +441,7 @@ const projects = [
 const list = everyone().sort((a, b) => RANK[b.role] - RANK[a.role] || a.name.localeCompare(b.name));
 writeFileSync('tmp/portal-data.json', JSON.stringify({
 	people: list, events, rsvps: {}, checkins: {}, posts, annotations: [], comments: [], questions, forecasts: [],
-	cohorts, applications, forms, register, standouts, reflections, switches, membership, projects, rounds: [], meetings: []
+	cohorts, applications, forms, register, standouts, reflections, rankings: [], switches, membership, projects, rounds: [], meetings: []
 }));
 
 const count = role => list.filter(p => p.role === role).length;

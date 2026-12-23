@@ -15,7 +15,7 @@ import { EXEC_ATLAS } from './execNotes.ts';
 import { FORMS } from './forms.ts';
 import { rank, shortTerm } from './history.ts';
 import { decided } from './memberApps.ts';
-import { ROLES, can, currentWeek, directsAisf, isExample, slackUrl, roleLabel, standing, type Database, type Feedback, type Person, type PortalEvent, type Project } from './model.ts';
+import { EXEC_AXES, MAX_SCORE, ROLES, can, currentWeek, directsAisf, isExample, slackUrl, roleLabel, standing, type Database, type ExecAxis, type Feedback, type Person, type PortalEvent, type Project } from './model.ts';
 import { PORTAL_FORMS } from './portalForms.ts';
 import { areaOf, automatic, canSeeProject, channelsOf, leadsProject, onProject } from './projects.ts';
 import { hasPulse, pulseName, pulseNow, pulses } from './pulse.ts';
@@ -115,7 +115,7 @@ function membership(d: Database, person: Person, scope: Scope, origin: string, w
 		const lines = [`${m.name}: applied ${shortDay(m.at)}, ${m.status === 'pending' ? 'awaiting a decision' : m.status === 'approved' ? 'accepted' : 'not accepted'}.`];
 		if (exec) {
 			lines.push(`Review status: ${stageOf(m)}. Decision: ${m.airtable?.final ?? 'none'}. Decision email: ${m.airtable?.emailedAt ? `sent ${shortDay(m.airtable.emailedAt)}` : 'not sent'}.`);
-			lines.push(m.reviews.length ? `Exec reviews: ${m.reviews.map(r => `${name(r.by)}: ${r.stance}${r.note ? ` (${cut(r.note, 300)})` : ''}`).join('; ')}` : 'No exec reviews yet.');
+			lines.push(m.reviews.length ? `Exec reviews: ${m.reviews.map(r => `${name(r.by)}: ${r.stance}${r.scores ? `, ${Object.entries(r.scores).map(([axis, n]) => `${EXEC_AXES[axis as ExecAxis]} ${n}/${MAX_SCORE}`).join(', ')}` : ''}${r.note ? ` (${cut(r.note, 300)})` : ''}`).join('; ')}` : 'No exec reviews yet.');
 			if (m.airtable?.flag) lines.push(`Flagged: ${m.airtable.flag}`);
 		}
 		if (m.personId !== person.id && m.context?.length) lines.push(`Facilitator feedback: ${m.context.map(c => `${name(c.by)}: ${cut(c.note ?? 'ratings only', 300)}`).join('; ')}`);
