@@ -9,7 +9,8 @@ import { classYear } from './studies.ts';
 export type PersonFields = { 'MAIA ID'?: string; 'Degree Type'?: string; 'Class Year'?: number; 'Expected Grad Year'?: number; [key: string]: unknown };
 export type HistoryFields = { Kind?: string; Program?: string; Term?: string; Date?: string; Detail?: string; 'Source Key'?: string; Person?: string[]; [key: string]: unknown };
 export type PersonRecord = { id: string; fields: PersonFields };
-export type PastLine = { what: string; when: string; note?: string };
+/** `more` is only in someone's full history (fullHistory.ts): what else is said of it, under its name. */
+export type PastLine = { what: string; when: string; note?: string; more?: string };
 export type FlaggedLine = PastLine & { why: string };
 
 const clean = (value: unknown) => String(value ?? '').replace(/\s+/g, ' ').trim();
@@ -22,7 +23,7 @@ export function termCode(day: string): string {
 
 // What counts as someone's part in a program, strongest first. Interest forms, mailing lists and
 // surveys say little about a person and are left out.
-const KINDS = ['Organized', 'Facilitated', 'Role', 'Attended', 'Accepted', 'Confirmed', 'Enrolled', 'Waitlisted', 'Not accepted', 'Withdrew', 'Applied'];
+export const KINDS = ['Organized', 'Facilitated', 'Role', 'Attended', 'Accepted', 'Confirmed', 'Enrolled', 'Waitlisted', 'Not accepted', 'Withdrew', 'Applied'];
 
 /** The one People record for each address or Kerberos; an address two records hold leads to neither. */
 export function byAddress(people: PersonRecord[]): Map<string, PersonRecord | null> {
@@ -38,7 +39,7 @@ export function byAddress(people: PersonRecord[]): Map<string, PersonRecord | nu
 
 /** A program's name as a reviewer reads it under its term: no "Workshop:" or "Event:" prefix and no term repeated.
  * The same workshop listed by two bases ("Fall 2026 Workshop 3 (Nov 20-22)", "AIST/MAIA Workshop 3 (Nov 20-22 2026)") comes out the same. */
-function programName(program: string) {
+export function programName(program: string) {
 	const workshop = /^Workshop:/.test(program);
 	const name = program.replace(/^(Workshop|Event): /, '').replace(/^AIS?S?T\/MAIA /, '').replace(/^AISST\b/, 'AIST').replace(/^Organizer (?=Organizer\b)/, '').replace(/\b(Spring|Summer|Fall|Winter) (20\d\d|'\d\d)\s*/g, '')
 		.replace(/\(([^)]*?)\s*20\d\d\)/, '($1)').replace(/\s+/g, ' ').trim();
@@ -55,7 +56,7 @@ function attendance(detail: string) {
 
 /** What they did in it, in a word or two: "Fellow, 6 sessions", "Attended 5 of 8 sessions", "Applied". Where no count
  * was kept the line says nothing of attendance. */
-function status(kind: string, detail: string) {
+export function status(kind: string, detail: string) {
 	if (kind === 'Role') {
 		const role = detail.split(',')[0].trim();
 		// An AISF term has eight sessions; a larger count in an older record is not attendance and is left off.
