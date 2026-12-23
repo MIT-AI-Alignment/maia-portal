@@ -84,7 +84,7 @@ export const pollMessage = (poll: Poll, author: string | undefined, { origin }: 
 /** A set comes in with a deploy and not from a page, so Atlas's ten-minute run looks for one that is open and was not posted. */
 export const setChange = (round: Round, questions: Database['questions']): Change => ({
 	on: setKey(round), isNew: true, channel: TEAM_FORUM,
-	draw: ({ origin }) => forumNews('New set of forecasts', round.name, `${inRound(questions, round.id).length} questions, closes ${closing(round)}`, 'Open forecasts', `${origin}/portal/forum/?tab=forecasts&set=${encodeURIComponent(round.id)}`)
+	draw: ({ origin }) => forumNews('New forecast set', round.name, `${inRound(questions, round.id).length} questions, closes ${closing(round)}`, 'Open forecasts', `${origin}/portal/forum/?tab=forecasts&set=${encodeURIComponent(round.id)}`)
 });
 export const setKey = (round: Round) => `forum:set:${round.id}`;
 

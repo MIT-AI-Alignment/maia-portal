@@ -105,5 +105,5 @@ test('a new Forum post, poll and set of forecasts goes to #team-forum, and votes
 	assert.deepEqual([only(polled, run(polled, 'removePoll', polled.polls[0].id)).isNew], [false]);
 	const set = setChange(ROUNDS[0], []);
 	assert.equal(set.channel, TEAM_FORUM);
-	assert.match(set.draw(look).blocks[0].text.text, /New set of forecasts\n\*Welcome to 2027\*/);
+	assert.match(set.draw(look).blocks[0].text.text, /New forecast set\n\*Welcome to 2027\*/);
 });

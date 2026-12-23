@@ -123,7 +123,7 @@ export const TOURS: Tour[] = [
 	{
 		id: 'forum', on: (path, search) => path === '/portal/forum/' && search.has('set'),
 		steps: [
-			{ at: '.p-main .questions .p-card', title: 'Forecasts', text: 'Give a probability, or a median and an 80% confidence interval. You can change your answers until the set closes.' },
+			{ at: '.p-main .questions .p-card', title: 'Forecasts', text: 'Give a probability, or a median and an 80% confidence interval. You can change your answers until this forecast set closes.' },
 			{ at: '.p-main .side .p-card', title: 'How far you are', text: 'Answer every question to be ranked.' }
 		]
 	},

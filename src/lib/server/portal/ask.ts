@@ -185,7 +185,7 @@ const LOOK_UPS = Object.entries({
 	aisf_ratings: 'how fellows rated AISF each week, content and facilitation, over all and by cohort. With a cohort or facilitator as name, or a week, also what fellows wrote and the facilitators\' reflections. This is the measure of engagement and quality.',
 	aisf_fellows: 'attendance fellow by fellow, who is drifting away, who stood out, make-ups and cover. name is a fellow, cohort or facilitator.',
 	aisf_applications: 'AISF applications by decision, track, year and course, or one applicant in full with a name.',
-	forum: 'posts, polls with results, and forecasts with the feedback on each set. With a title as name, one post and its comments.',
+	forum: 'posts, polls with results, and forecasts, with the feedback on each forecast set. With a title as name, one post and its comments.',
 	meetups: 'pairing rounds, Big/Little, and in a direct message the asker\'s own one-on-ones and thanks.',
 	admin: 'dietary needs, office cards, setup checks, who last opened the portal, promptness, what Atlas itself costs to run.',
 	over_time: 'up to four measures by day, week, AISF week, month or term, over everything on record unless given dates.'

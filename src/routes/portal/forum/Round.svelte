@@ -67,7 +67,7 @@
 	const go = (id: string, block: ScrollLogicalPosition = 'center') => document.getElementById(id)?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block });
 </script>
 
-<div class="named"><div class="top"><h2 class="name-of">{round.name}</h2><Heart on="round:{round.id}" />{#if round.by}<span class="p-small p-muted">Curated by <Who id={round.by.id} fallback={round.by.name} /></span>{/if}</div><div class="top p-small"><a class="p-link" href="#feedback" title="Say what you think of this set of forecasts" on:click|preventDefault={() => go('feedback', 'start')}>Give feedback</a><a class="p-link" href="/portal/forum/?tab=forecasts" title="Every set of forecasts">All forecasts</a></div></div>
+<div class="named"><div class="top"><h2 class="name-of">{round.name}</h2><Heart on="round:{round.id}" />{#if round.by}<span class="p-small p-muted">Curated by <Who id={round.by.id} fallback={round.by.name} /></span>{/if}</div><div class="top p-small"><a class="p-link" href="#feedback" title="Say what you think of this forecast set" on:click|preventDefault={() => go('feedback', 'start')}>Give feedback</a><a class="p-link" href="/portal/forum/?tab=forecasts" title="Every forecast set">All forecasts</a></div></div>
 {#if ranked}
 	<section class="p-card board">
 		<header>
@@ -139,13 +139,13 @@
 					<div class="steps">
 						{#each asked as question}<button type="button" class:on={done.has(question.id)} title={question.title} aria-label="{question.title} {done.has(question.id) ? 'Answered' : 'Not answered'}" on:click={() => go(question.id)}></button>{/each}
 					</div>
-					<p class="p-small p-muted">{closed ? `Answers closed ${shortDay(round.closes)}. ${next ? `Scores come in on ${shortDay(next)}.` : ''}` : `${answered === asked.length ? '' : `Answer all ${asked.length} to be ranked. `}You can change your answers until this set of forecasts closes ${closing(round)}. Answers are scored on ${next ? shortDay(next) : 'the day they settle'}.`}</p>
+					<p class="p-small p-muted">{closed ? `Answers closed ${shortDay(round.closes)}. ${next ? `Scores come in on ${shortDay(next)}.` : ''}` : `${answered === asked.length ? '' : `Answer all ${asked.length} to be ranked. `}You can change your answers until this forecast set closes ${closing(round)}. Answers are scored on ${next ? shortDay(next) : 'the day they settle'}.`}</p>
 				</div>
 			</section>
 			<section class="p-card">
 				<header><h2>Forecasters</h2><span class="p-num p-muted">{started.length}</span></header>
 				<div class="p-pad who">
-					<Faces ids={started} />
+					<Faces apart ids={started} />
 					{#if !started.length}<span class="p-muted">Nobody has started yet.</span>{/if}
 				</div>
 			</section>
