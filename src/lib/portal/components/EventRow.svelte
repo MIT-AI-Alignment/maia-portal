@@ -3,13 +3,14 @@
 	import { slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import Who from './Who.svelte';
-	import TopicPill from './TopicPill.svelte';
+	import TopicDot from './TopicDot.svelte';
 	import Avatar from './Avatar.svelte';
 	import { goingTo } from '../home';
 	import { db, me, peopleById, registerSection, toggleRsvp } from '../store';
 	import { canEditEvent, photoFolder, rsvpHost, seats, sectionPlace, signupOf, takesPhotos } from '../events';
 	import { can } from '../model';
 	import { attendanceHref } from '../attendanceNow';
+	import { deleteMeeting } from '../deleteMeeting';
 	import { editing } from '../eventEdit';
 	import FeedbackBox from './FeedbackBox.svelte';
 	import { takesComments } from '../feedback';
@@ -75,9 +76,9 @@
 	<div class="body">
 		{#if titled}<div class="title">
 			{#if event.url && !chips}<a class="lit" href={event.url} target={event.url.startsWith('/') ? null : '_blank'} rel="noopener">{event.title}</a>{:else}{event.title}{/if}
+			{#if event.topics?.length}<span class="topics">{#each event.topics as topic (topic)}<TopicDot {topic} />{/each}</span>{/if}
 		</div>{/if}
 		{#if detailed}<div class="p-small p-muted" title={placeName(event.location) === (event.location ?? '') ? undefined : event.location}>{details.join(', ')}{#each tags as tag}<span class="chip">{tag}</span>{/each}</div>{/if}
-		{#if event.topics?.length}<div class="topics">{#each event.topics as topic (topic)}<TopicPill {topic} />{/each}</div>{/if}
 		{#if comers.length}
 			<div class="faces" title={comers.map(id => $peopleById.get(id)?.name ?? '').filter(Boolean).join('\n')}>
 				{#each comers.slice(0, 8) as id (id)}<Avatar small {id} name={$peopleById.get(id)?.name ?? ''} />{/each}
@@ -97,7 +98,7 @@
 	</div>
 	{#if event.source === 'portal'}
 		<div class="side">
-		{#if editable}<button type="button" class="pen" aria-label="Edit {event.title}" title="Edit this event’s details" on:click={() => editing.set(event)}><i class="fa-solid fa-pen" aria-hidden="true"></i></button>{/if}
+		{#if editable}<button type="button" class="pen" aria-label="Edit {event.title}" title="Edit this event’s details" on:click={() => editing.set(event)}><i class="fa-solid fa-pen" aria-hidden="true"></i></button>{#if event.kind === 'meeting'}<button type="button" class="pen bin" aria-label="Delete {event.title}" title="Delete this meeting. You are asked to confirm." on:click={() => deleteMeeting(event)}><i class="fa-solid fa-trash" aria-hidden="true"></i></button>{/if}{/if}
 		{#if sections.length}
 			<span class="p-small state" class:p-ok={mine && !mine.waiting} class:p-muted={!mine || !!mine.waiting}>{mine ? (mine.waiting ? `Waiting, ${mine.section.name}` : mine.section.name) : ''}</span>
 			{#if !past}<button type="button" class="p-btn small" class:primary={!mine} aria-expanded={open} title="See the sections and register for one" on:click={() => (open = !open)}>{mine ? 'Change' : 'Register'}</button>{/if}
@@ -144,7 +145,7 @@
 </div></div>
 
 <style>
-	.topics { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+	.topics { display: inline-flex; flex-wrap: wrap; margin-left: 5px; vertical-align: middle; }
 	.faces { display: flex; align-items: center; gap: 3px; margin-top: 6px; flex-wrap: wrap; }
 	.faces .p-small { margin-left: 6px; }
 	.chip { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 4px; font-size: 11.5px; line-height: 1.5; color: var(--maia-ink); background: color-mix(in srgb, var(--maia-accent) 22%, transparent); vertical-align: 1px; }
@@ -176,6 +177,9 @@
 	.pen { width: 26px; height: 26px; border-radius: 6px; font-size: 12px; color: var(--maia-muted); opacity: 0; transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease; }
 	.event:hover .pen, .pen:focus-visible { opacity: 1; }
 	.pen:hover { background: var(--p-hover); color: var(--maia-ink); }
+	.bin { margin-left: -6px; }
+	.bin:hover { color: var(--p-bad); }
+	@media (hover: none) { .pen { opacity: 1; } }
 	/* A meeting's sections open under it: who is in each, and how full it is. */
 	.sections { grid-column: 2 / -1; list-style: none; margin: 4px 0 2px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 	.sections li { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--maia-ink) 4%, transparent); border: 1px solid transparent; transition: border-color 180ms ease, background-color 180ms ease; }

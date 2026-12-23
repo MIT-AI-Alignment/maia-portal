@@ -4,6 +4,7 @@ import { env } from '$env/dynamic/private';
 import { lumaChanges, runLuma, type LumaTools } from '../../portal/luma.ts';
 import type { Database } from '../../portal/model.ts';
 import { alert } from './atlas.ts';
+import { readingCover } from './cover.ts';
 import { load, save, sql, transact } from './db.ts';
 
 export const lumaConnected = () => !!env.LUMA_API_KEY;
@@ -17,6 +18,19 @@ const tools: LumaTools = {
 		});
 		if (!response.ok) throw new Error(`Luma responded ${response.status} to ${path.split('?')[0]}: ${(await response.text().catch(() => '')).slice(0, 300)}`);
 		return (await response.json().catch(() => ({}))) as Record<string, unknown>;
+	},
+	async cover(event) {
+		try {
+			const picture = await readingCover(event.readings?.[0]);
+			if (!picture) return;
+			const { upload_url, file_url } = await tools.call('POST', '/v1/images/create-upload-url', { content_type: 'image/png' });
+			const sent = await fetch(String(upload_url), { method: 'PUT', headers: { 'content-type': 'image/png' }, body: picture as Uint8Array<ArrayBuffer>, signal: AbortSignal.timeout(15_000) });
+			if (!sent.ok) throw new Error(`The upload was answered ${sent.status}`);
+			return String(file_url);
+		} catch (problem) {
+			// The event matters more than its picture: Luma puts one of its own on it.
+			console.error('A Luma event has no picture of its reading', event.id, problem);
+		}
 	},
 	async claim(eventId) {
 		const [first] = await sql()`insert into portal.atlas_sent (key, person_id, channel) values (${key(eventId)}, '', 'luma') on conflict (key) do nothing returning key`;

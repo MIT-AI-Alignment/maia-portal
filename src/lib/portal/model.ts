@@ -191,6 +191,9 @@ export type PortalEvent = {
 export const EVENT_KINDS = { meeting: 'Member meeting', speaker: 'Speaker event', social: 'Social', other: 'Other' } as const;
 export type EventKind = keyof typeof EVENT_KINDS;
 export const PLACES = { office: 'MAIA office (CIC)', campus: 'On campus' } as const;
+export const OFFICE_ADDRESS = '245 Main St, Cambridge, MA 02142';
+/** Where rooms at the CIC are booked. */
+export const ROOM_BOOKING = 'https://cic245main.roomzilla.me/home/schedule';
 export type EventSection = {
 	id: string;
 	name: string;

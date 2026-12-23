@@ -37,7 +37,9 @@ const fontFiles = () => (fonts ??= Promise.all(CHAKRA.map(async (font, i) => {
 	return path;
 })));
 
-export async function png(graphic: Graphic | Chart): Promise<Uint8Array> {
-	const picture = new Resvg('series' in graphic ? chartSvg(graphic) : svg(graphic), { fitTo: { mode: 'zoom', value: 2 }, font: { fontFiles: await fontFiles(), loadSystemFonts: false, defaultFontFamily: 'Chakra Petch' } });
+export const png = (graphic: Graphic | Chart) => draw('series' in graphic ? chartSvg(graphic) : svg(graphic), 2);
+
+export async function draw(drawing: string, zoom = 1): Promise<Uint8Array> {
+	const picture = new Resvg(drawing, { fitTo: { mode: 'zoom', value: zoom }, font: { fontFiles: await fontFiles(), loadSystemFonts: false, defaultFontFamily: 'Chakra Petch' } });
 	return picture.render().asPng();
 }
