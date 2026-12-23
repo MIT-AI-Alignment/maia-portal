@@ -8,23 +8,21 @@
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import PostForm from './PostForm.svelte';
 	import Polls from './Polls.svelte';
-	import { wholeForum } from '$lib/portal/opening';
-	import { settled } from '$lib/portal/rounds';
+	import { MEMBER_QUESTIONS, postsOpen } from '$lib/portal/opening';
 	import Forecasts from './Forecasts.svelte';
 
 	// Posts: articles members shared, to read and discuss. Polls: questions with a few answers to pick from.
 	// Forecasts: yes-or-no questions people give a probability for, scored when they resolve.
 	type Tab = 'posts' | 'polls' | 'forecasts';
-	const asked = $page.url.searchParams.get('tab');
-	let tab: Tab = asked === 'polls' || asked === 'forecasts' ? asked : 'posts';
-	// Posts, polls and members' questions are closed for now (opening.ts), which leaves the forecasting rounds.
-	$: whole = wholeForum($me);
-	$: if (!whole) tab = 'forecasts';
+	// Posts and polls are open to exec alone for now (opening.ts), which leaves everyone else the forecasts.
+	$: whole = postsOpen($me);
+	$: asked = $page.url.searchParams.get('tab');
+	let tab: Tab;
+	$: tab = !whole || asked === 'forecasts' ? 'forecasts' : asked === 'polls' ? 'polls' : 'posts';
 	let askingPoll = false;
 	let askingQuestion = false;
 	const nowIso = new Date().toISOString();
 	$: openPolls = $db.polls.filter(p => pollOpen(p, nowIso)).length;
-	$: openQuestions = $db.questions.filter(q => !settled(q)).length;
 	// Members ask forecasting questions; anyone asks a poll.
 	$: canAskQuestion = can($me?.role, 'jobs');
 	const INTRO: Record<Tab, string> = {
@@ -33,14 +31,7 @@
 		forecasts: 'Questions about AI and MAIA. Give each one a probability, which you can change until the question closes. When it resolves, your forecast is scored against everyone else’s.'
 	};
 	// The tab is kept in the address, so a link or a reload opens the same one.
-	function pick(next: Tab) {
-		tab = next;
-		const url = new URL($page.url);
-		if (next === 'posts') url.searchParams.delete('tab');
-		else url.searchParams.set('tab', next);
-		url.hash = '';
-		history.replaceState(history.state, '', url);
-	}
+	const pick = (next: Tab) => goto(next === 'posts' ? '/portal/forum/' : `/portal/forum/?tab=${next}`, { noScroll: true, keepFocus: true });
 
 	let writing = false;
 	$: canPost = can($me?.role, 'post');
@@ -73,17 +64,17 @@
 		<div class="p-tabs" role="tablist">
 			<button role="tab" title={whole ? 'Articles members shared, to read and discuss' : 'Posts aren’t open yet'} disabled={!whole} aria-selected={tab === 'posts'} on:click={() => pick('posts')}>Posts{whole ? ` (${posts.length})` : ''}</button>
 			<button role="tab" title={whole ? 'Polls: pick one answer' : 'Polls aren’t open yet'} disabled={!whole} aria-selected={tab === 'polls'} on:click={() => pick('polls')}>Polls{whole ? ` (${openPolls})` : ''}</button>
-			<button role="tab" title="Questions about what will happen, scored on a leaderboard" aria-selected={tab === 'forecasts'} on:click={() => pick('forecasts')}>Forecasts{whole ? ` (${openQuestions})` : ''}</button>
+			<button role="tab" title="Questions about what will happen, scored on a leaderboard" aria-selected={tab === 'forecasts'} on:click={() => pick('forecasts')}>Forecasts</button>
 		</div>
 		{#if tab === 'posts' && canPost && !writing}<button title="Write a post for the forum" type="button" class="p-btn primary small" on:click={() => (writing = true)}>New post</button>{/if}
 		{#if tab === 'polls' && !askingPoll}<button title="Ask a poll" type="button" class="p-btn primary small" on:click={() => (askingPoll = true)}>New poll</button>{/if}
-		{#if whole && tab === 'forecasts' && canAskQuestion && !askingQuestion}<button title="Ask a yes-or-no question for people to forecast" type="button" class="p-btn primary small" on:click={() => (askingQuestion = true)}>Ask a question</button>{/if}
+		{#if MEMBER_QUESTIONS && tab === 'forecasts' && canAskQuestion && !askingQuestion}<button title="Ask a yes-or-no question for people to forecast" type="button" class="p-btn primary small" on:click={() => (askingQuestion = true)}>Ask a question</button>{/if}
 	</div>
 
 	{#if tab === 'polls'}
 		<Polls bind:asking={askingPoll} />
 	{:else if tab === 'forecasts'}
-		<Forecasts bind:asking={askingQuestion} roundsOnly={!whole} />
+		<Forecasts bind:asking={askingQuestion} />
 	{:else}
 	{#if writing}
 		<PostForm on:save={publish} on:cancel={() => (writing = false)} />

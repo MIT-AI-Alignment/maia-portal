@@ -111,10 +111,10 @@ export const TOURS: Tour[] = [
 		]
 	},
 	{
-		id: 'forum', on: path => path === '/portal/forum/',
+		id: 'forum', on: (path, search) => path === '/portal/forum/' && search.has('set'),
 		steps: [
-			{ at: '.p-main .questions .p-card', title: 'Forecasts', text: 'Drag the marks or type a value: your best guess, and an 80% confidence interval around it. You can change an answer until the set closes.' },
-			{ at: '.p-main .side .p-card', title: 'How far you are', text: 'Answer every question to be ranked. Scoring details has the formulas.' }
+			{ at: '.p-main .questions .p-card', title: 'Forecasts', text: 'Drag the marks or type a value: your median, which is as likely to be passed as not, and an 80% confidence interval around it. You can change an answer until the set closes.' },
+			{ at: '.p-main .side .p-card', title: 'How far you are', text: 'Answer every question to be ranked.' }
 		]
 	},
 	{

@@ -12,7 +12,7 @@ import { facilitated, fellowWeeks, involvement } from './history.ts';
 import { MEETINGS_PER_MONTH, isMeeting, lastMonths, monthRecord, seesMeetings } from './meetings.ts';
 import { CARD, PAIRINGS, audienceOf, can, currentWeek, directsAisf, isExample, pollOpen, roleLabel, runsOperations, standing, tally, type Cohort, type Database, type Person, type WeeklyForm } from './model.ts';
 import { signed } from './scoring.ts';
-import { notOpen, wholeForum } from './opening.ts';
+import { MEMBER_QUESTIONS, notOpen, postsOpen } from './opening.ts';
 import { ROUNDS, answerOf, forecasters, inRound, loose, roundBoard, settled, show } from './rounds.ts';
 import type { Promptness } from './promptness.ts';
 import { byPerson, spent, totals, type Usage } from './atlasUsage.ts';
@@ -300,7 +300,7 @@ export function recentActivity(ask: Ask): string {
  * own probability is given. */
 export function forum({ d, person, scope, origin, now, name }: Ask): string {
 	if (!inside(scope)) return ELSEWHERE;
-	const all = wholeForum(person);
+	const all = postsOpen(person);
 	const who = nameIn(d);
 	const wanted = name?.trim().toLowerCase();
 	const about = (id: string) => ({ comments: d.comments.filter(c => c.postId === id), notes: d.annotations.filter(a => a.postId === id && a.note) });
@@ -332,13 +332,13 @@ export function forum({ d, person, scope, origin, now, name }: Ask): string {
 			...(top.length ? [`Leaders: ${top.map(row => `${row.rank}. ${who(row.personId)}, ${signed(row.points)} points`).join('; ')}.`] : [])
 		];
 	});
-	if (!all) return ['Posts, polls and members’ own questions are not open yet. Forecasting rounds are.', ...rounds, `Page: ${origin}/portal/forum/?tab=forecasts`].join('\n');
+	if (!all) return ['Posts and polls are not open yet. Forecasting rounds are.', ...rounds, `Page: ${origin}/portal/forum/?tab=forecasts`].join('\n');
 	const posts = d.posts.filter(p => fits(p.title)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 	return [
 		`Posts: ${posts.length}`, ...posts.slice(0, 15).map(p => `- ${p.title}, by ${who(p.authorId)}, ${shortDay(p.createdAt)}, ${about(p.id).comments.length} comments. ${origin}/portal/forum/${p.id}/`),
 		`Polls: ${polls.length}. Answers are counted without names.`, ...polls.map(p => { const votes = tally(p); return `- ${p.title} (${pollOpen(p, at) ? 'open' : 'closed'}, for ${audienceOf(p).label.toLowerCase()}): ${p.options.map((option, i) => `${option} ${votes[i]}`).join(', ')}`; }),
-		...rounds, `Forecasts members asked: ${questions.length}`, ...questions.slice(-30).map(q => { const list = d.forecasts.filter(f => f.questionId === q.id).map(f => f.p); const middle = median(list); return `- ${q.title}: ${q.outcome === undefined ? `closes ${shortDay(q.closes)}` : `resolved ${q.outcome ? 'yes' : 'no'}`}, ${list.length} forecasts${middle === undefined ? '' : `, median ${percent(middle)}`}`; }),
-		...(board.length ? [`Best forecasters: ${board.map((row, i) => `${i + 1}. ${who(row.personId)}`).join(', ')}.`] : []), `Page: ${origin}/portal/forum/`
+		...rounds, ...(MEMBER_QUESTIONS ? [`Forecasts members asked: ${questions.length}`] : []), ...(MEMBER_QUESTIONS ? questions : []).slice(-30).map(q => { const list = d.forecasts.filter(f => f.questionId === q.id).map(f => f.p); const middle = median(list); return `- ${q.title}: ${q.outcome === undefined ? `closes ${shortDay(q.closes)}` : `resolved ${q.outcome ? 'yes' : 'no'}`}, ${list.length} forecasts${middle === undefined ? '' : `, median ${percent(middle)}`}`; }),
+		...(MEMBER_QUESTIONS && board.length ? [`Best forecasters: ${board.map((row, i) => `${i + 1}. ${who(row.personId)}`).join(', ')}.`] : []), `Page: ${origin}/portal/forum/`
 	].join('\n');
 }
 
