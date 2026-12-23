@@ -4,7 +4,7 @@
 	import { cubicOut } from 'svelte/easing';
 	import Who from './Who.svelte';
 	import TopicPill from './TopicPill.svelte';
-	import Avatar from './Avatar.svelte';
+	import Faces from './Faces.svelte';
 	import { goingTo } from '../home';
 	import { db, me, peopleById, registerSection, toggleRsvp } from '../store';
 	import { canEditEvent, photoFolder, rsvpHost, seats, sectionPlace, signupOf, takesPhotos } from '../events';
@@ -80,8 +80,8 @@
 		{#if detailed}<div class="p-small p-muted" title={placeName(event.location) === (event.location ?? '') ? undefined : event.location}>{details.join(', ')}{#each tags as tag}<span class="chip">{tag}</span>{/each}</div>{/if}
 		{#if event.topics?.length}<div class="topics">{#each event.topics as topic (topic)}<TopicPill {topic} />{/each}</div>{/if}
 		{#if comers.length}
-			<div class="faces" title={comers.map(id => $peopleById.get(id)?.name ?? '').filter(Boolean).join('\n')}>
-				{#each comers.slice(0, 8) as id (id)}<Avatar small {id} name={$peopleById.get(id)?.name ?? ''} />{/each}
+			<div class="going" title={comers.map(id => $peopleById.get(id)?.name ?? '').filter(Boolean).join('\n')}>
+				<Faces small ids={comers.slice(0, 8)} />
 				<span class="p-small p-muted">{comers.length} going</span>
 			</div>
 		{/if}
@@ -146,8 +146,7 @@
 
 <style>
 	.topics { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
-	.faces { display: flex; align-items: center; gap: 3px; margin-top: 6px; flex-wrap: wrap; }
-	.faces .p-small { margin-left: 6px; }
+	.going { display: flex; align-items: center; gap: 4px 8px; margin-top: 6px; flex-wrap: wrap; }
 	.chip { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 4px; font-size: 11.5px; line-height: 1.5; color: var(--maia-ink); background: color-mix(in srgb, var(--maia-accent) 22%, transparent); vertical-align: 1px; }
 	.event { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px; align-items: start; }
 	.event.bare { grid-template-columns: minmax(0, 1fr) auto; }

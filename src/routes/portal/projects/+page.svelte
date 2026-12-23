@@ -4,7 +4,7 @@
 	import Spark from '$lib/portal/components/Spark.svelte';
 	import PostButton from '$lib/portal/components/PostButton.svelte';
 	import { ranIn, semesters } from '$lib/portal/history';
-	import Avatar from '$lib/portal/components/Avatar.svelte';
+	import Faces from '$lib/portal/components/Faces.svelte';
 	import { activity, hours as total, lastWeeks, weekly } from '$lib/portal/activity';
 	// Every project you may see, as cards. Anyone here can propose one; an exec approves it.
 	import { goto } from '$app/navigation';
@@ -130,7 +130,7 @@
 						</div>
 						{#if project.summary}<p class="about p-clamp">{project.summary}</p>{/if}
 						<div class="people">
-							<span class="faces">{#each on(project).slice(0, FACES).reverse() as id (id)}<span class="face" title={name(id)}><Avatar {id} name={name(id)} /></span>{/each}</span>
+							<Faces ids={on(project).slice(0, FACES)} />
 							<span class="p-small p-muted" title="{crew(project).length} on the project, inactive people included">{count(project)}</span>
 							{#if hasPulse(project) && pulseNow(project).open && !project.leadIds.includes(person.id)}<a class="beat p-small" class:p-warn={pulseNow(project).late} href="/portal/projects/{project.id}/#status" title="Write the update">{pulseNow(project).late ? 'Update late' : `Update due ${shortDay(pulseNow(project).due)}`}</a>{/if}
 						</div>
@@ -178,7 +178,7 @@
 					</div>
 					{#if project.summary}<p class="about p-clamp">{project.summary}</p>{/if}
 					<div class="people">
-						<span class="faces">{#each on(project).slice(0, FACES).reverse() as id (id)}<span class="face" title={name(id)}><Avatar {id} name={name(id)} /></span>{/each}</span>
+						<Faces ids={on(project).slice(0, FACES)} />
 						<span class="p-small p-muted" title="{crew(project).length} on the project, inactive people included">{count(project)}</span>
 					</div>
 					{#if canSeeProject(project, person) || (HELP_OPEN && mayHelp(person))}<div class="foot">
@@ -202,7 +202,7 @@
 					<li class="p-row old">
 						<span><a class="p-link" href="/portal/projects/{project.id}/">{project.name}</a>{#if onProject(project, person.id)}<span class="p-tag organizer">You were on it</span>{/if}</span>
 						<span class="ran">
-							{#if crew(project).length}<span class="faces">{#each crew(project).slice(0, FACES).reverse() as id (id)}<span class="face" title="{name(id)}{project.leadIds.includes(id) ? ', lead' : ''}"><Avatar {id} name={name(id)} /></span>{/each}</span>{/if}
+							<Faces ids={crew(project).slice(0, FACES)} label={(id, name) => `${name}${project.leadIds.includes(id) ? ', lead' : ''}`} />
 							{#if crew(project).length > FACES}<span class="p-small p-muted">+{crew(project).length - FACES}</span>{/if}
 							<span class="p-small p-muted">{[ranIn(project, activity($db, project)) || (exec ? 'Semester not set' : ''), `${hours(project)} h logged`].filter(Boolean).join(', ')}</span>
 						</span>
@@ -236,11 +236,6 @@
 	.top .p-tag, .terms { flex: none; }
 	.about { margin: 0; font-size: 14px; color: var(--maia-muted); }
 	.people { display: flex; align-items: center; gap: 10px; min-width: 0; }
-	/* Overlapping round photos, each ringed in the card's colour so the edges read. The first sits on top. */
-	.faces { display: inline-flex; flex-direction: row-reverse; justify-content: flex-end; }
-	.face + .face { margin-right: -6px; }
-	.face :global(.p-avatar) { width: 32px; height: 32px; font-size: 11px; box-shadow: 0 0 0 2px var(--maia-card); }
-	.face { position: relative; z-index: 1; display: inline-flex; }
 	.foot { margin-top: auto; display: flex; align-items: center; gap: 12px; min-width: 0; }
 	.figure { white-space: nowrap; }
 	.figure strong { font-size: 16px; font-weight: 600; }
