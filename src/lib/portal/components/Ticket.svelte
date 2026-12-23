@@ -14,9 +14,12 @@
 	import type { PortalEvent } from '../model';
 	import { AUDIENCE_LABEL } from '../schedule';
 	import { db, me } from '../store';
+	import type { Undated } from '../undated';
 
 	export let event: PortalEvent;
 	export let now = new Date();
+	/** Set where the event has no date yet (undated.ts): its start is then only the first day it could be. */
+	export let tba: Undated | undefined = undefined;
 
 	$: if (browser) void look([event]);
 	$: cover = event.poster ?? $covers[event.url ?? '']?.image;
@@ -27,17 +30,17 @@
 	$: tag = event.source === 'aisf' ? 'Your cohort' : event.audience === 'everyone' ? '' : AUDIENCE_LABEL[event.audience];
 	$: where = placeName(event.location) || (event.sections ?? []).map(sectionPlace).join(', ');
 	$: until = event.end && time(event.end) ? `until ${time(event.end)}` : '';
-	$: line = [where, event.weekly ? `every ${day(event.start).split(',')[0]}` : '', until].filter(Boolean).join(', ');
+	$: line = tba ? tba.notes.join(', ') : [where, event.weekly ? `every ${day(event.start).split(',')[0]}` : '', until].filter(Boolean).join(', ');
 
 	// Checking in by code is for AISF sessions and member meetings, from an hour before until the end.
-	$: opens = event.source === 'aisf' || isMeeting(event) ? Date.parse(event.start) - 3600e3 : 0;
+	$: opens = !tba && (event.source === 'aisf' || isMeeting(event)) ? Date.parse(event.start) - 3600e3 : 0;
 	$: codeOpen = !!opens && opens <= now.getTime() && now.getTime() <= Date.parse(event.end ?? event.start);
 	$: buttons = event.source === 'portal' || (!!$me && !!attendanceHref($db, $me, event));
 
 	const hourEastern = (iso: string) => Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: 'America/New_York' }).format(new Date(iso)));
 	$: key = dayKey(event.start);
 	$: relative = relativeDay(key, now);
-	$: heading = relative === 'Today' ? (event.start.length > 10 && hourEastern(event.start) >= 17 ? 'Tonight' : 'Today') : relative === 'Tomorrow' ? relative : longDay(key);
+	$: heading = tba ? tba.when : relative === 'Today' ? (event.start.length > 10 && hourEastern(event.start) >= 17 ? 'Tonight' : 'Today') : relative === 'Tomorrow' ? relative : longDay(key);
 </script>
 
 <div class="top-line"><h2 id="next-title">{heading}</h2><slot /></div>
@@ -45,7 +48,7 @@
 	<div class="art">
 		<div class="top">
 			{#if tag}<span class="tag">{tag}</span>{/if}
-			<span class="clock">{time(event.start) || 'All day'}</span>
+			<span class="clock">{tba ? 'TBA' : time(event.start) || 'All day'}</span>
 		</div>
 		{#if poster.label}<span class="label">{poster.label}</span>{/if}
 		<h3>{#if event.url}<a href={event.url} target={event.url.startsWith('/') ? null : '_blank'} rel="noopener">{poster.title}</a>{:else}{poster.title}{/if}</h3>

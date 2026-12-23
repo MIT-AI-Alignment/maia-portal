@@ -17,7 +17,8 @@
 	import { AUDIENCE_LABEL } from '../schedule';
 	import { clock24, dayKey, easternIso } from '../format';
 
-	$: old = $editing && $editing !== 'new' && $editing !== 'new-meeting' && !('session' in $editing) ? $editing : null;
+	$: old = $editing && $editing !== 'new' && $editing !== 'new-meeting' && 'id' in $editing ? $editing : null;
+	$: planned = $editing && typeof $editing === 'object' && 'day' in $editing ? $editing : null;
 	$: meeting = $editing === 'new-meeting' || old?.kind === 'meeting';
 	$: session = $editing && typeof $editing === 'object' && 'session' in $editing ? $editing.session : '';
 	$: chosen = projects.find(p => p.id === draft.projectId);
@@ -54,6 +55,7 @@
 			kindChosen = true;
 		} else if ($editing) {
 			draft = { ...blank(), projectId: projects[0]?.id ?? (forAll ? ALL_MEMBERS : '') };
+			if (planned) draft = { ...draft, projectId: forAll ? ALL_MEMBERS : draft.projectId, title: planned.title, day: planned.day, audience: planned.audience ?? draft.audience };
 			fit();
 		}
 	}

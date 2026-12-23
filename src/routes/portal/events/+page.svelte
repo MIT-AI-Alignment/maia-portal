@@ -12,6 +12,8 @@
 	import { dayKey, daySpan, longDay, plusDays, relativeDay, shortDay, weekOf } from '$lib/portal/format';
 	import EventCalendar from '$lib/portal/components/EventCalendar.svelte';
 	import EventRow from '$lib/portal/components/EventRow.svelte';
+	import UndatedRow from '$lib/portal/components/UndatedRow.svelte';
+	import { undated, withUndated } from '$lib/portal/undated';
 	import { eventsOpen, insider } from '$lib/portal/opening';
 	import { addsEvents } from '$lib/portal/events';
 	import { pulseEvents } from '$lib/portal/pulse';
@@ -85,13 +87,15 @@
 	};
 	$: oneDay = !!range && range.from === range.to;
 	$: groupName = (key: string) => (!range ? monthName(key) : oneDay ? (/^To/.test(relativeDay(key)) ? `${relativeDay(key)}, ${shortDay(key)}` : longDay(key)) : weekName(key));
-	$: groups = listed.reduce((all, event) => {
-		const label = groupName(dayKey(event.start));
+	// Events with no date yet are in the full list, and in a month they could fall in.
+	$: planned = isPast ? [] : undated(schedule).filter(item => !range || (range.from <= item.from && range.to >= item.to));
+	$: groups = withUndated(listed, planned).reduce((all, row) => {
+		const label = row.event ? groupName(dayKey(row.event.start)) : range ? 'TBA' : monthName(row.tba.from);
 		const last = all[all.length - 1];
-		if (last?.label === label) last.events.push(event);
-		else all.push({ label, events: [event] });
+		if (last?.label === label) last.rows.push(row);
+		else all.push({ label, rows: [row] });
 		return all;
-	}, [] as { label: string; events: typeof upcoming }[]);
+	}, [] as { label: string; rows: ReturnType<typeof withUndated<(typeof upcoming)[number]>> }[]);
 	// Under a week, month or day with nothing in it, the first event after it.
 	$: next = range && !isPast && !listed.length ? schedule.find(event => dayKey(event.start) > range!.to) : undefined;
 </script>
@@ -123,7 +127,7 @@
 				{#each groups as group (group.label)}
 					<section>
 						<h2 class="group">{group.label}</h2>
-						<ul class="p-card p-list">{#each group.events as event (event.id)}<li><EventRow {event} faces comments opened={event.id === commentsOn} /></li>{/each}</ul>
+						<ul class="p-card p-list">{#each group.rows as row (row.id)}<li>{#if row.event}<EventRow event={row.event} faces comments opened={row.event.id === commentsOn} />{:else}<UndatedRow item={row.tba} />{/if}</li>{/each}</ul>
 					</section>
 				{:else}
 					<section>

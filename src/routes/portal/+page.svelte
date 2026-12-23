@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Home: the next event as a ticket with the feed (feed.ts) under it, and beside them, staying in view, what is
 	// waiting on this person and the events after the first. One column on a phone: the ticket, then the feed. What is
-	// waiting is under the bell there, and the rest of the events on Events, or here for whoever has no Events page.
+	// waiting is under the bell there, and the rest of the events on Events, or here for whoever has no Events page or no ticket.
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import EventRow from '$lib/portal/components/EventRow.svelte';
 	import Ticket from '$lib/portal/components/Ticket.svelte';
@@ -14,6 +14,8 @@
 	import { notices } from '$lib/portal/notices';
 	import { pulseEvents } from '$lib/portal/pulse';
 	import Feed from '$lib/portal/components/Feed.svelte';
+	import UndatedRow from '$lib/portal/components/UndatedRow.svelte';
+	import { undated, withUndated } from '$lib/portal/undated';
 	import { coming, dues } from '$lib/portal/home';
 
 	export let data;
@@ -32,7 +34,11 @@
 	$: whole = eventsOpen(person);
 	$: ahead = coming([...schedule, ...briefs].sort((a, b) => a.start.localeCompare(b.start)), [], now, whole ? 7 : 21).flatMap(stop => (stop.kind === 'event' ? [stop.event] : []));
 	$: next = ahead.find(event => event.source !== 'updates');
-	$: rest = ahead.filter(event => event !== next);
+	$: planned = undated(schedule, now);
+	// With nothing on the calendar, the first event that is planned but has no date yet takes the ticket.
+	$: tba = next ? undefined : planned[0];
+	$: ticket = next ?? (tba && { id: tba.id, title: tba.title, start: tba.from, audience: 'everyone' as const, source: 'calendar' as const });
+	$: rest = withUndated(ahead.filter(event => event !== next), planned.filter(item => item !== tba));
 	// What the bell lists, then forecasts and polls that close soon.
 	$: todos = [
 		...notices($db, person).filter(item => item.kind !== 'hearted' && !notOpen(person, item.href)),
@@ -70,8 +76,8 @@
 	{/if}
 
 	<div class="home">
-		{#if next}<section class="next" aria-labelledby="next-title">
-			<Ticket event={next} {now}>{#if whole}<a class="p-link p-small narrow" href="/portal/events/">All events</a>{/if}</Ticket>
+		{#if ticket}<section class="next" aria-labelledby="next-title">
+			<Ticket event={ticket} {tba} {now}>{#if whole}<a class="p-link p-small narrow" href="/portal/events/">All events</a>{/if}</Ticket>
 		</section>{/if}
 
 		<aside aria-label="To do and coming up">
@@ -79,11 +85,11 @@
 				<div class="top-line"><h2 id="todo-title">To do</h2></div>
 				<div class="p-card box"><Todos items={todos} /></div>
 			</section>{/if}
-			<section class="coming" class:whole aria-labelledby="coming-title">
+			<section class="coming" class:whole={whole && !!ticket} aria-labelledby="coming-title">
 				<div class="top-line"><h2 id="coming-title">Coming up</h2>{#if whole}<a class="p-link p-small" href="/portal/events/">All events</a>{/if}</div>
 				{#if rest.length}
-					<ul class="p-card p-list">{#each rest as event (event.id)}<li><EventRow {event} faces /></li>{/each}</ul>
-				{:else if !data.calendarFailed}<p class="none">{next ? 'Nothing else is on the calendar yet.' : 'No events are on the calendar yet.'}</p>{/if}
+					<ul class="p-card p-list">{#each rest as row (row.id)}<li>{#if row.event}<EventRow event={row.event} faces />{:else}<UndatedRow item={row.tba} />{/if}</li>{/each}</ul>
+				{:else if !data.calendarFailed}<p class="none">{ticket ? 'Nothing else is on the calendar yet.' : 'No events are on the calendar yet.'}</p>{/if}
 				{#if data.calendarFailed}<p class="none p-small">A MAIA calendar could not be loaded, so some events may be missing.</p>{/if}
 			</section>
 		</aside>
