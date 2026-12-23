@@ -28,7 +28,7 @@ export type Notice = {
 	/** Where a message offers two answers instead of the one action: what each button says and opens. */
 	choices?: { action: string; href: string; do?: Deed }[];
 	/** Set where the person is asked to do something: what it is, the same for as long as it stays open. The
-	 * record of how soon they did it (responsiveness.ts) goes by this. `until` is when the chance runs out. */
+	 * record of how soon they did it (promptness.ts) goes by this. `until` is when the chance runs out. */
 	ask?: string;
 	until?: string;
 	/** What tells this time from the last where the words would be the same, so one checked before counts as new. */

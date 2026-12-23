@@ -18,9 +18,7 @@ import { isExample } from '$lib/portal/model';
 import { personKey } from '$lib/portal/qr';
 import { env } from '$env/dynamic/private';
 import { waitUntil } from '$lib/server/portal/later';
-import { asksByPerson, canMessage } from '$lib/server/portal/atlas';
-import { promptness, type Promptness } from '$lib/portal/promptness';
-import { timeliness } from '$lib/portal/timeliness';
+import { canMessage } from '$lib/server/portal/atlas';
 import { world } from '$lib/server/portal/worlds';
 import { lastSeen, markSeen } from '$lib/server/portal/seen';
 import { can } from '$lib/portal/model';
@@ -51,18 +49,9 @@ export type PortalServer = {
 	viewAsAnyone: boolean;
 	/** For exec: when each person last opened the portal while signed in, by person id. */
 	lastSeen?: Record<string, string>;
-	/** For exec: how promptly each person answers Atlas and arrives to AISF sessions, by person id. */
-	promptness?: Record<string, Promptness>;
 	/** On localhost with PORTAL_DEV_LOGIN: everyone on the roster, to sign in as. */
 	devPeople?: { id: string; name: string; role: Role }[];
 };
-
-/** Everyone Atlas has asked something of or who has checked in to an AISF session, example accounts aside. */
-async function everyonesPromptness(d: Database): Promise<Record<string, Promptness>> {
-	const asks = await asksByPerson();
-	const checkIns = timeliness(world(d, false));
-	return Object.fromEntries([...new Set([...asks.keys(), ...checkIns.keys()])].filter(id => !isExample(id)).map(id => [id, promptness(asks.get(id) ?? [], checkIns.get(id))]));
-}
 
 /** Null when the site has no portal database: the portal then runs as a browser-only demo. */
 async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): Promise<PortalServer | null> {
@@ -76,12 +65,11 @@ async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): P
 	// The person themselves is on the portal, whichever account they are looking through.
 	if (own && d.people.some(p => p.id === own)) waitUntil(markSeen(own).catch(error => console.error('Could not note a visit', error)));
 	const execHere = !!person && !isExample(person.id) && can(person.role, 'approvals');
-	const [slack, qrKey, seen, prompt] = await Promise.all([
+	const [slack, qrKey, seen] = await Promise.all([
 		// MAIA's real Slack channels are not for example accounts.
 		seesChecks(person) && !isExample(person?.id) ? slackChannels() : null,
 		person && env.PORTAL_QR_SECRET ? personKey(env.PORTAL_QR_SECRET, person.id) : null,
-		execHere ? lastSeen() : undefined,
-		execHere ? everyonesPromptness(d) : undefined
+		execHere ? lastSeen() : undefined
 	]);
 	const took = Date.now() - started;
 	if (took > 800) console.log(`Portal data took ${took} ms`);
@@ -109,7 +97,6 @@ async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): P
 		viewAs: !as && viewAs,
 		viewAsAnyone: !as && viewAsAnyone,
 		lastSeen: seen,
-		promptness: prompt,
 		devPeople: !person && devLogin(url) ? d.people.filter(p => !isExample(p.id)).map(({ id, name, role }) => ({ id, name, role })) : undefined
 	};
 }

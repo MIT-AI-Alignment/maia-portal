@@ -34,11 +34,9 @@ import { readDrive, reachOf, searchDrive } from '../../portal/askDrive.ts';
 import { readAirtable, WAYS, type Asked as AirtableAsked } from '../../portal/askAirtable.ts';
 import { airtableConfigured, airtableGet } from './airtable.ts';
 import { calendarsFor } from './calendars.ts';
-import { asksByPerson } from './atlas.ts';
+import { scores } from './promptness.ts';
 import { lastSeen } from './seen.ts';
 import { slackChannels } from './slack.ts';
-import { promptness } from '../../portal/promptness.ts';
-import { timeliness } from '../../portal/timeliness.ts';
 import type { Extra } from '../../portal/atlasPages.ts';
 import { drive, driveConfigured, driveFolders, driveList } from './drive.ts';
 import { closingLinks, linkButtons, table, undashed, VOICE, type LinkButton, type Table } from '../../portal/atlasVoice.ts';
@@ -463,12 +461,11 @@ async function conversation(event: SlackEvent, atlas: string | undefined, nameOf
 /** What Admin and profiles show exec from outside the portal's data: last visits, promptness, what Atlas costs and Slack's channel names. */
 async function extra(asked: LookUp, all: Database, person: Person, scope: Scope): Promise<Extra | undefined> {
 	if (!(asked.what === 'admin' || (asked.what === 'people' && asked.name)) || !can(person.role, 'approvals') || !['own', 'exec'].includes(scope.kind)) return;
-	const [seen, asks, channels, usage] = await Promise.all([
-		lastSeen().catch(() => undefined), asksByPerson().catch(() => undefined), asked.what === 'admin' ? slackChannels().catch(() => null) : null,
+	const [seen, prompt, channels, usage] = await Promise.all([
+		lastSeen().catch(() => undefined), scores(all).catch(() => undefined), asked.what === 'admin' ? slackChannels().catch(() => null) : null,
 		asked.what === 'admin' ? usageSince(new Date(Date.now() - 30 * 24 * HOUR)).catch(() => undefined) : undefined
 	]);
-	const checkIns = timeliness(all);
-	return { seen, channels, usage, promptness: asks && Object.fromEntries([...new Set([...asks.keys(), ...checkIns.keys()])].map(id => [id, promptness(asks.get(id) ?? [], checkIns.get(id))])) };
+	return { seen, channels, usage, promptness: prompt };
 }
 
 /** Answers one message in Slack where it was asked: in the channel, for everyone to skim, or in the thread it is in. */

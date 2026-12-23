@@ -1,24 +1,14 @@
-// How on time someone is to AISF sessions, as one number from 0 to 1, worked out from
-// when they were checked in (register entries with `at`, set by the Check in dialog). Absences and marks
+// How late people were to AISF sessions, worked out from when they were checked in (register entries with `at`, set by the Check in dialog). Absences and marks
 // made by hand do not count: attendance is tracked on its own.
 //
 // Each check-in is measured from the scheduled start, or from the session's first check-in when that came
-// later (a facilitator who starts scanning late does not make everyone late). Within GRACE minutes is on
-// time; the credit then falls evenly to nothing at LATEST minutes. The score is 70% the person's average
-// credit and 30% their percentile against everyone else with a score.
+// later (a facilitator who starts scanning late does not make everyone late). Within GRACE minutes is on time.
 import { movement, sessionOf } from './aisf.ts';
 import type { Database } from './model.ts';
 
 export const GRACE = 5;
-export const LATEST = 30;
-/** Fewer check-ins than this say too little to score. */
-export const ENOUGH = 2;
-const OWN = 0.7;
 
 export type CheckIn = { personId: string; week: number; cohortId: string; at: string; start: string; anchor: string; late: number };
-
-/** Minutes late to credit, 0 to 1. */
-export const credit = (late: number) => (late <= GRACE ? 1 : late >= LATEST ? 0 : (LATEST - late) / (LATEST - GRACE));
 
 /** Every timed check-in, with the session it was for and how many minutes late it was. */
 export function checkIns(d: Database): CheckIn[] {
@@ -43,39 +33,6 @@ export function checkIns(d: Database): CheckIn[] {
 		const anchor = Date.parse(earliest) > Date.parse(item.start) ? earliest : item.start;
 		return { ...item, anchor, late: Math.max(0, (Date.parse(item.at) - Date.parse(anchor)) / 60000) };
 	});
-}
-
-export type Timeliness = {
-	/** 0 to 1, or null with too little to go on. */
-	score: number | null;
-	/** Average credit, 0 to 1, and the share of others this person is at least as punctual as. */
-	own: number | null; percentile: number | null;
-	counted: number; late: number;
-	/** Median minutes late. */
-	median: number | null;
-};
-
-const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
-
-/** Everyone's timeliness, by person id. */
-export function timeliness(d: Database): Map<string, Timeliness> {
-	const byPerson = new Map<string, CheckIn[]>();
-	for (const item of checkIns(d)) byPerson.set(item.personId, [...(byPerson.get(item.personId) ?? []), item]);
-	const owns = new Map([...byPerson].filter(([, items]) => items.length >= ENOUGH).map(([id, items]) => [id, average(items.map(item => credit(item.late)))]));
-	const out = new Map<string, Timeliness>();
-	for (const [id, items] of byPerson) {
-		const own = owns.get(id) ?? null;
-		const others = [...owns].filter(([other]) => other !== id).map(([, value]) => value);
-		const percentile = own === null ? null : others.length ? others.filter(value => value <= own).length / others.length : 1;
-		const score = own === null ? null : OWN * own + (1 - OWN) * percentile!;
-		const minutes = items.map(item => item.late).sort((a, b) => a - b);
-		out.set(id, {
-			score, own, percentile,
-			counted: items.length, late: items.filter(item => item.late > GRACE).length,
-			median: (minutes[Math.floor((minutes.length - 1) / 2)] + minutes[Math.ceil((minutes.length - 1) / 2)]) / 2
-		});
-	}
-	return out;
 }
 
 /** "6 min late" for one check-in, or '' when on time. */
