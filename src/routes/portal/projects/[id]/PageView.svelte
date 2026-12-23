@@ -199,7 +199,7 @@
 				{#if edit && !bare}<header><span class="p-small p-muted">{page.body ? '' : 'Nothing written yet.'}</span><button title="Open the text of this page to write or paste into it" type="button" class="p-btn small" on:click={() => (writing = true)}>{page.body ? 'Edit' : 'Write something'}</button></header>{/if}
 				{#if page.body}
 					<div class="p-pad p-rich">{@html richHtml(page.body)}</div>
-				{:else if !edit || bare}
+				{:else if bare ? !project.summary : !edit}
 					<p class="p-empty">Nothing written yet.</p>
 				{/if}
 			{/if}
