@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { EMPTY, assign, current, feedbackOf, fellows, isTheirs, termRank } from '../src/lib/portal/aisfReview.ts';
+import { EMPTY, assign, current, feedbackOf, fellows, isTheirs, termRank, withTableFeedback } from '../src/lib/portal/aisfReview.ts';
 
 const people = [
 	{ id: 'fac1', name: 'Ada Facilitator', email: 'ada@mit.edu' },
@@ -72,4 +72,21 @@ test('a row is matched by its application, then MAIA ID, and by address only wit
 	const without = { ...withId, maiaId: '' };
 	assert.ok(isTheirs(row({ email: 'Fay@MIT.edu' }), without));
 	assert.ok(!isTheirs(row({ email: '' }), { ...without, emails: [] }));
+});
+
+test('feedback entered in the table is read, and follows the table', () => {
+	const d = { people: [...people.slice(0, 3), { ...people[3], cohortId: 'U01' }], cohorts: [{ id: 'U01', facilitatorIds: ['fac1', 'fac2'] }, { id: 'U02', facilitatorIds: ['fac3'] }] };
+	const cells = (n, name, understanding, comments) => ({ [`AISF review ${n}: Facilitator`]: name, [`AISF review ${n}: Understanding of the material`]: understanding, [`AISF review ${n}: Comments`]: comments });
+	const app = context => ({ id: 'a', personId: 'fellow', email: 'fay@mit.edu', context });
+	const read = (context, fields, day = '2026-12-23') => withTableFeedback(app(context), fields, d, day).context;
+	const first = read(undefined, cells(1, 'ada facilitator', 'Top 25%', 'Kind.'));
+	assert.deepEqual(first, [{ by: 'fac1', ratings: { understanding: 25 }, note: 'Kind.', table: true, at: '2026-12-23' }]);
+	assert.equal(read(first, cells(1, 'Ada Facilitator', 'Top 25%', 'Kind.'), '2026-12-25')[0].at, '2026-12-23', 'the day stays while nothing changes');
+	assert.deepEqual(read(first, cells(1, 'Ada Facilitator', 'Top 10%', 'Kind.'), '2026-12-25').map(e => [e.ratings.understanding, e.at]), [[10, '2026-12-25']]);
+	assert.deepEqual(read(first, {}), [], 'emptied there');
+	const own = entry('fac1', '2026-12-01');
+	assert.deepEqual(read([own], { ...cells(1, 'Ada Facilitator', 'Top 25%'), ...cells(2, 'Cy Facilitator', 'Top half') }).map(e => [e.by, e.ratings.understanding, !!e.table]), [['fac1', 10, false], ['fac3', 50, true]], 'one given in the portal stays');
+	assert.equal(read(undefined, { ...cells(1, 'Fay Fellow', 'Top 10%'), ...cells(2, 'Ada Facilitator', '') }), undefined, 'not a facilitator, or nothing said');
+	assert.deepEqual(fellows([app(first)], d.people), [], 'never written back');
+	assert.equal(fellows([app([...first, entry('fac2', '2026-12-01')])], d.people)[0].feedback.length, 1);
 });

@@ -1,6 +1,6 @@
 // Facilitator feedback given in the portal (the Membership view under AISF facilitation) is copied to the
 // Membership Applications table of the base exec decide in, into the "AISF review 1:" and "AISF review 2:"
-// columns. The portal's database stays the source of feedback; this only writes, and only those ten columns.
+// columns. This only writes, and only those ten columns. Feedback entered in the table itself is read by sync.ts.
 // It runs as the last step of the applications sync (sync.ts).
 //   PORTAL_REVIEW_TOKEN  a personal access token that can read and write records in that base
 //                        (PORTAL_PEOPLE_TOKEN is tried when it is unset)

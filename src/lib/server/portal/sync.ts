@@ -2,7 +2,8 @@
 // decide in. The table is the source: every application, its answers, its decision and each reviewer's rating
 // are read from it, and what the table says replaces what the portal held. The portal writes two things back:
 // an exec's review, to that reviewer's "<First name> rating" and "<First name> comments" columns, the
-// decision its ratings give or an exec picked (decisionRule.ts), to the Decision column, and facilitator feedback, to the "AISF review" columns (aisfReview.ts). It never
+// decision its ratings give or an exec picked (decisionRule.ts), to the Decision column, and facilitator feedback, to the "AISF review" columns (aisfReview.ts).
+// Feedback entered in those columns directly is read like the ratings, unless the same facilitator gave theirs in the portal. It never
 // touches "Send decision email" or "Decision Email Sent", so no email goes out from here.
 // One run does all of it, in this order: reviews saved here that the table does not have yet are written, the
 // table is read, Pangram results and facilitator feedback are written. It runs every ten minutes on a schedule
@@ -12,6 +13,7 @@
 //                        PORTAL_PEOPLE_TOKEN is tried, then PORTAL_AIRTABLE_TOKEN (which may only read).
 // With PORTAL_PEOPLE_TOKEN, the decision emails MAIA People records also mark who has already heard.
 import { env } from '$env/dynamic/private';
+import { withTableFeedback } from '$lib/portal/aisfReview';
 import { didAisf, settleDecision } from '$lib/portal/decisionRule';
 import { absorb, finalCells, hasPangram, knownFor, mergeApplication, mergedFrom, pangramCells, reviewCells, tableApplication, withDecisionEmail } from '$lib/portal/memberApps';
 import { drift, type Drift } from '$lib/portal/memberAppsDrift';
@@ -162,7 +164,7 @@ export async function syncApplications(dry = false): Promise<ApplicationSync | n
 			const read = tableApplication(row, d.people, today);
 			if (!read) return [];
 			const known = knownFor(read, d.membership.filter(m => !claimed.has(m.id)));
-			const joined = mergeApplication(withDecisionEmail(read, emails), known, owners);
+			const joined = withTableFeedback(mergeApplication(withDecisionEmail(read, emails), known, owners), row.fields, d, today);
 			const merged = settleDecision(joined, didAisf(d, joined));
 			// Two rows copied from the same application: the first is the application, the second is skipped.
 			if (claimed.has(merged.id)) return (console.error(`Membership Applications row ${row.id} repeats another row's application and was skipped`), []);
