@@ -3,6 +3,7 @@
 // result; the server runs the same function against the real database and is the
 // one that counts, so each action checks the actor's permissions itself and
 // treats its arguments as untrusted.
+import { originalPost } from './sameArticle.ts';
 import { ROUNDS, settled } from './rounds.ts';
 import { SCORE_FLOOR, scoreOf } from './karma.ts';
 import { readsFeedback } from './feedback.ts';
@@ -411,6 +412,8 @@ export const ACTIONS = {
 		const paragraphs = postParagraphs(body);
 		if (!paragraphs.length) return;
 		const source = postSource(url, published, now());
+		// An article already on the forum keeps its one discussion: the form leads to that post instead.
+		if (originalPost(d.posts, source?.url)) return;
 		// A post that passes on a link is credited to where it came from, not to whoever shared it.
 		return { ...d, posts: [{ id: uid(), title: text(title, 200), authorId: me.id, createdAt: now(), source, byline: source?.label, paragraphs }, ...d.posts] };
 	},

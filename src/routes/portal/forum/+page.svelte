@@ -76,13 +76,17 @@
 		{#each posts as item (item.post.id)}
 			{@const author = $peopleById.get(item.post.authorId)}
 			<li>
-				<a href="/portal/forum/{item.post.id}/">
-					<span class="title">{item.post.title}</span>
-					<span class="excerpt p-muted">{item.post.paragraphs[0]}</span>
-				</a>
-				<div class="meta p-small p-muted">
-					{#if item.post.byline}{item.post.byline},{:else}<Avatar peek id={author?.id} name={author?.name ?? '?'} small /> <Who id={author?.id} />,{/if}
-					{item.comments} {item.comments === 1 ? 'comment' : 'comments'}, {item.marks} {item.marks === 1 ? 'highlight' : 'highlights'}, active {ago(item.latest)}
+				<!-- Whoever posted it, also when someone else wrote the article they shared. -->
+				<Avatar peek id={author?.id} name={author?.name ?? '?'} />
+				<div class="post">
+					<a href="/portal/forum/{item.post.id}/">
+						<span class="title">{item.post.title}</span>
+						<span class="excerpt p-muted">{item.post.paragraphs[0]}</span>
+					</a>
+					<div class="meta p-small p-muted">
+						<span>{#if item.post.byline}{item.post.byline}, shared by {/if}<Who id={author?.id} />,</span>
+						{item.comments} {item.comments === 1 ? 'comment' : 'comments'}, {item.marks} {item.marks === 1 ? 'highlight' : 'highlights'}, active {ago(item.latest)}
+					</div>
 				</div>
 			</li>
 		{:else}
@@ -94,7 +98,9 @@
 
 <style>
 	.p-tabs button:disabled { opacity: 0.4; cursor: not-allowed; }
-	.posts li { padding: 14px 16px; }
+	.posts li { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; }
+	.posts :global(.p-avatar) { width: 36px; height: 36px; font-size: 13px; }
+	.post { flex: 1; min-width: 0; }
 	.title { display: block; font-weight: 650; font-size: 16px; }
 	a:hover .title { color: var(--maia-accent); }
 	.excerpt { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; }

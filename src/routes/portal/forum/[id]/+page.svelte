@@ -148,12 +148,14 @@
 			<div class="byline">
 				{#if post.byline}
 					<strong>{post.byline}</strong>
+					<Avatar peek id={author?.id} name={author?.name ?? '?'} small />
+					<span class="p-muted p-small">Shared by <Who id={author?.id} /> {ago(post.createdAt)}</span>
 				{:else}
 					<Avatar peek id={author?.id} name={author?.name ?? '?'} small />
 					<strong><Who id={author?.id} /></strong>
 					{#if author}<RoleTag role={author.role} />{/if}
+					<span class="p-muted p-small">{post.source ? 'Shared ' : ''}{ago(post.createdAt)}</span>
 				{/if}
-				<span class="p-muted p-small">{post.source ? 'Shared ' : ''}{ago(post.createdAt)}</span>
 				{#if post.source}
 					<a class="p-link p-small" href={post.source.url} target="_blank" rel="noopener">Original: {post.source.label}</a>
 					{#if post.source.date}<span class="p-muted p-small">Published {shortDay(post.source.date)}</span>{/if}
