@@ -29,33 +29,37 @@
 		else failed = true;
 	}
 	$: terms = [...new Set(shared.map(line => line.when))];
+	/** Each one's part in it, then how often both were there: "Theo led, 3 times". */
+	const about = (line: Shared) => [line.note, timesMet(line) > 1 && `${timesMet(line)} ${line.what.startsWith('AISF cohort') ? 'sessions' : 'times'}`].filter(Boolean).join(', ');
 	const keyOf = (line: Shared) => `${line.when}|${line.what}`;
 </script>
 
 {#if shared.length}
-	<section>
+	<section class="shared">
 		<h3>You and {person.name.split(' ')[0]}</h3>
 		<div class="terms">
 			{#each terms as term (term)}
-				<span class="when">{term}</span>
-				<ul>
-					{#each shared.filter(line => line.when === term) as line (keyOf(line))}
-						{@const open = all.includes(keyOf(line)) || line.items.length <= FIRST}
-						<li>
-							<div class="what"><span>{line.what}</span>{#if timesMet(line) > 1}<strong>{timesMet(line)} {line.what.startsWith('AISF cohort') ? 'sessions' : 'times'}</strong>{/if}</div>
-							{#if line.note}<div class="note">{line.note}</div>{/if}
-							{#if line.weeks}<div class="note">{line.weeks}</div>{/if}
-							{#if line.items.length}
-								<ul class="items">
-									{#each open ? line.items : line.items.slice(0, FIRST) as item}
-										<li><span class="p-cut">{item.text}</span>{#if item.at}<time datetime={item.at}>{shortDay(item.at)}</time>{/if}</li>
-									{/each}
-								</ul>
-								{#if !open}<button type="button" class="p-link more" on:click={() => (all = [...all, keyOf(line)])}>Show all {line.items.length}</button>{/if}
-							{/if}
-						</li>
-					{/each}
-				</ul>
+				<section class="term" aria-label={term}>
+					<span class="when">{term}</span>
+					<ul>
+						{#each shared.filter(line => line.when === term) as line (keyOf(line))}
+							{@const open = all.includes(keyOf(line)) || line.items.length <= FIRST}
+							<li>
+								<div class="what">{line.what}</div>
+								{#if about(line)}<div class="note">{about(line)}</div>{/if}
+								{#if line.weeks}<div class="note">{line.weeks}</div>{/if}
+								{#if line.items.length}
+									<ul class="items">
+										{#each open ? line.items : line.items.slice(0, FIRST) as item}
+											<li><span class="p-cut">{item.text}</span>{#if item.at}<time datetime={item.at}>{shortDay(item.at)}</time>{/if}</li>
+										{/each}
+									</ul>
+									{#if !open}<button type="button" class="p-link more" on:click={() => (all = [...all, keyOf(line)])}>Show all {line.items.length}</button>{/if}
+								{/if}
+							</li>
+						{/each}
+					</ul>
+				</section>
 			{/each}
 		</div>
 	</section>
@@ -64,20 +68,20 @@
 {/if}
 
 <style>
-	section { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--maia-border); }
+	.shared { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--maia-border); }
 	h3 { margin: 0 0 2px; font-size: 14px; }
 	p { margin: 12px 0 0; }
 	ul { list-style: none; margin: 0; padding: 0; }
-	.terms { display: grid; grid-template-columns: 46px minmax(0, 1fr); font-size: 13.5px; }
-	.when, .terms > ul { padding: 8px 0; border-top: 1px solid var(--maia-border); }
-	.terms > :nth-child(-n + 2) { border-top: 0; }
-	.when { display: grid; align-content: center; color: var(--maia-muted); font-variant-numeric: tabular-nums; }
-	/* Columns that may shrink, so a long title is cut and the dates stay inside the panel. */
-	.terms > ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-	.what { display: flex; justify-content: space-between; gap: 14px; }
-	.what span { min-width: 0; overflow-wrap: anywhere; }
-	.what strong { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+	.terms { font-size: 13.5px; line-height: 1.45; }
+	/* The term is at the top right, above the dates, and only the first name gives way to it. */
+	.term { padding: 11px 0; border-top: 1px solid var(--maia-border); }
+	.term:first-child { border-top: 0; padding-top: 8px; }
+	.term:last-child { padding-bottom: 0; }
+	.when { float: right; margin-left: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+	.term > ul > li + li { margin-top: 11px; }
+	.what { font-weight: 600; overflow-wrap: anywhere; }
 	.note { color: var(--maia-muted); font-size: 12.5px; }
+	/* Columns that may shrink, so a long title is cut and the dates stay inside the panel. */
 	.items { margin-top: 4px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; font-size: 13px; }
 	.items li { display: flex; justify-content: space-between; gap: 14px; color: var(--maia-muted); }
 	.items .p-cut { min-width: 0; color: color-mix(in srgb, var(--maia-ink) 82%, transparent); }
