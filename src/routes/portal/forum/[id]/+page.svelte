@@ -136,7 +136,7 @@
 <svelte:document on:selectionchange={() => { if (!window.getSelection()?.toString()) { if (!noting) pending = null; } }} />
 
 <div class="p-page">
-	<a class="p-back" href="/portal/forum/"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Back to the forum</a>
+	<a class="p-back" href="/portal/forum/">Forum</a>
 	{#if !post}
 		<p class="p-card p-empty">This post does not exist.</p>
 	{:else if editing}
@@ -261,7 +261,7 @@
 	.legend summary:hover { color: var(--maia-ink); }
 	.legend ul {
 		position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; width: 280px; margin: 0; padding: 8px 10px; list-style: none;
-		background: var(--maia-card); border: 1px solid var(--maia-border); border-radius: 8px; box-shadow: 0 10px 28px -12px rgb(0 0 0 / 0.45);
+		background: var(--maia-card); border: 1px solid var(--maia-border); border-radius: var(--p-radius); box-shadow: 0 10px 28px -12px rgb(0 0 0 / 0.45);
 	}
 	.legend li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; padding: 4px 0; font-size: 13px; font-weight: 400; white-space: normal; }
 	.legend li i { color: var(--maia-accent); padding-top: 3px; text-align: center; }
@@ -277,7 +277,7 @@
 	mark { background: var(--p-mark); color: inherit; border-radius: 2px; cursor: default; box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--maia-accent) 55%, transparent); }
 	mark.active { background: var(--p-mark-strong); }
 	.margin { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; }
-	.note { align-self: flex-start; padding: 8px 10px; border-radius: 6px; background: color-mix(in srgb, var(--maia-ink) 5%, transparent); font-size: 13px; line-height: 1.45; }
+	.note { align-self: flex-start; padding: 8px 10px; border-radius: var(--p-radius); background: color-mix(in srgb, var(--maia-ink) 5%, transparent); font-size: 13px; line-height: 1.45; }
 	.note.active { background: var(--p-mark); }
 	.reactions { display: flex; flex-wrap: wrap; gap: 4px; }
 	.reactions:not(:empty) + .note-body { margin-top: 6px; }
@@ -291,7 +291,7 @@
 	.sort { display: flex; gap: 12px; font-size: 13px; font-weight: 600; color: var(--maia-muted); }
 	.sort .on { color: var(--maia-ink); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--maia-accent); }
 	.composer { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 6px; }
-	blockquote { margin: 0; padding: 6px 10px; border-radius: 6px; background: color-mix(in srgb, var(--maia-ink) 5%, transparent); color: var(--maia-muted); font-size: 14px; }
+	blockquote { margin: 0; padding: 6px 10px; border-radius: var(--p-radius); background: color-mix(in srgb, var(--maia-ink) 5%, transparent); color: var(--maia-muted); font-size: 14px; }
 	.root { padding-bottom: 14px; }
 	.root:last-child { border-bottom: 0; }
 

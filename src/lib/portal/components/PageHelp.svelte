@@ -9,7 +9,7 @@
 
 	type Help = { title: string; intro: string; notes?: string[]; book: string };
 	const PAGES: Record<string, Help> = {
-		'/portal': { title: 'Home', intro: 'What is waiting on you, your next events, and what happened at MAIA lately. A 1 marks anything you have not checked yet; it stays listed until it is done.', book: 'logistics' },
+		'/portal': { title: 'Home', intro: 'Your next events, and what happened at MAIA lately. What is waiting on you is under the bell in the top right corner.', book: 'logistics' },
 		'/portal/events': {
 			title: 'Events', intro: 'Everything on the MAIA calendars you can see: talks, socials, member meetings and AISF sessions.',
 			notes: ['Week, Month and All on the calendar set how much is listed. Go back or forward for another week or month, or pick a day to see only that day.', 'Speaker events and socials link to their Luma or Partiful page to RSVP.', 'Member meetings take registration here: pick a section, in the office or on campus. Past the seats, you join the waiting list in order.', 'Check in when you arrive. Your attendance and your member meeting count come from check-ins.'],
@@ -19,9 +19,9 @@
 		'/portal/forum': { title: 'Forum', intro: 'Forecasts come in sets. Everyone answers the whole set by one day, and it is scored when the answers are known. Posts and polls are open to exec for now.', book: 'logistics' },
 		'/portal/forum/[id]': { title: 'A forum post', intro: 'Select a passage to react to it or add a margin note. Comments are below the post.', book: 'logistics' },
 		'/portal/projects': { title: 'Projects', intro: 'What MAIA is working on.', book: 'programs' },
-		'/portal/projects/[id]': { title: 'A project', intro: 'The project’s people, its activity log and its pages. People on it log what they did and the hours it took. For AISF facilitation, the MAIA portal adds three hours for every session run.', book: 'programs' },
+		'/portal/projects/[id]': { title: 'A project', intro: 'The project’s people, its activity log and its pages. People on it log what they did and the hours it took. For AISF facilitation, the portal adds three hours for every session run.', book: 'programs' },
 		'/portal/meetings': { title: 'Member Meetings', intro: 'Discussion meetings for members, and how many you have been to this month.', book: 'programs' },
-		'/portal/people': { title: 'Community', intro: 'The directory: everyone in MAIA this term, their roles and titles, and who is active, an affiliate or an alum.', notes: ['Click a name anywhere in the MAIA portal to open their profile.'], book: 'roles' },
+		'/portal/people': { title: 'Community', intro: 'The directory: everyone in MAIA this term, their roles and titles, and who is active, an affiliate or an alum.', notes: ['Click a name anywhere in the portal to open their profile.'], book: 'roles' },
 		'/portal/meet': { title: 'Meetups', intro: 'Getting to know people: one-on-ones, weekly pairs, group dinners and Bigs and Littles.', book: 'logistics' },
 		'/portal/meet/availability': { title: 'When you can meet', intro: 'Mark the times you are usually free. Pairings and dinners are scheduled from them.', book: 'logistics' },
 		'/portal/aisf': { title: 'AI Safety Fundamentals', intro: 'The fellowship: cohorts, sessions, attendance and readings.', book: 'programs' },
@@ -33,7 +33,7 @@
 		'/portal/forms/organizing': { title: 'Help with MAIA', intro: 'Sending this starts a conversation between you and exec, on Slack or by email.', book: 'roles' },
 		'/portal/forms/travel': { title: 'Conference travel', intro: 'For MAIA funding to attend an AI safety conference.', book: 'logistics' },
 		'/portal/forms/compute': { title: 'Compute', intro: 'GPUs and API credits for AI safety research, paid for by CBAI.', book: 'logistics' },
-		'/portal/checks': { title: 'Checks', intro: 'Whether everything the MAIA portal relies on is connected. Exec only.', book: 'logistics' }
+		'/portal/checks': { title: 'Checks', intro: 'Whether everything the portal relies on is connected. Exec only.', book: 'logistics' }
 	};
 
 	// Each form has its own words, though they share a route.

@@ -145,6 +145,6 @@
 	input[type='range'].best::-webkit-slider-thumb { background: radial-gradient(circle, var(--maia-card) 0 5.5px, var(--maia-accent) 6px 8.5px, transparent 9px); }
 	input[type='range'].best::-moz-range-thumb { background: radial-gradient(circle, var(--maia-card) 0 5.5px, var(--maia-accent) 6px 8.5px, transparent 9px); }
 	input[type='range']::-webkit-slider-thumb:active { cursor: grabbing; }
-	input[type='range']:focus-visible { outline: 2px solid var(--maia-accent); outline-offset: 1px; border-radius: 6px; }
+	input[type='range']:focus-visible { outline: 2px solid var(--maia-accent); outline-offset: 1px; border-radius: var(--p-radius); }
 	.ends { display: flex; justify-content: space-between; padding-left: var(--marks); }
 </style>

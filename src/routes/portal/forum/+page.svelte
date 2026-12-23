@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { addPost, db, me, peopleById } from '$lib/portal/store';
-	import { can, pollOpen } from '$lib/portal/model';
+	import { can } from '$lib/portal/model';
 	import { ago } from '$lib/portal/format';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
@@ -22,15 +22,8 @@
 	$: tab = !whole || asked === 'forecasts' ? 'forecasts' : asked === 'polls' ? 'polls' : 'posts';
 	let askingPoll = false;
 	let askingQuestion = false;
-	const nowIso = new Date().toISOString();
-	$: openPolls = $db.polls.filter(p => pollOpen(p, nowIso)).length;
 	// Members ask forecasting questions; anyone asks a poll.
 	$: canAskQuestion = can($me?.role, 'jobs');
-	const INTRO: Record<Tab, string> = {
-		posts: 'Post any article you find interesting: paste its link and the post fills itself in. Everyone can comment, highlight passages and react to what others marked.',
-		polls: 'Ask a question with a few answers to pick from, for everyone, fellows or organizers. Results show once you answer.',
-		forecasts: 'Questions about AI and MAIA. Give each one a probability, which you can change until the question closes. When it resolves, your forecast is scored against everyone else’s.'
-	};
 	// The tab is kept in the address, so a link or a reload opens the same one.
 	const pick = (next: Tab) => goto(next === 'posts' ? '/portal/forum/' : `/portal/forum/?tab=${next}`, { noScroll: true, keepFocus: true });
 
@@ -59,17 +52,15 @@
 		<div>
 			<h1>Forum<PageHelp /></h1>
 		</div>
+		{#if tab === 'posts' && canPost && !writing}<button title="Write a post for the forum" type="button" class="p-btn primary" on:click={() => (writing = true)}>New post</button>{/if}
+		{#if tab === 'polls' && !askingPoll}<button title="Ask a poll" type="button" class="p-btn primary" on:click={() => (askingPoll = true)}>New poll</button>{/if}
+		{#if MEMBER_QUESTIONS && tab === 'forecasts' && canAskQuestion && !askingQuestion}<button title="Ask a yes-or-no question for people to forecast" type="button" class="p-btn primary" on:click={() => (askingQuestion = true)}>Ask a question</button>{/if}
 	</div>
 
-	<div class="bar">
-		<div class="p-tabs" role="tablist">
-			<button role="tab" title={whole ? 'Articles members shared, to read and discuss' : 'Posts aren’t open yet'} disabled={!whole} aria-selected={tab === 'posts'} on:click={() => pick('posts')}>Posts{whole ? ` (${posts.length})` : ''}</button>
-			<button role="tab" title={whole ? 'Polls: pick one answer' : 'Polls aren’t open yet'} disabled={!whole} aria-selected={tab === 'polls'} on:click={() => pick('polls')}>Polls{whole ? ` (${openPolls})` : ''}</button>
-			<button role="tab" title="Questions about what will happen, scored on a leaderboard" aria-selected={tab === 'forecasts'} on:click={() => pick('forecasts')}>Forecasts</button>
-		</div>
-		{#if tab === 'posts' && canPost && !writing}<button title="Write a post for the forum" type="button" class="p-btn primary small" on:click={() => (writing = true)}>New post</button>{/if}
-		{#if tab === 'polls' && !askingPoll}<button title="Ask a poll" type="button" class="p-btn primary small" on:click={() => (askingPoll = true)}>New poll</button>{/if}
-		{#if MEMBER_QUESTIONS && tab === 'forecasts' && canAskQuestion && !askingQuestion}<button title="Ask a yes-or-no question for people to forecast" type="button" class="p-btn primary small" on:click={() => (askingQuestion = true)}>Ask a question</button>{/if}
+	<div class="p-tabs" role="tablist">
+		<button role="tab" title={whole ? 'Articles members shared, to read and discuss' : 'Posts aren’t open yet'} disabled={!whole} aria-selected={tab === 'posts'} on:click={() => pick('posts')}>Posts</button>
+		<button role="tab" title={whole ? 'Polls: pick one answer' : 'Polls aren’t open yet'} disabled={!whole} aria-selected={tab === 'polls'} on:click={() => pick('polls')}>Polls</button>
+		<button role="tab" title="Questions about what will happen, scored on a leaderboard" aria-selected={tab === 'forecasts'} on:click={() => pick('forecasts')}>Forecasts</button>
 	</div>
 
 	{#if tab === 'polls'}
@@ -102,21 +93,9 @@
 </div>
 
 <style>
-	.intro { max-width: 60ch; }
-	.posts { margin-top: 20px; }
-	/* Posts read best in a column; the tab bar above spans the page for the forecasts' two columns. */
+	/* Posts read best in a column. */
 	.posts { max-width: 760px; }
-	.bar + .posts { margin-top: 0; }
-	/* Tabs and the tab's one action share a line. */
-	.bar { display: flex; align-items: center; gap: 16px; border-bottom: 1px solid var(--maia-border); margin-bottom: 20px; }
-	.bar .p-tabs { flex: 1; min-width: 0; border-bottom: 0; margin-bottom: 0; }
-	.bar > .p-btn { flex: none; }
-	.bar button:disabled { opacity: 0.4; cursor: not-allowed; }
-	/* On a phone the three tabs need the whole row, so the action sits on its own line above them. */
-	@media (max-width: 560px) {
-		.bar { flex-wrap: wrap-reverse; justify-content: flex-end; row-gap: 8px; }
-		.bar .p-tabs { flex-basis: 100%; }
-	}
+	.p-tabs button:disabled { opacity: 0.4; cursor: not-allowed; }
 	.posts li { padding: 14px 16px; }
 	.title { display: block; font-weight: 650; font-size: 16px; }
 	a:hover .title { color: var(--maia-accent); }

@@ -485,10 +485,11 @@
 <style>
 	.counted { margin: 0; }
 	.buttons { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+	@media (max-width: 860px) { .buttons { justify-content: flex-start; } }
 	h1 a { color: inherit; }
 	.mark { color: var(--maia-accent); font-size: 0.8em; margin-right: 10px; }
 	.icons { display: grid; gap: 4px; }
-	.icons button { width: 34px; height: 34px; border: 1px solid var(--maia-border); border-radius: 6px; color: var(--maia-muted); transition: color 120ms ease, border-color 120ms ease, background-color 120ms ease; }
+	.icons button { width: 34px; height: 34px; border: 1px solid var(--maia-border); border-radius: var(--p-radius); color: var(--maia-muted); transition: color 120ms ease, border-color 120ms ease, background-color 120ms ease; }
 	.icons button:hover { background: var(--p-hover); color: var(--maia-ink); }
 	.icons button.on { border-color: var(--maia-accent); color: var(--maia-accent); }
 	.activity { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
@@ -540,10 +541,10 @@
 	/* Six rows show at once; the rest scroll, with a scrollbar always shown so it is plain there are more. */
 	/* The portal hides scrollbars everywhere (portal.css); this one is put back. Styling the bar itself makes Chrome
 	   and Safari draw it even where scrollbars normally hide until scrolled. */
-	.icons { max-height: 230px; overflow-y: scroll; padding: 6px; border: 1px solid var(--maia-border); border-radius: 8px; align-self: flex-start; scrollbar-width: auto; }
+	.icons { max-height: 230px; overflow-y: scroll; padding: 6px; border: 1px solid var(--maia-border); border-radius: var(--p-radius); align-self: flex-start; scrollbar-width: auto; }
 	.icons::-webkit-scrollbar { display: block; width: 10px; }
-	.icons::-webkit-scrollbar-track { background: var(--p-hover); border-radius: 5px; margin: 4px 0; }
-	.icons::-webkit-scrollbar-thumb { background: var(--maia-muted); border-radius: 5px; border: 2px solid transparent; background-clip: padding-box; }
+	.icons::-webkit-scrollbar-track { background: var(--p-hover); border-radius: var(--p-radius); margin: 4px 0; }
+	.icons::-webkit-scrollbar-thumb { background: var(--maia-muted); border-radius: var(--p-radius); border: 2px solid transparent; background-clip: padding-box; }
 	@supports not selector(::-webkit-scrollbar) { .icons { scrollbar-width: thin; scrollbar-color: var(--maia-muted) var(--p-hover); } }
 	.about .notes { min-height: 180px; line-height: 1.6; }
 	.overview { margin-bottom: 20px; }
@@ -562,7 +563,7 @@
 	ul.plain { padding: 6px 0; }
 	ul.plain > li { border-bottom: 0; padding-top: 6px; padding-bottom: 6px; }
 	/* Just an arrow: no box, no words. */
-	.fold { width: 28px; height: 28px; display: inline-grid; place-items: center; border-radius: 6px; }
+	.fold { width: 28px; height: 28px; display: inline-grid; place-items: center; border-radius: var(--p-radius); }
 	.fold:hover { background: var(--p-hover); }
 	.fold:hover .turn { color: var(--maia-ink); }
 	.turn { font-size: 12px; color: var(--maia-muted); transition: transform 220ms ease, color 120ms ease; }

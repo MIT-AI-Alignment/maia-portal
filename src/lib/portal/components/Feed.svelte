@@ -107,7 +107,7 @@
 </script>
 
 <section class="feed" aria-labelledby="feed-title">
-	<h2 id="feed-title"><span>Feed</span></h2>
+	<h2 id="feed-title">Feed</h2>
 	<ul>
 		{#each entries as entry (entry.id)}
 			{#if entry.kind === 'update'}
@@ -188,15 +188,13 @@
 	<div class="end p-small p-muted" bind:this={end} role="status">
 		{#if failed}Older events could not be loaded. <button type="button" class="p-link" title="Load older events" on:click={older}>Try again</button>
 		{:else if more}Loading…
-		{:else}{entries.length ? 'That’s everything.' : 'Nothing here yet.'}{/if}
+		{:else}{entries.length ? '' : 'Nothing here yet.'}{/if}
 	</div>
 </section>
 
 <style>
 	.feed { min-width: 0; }
-	/* Where what is coming ends and what has happened starts. */
-	h2 { display: flex; align-items: center; gap: 16px; margin: 0 0 12px; }
-	h2::after { content: ''; flex: 1; height: 1px; background: color-mix(in srgb, var(--maia-accent) 45%, var(--maia-border)); }
+	h2 { margin: 0 0 12px; }
 	ul { display: flex; flex-direction: column; gap: 12px; list-style: none; margin: 0; padding: 0; }
 	li { min-width: 0; overflow: hidden; }
 	.words { min-width: 0; padding: 14px 16px; }
@@ -212,7 +210,7 @@
 	.by { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font-size: 13px; color: var(--maia-muted); }
 	.count { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--maia-ink); }
 	.count i { font-size: 11px; color: var(--maia-muted); }
-	.by :global(.p-who) { color: var(--maia-ink); }
+	.by + :global(.update) { margin-top: 10px; }
 	p { margin: 8px 0 0; max-width: 72ch; white-space: pre-line; overflow-wrap: anywhere; }
 	.acts { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-top: 10px; }
 	.out { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; line-height: 1; color: var(--maia-muted); transition: color 140ms ease; }
@@ -226,6 +224,12 @@
 	.photo img { object-position: center 45%; }
 	.beside { display: grid; grid-template-columns: minmax(0, 1fr) 170px; }
 	.beside .art { order: 1; min-height: 150px; }
+	/* Where the page is wide, a photo goes down the side too: across the top it would fill the screen. */
+	@media (min-width: 900px) {
+		.photo { display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
+		.photo .art { order: 1; aspect-ratio: auto; min-height: 180px; }
+		.photo img { position: absolute; inset: 0; }
+	}
 	.beside img { position: absolute; inset: 0; object-position: center 25%; }
 
 	.article { display: block; margin-top: 10px; padding: 10px 12px; border-radius: 4px; color: inherit; background: color-mix(in srgb, var(--maia-ink) 5%, transparent); transition: background-color 140ms ease; }

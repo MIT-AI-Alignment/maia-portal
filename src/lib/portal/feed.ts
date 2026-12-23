@@ -98,12 +98,3 @@ export function mixed(entries: FeedEntry[], more = false): FeedEntry[] {
 	}
 	return out;
 }
-
-/** The next events, soonest first, for the top of Home. */
-export function comingUp(events: PastEvent[], now = new Date(), most = 6): Extract<FeedEntry, { kind: 'event' }>[] {
-	const nowIso = now.toISOString();
-	return events.filter(event => (event.end ?? event.start) >= nowIso && !isDeadline(event.title)).sort((a, b) => a.start.localeCompare(b.start)).slice(0, most).map(event => {
-		const { label, title } = splitTitle(event.title);
-		return { kind: 'event' as const, id: `event-${event.id}`, at: event.start, label: event.sort ?? label, event: { ...event, title } };
-	});
-}

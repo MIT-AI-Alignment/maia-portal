@@ -108,7 +108,7 @@
 				<li class="p-row"><span class="p-muted">Room</span><span>{cohort.room}</span></li>
 				{#if cohort.channels?.cohort}<li class="p-row"><span class="p-muted">Slack</span><span><SlackLink {...cohort.channels.cohort} /></span></li>{/if}
 				<li class="p-row"><span class="p-muted">Facilitated by</span><span>{#each cohort.facilitatorIds as id, i}{i ? ', ' : ''}<Who {id} />{/each}</span></li>
-				<li><span class="p-muted">With</span> {mates.map(p => p.name).join(', ')}</li>
+				<li><span class="p-muted">With</span> <span>{#each mates as mate, i (mate.id)}{i ? ', ' : ''}<Who id={mate.id} />{/each}</span></li>
 			</ul>
 		</section>
 
@@ -146,12 +146,13 @@
 	.scale { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 	.scale label {
 		display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 32px; border: 1px solid var(--maia-border);
-		border-radius: 6px; cursor: pointer; font-family: 'IBM Plex Mono', monospace; font-size: 13px;
+		border-radius: var(--p-radius); cursor: pointer; font-size: 14px;
 	}
 	.scale label:hover { background: var(--p-hover); }
 	.scale label.on { background: var(--maia-action); border-color: var(--maia-action); color: #fff; }
 	.scale input { position: absolute; opacity: 0; pointer-events: none; }
 	.scale label:focus-within { outline: 2px solid var(--maia-accent); outline-offset: 2px; }
+	@media (max-width: 560px) { header { flex-wrap: wrap; } .scale { flex-wrap: nowrap; gap: 4px; } .scale label { flex: 1 1 0; width: auto; } }
 	.choice { display: flex; gap: 16px; flex-wrap: wrap; font-size: 14px; }
 	.choice input { accent-color: var(--maia-accent); margin-right: 4px; }
 	.makeup { display: grid; grid-template-columns: 0.7fr 1.3fr; gap: 12px; }

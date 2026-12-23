@@ -16,7 +16,7 @@
 		{
 			id: 'aisf', label: 'AISF', icon: 'fa-solid fa-graduation-cap',
 			about: 'The AI Safety Fundamentals fellowship: eight weeks of weekly cohort sessions on the curriculum, each led by a facilitator.',
-			yours: cohort ? `You are in cohort ${cohort.id}.` : runs ? 'You run sessions. The fellowship’s pages are under AISF facilitation in Projects.' : '',
+			yours: cohort ? `You are in cohort ${cohort.id}.` : runs ? 'You run sessions.' : '',
 			href: cohort ? '/portal/aisf/' : runs ? '/portal/aisf/?view=attendance' : '/aisf/',
 			go: cohort ? 'Open your cohort' : runs ? 'Open attendance' : 'Read about AISF'
 		},
@@ -48,7 +48,7 @@
 				<div class="body">
 					<h2>{item.label}</h2>
 					<p>{item.about}</p>
-					<p class="p-small {item.yours ? '' : 'p-muted'}">{item.yours || 'You are not taking part this term.'}</p>
+					{#if item.yours}<p class="p-small p-muted">{item.yours}</p>{/if}
 				</div>
 				{#if item.href}<a class="p-btn small" href={item.href} target={item.href.startsWith('/portal/') ? undefined : '_blank'} rel="noopener">{item.go}</a>{/if}
 			</li>

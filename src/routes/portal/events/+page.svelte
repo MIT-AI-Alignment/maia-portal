@@ -91,7 +91,7 @@
 
 <svelte:head><title>Events | MAIA portal</title></svelte:head>
 
-<div class="p-page events" class:solo={tab === 'checkin'}>
+<div class="p-page">
 	<div class="p-head">
 		<div>
 			<h1>Events<PageHelp /></h1>
@@ -169,14 +169,13 @@
 	{:else if !sheet}
 		<p class="p-card p-pad p-muted">No events to check people in to.</p>
 	{:else}
-		<EventCheckIn events={portalEvents} bind:eventId={checkinEvent} bind:scanning />
+		<div class="solo"><EventCheckIn events={portalEvents} bind:eventId={checkinEvent} bind:scanning /></div>
 	{/if}
 </div>
 
 <style>
 	/* The list with the calendar beside it, which stays in view as the list scrolls. */
-	.events { max-width: 1000px; }
-	.events.solo { max-width: 760px; }
+	.solo { max-width: 760px; }
 	.split { display: grid; grid-template-columns: minmax(0, 1fr) 308px; gap: 24px; align-items: start; }
 	.list { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 	.group { margin-bottom: 8px; }

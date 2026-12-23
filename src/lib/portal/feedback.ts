@@ -19,7 +19,7 @@ export function readsFeedback(d: Pick<Database, 'projects' | 'events'>, item: Fe
 export const removesFeedback = (item: Feedback, person: Person) => item.authorId === person.id || can(person.role, 'approvals');
 
 /** An AISF session has the weekly form instead. */
-export const takesComments = (event: PortalEvent) => event.source !== 'aisf';
+export const takesComments = (event: PortalEvent) => event.source !== 'aisf' && event.source !== 'updates';
 
 type Channelled = Pick<Project, 'id' | 'name' | 'status' | 'facts' | 'inSlack'>;
 /** The channel feedback on a project goes to: that of the area it is about, or the project's own. */

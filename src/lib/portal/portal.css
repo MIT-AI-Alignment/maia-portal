@@ -40,12 +40,12 @@
 .portal .p-brand img { height: 38px; width: auto; max-width: 100%; }
 .portal .p-fold, .portal .p-twist {
 	display: inline-flex; align-items: center; justify-content: center; flex: none; width: 28px; height: 28px;
-	border-radius: 6px; color: var(--maia-muted); font-size: 12px;
+	border-radius: var(--p-radius); color: var(--maia-muted); font-size: 12px;
 }
 .portal :is(.p-fold, .p-twist):hover { background: var(--p-hover); color: var(--maia-ink); }
 .portal .p-nav { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow-y: auto; }
 .portal .p-nav a {
-	display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 8px;
+	display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: var(--p-radius);
 	color: var(--maia-ink); font-weight: 500; transition: background-color 120ms ease;
 }
 .portal .p-nav a .long, .portal .p-tree a span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -82,7 +82,7 @@
 .portal .p-nav-sub {
 	display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 8px; padding: 4px 10px;
 	font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--maia-muted); text-align: left;
-	border-radius: 6px; transition: color 160ms ease;
+	border-radius: var(--p-radius); transition: color 160ms ease;
 }
 .portal .p-nav-sub:hover { color: var(--maia-ink); }
 .portal .rail .p-nav-sub { display: none; }
@@ -93,7 +93,7 @@
 .portal .p-tree a:hover, .portal .p-tree a[aria-current='page'] { color: var(--maia-ink); }
 .portal .p-side-foot { margin-top: auto; padding-top: 10px; display: flex; flex-direction: column; gap: 6px; }
 /* The foot of the sidebar, top to bottom: help for this page, who you are, then the theme and signing out. */
-.portal .p-guide { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border-radius: 8px; font-size: 14px; color: var(--maia-muted); text-align: left; transition: background-color 120ms ease, color 120ms ease; }
+.portal .p-guide { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border-radius: var(--p-radius); font-size: 14px; color: var(--maia-muted); text-align: left; transition: background-color 120ms ease, color 120ms ease; }
 .portal .p-guide i { flex: none; width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; line-height: 1; }
 .portal .p-guide span { line-height: 18px; }
 .portal .p-guide:hover { background: var(--p-hover); color: var(--maia-ink); }
@@ -115,15 +115,19 @@
 .portal .p-user:hover strong { color: var(--maia-accent); }
 .portal .p-main { min-width: 0; }
 .portal .p-page { max-width: 1040px; margin: 0 auto; padding: 28px 32px 64px; }
-.portal .p-page.narrow { max-width: 760px; }
+.portal .p-page.narrow { max-width: 824px; }
 .portal .p-page.wide { max-width: none; }
+/* Beside the menu every page starts at the same left edge, however wide the screen. */
+@media (min-width: 861px) { .portal .p-main .p-page { margin-left: 0; padding-left: 40px; } }
 
 /* Type */
 .portal h1 { font-size: 22px; font-weight: 650; letter-spacing: -0.02em; margin: 0; }
 .portal h2 { font-size: 15px; font-weight: 650; margin: 0; }
 .portal h3 { font-size: 14px; font-weight: 650; margin: 0; }
-.portal .p-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.portal .p-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
 .portal .p-head p { margin: 4px 0 0; }
+/* Buttons sit level with the title, whether or not a line follows it. */
+.portal .p-head > :not(:first-child) { margin-top: 5px; }
 .portal .p-muted { color: var(--maia-muted); }
 .portal .p-small { font-size: 13px; }
 /* Numbers share the text face, with digits of equal width so columns line up. */
@@ -136,13 +140,8 @@
 }
 .portal a.p-link:hover { text-decoration-color: var(--maia-accent); }
 /* The way back from a page that sits under another (a forum post under the forum). */
-.portal .p-back {
-	display: inline-flex; align-items: center; gap: 8px; margin-bottom: 14px; padding: 5px 12px 5px 10px; border-radius: 999px;
-	border: 1px solid var(--maia-border); color: var(--maia-muted); font-size: 13px; font-weight: 600; text-decoration: none;
-	transition: color 160ms ease, border-color 160ms ease, background-color 160ms ease;
-}
-.portal .p-back i { font-size: 11px; }
-.portal .p-back:hover { color: var(--maia-ink); border-color: color-mix(in srgb, var(--maia-accent) 45%, var(--maia-border)); background: var(--p-hover); }
+.portal .p-back { display: inline-flex; margin-bottom: 10px; color: var(--maia-accent); font-size: 14px; font-weight: 600; text-decoration: none; transition: color 160ms ease; }
+.portal .p-back:hover { color: color-mix(in srgb, var(--maia-accent) 70%, var(--maia-ink)); }
 /* A link is never set smaller than the text around it. */
 .portal a.p-link.p-small { font-size: inherit; }
 .portal a.p-link:is([target='_blank'], .out)::before {
@@ -165,7 +164,7 @@
 /* Controls */
 .portal .p-btn {
 	display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 12px;
-	border-radius: 6px; border: 1px solid var(--maia-border); background: transparent; color: var(--maia-ink);
+	border-radius: var(--p-radius); border: 1px solid var(--maia-border); background: transparent; color: var(--maia-ink);
 	font-weight: 600; font-size: 13px; white-space: nowrap; cursor: pointer;
 }
 .portal .p-btn:hover { background: var(--p-hover); }
@@ -181,9 +180,19 @@
 .portal .p-field { display: flex; flex-direction: column; gap: 6px; }
 .portal .p-field > span, .portal label.p-label { font-size: 13px; font-weight: 600; }
 .portal .p-input {
-	width: 100%; min-height: 32px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--maia-border);
+	width: 100%; min-height: 32px; padding: 4px 10px; border-radius: var(--p-radius); border: 1px solid var(--maia-border);
 	background: var(--maia-canvas); color: var(--maia-ink); font: inherit;
 }
+/* One choice out of a few, side by side: buttons with aria-pressed or aria-checked, or labels around a hidden radio with class "on". */
+.portal .p-seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; padding: 2px; border: 1px solid var(--d-field-line, var(--maia-border)); border-radius: var(--p-radius); background: var(--d-field, var(--maia-canvas)); }
+.portal .p-seg > :is(button, label) {
+	position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 28px; padding: 2px 12px; border-radius: 2px;
+	font-size: 13px; font-weight: 600; line-height: 1.25; text-align: center; color: var(--maia-muted); cursor: pointer; transition: background-color 140ms ease, color 140ms ease;
+}
+.portal .p-seg > :is(button, label):hover { color: var(--maia-ink); }
+.portal .p-seg > :is(.on, [aria-pressed='true'], [aria-checked='true']) { color: var(--maia-ink); background: var(--p-mark); }
+.portal .p-seg input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.portal .p-seg > :is(button:focus-visible, label:has(:focus-visible)) { outline: 2px solid var(--maia-accent); outline-offset: -2px; }
 .portal textarea.p-input { min-height: 64px; resize: vertical; }
 /* A checkbox is drawn like the other fields; the browser's own is gray in dark mode. */
 .portal .p-check {
@@ -331,7 +340,7 @@
 	}
 	.portal .p-nav :is(a, .more-toggle) {
 		display: flex; align-items: center; flex: 1; min-width: 0; flex-direction: column; gap: 3px; padding: 6px 0 4px;
-		font-size: 10.5px; font-weight: 600; color: var(--maia-muted); border-radius: 6px;
+		font-size: 10.5px; font-weight: 600; color: var(--maia-muted); border-radius: var(--p-radius);
 	}
 	.portal .p-nav :is(a, .more-toggle) i { font-size: 16px; width: auto; }
 	.portal .p-nav a[aria-current='page'], .portal .p-nav .more-toggle.active { background: transparent; color: var(--maia-accent); }
@@ -377,6 +386,9 @@
 	.portal .p-main { transition: opacity 220ms ease; }
 	.portal .p-main.dim { opacity: 0.3; }
 	.portal .p-page { padding: 20px 16px 96px; }
+	/* The title takes the row and its buttons start the next one, in line with it. */
+	.portal .p-head { gap: 12px 16px; }
+	.portal .p-head > :not(:first-child) { margin: 0; }
 	.portal .p-grid.two { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -392,13 +404,13 @@
 .portal .p-menu {
 	/* Above dialogs (event dialog 81, confirm 91), since a dropdown inside one opens over it. */
 	position: fixed; z-index: 95; width: max-content; max-width: min(360px, calc(100vw - 16px)); display: flex; flex-direction: column;
-	padding: 4px; border: 1px solid var(--maia-border); border-radius: 8px; background: var(--maia-card);
+	padding: 4px; border: 1px solid var(--maia-border); border-radius: var(--p-radius); background: var(--maia-card);
 	box-shadow: 0 10px 28px -12px rgb(0 0 0 / 0.45); outline: none; animation: p-menu 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 @keyframes p-menu { from { opacity: 0; transform: translateY(-4px); } }
 .portal .p-menu > .p-input { margin-bottom: 4px; min-height: 32px; }
 .portal .p-menu ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
-.portal .p-menu li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 7px 10px; border-radius: 6px; font-size: 14px; cursor: pointer; }
+.portal .p-menu li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 7px 10px; border-radius: var(--p-radius); font-size: 14px; cursor: pointer; }
 .portal .p-menu li.active { background: var(--p-hover); }
 .portal .p-menu li[aria-selected='true'] { font-weight: 600; }
 .portal .p-menu li i { font-size: 11px; color: var(--maia-accent); }
@@ -457,7 +469,7 @@
 .portal .p-nav a { position: relative; }
 .portal .p-nav a > :not(.p-pill) { position: relative; }
 .portal .p-nav a[aria-current='page'] { background: transparent; }
-.portal .p-pill { position: absolute; inset: 0; border-radius: 8px; background: color-mix(in srgb, var(--maia-accent) 15%, transparent); }
+.portal .p-pill { position: absolute; inset: 0; border-radius: var(--p-radius); background: color-mix(in srgb, var(--maia-accent) 15%, transparent); }
 .portal .p-nav a { transition: background-color 160ms ease, color 160ms ease; }
 .portal .p-nav a i { transition: color 160ms ease; }
 .portal .p-nav a:hover i { color: var(--maia-accent); }
@@ -485,7 +497,7 @@
 }
 /* Hover explanations (tips.ts): one small panel that follows whatever is hovered. */
 .portal .p-tip {
-	position: fixed; top: 0; left: 0; z-index: 60; max-width: 260px; padding: 6px 10px; border-radius: 6px; pointer-events: none;
+	position: fixed; top: 0; left: 0; z-index: 60; max-width: 260px; padding: 6px 10px; border-radius: var(--p-radius); pointer-events: none;
 	background: var(--maia-ink); color: var(--maia-canvas); font-size: 13px; line-height: 1.4; font-weight: 400; text-align: left;
 	box-shadow: 0 6px 18px -8px rgb(0 0 0 / 0.5); opacity: 0; visibility: hidden; transition: opacity 140ms ease, visibility 0s 140ms;
 }
@@ -541,13 +553,13 @@ html.p-app .portal:not(:has(.p-side)) { padding-top: env(safe-area-inset-top); }
 /* The phone app should feel like an app, not a web page (native.ts adds html.p-app). No grey flash or callout menu on
    a press, no selecting the menus by accident, and every control answers the finger the moment it lands. */
 html.p-app { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-text-size-adjust: 100%; }
-html.p-app .portal :is(.p-side, .p-nav, .p-tabs, button, .p-btn, .p-back) { -webkit-user-select: none; user-select: none; }
+html.p-app .portal :is(.p-side, .p-nav, .p-tabs, button, .p-btn) { -webkit-user-select: none; user-select: none; }
 html.p-app .portal :is(a, button, .p-btn, input, select, textarea, label) { touch-action: manipulation; }
-html.p-app .portal :is(.p-btn, .p-back, .p-guide, .p-user) { transition-property: background-color, border-color, color, box-shadow, filter, transform; }
-html.p-app .portal :is(.p-btn, .p-back):active:not(:disabled) { transform: scale(0.96); filter: brightness(0.9); transition-duration: 60ms; }
+html.p-app .portal :is(.p-btn, .p-guide, .p-user) { transition-property: background-color, border-color, color, box-shadow, filter, transform; }
+html.p-app .portal :is(.p-btn):active:not(:disabled) { transform: scale(0.96); filter: brightness(0.9); transition-duration: 60ms; }
 html.p-app .portal .p-who:active { opacity: 0.6; }
 /* A finger leaves hover behind on whatever it last touched; in the app, hover looks are dropped. */
-html.p-app .portal :is(.p-btn:not(.primary):not(.danger), .p-back, .p-guide):hover { background: transparent; }
+html.p-app .portal :is(.p-btn:not(.primary):not(.danger), .p-guide):hover { background: transparent; }
 html.p-app .portal .p-btn.primary:hover:not(:active) { filter: none; }
 html.p-app .portal .p-table tbody tr:hover { background: transparent; }
 html.p-app .portal .p-table tbody tr:active { background: var(--p-hover); }
@@ -563,7 +575,7 @@ html.p-app .portal .p-table tbody tr:active { background: var(--p-hover); }
 	/* The rest of the menu rises from the tab bar like a sheet. */
 	html.p-app .portal .p-nav.more a.extra { animation: p-sheet-in 220ms cubic-bezier(0.2, 0.9, 0.3, 1) both; }
 	html.p-app .portal .p-nav.more a.extra:active { background: var(--p-hover); }
-	html.p-app .portal .p-nav.more { border-radius: 14px 14px 0 0; padding-top: 6px; box-shadow: 0 -12px 32px -12px rgb(0 0 0 / 0.5); }
+	html.p-app .portal .p-nav.more { border-radius: var(--p-radius) var(--p-radius) 0 0; padding-top: 6px; box-shadow: 0 -12px 32px -12px rgb(0 0 0 / 0.5); }
 	html.p-app .portal .p-main { transition: filter 220ms ease, opacity 220ms ease; }
 	html.p-app .portal .p-main.dim { opacity: 0.3; }
 	/* The top bar keeps to the brand, your picture and two small controls: the guide is its icon alone. */

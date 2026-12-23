@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ACTIONS } from '../src/lib/portal/actions.ts';
-import { comingUp, homeFeed, mixed, splitTitle } from '../src/lib/portal/feed.ts';
+import { homeFeed, mixed, splitTitle } from '../src/lib/portal/feed.ts';
 import { seed } from '../src/lib/portal/seed.ts';
 import { newer, opening } from '../src/lib/server/portal/reply.ts';
 import { merge, world } from '../src/lib/server/portal/worlds.ts';
@@ -35,12 +35,6 @@ test('posts are left out while the forum is closed to someone', () => {
 test('a calendar title’s label is taken off it', () => {
 	assert.deepEqual(splitTitle('[Speaker] Brad Carson Talk'), { label: 'Speaker event', title: 'Brad Carson Talk' });
 	assert.deepEqual(splitTitle('Rock Climbing'), { label: 'Event', title: 'Rock Climbing' });
-});
-
-test('the next events come first, soonest first, without deadlines', () => {
-	const more = [{ id: 'd', title: 'Sooner', start: '2026-12-30T22:00:00Z' }, { id: 'e', title: 'Form deadline', start: '2026-12-29' }];
-	assert.deepEqual(comingUp([...past, ...more], now).map(e => e.event.title), ['Sooner', 'Later']);
-	assert.equal(comingUp([...past, ...more], now, 1).length, 1);
 });
 
 test('events and posts can be hearted and unhearted, only by people who can see them', () => {

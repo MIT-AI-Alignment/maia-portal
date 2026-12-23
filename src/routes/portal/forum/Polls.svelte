@@ -58,7 +58,7 @@
 			<div class="askrow">
 				<div class="p-field">
 					<span id="who-responds">Who can respond</span>
-					<div class="who" role="radiogroup" aria-labelledby="who-responds">
+					<div class="p-seg" role="radiogroup" aria-labelledby="who-responds">
 						{#each audiences as option (option.value)}
 							<label class:on={poll.audience === option.value} title={option.note}><input type="radio" name="audience" value={option.value} bind:group={poll.audience} />{option.label}</label>
 						{/each}
@@ -152,16 +152,8 @@
 	.ask { max-width: 720px; margin-bottom: 20px; }
 	.askrow { display: grid; grid-template-columns: minmax(0, 360px) 200px; gap: 16px; }
 	/* The dark theme's purple is too light under white text, so the bars take a deeper one. */
-	.who, .audience { --bar: var(--maia-accent); }
-	:global(.dark) .who, :global(.dark) .audience { --bar: color-mix(in srgb, var(--maia-accent) 78%, #000); }
-	/* One bar, split into the audiences; the chosen one is filled. */
-	.who { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border: 1px solid var(--maia-border); border-radius: 6px; overflow: hidden; background: var(--maia-canvas); }
-	.who label { position: relative; display: flex; align-items: center; justify-content: center; min-height: 38px; padding: 6px 8px; font-size: 14px; font-weight: 600; color: var(--maia-muted); cursor: pointer; transition: background-color 140ms ease, color 140ms ease; }
-	.who label + label { border-left: 1px solid var(--maia-border); }
-	.who label:hover { color: var(--maia-ink); }
-	.who label.on { background: var(--bar); color: #fff; }
-	.who input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-	.who label:has(:focus-visible) { outline: 2px solid var(--maia-accent); outline-offset: -4px; }
+	.audience { --bar: var(--maia-accent); }
+	:global(.dark) .audience { --bar: color-mix(in srgb, var(--maia-accent) 78%, #000); }
 	.askbuttons { display: flex; gap: 8px; }
 	.options { display: flex; flex-direction: column; gap: 6px; }
 	.option { display: flex; gap: 6px; align-items: center; }
@@ -183,7 +175,7 @@
 	.answers { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 	.answer {
 		position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 40px; padding: 8px 12px;
-		border: 1px solid var(--maia-border); border-radius: 6px; background: none; color: var(--maia-ink); font: inherit; font-size: 14.5px; text-align: left; overflow: hidden;
+		border: 1px solid var(--maia-border); border-radius: var(--p-radius); background: none; color: var(--maia-ink); font: inherit; font-size: 14.5px; text-align: left; overflow: hidden;
 	}
 	button.answer { cursor: pointer; transition: border-color 120ms ease; }
 	button.answer:hover:not(:disabled) { border-color: var(--maia-accent); }

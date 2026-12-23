@@ -10,7 +10,7 @@
 	import { db, me } from '$lib/portal/store';
 	import { duties, type Duty } from '$lib/portal/duties';
 	import { flagPreview } from '$lib/portal/design';
-	import { dayKey, relativeDay, time } from '$lib/portal/format';
+	import { dayKey, relativeDay, shortDay, time } from '$lib/portal/format';
 	import { checkedKey, notices, unchecked } from '$lib/portal/notices';
 	import { notOpen } from '$lib/portal/opening';
 	import { checkNotice, dismissNotice } from '$lib/portal/store';
@@ -38,7 +38,7 @@
 		{ id: 'sample-aisf', role: 'Facilitating', icon: 'fa-solid fa-chalkboard-user', title: 'AISF week 7, cohort U01', start: inHours(3), end: inHours(5), place: '26-142', href: '/portal/aisf/' },
 		{ id: 'sample-dinner', role: 'Going', icon: 'fa-solid fa-calendar-check', title: 'Member dinner', start: inHours(26), end: inHours(28), place: 'MAIA office', href: '/portal/events/' }
 	] : [];
-	// The same notices the Home badge counts. Open forecasts and polls stay on Home and the Forum.
+	// The same notices the Home badge counts. Home lists forecasts and polls that close soon with the events.
 	$: todos = $me ? notices($db, $me).filter(item => !notOpen($me, item.href.split(/[?#]/)[0])) : [];
 	// A heart on a thank-you asks for nothing, so it is not under To do.
 	$: groups = [{ heading: 'To do', items: todos.filter(item => item.kind !== 'hearted') }, { heading: 'Appreciation', items: todos.filter(item => item.kind === 'hearted') }];
@@ -89,8 +89,11 @@
 					<h2>{heading}</h2>
 					<ul>
 						{#each items as item (checkedKey(item))}
-							<li>
-								<span class="text">{item.text}{#if item.note}<span class="when">{item.note}</span>{/if}</span>
+							{@const fresh = !!$me && unchecked($me, item)}
+							{@const note = [item.note, item.until ? `By ${shortDay(item.until)}` : ''].filter(Boolean).join(', ')}
+							<li class:fresh>
+								<span class="mark">{#if fresh}<button type="button" title="Mark as checked. It stays here until it is done." aria-label="Mark as checked: {item.text}" on:click|stopPropagation={() => checkNotice(checkedKey(item))}><span class="p-count">1</span></button>{/if}</span>
+								<span class="text notice">{item.text}{#if note}<span class="when">{note}</span>{/if}</span>
 								<span class="acts">
 									<a class="p-btn small" href={item.href} on:click={() => { checkNotice(checkedKey(item)); open = false; }}>{item.action}</a>
 									{#if item.dismiss}<button type="button" class="x" title="Stop showing this. Nothing else changes." aria-label="Dismiss {item.text}" on:click|stopPropagation={() => dismissNotice(item.dismiss ?? '')}><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>{/if}
@@ -129,12 +132,12 @@
 		display: flex; flex-direction: var(--fl-stack, column); align-items: flex-end; gap: 4px; pointer-events: none;
 	}
 	.corner > * { pointer-events: auto; }
-	.bell { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 32px; height: 28px; padding: 0 8px; border-radius: 8px; color: var(--maia-muted); font-size: 15px; }
+	.bell { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 32px; height: 28px; padding: 0 8px; border-radius: var(--p-radius); color: var(--maia-muted); font-size: 15px; }
 	.bell .p-num { font-size: 12.5px; font-weight: 600; }
 	.bell:hover, .bell[aria-expanded='true'] { color: var(--maia-ink); background: color-mix(in srgb, var(--maia-ink) 8%, transparent); }
 	.panel {
 		width: 100%; max-height: min(70vh, 520px); overflow-y: auto; padding: 4px 14px 6px; color: var(--maia-ink);
-		background: var(--fl-bg, color-mix(in srgb, var(--maia-card) 82%, transparent)); border: 1px solid var(--maia-border); border-radius: var(--fl-radius, 6px);
+		background: var(--fl-bg, color-mix(in srgb, var(--maia-card) 82%, transparent)); border: 1px solid var(--maia-border); border-radius: var(--fl-radius, var(--p-radius));
 		-webkit-backdrop-filter: var(--fl-blur, blur(18px) saturate(1.4)); backdrop-filter: var(--fl-blur, blur(18px) saturate(1.4));
 	}
 	h2 { margin: 10px 0 2px; font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--maia-muted); }
@@ -145,9 +148,15 @@
 	.urgent { padding: 10px 14px; }
 	.text { display: flex; flex-direction: column; min-width: 0; font-size: 14px; line-height: 1.35; color: inherit; text-decoration: none; }
 	a.text:hover { color: var(--maia-accent); }
+	.mark { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin: 0 -4px 0 -6px; }
+	.mark button { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; }
+	.mark button:hover { background: var(--p-hover); }
+	.mark .p-count { margin: 0; }
+	.notice { flex: 1; color: var(--maia-muted); }
+	.fresh .notice { color: var(--maia-ink); }
 	.when { font-size: 12.5px; color: var(--maia-muted); }
 	.acts { flex: none; display: flex; align-items: center; gap: 4px; }
-	.x { width: 26px; height: 26px; border-radius: 6px; color: var(--maia-muted); font-size: 12px; }
+	.x { width: 26px; height: 26px; border-radius: var(--p-radius); color: var(--maia-muted); font-size: 12px; }
 	.x:hover { background: color-mix(in srgb, var(--maia-ink) 8%, transparent); color: var(--maia-ink); }
 	/* On a phone the page's title reaches the corner, so it leaves room for the bell. */
 	@media (max-width: 860px) { .bell { height: 36px; } :global(.portal .p-main:has(.anchor) .p-head) { padding-right: 44px; } }

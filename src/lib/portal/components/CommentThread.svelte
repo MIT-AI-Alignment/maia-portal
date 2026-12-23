@@ -86,7 +86,7 @@
 	.meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 	strong { font-weight: 600; }
 	.body { margin: 6px 0; white-space: pre-wrap; }
-	blockquote { margin: 8px 0 0; padding: 6px 10px; border-radius: 6px; background: color-mix(in srgb, var(--maia-ink) 5%, transparent); color: var(--maia-muted); font-size: 14px; }
+	blockquote { margin: 8px 0 0; padding: 6px 10px; border-radius: var(--p-radius); background: color-mix(in srgb, var(--maia-ink) 5%, transparent); color: var(--maia-muted); font-size: 14px; }
 	.actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--maia-muted); }
 	.votes { display: inline-flex; align-items: center; gap: 6px; }
 	.votes button { font-size: 11px; padding: 2px; }

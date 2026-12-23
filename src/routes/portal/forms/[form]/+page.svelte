@@ -175,8 +175,8 @@
 
 <div class="p-page narrow">
 	<!-- A draft is opened from Applications, to see it as members will. -->
-	{#if form?.draft}<a class="p-back" href="/portal/membership/?tab=check-in"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Applications</a>
-	{:else}<a class="p-back" href={guest ? '/portal/login/' : '/portal/account/?tab=forms'}><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>{guest ? 'Sign in' : 'Forms'}</a>{/if}
+	{#if form?.draft}<a class="p-back" href="/portal/membership/?tab=check-in">Applications</a>
+	{:else}<a class="p-back" href={guest ? '/portal/login/' : '/portal/account/?tab=forms'}>{guest ? 'Sign in' : 'Forms'}</a>{/if}
 	{#if !open}
 		<div class="p-head"><h1>{form?.title ?? 'No such form'}</h1></div>
 		<p class="p-muted">{form && closed ? (id === 'organizing' ? HELP_SOON : 'This form isn’t open yet.') : form ? 'This form is for members.' : 'There is no form at this address.'}</p>
@@ -219,7 +219,7 @@
 						{:else if field.type === 'pick'}
 							<Select label={field.label} searchable={(field.options ?? []).length > 10} options={(field.options ?? []).map(value => ({ value, label: value }))} bind:value={answers[field.id]} on:change={() => clear(field.id)} />
 						{:else if field.type === 'switch'}
-							<div class="switch" role="radiogroup" aria-labelledby="label-{field.id}">
+							<div class="p-seg" role="radiogroup" aria-labelledby="label-{field.id}">
 								{#each field.options ?? [] as option}
 									<label class:on={answers[field.id] === option}><input type="radio" name={field.id} value={option} bind:group={answers[field.id]} on:change={() => clear(field.id)} />{named(option)}</label>
 								{/each}
@@ -300,20 +300,13 @@
 	.money > span { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--maia-muted); }
 	.money .p-input { padding-left: 25px; }
 
-	.switch { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border: 1px solid var(--maia-border); border-radius: 6px; overflow: hidden; background: var(--maia-canvas); }
-	.switch label { position: relative; display: flex; align-items: center; justify-content: center; min-height: 38px; padding: 6px 10px; text-align: center; font-size: 14px; font-weight: 600; color: var(--maia-muted); cursor: pointer; transition: background-color 140ms ease, color 140ms ease; }
-	.switch label + label { border-left: 1px solid var(--maia-border); }
-	.switch label:hover { color: var(--maia-ink); }
-	.switch label.on { background: var(--p-mark); color: var(--maia-ink); }
-	.switch input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-	.switch label:focus-within { outline: 2px solid var(--maia-accent); outline-offset: -2px; }
 
 	.files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-	.files li { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 5px 6px; border: 1px solid var(--maia-border); border-radius: 6px; }
+	.files li { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 5px 6px; border: 1px solid var(--maia-border); border-radius: var(--p-radius); }
 	.files :is(img, .icon) { flex: none; width: 36px; height: 36px; border-radius: 4px; object-fit: cover; }
 	.icon { display: grid; place-items: center; background: var(--p-hover); color: var(--maia-muted); }
 	.name { flex: 1; }
-	.drop { position: relative; display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 84px; border: 1px dashed color-mix(in srgb, var(--maia-muted) 60%, var(--maia-border)); border-radius: 6px; font-size: 14px; font-weight: 600; color: var(--maia-muted); cursor: pointer; transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease; }
+	.drop { position: relative; display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 84px; border: 1px dashed color-mix(in srgb, var(--maia-muted) 60%, var(--maia-border)); border-radius: var(--p-radius); font-size: 14px; font-weight: 600; color: var(--maia-muted); cursor: pointer; transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease; }
 	.drop.more { min-height: 44px; }
 	.drop:hover, .drop.dragging { border-color: var(--maia-accent); color: var(--maia-ink); background: var(--p-hover); }
 	.drop:focus-within { outline: 2px solid var(--maia-accent); outline-offset: 2px; }

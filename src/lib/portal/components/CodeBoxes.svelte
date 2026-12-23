@@ -67,7 +67,7 @@
 	.boxes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
 	.box {
 		width: 100%; height: 52px; padding: 0; text-align: center;
-		border: 1px solid var(--maia-border); border-radius: 8px;
+		border: 1px solid var(--maia-border); border-radius: var(--p-radius);
 		background: var(--maia-canvas); color: var(--maia-ink);
 		font: inherit; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums;
 		transition: border-color 120ms ease;

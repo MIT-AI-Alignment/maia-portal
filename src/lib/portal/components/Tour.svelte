@@ -136,12 +136,12 @@
 	.veil { position: fixed; inset: 0; z-index: 80; }
 	/* The part being described gets a thin outline, and everything outside it is dimmed by its shadow. */
 	.light {
-		position: fixed; left: 0; top: 0; z-index: 81; pointer-events: none; border-radius: 10px; will-change: transform, width, height;
+		position: fixed; left: 0; top: 0; z-index: 81; pointer-events: none; border-radius: var(--p-radius); will-change: transform, width, height;
 		box-shadow: 0 0 0 1.5px var(--maia-accent), 0 0 0 9999px rgba(10, 8, 16, 0.5);
 	}
 	/* A plain card, like every other card in the portal. */
 	.card {
-		position: fixed; left: 0; top: 0; z-index: 82; padding: 14px 16px 12px; border-radius: 10px; will-change: transform;
+		position: fixed; left: 0; top: 0; z-index: 82; padding: 14px 16px 12px; border-radius: var(--p-radius); will-change: transform;
 		border: 1px solid var(--maia-border); background: var(--maia-card);
 		box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
 	}

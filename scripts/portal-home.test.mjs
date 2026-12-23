@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { seed } from '../src/lib/portal/seed.ts';
-import { dues, posterOf, timeline } from '../src/lib/portal/home.ts';
+import { coming, dues } from '../src/lib/portal/home.ts';
 import { QUESTIONS } from '../src/lib/portal/rounds/welcome-2027.ts';
 import { ROUNDS } from '../src/lib/portal/rounds.ts';
 import { merge, world } from '../src/lib/server/portal/worlds.ts';
@@ -12,27 +12,18 @@ const someone = d.people.find(p => p.role === 'member');
 const now = new Date('2027-02-09T15:00:00Z');
 const ev = (id, start, extra = {}) => ({ id, title: id, start, audience: 'everyone', source: 'portal', ...extra });
 
-test('the next event is a ticket only with a poster; the rest follow in time order with deadlines between', () => {
-	const schedule = [ev('past', '2027-02-08T23:00:00Z'), ev('tonight', '2027-02-10T00:00:00Z'), ev('thursday', '2027-02-12T00:00:00Z'), ev('far', '2027-03-20T00:00:00Z')];
+test('the next events are listed in time order with what is due between them', () => {
+	const schedule = [ev('past', '2027-02-08T23:00:00Z'), ev('on now', '2027-02-09T14:30:00Z', { end: '2027-02-09T16:00:00Z' }), ev('tonight', '2027-02-10T00:00:00Z'), ev('thursday', '2027-02-12T00:00:00Z'), ev('far', '2027-03-20T00:00:00Z')];
 	const dated = [{ at: '2027-02-11T04:59:00Z', text: 'Register', href: '/x', action: 'Go' }];
-	const plain = timeline(schedule, dated, now);
-	assert.equal(plain.ticket, undefined);
-	assert.equal(plain.next.id, 'tonight');
-	assert.deepEqual(plain.stops.map(s => (s.kind === 'event' ? s.event.id : s.due.text)), ['tonight', 'Register', 'thursday']);
-	schedule[1].poster = '/poster.jpg';
-	const { ticket, stops } = timeline(schedule, dated, now);
-	assert.equal(ticket.id, 'tonight');
-	assert.deepEqual(stops.map(s => (s.kind === 'event' ? s.event.id : s.due.text)), ['Register', 'thursday']);
+	const names = stops => stops.map(s => (s.kind === 'event' ? s.event.id : s.due.text));
+	assert.deepEqual(names(coming(schedule, dated, now)), ['on now', 'tonight', 'Register', 'thursday', 'far']);
+	assert.deepEqual(names(coming(schedule, [], now, 2)), ['on now', 'tonight']);
 });
 
 test('a notice with no deadline waits at Now', () => {
 	const { now: atNow, dated } = dues(d, someone, [{ kind: 'review', text: 'Review', href: '/y', action: 'Review' }], false, now);
 	assert.equal(atNow.length, 1);
 	assert.equal(dated.length, 0);
-});
-
-test('the ticket sets the topic big and the kind small', () => {
-	assert.deepEqual(posterOf(ev('m', '2027-02-10T00:00:00Z', { title: 'Member meeting: Scalable oversight', kind: 'meeting' })), { label: 'Member meeting', title: 'Scalable oversight' });
 });
 
 test('a calendar is done only once confirmed', () => {

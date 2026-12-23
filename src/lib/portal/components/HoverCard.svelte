@@ -140,7 +140,7 @@
 <style>
 	/* Glass over the page. It ignores the pointer, so it can never get in the way of a click. */
 	.p-peek {
-		position: fixed; z-index: 70; padding: 14px 16px; border-radius: 12px; pointer-events: none; font-size: 14px;
+		position: fixed; z-index: 70; padding: 14px 16px; border-radius: var(--p-radius); pointer-events: none; font-size: 14px;
 		border: 1px solid var(--maia-border);
 		background: color-mix(in srgb, var(--maia-card) 80%, transparent); backdrop-filter: blur(20px) saturate(1.7); -webkit-backdrop-filter: blur(20px) saturate(1.7);
 		box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 20%, transparent), 0 10px 30px rgba(0, 0, 0, 0.2);
@@ -149,7 +149,7 @@
 	.p-peek.above { transform-origin: 24px 100%; }
 	.head { display: flex; align-items: flex-start; gap: 10px; }
 	.grow { flex: 1; min-width: 0; line-height: 1.35; }
-	.mark { color: var(--maia-accent); font-size: 15px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 7px; background: color-mix(in srgb, var(--maia-accent) 12%, transparent); flex: none; }
+	.mark { color: var(--maia-accent); font-size: 15px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--p-radius); background: color-mix(in srgb, var(--maia-accent) 12%, transparent); flex: none; }
 	.text { margin: 10px 0 0; line-height: 1.5; color: color-mix(in srgb, var(--maia-ink) 82%, transparent); }
 	.clamp { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 	dl { margin: 10px 0 0; display: flex; flex-direction: column; gap: 5px; }

@@ -247,7 +247,7 @@
 	.top { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 12px 14px; text-align: left; border-radius: inherit; }
 	button.top { cursor: pointer; }
 	button.top:hover { background: var(--p-hover); }
-	.top > i:first-child { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; font-size: 13px; color: var(--maia-accent); background: color-mix(in srgb, var(--maia-accent) 11%, transparent); }
+	.top > i:first-child { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: var(--p-radius); font-size: 13px; color: var(--maia-accent); background: color-mix(in srgb, var(--maia-accent) 11%, transparent); }
 	.body { flex: 1; min-width: 0; display: block; }
 	.head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 	.name { font-size: 15.5px; font-weight: 600; }

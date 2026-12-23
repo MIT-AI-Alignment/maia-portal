@@ -27,7 +27,7 @@
 	.veil { position: fixed; inset: 0; z-index: 90; background: rgba(10, 8, 16, 0.5); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
 	.modal {
 		position: fixed; z-index: 91; left: 50%; top: 50%; translate: -50% -50%; width: min(420px, calc(100vw - 32px)); padding: 20px 22px;
-		border-radius: 12px; border: 1px solid color-mix(in srgb, var(--maia-ink) 14%, transparent);
+		border-radius: var(--p-radius); border: 1px solid color-mix(in srgb, var(--maia-ink) 14%, transparent);
 		background: color-mix(in srgb, var(--maia-card) 82%, transparent); backdrop-filter: blur(18px) saturate(1.6); -webkit-backdrop-filter: blur(18px) saturate(1.6);
 		box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 18%, transparent), 0 8px 28px rgba(0, 0, 0, 0.28);
 	}

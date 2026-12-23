@@ -223,13 +223,13 @@
 	.veil { position: fixed; inset: 0; z-index: 80; background: rgba(10, 8, 16, 0.5); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
 	.box {
 		position: fixed; z-index: 81; left: 50%; top: 50%; translate: -50% -50%; width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; padding: 20px;
-		display: flex; flex-direction: column; gap: 8px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--maia-ink) 14%, transparent);
+		display: flex; flex-direction: column; gap: 8px; border-radius: var(--p-radius); border: 1px solid color-mix(in srgb, var(--maia-ink) 14%, transparent);
 		background: color-mix(in srgb, var(--maia-card) 94%, transparent); backdrop-filter: blur(18px) saturate(1.6); -webkit-backdrop-filter: blur(18px) saturate(1.6);
 		box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 18%, transparent), 0 8px 28px rgba(0, 0, 0, 0.28);
 	}
 	.box.wide { width: min(660px, calc(100vw - 24px)); }
 	.box.added { width: min(420px, calc(100vw - 24px)); }
-	.x { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; border-radius: 6px; color: var(--maia-muted); }
+	.x { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; border-radius: var(--p-radius); color: var(--maia-muted); }
 	.x:hover { background: var(--p-hover); color: var(--maia-ink); }
 	.title {
 		margin: 4px 34px 8px; padding: 4px 0; font-size: 21px; color: var(--maia-ink); background: transparent; border: 0; border-bottom: 2px solid var(--maia-border); border-radius: 0; outline: none;
@@ -242,7 +242,7 @@
 	.topics { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 6px; }
 	.said { display: flex; flex-wrap: wrap; column-gap: 8px; margin-left: -8px; }
 	/* A line of words that turns into its fields when pressed. */
-	.word { justify-self: start; max-width: 100%; margin-left: -8px; padding: 6px 8px; border-radius: 6px; text-align: left; color: var(--maia-ink); transition: background-color 140ms ease; }
+	.word { justify-self: start; max-width: 100%; margin-left: -8px; padding: 6px 8px; border-radius: var(--p-radius); text-align: left; color: var(--maia-ink); transition: background-color 140ms ease; }
 	.said .word { margin-left: 0; }
 	.word:is(:hover, :focus-visible) { background: var(--p-hover); }
 	.word.empty { color: var(--maia-muted); }
