@@ -33,10 +33,10 @@
 
 	$: person = $me!;
 	$: schedule = scheduleFor($db, person, data.calendar);
-	$: forum = wholeForum(person.role);
+	$: forum = wholeForum(person);
 
 	// Waiting on you has its own list at the top, so only forecasts and polls that close soon are on the line.
-	$: waiting = notices($db, person).filter(item => !notOpen(person.role, item.href.split(/[?#]/)[0]));
+	$: waiting = notices($db, person).filter(item => !notOpen(person, item.href.split(/[?#]/)[0]));
 	$: due = dues($db, person, [], forum, now);
 	$: line = timeline(schedule, due.dated, now);
 	$: owed = line.stops.flatMap(stop => (stop.kind === 'event' ? [] : [stop]));

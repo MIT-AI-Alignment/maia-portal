@@ -18,6 +18,8 @@ const lead = all.people.find(p => p.id === project.leadIds[0]);
 const fellow = all.people.find(p => p.role === 'fellow' && !on(p.id));
 const member = all.people.find(p => p.role === 'member' && !on(p.id));
 const exec = all.people.find(p => p.role === 'exec' && !on(p.id));
+// Someone who can see the project without being on it, and another like them.
+const visitor = all.people.find(p => p.role === 'organizer' && !on(p.id)), passer = { ...visitor, id: 'passer' };
 const NOW = '2026-12-22T17:04:09.123Z';
 let sends = 0;
 const leave = (d, me, about, words, named) => ACTIONS.leaveFeedback({ d, me, uid: ids(`n${sends++}`), now: () => NOW }, about, words, named);
@@ -25,27 +27,28 @@ const reads = (d, me) => view(d, me).feedback.map(f => f.text);
 
 test('without a name, nothing about the writer is kept', () => {
 	for (const named of [false, undefined, 'yes']) {
-		const after = leave(all, fellow, { projectId: project.id }, ' Slow replies. ', named);
+		const after = leave(all, visitor, { projectId: project.id }, ' Slow replies. ', named);
 		const [item] = after.feedback;
 		assert.deepEqual(Object.keys(item).sort(), ['at', 'id', 'projectId', 'text']);
 		assert.equal(item.at, '2026-12-22', 'the day and not the time');
 		const { feedback: _a, ...rest } = after, { feedback: _b, ...before } = all;
 		assert.deepEqual(rest, before, 'nothing else changed that could say who');
-		for (const reader of [exec, lead, fellow]) assert.ok(!JSON.stringify(view(after, reader).feedback).includes(fellow.id));
-		assert.ok(!JSON.stringify(feedbackMessage(item, project, undefined, 'https://p')).includes(fellow.name));
+		for (const reader of [exec, lead, visitor]) assert.ok(!JSON.stringify(view(after, reader).feedback).includes(visitor.id));
+		assert.ok(!JSON.stringify(feedbackMessage(item, project, undefined, 'https://p')).includes(visitor.name));
 	}
-	assert.equal(leave(all, fellow, { projectId: project.id }, 'Hi', true).feedback[0].authorId, fellow.id);
+	assert.equal(leave(all, visitor, { projectId: project.id }, 'Hi', true).feedback[0].authorId, visitor.id);
 });
 
 test('project feedback is read by the people on it, exec and whoever signed it', () => {
-	const signed = leave(all, fellow, { projectId: project.id }, 'Signed', true);
-	const both = leave(signed, fellow, { projectId: project.id }, 'Nameless', false);
+	const signed = leave(all, visitor, { projectId: project.id }, 'Signed', true);
+	const both = leave(signed, visitor, { projectId: project.id }, 'Nameless', false);
 	for (const reader of [lead, exec]) assert.deepEqual(reads(both, reader), ['Nameless', 'Signed']);
-	assert.deepEqual(reads(both, fellow), ['Signed']);
-	assert.deepEqual(reads(both, member), []);
-	assert.equal(leave(all, fellow, { projectId: 'nope' }, 'Hi', true), undefined);
-	assert.equal(leave({ ...all, projects: all.projects.map(p => ({ ...p, visibility: 'exec' })) }, fellow, { projectId: project.id }, 'Hi', true), undefined);
-	assert.equal(leave(all, fellow, { projectId: project.id }, '   ', true), undefined);
+	assert.deepEqual(reads(both, visitor), ['Signed']);
+	assert.deepEqual(reads(both, passer), []);
+	assert.equal(leave(all, visitor, { projectId: 'nope' }, 'Hi', true), undefined);
+	assert.equal(leave({ ...all, projects: all.projects.map(p => ({ ...p, visibility: 'exec' })) }, visitor, { projectId: project.id }, 'Hi', true), undefined);
+	assert.equal(leave(all, visitor, { projectId: project.id }, '   ', true), undefined);
+	for (const outside of [fellow, member]) assert.equal(leave(all, outside, { projectId: project.id }, 'Hi', true), undefined);
 });
 
 test('an event’s comments are read by whoever can see the event', () => {
@@ -91,19 +94,16 @@ test('the channel is the team’s own, or that of the team running events of its
 	assert.equal(goes({ title: 'Hackathon' }), undefined);
 });
 
-test('the box says Slack only where it will be posted, and tells a fellow no channel', () => {
+test('the box says Slack only where it will be posted, and a fellow or member is sent no channel', () => {
 	const d = { ...all, projects: all.projects.map(p => (p.id === project.id ? { ...p, facts: { slack: 'team-x', slackId: 'C012345678' } } : { ...p, facts: undefined })) };
-	const [sent, seen] = [view(d, fellow).projects, view(d, member).projects];
-	const mine = sent.find(p => p.id === project.id);
-	assert.deepEqual([mine.facts, mine.inSlack], [undefined, true]);
-	assert.ok(!JSON.stringify(sent).includes('C012345678'));
-	assert.equal(heardBy(sent, { projectId: project.id })?.id, project.id);
+	for (const outside of [fellow, member]) assert.ok(!JSON.stringify(view(d, outside)).includes('C012345678'));
+	const seen = view(d, visitor).projects;
 	assert.equal(heardBy(seen, { projectId: project.id })?.facts.slack, 'team-x');
 	const other = d.projects.find(p => p.id !== project.id && p.status === 'active' && !p.tool);
-	assert.equal(heardBy(sent, { projectId: other.id }), undefined);
+	assert.equal(heardBy(seen, { projectId: other.id }), undefined);
 	const event = { id: 'e', title: 'Talk', start: NOW, audience: 'everyone', source: 'portal' };
-	assert.equal(heardBy(sent, { event: { ...event, projectId: project.id } })?.id, project.id);
-	assert.equal(heardBy(sent, { event: { ...event, projectId: 'gone' } }), undefined);
+	assert.equal(heardBy(seen, { event: { ...event, projectId: project.id } })?.id, project.id);
+	assert.equal(heardBy(seen, { event: { ...event, projectId: 'gone' } }), undefined);
 });
 
 test('the Slack message says who and where, and its words cannot mention anyone', () => {
@@ -118,7 +118,7 @@ test('the Slack message says who and where, and its words cannot mention anyone'
 });
 
 test('Atlas says it only where the team reads it, and has no name for a nameless one', () => {
-	const d = view(leave(leave(all, fellow, { projectId: project.id }, 'NAMELESS', false), fellow, { event: { id: 'e-capstone' } }, 'EVENT', false), exec);
+	const d = view(leave(leave(all, visitor, { projectId: project.id }, 'NAMELESS', false), fellow, { event: { id: 'e-capstone' } }, 'EVENT', false), exec);
 	const ask = scope => lookUp(narrow(d, exec, scope), exec, scope, { what: 'projects', name: project.name }, 'https://p', new Date(NOW));
 	const team = { kind: 'project', ids: [project.id], open: false };
 	assert.match(ask({ kind: 'own' }), /2026-12-22, anonymous: NAMELESS/);

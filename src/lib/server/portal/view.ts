@@ -3,8 +3,9 @@
 import { can, directsAisf, isExample, mayAnswer, runsOperations } from '../../portal/model.ts';
 import { realMeetings, world } from './worlds.ts';
 import { canSee } from '../../portal/actions.ts';
-import { canSeeProject, listsProject, pagesFor } from '../../portal/projects.ts';
+import { canSeeProject, listsProject, onProject, pagesFor } from '../../portal/projects.ts';
 import { readsFeedback } from '../../portal/feedback.ts';
+import { insider } from '../../portal/opening.ts';
 import { heartsFor } from '../../portal/hearts.ts';
 import { sealed } from '../../portal/rounds.ts';
 import type { Database, Person } from '../../portal/model.ts';
@@ -38,7 +39,7 @@ export function view(all: Database, me: Person, looking = false): Database {
 		...d,
 		// Which thank-yous and feedback there are is told only to whoever is sent them, so their hearts are too.
 		// Hearts on logged work go to whoever is sent the logbook.
-		hearts: hearts && (member ? hearts : Object.fromEntries(Object.entries(hearts).filter(([on]) => !on.startsWith('log:') || d.projects.some(p => on.startsWith(`log:${p.id}/`) && canSeeProject(p, me))))),
+		hearts: hearts && (insider(me) ? hearts : Object.fromEntries(Object.entries(hearts).filter(([on]) => !on.startsWith('log:') || d.projects.some(p => on.startsWith(`log:${p.id}/`) && canSeeProject(p, me))))),
 		// A poll goes to the people it is for, whoever asked it and exec. Everyone's answers but your own are sent without names.
 		polls: d.polls.filter(p => mayAnswer(p, me) || p.authorId === me.id || exec).map(p => ({
 			...p,
@@ -89,13 +90,20 @@ export function view(all: Database, me: Person, looking = false): Database {
 			if (m.personId && m.personId !== me.id && myCohorts.has(cohortOf.get(m.personId) ?? '')) return [{ ...m, reviews: [], airtable: m.airtable?.emailedAt ? { emailedAt: m.airtable.emailedAt } : undefined, context: (m.context ?? []).filter(c => c.by === me.id) }];
 			return m.personId === me.id ? [{ ...m, reviews: [], ai: undefined, airtable: undefined, context: undefined }] : [];
 		}),
-		// Fellows are sent every live project's name, description, people and Status. Its hours and logbook, Slack channel,
-		// Drive folder, links, pages and join requests go only to members and up, and to the people on it. They are told only whether it has a channel, so the feedback box can say where feedback goes.
+		// Only organizers and exec are sent a project's hours and logbook, Slack channel, Drive folder, links, pages and join requests, whoever is
+		// on it. Everyone else is sent no projects until they open to them (opening.ts), then every live one's name, description, people and updates,
+		// and whether it has a channel, so the feedback box can say where feedback goes.
 		projects: d.projects.flatMap(project => {
 			// Member applications are not a project any more: exec review them under Applications.
 			if (project.tool === 'membership') return [];
 			// Pages marked for leads go only to the project's leads, and to exec. Links marked for organizers go only to organizers and exec.
 			if (canSeeProject(project, me)) return [{ ...project, pages: pagesFor(project, me), links: project.links.filter(link => organizer || !link.organizersOnly) }];
+			// A program they took part in goes by its name alone, for their history.
+			if (project.tool === 'activity') {
+				if (!onProject(project, me.id) && !d.events.some(event => event.projectId === project.id && d.checkins[event.id]?.includes(me.id))) return [];
+				const own = (ids: string[]) => ids.filter(id => id === me.id);
+				return [{ ...project, summary: '', leadIds: own(project.leadIds), contributorIds: own(project.contributorIds), log: [], links: [], pages: [], requestIds: [], inactiveIds: [], facts: undefined, parts: undefined, pulse: undefined, contactId: undefined }];
+			}
 			return listsProject(project, me) ? [{ ...project, log: [], links: [], pages: [], requestIds: [], inactiveIds: [], facts: undefined, ...(project.parts ? { parts: project.parts.map(part => ({ id: part.id, name: part.name, personIds: part.personIds })) } : {}), ...(project.facts?.slackId ? { inSlack: true as const } : {}) }] : [];
 		}),
 		// One sent without a name has none stored, so there is none to leave out here.

@@ -17,6 +17,7 @@
 	import { covers, look } from '../eventCovers';
 	import type { PastEvent } from '../feed';
 	import { rsvpHost } from '../events';
+	import { insider } from '../opening';
 	import type { Person } from '../model';
 
 	export let person: Person;
@@ -112,7 +113,7 @@
 				<li class="p-card">
 					<div class="words">
 						<div class="kind"><i class={entry.project.icon} aria-hidden="true"></i><span>Project update</span><time datetime={entry.at}>{ago(entry.at)}</time></div>
-						<h3><a href="/portal/projects/{entry.project.id}/#status" title="Open the updates of {entry.project.name}">{entry.project.name}</a></h3>
+						<h3>{#if insider(person)}<a href="/portal/projects/{entry.project.id}/#status" title="Open the updates of {entry.project.name}">{entry.project.name}</a>{:else}{entry.project.name}{/if}</h3>
 						<div class="by"><Avatar small id={entry.item.by} name={$peopleById.get(entry.item.by)?.name ?? ''} /><Who id={entry.item.by} /></div>
 						<UpdateText text={entry.item.text} />
 						<div class="acts"><Heart project={entry.project} item={entry.item} /></div>

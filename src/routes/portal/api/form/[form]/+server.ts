@@ -3,6 +3,7 @@
 // Its files follow one at a time (file/+server.ts), because a request here may carry at most about 4 MB.
 import { error, json } from '@sveltejs/kit';
 import { mayFill, PORTAL_FORMS, problems, withProjects, type Answers } from '$lib/portal/portalForms';
+import { formClosed } from '$lib/portal/opening';
 import { formsConnected, saveAnswers } from '$lib/server/portal/forms';
 import { allowVisitor, sender } from '$lib/server/portal/formSender';
 import { introduce, projectsNow } from '$lib/server/portal/organizing';
@@ -13,6 +14,7 @@ export async function POST({ params, request, cookies, getClientAddress }) {
 	if (!form || form.draft || !formsConnected()) error(404, 'This form is not connected.');
 	const person = await sender(cookies, form);
 	if (!mayFill(form, person?.role)) error(403, 'This form is for members.');
+	if (formClosed(person, params.form)) error(403, 'This form is not open yet.');
 	const projects = form.fields.some(field => field.projects) ? await projectsNow() : [];
 	form = withProjects(form, projects);
 	const raw = await request.text();

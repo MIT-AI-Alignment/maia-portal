@@ -2,6 +2,7 @@
 	// One question of a closed round. Until it has its answer: what you said. After that, everyone's photo at their best
 	// guess, your own 80% interval under it, and the answer.
 	import Avatar from './Avatar.svelte';
+	import DensityCurve from './DensityCurve.svelte';
 	import { db, me, peopleById } from '../store';
 	import { profile } from '../profile';
 	import { median } from '../brier';
@@ -33,13 +34,14 @@
 		});
 	}
 	$: high = Math.max(1, ...faces.map(face => face.level + 1));
-	const said = (f: (typeof given)[number]) => (ask ? `${show(ask, f.p)} (${show(ask, f.low ?? f.p)} to ${show(ask, f.high ?? f.p)})` : show(undefined, f.p));
+	const said = (f: (typeof given)[number]) => (ask ? `${show(ask, f.p)} (80% CI ${show(ask, f.low ?? f.p)} to ${show(ask, f.high ?? f.p)})` : show(undefined, f.p));
 	function open(event: MouseEvent, id: string) {
 		const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
 		profile.set({ id, x: box.left, y: box.bottom });
 	}
 </script>
 
+{#if known}
 <div class="said" bind:clientWidth={width} style="--h: {high * 21 + 8}px">
 	<div class="faces">
 		{#each faces as face (face.id)}
@@ -57,10 +59,14 @@
 		{#if ask}<span>{show(ask, ask.min, false)}</span><span>{ask.over ?? show(ask, ask.max, false)}</span>{:else}<span>No</span><span>Yes</span>{/if}
 	</div>
 </div>
+{:else if mine && ask}
+	<DensityCurve {ask} at={[mine.low ?? mine.p, mine.p, mine.high ?? mine.p].map(value => placeOf(ask, value))} />
+	<div class="ends base p-small p-muted"><span>{show(ask, ask.min, false)}</span><span>{ask.over ?? show(ask, ask.max, false)}</span></div>
+{/if}
 <dl class="p-small">
 	{#if known}<div class="is"><dt>Answer</dt><dd class="p-num">{answerOf(question)}</dd></div>{/if}
 	{#if known && middle !== undefined}<div><dt>Median</dt><dd class="p-num">{show(ask, middle)}</dd></div>{/if}
-	{#if mine}<div><dt>You</dt><dd class="p-num">{said(mine)}</dd></div>{/if}
+	{#if mine}<div><dt>You</dt><dd class="p-num">{said(mine)}</dd></div>{:else}<div><dt>You did not answer this one.</dt></div>{/if}
 	{#if mine && known}<div><dt>Points</dt><dd class="p-num">{signed(points(question, mine))}</dd></div>{/if}
 </dl>
 
@@ -74,6 +80,7 @@
 	.line { position: relative; height: 6px; margin-top: 4px; border-radius: 3px; background: var(--maia-border); }
 	.mine { position: absolute; top: 0; height: 6px; border-radius: 3px; background: var(--maia-accent); }
 	.ends { display: flex; justify-content: space-between; margin-top: 4px; }
+	.base { margin-top: 0; padding-top: 4px; border-top: 1px solid var(--maia-border); }
 	dl { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 10px 0 0; }
 	dl div { display: flex; gap: 6px; }
 	dt { color: var(--maia-muted); }

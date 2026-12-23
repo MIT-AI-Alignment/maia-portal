@@ -1039,8 +1039,8 @@ export const ACTIONS = {
 			const entry = project && canSeeProject(project, me) ? entryOf(ctx, project, id.slice(project.id.length + 1)) : undefined;
 			if (!entry || entry.status) return;
 		}
-		if (kind === 'post' && (notOpenFor(me.role) || !d.posts.some(p => p.id === id))) return;
-		if (kind === 'question' && !d.questions.some(q => q.id === id && (q.round || !notOpenFor(me.role)))) return;
+		if (kind === 'post' && (notOpenFor(me) || !d.posts.some(p => p.id === id))) return;
+		if (kind === 'question' && !d.questions.some(q => q.id === id && (q.round || !notOpenFor(me)))) return;
 		if (kind === 'thanks' && !d.thanks.some(t => t.id === id && t.toId === me.id)) return;
 		if (kind === 'feedback') {
 			// Said in words, since anyone in the team's Slack channel can press the button there.

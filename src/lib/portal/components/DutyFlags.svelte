@@ -39,7 +39,7 @@
 		{ id: 'sample-dinner', role: 'Going', icon: 'fa-solid fa-calendar-check', title: 'Member dinner', start: inHours(26), end: inHours(28), place: 'MAIA office', href: '/portal/events/' }
 	] : [];
 	// The same notices the Home badge counts. Open forecasts and polls stay on Home and the Forum.
-	$: todos = $me ? notices($db, $me).filter(item => !notOpen($me!.role, item.href.split(/[?#]/)[0])) : [];
+	$: todos = $me ? notices($db, $me).filter(item => !notOpen($me, item.href.split(/[?#]/)[0])) : [];
 	// A heart on a thank-you asks for nothing, so it is not under To do.
 	$: groups = [{ heading: 'To do', items: todos.filter(item => item.kind !== 'hearted') }, { heading: 'Appreciation', items: todos.filter(item => item.kind === 'hearted') }];
 	$: fresh = todos.filter(item => $me && unchecked($me, item)).length;

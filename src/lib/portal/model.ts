@@ -13,8 +13,7 @@ export const ROLES: Record<Role, { label: string; rank: number; summary: string;
 		grants: [
 			'Fellow-only socials, education events and meetings',
 			'Your cohort and the weekly form during AISF',
-			'Read and comment in the forum, place forecasts',
-			'See projects, heart their updates and offer to help with one'
+			'Your own history with MAIA'
 		]
 	},
 	member: {
@@ -24,8 +23,7 @@ export const ROLES: Record<Role, { label: string; rank: number; summary: string;
 		grants: [
 			'Member meetings and member-only discussion',
 			'Member-only events: dinners, reading groups, retreats',
-			'Start forum posts as well as comment',
-			'Member directory, projects (ask to join one or propose one) and one-on-ones'
+			'Your own history with MAIA'
 		]
 	},
 	organizer: {
@@ -34,7 +32,7 @@ export const ROLES: Record<Role, { label: string; rank: number; summary: string;
 		summary: 'Runs programs or facilitates an AISF cohort. Every facilitator is an organizer.',
 		grants: [
 			'Card access to the MAIA office',
-			'Lead projects',
+			'Projects: their activity, Slack channels and Drive folders',
 			'Attendance register for cohorts and event check-in',
 			'Aggregate weekly feedback (three or more responses)',
 			'Organizer-only planning events'
@@ -59,8 +57,8 @@ export type Capability =
 	| 'applications' | 'approvals' | 'roles' | 'resolve' | 'pairing';
 
 const MIN_RANK: Record<Capability, number> = {
-	memberEvents: 1, post: 1, directory: 1, jobs: 1, projects: 1,
-	register: 2, feedback: 2, checkin: 2, organizerEvents: 2, card: 2,
+	memberEvents: 1, post: 1, directory: 1, jobs: 1,
+	projects: 2, register: 2, feedback: 2, checkin: 2, organizerEvents: 2, card: 2,
 	applications: 3, approvals: 3, roles: 3, resolve: 3, pairing: 3
 };
 

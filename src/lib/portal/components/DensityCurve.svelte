@@ -9,9 +9,9 @@
 	export let at: number[];
 	export let quiet = false;
 	const POINTS = 120;
-	const HEIGHT = 64;
+	const HEIGHT = 56;
 	$: heights = Array.from({ length: POINTS + 1 }, (_, i) => density(at[0], at[1], at[2], i / POINTS));
-	$: top = Math.max(2.6, ...heights) * 1.04;
+	$: top = Math.max(2, ...heights) * 1.04;
 	$: y = (f: number) => HEIGHT * (1 - f / top);
 	$: line = heights.map((f, i) => `${i ? 'L' : 'M'}${((i / POINTS) * 100).toFixed(2)} ${y(f).toFixed(2)}`).join('');
 	$: from = Math.round(at[0] * POINTS);
@@ -33,12 +33,12 @@
 	</svg>
 	{#if over !== undefined}
 		<span class="at" style="left: {over * 100}%"></span>
-		<span class="tip p-num" style="left: {Math.min(84, Math.max(16, over * 100))}%">{show(ask, valueAt(ask, over), false)} scores {signed(scoreRange(at[0], at[1], at[2], over))}</span>
+		<span class="tip p-num" style={over < 0.5 ? `left: calc(${over * 100}% + 8px)` : `right: calc(${(1 - over) * 100}% + 8px)`}>{show(ask, valueAt(ask, over), false)} scores {signed(scoreRange(at[0], at[1], at[2], over))}</span>
 	{/if}
 </div>
 
 <style>
-	.curve { position: relative; height: 64px; margin: 10px 0 0; touch-action: pan-y; }
+	.curve { position: relative; height: 56px; margin: 10px 0 0; touch-action: pan-y; }
 	svg { display: block; width: 100%; height: 100%; overflow: visible; }
 	path, line { vector-effect: non-scaling-stroke; }
 	.line { fill: none; stroke: var(--maia-accent); stroke-width: 2; stroke-linejoin: round; }
@@ -47,5 +47,5 @@
 	.quiet .line { stroke: color-mix(in srgb, var(--maia-muted) 60%, var(--maia-border)); }
 	.quiet .middle { fill: color-mix(in srgb, var(--maia-muted) 14%, transparent); }
 	.at { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--maia-ink); pointer-events: none; }
-	.tip { position: absolute; bottom: 100%; transform: translateX(-50%); padding: 2px 8px; border-radius: 4px; font-size: 12px; white-space: nowrap; color: var(--maia-ink); background: var(--maia-card); box-shadow: 0 0 0 1px var(--maia-border); pointer-events: none; }
+	.tip { position: absolute; top: 0; padding: 2px 8px; border-radius: 4px; font-size: 12px; white-space: nowrap; color: var(--maia-ink); background: var(--maia-card); box-shadow: 0 0 0 1px var(--maia-border); pointer-events: none; }
 </style>

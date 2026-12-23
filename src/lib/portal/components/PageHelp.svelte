@@ -16,7 +16,7 @@
 		'/portal/attendance': { title: 'Your attendance', intro: 'The events and AISF sessions you were checked in to.', book: 'programs' },
 		'/portal/forum': { title: 'Forum', intro: 'Forecasts come in sets. Everyone answers the whole set by one day, and it is scored when the answers are known. Posts and polls are not open yet.', book: 'logistics' },
 		'/portal/forum/[id]': { title: 'A forum post', intro: 'Select a passage to react to it or add a margin note. Comments are below the post.', book: 'logistics' },
-		'/portal/projects': { title: 'Projects', intro: 'What MAIA is working on. Anyone can help with a project. People on one log their hours there, except on AISF facilitation, which the portal counts for them.', book: 'programs' },
+		'/portal/projects': { title: 'Projects', intro: 'What MAIA is working on.', book: 'programs' },
 		'/portal/projects/[id]': { title: 'A project', intro: 'The project’s people, its activity log and its pages. People on it log what they did and the hours it took. For AISF facilitation, the MAIA portal adds three hours for every session run.', book: 'programs' },
 		'/portal/meetings': { title: 'Member Meetings', intro: 'Discussion meetings for members, and how many you have been to this month.', book: 'programs' },
 		'/portal/people': { title: 'Community', intro: 'The directory: everyone in MAIA this term, their roles and titles, and who is active, an affiliate or an alum.', notes: ['Click a name anywhere in the MAIA portal to open their profile.'], book: 'roles' },

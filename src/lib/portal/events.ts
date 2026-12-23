@@ -2,7 +2,7 @@
 // and how full each section of a meeting is.
 import { EVENT_KINDS, PLACES, can, isExample } from './model.ts';
 import type { Database, EventKind, EventSection, Person, PortalEvent, Project } from './model.ts';
-import { onProject } from './projects.ts';
+import { canSeeProject, onProject } from './projects.ts';
 
 /** Stands in for a project on an event meant for every member rather than one project. Organizers and exec can
  * add these; its invitations go to every member who can come (invites.ts). */
@@ -13,7 +13,7 @@ export const addsEvents = (d: Database, person: Person) => addsForAll(person) ||
 
 /** The projects this person can add events for: the ones they are on. Exec can add for any. */
 export const eventProjects = (d: Database, person: Person): Project[] =>
-	d.projects.filter(p => p.status === 'active' && (can(person.role, 'approvals') || onProject(p, person.id))).sort((a, b) => a.name.localeCompare(b.name));
+	d.projects.filter(p => p.status === 'active' && canSeeProject(p, person) && (can(person.role, 'approvals') || onProject(p, person.id))).sort((a, b) => a.name.localeCompare(b.name));
 
 /** The project a member meeting goes under, whoever adds it: Member meetings. With more than one live (a term's each),
  * one this person is on, else the newest. */
@@ -26,7 +26,7 @@ export function canEditEvent(d: Database, person: Person, event: PortalEvent): b
 	// An example account is shown the real member meetings (view.ts) and can change none of them.
 	if (event.source !== 'portal' || (isExample(person.id) && !isExample(event.createdBy))) return false;
 	const project = d.projects.find(p => p.id === event.projectId);
-	return can(person.role, 'approvals') || event.createdBy === person.id || (!!project && onProject(project, person.id));
+	return can(person.role, 'approvals') || event.createdBy === person.id || (!!project && onProject(project, person.id) && canSeeProject(project, person));
 }
 
 /** The kind an event most likely is, from the project it is added for. */

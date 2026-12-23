@@ -80,7 +80,7 @@ export function notices(d: Database, person: Person, now = new Date()): Notice[]
 	const recent = new Date(now.getTime() - 7 * 864e5).toISOString();
 	const all: Notice[] = [
 		// Projects: your own update is due, people want to join, proposals want a decision, new ones appeared.
-		...d.projects.filter(p => p.status === 'active' && onProject(p, person.id) && !countedFor(p, person.id) && !p.inactiveIds.includes(person.id)).flatMap(project => {
+		...d.projects.filter(p => p.status === 'active' && onProject(p, person.id) && canSeeProject(p, person) && !countedFor(p, person.id) && !p.inactiveIds.includes(person.id)).flatMap(project => {
 			const quiet = daysQuiet(project, person.id, now, activity(d, project, now));
 			return quiet >= NUDGE_DAYS
 				? [{ kind: 'projectUpdate' as const, text: `${project.name}: log your activity`, note: `Last entry ${quiet} days ago`, href: `/portal/projects/${project.id}/`, action: 'Log activity', ask: `log:${project.id}`, since: lastWrote(project, person.id, activity(d, project, now)),
@@ -88,7 +88,7 @@ export function notices(d: Database, person: Person, now = new Date()): Notice[]
 					choices: [{ action: 'Log activity', href: `/portal/projects/${project.id}/` },
 						{ action: 'Mark myself inactive', href: `/portal/projects/${project.id}/`, do: { name: 'setProjectActive' as const, args: [project.id, false], done: `You are marked inactive on ${project.name}.` } }] }] : [];
 		}),
-		...d.projects.filter(p => p.status === 'active' && p.requestIds.length && leadsProject(p, person)).map(project => ({
+		...d.projects.filter(p => p.status === 'active' && p.requestIds.length && canSeeProject(p, person) && leadsProject(p, person)).map(project => ({
 			kind: 'requests' as const, text: `${project.requestIds.length === 1 ? name(project.requestIds[0]) + ' asks' : project.requestIds.length + ' people ask'} to join ${project.name}`,
 			href: `/portal/projects/${project.id}/`, action: 'Review', ask: `join:${project.id}`
 		})),

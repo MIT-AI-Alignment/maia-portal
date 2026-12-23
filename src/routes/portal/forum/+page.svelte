@@ -18,7 +18,7 @@
 	const asked = $page.url.searchParams.get('tab');
 	let tab: Tab = asked === 'polls' || asked === 'forecasts' ? asked : 'posts';
 	// Posts, polls and members' questions are closed for now (opening.ts), which leaves the forecasting rounds.
-	$: whole = wholeForum($me?.role);
+	$: whole = wholeForum($me);
 	$: if (!whole) tab = 'forecasts';
 	let askingPoll = false;
 	let askingQuestion = false;
