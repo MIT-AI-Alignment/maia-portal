@@ -61,7 +61,7 @@
 		: step.key === 'major' ? held(person).map(code => (COURSES[code] === code ? code : `${code} ${COURSES[code]}`)).join(', ')
 		: step.key === 'phone' ? phoneFormat(person.phone ?? '')
 		: step.key === 'topics' ? TOPIC_LIST.filter(topic => person.interests?.includes(topic)).map(topic => TOPICS[topic].label).join(', ') || 'None'
-		: step.key === 'photo' ? (person.photo ? 'Added' : 'Continuing without one')
+		: step.key === 'photo' ? (person.photo ? 'Synced from Slack' : 'Continuing without one')
 		: 'Added';
 
 	// What is typed starts from what the portal already holds.
@@ -130,26 +130,28 @@
 		location.assign('/portal/operations/?tab=view');
 	}
 
-	// The photo step has no button to say it is done: the portal looks on Slack when the page opens, when someone comes
-	// back to this tab, and every 15 seconds while it is in view. One found on the first look was there already, so the step goes.
+	// The photo step is done once the portal finds the photo on Slack. It looks when the page opens, when someone comes back to
+	// this tab and every 15 seconds while it is in view, and closely once they say it is there. One found on the first look was there already, so the step goes.
 	const LOOK_EVERY = 15_000;
-	let looking = false;
+	let looking: Promise<void> | null = null;
 	let asked = false;
 	let failures = 0;
 	let photo: 'added' | 'none' | 'missing' | 'off' | 'error' | '' = '';
 	$: needsPhoto = steps.some(step => step.key === 'photo' && !step.done);
 	// Only where no photo of theirs can be found, so nobody is stuck here.
 	$: mayGoWithout = photo === 'missing' || photo === 'off' || failures >= 3;
-	$: photoNote = photo === 'missing' ? `We couldn’t find your Slack account. Join MAIA’s Slack with ${person.email}, or continue without a photo.`
+	$: photoNote = syncing ? 'Syncing your photo from Slack…'
+		: photo === 'missing' ? `We couldn’t find your Slack account. Join MAIA’s Slack with ${person.email}, or continue without a photo.`
 		: photo === 'off' ? 'The portal can’t check Slack for this account.'
 		: photo === 'error' ? 'Slack didn’t answer. Trying again.'
-		: 'It shows up here once it’s on your Slack profile.';
+		: claimed ? 'There’s no photo on your Slack profile yet. We’ll keep checking.'
+		: 'Once it’s on your Slack profile, it syncs here within about 15 seconds.';
 	// Someone who went to Slack to change the photo they have: it is read again when they come back.
 	$: fromSlack = /^https:\/\/avatars\.slack-edge\.com\//.test(person.photo ?? '');
 	let swapping = false;
-	async function look() {
-		if (looking || !(needsPhoto || swapping) || document.hidden) return;
-		looking = true;
+	const look = () => (looking ??= check().finally(() => (looking = null)));
+	async function check() {
+		if (!(needsPhoto || swapping) || document.hidden) return;
 		try {
 			const response = await fetch(`/portal/api/photo-check/${swapping ? '?again' : ''}`, { method: 'POST', signal: AbortSignal.timeout(40_000) });
 			photo = response.ok ? (await response.json()).photo : 'error';
@@ -159,7 +161,19 @@
 		failures = photo === 'error' ? failures + 1 : 0;
 		if (photo !== 'added') asked = asked || needsPhoto;
 		else await refresh();
-		looking = false;
+	}
+	// "I've added it": looks right away, then every 4 seconds for about half a minute, in case Slack is slow to show it.
+	let syncing = false;
+	let claimed = false;
+	let gone = false;
+	async function sync() {
+		syncing = claimed = asked = true;
+		for (let tries = 0; tries < 8 && !gone; tries += 1) {
+			if (tries) await new Promise(done => setTimeout(done, 4000));
+			await look();
+			if (['added', 'missing', 'off'].includes(photo)) break;
+		}
+		syncing = false;
 	}
 	onMount(() => {
 		// Someone still setting up answers the open round too. Looking through a real person's account records nothing on it.
@@ -167,7 +181,10 @@
 		if (round && left && !real && !person.dismissed?.includes(roundAsked(round))) dismissNotice(roundAsked(round));
 		look();
 		const every = setInterval(look, LOOK_EVERY);
-		return () => clearInterval(every);
+		return () => {
+			gone = true;
+			clearInterval(every);
+		};
 	});
 </script>
 
@@ -198,12 +215,12 @@
 			<ul class="steps" bind:this={list}>
 				{#each steps as step (step.key)}
 					{@const asks = !step.done || editing.has(step.key)}
-					<li data-step={step.key} class:done={!asks} class:ticked={step.done} class:asks class:tall={(['bio', 'phone', 'topics'].includes(step.key) && asks) || (step.key === 'forecasts' && forecasting)}>
+					<li data-step={step.key} class:done={!asks} class:ticked={step.done} class:asks class:tall={(['bio', 'phone', 'topics'].includes(step.key) && asks) || (step.key === 'photo' && asks && mayGoWithout) || (step.key === 'forecasts' && forecasting)}>
 						<span class="tick" aria-hidden="true">{#if step.done}<i class="fa-solid fa-check"></i>{/if}</span>
 						<span class="title">{step.title}{#if step.key === 'phone' && asks}{' '}<span class="p-muted">(optional but recommended)</span>{/if}<span class="sr-only">{step.done ? ', done' : ''}</span>
 							{#if step.key === 'phone' && asks}<span class="p-small p-muted note">{WHY_PHONE}</span>{/if}
 							{#if step.key === 'topics' && asks}<span class="p-small p-muted note">{seesMeetings(person) ? 'We’ll message you the day before a member meeting on one of these.' : 'Members get a message the day before a meeting on one of these.'}</span>{/if}
-							{#if step.key === 'photo' && !step.done}<span class="p-small p-muted note" role="status">{photoNote}</span>{/if}
+							{#if step.key === 'photo' && !step.done}<span class="p-small p-muted note" role="status">{#if syncing}<i class="fa-solid fa-rotate turning" aria-hidden="true"></i>{' '}{/if}{photoNote}</span>{/if}
 							{#if !asks && step.key !== 'forecasts'}<span class="p-small answer" class:p-clamp={step.key === 'bio'}>{answer(step, person)}</span>{/if}
 							{#if step.key === 'forecasts' && round && far}<span class="p-small p-muted note">{far.done} of {far.total} answered. You can change your answers later in the Forum. The card closes {closing(round)}.</span>{/if}</span>
 						{#if step.key === 'forecasts' && round}
@@ -246,8 +263,9 @@
 							</form>
 						{:else}
 							<span class="acts">
-								<a class="p-btn small" class:primary={step.key === 'photo' || !opened.has(step.key)} href={step.href} target="_blank" rel="noreferrer" title={step.key === 'photo' ? 'Opens Slack. Set the photo in your Slack profile.' : 'Opens Google Calendar and asks to add this calendar to your own'} on:click={() => open(step.key)}>{step.action}</a>
+								<a class="p-btn small" class:primary={!opened.has(step.key)} href={step.href} target="_blank" rel="noreferrer" title={step.key === 'photo' ? 'Opens Slack. Set the photo in your Slack profile.' : 'Opens Google Calendar and asks to add this calendar to your own'} on:click={() => open(step.key)}>{step.action}</a>
 								{#if step.key === 'photo'}
+									<button type="button" class="p-btn small" class:primary={opened.has('photo')} disabled={syncing} title="Looks for your photo on Slack now" on:click={sync}>I’ve added it</button>
 									{#if mayGoWithout}<button type="button" class="p-btn small" on:click={() => dismissNotice(NO_PHOTO)}>Continue without it</button>{/if}
 								{:else}
 									<button type="button" class="p-btn small" class:primary={opened.has(step.key)} title="Google doesn’t tell the portal, so this step stays open until you say so" on:click={() => dismissNotice(step.confirm ?? '')}>I’ve added it</button>
@@ -303,8 +321,10 @@
 	h1:focus { outline: none; }
 	.term { margin: 14px 0 0; font-size: 18px; }
 	.go.on { margin-top: 32px; }
+	.turning { animation: turning 1.2s linear infinite; }
+	@keyframes turning { to { transform: rotate(360deg); } }
 	@keyframes seal { from { transform: scale(0.4); opacity: 0; } }
-	@media (prefers-reduced-motion: reduce) { .seal { animation: none; } }
+	@media (prefers-reduced-motion: reduce) { .seal, .turning { animation: none; } }
 	.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 	@media (max-width: 520px) {
 		.steps li { flex-wrap: wrap; }
