@@ -3,7 +3,7 @@
 	import { slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import Who from './Who.svelte';
-	import TopicDot from './TopicDot.svelte';
+	import TopicPill from './TopicPill.svelte';
 	import Avatar from './Avatar.svelte';
 	import { goingTo } from '../home';
 	import { db, me, peopleById, registerSection, toggleRsvp } from '../store';
@@ -76,9 +76,9 @@
 	<div class="body">
 		{#if titled}<div class="title">
 			{#if event.url && !chips}<a class="lit" href={event.url} target={event.url.startsWith('/') ? null : '_blank'} rel="noopener">{event.title}</a>{:else}{event.title}{/if}
-			{#if event.topics?.length}<span class="topics">{#each event.topics as topic (topic)}<TopicDot {topic} />{/each}</span>{/if}
 		</div>{/if}
 		{#if detailed}<div class="p-small p-muted" title={placeName(event.location) === (event.location ?? '') ? undefined : event.location}>{details.join(', ')}{#each tags as tag}<span class="chip">{tag}</span>{/each}</div>{/if}
+		{#if event.topics?.length}<div class="topics">{#each event.topics as topic (topic)}<TopicPill {topic} />{/each}</div>{/if}
 		{#if comers.length}
 			<div class="faces" title={comers.map(id => $peopleById.get(id)?.name ?? '').filter(Boolean).join('\n')}>
 				{#each comers.slice(0, 8) as id (id)}<Avatar small {id} name={$peopleById.get(id)?.name ?? ''} />{/each}
@@ -145,7 +145,7 @@
 </div></div>
 
 <style>
-	.topics { display: inline-flex; flex-wrap: wrap; margin-left: 5px; vertical-align: middle; }
+	.topics { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
 	.faces { display: flex; align-items: center; gap: 3px; margin-top: 6px; flex-wrap: wrap; }
 	.faces .p-small { margin-left: 6px; }
 	.chip { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 4px; font-size: 11.5px; line-height: 1.5; color: var(--maia-ink); background: color-mix(in srgb, var(--maia-accent) 22%, transparent); vertical-align: 1px; }
