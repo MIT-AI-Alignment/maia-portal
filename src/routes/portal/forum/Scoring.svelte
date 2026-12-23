@@ -21,7 +21,7 @@
 		<section>
 			<h3>Numbers</h3>
 			{@html F.number}
-			<p>{@html F.x} is the answer’s place on the question’s scale, from 0 to 1. {@html F.f} is a density on that scale with your low, median and high as its 10th, 50th and 90th percentiles. {@html F.numbers}.</p>
+			<p>{@html F.x} is the answer’s place on the question’s scale, from 0 to 1. {@html F.f} is a bell curve on that scale, peaking at your median {@html F.m}, with 80% of its area in your interval. {@html F.sigma} is larger on the longer side of the interval. {@html F.numbers}.</p>
 		</section>
 	{/if}
 	<p>The default scores 0. Your expected score is highest when you report what you believe.</p>

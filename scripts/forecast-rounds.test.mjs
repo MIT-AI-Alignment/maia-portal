@@ -32,13 +32,12 @@ test('the default earns exactly 0, and a question earns 10 at most', () => {
 	assert.deepEqual([3.44, -12, 0, -0.01].map(signed), ['+3.4', '−12.0', '0.0', '0.0']);
 });
 
-test('low, median and high are the 10th, 50th and 90th percentiles of one smooth curve, lopsided or not', () => {
-	for (const set of [[0.1, 0.5, 0.9], [0.3, 0.5, 0.7], [0.2, 0.3, 0.6], [0.33, 0.42, 0.55], [0.2, 0.55, 0.75], [0.5, 0.75, 0.9], [0.2, 0.5, 0.95], [0.05, 0.3, 0.95]]) {
+test('an answer is a smooth bell with 80% of it in the interval, wider on the side where the interval is', () => {
+	for (const set of [[0.1, 0.5, 0.9], [0.3, 0.5, 0.7], [0.2, 0.3, 0.6], [0.33, 0.42, 0.55], [0.2, 0.55, 0.75], [0.5, 0.75, 0.9], [0.3, 0.5, 1], [0, 0.1, 0.4]]) {
 		const between = (from, to) => every.slice(1).reduce((sum, x) => (x > from + 1e-9 && x <= to + 1e-9 ? sum + density(...set, x - 1 / 4000) / 2000 : sum), 0);
 		const [low, median, high] = set;
-		// 80% is inside the interval, half on each side of the median, and at most 10% beyond each end of it. Some of that can be off the scale.
-		assert.ok(Math.abs(between(low, median) - 0.4) < 0.007 && Math.abs(between(median, high) - 0.4) < 0.007, String(set));
-		assert.ok(between(0, low) < 0.112 && between(high, 1) < 0.112, `${set}: ${between(0, low)} ${between(high, 1)}`);
+		assert.ok(Math.abs(between(0, 1) - 1) < 0.001 && Math.abs(between(low, high) - 0.8) < 0.01, `${set}: ${between(low, high)}`);
+		assert.ok((between(low, median) - between(median, high)) * (2 * median - low - high) >= -1e-3, String(set));
 		for (let i = 1; i < every.length; i++) assert.ok(Math.abs(scoreRange(...set, every[i]) - scoreRange(...set, every[i - 1])) < 0.6, `${set} at ${every[i]}`);
 	}
 	// Moving a handle never makes the score jump, through an even answer and through one narrower than is scored.
@@ -46,13 +45,15 @@ test('low, median and high are the 10th, 50th and 90th percentiles of one smooth
 	for (let high = 0.501; high < 1; high += 0.0005) assert.ok(Math.abs(scoreRange(0.3, 0.5, high, 0.6) - scoreRange(0.3, 0.5, high + 0.0005, 0.6)) < 0.3, String(high));
 });
 
-test('every answer gives a curve with one peak, on the scale and past it', () => {
+test('every answer gives a curve with one peak, at the median', () => {
 	const steps = Array.from({ length: 26 }, (_, i) => i / 25), fine = every.filter((_, i) => i % 5 === 0);
 	for (const m of steps) for (const l of steps.filter(x => x <= m)) for (const h of steps.filter(x => x >= m)) {
 		let last = 0, falling = false;
+		const peak = density(l, m, h, m);
 		for (const x of fine) {
 			const f = density(l, m, h, x);
 			assert.ok(Number.isFinite(f) && f >= 0.01 - 1e-12, `${[l, m, h]} at ${x}: ${f}`);
+			assert.ok(f <= peak + 1e-9, `${[l, m, h]} is higher at ${x} than at the median`);
 			if (f < last - 1e-9) falling = true;
 			else assert.ok(!falling || f <= last + 1e-9, `${[l, m, h]} turns up again at ${x}`);
 			last = f;

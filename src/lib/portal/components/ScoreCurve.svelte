@@ -1,24 +1,33 @@
 <script lang="ts">
-	// What an answer scores, drawn to scale: every question uses the same height for a point, and the dashed line is 0.
-	// A number: the score at each value the question could come to. Pointing at the curve reads one off.
-	// Yes or no: the score at each probability, one curve for each outcome, with a dot on both at the probability given.
+	// What an answer stands for and scores.
+	// A number: the bell it is scored with (scoring.ts). The dashed line is where the score is 0. Pointing
+	// at the bell reads off the points for that value.
+	// Yes or no: the score at each probability, drawn to scale, one curve for each outcome, with a dot on both at the probability given.
 	import type { Ask } from '../model';
 	import { show, valueAt } from '../rounds';
-	import { LEAST_CHANCE, LEAST_RANGE, MOST, scoreChance, scoreRange, signed } from '../scoring';
+	import { LEAST_CHANCE, MOST, bell, scoreChance, scoreRange, signed } from '../scoring';
 	export let ask: Ask | undefined = undefined;
 	/** Low, median and high, as places 0 to 1. Yes or no uses the middle one. */
 	export let at: number[];
 	export let quiet = false;
 	const POINTS = 200;
 	const TALL = 2.6;
-	$: least = ask ? LEAST_RANGE : LEAST_CHANCE;
-	$: height = (MOST - least) * TALL;
+	/** The room over a bell's peak for its points, and the lowest peak that fills the height. */
+	const ROOM = 20;
+	const LOW = 2.2;
+	$: height = ask ? 96 : (MOST - LEAST_CHANCE) * TALL;
 	const y = (score: number) => (MOST - score) * TALL;
-	const zero = y(0);
-	const path = (score: (x: number) => number) => Array.from({ length: POINTS + 1 }, (_, i) => `${i ? 'L' : 'M'}${((i / POINTS) * 100).toFixed(2)} ${y(score(i / POINTS)).toFixed(2)}`).join('');
-	$: line = ask ? path(x => scoreRange(at[0], at[1], at[2], x)) : path(p => scoreChance(p, true));
-	$: area = `${line}L100 ${zero}L0 ${zero}Z`;
-	const no = path(p => scoreChance(p, false));
+	const path = (height: (x: number) => number) =>
+		Array.from({ length: POINTS + 1 }, (_, i) => i / POINTS).map((x, i) => `${i ? 'L' : 'M'}${(x * 100).toFixed(2)} ${height(x).toFixed(2)}`).join('');
+	const yes = path(p => y(scoreChance(p, true))), no = path(p => y(scoreChance(p, false)));
+
+	$: f = bell(at[0], at[1], at[2]);
+	$: top = Math.max(LOW, f(at[1]));
+	$: up = (x: number) => height - (f(x) / top) * (height - ROOM);
+	$: level = height - (height - ROOM) / top;
+	$: under = `${path(up)}L100 ${height}L0 ${height}Z`;
+	$: score = (x: number) => signed(scoreRange(at[0], at[1], at[2], x));
+
 	$: dots = [
 		{ word: 'Yes', score: scoreChance(at[1], true), left: at[1] > 0.75 },
 		{ word: 'No', score: scoreChance(at[1], false), left: at[1] >= 0.25 }
@@ -33,16 +42,23 @@
 </script>
 
 <div class="plot" class:quiet style="height: {height}px">
-	{#each [MOST, 0, least] as score}<span class="mark p-num" style="top: {y(score)}px" aria-hidden="true">{score > 0 ? '+' : score < 0 ? '−' : ''}{Math.abs(score)}</span>{/each}
+	{#if ask}
+		<span class="mark p-num" style="top: {level}px" title="The score is 0 on this line, above 0 over it and below 0 under it">0</span>
+	{:else}
+		{#each [MOST, 0, LEAST_CHANCE] as mark}<span class="mark p-num" style="top: {y(mark)}px" aria-hidden="true">{mark > 0 ? '+' : mark < 0 ? '−' : ''}{Math.abs(mark)}</span>{/each}
+	{/if}
 	<!-- svelte-ignore a11y-no-static-element-interactions -->
 	<div class="curve" on:pointermove={point} on:pointerdown={point} on:pointerleave={() => (over = undefined)}>
 		<svg viewBox="0 0 100 {height}" preserveAspectRatio="none" aria-hidden="true">
 			{#if ask}
-				<svg x="0" y="0" width="100" height={zero} viewBox="0 0 100 {zero}" preserveAspectRatio="none"><path class="won" d={area} /></svg>
+				{#if !quiet}<path class="under" d={under} />{/if}
+				<line x1="0" x2="100" y1={level} y2={level} />
+				<path class="line" d={path(up)} />
+			{:else}
+				<line x1="0" x2="100" y1={y(0)} y2={y(0)} />
+				<path class="line no" d={no} />
+				<path class="line" d={yes} />
 			{/if}
-			<line x1="0" x2="100" y1={zero} y2={zero} />
-			{#if !ask}<path class="line no" d={no} />{/if}
-			<path class="line" d={line} />
 		</svg>
 		{#if !ask}
 			{#each dots as dot (dot.word)}
@@ -50,10 +66,10 @@
 				<span class="tip bare p-num" style="{beside(at[1], dot.left)}; top: {Math.min(height - 10, Math.max(8, y(dot.score)))}px">{dot.word} <b>{signed(dot.score)}</b></span>
 			{/each}
 		{:else if over !== undefined}
-			<span class="dot" style="left: {over * 100}%; top: {y(scoreRange(at[0], at[1], at[2], over))}px"></span>
-			<span class="tip p-num" style="{beside(over)}; top: {Math.min(height - 10, Math.max(10, y(scoreRange(at[0], at[1], at[2], over))))}px">{show(ask, valueAt(ask, over), false)} <b>{signed(scoreRange(at[0], at[1], at[2], over))}</b></span>
+			<span class="dot" style="left: {over * 100}%; top: {up(over)}px"></span>
+			<span class="tip p-num" style="{beside(over)}; top: {Math.min(height - 12, Math.max(12, up(over)))}px">{show(ask, valueAt(ask, over), false)} <b>{score(over)}</b></span>
 		{:else if !quiet}
-			<span class="tip bare p-num" style="{beside(at[1])}; top: {Math.max(8, y(scoreRange(at[0], at[1], at[2], at[1])))}px"><b>{signed(scoreRange(at[0], at[1], at[2], at[1]))}</b></span>
+			<span class="peak p-num" style="left: {at[1] * 100}%; top: {up(at[1]) - 4}px">{score(at[1])}</span>
 		{/if}
 	</div>
 </div>
@@ -67,7 +83,7 @@
 	path, line { vector-effect: non-scaling-stroke; }
 	.line { fill: none; stroke: var(--maia-accent); stroke-width: 2; stroke-linejoin: round; }
 	.line.no { stroke: var(--maia-ink); stroke-opacity: 0.55; }
-	.won { fill: color-mix(in srgb, var(--maia-accent) 30%, transparent); }
+	.under { fill: color-mix(in srgb, var(--maia-accent) 14%, transparent); }
 	line { stroke: var(--maia-muted); stroke-width: 1; stroke-dasharray: 3 4; opacity: 0.7; }
 	.quiet .line { stroke: color-mix(in srgb, var(--maia-muted) 60%, var(--maia-border)); }
 	.dot { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--maia-accent); pointer-events: none; }
@@ -76,4 +92,5 @@
 	.tip.bare { padding: 0 3px; font-size: 13px; line-height: 1.2; background: color-mix(in srgb, var(--maia-card) 75%, transparent); box-shadow: none; }
 	.tip b { font-weight: 600; }
 	.quiet .bare { color: var(--maia-muted); }
+	.peak { position: absolute; transform: translate(-50%, -100%); font-size: 13px; font-weight: 600; line-height: 1.2; pointer-events: none; }
 </style>

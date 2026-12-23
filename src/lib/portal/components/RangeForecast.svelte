@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Answers one question of a round. Yes or no: one slider. A number or a date: a median and an 80% confidence interval
-	// around it, on one track, or typed, with what it scores drawn above. Letting go saves it.
+	// around it, on one track, or typed, with the bell it stands for drawn above. Letting go saves it.
 	import { db, me, placeForecast } from '../store';
 	import { placeOf, show, valueAt } from '../rounds';
 	import { DEFAULT } from '../scoring';
