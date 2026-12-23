@@ -1,9 +1,10 @@
 // A person's involvement with MAIA, newest first: what they are doing this term, worked
 // out from the roster, then what the records hold from before (`person.history`).
 // Terms are written short: FA26, SP26, SU26, and IAP26 for January (kept as "Winter 2026").
-import { ROLES, TERM, type Database, type LogEntry, type Person, type Project, type RegisterStatus } from './model.ts';
+import { ROLES, TERM, type Database, type LogEntry, type Person, type Project, type ProjectLine, type RegisterStatus } from './model.ts';
 import { WEEKS, sessionOf } from './aisf.ts';
-import { running } from './activity.ts';
+import { hours, running } from './activity.ts';
+import { isTeam, onProject, placeLine } from './projects.ts';
 import { oneRoleATerm } from './involvement.ts';
 
 const SEASON: Record<string, string> = { Spring: 'SP', Summer: 'SU', Fall: 'FA', Winter: 'IAP' };
@@ -75,6 +76,23 @@ export const roleLine = (d: Database, person: Person): { what: string; when: str
 	involvement(d, { ...person, titles: undefined })
 		.filter(item => !/facilitator/i.test(item.what))
 		.map(item => (item.what === 'AISF fellow' ? { ...item, what: 'Fellow' } : item));
+
+/** The projects someone is on or logged work for, most hours first, with their own logbook entries newest first. A live project they are
+ * still on goes under this term, any other under the term they last worked on it. Programs and facilitated sessions have entries of their own. */
+export function ownProjects(d: Pick<Database, 'projects'>, person: Person): (ProjectLine & { live: boolean; log: LogEntry[] })[] {
+	return d.projects.filter(project => (project.status === 'active' || project.status === 'closed') && isTeam(project)).flatMap(project => {
+		const log = project.log.filter(entry => entry.authorId === person.id && !entry.hidden && !entry.id.startsWith('auto:')).sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at));
+		const on = onProject(project, person.id);
+		const part = on ? placeLine(project, person.id) : log.length ? 'Earlier contributor' : '';
+		if (!part) return [];
+		const live = project.status === 'active' && on;
+		return [{
+			id: project.id, name: project.name, icon: project.icon, live, log,
+			term: live ? TERM.label : termOf(log.find(entry => !entry.status)?.date ?? project.createdAt) || TERM.label,
+			place: `${part}${project.inactiveIds.includes(person.id) ? ', inactive' : ''}${project.status === 'closed' ? ', archived' : ''}`
+		}];
+	}).sort((a, b) => hours(b.log) - hours(a.log) || a.name.localeCompare(b.name));
+}
 
 /** Earlier terms of AISF and the intro fellowships someone took or ran, newest first. */
 export const pastAisf = (person: Person) =>
