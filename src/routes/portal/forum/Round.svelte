@@ -134,7 +134,7 @@
 					<div class="steps">
 						{#each asked as question}<button type="button" class:on={done.has(question.id)} title={question.title} aria-label="{question.title} {done.has(question.id) ? 'Answered' : 'Not answered'}" on:click={() => go(question.id)}></button>{/each}
 					</div>
-					<p class="p-small p-muted">{closed ? `Answers closed ${shortDay(round.closes)}. ${next ? `Scores come in on ${shortDay(next)}.` : ''}` : `${answered === asked.length ? '' : `Answer all ${asked.length} to be ranked. `}You can change your answers until this closes ${closing(round)}. Answers are scored on ${next ? shortDay(next) : 'the day they settle'}.`}</p>
+					<p class="p-small p-muted">{closed ? `Answers closed ${shortDay(round.closes)}. ${next ? `Scores come in on ${shortDay(next)}.` : ''}` : `${answered === asked.length ? '' : `Answer all ${asked.length} to be ranked. `}You can change your answers until this set of forecasts closes ${closing(round)}. Answers are scored on ${next ? shortDay(next) : 'the day they settle'}.`}</p>
 				</div>
 			</section>
 			<section class="p-card">

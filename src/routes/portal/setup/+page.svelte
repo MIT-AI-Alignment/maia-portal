@@ -248,7 +248,7 @@
 							{#if step.key === 'phone' && asks}<span class="p-small p-muted note">{WHY_PHONE}</span>{/if}
 							{#if step.key === 'topics' && asks}<span class="p-small p-muted note">{seesMeetings(person) ? 'We’ll message you the day before a member meeting on one of these.' : 'Members get a message the day before a meeting on one of these.'}</span>{/if}
 							{#if !asks && step.key !== 'forecasts'}<span class="p-small answer" class:p-clamp={step.key === 'bio'}>{answer(step, person)}</span>{/if}
-							{#if step.key === 'forecasts' && round && far}<span class="p-small p-muted note">{far.done} of {far.total} answered. {step.optional && !step.done ? 'You can finish them in the Forum.' : 'You can change your answers later in the Forum.'} The card closes {closing(round)}.</span>{/if}</span>
+							{#if step.key === 'forecasts' && round && far}<span class="p-small p-muted note">{far.done} of {far.total} answered. {step.optional && !step.done ? 'You can finish them in the Forum.' : 'You can change your answers later in the Forum.'} This set of forecasts closes {closing(round)}.</span>{/if}</span>
 						{#if step.key === 'forecasts' && round}
 							{#if forecasting}<Forecasts {round} on:close={() => (forecasting = false)} on:later={later} />{:else}<span class="acts"><button type="button" class="p-btn small" class:primary={!step.done && !step.optional} on:click={() => (forecasting = true)}>{step.done ? 'Change' : step.action}</button>{#if !step.done && !step.optional}<button type="button" class="p-btn small" on:click={later}>I’ll finish later</button>{/if}</span>{/if}
 						{:else if !asks}
