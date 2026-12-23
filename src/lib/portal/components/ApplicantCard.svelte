@@ -22,7 +22,7 @@
 
 <style>
 	.head { display: flex; align-items: flex-start; gap: 10px; }
-	.head > :global(.p-avatar) { width: 44px; height: 44px; font-size: 15px; }
+	.head > :global(.p-avatar) { width: 36px; height: 36px; font-size: 13px; }
 	.head > div { flex: 1; min-width: 0; }
 	.mail { display: block; color: var(--maia-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.mail:hover { color: var(--maia-accent); }

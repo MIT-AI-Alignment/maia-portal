@@ -203,7 +203,7 @@
 	/* Only as wide as the name, so the rest of the row still opens the application. */
 	.name { justify-self: start; max-width: 100%; font-weight: 600; }
 	.who { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; min-width: 0; }
-	.who > :global(.p-avatar) { grid-row: span 2; width: 38px; height: 38px; font-size: 13px; }
+	.who > :global(.p-avatar) { grid-row: span 2; width: 30px; height: 30px; font-size: 11.5px; }
 	.who .p-small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	strong { font-weight: 600; }
 	.chips { display: flex; align-items: center; gap: 4px; }
