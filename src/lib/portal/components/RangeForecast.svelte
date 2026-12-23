@@ -228,16 +228,16 @@
 	.track.holding { cursor: grabbing; }
 	/* The curve's scale and the track's are the same, from the first pixel to the last. */
 	.answer :global(.curve) { margin: 0 12px; }
-	.rail, .band { position: absolute; top: 18px; height: 4px; border-radius: 2px; pointer-events: none; }
+	.rail, .band { position: absolute; top: 18.5px; height: 3px; border-radius: 1.5px; pointer-events: none; }
 	.rail { left: 0; right: 0; background: var(--maia-border); }
 	.band { background: var(--maia-accent); }
 	/* The median is a round knob and the interval's ends are upright grips, each set off from the track by a ring of the card's colour. */
 	.knob { position: absolute; top: 20px; width: 0; height: 0; pointer-events: none; }
-	.knob i { position: absolute; left: -4px; top: -10px; width: 8px; height: 20px; border-radius: 4px; background: var(--maia-accent); box-shadow: 0 0 0 3px var(--maia-card); transition: transform 160ms cubic-bezier(0.2, 0.8, 0.3, 1), background-color 160ms, box-shadow 160ms; }
+	.knob i { position: absolute; left: -2px; top: -6px; width: 4px; height: 12px; border-radius: 2px; background: var(--maia-accent); box-shadow: 0 0 0 2px var(--maia-card); transition: transform 160ms cubic-bezier(0.2, 0.8, 0.3, 1), background-color 160ms, box-shadow 160ms; }
 	.knob.best { z-index: 1; }
-	.knob.best i { left: -10px; width: 20px; border-radius: 50%; }
+	.knob.best i { left: -6px; width: 12px; border-radius: 50%; }
 	.knob.up i { transform: scale(1.2); }
-	.knob.focused i { box-shadow: 0 0 0 3px var(--maia-card), 0 0 0 5px var(--maia-ink); }
+	.knob.focused i { box-shadow: 0 0 0 2px var(--maia-card), 0 0 0 4px var(--maia-ink); }
 	.unset .band { background: color-mix(in srgb, var(--maia-muted) 45%, var(--maia-border)); }
 	.unset .knob i { background: color-mix(in srgb, var(--maia-ink) 55%, var(--maia-canvas)); }
 	.unset .knob.up i { background: var(--maia-accent); }
