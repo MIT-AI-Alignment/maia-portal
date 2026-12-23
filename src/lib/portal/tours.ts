@@ -10,7 +10,9 @@ export const TOURS: Tour[] = [
 	{
 		id: 'dashboard', on: path => path === '/portal/',
 		steps: [
-			{ at: '.home .upcoming', title: 'Upcoming', text: 'The next events and anything due, with who is going and where to sign up.' },
+			{ at: '.home .next', title: 'Next event', text: 'When and where it is, who is going, and where to sign up.' },
+			{ at: '.home .todo', title: 'To do', text: 'What is waiting on you.' },
+			{ at: '.home .coming', title: 'Coming up', text: 'The events after that.' },
 			{ at: '.p-main .feed', title: 'Feed', text: 'What happened at MAIA, newest first. Keep scrolling for older ones.' },
 			{ at: side('/portal/projects/'), title: 'Projects', text: 'What MAIA is working on.' },
 			{ at: '.p-user', title: 'Account', text: 'Your bio, year, course and contact details, your check-in QR code, and Sign out at the bottom.' },

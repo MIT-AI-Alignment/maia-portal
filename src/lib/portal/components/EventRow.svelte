@@ -24,6 +24,8 @@
 	export let faces = false;
 	/** False where the list holds sessions that are not the reader's own, as on the Operations page. */
 	export let own = true;
+	/** Only the buttons, where the event's details are shown above them, as on Home's ticket. */
+	export let bare = false;
 	/** Offers the event's feedback under its details. `opened`: they start open and the row is scrolled to. */
 	export let comments = false;
 	export let opened = false;
@@ -58,13 +60,13 @@
 	$: comers = faces && !past ? goingTo($db, event) : [];
 </script>
 
-<div class="fit" use:reveal><div class="event" class:past>
-	{#if lead === 'date'}
+<div class="fit" use:reveal><div class="event" class:past class:bare>
+	{#if bare}{:else if lead === 'date'}
 		<div class="lead date" aria-hidden="true"><span>{monthShort(event.start)}</span><strong class="p-num">{dayNumber(event.start)}</strong></div>
 	{:else}
 		<div class="lead p-num">{start || 'All day'}</div>
 	{/if}
-	<div class="body">
+	{#if !bare}<div class="body">
 		<div class="title">
 			{#if event.url}<a class="lit" href={event.url} target={event.url.startsWith('/') ? null : '_blank'} rel="noopener">{event.title}</a>{:else}{event.title}{/if}
 		</div>
@@ -86,7 +88,7 @@
 			{#if talks}<button type="button" class="lit said" aria-expanded={talking} title="{said ? 'Read the feedback or add yours' : 'Leave feedback on this event'}" on:click={() => (talking = !talking)}><i class="fa-regular fa-comment" aria-hidden="true"></i>{said ? `Feedback (${said})` : 'Feedback'}</button>{/if}
 			{#if photos}<a class="lit" href={photos} target="_blank" rel="noopener" title="Opens the photo folder in MAIA’s drive. Make a folder with the event’s name and date, and put the photos in it.">Add photos</a>{/if}
 		</div>{/if}
-	</div>
+	</div>{/if}
 	{#if event.source === 'portal'}
 		<div class="side" class:stack={past && take}>
 		{#if editable}<button type="button" class="pen" aria-label="Edit {event.title}" title="Edit this event’s details" on:click={() => editing.set(event)}><i class="fa-solid fa-pen" aria-hidden="true"></i></button>{#if event.kind === 'meeting'}<button type="button" class="pen bin" aria-label="Delete {event.title}" title="Delete this meeting. You are asked to confirm." on:click={() => deleteMeeting(event)}><i class="fa-solid fa-trash" aria-hidden="true"></i></button>{/if}{/if}
@@ -187,6 +189,10 @@
 	   so the title and details get the full width. */
 	.fit { container-type: inline-size; }
 	@container (max-width: 480px) { .event { grid-template-columns: 44px minmax(0, 1fr); row-gap: 6px; } .event:has(> .side, > .state) > .lead { grid-row: 1 / span 2; } .event > .side, .event > .state { grid-column: 2; justify-self: start; } .side .pen { order: 2; } }
+	/* The buttons alone. */
+	.fit .event.bare { display: flex; flex-wrap: wrap; }
+	.bare .sections { flex: 1 1 100%; }
+	.bare .pen { order: 2; }
 	.past .date strong { color: var(--maia-muted); }
 	
 </style>

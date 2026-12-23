@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { seed } from '../src/lib/portal/seed.ts';
-import { coming, dues } from '../src/lib/portal/home.ts';
+import { coming, dues, posterOf } from '../src/lib/portal/home.ts';
 import { QUESTIONS } from '../src/lib/portal/rounds/welcome-2027.ts';
 import { ROUNDS } from '../src/lib/portal/rounds.ts';
 import { merge, world } from '../src/lib/server/portal/worlds.ts';
@@ -131,4 +131,11 @@ test('only an active member is told they are confirmed, with the term when it is
 test('setup goes on to the portal page someone was after, and nowhere else', () => {
 	assert.equal(afterSetup('/portal/events/?tab=past'), '/portal/events/?tab=past');
 	for (const next of [null, '', '/portal/setup/', 'https://example.com/portal/', '//example.com']) assert.equal(afterSetup(next), '/portal/');
+});
+
+test('the ticket puts the topic large and the kind of event small', () => {
+	const event = (title, extra = {}) => ({ id: 'x', title, start: '2026-12-23', source: 'portal', ...extra });
+	assert.deepEqual(posterOf(event('Member meeting: Scalable oversight')), { label: 'Member meeting', title: 'Scalable oversight' });
+	assert.deepEqual(posterOf(event('Winter dinner', { kind: 'social' })), { label: 'Social', title: 'Winter dinner' });
+	assert.deepEqual(posterOf(event('Fall social', { kind: 'social' })), { label: '', title: 'Fall social' });
 });

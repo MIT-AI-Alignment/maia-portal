@@ -11,9 +11,10 @@
 	import { duties, type Duty } from '$lib/portal/duties';
 	import { flagPreview } from '$lib/portal/design';
 	import { dayKey, relativeDay, shortDay, time } from '$lib/portal/format';
-	import { checkedKey, notices, unchecked } from '$lib/portal/notices';
+	import Todos from './Todos.svelte';
+	import { notices, unchecked } from '$lib/portal/notices';
+	import { SIDE_BY_SIDE } from '$lib/portal/home';
 	import { notOpen } from '$lib/portal/opening';
-	import { checkNotice, dismissNotice } from '$lib/portal/store';
 
 	const KEY = 'maia-portal:flags-closed';
 	let ready = false;
@@ -29,6 +30,11 @@
 		const pretend = new URLSearchParams(location.search).get('flags');
 		if (pretend && /^\d{4}-\d{2}-\d{2}$/.test(pretend) && ['localhost', '127.0.0.1'].includes(location.hostname)) now = new Date(pretend + 'T09:00:00-05:00');
 		ready = true;
+		const query = matchMedia(SIDE_BY_SIDE);
+		const size = () => (wide = query.matches);
+		size();
+		query.addEventListener('change', size);
+		return () => query.removeEventListener('change', size);
 	});
 
 	$: real = $me ? duties($db, $me, ($page.data.calendar ?? []) as never[], now) : [];
@@ -38,11 +44,14 @@
 		{ id: 'sample-aisf', role: 'Facilitating', icon: 'fa-solid fa-chalkboard-user', title: 'AISF week 7, cohort U01', start: inHours(3), end: inHours(5), place: '26-142', href: '/portal/aisf/' },
 		{ id: 'sample-dinner', role: 'Going', icon: 'fa-solid fa-calendar-check', title: 'Member dinner', start: inHours(26), end: inHours(28), place: 'MAIA office', href: '/portal/events/' }
 	] : [];
-	// The same notices the Home badge counts. Home lists forecasts and polls that close soon with the events.
+	// The same notices the Home badge counts.
 	$: todos = $me ? notices($db, $me).filter(item => !notOpen($me, item.href)) : [];
+	// Where Home has them in its side column, the bell leaves them out: they are already in sight.
+	let wide = false;
+	$: shown = wide && $page.url.pathname === '/portal/';
 	// A heart on a thank-you asks for nothing, so it is not under To do.
-	$: groups = [{ heading: 'To do', items: todos.filter(item => item.kind !== 'hearted') }, { heading: 'Appreciation', items: todos.filter(item => item.kind === 'hearted') }];
-	$: fresh = todos.filter(item => $me && unchecked($me, item)).length;
+	$: groups = [{ heading: 'To do', items: shown ? [] : todos.filter(item => item.kind !== 'hearted') }, { heading: 'Appreciation', items: todos.filter(item => item.kind === 'hearted') }];
+	$: fresh = groups.flatMap(group => group.items).filter(item => $me && unchecked($me, item)).length;
 	$: flags = [...samples, ...real].map(item => (takes(item) ? { ...item, href: item.href + '&scan=1' } : item));
 
 	function close(id: string) {
@@ -87,20 +96,7 @@
 			<div class="panel" role="region" aria-label="Notifications" transition:fade={{ duration: calm ? 0 : 120 }}>
 				{#each groups as { heading, items }}{#if items.length}
 					<h2>{heading}</h2>
-					<ul>
-						{#each items as item (checkedKey(item))}
-							{@const fresh = !!$me && unchecked($me, item)}
-							{@const note = [item.note, item.until ? `By ${shortDay(item.until)}` : ''].filter(Boolean).join(', ')}
-							<li class:fresh>
-								<span class="mark">{#if fresh}<button type="button" title="Mark as checked. It stays here until it is done." aria-label="Mark as checked: {item.text}" on:click|stopPropagation={() => checkNotice(checkedKey(item))}><span class="p-count">1</span></button>{/if}</span>
-								<span class="text notice">{item.text}{#if note}<span class="when">{note}</span>{/if}</span>
-								<span class="acts">
-									<a class="p-btn small" href={item.href} on:click={() => { checkNotice(checkedKey(item)); open = false; }}>{item.action}</a>
-									{#if item.dismiss}<button type="button" class="x" title="Stop showing this. Nothing else changes." aria-label="Dismiss {item.text}" on:click|stopPropagation={() => dismissNotice(item.dismiss ?? '')}><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>{/if}
-								</span>
-							</li>
-						{/each}
-					</ul>
+					<Todos {items} on:go={() => (open = false)} />
 				{/if}{/each}
 				{#if flags.length}
 					<h2>Soon</h2>
@@ -109,7 +105,7 @@
 							<li><a class="text" href={item.href} on:click={() => (open = false)}>{item.title}<span class="when">{whenOf(item)}</span></a><span class="when">{item.role}</span></li>
 						{/each}
 					</ul>
-				{/if}
+				{:else if !groups.some(group => group.items.length)}<p>Nothing else right now.</p>{/if}
 			</div>
 		{:else if urgent}
 			<div class="panel urgent" role="region" aria-label="Your session" transition:fade={{ duration: calm ? 0 : 120 }}>
@@ -140,6 +136,7 @@
 		background: var(--fl-bg, color-mix(in srgb, var(--maia-card) 82%, transparent)); border: 1px solid var(--maia-border); border-radius: var(--fl-radius, var(--p-radius));
 		-webkit-backdrop-filter: var(--fl-blur, blur(18px) saturate(1.4)); backdrop-filter: var(--fl-blur, blur(18px) saturate(1.4));
 	}
+	p { margin: 8px 0; font-size: 14px; color: var(--maia-muted); }
 	h2 { margin: 10px 0 2px; font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--maia-muted); }
 	ul { list-style: none; margin: 0; padding: 0; }
 	li, .urgent { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -148,12 +145,6 @@
 	.urgent { padding: 10px 14px; }
 	.text { display: flex; flex-direction: column; min-width: 0; font-size: 14px; line-height: 1.35; color: inherit; text-decoration: none; }
 	a.text:hover { color: var(--maia-accent); }
-	.mark { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin: 0 -4px 0 -6px; }
-	.mark button { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; }
-	.mark button:hover { background: var(--p-hover); }
-	.mark .p-count { margin: 0; }
-	.notice { flex: 1; color: var(--maia-muted); }
-	.fresh .notice { color: var(--maia-ink); }
 	.when { font-size: 12.5px; color: var(--maia-muted); }
 	.acts { flex: none; display: flex; align-items: center; gap: 4px; }
 	.x { width: 26px; height: 26px; border-radius: var(--p-radius); color: var(--maia-muted); font-size: 12px; }

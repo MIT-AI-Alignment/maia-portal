@@ -187,7 +187,7 @@
 </section>
 
 <style>
-	.feed { min-width: 0; }
+	.feed { min-width: 0; container-type: inline-size; }
 	h2 { margin: 0 0 12px; }
 	ul { display: flex; flex-direction: column; gap: 12px; list-style: none; margin: 0; padding: 0; }
 	li { min-width: 0; overflow: hidden; }
@@ -218,9 +218,9 @@
 	.photo img { object-position: center 45%; }
 	.beside { display: grid; grid-template-columns: minmax(0, 1fr) 170px; }
 	.beside .art { order: 1; min-height: 150px; }
-	/* Where the page is wide, a photo goes down the side too: across the top it would fill the screen. */
-	@media (min-width: 900px) {
-		.photo { display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
+	/* Where there is room, a photo goes down the side too: across the top it would fill the screen. */
+	@container (min-width: 560px) {
+		.photo { display: grid; grid-template-columns: minmax(0, 1fr) 38%; }
 		.photo .art { order: 1; aspect-ratio: auto; min-height: 180px; }
 		.photo img { position: absolute; inset: 0; }
 	}
