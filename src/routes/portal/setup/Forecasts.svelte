@@ -36,7 +36,7 @@
 			<RoundQuestion {question} />
 			<RangeForecast {question} />
 			<button type="button" class="p-link p-small how" title="Show or hide how this question is scored" aria-expanded={how} on:click={() => (how = !how)}>{how ? 'Hide scoring details' : 'Scoring details'}</button>
-			{#if how}<Scoring {question} one />{/if}
+			{#if how}<Scoring only={question.ask ? 'number' : 'chance'} />{/if}
 		</div>
 	{/key}
 	<div class="turn">

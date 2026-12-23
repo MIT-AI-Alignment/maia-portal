@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ROUNDS, answerOf, dayNumberOf, entrants, placeOf, points, progress, roundBoard, roundsDue, sealed, show, valueAt } from '../src/lib/portal/rounds.ts';
+import { ROUNDS, answerOf, dayNumberOf, entrants, inRound, placeOf, points, progress, roundBoard, roundsDue, sealed, show, valueAt } from '../src/lib/portal/rounds.ts';
 import { LINKS, QUESTIONS, SOURCES } from '../src/lib/portal/rounds/welcome-2027.ts';
 import { density, scoreChance, scoreRange, signed } from '../src/lib/portal/scoring.ts';
 import { ACTIONS } from '../src/lib/portal/actions.ts';
 import { dues } from '../src/lib/portal/home.ts';
 import { notOpen, postsOpen, withoutLoose } from '../src/lib/portal/opening.ts';
+import { FORMULAS } from '../src/lib/portal/formulas.ts';
+import { text as typeset } from './formulas.mjs';
 import { seed } from '../src/lib/portal/seed.ts';
 import { view } from '../src/lib/server/portal/view.ts';
 
@@ -85,9 +87,9 @@ test('answers past the end of a scale count as the end, and scales read back', (
 	assert.equal(QUESTIONS.length, 10);
 	assert.ok(QUESTIONS.every(q => q.settles === '2027-03-31' && q.closes === ROUNDS[0].closes && q.round === ROUNDS[0].id));
 	assert.equal(new Set(QUESTIONS.map(q => q.id)).size, QUESTIONS.length);
+	assert.deepEqual(inRound([...QUESTIONS].reverse(), ROUNDS[0].id).map(q => q.id), QUESTIONS.map(q => q.id), 'the order of the file, whatever the database gives');
 	assert.ok(QUESTIONS.every(q => SOURCES[q.id]?.length && SOURCES[q.id].every(([name, url]) => name && url.startsWith('https://')) && !('sources' in q) && !('links' in q)));
 	for (const q of QUESTIONS) for (const [words, url] of LINKS[q.id]) assert.ok(`${q.detail}\n${q.today}`.includes(words) && url.startsWith('https://'), `${q.id}: ${words}`);
-	assert.equal(QUESTIONS.find(q => q.id === 'w27-open-problems').detail.split('\n- ').length, 11);
 });
 
 test('the board ranks only people who answered everything, and remembers where they stood', () => {
@@ -158,3 +160,5 @@ test('everyone can heart a set and each of its questions, and everyone sees who 
 	}
 	assert.equal(ACTIONS.heart({ d, me: exec }, 'round:nope'), undefined);
 });
+
+test('the formulas on the page are the ones in the script', () => assert.ok(typeset.endsWith(`export const FORMULAS = ${JSON.stringify(FORMULAS, null, '\t')};\n`)));

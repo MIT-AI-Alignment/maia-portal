@@ -39,20 +39,17 @@
 		<svg viewBox="0 0 100 {height}" preserveAspectRatio="none" aria-hidden="true">
 			{#if ask}
 				<svg x="0" y="0" width="100" height={zero} viewBox="0 0 100 {zero}" preserveAspectRatio="none"><path class="won" d={area} /></svg>
-				<svg x="0" y={zero} width="100" height={height - zero} viewBox="0 {zero} 100 {height - zero}" preserveAspectRatio="none"><path class="lost" d={area} /></svg>
 			{/if}
 			<line x1="0" x2="100" y1={zero} y2={zero} />
 			{#if !ask}<path class="line no" d={no} />{/if}
 			<path class="line" d={line} />
 		</svg>
 		{#if !ask}
-			<span class="at" style="left: {at[1] * 100}%"></span>
 			{#each dots as dot (dot.word)}
 				<span class="dot" class:no={dot.word === 'No'} style="left: {at[1] * 100}%; top: {y(dot.score)}px"></span>
 				<span class="tip bare p-num" style="{beside(at[1], dot.left)}; top: {Math.min(height - 10, Math.max(8, y(dot.score)))}px">{dot.word} <b>{signed(dot.score)}</b></span>
 			{/each}
 		{:else if over !== undefined}
-			<span class="at" style="left: {over * 100}%"></span>
 			<span class="dot" style="left: {over * 100}%; top: {y(scoreRange(at[0], at[1], at[2], over))}px"></span>
 			<span class="tip p-num" style="{beside(over)}; top: {Math.min(height - 10, Math.max(10, y(scoreRange(at[0], at[1], at[2], over))))}px">{show(ask, valueAt(ask, over), false)} <b>{signed(scoreRange(at[0], at[1], at[2], over))}</b></span>
 		{:else if !quiet}
@@ -71,10 +68,8 @@
 	.line { fill: none; stroke: var(--maia-accent); stroke-width: 2; stroke-linejoin: round; }
 	.line.no { stroke: var(--maia-ink); stroke-opacity: 0.55; }
 	.won { fill: color-mix(in srgb, var(--maia-accent) 30%, transparent); }
-	.lost { fill: color-mix(in srgb, var(--p-bad) 16%, transparent); }
 	line { stroke: var(--maia-muted); stroke-width: 1; stroke-dasharray: 3 4; opacity: 0.7; }
 	.quiet .line { stroke: color-mix(in srgb, var(--maia-muted) 60%, var(--maia-border)); }
-	.at { position: absolute; top: 0; bottom: 0; width: 1px; background: color-mix(in srgb, var(--maia-ink) 40%, transparent); pointer-events: none; }
 	.dot { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--maia-accent); pointer-events: none; }
 	.dot.no { background: var(--maia-ink); }
 	.tip { position: absolute; z-index: 1; transform: translateY(-50%); padding: 2px 8px; border-radius: 4px; font-size: 12px; white-space: nowrap; color: var(--maia-ink); background: var(--maia-card); box-shadow: 0 0 0 1px var(--maia-border); pointer-events: none; }

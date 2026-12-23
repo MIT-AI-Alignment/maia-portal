@@ -65,8 +65,6 @@
 
 	/** The scoring rules start open beside the questions, and closed on a phone, where they would push the questions down, and on the leaderboard. */
 	let explain = false;
-	/** The question whose density they show: the first that asks for a number. */
-	$: sample = asked.find(q => q.ask?.kind === 'number' && !settled(q)) ?? asked.find(q => q.ask?.kind === 'number');
 	let results: Record<string, string> = {};
 	function settle(q: Question) {
 		const typed = results[q.id];
@@ -83,7 +81,7 @@
 			<h2>Leaderboard</h2>
 			<button title="Show or hide how points are worked out" type="button" class="p-link p-small" aria-expanded={explain} on:click={() => (explain = !explain)}>{explain ? 'Hide scoring details' : 'Scoring details'}</button>
 		</header>
-		{#if explain}<div class="p-pad"><Scoring question={sample} /></div>{/if}
+		{#if explain}<div class="p-pad"><Scoring /></div>{/if}
 		<p class="p-small p-muted so">{known.length} of {asked.length} answers are in{#if next}, and the next is due by {shortDay(next)}{/if}.</p>
 		<ol>
 			{#each rows as row (row.personId)}
@@ -162,7 +160,7 @@
 			</section>
 			<section class="p-card">
 				<header><h2>Scoring details</h2><button title="Show or hide the scoring rules" type="button" class="p-link p-small" aria-expanded={explain} on:click={() => (explain = !explain)}>{explain ? 'Hide' : 'Show'}</button></header>
-				{#if explain}<div class="p-pad"><Scoring question={sample} /></div>{/if}
+				{#if explain}<div class="p-pad"><Scoring /></div>{/if}
 			</section>
 		</div>
 	{/if}
