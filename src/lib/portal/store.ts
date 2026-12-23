@@ -12,7 +12,7 @@ import { NO_TEXTS, joinApplications, joinMembership, type Parts, type Tags, type
 import { ACTIONS, ids, isMitEmail, type ActionName, type Ctx } from './actions';
 import type {
 	PollAudience,
-	Annotation, CardStatus, Cell, ChartSpec, ColumnType, Contact, Database, Decision, PairingKind, Person, Project, ProjectFacts, RegisterStatus, Role,
+	Annotation, CardStatus, Cell, ChartSpec, ColumnType, Contact, Database, Decision, FeatureId, PairingKind, Person, Project, ProjectFacts, RegisterStatus, Role,
 	ReactionKey, Stance, WeeklyForm, ContextAxis, ExecAxis,
 	Standing, PageKind
 } from './model';
@@ -316,6 +316,8 @@ export const postUpdate = (id: string, words: string, part?: string) => run('pos
 export const editUpdate = (id: string, updateId: string, words: string) => run('editUpdate', id, updateId, words).error;
 export const removeUpdate = (id: string, updateId: string) => run('removeUpdate', id, updateId);
 export const leaveFeedback = (about: Parameters<typeof ACTIONS.leaveFeedback>[1], words: string, named: boolean) => run('leaveFeedback', about, words, named).error;
+/** Returns a message when the change is refused. */
+export const setFeature = (id: FeatureId, on: boolean) => run('setFeature', id, on).error;
 export const removeFeedback = (id: string) => void run('removeFeedback', id);
 export const dismissNotice = (key: string) => void run('dismissNotice', key);
 export const undoNotice = (key: string) => void run('undoNotice', key);

@@ -14,7 +14,7 @@ import type { Database, Person } from '../../portal/model.ts';
 export const EMPTY: Database = {
 	people: [], events: [], rsvps: {}, checkins: {}, hearts: {}, posts: [], annotations: [], comments: [], questions: [],
 	forecasts: [], polls: [], thanks: [], cohorts: [], applications: [], forms: [], register: [], standouts: [], reflections: [], rankings: [], switches: [], membership: [],
-	projects: [], rounds: [], meetings: [], feedback: []
+	projects: [], rounds: [], meetings: [], feedback: [], features: []
 };
 
 /** `looking`: an exec signed in as themselves is using View as. */

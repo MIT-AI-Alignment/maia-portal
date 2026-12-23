@@ -9,12 +9,13 @@
 	import { COURSES, COURSE_OPTIONS, YEARS, settleMajors } from '$lib/portal/courses';
 	import { BIO, PHONE, WHY_PHONE, phoneFormat, written } from '$lib/portal/profileFields';
 	import { classOf, plainYear } from '$lib/portal/studies';
-	import { INTERESTS_OPEN, handbookOpen, insider } from '$lib/portal/opening';
+	import { handbookOpen, insider } from '$lib/portal/opening';
 	import { formsFor } from '$lib/portal/forms';
 	import { FOLDER_URL, bookUrl } from '$lib/portal/handbook';
 	import Select from '$lib/portal/components/Select.svelte';
 	import { oneLine, shortDay } from '$lib/portal/format';
 	import TopicPill from '$lib/portal/components/TopicPill.svelte';
+	import { featureOn } from '$lib/portal/features';
 	import { TOPIC_LIST, type Topic } from '$lib/portal/topics';
 	import { DIETARY, joinDietary, splitDietary } from '$lib/portal/dietary';
 	import HistoryView from '$lib/portal/components/HistoryView.svelte';
@@ -242,7 +243,7 @@
 						<Select multiple searchable bind:value={courses} label="Course" placeholder={person.course || 'Choose your course'} options={COURSE_OPTIONS} on:change={() => { courses = settleMajors(courses); saved = false; }} />
 					</div>
 				</div>
-				{#if INTERESTS_OPEN}
+				{#if featureOn($db, 'topics')}
 				<div class="p-field" role="group" aria-labelledby="topics">
 					<span id="topics">Topics you’re interested in {#if seesMeetings(person)}<span class="p-muted">(we’ll message you the day before a member meeting on one)</span>{/if}</span>
 					<div class="topics">{#each TOPIC_LIST as topic (topic)}<TopicPill {topic} on={interests.includes(topic)} on:click={() => pick(topic)} />{/each}</div>

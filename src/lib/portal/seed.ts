@@ -400,7 +400,7 @@ const polls: Poll[] = [
 
 export function seed(): Database {
 	return toUtc({
-		people, events, rsvps, checkins, hearts: {},
+		people, events, rsvps, checkins, hearts: {}, features: [],
 		posts: [post], annotations, comments,
 		questions, forecasts, polls,
 		thanks: [

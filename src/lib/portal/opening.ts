@@ -17,10 +17,6 @@ export const MEMBER_QUESTIONS: boolean = false;
 /** What Home reads: the database without the questions that show nowhere. */
 export const withoutLoose = <T extends { questions: Question[] }>(d: T): T => (MEMBER_QUESTIONS ? d : { ...d, questions: d.questions.filter(q => q.round) });
 
-/** Set to true to bring back Topics you're interested in: the setup step, the picker in Account, and Atlas telling only those who
- * picked a meeting's topic about it. While false, picks already made are kept, and a meeting with topics is announced like one without. */
-export const INTERESTS_OPEN: boolean = false;
-
 /** Closed with everything under them, except the Forum's own page, which shows these people the forecasting rounds. */
 export const NOT_OPEN = ['/portal/forum/', '/portal/people/', '/portal/meet/', '/portal/programs/'];
 const ROUNDS_PAGE = '/portal/forum/';

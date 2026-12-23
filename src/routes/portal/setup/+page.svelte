@@ -13,7 +13,7 @@
 	import type { Person } from '$lib/portal/model';
 	import { TOPICS, TOPIC_LIST, type Topic } from '$lib/portal/topics';
 	import { seesMeetings } from '$lib/portal/meetings';
-	import { BIO_READ, NO_PHOTO, TOPICS_PICKED, afterSetup, confirmation, roundAsked, setupRound, setupSteps, stepsLeft, type Step } from '$lib/portal/setup';
+	import { BIO_READ, NO_PHOTO, TOPICS_PICKED, afterSetup, confirmation, roundAsked, setupRound, setupSteps, stepsLeft, stillNew, type Step } from '$lib/portal/setup';
 	import { closing, progress } from '$lib/portal/rounds';
 	import Forecasts from './Forecasts.svelte';
 	import { db, dismissNotice, me, refresh, signOut, undoNotice, updateProfile } from '$lib/portal/store';
@@ -195,7 +195,7 @@
 	onMount(() => {
 		// Someone still setting up answers the open round too. Looking through a real person's account records nothing on it.
 		const real = data.portal?.viewingAs && data.portal.viewingAs !== 'example-newcomer';
-		if (round && left && !real && !person.dismissed?.includes(roundAsked(round))) dismissNotice(roundAsked(round));
+		if (round && stillNew(steps) && !real && !person.dismissed?.includes(roundAsked(round))) dismissNotice(roundAsked(round));
 		look();
 		const every = setInterval(look, LOOK_EVERY);
 		return () => {

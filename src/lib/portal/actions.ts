@@ -20,6 +20,7 @@ import { PULSE_LENGTH, pulseNow, pulses, writesPulse } from './pulse.ts';
 import { ALL_MEMBERS, absentKey, addsForAll, canEditEvent, eventProjects, isKind, meetingProject } from './events.ts';
 import { seesMeetings } from './meetings.ts';
 import { topicsIn } from './topics.ts';
+import { FEATURES, featureOn } from './features.ts';
 import { COURSES, YEARS } from './courses.ts';
 import { classOf } from './studies.ts';
 import { dayKey, oneLine } from './format.ts';
@@ -29,7 +30,7 @@ import { dinnerGroups, encode, matchByAvailability, pairFellows, pairUp, sharedS
 import type {
 	PollAudience,
 	Standing,
-	Annotation, Audience, CardStatus, Cell, ChartSpec, ContextAxis, Column, ColumnType, Comment, Contact, Database, Decision, Feedback, LogEntry, Meeting, PageKind, PairingKind, Person,
+	Annotation, Audience, CardStatus, Cell, ChartSpec, ContextAxis, Column, ColumnType, Comment, Contact, Database, Decision, FeatureId, Feedback, LogEntry, Meeting, PageKind, PairingKind, Person,
 	PortalEvent, Post, Project, ProjectFacts, ProjectPage, ProjectUpdate, Question, ReactionKey, RegisterStatus, Role, Row, Stance, WeeklyForm
 } from './model.ts';
 
@@ -1159,6 +1160,15 @@ export const ACTIONS = {
 		if (!item || (item.authorId !== me.id && !can(me.role, 'approvals'))) return;
 		const { [`feedback:${id}`]: _gone, ...hearts } = d.hearts ?? {};
 		return { ...d, feedback: d.feedback.filter(one => one !== item), ...(d.hearts ? { hearts } : {}) };
+	},
+
+	// --- Features (Admin > Features, features.ts) --------------------------
+
+	/** Exec turn part of the portal on or off for everyone. The example accounts show it as it stands. */
+	setFeature({ d, me }: Ctx, id: FeatureId, on: boolean): Out {
+		if (!can(me.role, 'approvals') || !has(FEATURES, id) || typeof on !== 'boolean' || featureOn(d, id) === on) return;
+		if (isExample(me.id)) return 'Example accounts can’t change features. Go back to your own account first.';
+		return { ...d, features: [...(d.features ?? []).filter(one => one.id !== id), { id, on }] };
 	},
 
 	// --- Project pages: notes, tables and forms ------------------------------------

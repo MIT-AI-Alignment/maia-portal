@@ -780,7 +780,12 @@ export type Database = {
 	rounds: PairingRound[];
 	meetings: Meeting[];
 	feedback: Feedback[];
+	/** What exec have turned on or off for the whole portal (features.ts). */
+	features: Feature[];
 };
+
+export type FeatureId = 'topics';
+export type Feature = { id: FeatureId; on: boolean };
 
 /** Example records for trying the portal: people whose id starts "example-" and the cohort "Example".
  * Only example accounts are sent them, and example accounts are sent nothing else (server/portal/worlds.ts). */
