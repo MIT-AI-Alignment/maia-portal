@@ -2,6 +2,7 @@
 // Questions are yes or no, a number or a date. Those members ask themselves (no `round`) keep their own
 // board in brier.ts. A round's questions are rows of portal.questions, put there by scripts/portal-round.mjs.
 import { shortDay } from './format.ts';
+import { QUESTIONS } from './rounds/welcome-2027.ts';
 import { scoreChance, scoreRange } from './scoring.ts';
 import type { Ask, Database, Forecast, Person, Question } from './model.ts';
 
@@ -17,7 +18,9 @@ export const closing = (round: Round) => round.until ?? shortDay(round.closes);
 export const settled = (q: Question) => q.outcome !== undefined || q.answer !== undefined;
 /** The questions members ask one at a time, outside any round. */
 export const loose = (questions: Question[]) => questions.filter(q => !q.round);
-export const inRound = (questions: Question[], round: string) => questions.filter(q => q.round === round);
+const ORDER = new Map(QUESTIONS.map((q, i) => [q.id, i]));
+/** A round's questions in the order its file has them. The database keeps the order they were added in. */
+export const inRound = (questions: Question[], round: string) => questions.filter(q => q.round === round).sort((a, b) => (ORDER.get(a.id) ?? 0) - (ORDER.get(b.id) ?? 0));
 
 // --- Values ----------------------------------------------------------------------
 
