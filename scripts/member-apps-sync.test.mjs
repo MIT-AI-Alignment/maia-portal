@@ -297,15 +297,15 @@ test('the decision the ratings give', async () => {
 	assert.equal(rule(false, 'Accept', 'Interview', 'Distance'), undefined, 'ratings off the scale do not count');
 	const [A, I, W, R] = ['Accept', 'Indifferent', 'Weak reject', 'Reject'];
 	assert.deepEqual([rule(false, A, A), rule(true, A, I)], ['Accept', 'Accept'], '0.5 and up');
-	for (const did of [false, true]) for (const pair of [[A, W], [I, I]]) assert.equal(rule(did, ...pair), undefined, `${pair.join()} averages 0 and needs a third`);
-	assert.deepEqual([rule(false, A, A, R), rule(false, A, W, I), rule(false, A, I, I)], ['AISF accept', 'AISF accept', 'AISF accept'], '0 or just over, after a third');
-	assert.deepEqual([rule(false, A, R), rule(false, I, W)], ['AISF accept', 'AISF accept'], '-0.5');
-	assert.deepEqual([rule(true, A, R), rule(true, I, W), rule(true, I, I, I), rule(true, W, W)], ['Reject', 'Reject', 'Reject', 'Reject'], 'not AISF a second time');
-	assert.deepEqual([rule(false, A, W, R), rule(false, W, W), rule(false, I, R)], ['AISF apply', 'AISF apply', 'AISF apply'], 'down to -1');
-	assert.deepEqual([rule(false, W, R), rule(false, R, R)], ['Reject', 'Reject']);
-	const { needsOpinion } = await import('../src/lib/portal/decisionRule.ts');
+	for (const did of [false, true]) for (const pair of [[A, W], [I, I], [I, W], [A, R]]) assert.equal(rule(did, ...pair), undefined, `${pair.join()} is in between and needs a third`);
+	for (const pair of [[I, R], [W, W], [W, R], [R, R], [A, W, R], [R, R, R]]) assert.deepEqual([rule(false, ...pair), rule(true, ...pair)], ['AISF apply', 'Reject'], `${pair.join()} is under -0.5`);
+	assert.deepEqual([rule(false, A, A, W), rule(true, A, I, I)], ['Accept', 'Accept'], 'just over 0, after a third');
+	assert.deepEqual([rule(false, A, W, I), rule(false, A, A, R), rule(false, A, W, W)], ['AISF accept', 'AISF accept', 'AISF accept'], '0 or just under, after a third');
+	assert.deepEqual([rule(true, A, W, I), rule(true, A, W, W)], ['Reject', 'Reject'], 'not AISF a second time');
+	assert.deepEqual([rule(false, I, I, W, W), rule(true, I, I, W, W)], ['Reject', 'Reject'], 'exactly -0.5');
+	const { needsThird } = await import('../src/lib/portal/decisionRule.ts');
 	const app = (stances, airtable) => ({ status: 'pending', airtable, reviews: stances.map((stance, i) => ({ by: `r${i}`, stance, at: '2026-12-01' })) });
-	assert.deepEqual([app([A, W]), app([A]), app([A, I]), app([A, W], { final: 'Accept' }), app([A, W, 'Interview'])].map(needsOpinion), [true, false, false, false, false]);
+	assert.deepEqual([app([A, W]), app([A]), app([A, I]), app([A, W], { final: 'Accept' }), app([A, W, 'Interview']), app([I, W]), app([I, R]), app([A, W, I])].map(needsThird), [true, false, false, false, false, true, false, false]);
 });
 
 test('having done AISF is coming to it, not applying to it', async () => {
@@ -328,7 +328,8 @@ test('a decision from the ratings follows them, and one picked by hand stays', a
 	const held = merged({ ...two, Decision: 'Accept' }, written(first));
 	assert.deepEqual([held.airtable.final, held.airtable.finalPending], ['Accept', undefined], 'nothing to write twice');
 	const turned = merged({ 'Dana rating': 'Reject', 'Robin rating': 'Accept', Decision: 'Accept' }, written(held));
-	assert.deepEqual([turned.airtable.final, turned.airtable.finalPending], ['AISF accept', true]);
+	assert.deepEqual([turned.airtable.final, turned.airtable.finalPending], [undefined, true], 'taken back until a third rating');
+	assert.equal(finalCells(turned).Decision, null);
 	const byHand = merged({ ...two, Decision: 'Reject' }, written(first));
 	assert.deepEqual([byHand.airtable.final, byHand.airtable.finalPending, byHand.airtable.finalAuto], ['Reject', undefined, false]);
 	assert.equal(merged({ ...two, Decision: 'Reject' }, byHand).airtable.final, 'Reject');

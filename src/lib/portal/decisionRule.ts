@@ -4,13 +4,14 @@ import { stageOf } from './reviewStage.ts';
 import type { Database, MembershipApplication, Stance } from './model.ts';
 
 /** What each rating counts for in the average. One Strong accept accepts without an average. */
-export const RATING_POINTS: Record<Exclude<Stance, 'Strong accept'>, number> = { Accept: 1, Indifferent: 0, 'Weak reject': -1, Reject: -2 };
-/** How many ratings a decision needs when nobody gave a Strong accept. */
+const RATING_POINTS: Record<Exclude<Stance, 'Strong accept'>, number> = { Accept: 1, Indifferent: 0, 'Weak reject': -1, Reject: -2 };
+/** How many ratings a decision needs when nobody gave a Strong accept, and how many settle one that is still in between. */
 const RATINGS_NEEDED = 2;
-/** The lowest average that gives each decision. The two AISF ones are only for people who haven't done it. */
-export const ACCEPT_FROM = 0.5;
-export const AISF_FROM = -0.5;
-export const APPLY_FROM = -1;
+const RATINGS_SETTLE = 3;
+/** From here up is Accept. */
+const ACCEPT_FROM = 0.5;
+/** Anything lower is AISF apply, or Reject for someone who has done AISF. From here up to ACCEPT_FROM is in between. */
+const TURN_DOWN_BELOW = -0.5;
 
 type Reviews = Pick<MembershipApplication, 'reviews'>;
 
@@ -18,29 +19,34 @@ type Reviews = Pick<MembershipApplication, 'reviews'>;
 const points = ({ reviews }: Reviews) => reviews.map(review => (RATING_POINTS as Record<string, number>)[review.stance]).filter(n => n !== undefined);
 
 /** The average of the ratings that count, or undefined with none. */
-export function average(m: Reviews): number | undefined {
+function average(m: Reviews): number | undefined {
 	const given = points(m);
 	return given.length ? given.reduce((sum, n) => sum + n, 0) / given.length : undefined;
 }
 
 const strong = ({ reviews }: Reviews) => reviews.some(review => review.stance === 'Strong accept');
 
-/** Whether the first two ratings average exactly 0, which leaves the decision to a third. */
-const evenPair = (m: Reviews) => !strong(m) && points(m).length === RATINGS_NEEDED && average(m) === 0;
-
-/** The decision the ratings give, or undefined while there are too few or a third opinion is needed. */
-export function ruledDecision(m: Reviews, didAisf: boolean): string | undefined {
-	if (strong(m)) return 'Accept';
-	if (points(m).length < RATINGS_NEEDED || evenPair(m)) return undefined;
-	const mean = average(m)!;
-	if (mean >= ACCEPT_FROM) return 'Accept';
-	if (didAisf) return 'Reject';
-	return mean >= AISF_FROM ? 'AISF accept' : mean >= APPLY_FROM ? 'AISF apply' : 'Reject';
+/** Whether two ratings leave it in between, so that a third is needed. */
+function between(m: Reviews) {
+	const count = points(m).length, mean = average(m);
+	return !strong(m) && count >= RATINGS_NEEDED && count < RATINGS_SETTLE && mean !== undefined && mean >= TURN_DOWN_BELOW && mean < ACCEPT_FROM;
 }
 
-/** Whether nothing is decided until someone else rates the application or picks a decision. */
-export const needsOpinion = (m: MembershipApplication): boolean =>
-	m.status === 'pending' && !m.airtable?.final && !['Interviewing', 'Finalized'].includes(stageOf(m)) && evenPair(m);
+/** The decision the ratings give, or undefined while there are too few. */
+export function ruledDecision(m: Reviews, didAisf: boolean): string | undefined {
+	if (strong(m)) return 'Accept';
+	if (points(m).length < RATINGS_NEEDED || between(m)) return undefined;
+	const mean = average(m)!;
+	if (mean >= ACCEPT_FROM) return 'Accept';
+	if (mean < TURN_DOWN_BELOW) return didAisf ? 'Reject' : 'AISF apply';
+	// In between with three or more ratings.
+	if (mean > 0) return 'Accept';
+	return mean > TURN_DOWN_BELOW && !didAisf ? 'AISF accept' : 'Reject';
+}
+
+/** Whether nothing is decided until a third person rates the application or someone picks a decision. */
+export const needsThird = (m: MembershipApplication): boolean =>
+	m.status === 'pending' && !m.airtable?.final && !['Interviewing', 'Finalized'].includes(stageOf(m)) && between(m);
 
 /** Whether the applicant has been in AISF, as a fellow or a facilitator, this term or before. Applying, or being
  * accepted and not coming, does not count. */

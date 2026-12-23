@@ -18,7 +18,7 @@
 	import { decided, essayParts } from '$lib/portal/memberApps';
 	import { stageOf } from '$lib/portal/reviewStage';
 	import { CYCLE, isEarlier } from '$lib/portal/reviewCycle';
-	import { ACCEPT_FROM, AISF_FROM, APPLY_FROM, RATING_POINTS, average, needsOpinion } from '$lib/portal/decisionRule';
+	import { needsThird } from '$lib/portal/decisionRule';
 	import { shortDay } from '$lib/portal/format';
 	import { answerHtml, richHtml } from '$lib/portal/rich';
 	import { onMount, tick } from 'svelte';
@@ -49,10 +49,13 @@
 	// only fellows whose facilitator has not written yet, or only flagged ones. The list opens on what is theirs to
 	// review among those not finalized. Facilitators have no filters: their list is laid out by stage.
 	type Filters = { cycle: 'current' | 'earlier'; stage: string; review: 'todo' | 'done' | 'any'; decision: string; waiting: boolean; split: boolean; flaggedOnly: boolean };
-	const START: Filters = { cycle: 'current', stage: 'open', review: 'todo', decision: 'any', waiting: false, split: false, flaggedOnly: false };
-	const ANY: Filters = { ...START, stage: 'any', review: 'any' };
+	const START: Filters = { cycle: 'current', stage: 'open', review: 'todo', decision: 'none', waiting: false, split: false, flaggedOnly: false };
+	const ANY: Filters = { ...START, stage: 'any', review: 'any', decision: 'any' };
 	let filters: Filters = { ...START };
 	let order = 'newest';
+	// The filters used less stay folded away. The button counts the ones in use among them.
+	let more = false;
+	$: hidden = (['cycle', 'stage', 'waiting', 'split', 'flaggedOnly'] as const).filter(key => filters[key] !== START[key]).length + (order !== 'newest' ? 1 : 0);
 	const reset = () => { filters = { ...START }; order = 'newest'; query = ''; refilter(); };
 	$: filtered = (Object.keys(START) as (keyof Filters)[]).some(key => filters[key] !== START[key]) || order !== 'newest' || !!query.trim();
 	// Hide what other reviewers said, to rate without being swayed; show the résumé beside the answers (off until turned on).
@@ -132,7 +135,7 @@
 		(f.stage === 'any' || (f.stage === 'open' ? stageOf(m) !== 'Finalized' : stageOf(m) === f.stage)) &&
 		(f.review === 'any' || (f.review === 'done') === !!own(m)) &&
 		(f.decision === 'any' || (f.decision === 'none' ? !settled(m) : f.decision === 'made' ? settled(m) : finalOf(m) === f.decision)) &&
-		(!f.waiting || awaited(m)) && (!f.split || needsOpinion(m)) && (!f.flaggedOnly || !!m.airtable?.flag);
+		(!f.waiting || awaited(m)) && (!f.split || needsThird(m)) && (!f.flaggedOnly || !!m.airtable?.flag);
 	// Some older rows went out as accepted or not with no Decision recorded.
 	const settled = (m: MembershipApplication) => !!finalOf(m) || m.status !== 'pending';
 	$: named = (m: MembershipApplication) => !query.trim() || m.name.toLowerCase().includes(query.trim().toLowerCase());
@@ -166,7 +169,7 @@
 	// the rest, so the applications that have everything they are going to get come first.
 	$: awaited = (m: MembershipApplication) => !!cohort(m) && !(m.context ?? []).length;
 	$: groups = exec ? (filters.review === 'todo' && !filters.waiting ? [
-		{ label: 'Ready for your review', items: list.filter(m => !awaited(m)), empty: 'Nothing is waiting on you.' },
+		{ label: 'Ready for your review', items: list.filter(m => !awaited(m)), empty: filtered ? 'No applications match these filters.' : 'Nothing is waiting on you.' },
 		{ label: 'Waiting on facilitator feedback', items: list.filter(m => awaited(m)), empty: '' }
 	].filter((group, index) => index === 0 || group.items.length) : [{ label: '', items: list, empty: 'No applications match these filters.' }]) : [
 		{ label: 'Waiting for your feedback', items: found.filter(m => m.status === 'pending' && !said(m)), empty: 'Nothing is waiting on you.' },
@@ -178,13 +181,6 @@
 	$: cohort = (m: MembershipApplication) => $peopleById.get(m.personId ?? '')?.cohortId;
 	$: reviewer = (id: string) => $peopleById.get(id)?.name ?? id;
 	$: own = (m: MembershipApplication) => (exec ? m.reviews.find(r => r.by === person.id) : said(m));
-	/** The average behind the decision. Nothing to show with a Strong accept, which accepts without one. */
-	function lean(m: MembershipApplication) {
-		const mean = m.reviews.some(r => r.stance === 'Strong accept') ? undefined : average(m);
-		return mean === undefined ? '' : signed(mean, 1);
-	}
-	const signed = (n: number, digits = 0) => `${n > 0 ? '+' : n < 0 ? '\u2212' : ''}${Math.abs(n).toFixed(digits)}`;
-	const POINTS = Object.entries(RATING_POINTS);
 	// Exec only: the table holds an accept or a reject whose email has not gone out, so the applicant still sees
 	// "awaiting decision". The words are the table's own Status for it.
 	$: held = (m: MembershipApplication) => exec && m.status === 'pending' && decided(m.airtable?.final ?? '') !== 'pending';
@@ -281,30 +277,6 @@
 </script>
 
 {#if exec}
-	<section class="p-card rule" aria-labelledby="rule-title">
-		<h3 id="rule-title">How ratings set the decision</h3>
-		<dl>
-			<dt>One is enough</dt>
-			<dd><span class="set"><span class="chip" style:background={color('Strong accept')}>Strong accept</span> sets the decision to Accept</span></dd>
-			<dt>Otherwise, two or more are averaged</dt>
-			<dd>{#each POINTS as [option, points]}<span class="set"><span class="chip" style:background={color(option)}>{option}</span> <span class="p-num">{signed(points)}</span></span>{/each}</dd>
-			<dt>If two average exactly 0</dt>
-			<dd>Third opinion needed, and no decision until then</dd>
-			<dt>Average, if they haven't done AISF</dt>
-			<dd>
-				<span class="set"><span class="chip" style:background={color('Accept')}>Accept</span> {signed(ACCEPT_FROM, 1)} or more</span>
-				<span class="set"><span class="chip" style:background={color('AISF accept')}>AISF accept</span> {signed(AISF_FROM, 1)} or more</span>
-				<span class="set"><span class="chip" style:background={color('AISF apply')}>AISF apply</span> {signed(APPLY_FROM)} or more</span>
-				<span class="set"><span class="chip" style:background={color('Reject')}>Reject</span> lower</span>
-			</dd>
-			<dt>Average, if they've done AISF</dt>
-			<dd>
-				<span class="set"><span class="chip" style:background={color('Accept')}>Accept</span> {signed(ACCEPT_FROM, 1)} or more</span>
-				<span class="set"><span class="chip" style:background={color('Reject')}>Reject</span> lower</span>
-			</dd>
-		</dl>
-		<p class="p-small p-muted">Click your rating again to clear it. Nothing is set while the status is Interviewing. You can still pick a decision yourself, and it stays. Setting a decision doesn't send the email.</p>
-	</section>
 	<section class="p-card tally" aria-label="Reviews this academic year">
 		{#each tally as t (t.id)}
 			<div title="{t.total} reviewed since {yearStart.slice(0, 4)}-08-01, {t.week} in the last 7 days. {t.characters.toLocaleString('en-US')} characters in their comments">
@@ -321,15 +293,6 @@
 		<div class="filters">
 			<input class="p-input" type="search" bind:value={query} placeholder="Search applicants" aria-label="Search applicants" />
 			{#if exec}
-				<Select bind:value={filters.cycle} label="Review cycle" on:change={recycle} options={[
-					{ value: 'current', label: `${CYCLE.name} (${mine.length - earlier.size})` },
-					{ value: 'earlier', label: `Earlier applications (${earlier.size})` }
-				]} />
-				<Select bind:value={filters.stage} label="Status" on:change={refilter} options={[
-					{ value: 'any', label: `Any status (${counted({ stage: 'any' })})` },
-					{ value: 'open', label: `Not finalized (${counted({ stage: 'open' })})` },
-					...REVIEW_STAGES.map(stage => ({ value: stage, label: `${stage} (${counted({ stage })})` }))
-				]} />
 				<Select bind:value={filters.review} label="Your review" on:change={refilter} options={[
 					{ value: 'any', label: `Reviewed or not (${counted({ review: 'any' })})` },
 					{ value: 'todo', label: `Not reviewed by me (${counted({ review: 'todo' })})` },
@@ -341,12 +304,24 @@
 					{ value: 'made', label: `Decision made (${counted({ decision: 'made' })})` },
 					...decisions.map(decision => ({ value: decision, label: `${decision} (${counted({ decision })})` }))
 				]} />
-				<Select bind:value={order} label="Order" options={[
-					{ value: 'newest', label: 'Newest first' }, { value: 'oldest', label: 'Oldest first' }, { value: 'fewest', label: 'Fewest reviews first' }
-				]} />
-				<label class="tick p-small" title="Show only fellows whose facilitator has not given feedback yet"><input type="checkbox" bind:checked={filters.waiting} on:change={refilter} /> Waiting on facilitator feedback ({counted({ waiting: true })})</label>
-				<label class="tick p-small" title="Show only applications whose two ratings average 0, so nothing is decided yet"><input type="checkbox" bind:checked={filters.split} on:change={refilter} /> Third opinion needed ({counted({ split: true })})</label>
-				{#if flags}<label class="tick p-small" title="Show only applications flagged for exec review"><input type="checkbox" bind:checked={filters.flaggedOnly} on:change={refilter} /> Flagged ({counted({ flaggedOnly: true })})</label>{/if}
+				<button type="button" class="p-btn small" aria-expanded={more} on:click={() => (more = !more)}>{more ? 'Fewer filters' : hidden ? `More filters (${hidden})` : 'More filters'}</button>
+				{#if more}
+					<Select bind:value={filters.cycle} label="Review cycle" on:change={recycle} options={[
+						{ value: 'current', label: `${CYCLE.name} (${mine.length - earlier.size})` },
+						{ value: 'earlier', label: `Earlier applications (${earlier.size})` }
+					]} />
+					<Select bind:value={filters.stage} label="Status" on:change={refilter} options={[
+						{ value: 'any', label: `Any status (${counted({ stage: 'any' })})` },
+						{ value: 'open', label: `Not finalized (${counted({ stage: 'open' })})` },
+						...REVIEW_STAGES.map(stage => ({ value: stage, label: `${stage} (${counted({ stage })})` }))
+					]} />
+					<Select bind:value={order} label="Order" options={[
+						{ value: 'newest', label: 'Newest first' }, { value: 'oldest', label: 'Oldest first' }, { value: 'fewest', label: 'Fewest reviews first' }
+					]} />
+					<label class="tick p-small" title="Show only fellows whose facilitator has not given feedback yet"><input type="checkbox" bind:checked={filters.waiting} on:change={refilter} /> Waiting on facilitator feedback ({counted({ waiting: true })})</label>
+					<label class="tick p-small" title="Show only applications that need a third rating before anything is decided"><input type="checkbox" bind:checked={filters.split} on:change={refilter} /> Third rating needed ({counted({ split: true })})</label>
+					{#if flags}<label class="tick p-small" title="Show only applications flagged for exec review"><input type="checkbox" bind:checked={filters.flaggedOnly} on:change={refilter} /> Flagged ({counted({ flaggedOnly: true })})</label>{/if}
+				{/if}
 			{/if}
 		</div>
 		{#if exec}
@@ -380,9 +355,9 @@
 						{:else}{said(application) ? 'Feedback given' : ''}{/if}
 					</span>
 					{#if exec && hideOthers}<span class="p-small p-muted votes cut">{#if yours}<span class="chip dot" style:background={color(yours.stance)} title="You: {yours.stance}"></span>Reviewed{:else}Not reviewed by you{/if}</span>
-					{:else if exec}<span class="p-small p-muted votes cut">{#each application.reviews as review}<span class="chip dot" style:background={color(review.stance)} title="{reviewer(review.by)}: {review.stance}"></span>{/each}{#if application.reviews.length}{application.reviews.length} {application.reviews.length === 1 ? 'review' : 'reviews'}{#if lean(application)}, <span class="p-num">{lean(application)}</span>{/if}{:else}No reviews{/if}</span>{/if}
+					{:else if exec}<span class="p-small p-muted votes cut">{#each application.reviews as review}<span class="chip dot" style:background={color(review.stance)} title="{reviewer(review.by)}: {review.stance}"></span>{/each}{#if application.reviews.length}{application.reviews.length} {application.reviews.length === 1 ? 'review' : 'reviews'}{:else}No reviews{/if}</span>{/if}
 					<span class="p-small p-muted applied cut" title="Date they applied">Applied {shortDay(application.at)}</span>
-					<span class="p-small status cut" class:p-ok={application.status === 'approved'} class:p-bad={application.status === 'declined'} title={application.airtable?.emailedAt ? `Decision email sent ${shortDay(application.airtable.emailedAt)}` : application.status === 'pending' ? 'No decision email sent yet' : 'No decision email found'}>{held(application) ? 'Decision set, email not sent' : exec && application.status === 'pending' && !finalOf(application) ? (needsOpinion(application) ? 'Third opinion needed' : stageOf(application)) : STATUS[application.status]}{#if application.airtable?.emailedAt}<span class="p-muted emailed">, emailed {shortDay(application.airtable.emailedAt)}</span>{/if}</span>
+					<span class="p-small status cut" class:p-ok={application.status === 'approved'} class:p-bad={application.status === 'declined'} title={application.airtable?.emailedAt ? `Decision email sent ${shortDay(application.airtable.emailedAt)}` : application.status === 'pending' ? 'No decision email sent yet' : 'No decision email found'}>{held(application) ? 'Decision set, email not sent' : exec && application.status === 'pending' && !finalOf(application) ? (needsThird(application) ? 'Third rating needed' : stageOf(application)) : STATUS[application.status]}{#if application.airtable?.emailedAt}<span class="p-muted emailed">, emailed {shortDay(application.airtable.emailedAt)}</span>{/if}</span>
 					<i class="fa-solid fa-chevron-{expanded ? 'up' : 'down'}" aria-hidden="true"></i>
 				</button>
 
@@ -596,12 +571,6 @@
 
 <style>
 	/* The exec tally spans the card: every exec gets an equal share of the width, centred in it. */
-	.rule { padding: 14px 16px; margin-bottom: 12px; }
-	.rule dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 20px; font-size: 14px; }
-	.rule dt { margin: 0; line-height: 22px; font-weight: 400; }
-	.rule dd { margin: 0; line-height: 22px; display: flex; flex-wrap: wrap; gap: 6px 18px; }
-	.rule .set { display: inline-flex; align-items: center; gap: 5px; }
-	.rule > p { margin: 12px 0 0; }
 	.tally { display: flex; flex-wrap: wrap; gap: 10px 0; padding: 12px 6px; margin-bottom: 12px; }
 	.tally > div { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 6px; padding: 0 8px; border-left: 1px solid var(--maia-border); overflow-wrap: anywhere; }
 	.tally > div:first-child { border-left: 0; }
@@ -622,7 +591,7 @@
 	.none { padding: 14px 16px !important; }
 	/* One shared set of columns on every row, each a share of the width, so the columns line up down the list
 	   and narrow together. Every cell keeps to one line and cuts long text short; the full text is in its tooltip. */
-	section.p-card:not(.tally, .rule) { container-type: inline-size; }
+	section.p-card:not(.tally) { container-type: inline-size; }
 	.row { display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.2fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.5fr) 16px; align-items: center; gap: 16px; width: 100%; padding: 12px 16px; text-align: left; }
 	.row:not(.exec) { grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.5fr) 16px; }
 	.row:hover { background: var(--p-hover); }
@@ -719,8 +688,6 @@
 		.filters input[type='search'] { width: 100%; }
 		.filters > :global(.p-select) { flex: 1 1 auto; }
 		.pair :global(.p-select) { padding-inline: 8px; gap: 4px; }
-		.rule dl { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-		.rule dt:not(:first-child) { margin-top: 8px; }
 		.five { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 		.five button { padding: 0 2px; font-size: 12.5px; white-space: nowrap; }
 	}
