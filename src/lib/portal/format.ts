@@ -71,6 +71,20 @@ export function relativeDay(key: string, now = new Date()) {
 	return diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : day(key);
 }
 
+const noon = (key: string) => new Date(key + 'T12:00:00Z');
+/** The day (YYYY-MM-DD) some days after another. */
+export function plusDays(key: string, days: number) {
+	const date = noon(key);
+	date.setUTCDate(date.getUTCDate() + days);
+	return date.toISOString().slice(0, 10);
+}
+/** The Sunday a day's week starts on. */
+export const weekOf = (key: string) => plusDays(key, -noon(key).getUTCDay());
+/** The first of a day's month, or of the month `delta` later. */
+export const monthOf = (key: string, delta = 0) => new Date(Date.UTC(noon(key).getUTCFullYear(), noon(key).getUTCMonth() + delta, 1, 12)).toISOString().slice(0, 10);
+/** "Dec 20 – 26", or "Dec 27 – Jan 2" across two months. */
+export const daySpan = (from: string, to: string) => `${monthShort(from)} ${Number(from.slice(8))} – ${from.slice(0, 7) === to.slice(0, 7) ? '' : monthShort(to) + ' '}${Number(to.slice(8))}`;
+
 /** A date (YYYY-MM-DD) and a 24-hour time (HH:MM) on the Eastern clock, as an ISO instant. */
 export function easternIso(day: string, time24: string): string {
 	// Eastern is four or five hours behind UTC; take whichever reads back as the time asked for.

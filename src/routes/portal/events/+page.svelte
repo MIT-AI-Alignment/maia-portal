@@ -8,7 +8,7 @@
 	import { page } from '$app/stores';
 	import { can } from '$lib/portal/model';
 	import { scheduleFor } from '$lib/portal/schedule';
-	import { dayKey, relativeDay, shortDay } from '$lib/portal/format';
+	import { dayKey, daySpan, longDay, plusDays, relativeDay, shortDay, weekOf } from '$lib/portal/format';
 	import EventCalendar from '$lib/portal/components/EventCalendar.svelte';
 	import EventRow from '$lib/portal/components/EventRow.svelte';
 	import { addsEvents } from '$lib/portal/events';
@@ -19,9 +19,10 @@
 
 	const nowIso = new Date().toISOString();
 	let tab: 'upcoming' | 'past' | 'checkin' = 'upcoming';
-	// What the calendar is on: a day, or a week or month other than the present one. Null lists everything coming up.
+	const today = dayKey(new Date());
+	// How much the list shows, chosen on the calendar beside it, and the days that comes to: null is everything.
+	let view: 'week' | 'month' | 'all' = 'all';
 	let range: { from: string; to: string } | null = null;
-	let calendar: EventCalendar;
 	let checkinEvent = '';
 
 	$: person = $me!;
@@ -66,20 +67,30 @@
 	// Calendars opened in Google from here: the row then asks whether it worked.
 	let opened = new Set<string>();
 
-	// Everything coming up, by month, or the days the calendar is on.
-	$: listed = range ? schedule.filter(event => dayKey(event.start) >= range!.from && dayKey(event.start) <= range!.to) : upcoming;
-	$: months = listed.reduce((groups, event) => {
-		const label = new Intl.DateTimeFormat('en-US', { month: 'long', timeZone: 'America/New_York' }).format(new Date(event.start.length === 10 ? event.start + 'T12:00:00Z' : event.start));
-		const last = groups[groups.length - 1];
+	$: isPast = tab === 'past';
+	$: listed = range ? (isPast ? past : schedule).filter(event => dayKey(event.start) >= range!.from && dayKey(event.start) <= range!.to) : isPast ? past : upcoming;
+	// Everything goes by month, a month by week. A week or a day is one group.
+	const monthName = (key: string) => new Intl.DateTimeFormat('en-US', { month: 'long', year: key.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric', timeZone: 'UTC' }).format(new Date(key + 'T12:00:00Z'));
+	const weekName = (key: string) => {
+		const from = weekOf(key);
+		return from === weekOf(today) ? 'This week' : from === plusDays(weekOf(today), 7) ? 'Next week' : from === plusDays(weekOf(today), -7) ? 'Last week' : daySpan(from, plusDays(from, 6));
+	};
+	$: oneDay = !!range && range.from === range.to;
+	$: groupName = (key: string) => (!range ? monthName(key) : oneDay ? (/^To/.test(relativeDay(key)) ? `${relativeDay(key)}, ${shortDay(key)}` : longDay(key)) : weekName(key));
+	$: groups = listed.reduce((all, event) => {
+		const label = groupName(dayKey(event.start));
+		const last = all[all.length - 1];
 		if (last?.label === label) last.events.push(event);
-		else groups.push({ label, events: [event] });
-		return groups;
+		else all.push({ label, events: [event] });
+		return all;
 	}, [] as { label: string; events: typeof upcoming }[]);
+	// Under a week, month or day with nothing in it, the first event after it.
+	$: next = range && !isPast && !listed.length ? schedule.find(event => dayKey(event.start) > range!.to) : undefined;
 </script>
 
 <svelte:head><title>Events | MAIA portal</title></svelte:head>
 
-<div class="p-page narrow">
+<div class="p-page events" class:solo={tab === 'checkin'}>
 	<div class="p-head">
 		<div>
 			<h1>Events<PageHelp /></h1>
@@ -98,59 +109,62 @@
 
 	{#if data.calendarFailed}<p class="p-small p-muted note">A MAIA calendar could not be loaded, so some events may be missing.</p>{/if}
 
-	{#if tab === 'upcoming'}
-		<div class="p-stack">
-			<section class="p-card">
-				<EventCalendar bind:this={calendar} events={schedule} {going} bind:range />
-				{#if toAdd.length}
-					<ul class="p-list cals">
-						{#each toAdd as calendar (calendar.key)}
-							<li class="gcal">
-								<span class="name"><strong>{calendar.name}</strong><span class="p-small p-muted">{calendar.who}</span></span>
-								<span class="acts">
-									<a title="Opens Google Calendar and asks to add this calendar to your own" class="p-btn small" href={calendar.addUrl} target="_blank" rel="noreferrer" on:click={() => (opened = new Set([...opened, calendar.key]))}>Add</a>
-									{#if opened.has(calendar.key)}<button type="button" class="p-btn small primary" title="Google doesn’t tell the portal, so say so here" on:click={() => dismissNotice(`calendar:${calendar.key}`)}>I’ve added it</button>{/if}
-								</span>
-							</li>
-						{/each}
-					</ul>
-				{/if}
-			</section>
-			{#if range && range.from === range.to}
-				<div class="picked">
-					<h2>{relativeDay(range.from)}<span class="p-muted">, {shortDay(range.from)}</span></h2>
-					<button title="Go back to everything coming up" type="button" class="p-btn small quiet" on:click={() => calendar.reset()}>Show upcoming</button>
-				</div>
-			{/if}
-			{#each months as month}
-				<section>
-					{#if !range}<h2 class="month">{month.label}</h2>{/if}
-					<ul class="p-card p-list">{#each month.events as event (event.id)}<li><EventRow {event} faces comments opened={event.id === commentsOn} /></li>{/each}</ul>
+	{#if tab !== 'checkin'}
+		<div class="frame"><div class="split">
+			<div class="list">
+				{#each groups as group (group.label)}
+					<section>
+						<h2 class="group">{group.label}</h2>
+						<ul class="p-card p-list">{#each group.events as event (event.id)}<li><EventRow {event} faces comments opened={event.id === commentsOn} /></li>{/each}</ul>
+					</section>
+				{:else}
+					<section>
+						{#if range}<h2 class="group">{oneDay || view === 'week' ? groupName(range.from) : monthName(range.from)}</h2>{/if}
+						<p class="p-card p-empty">{range ? 'No events.' : isPast ? 'No past events.' : 'Nothing scheduled.'}</p>
+					</section>
+					{#if next}
+						<section>
+							<h2 class="group">After that</h2>
+							<ul class="p-card p-list"><li><EventRow event={next} faces comments /></li></ul>
+						</section>
+					{/if}
+				{/each}
+			</div>
+			<aside>
+				<section class="p-card cal">
+					{#key tab}<EventCalendar events={isPast ? past : schedule} {going} start={isPast && past.length ? dayKey(past[0].start) : today} bind:view bind:range />{/key}
 				</section>
-			{:else}
-				<p class="p-card p-empty">{range ? 'No events on these days.' : 'Nothing scheduled.'}</p>
-			{/each}
-			<section class="p-card">
-				{#if added.length}
-					<details class="added">
-						<summary>Added calendars<i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+				<section class="p-card subs">
+					{#if toAdd.length}
 						<ul class="p-list">
-							{#each added as calendar (calendar.key)}
+							{#each toAdd as calendar (calendar.key)}
 								<li class="gcal">
 									<span class="name"><strong>{calendar.name}</strong><span class="p-small p-muted">{calendar.who}</span></span>
-									<a title="Opens Google Calendar, in case you want to add it again" class="p-btn small" href={calendar.addUrl} target="_blank" rel="noreferrer"><i class="fa-solid fa-check" aria-hidden="true"></i>Added</a>
+									<span class="acts">
+										<a title="Opens Google Calendar and asks to add this calendar to your own" class="p-btn small" href={calendar.addUrl} target="_blank" rel="noreferrer" on:click={() => (opened = new Set([...opened, calendar.key]))}>Add</a>
+										{#if opened.has(calendar.key)}<button type="button" class="p-btn small primary" title="Google doesn’t tell the portal, so say so here" on:click={() => dismissNotice(`calendar:${calendar.key}`)}>I’ve added it</button>{/if}
+									</span>
 								</li>
 							{/each}
 						</ul>
-					</details>
-				{/if}
-				<p class="p-small p-muted invites" class:alone={!added.length}>One-time calendar invites go to {person.inviteEmail || person.email}. <a class="p-link" href="/portal/account/#invites">Change</a></p>
-			</section>
-		</div>
-	{:else if tab === 'past'}
-		<ul class="p-card p-list">
-			{#each past as event (event.id)}<li><EventRow {event} comments opened={event.id === commentsOn} /></li>{:else}<li class="p-muted">No past events.</li>{/each}
-		</ul>
+					{/if}
+					{#if added.length}
+						<details class="added">
+							<summary>Added calendars<i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+							<ul class="p-list">
+								{#each added as calendar (calendar.key)}
+									<li class="gcal">
+										<span class="name"><strong>{calendar.name}</strong><span class="p-small p-muted">{calendar.who}</span></span>
+										<a title="Opens Google Calendar, in case you want to add it again" class="p-btn small" href={calendar.addUrl} target="_blank" rel="noreferrer"><i class="fa-solid fa-check" aria-hidden="true"></i>Added</a>
+									</li>
+								{/each}
+							</ul>
+						</details>
+					{/if}
+					<p class="p-small p-muted invites">One-time calendar invites go to {person.inviteEmail || person.email}. <a class="p-link" href="/portal/account/#invites">Change</a></p>
+				</section>
+			</aside>
+		</div></div>
 	{:else if !sheet}
 		<p class="p-card p-pad p-muted">No events to check people in to.</p>
 	{:else}
@@ -159,23 +173,37 @@
 </div>
 
 <style>
-	.month { margin-bottom: 8px; }
-	.picked { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-	.picked h2 { margin: 0; }
+	/* The list with the calendar beside it, which stays in view as the list scrolls. */
+	.events { max-width: 1000px; }
+	.events.solo { max-width: 760px; }
+	.split { display: grid; grid-template-columns: minmax(0, 1fr) 308px; gap: 24px; align-items: start; }
+	.list { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+	.group { margin-bottom: 8px; }
+	aside { position: sticky; top: 24px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+	/* Level with the first card, below its heading. */
+	.cal { margin-top: 31px; }
+	.frame { container-type: inline-size; }
+	/* With no room for two columns: the calendar, the list, then the calendars to add. */
+	@container (max-width: 840px) { .split { grid-template-columns: minmax(0, 1fr) 268px; gap: 16px; } }
+	@container (max-width: 660px) {
+		.split { display: flex; flex-direction: column; align-items: stretch; }
+		aside { display: contents; }
+		.cal { order: -1; margin-top: 0; }
+		.subs { order: 1; }
+	}
 	.gcal { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 	.gcal .name { display: flex; flex-direction: column; min-width: 0; }
 	.gcal .acts { display: flex; flex-shrink: 0; gap: 6px; }
 	.gcal strong { font-weight: 600; }
 	.gcal .p-btn { flex-shrink: 0; }
-	.cals { border-top: 1px solid var(--maia-border); }
 	.added summary { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; list-style: none; cursor: pointer; font-size: 14px; }
 	.added summary::-webkit-details-marker { display: none; }
 	.added summary:hover { background: var(--p-hover); }
 	.added summary i { font-size: 11px; color: var(--maia-muted); transition: transform 160ms ease; }
 	.added[open] summary i { transform: rotate(180deg); }
 	@media (prefers-reduced-motion: reduce) { .added summary i { transition: none; } }
-	.invites { margin: 0; padding: 10px 16px 14px; border-top: 1px solid var(--maia-border); }
-	.invites.alone { border-top: 0; }
+	.invites { margin: 0; padding: 12px 16px; overflow-wrap: anywhere; }
+	.subs > * + * { border-top: 1px solid var(--maia-border); }
 	.top { display: flex; gap: 8px; }
 	.note { margin: -8px 0 16px; }
 </style>

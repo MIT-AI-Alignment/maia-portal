@@ -97,7 +97,7 @@
 		</div>{/if}
 	</div>
 	{#if event.source === 'portal'}
-		<div class="side">
+		<div class="side" class:stack={past && take}>
 		{#if editable}<button type="button" class="pen" aria-label="Edit {event.title}" title="Edit this event’s details" on:click={() => editing.set(event)}><i class="fa-solid fa-pen" aria-hidden="true"></i></button>{#if event.kind === 'meeting'}<button type="button" class="pen bin" aria-label="Delete {event.title}" title="Delete this meeting. You are asked to confirm." on:click={() => deleteMeeting(event)}><i class="fa-solid fa-trash" aria-hidden="true"></i></button>{/if}{/if}
 		{#if sections.length}
 			<span class="p-small state" class:p-ok={mine && !mine.waiting} class:p-muted={!mine || !!mine.waiting}>{mine ? (mine.waiting ? `Waiting, ${mine.section.name}` : mine.section.name) : ''}</span>
@@ -112,10 +112,10 @@
 				{going ? 'Going' : 'RSVP'}
 			</button>
 		{/if}
-		{#if take}<a class="p-btn small primary take" href={take} title="Scan people's QR codes or check them in by name"><i class="fa-solid fa-qrcode" aria-hidden="true"></i>Take attendance</a>{/if}
+		{#if take}<a class="p-btn small take" class:primary={!past} href={take} title="Scan people's QR codes or check them in by name"><i class="fa-solid fa-qrcode" aria-hidden="true"></i>Take attendance</a>{/if}
 		</div>
 	{:else if take}
-		<div class="side"><a class="p-btn small primary take" href={take} title="Scan people's QR codes or mark them by hand"><i class="fa-solid fa-qrcode" aria-hidden="true"></i>Take attendance</a></div>
+		<div class="side"><a class="p-btn small take" class:primary={!past} href={take} title="Scan people's QR codes or mark them by hand"><i class="fa-solid fa-qrcode" aria-hidden="true"></i>Take attendance</a></div>
 	{:else if event.source === 'aisf' && own}
 		<span class="p-small p-muted state">Your cohort</span>
 	{/if}
@@ -172,6 +172,12 @@
 	.readings { margin: 4px 0 0; padding-left: 18px; list-style: decimal; display: flex; flex-direction: column; gap: 2px; }
 	.state { white-space: nowrap; padding-top: 2px; }
 	.side { display: flex; align-items: center; gap: 8px; }
+	/* After the event: whether you came goes under the button, leaving the details their width. */
+	@container (min-width: 481px) {
+		.stack { display: grid; grid-template-columns: repeat(3, auto); gap: 2px 0; justify-items: end; }
+		.stack .take { grid-column: 3; }
+		.stack .state { grid-area: 2 / 1 / 3 / 4; }
+	}
 	.take i { margin-right: 2px; }
 	.pen { width: 26px; height: 26px; border-radius: 6px; font-size: 12px; color: var(--maia-muted); opacity: 0; transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease; }
 	.event:hover .pen, .pen:focus-visible { opacity: 1; }
