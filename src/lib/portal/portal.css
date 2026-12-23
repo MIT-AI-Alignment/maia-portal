@@ -102,6 +102,7 @@
 .portal .p-tools { display: flex; align-items: center; justify-content: space-between; padding: 2px 6px 0 10px; }
 /* In the foot the guide sits at the right of the row, opposite the light and dark switch. */
 .portal .p-tools .p-guide { width: auto; gap: 7px; padding: 4px 8px; }
+.portal .p-corner { position: absolute; z-index: 5; top: calc(20px + env(safe-area-inset-top)); right: calc(20px + env(safe-area-inset-right)); }
 .portal .rail .p-tools { flex-direction: column; gap: 6px; }
 .portal .p-user {
 	display: flex; align-items: center; gap: 10px; padding: 10px 6px 4px; min-width: 0;

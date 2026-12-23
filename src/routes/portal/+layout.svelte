@@ -339,9 +339,9 @@
 <div class="portal" use:tips>
 	<DesignPanel />
 	{#if /^\/portal\/(projects\/.*|setup\/?)?$/.test($page.url.pathname)}<UpdateTrial />{/if}
-	{#if onLogin}
-		<slot />
-	{:else if $me && bare}
+	{#if onLogin || ($me && bare)}
+		<!-- These pages have no menu, so the light and dark switch sits in the corner. -->
+		<div class="p-corner"><ThemeSwitch /></div>
 		<slot />
 	{:else if $me}
 		<ProfileCard />
