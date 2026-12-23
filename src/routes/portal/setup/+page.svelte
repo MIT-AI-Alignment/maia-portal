@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Setting up an account, on a page of its own after sign-in (setup.ts). Every step is done here, and all
-	// but the phone number (and forecasts put off for later) before the rest of the portal opens; then it goes on to the page someone was after (`next`).
+	// but the phone number and the photo (and forecasts put off for later) before the rest of the portal opens; then it goes on to the page someone was after (`next`).
 	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
@@ -11,9 +11,10 @@
 	import { BIO, PHONE, WHY_PHONE, phoneFormat, written } from '$lib/portal/profileFields';
 	import TopicPill from '$lib/portal/components/TopicPill.svelte';
 	import type { Person } from '$lib/portal/model';
+	import { SUPPORT_FORM } from '$lib/portal/forms';
 	import { TOPICS, TOPIC_LIST, type Topic } from '$lib/portal/topics';
 	import { seesMeetings } from '$lib/portal/meetings';
-	import { BIO_READ, NO_PHOTO, TOPICS_PICKED, afterSetup, confirmation, roundAsked, roundLater, setupRound, setupSteps, stepsLeft, stillNew, type Step } from '$lib/portal/setup';
+	import { BIO_READ, TOPICS_PICKED, afterSetup, confirmation, roundAsked, roundLater, setupRound, setupSteps, stepsLeft, stillNew, type Step } from '$lib/portal/setup';
 	import { closing, progress } from '$lib/portal/rounds';
 	import Forecasts from './Forecasts.svelte';
 	import { db, dismissNotice, me, refresh, signOut, undoNotice, updateProfile } from '$lib/portal/store';
@@ -50,10 +51,9 @@
 		into(key, '[data-change]');
 	}
 	function undo(step: Step) {
-		undoNotice(step.key === 'photo' ? NO_PHOTO : step.confirm ?? '');
+		undoNotice(step.confirm ?? '');
 		opened = new Set([...opened].filter(one => one !== step.key));
 		into(step.key, 'a');
-		if (step.key === 'photo') tick().then(look);
 	}
 	function later() {
 		if (round) dismissNotice(roundLater(round));
@@ -66,7 +66,7 @@
 		: step.key === 'major' ? held(person).map(code => (COURSES[code] === code ? code : `${code} ${COURSES[code]}`)).join(', ')
 		: step.key === 'phone' ? phoneFormat(person.phone ?? '')
 		: step.key === 'topics' ? TOPIC_LIST.filter(topic => person.interests?.includes(topic)).map(topic => TOPICS[topic].label).join(', ') || 'None'
-		: step.key === 'photo' ? (person.photo ? 'Synced from Slack' : 'Continuing without one')
+		: step.key === 'photo' ? 'Synced from Slack'
 		: 'Added';
 
 	// What is typed starts from what the portal already holds.
@@ -147,12 +147,12 @@
 	let swapped = false;
 	let photo: 'added' | 'none' | 'missing' | 'off' | 'error' | '' = '';
 	$: needsPhoto = steps.some(step => step.key === 'photo' && !step.done);
-	// Only where no photo of theirs can be found, so nobody is stuck here.
-	$: mayGoWithout = photo === 'missing' || photo === 'off' || failures >= 3;
+	// Where waiting won’t bring the photo, so they can ask exec.
+	$: stuck = photo === 'missing' || failures >= 3;
 	$: photoNote = syncing ? 'Syncing your photo from Slack…'
-		: photo === 'missing' ? `We couldn’t find your Slack account. Join MAIA’s Slack with ${person.email}, or continue without a photo.`
+		: photo === 'missing' ? `We couldn’t find your Slack account. Join MAIA’s Slack with ${person.email}. If you’re already in it with another email, ask us for help.`
 		: photo === 'off' ? 'The portal can’t check Slack for this account.'
-		: photo === 'error' ? 'Slack didn’t answer. Trying again.'
+		: photo === 'error' ? stuck ? 'Slack isn’t answering. We’ll keep trying, or ask us for help.' : 'Slack didn’t answer. Trying again.'
 		: claimed ? 'There’s no photo on your Slack profile yet. We’ll keep checking.'
 		: 'Once it’s on your Slack profile, it syncs here within about 15 seconds.';
 	// Someone who went to Slack to change the photo they have: it is read again when they come back.
@@ -244,7 +244,7 @@
 					{@const asks = !step.done || editing.has(step.key)}
 					<li data-step={step.key} class:done={!asks} class:ticked={step.done} class:asks class:tall={(['bio', 'phone', 'topics'].includes(step.key) && asks) || (step.key === 'photo' && asks) || (step.key === 'forecasts' && forecasting)}>
 						<span class="tick" aria-hidden="true">{#if step.done}<i class="fa-solid fa-check"></i>{/if}</span>
-						<span class="title">{step.title}{#if step.key === 'phone' && asks}{' '}<span class="p-muted">(optional but recommended)</span>{/if}<span class="sr-only">{step.done ? ', done' : ''}</span>
+						<span class="title">{step.title}{#if ['phone', 'photo'].includes(step.key) && asks}{' '}<span class="p-muted">(optional but recommended)</span>{/if}<span class="sr-only">{step.done ? ', done' : ''}</span>
 							{#if step.key === 'phone' && asks}<span class="p-small p-muted note">{WHY_PHONE}</span>{/if}
 							{#if step.key === 'topics' && asks}<span class="p-small p-muted note">{seesMeetings(person) ? 'We’ll message you the day before a member meeting on one of these.' : 'Members get a message the day before a meeting on one of these.'}</span>{/if}
 							{#if !asks && step.key !== 'forecasts'}<span class="p-small answer" class:p-clamp={step.key === 'bio'}>{answer(step, person)}</span>{/if}
@@ -254,7 +254,7 @@
 						{:else if !asks}
 							<span class="acts">
 								{#if ['bio', 'major', 'phone', 'topics'].includes(step.key)}<button type="button" class="p-btn small" data-change aria-label="Change {step.title}" on:click={() => change(step.key)}>Change</button>
-								{:else if step.key === 'photo' && person.photo}<span class="face" class:arrived={landed}><Avatar id={person.id} name={person.name} /></span>
+								{:else if step.key === 'photo'}<span class="face" class:arrived={landed}><Avatar id={person.id} name={person.name} /></span>
 								{:else}<button type="button" class="p-btn small" aria-label="Undo {step.title}" on:click={() => undo(step)}>Undo</button>{/if}
 							</span>
 						{:else if step.key === 'bio'}
@@ -294,8 +294,8 @@
 								<p class="p-small p-muted says" role="status">{photoNote}</p>
 								<span class="acts">
 									<a class="p-btn small" class:primary={!opened.has('photo') && !syncing} href={step.href} target="_blank" rel="noreferrer" title="Opens Slack. Set the photo in your Slack profile." on:click={() => open('photo')}>{step.action}</a>
-									<button type="button" class="p-btn small" class:primary={opened.has('photo') && !syncing} disabled={syncing} title="Looks for your photo on Slack now" on:click={sync}>I’ve added it</button>
-									{#if mayGoWithout}<button type="button" class="p-btn small" on:click={() => dismissNotice(NO_PHOTO)}>Continue without it</button>{/if}
+									<button type="button" class="p-btn small" class:primary={opened.has('photo') && !syncing} disabled={syncing} title="Looks for your photo on Slack now" on:click={sync}>{photo === 'missing' ? 'Check again' : 'I’ve added it'}</button>
+									{#if stuck}<a class="p-btn small" href={SUPPORT_FORM} target="_blank" rel="noreferrer" title="Opens the Portal support form">Get help</a>{/if}
 								</span>
 							</div>
 						{:else}

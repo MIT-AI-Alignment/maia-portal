@@ -656,12 +656,11 @@ test('home asks people to add MAIA calendars until they do, and to choose where 
 	assert.ok(!keys({ ...world, projects: [] }, person).includes('calendar:invites'));
 });
 
-test('a calendar said to be added, or going on without a photo, can be taken back, and nothing else can', () => {
-	const person = { ...world.people[0], dismissed: ['calendar:public', 'photo:unavailable', 'bio:confirmed'] };
+test('a calendar said to be added can be taken back, and nothing else can', () => {
+	const person = { ...world.people[0], dismissed: ['calendar:public', 'bio:confirmed'] };
 	const d = { ...world, people: [person, ...world.people.slice(1)] };
 	const left = key => ACTIONS.undoNotice(ctx(person, d), key)?.people[0].dismissed;
-	assert.deepEqual(left('calendar:public'), ['photo:unavailable', 'bio:confirmed']);
-	assert.deepEqual(left('photo:unavailable'), ['calendar:public', 'bio:confirmed']);
+	assert.deepEqual(left('calendar:public'), ['bio:confirmed']);
 	for (const key of ['bio:confirmed', 'calendar:organizers', undefined]) assert.equal(left(key), undefined);
 });
 

@@ -1,5 +1,5 @@
 // Setting up an account: the steps shown on their own page after sign-in (/portal/setup/). Every step but the
-// phone number, and the forecasts once someone says they will finish them later, is required, so the rest of the portal opens once those are done (+layout.svelte sends people here until then).
+// phone number and the photo, and the forecasts once someone says they will finish them later, is required, so the rest of the portal opens once those are done (+layout.svelte sends people here until then).
 // Google does not say who has added a calendar, so a calendar step is done only once the person says so.
 import { COURSES } from './courses.ts';
 import { dayKey } from './format.ts';
@@ -22,8 +22,6 @@ export type Step = {
 	confirm?: string;
 };
 
-/** Recorded when someone goes on without a photo, offered only when the portal cannot take theirs from Slack: no account there is theirs, or Slack does not answer. */
-export const NO_PHOTO = 'photo:unavailable';
 /** Recorded when someone saves their bio here. Many were filled in from old forms, so even a written one is read over once. */
 export const BIO_READ = 'bio:confirmed';
 
@@ -52,7 +50,7 @@ export function setupSteps(d: Pick<Database, 'questions' | 'forecasts'> & Partia
 		{ key: 'phone', title: 'Phone number', done: !!person.phone, action: 'Save', optional: true },
 		...(topics ? [{ key: 'topics', title: 'Topics you’re interested in', done: dismissed.has(TOPICS_PICKED), action: 'Save', confirm: TOPICS_PICKED }] : []),
 		// The portal takes photos from Slack, so the step says where to put one. It is done once the portal finds the photo there.
-		...(!person.photo || keepPhoto ? [{ key: 'photo', title: 'Add a profile photo on Slack', done: !!person.photo || dismissed.has(NO_PHOTO), action: 'Open Slack', href: 'https://app.slack.com/client' }] : []),
+		...(!person.photo || keepPhoto ? [{ key: 'photo', title: 'Add a profile photo on Slack', done: !!person.photo, action: 'Open Slack', href: 'https://app.slack.com/client', optional: true }] : []),
 		...calendars.map((c): Step => ({ key: `calendar-${c.key}`, title: `${c.name} on your Google Calendar`, done: dismissed.has(`calendar:${c.key}`), action: 'Add', href: c.addUrl, confirm: `calendar:${c.key}` }))
 	];
 	const round = setupRound(d, person, now);
