@@ -435,7 +435,7 @@
 						</p>
 					{/if}
 					<a class="p-user" href="/portal/account/" title="Open your account">
-						<Avatar name={$me.name} />
+						<Avatar id={$me.id} name={$me.name} />
 						<span class="who"><strong>{$me.name}</strong><span class="p-small p-muted">{ROLES[$me.role].label}, {$me.email}</span></span>
 						<i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
 					</a>

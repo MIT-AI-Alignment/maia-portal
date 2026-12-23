@@ -342,7 +342,7 @@
 				<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
 				<div class="row" class:exec on:click={() => toggle(application)}>
 					<span class="who">
-						<Avatar id={application.personId ?? application.id} name={application.name} small />
+						<Avatar id={application.personId ?? application.id} name={application.name} />
 						<button type="button" class="p-who name cut" aria-haspopup="dialog" title="Profile" on:click|stopPropagation={() => showProfile(application)}>{application.name}</button>
 						<span class="p-small p-muted cut">
 							{[application.email, cohort(application) && `Fellow in ${cohort(application)}`, background(application)].filter(Boolean).join(', ')}<span class="narrow">, Applied {shortDay(application.at)}</span>
@@ -589,7 +589,7 @@
 	/* Only as wide as the name, so the rest of the row still opens the application. */
 	.name { justify-self: start; max-width: 100%; font-weight: 600; }
 	.who { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; min-width: 0; }
-	.who > :global(.p-avatar) { grid-row: span 2; }
+	.who > :global(.p-avatar) { grid-row: span 2; width: 38px; height: 38px; font-size: 13px; }
 	.cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	strong { font-weight: 600; }
 	.narrow { display: none; }
