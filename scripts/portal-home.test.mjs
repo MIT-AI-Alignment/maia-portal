@@ -5,7 +5,7 @@ import { coming, dues } from '../src/lib/portal/home.ts';
 import { QUESTIONS } from '../src/lib/portal/rounds/welcome-2027.ts';
 import { ROUNDS } from '../src/lib/portal/rounds.ts';
 import { merge, world } from '../src/lib/server/portal/worlds.ts';
-import { BIO_READ, NO_PHOTO, TOPICS_PICKED, afterSetup, confirmation, roundAsked, setupRound, setupSteps, stepsLeft } from '../src/lib/portal/setup.ts';
+import { BIO_READ, NO_PHOTO, TOPICS_PICKED, afterSetup, confirmation, roundAsked, roundLater, setupRound, setupSteps, stepsLeft } from '../src/lib/portal/setup.ts';
 
 const d = seed();
 const someone = d.people.find(p => p.role === 'member');
@@ -92,6 +92,12 @@ test('whoever is still setting up answers the open forecasting round too, until 
 	assert.equal(step(asked, answers).done, true);
 	assert.equal(step(asked, answers.map(f => ({ ...f, personId: 'another' }))).done, false);
 	assert.equal(step(asked, [], closed), undefined);
+	// Whoever says they will finish later is let in, and can still go on with it here.
+	const putOff = { ...asked, dismissed: [...asked.dismissed, roundLater(ROUNDS[0])] };
+	assert.deepEqual(stepsLeft(setupSteps({ questions: QUESTIONS, forecasts: [] }, asked, [], false, false, open)).map(s => s.key), ['forecasts']);
+	assert.deepEqual(stepsLeft(setupSteps({ questions: QUESTIONS, forecasts: [] }, putOff, [], false, false, open)), []);
+	assert.equal(step(putOff).done, false);
+	assert.match(roundLater(ROUNDS[0]), /^[a-z]+:[\w-]{1,80}$/i);
 	assert.equal(setupRound({ questions: QUESTIONS, forecasts: [] }, someone, closed), undefined);
 	assert.match(roundAsked(ROUNDS[0]), /^[a-z]+:[\w-]{1,80}$/i);
 });

@@ -1,5 +1,5 @@
 // Setting up an account: the steps shown on their own page after sign-in (/portal/setup/). Every step but the
-// phone number is required, so the rest of the portal opens once those are done (+layout.svelte sends people here until then).
+// phone number, and the forecasts once someone says they will finish them later, is required, so the rest of the portal opens once those are done (+layout.svelte sends people here until then).
 // Google does not say who has added a calendar, so a calendar step is done only once the person says so.
 import { COURSES } from './courses.ts';
 import { dayKey } from './format.ts';
@@ -36,6 +36,9 @@ export const setupRound = (d: Pick<Database, 'questions' | 'forecasts'>, person:
  * finished setting up before the round was asked for never has it, and is not sent back. */
 export const roundAsked = (round: Round) => `forecasts:${round.id}`;
 
+/** Recorded when someone says they will finish the round later. The portal then opens without it, and the step stays there to go on with. */
+export const roundLater = (round: Round) => `later:${round.id}`;
+
 /** Whether someone is still setting up their account. Topics can be turned on later (features.ts), and being asked for them alone does not make
  * someone who had finished new again, so it does not bring the round with it. */
 export const stillNew = (steps: Step[]) => stepsLeft(steps).some(step => step.key !== 'topics' && step.key !== 'forecasts');
@@ -55,7 +58,7 @@ export function setupSteps(d: Pick<Database, 'questions' | 'forecasts'> & Partia
 	const round = setupRound(d, person, now);
 	if (!round || !(dismissed.has(roundAsked(round)) || stillNew(steps))) return steps;
 	const { done, total } = progress(d, person, round, now)!;
-	return [...steps, { key: 'forecasts', title: `${round.name} forecasts`, done: done >= total, action: done ? 'Continue' : 'Start' }];
+	return [...steps, { key: 'forecasts', title: `${round.name} forecasts`, done: done >= total, action: done ? 'Continue' : 'Start', optional: dismissed.has(roundLater(round)) }];
 }
 
 /** The steps still holding someone on the setup page. */

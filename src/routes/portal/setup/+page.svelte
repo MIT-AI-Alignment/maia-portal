@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Setting up an account, on a page of its own after sign-in (setup.ts). Every step is done here, and all
-	// but the phone number before the rest of the portal opens; then it goes on to the page someone was after (`next`).
+	// but the phone number (and forecasts put off for later) before the rest of the portal opens; then it goes on to the page someone was after (`next`).
 	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
@@ -13,7 +13,7 @@
 	import type { Person } from '$lib/portal/model';
 	import { TOPICS, TOPIC_LIST, type Topic } from '$lib/portal/topics';
 	import { seesMeetings } from '$lib/portal/meetings';
-	import { BIO_READ, NO_PHOTO, TOPICS_PICKED, afterSetup, confirmation, roundAsked, setupRound, setupSteps, stepsLeft, stillNew, type Step } from '$lib/portal/setup';
+	import { BIO_READ, NO_PHOTO, TOPICS_PICKED, afterSetup, confirmation, roundAsked, roundLater, setupRound, setupSteps, stepsLeft, stillNew, type Step } from '$lib/portal/setup';
 	import { closing, progress } from '$lib/portal/rounds';
 	import Forecasts from './Forecasts.svelte';
 	import { db, dismissNotice, me, refresh, signOut, undoNotice, updateProfile } from '$lib/portal/store';
@@ -54,6 +54,11 @@
 		opened = new Set([...opened].filter(one => one !== step.key));
 		into(step.key, 'a');
 		if (step.key === 'photo') tick().then(look);
+	}
+	function later() {
+		if (round) dismissNotice(roundLater(round));
+		forecasting = false;
+		into('forecasts', '.acts button');
 	}
 	/** What a finished row shows. */
 	const answer = (step: Step, person: Person): string =>
@@ -243,9 +248,9 @@
 							{#if step.key === 'phone' && asks}<span class="p-small p-muted note">{WHY_PHONE}</span>{/if}
 							{#if step.key === 'topics' && asks}<span class="p-small p-muted note">{seesMeetings(person) ? 'We’ll message you the day before a member meeting on one of these.' : 'Members get a message the day before a meeting on one of these.'}</span>{/if}
 							{#if !asks && step.key !== 'forecasts'}<span class="p-small answer" class:p-clamp={step.key === 'bio'}>{answer(step, person)}</span>{/if}
-							{#if step.key === 'forecasts' && round && far}<span class="p-small p-muted note">{far.done} of {far.total} answered. You can change your answers later in the Forum. The card closes {closing(round)}.</span>{/if}</span>
+							{#if step.key === 'forecasts' && round && far}<span class="p-small p-muted note">{far.done} of {far.total} answered. {step.optional && !step.done ? 'You can finish them in the Forum.' : 'You can change your answers later in the Forum.'} The card closes {closing(round)}.</span>{/if}</span>
 						{#if step.key === 'forecasts' && round}
-							{#if forecasting}<Forecasts {round} on:close={() => (forecasting = false)} />{:else}<span class="acts"><button type="button" class="p-btn small" class:primary={!step.done} on:click={() => (forecasting = true)}>{step.done ? 'Change' : step.action}</button></span>{/if}
+							{#if forecasting}<Forecasts {round} on:close={() => (forecasting = false)} on:later={later} />{:else}<span class="acts"><button type="button" class="p-btn small" class:primary={!step.done && !step.optional} on:click={() => (forecasting = true)}>{step.done ? 'Change' : step.action}</button>{#if !step.done && !step.optional}<button type="button" class="p-btn small" on:click={later}>I’ll finish later</button>{/if}</span>{/if}
 						{:else if !asks}
 							<span class="acts">
 								{#if ['bio', 'major', 'phone', 'topics'].includes(step.key)}<button type="button" class="p-btn small" data-change aria-label="Change {step.title}" on:click={() => change(step.key)}>Change</button>

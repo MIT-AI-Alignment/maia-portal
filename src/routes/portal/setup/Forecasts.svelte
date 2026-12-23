@@ -8,7 +8,7 @@
 	import Scoring from '../forum/Scoring.svelte';
 
 	export let round: Round;
-	const dispatch = createEventDispatcher<{ close: void }>();
+	const dispatch = createEventDispatcher<{ close: void; later: void }>();
 
 	$: asked = inRound($db.questions, round.id);
 	$: answered = new Set($db.forecasts.filter(f => f.personId === $me?.id).map(f => f.questionId));
@@ -47,6 +47,7 @@
 			{#if all}<button type="button" class="p-btn small primary" on:click={() => dispatch('close')}>Done</button>{/if}
 		</span>
 	</div>
+	{#if !all}<button type="button" class="p-btn small later" title="Your answers so far are saved" on:click={() => dispatch('later')}>I’ll finish later</button>{/if}
 </div>
 
 <style>
@@ -57,6 +58,7 @@
 	.marks button.now:not(.on) { background-image: linear-gradient(var(--maia-muted), var(--maia-muted)); }
 	.marks button.now, .marks button:hover { background-size: 100% 16px; }
 	.how { margin: 14px 0 8px; }
+	.later { justify-self: end; }
 	.on { display: inline-flex; gap: 6px; }
 	.turn { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 </style>
