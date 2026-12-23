@@ -27,8 +27,8 @@ export class Refused extends Error {
 	}
 }
 
-/** Makes the change and gives back the person's view of the result, and whether anything changed. */
-export async function perform(personId: string, name: string, args: unknown[], nonce: string): Promise<{ state: Database; changed: boolean }> {
+/** Makes the change and gives back the person's view of the result, and whether anything changed. `looking`: see view.ts. */
+export async function perform(personId: string, name: string, args: unknown[], nonce: string, looking = false): Promise<{ state: Database; changed: boolean }> {
 	if (!Object.hasOwn(ACTIONS, name) || !Array.isArray(args) || !/^[a-z0-9]{8}$/.test(nonce ?? '')) throw new Refused(400, 'Bad request');
 	const action = ACTIONS[name as keyof typeof ACTIONS] as (ctx: Ctx, ...args: unknown[]) => Database | string | void;
 
@@ -49,7 +49,7 @@ export async function perform(personId: string, name: string, args: unknown[], n
 			throw new Refused(400, 'Bad request');
 		}
 		if (typeof out === 'string') throw new Refused(409, out);
-		if (!out) return { state: view(d, me), changed: false };
+		if (!out) return { state: view(d, me, looking), changed: false };
 		const next = merge(d, out, examples);
 		await save(tx, d, next);
 		// Example people are never added to MAIA's real Slack channels.
@@ -58,7 +58,7 @@ export async function perform(personId: string, name: string, args: unknown[], n
 		if (!examples && name === 'giveContext') feedback = next;
 		if (!examples && (name === 'weighIn' || name === 'decideMembership' || name === 'stageMembership')) review = next;
 		if (!examples && name === 'leaveFeedback') left = next;
-		return { state: view(next, next.people.find(p => p.id === personId) ?? me), changed: true };
+		return { state: view(next, next.people.find(p => p.id === personId) ?? me, looking), changed: true };
 	});
 	// Once the change is saved: anyone it added to a project is added to that project's Slack channel.
 	// Both happen after the page is answered, so a slow Slack or Airtable never holds up the save.

@@ -23,7 +23,8 @@ export const meetingProject = (d: Pick<Database, 'projects'>, person?: Person): 
 
 /** Whoever added an event, anyone on its project, and exec can change or remove it. */
 export function canEditEvent(d: Database, person: Person, event: PortalEvent): boolean {
-	if (event.source !== 'portal') return false;
+	// An example account is shown the real member meetings (view.ts) and can change none of them.
+	if (event.source !== 'portal' || (isExample(person.id) && !isExample(event.createdBy))) return false;
 	const project = d.projects.find(p => p.id === event.projectId);
 	return can(person.role, 'approvals') || event.createdBy === person.id || (!!project && onProject(project, person.id));
 }

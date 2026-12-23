@@ -5,6 +5,7 @@
 	import { fade, scale } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import DateField from './DateField.svelte';
+	import MeetingAdded from './MeetingAdded.svelte';
 	import MeetingSections, { newSection, type SectionDraft } from './MeetingSections.svelte';
 	import Select from './Select.svelte';
 	import TopicPill from './TopicPill.svelte';
@@ -56,8 +57,8 @@
 	$: whereText = sections.map(item => (item.place === 'campus' ? item.room.trim() || PLACES.campus : PLACES.office) + (item.capacity ? ` (${item.capacity} seats)` : '')).join(', ');
 
 	$: atOffice = sections.some(item => item.place === 'office');
-	/** A new meeting at the CIC is saved: the box says so, with the link to book a room there. */
-	let added = false;
+	/** The new meeting, once it is saved: the box then gives its sign-up link and the way to book a room. */
+	let added: PortalEvent | undefined;
 
 	const close = () => editing.set(null);
 	/** Once something is typed or picked, a click beside the box leaves it open. */
@@ -100,15 +101,16 @@
 	}
 
 	function save() {
-		problem = saveEvent({
+		const saved = saveEvent({
 			id: old?.id, title, projectId: old ? old.projectId ?? '' : meetingProject($db, $me ?? undefined)?.id ?? '', kind: 'meeting', audience: 'members', topics,
 			start: easternIso(day, from), end: to ? easternIso(day, to) : undefined, description: about, url, sections,
 			// A pasted link with no title is listed by its address.
 			readings: readings.map(item => ({ title: item.title.trim() || item.url.trim(), url: item.url })).filter(item => item.title)
-		}).error ?? '';
+		});
+		problem = saved.error ?? '';
 		if (problem) return;
-		if (!old && atOffice) added = true;
-		else close();
+		if (!old && (atOffice || made || url || $page.data.portal?.viewingAs)) added = $db.events.find(event => saved.ids.includes(event.id));
+		if (!added) close();
 	}
 	async function remove() {
 		if (old && (await deleteMeeting(old))) close();
@@ -118,15 +120,9 @@
 <svelte:window on:keydown={event => event.key === 'Escape' && close()} />
 
 <div class="veil" transition:fade={{ duration: 140 }} on:click={() => (typed && !added) || close()} aria-hidden="true"></div>
-<form bind:this={box} use:overPage class="box" class:wide={split} role="dialog" aria-modal="true" class:added aria-label={added ? 'Member meeting added' : old ? 'Edit member meeting' : 'Add member meeting'} transition:scale={{ start: 0.97, duration: 200, easing: cubicOut }} on:input={() => (typed = true)} on:submit|preventDefault={save}>
+<form bind:this={box} use:overPage class="box" class:wide={split && !added} role="dialog" aria-modal="true" class:added aria-label={added ? 'Member meeting added' : old ? 'Edit member meeting' : 'Add member meeting'} transition:scale={{ start: 0.97, duration: 200, easing: cubicOut }} on:input={() => (typed = true)} on:submit|preventDefault={save}>
 {#if added}
-	<p class="done" role="status"><i class="fa-solid fa-check" aria-hidden="true"></i>{title} is on the schedule</p>
-	<p class="p-muted">It still needs a room at the CIC for {dayText}, {hours}.</p>
-	<div class="go">
-		<span class="gap"></span>
-		<button type="button" class="p-btn quiet" on:click={close}>Done</button>
-		<a class="p-btn primary" href={ROOM_BOOKING} target="_blank" rel="noopener" use:focus on:click={close}>Book a room</a>
-	</div>
+	<MeetingAdded meeting={added} luma={made} {close} />
 {:else}
 	<button type="button" class="x" aria-label="Close" title="Close without saving" on:click={close}><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
 	<input class="title" bind:value={title} use:focus aria-label="Title" placeholder="Add title" required maxlength="120" />
@@ -233,9 +229,6 @@
 	}
 	.box.wide { width: min(660px, calc(100vw - 24px)); }
 	.box.added { width: min(420px, calc(100vw - 24px)); }
-	.added p { margin: 0; }
-	.done { font-size: 18px; color: var(--maia-ink); }
-	.done i { margin-right: 10px; color: var(--maia-accent); }
 	.x { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; border-radius: 6px; color: var(--maia-muted); }
 	.x:hover { background: var(--p-hover); color: var(--maia-ink); }
 	.title {

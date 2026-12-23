@@ -1,7 +1,7 @@
 // What one signed-in person is sent. The browser holds a copy of the database, so
 // anything they may not see has to be removed here rather than hidden by a page.
 import { can, directsAisf, isExample, mayAnswer, runsOperations } from '../../portal/model.ts';
-import { world } from './worlds.ts';
+import { realMeetings, world } from './worlds.ts';
 import { canSee } from '../../portal/actions.ts';
 import { canSeeProject, listsProject, pagesFor } from '../../portal/projects.ts';
 import { readsFeedback } from '../../portal/feedback.ts';
@@ -15,8 +15,10 @@ export const EMPTY: Database = {
 	projects: [], rounds: [], meetings: [], feedback: []
 };
 
-export function view(all: Database, me: Person): Database {
-	// Real accounts and example accounts never see each other's records (worlds.ts).
+/** `looking`: an exec signed in as themselves is using View as. */
+export function view(all: Database, me: Person, looking = false): Database {
+	// Real accounts and example accounts never see each other's records (worlds.ts), but an exec keeps the real
+	// member meetings when they switch to an example account.
 	const d = world(all, isExample(me.id));
 	const member = can(me.role, 'directory');
 	const organizer = can(me.role, 'register');
@@ -62,7 +64,7 @@ export function view(all: Database, me: Person): Database {
 			return member || facilitators.has(p.id) ? rest : { ...rest, email: '', contactEmail: undefined, year: '', gradYear: undefined, gradTerm: undefined, course: '' };
 		}),
 		// Operations sets up every event, so is sent every one.
-		events: d.events.filter(event => operations || canSee(event.kind === 'meeting' ? 'members' : event.audience, me.role)),
+		events: [...d.events, ...(looking && isExample(me.id) ? realMeetings(all) : [])].filter(event => operations || canSee(event.kind === 'meeting' ? 'members' : event.audience, me.role)),
 		checkins: organizer ? d.checkins : Object.fromEntries(
 			Object.entries(d.checkins).filter(([, people]) => people.includes(me.id)).map(([id]) => [id, [me.id]])),
 		applications: director ? d.applications : [],
