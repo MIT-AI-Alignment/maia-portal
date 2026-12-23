@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Appreciation, a tab of the Account page: what people thanked you for, what you thanked others for, and
-	// the form to thank someone. A thank-you carries its sender's name unless they untick it.
+	// the form to thank someone. A thank-you always carries its sender's name; some from before 23 Dec 2026 do not.
 	// ?to=<id> opens the form on that person, ?new=1 opens it empty.
 	import { page } from '$app/stores';
 	import { db, me, thank } from '../store';
@@ -20,7 +20,6 @@
 	let open = false;
 	let toId = '';
 	let words = '';
-	let named = true;
 	let error = '';
 	let done = '';
 	// The address opens the form once; after that the buttons decide.
@@ -33,12 +32,11 @@
 	}
 
 	function send() {
-		error = thank(toId, words, named) ?? '';
+		error = thank(toId, words) ?? '';
 		if (error) return;
 		done = $db.people.find(p => p.id === toId)?.name.split(' ')[0] ?? '';
 		toId = '';
 		words = '';
-		named = true;
 		open = false;
 		pane = 'given';
 	}
@@ -59,10 +57,9 @@
 			<span>What for</span>
 			<textarea class="p-input" bind:value={words} maxlength="600" rows="3" required></textarea>
 		</label>
-		<label class="check" title="Untick to send it without your name. They are then not told who it is from."><input type="checkbox" bind:checked={named} /><span>Include my name</span></label>
 		{#if error}<p class="p-error" role="alert">{error}</p>{/if}
 		<div class="buttons">
-			<button class="p-btn primary" type="submit" title={named ? 'Send it with your name' : 'Send it without your name'}>Send</button>
+			<button class="p-btn primary" type="submit" title="Send it with your name">Send</button>
 			<button class="p-btn" type="button" title="Close without sending" on:click={() => { open = false; error = ''; }}>Cancel</button>
 		</div>
 	</form>
@@ -87,7 +84,7 @@
 			{#each given as item (item.id)}
 				<li class="item">
 					<p>{item.text}</p>
-					<div class="foot"><span class="p-small p-muted">To <Who id={item.toId} />, {item.named ? 'with your name' : 'without your name'}, {ago(item.at)}</span><Heart own on="thanks:{item.id}" /></div>
+					<div class="foot"><span class="p-small p-muted">To <Who id={item.toId} />, {item.named ? '' : 'without your name, '}{ago(item.at)}</span><Heart own on="thanks:{item.id}" /></div>
 				</li>
 			{:else}
 				<li class="p-muted">You have not thanked anyone here yet.</li>
@@ -100,8 +97,6 @@
 	.top { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-bottom: 16px; }
 	.top p { margin: 0; }
 	.write { margin-bottom: 16px; }
-	.check { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
-	.check input { accent-color: var(--maia-accent); width: 16px; height: 16px; margin: 0; }
 	.buttons { display: flex; gap: 8px; }
 	/* Tabs inside a card, inset like the rows below. */
 	.panes { margin: 0; padding: 0 16px; }

@@ -661,8 +661,8 @@ export type NoticeKind =
 	| 'requests'
 	/** Someone thanks you. */
 	| 'thanks';
-/** A thank-you from one person to another. It carries the sender's name only when `named` is set, which the form does unless they untick it: the
- * person thanked is sent `fromId` only then, and nobody else is sent it at all. */
+/** A thank-you from one person to another. New ones always carry the sender's name (`named`). Some from
+ * before 23 Dec 2026 were sent without it, and the person thanked is still not told who sent those. Nobody else is sent any. */
 export type Thanks = { id: string; toId: string; fromId: string; text: string; named?: boolean; at: string };
 
 /** The ways someone is notified: a checkbox each on their Profile, both on until unchecked. */

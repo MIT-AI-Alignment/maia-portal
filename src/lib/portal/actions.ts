@@ -493,13 +493,15 @@ export const ACTIONS = {
 		return { ...d, polls: [{ id: uid(), title, detail: detail || undefined, options, audience: poll.audience, authorId: me.id, at: now(), closes, votes: {} }, ...d.polls] };
 	},
 
-	/** Thank someone for their work, in a sentence or more. Their name goes with it only when `named` is true, which the form sends unless they untick it. */
+	/** Thank someone for their work, in a sentence or more. Their name always goes with it. A page opened
+	 * before that was so could still ask for no name (`named` false): that is refused, never sent with the name. */
 	thank({ d, me, uid, now }: Ctx, toId: string, words: string, named?: boolean): Out {
 		const to = d.people.find(p => p.id === toId);
 		if (!to || to.id === me.id) return 'Pick who to thank.';
+		if (named === false) return 'Appreciation now always includes your name. Reload the page to send it.';
 		const said = text(words, 600);
 		if (said.length < 3) return 'Say what you are thanking them for.';
-		return { ...d, thanks: [{ id: uid(), toId: to.id, fromId: me.id, text: said, named: named === true ? true : undefined, at: now() }, ...d.thanks] };
+		return { ...d, thanks: [{ id: uid(), toId: to.id, fromId: me.id, text: said, named: true, at: now() }, ...d.thanks] };
 	},
 
 	/** One answer each, changeable while the poll is open. */
@@ -1002,7 +1004,7 @@ export const ACTIONS = {
 		return { ...d, hearts: { ...d.hearts, [on]: toggle(d.hearts?.[on], me.id) } };
 	},
 
-	// --- Feedback on projects, comments on events (feedback.ts) --------------------
+	// --- Feedback on projects and events (feedback.ts) --------------------
 
 	/** Anyone who can see a project or an event can leave feedback on it. Unless `named` is true, nothing about who wrote it is
 	 * kept. An event that is not the portal's own comes with its details, which the server fills in from the calendar itself. */
