@@ -2,6 +2,8 @@
 // someone can see at a glance what is missing or miswired. Shown on /portal/checks/.
 import { can, isExample, type Database, type Person } from './model.ts';
 import { channelsOf } from './projects.ts';
+import type { Finding } from './attendanceSync.ts';
+import { shortDay } from './format.ts';
 
 export type Check = { state: 'ok' | 'bad' | 'unknown'; what: string; detail: string; href?: string };
 
@@ -61,4 +63,15 @@ function heldBackChecks(d: Database): Check[] {
 		detail: `${line.why} Left off their application.`,
 		href: '/portal/membership/'
 	})));
+}
+
+/** What the daily attendance check left for a person to settle. Null when it has not run or could not be read. */
+export function attendanceChecks(last: { at: string; findings: Finding[] } | null | undefined, now = new Date()): Check[] {
+	if (!last) return [{ state: 'unknown', what: 'Attendance records', detail: 'No daily check on file yet.' }];
+	const late = now.getTime() - Date.parse(last.at) > 2 * 864e5;
+	return [
+		...(late ? [{ state: 'bad', what: 'The daily attendance check has stopped', detail: `It last finished on ${shortDay(last.at)}.` } satisfies Check] : []),
+		...last.findings.map((one): Check => ({ state: 'bad', ...one })),
+		...(!late && !last.findings.length ? [{ state: 'ok', what: 'Attendance agrees everywhere', detail: 'The portal and MAIA People have the same AISF sessions.' } satisfies Check] : [])
+	];
 }

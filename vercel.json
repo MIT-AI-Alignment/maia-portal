@@ -7,7 +7,8 @@
     { "path": "/events", "schedule": "17 10 * * *" },
     { "path": "/events/semester", "schedule": "23 10 * * *" },
     { "path": "/portal/api/atlas", "schedule": "*/10 * * * *" },
-    { "path": "/portal/api/applications-sync", "schedule": "*/10 * * * *" }
+    { "path": "/portal/api/applications-sync", "schedule": "*/10 * * * *" },
+    { "path": "/portal/api/attendance-sync", "schedule": "25 */2 * * *" }
   ],
   "redirects": [
     { "source": "/", "has": [{ "type": "host", "value": "(maia-portal.*\\.vercel\\.app|portal\\.mitaialignment\\.org)" }], "destination": "/portal/", "permanent": false },
