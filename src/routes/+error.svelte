@@ -1,26 +1,34 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
-	import PageLayout from '../components/PageLayout.svelte';
-	import Button from '../components/Button.svelte';
+	import { CURRENT, css as designCss } from '$lib/portal/design';
+	import '$lib/portal/portal.css';
+
+	// Built from pieces so the Svelte parser doesn't read it as this component's own style tag.
+	const TAG = 'sty' + 'le';
+	const designSheet = `<${TAG}>${designCss(CURRENT)}</${TAG}>`;
 	$: missing = $page.status === 404;
 	$: title = missing ? 'Page not found' : 'Something went wrong';
+	// The loading bar (app.html) waits for the portal's layout, which an error page never draws.
+	onMount(() => document.documentElement.classList.remove('p-booting'));
 </script>
 
 <svelte:head>
+	{@html designSheet}
+	<title>{title} | MAIA portal</title>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<PageLayout {title} description={title} heroTitle={title}>
-	<section aria-label="Error details" class="max-w-2xl pb-12">
-		<p class="font-mono text-sm mb-4">{missing ? '404' : 'Request unavailable'}</p>
-		<p class="text-lg mb-8">
-			{missing
-				? 'This page may have moved or is no longer available. You can return home or explore MAIA events.'
-				: 'We couldn’t load this page right now. Please try again in a moment, or return to the homepage.'}
-		</p>
-		<div class="flex flex-wrap gap-4">
-			<Button href="/" text="Back to home" />
-			<Button href="/events/" text="Explore events" type="text" />
-		</div>
-	</section>
-</PageLayout>
+<div class="portal">
+	<main>
+		<h1>{title}</h1>
+		{#if !missing}<p>Try again in a moment.</p>{/if}
+		<a class="p-btn primary" href="/portal/">Go to the portal</a>
+	</main>
+</div>
+
+<style>
+	main { min-height: 100vh; padding: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; }
+	h1 { margin: 0; font-size: 24px; }
+	p { margin: 0; }
+</style>

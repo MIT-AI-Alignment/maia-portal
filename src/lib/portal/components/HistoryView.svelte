@@ -11,6 +11,7 @@
 	import Who from '$lib/portal/components/Who.svelte';
 	import { db, me, peopleById } from '$lib/portal/store';
 	import { TERM, can, standing, type LogEntry, type PortalEvent, type Project } from '$lib/portal/model';
+	import { SITE } from '$lib/portal/site';
 	import { SESSION_HOURS, hours, lastWeeks, weekly } from '$lib/portal/activity';
 	import { WEEK_TOPICS } from '$lib/portal/aisf';
 	import { facilitated, fellowWeeks, ownProjects, pastAisf, rank, shortTerm, termOf } from '$lib/portal/history';
@@ -189,7 +190,7 @@
 													{#each item.weeks as row (row.week)}
 														<tr class:later={row.status === 'upcoming'}>
 															<td class="p-num">{row.week}</td>
-															<td>{#if WEEK_TOPICS[row.week]}<a class="p-link" href="/aisf/week{row.week}/" title="Open this week’s readings">{WEEK_TOPICS[row.week]}</a>{/if}</td>
+															<td>{#if WEEK_TOPICS[row.week]}<a class="p-link" href="{SITE}/aisf/week{row.week}/" title="Open this week’s readings">{WEEK_TOPICS[row.week]}</a>{/if}</td>
 															<td>{row.at ? shortDay(row.at) : ''}</td>
 															<td>{row.cohortId}{#if row.cohortId !== person.cohortId}<span class="p-muted">, make-up</span>{/if}</td>
 															<td>{#each row.ranBy as id, n (id)}{n ? ', ' : ''}<Who {id} />{/each}</td>

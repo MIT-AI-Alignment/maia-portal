@@ -4,6 +4,7 @@ import { slackUrl, type Database, type Person, type Project } from './model.ts';
 import { MAIN_AREA, areasOf, canSeeProject, channelsOf, otherPages, overviewOf, placeLine } from './projects.ts';
 import { runsAisf } from './aisf.ts';
 import { MEETINGS_PER_MONTH, seesMeetings } from './meetings.ts';
+import { SITE } from './site.ts';
 import { WEEKDAYS, clock } from './format.ts';
 import { bookUrl } from './handbook.ts';
 import { eventsOpen, handbookOpen } from './opening.ts';
@@ -71,7 +72,7 @@ function aisf(d: Database, person: Person): Space {
 	const theirs = facilitation && (facilitation.parts?.find(part => part.id === 'facilitator')?.slack ?? (facilitation.parts?.length ? undefined : channelsOf(facilitation)[0]));
 	if (theirs) places.push(slack(theirs.name, theirs.id));
 	if (facilitation?.facts?.drive) places.push({ icon: 'fa-brands fa-google-drive', title: 'Drive', detail: 'AISF folder', href: facilitation.facts.drive });
-	places.push({ icon: 'fa-solid fa-book-open', title: 'Curriculum', detail: 'mitaialignment.org', href: '/aisf/' });
+	places.push({ icon: 'fa-solid fa-book-open', title: 'Curriculum', detail: 'mitaialignment.org', href: `${SITE}/aisf/` });
 	places.push(...handbook(person));
 	const role = cohort ? `Cohort ${cohort.id}, ${WEEKDAYS[cohort.day]}s at ${clock(cohort.time)}${cohort.room ? ', ' + cohort.room : ''}` : runs.length ? `You facilitate ${runs.length === 1 ? 'cohort ' + runs[0].id : 'cohorts ' + runs.map(c => c.id).join(' and ')}` : '';
 	// A fellow sees their cohort; a facilitator, the cohorts they run.

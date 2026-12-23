@@ -18,7 +18,7 @@ try {
     assert.equal(response.headers.get('location'), null, path);
     const html = await response.text();
     assert.ok(html.includes('Page not found'), path);
-    assert.ok(html.includes('Back to home') && html.includes('Explore events'), path);
+    assert.ok(html.includes('Go to the portal'), path);
     assert.ok(html.includes('name="robots" content="noindex"'), path);
   }
   globalThis.fetch = async () => new Response('BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:runtime-test\r\nDTSTART:20261006T180000Z\r\nDTEND:20261006T190000Z\r\nSUMMARY:Runtime calendar check\r\nEND:VEVENT\r\nEND:VCALENDAR');

@@ -6,6 +6,7 @@
 - Canonical site: https://mitaialignment.org. The October 5 migration record verifies the Vercel cutover and matching-path legacy MIT redirects; refresh live state before reporting a new deployment.
 - Stack: SvelteKit, TypeScript, Tailwind; Vercel output is `.vercel/output/`.
 - Everyday edits: see `docs/website-editing-guide.md`. Hosting and rollback: see `docs/vercel-migration.md`. Vercel Git integration builds branch previews and auto-deploys main; do not equate a merge with verified live deployment. Never upload this output to Athena.
+- On portal.mitaialignment.org only the portal is served. Link to the public website with `SITE` (`src/lib/portal/site.ts`), never with an address such as `/aisf/`: `vercel.json` sends website addresses there, and the portal's layout does the same for links followed inside the app.
 - Fetch current `origin/main` before editing; other maintainers work here. Preserve unrelated local changes and untracked files. Build the exact revision you intend to publish.
 
 ## Where content lives

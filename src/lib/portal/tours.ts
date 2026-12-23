@@ -58,7 +58,7 @@ export const TOURS: Tour[] = [
 			{ at: 'card:Weekly attendance and feedback', title: 'Each week', text: 'After each session, rate it and say what you took away. Pick the week at the top to answer for an earlier one.' },
 			{ at: 'card:Cohort', title: 'Your cohort', text: 'When and where it meets, and who runs it.' },
 			{ at: 'card:Going to another session', title: 'Another session', text: 'If you can’t make your own session, pick another cohort’s that week. Its facilitators are told.' },
-			{ at: '.p-main a.out[href="/aisf/"]', title: 'Curriculum', text: 'The readings for every week.' }
+			{ at: '.p-main a.out[href$="/aisf/"]', title: 'Curriculum', text: 'The readings for every week.' }
 		]
 	},
 	{

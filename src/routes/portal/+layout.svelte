@@ -17,6 +17,7 @@
 	import { notices, unchecked } from '$lib/portal/notices';
 	import { aisfHome, aisfViews, runsAisf } from '$lib/portal/aisf';
 	import { can, directsAisf, isExample, roleLabel, runsOperations, standing } from '$lib/portal/model';
+	import { SITE } from '$lib/portal/site';
 	import { pastAisf } from '$lib/portal/history';
 	import { SUPPORT_FORM } from '$lib/portal/forms';
 	import { notOpen, notOpenFor } from '$lib/portal/opening';
@@ -60,6 +61,12 @@
 		if (!$updated || willUnload || !to?.url || to.url.origin !== location.origin) return;
 		cancel();
 		location.href = to.url.href;
+	});
+	// The website's pages are not part of the portal: a link to one opens it on the main site.
+	beforeNavigate(({ to, willUnload, cancel }) => {
+		if (willUnload || !to?.route.id || to.route.id.startsWith('/portal')) return;
+		cancel();
+		location.href = SITE + to.url.pathname + to.url.search + to.url.hash;
 	});
 	beforeNavigate(({ from, to, type }) => {
 		if (!app || calm || !from?.url || !to?.url || from.url.pathname === to.url.pathname) return;
@@ -356,7 +363,7 @@
 			<aside class="p-side">
 				{#if !fold.rail}<div class="p-resize" role="separator" aria-orientation="vertical" aria-label="Resize the sidebar" title="Drag to resize the sidebar. Double-click to reset." on:pointerdown|preventDefault={resize} on:dblclick={() => setFold({ width: WIDTH.start })}></div>{/if}
 				<div class="p-top">
-					<a class="p-brand" href="/" title="Back to mitaialignment.org">
+					<a class="p-brand" href="{SITE}/" title="Go to mitaialignment.org">
 						<img
 							src={$theme === 'dark' ? '/images/brand/maia-horizontal-size-5-dark-transparent.svg' : '/images/brand/maia-horizontal-size-5-light-transparent.svg'}
 							alt="MAIA"

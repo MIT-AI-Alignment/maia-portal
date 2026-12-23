@@ -8,6 +8,7 @@
 	import { page } from '$app/stores';
 	import { db, me, peopleById, noteStandout, setRegister, toggleStandout } from '$lib/portal/store';
 	import { type RegisterStatus } from '$lib/portal/model';
+	import { SITE } from '$lib/portal/site';
 	import { WEEKS, movement, sessionOf, weekLabel } from '$lib/portal/aisf';
 	import { WEEKDAYS, clock, longDay, time } from '$lib/portal/format';
 	import { checkIns, lateLabel } from '$lib/portal/timeliness';
@@ -152,7 +153,7 @@
 	<dl class="facts">
 		<div><dt>When</dt><dd>{longDay(session.start)}, {time(session.start)} – {time(session.end ?? session.start)}</dd></div>
 		<div><dt>Room</dt><dd>{session.location}</dd></div>
-		<div><dt>Materials</dt><dd><a class="p-link" href="/aisf/">Curriculum</a></dd></div>
+		<div><dt>Materials</dt><dd><a class="p-link" href="{SITE}/aisf/">Curriculum</a></dd></div>
 	</dl>
 {#if scanning}
 	<Scanner

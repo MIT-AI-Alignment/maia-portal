@@ -5,6 +5,7 @@
 	import { page } from '$app/stores';
 	import { db, isMitEmail, me, signIn } from '$lib/portal/store';
 	import { ROLES, type Role } from '$lib/portal/model';
+	import { SITE } from '$lib/portal/site';
 	import { theme } from '$lib/stores/theme';
 	import RoleTag from '$lib/portal/components/RoleTag.svelte';
 	import CodeBoxes from '$lib/portal/components/CodeBoxes.svelte';
@@ -107,7 +108,7 @@
 <svelte:head><title>Sign in | MAIA portal</title></svelte:head>
 
 <div class="login">
-	<a href="/" class="logo">
+	<a href="{SITE}/" class="logo">
 		<img
 			src={$theme === 'dark' ? '/images/brand/maia-horizontal-size-5-dark-transparent.svg' : '/images/brand/maia-horizontal-size-5-light-transparent.svg'}
 			alt="MAIA home"

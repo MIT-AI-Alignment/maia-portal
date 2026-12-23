@@ -5,6 +5,7 @@
 	import { page } from '$app/stores';
 	import { db, me } from '$lib/portal/store';
 	import { TERM, currentWeek } from '$lib/portal/model';
+	import { SITE } from '$lib/portal/site';
 	import { aisfHome, aisfViews, leadsAisf } from '$lib/portal/aisf';
 	import Fellowship from './Fellowship.svelte';
 	import Sessions from './Sessions.svelte';
@@ -76,7 +77,7 @@
 			<h1>AI Safety Fundamentals<PageHelp /></h1>
 			<p class="p-muted">{TERM.label}, {$db.people.filter(p => p.cohortId).length} fellows in {$db.cohorts.length} cohorts</p>
 		</div>
-		<a class="p-link out p-small" href="/aisf/">Curriculum</a>
+		<a class="p-link out p-small" href="{SITE}/aisf/">Curriculum</a>
 	</div>
 
 	{#if tabs.length > 1}
@@ -120,7 +121,7 @@
 					</section>
 				{/if}
 				<div class="p-card p-pad">
-					<p>You are not in a cohort this term. The <a class="p-link" href="/aisf/">curriculum</a> is public.</p>
+					<p>You are not in a cohort this term. The <a class="p-link" href="{SITE}/aisf/">curriculum</a> is public.</p>
 				</div>
 				</div>
 			{/if}
