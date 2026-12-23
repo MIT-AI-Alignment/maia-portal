@@ -1,16 +1,19 @@
 // What Atlas may read in Airtable: MAIA People and MAIA Operations 2026-27, for exec, in a direct message or exec's
 // own channels (ask.ts). It only ever reads, and only these two bases, whatever else the portal's key can open.
 // The server's side, with the key, is server/portal/airtable.ts; `Get` stands for it here.
+/** `tables` has each table's id, so Atlas can link to the table itself when the key may not read the layout. */
 export const BASES = {
-	people: { id: 'appsXTn00J4MHSPWb', name: 'MAIA People', tables: ['People', 'Involvement', 'Prospects', 'History'] },
-	operations: { id: 'app1M6JuPzwIFSo00', name: 'MAIA Operations 2026-27', tables: ['Membership Applications', 'Member Check-ins', 'Reimbursements', 'AISF Referrals', 'Membership Referrals', 'Conference Travel Requests'] }
+	people: { id: 'appsXTn00J4MHSPWb', name: 'MAIA People', tables: { People: 'tblNp7yj8b90SOEXk', Involvement: 'tblJ6u9Y7XQgLeXni', Prospects: 'tblxNhGmooRhl4Bkg', History: 'tblJkAJFjLUfOyBLt' } },
+	operations: { id: 'app1M6JuPzwIFSo00', name: 'MAIA Operations 2026-27', tables: {
+		'Membership Applications': 'tblwEYXTh6rv378Ga', 'Member Check-ins': 'tblfa5mouDg0ujCqn', Reimbursements: 'tblS6qESExhgA4G0R', 'AISF Referrals': 'tblXb1EOPIgBc4sQd', 'Membership Referrals': 'tblRMRjTyw8IwFF3C', 'Conference Travel Requests': 'tblTc4KXdZDKwzJIz'
+	} }
 } as const;
 export type Base = keyof typeof BASES;
 /** Asks Airtable for an address under /v0/. Throws when it refuses. */
 export type Get = (base: Base, path: string, params: [string, string][]) => Promise<unknown>;
 
 type Field = { name: string; type?: string };
-type Table = { name: string; id?: string; fields: Field[] };
+type Table = { name: string; id: string; fields: Field[] };
 export const WAYS = ['contains', 'is', 'before', 'after', 'empty', 'filled'] as const;
 export type Asked = { base: Base; table?: string; where?: { field: string; how: (typeof WAYS)[number]; value?: string }[]; fields?: string[]; count_by?: string };
 
@@ -33,12 +36,12 @@ async function tablesOf(get: Get, base: Base): Promise<Table[]> {
 		const { tables } = (await get(base, `meta/bases/${BASES[base].id}/tables`, [])) as { tables: Table[] };
 		return tables.filter(table => !TABLES_HELD.test(table.name));
 	} catch {
-		return BASES[base].tables.map(name => ({ name, fields: [] }));
+		return Object.entries(BASES[base].tables).map(([name, id]) => ({ name, id, fields: [] }));
 	}
 }
 async function fieldsOf(get: Get, base: Base, table: Table): Promise<Field[]> {
 	if (table.fields.length) return table.fields;
-	const { records } = (await get(base, `${BASES[base].id}/${encodeURIComponent(table.name)}`, SHOWN)) as Page;
+	const { records } = (await get(base, `${BASES[base].id}/${encodeURIComponent(table.id)}`, SHOWN)) as Page;
 	return [...new Set(records.flatMap(row => Object.keys(row.fields)))].map(name => ({ name }));
 }
 
@@ -76,7 +79,7 @@ export async function readAirtable(get: Get, asked: Asked, dm: boolean, now = ()
 	let offset: string | undefined, whole = true;
 	const until = now() + 25_000;
 	for (let page = 0; ; page++) {
-		const got = (await get(asked.base, `${base.id}/${encodeURIComponent(table.id ?? table.name)}`, [...params, ...(offset ? [['offset', offset] as [string, string]] : [])])) as Page;
+		const got = (await get(asked.base, `${base.id}/${encodeURIComponent(table.id)}`, [...params, ...(offset ? [['offset', offset] as [string, string]] : [])])) as Page;
 		rows.push(...got.records);
 		offset = got.offset;
 		if (!offset) break;
@@ -96,6 +99,6 @@ export async function readAirtable(get: Get, asked: Asked, dm: boolean, now = ()
 		if (rows.length > ROWS) lines.push(`${rows.length - ROWS} more are not listed. Narrow it with where, or use count_by.`);
 	}
 	if (!asked.fields?.length) lines.push(`Fields: ${open.map(field => field.name).join(', ')}.`);
-	lines.push(`Table: https://airtable.com/${base.id}${table.id ? `/${table.id}` : ''}`);
+	lines.push(`Table: https://airtable.com/${base.id}/${table.id}`);
 	return cut(lines.join('\n'), 20_000);
 }
