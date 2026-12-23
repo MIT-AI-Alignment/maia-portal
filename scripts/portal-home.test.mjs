@@ -114,12 +114,11 @@ test('example accounts have the round’s questions and nobody’s answers but t
 	assert.deepEqual(after.forecasts, [...all.forecasts, mine]);
 });
 
-test('only an active member is told they are confirmed, with the term when it is their first', () => {
+test('only an active member is told they are confirmed, and until February about January’s announcements', () => {
 	const now = new Date('2026-12-23T17:00:00Z');
 	const told = (person, membership = []) => confirmation({ membership }, { ...someone, role: 'member', active: true, alum: undefined, terms: undefined, ...person }, now);
-	assert.deepEqual(told({ terms: { member: ['Spring 2027'] } }), { firstTerm: 'Spring 2027' });
-	assert.deepEqual(told({ terms: { member: ['Spring 2027', 'Fall 2026'] } }), { firstTerm: undefined });
-	assert.deepEqual(told({}), { firstTerm: undefined });
+	assert.deepEqual(told({}), { soon: true });
+	assert.deepEqual(confirmation({ membership: [] }, { ...someone, role: 'member', active: true, alum: undefined }, new Date('2027-02-01T17:00:00Z')), { soon: false });
 	for (const role of ['fellow', 'organizer', 'exec']) assert.equal(told({ role }), null);
 	assert.equal(told({ active: false }), null);
 	assert.equal(told({ alum: true }), null);
