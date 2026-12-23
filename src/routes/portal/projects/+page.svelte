@@ -55,9 +55,12 @@
 	// Who is on a project, leads first, each group by name; as many faces as fit, then a count.
 	const FACES = 8;
 	$: crew = (project: Project) => [...sorted(project.leadIds), ...sorted(project.contributorIds)];
+	// A live project's card has the faces of the people active on it now, then one number: how many others there are, inactive ones included,
+	// or how many in all when every one of them has a face.
+	$: on = (project: Project) => crew(project).filter(id => !project.inactiveIds.includes(id));
 	$: count = (project: Project) => {
-		const n = crew(project).length;
-		return !n ? 'Nobody yet' : n > FACES ? `+${n - FACES}, ${n} people` : n === 1 ? '1 person' : `${n} people`;
+		const all = crew(project).length, more = all - Math.min(on(project).length, FACES);
+		return !all ? 'Nobody yet' : more === all ? 'Nobody active' : more ? `+${more}` : all === 1 ? '1 person' : `${all} people`;
 	};
 	let proposing = false;
 	let draft = blank();
@@ -127,8 +130,8 @@
 						</div>
 						{#if project.summary}<p class="about p-clamp">{project.summary}</p>{/if}
 						<div class="people">
-							<span class="faces">{#each crew(project).slice(0, FACES).reverse() as id (id)}<span class="face" title={name(id)}><Avatar {id} name={name(id)} /></span>{/each}</span>
-							<span class="p-small p-muted">{count(project)}</span>
+							<span class="faces">{#each on(project).slice(0, FACES).reverse() as id (id)}<span class="face" title={name(id)}><Avatar {id} name={name(id)} /></span>{/each}</span>
+							<span class="p-small p-muted" title="{crew(project).length} on the project, inactive people included">{count(project)}</span>
 							{#if hasPulse(project) && pulseNow(project).open && !project.leadIds.includes(person.id)}<a class="beat p-small" class:p-warn={pulseNow(project).late} href="/portal/projects/{project.id}/#status" title="Write the update">{pulseNow(project).late ? 'Update late' : `Update due ${shortDay(pulseNow(project).due)}`}</a>{/if}
 						</div>
 						<div class="foot">
@@ -175,8 +178,8 @@
 					</div>
 					{#if project.summary}<p class="about p-clamp">{project.summary}</p>{/if}
 					<div class="people">
-						<span class="faces">{#each crew(project).slice(0, FACES).reverse() as id (id)}<span class="face" title={name(id)}><Avatar {id} name={name(id)} /></span>{/each}</span>
-						<span class="p-small p-muted">{count(project)}</span>
+						<span class="faces">{#each on(project).slice(0, FACES).reverse() as id (id)}<span class="face" title={name(id)}><Avatar {id} name={name(id)} /></span>{/each}</span>
+						<span class="p-small p-muted" title="{crew(project).length} on the project, inactive people included">{count(project)}</span>
 					</div>
 					{#if canSeeProject(project, person) || (HELP_OPEN && mayHelp(person))}<div class="foot">
 						{#if canSeeProject(project, person)}<span class="tally"><Spark values={bars(project)} label="Hours on {project.name}" /><span class="p-num" title="Hours logged on this project">{hours(project)} h</span></span>{/if}
