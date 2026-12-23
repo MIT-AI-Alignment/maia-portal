@@ -4,9 +4,9 @@ import { configured } from '$lib/server/portal/db';
 import { sessionPerson } from '$lib/server/portal/session';
 import { checkPhoto } from '$lib/server/portal/photos';
 
-export async function POST({ cookies }) {
+export async function POST({ cookies, url }) {
 	if (!configured()) return json({ photo: 'off' });
 	const personId = await sessionPerson(cookies);
 	if (!personId) error(401, 'Sign in again');
-	return json({ photo: await checkPhoto(personId) });
+	return json({ photo: await checkPhoto(personId, url.searchParams.has('again')) });
 }

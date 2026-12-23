@@ -21,6 +21,8 @@ export const COURSES: Record<string, string> = {
 };
 /** What someone picks from, Undecided first. Undeclared is its older name: still read where it is on file, and shown as Undecided. */
 export const COURSE_OPTIONS = [['Undecided', 'Undecided'], ...Object.entries(COURSES).filter(([code]) => !['Undecided', 'Undeclared'].includes(code))].map(([code, name]) => ({ value: code, label: /^[0-9]/.test(code) ? `${code}, ${name}` : code === name ? code : `${code}, ${name}` }));
+/** Undecided stands alone: picking it clears the majors, and picking a major clears it. The latest pick is last. */
+export const settleMajors = (codes: string[]) => (codes.at(-1) === 'Undecided' ? ['Undecided'] : codes.filter(code => code !== 'Undecided'));
 
 const CLASSES = [2026, 2027, 2028, 2029, 2030];
 /** Degree and class year together, so neither half can be left out. */

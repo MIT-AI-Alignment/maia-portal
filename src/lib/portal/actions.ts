@@ -1252,6 +1252,12 @@ export const ACTIONS = {
 		return { ...d, people: d.people.map(p => (p.id === me.id ? { ...p, dismissed: [...(p.dismissed ?? []).slice(-280), key] } : p)) };
 	},
 
+	/** Take back what was said in setting up: a calendar added, or going on without a photo. */
+	undoNotice({ d, me }: Ctx, key: string): Out {
+		if (!/^(calendar:[\w-]{1,80}|photo:unavailable)$/i.test(key ?? '') || !me.dismissed?.includes(key)) return;
+		return { ...d, people: d.people.map(p => (p.id === me.id ? { ...p, dismissed: (p.dismissed ?? []).filter(one => one !== key) } : p)) };
+	},
+
 	/** Mark a notice as checked (checkedKey in notices.ts). Only the latest are kept, apart from everything else put away. */
 	checkNotice({ d, me }: Ctx, key: string): Out {
 		if (!/^seen:[a-z0-9]{1,8}-[a-z0-9]{1,8}$/.test(key ?? '') || me.dismissed?.includes(key)) return;
