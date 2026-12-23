@@ -60,6 +60,8 @@ test('topics are not asked for while they are off', () => {
 });
 
 test('once topics are on, everyone is asked for them once, and may pick none', () => {
+	assert.ok(setupSteps({ ...d, features: [{ id: 'topics', on: true }] }, { ...someone, dismissed: [] }, []).some(s => s.key === 'topics'));
+	assert.ok(!setupSteps({ ...d, features: [{ id: 'topics', on: false }] }, { ...someone, dismissed: [] }, []).some(s => s.key === 'topics'));
 	const topics = person => setupSteps(d, { ...someone, ...person }, [], true).find(s => s.key === 'topics').done;
 	assert.equal(topics({ interests: ['control'], dismissed: [] }), false);
 	assert.equal(topics({ interests: [], dismissed: [TOPICS_PICKED] }), true);
@@ -82,6 +84,8 @@ test('whoever is still setting up answers the open forecasting round too, until 
 	// Finished before it was asked for: not sent back.
 	assert.equal(step(ready), undefined);
 	assert.equal(step({ ...ready, bio: '' }).done, false);
+	// Nor when only topics, turned on later, are left.
+	assert.deepEqual(stepsLeft(setupSteps({ questions: QUESTIONS, forecasts: [] }, ready, [], true, false, open)).map(s => s.key), ['topics']);
 	// With the rest done it still holds them, until every question has an answer.
 	assert.equal(step(asked).done, false);
 	assert.equal(step(asked, answers.slice(1)).done, false);

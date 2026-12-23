@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Admin: requests for money and compute, for exec and Operations; for exec alone, the setup checks, logins, promptness, what Atlas costs and View as. Food is on each program's own Operations tab.
+	// Admin: requests for money and compute, for exec and Operations; for exec alone, the setup checks, logins, promptness, what Atlas costs, which features are on and View as. Food is on each program's own Operations tab.
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import Who from '$lib/portal/components/Who.svelte';
@@ -12,6 +12,7 @@
 	import RequestsView from './RequestsView.svelte';
 	import PromptnessView from './PromptnessView.svelte';
 	import AtlasView from './AtlasView.svelte';
+	import FeaturesView from './FeaturesView.svelte';
 	import type { Promptness } from '$lib/portal/promptness';
 
 	$: person = $me!;
@@ -29,7 +30,7 @@
 	$: logins = $db.people.filter(p => seen?.[p.id]).sort((a, b) => seen![b.id].localeCompare(seen![a.id]));
 	// How promptly each person answers Atlas and arrives to AISF sessions: exec only (promptness.ts).
 	$: prompt = ($page.data.portal as { promptness?: Record<string, Promptness> } | null)?.promptness;
-	$: tabs = [{ id: 'requests', label: 'Requests' }, ...(seesChecks(person) ? [{ id: 'checks', label: 'Checks' }] : []), ...(seen ? [{ id: 'logins', label: 'Logins' }] : []), ...(prompt ? [{ id: 'promptness', label: 'Promptness' }] : []), ...(can(person.role, 'approvals') ? [{ id: 'atlas', label: 'Atlas' }] : []), ...(viewAs ? [{ id: 'view', label: 'View as' }] : [])];
+	$: tabs = [{ id: 'requests', label: 'Requests' }, ...(seesChecks(person) ? [{ id: 'checks', label: 'Checks' }] : []), ...(seen ? [{ id: 'logins', label: 'Logins' }] : []), ...(prompt ? [{ id: 'promptness', label: 'Promptness' }] : []), ...(can(person.role, 'approvals') ? [{ id: 'atlas', label: 'Atlas' }, { id: 'features', label: 'Features' }] : []), ...(viewAs ? [{ id: 'view', label: 'View as' }] : [])];
 
 	// One example account per role, and a new member for going through setup. They belong to nobody and see only example records (worlds.ts).
 	const AS = [
@@ -92,6 +93,8 @@
 		<PromptnessView scores={prompt} />
 	{:else if tab === 'atlas'}
 		<AtlasView />
+	{:else if tab === 'features'}
+		<FeaturesView />
 	{:else if tab === 'view'}
 		<section class="p-card">
 			<header><h2>View the portal as another role</h2></header>

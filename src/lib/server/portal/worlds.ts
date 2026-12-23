@@ -31,6 +31,8 @@ const OWNED: { [K in keyof Database]: Database[K] extends unknown[] ? (row: Data
 	membership: m => ex(m.id, m.personId),
 	meetings: m => ex(m.a, m.b),
 	feedback: f => f.example === true,
+	// Switches for the whole portal: the examples have them as they stand and cannot change one.
+	features: () => false,
 	// Projects and rounds are shared rows, split field by field below.
 	projects: () => false,
 	rounds: () => false,
@@ -65,6 +67,7 @@ export function world(d: Database, examples: boolean): Database {
 	const view = out as Database;
 	// A forecasting round's questions are nobody's, so the examples have them too, to answer among themselves.
 	if (examples) view.questions = d.questions.filter(q => ex(q.authorId) || (q.round && !q.authorId));
+	view.features = d.features;
 	view.rsvps = splitMap(d.rsvps, examples);
 	view.checkins = splitMap(d.checkins, examples);
 	view.hearts = d.hearts && splitMap(d.hearts, examples);

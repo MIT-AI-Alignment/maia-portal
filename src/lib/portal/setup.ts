@@ -5,7 +5,7 @@ import { COURSES } from './courses.ts';
 import { dayKey } from './format.ts';
 import { termName } from './involvement.ts';
 import { standing, type Database, type Person } from './model.ts';
-import { INTERESTS_OPEN } from './opening.ts';
+import { featureOn } from './features.ts';
 import { memberTerm } from './reviewCycle.ts';
 import { ROUNDS, progress, type Round } from './rounds.ts';
 
@@ -36,8 +36,12 @@ export const setupRound = (d: Pick<Database, 'questions' | 'forecasts'>, person:
  * finished setting up before the round was asked for never has it, and is not sent back. */
 export const roundAsked = (round: Round) => `forecasts:${round.id}`;
 
+/** Whether someone is still setting up their account. Topics can be turned on later (features.ts), and being asked for them alone does not make
+ * someone who had finished new again, so it does not bring the round with it. */
+export const stillNew = (steps: Step[]) => stepsLeft(steps).some(step => step.key !== 'topics' && step.key !== 'forecasts');
+
 /** `keepPhoto`: the photo step stays, ticked, for someone who has just done it. Otherwise whoever has a photo is not asked. */
-export function setupSteps(d: Pick<Database, 'questions' | 'forecasts'>, person: Person, calendars: { key: string; name: string; addUrl: string }[], topics = INTERESTS_OPEN, keepPhoto = false, now = new Date()): Step[] {
+export function setupSteps(d: Pick<Database, 'questions' | 'forecasts'> & Partial<Pick<Database, 'features'>>, person: Person, calendars: { key: string; name: string; addUrl: string }[], topics = featureOn(d, 'topics'), keepPhoto = false, now = new Date()): Step[] {
 	const dismissed = new Set(person.dismissed ?? []);
 	const steps: Step[] = [
 		{ key: 'bio', title: 'Your bio', done: !!person.bio?.trim() && dismissed.has(BIO_READ), action: 'Save', confirm: BIO_READ },
@@ -49,7 +53,7 @@ export function setupSteps(d: Pick<Database, 'questions' | 'forecasts'>, person:
 		...calendars.map((c): Step => ({ key: `calendar-${c.key}`, title: `${c.name} on your Google Calendar`, done: dismissed.has(`calendar:${c.key}`), action: 'Add', href: c.addUrl, confirm: `calendar:${c.key}` }))
 	];
 	const round = setupRound(d, person, now);
-	if (!round || !(dismissed.has(roundAsked(round)) || stepsLeft(steps).length)) return steps;
+	if (!round || !(dismissed.has(roundAsked(round)) || stillNew(steps))) return steps;
 	const { done, total } = progress(d, person, round, now)!;
 	return [...steps, { key: 'forecasts', title: `${round.name} forecasts`, done: done >= total, action: done ? 'Continue' : 'Start' }];
 }

@@ -5,7 +5,7 @@
 // Two kinds of reminder:
 //  - the day before: an AISF session you facilitate, cover or attend, and a member meeting you
 //    signed up for (or, with no sign-ups and no topics, every active member). A meeting with topics is
-//    announced to the active members who picked one of them (Person.interests), with where to register, once INTERESTS_OPEN (opening.ts) is on;
+//    announced to the active members who picked one of them (Person.interests), with where to register, while Topics is on in Admin > Features;
 //  - what the portal is waiting on you for (notices.ts): the weekly form, logging project hours,
 //    requests to review, one-on-ones. New projects are left for a channel post;
 //  - a session that needs cover, to the other facilitators who could take it; that someone took it, to whoever
@@ -27,7 +27,7 @@
 import { WEEKS, WEEK_TOPICS, attended, movement, sessionOf } from './aisf.ts';
 import { running } from './activity.ts';
 import { isMeeting, seesMeetings } from './meetings.ts';
-import { INTERESTS_OPEN } from './opening.ts';
+import { featureOn } from './features.ts';
 import { TOPICS } from './topics.ts';
 import { organizersOf, photoFolder, seats, sectionPlace, signupOf, takesPhotos } from './events.ts';
 import { insider } from './opening.ts';
@@ -99,7 +99,7 @@ const weekOf = (now: Date) => Math.floor(now.getTime() / (7 * DAY));
 
 /** `seen` gives what one person may see (the server's view.ts), so their to-do list is worked out, and worded,
  * from only that. `calendar` is the events on MAIA's public calendar, which are not in the database. */
-export function reminders(d: Database, now = new Date(), seen: (person: Person) => Database = () => d, sent: ReadonlySet<string> = new Set(), calendar: PortalEvent[] = [], byInterest = INTERESTS_OPEN): Reminder[] {
+export function reminders(d: Database, now = new Date(), seen: (person: Person) => Database = () => d, sent: ReadonlySet<string> = new Set(), calendar: PortalEvent[] = [], byInterest = featureOn(d, 'topics')): Reminder[] {
 	const people = new Map(d.people.filter(p => !isExample(p.id)).map(p => [p.id, p]));
 	const out: Reminder[] = [];
 	const add = (person: Person | undefined, reminder: Omit<Reminder, 'personId'>) => {
