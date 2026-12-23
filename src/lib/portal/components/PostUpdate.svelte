@@ -5,12 +5,15 @@
 	import { fade, fly, scale } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import Avatar from './Avatar.svelte';
+	import UpdateText from './UpdateText.svelte';
 	import PostButton from './PostButton.svelte';
 	import { db, me, savePulse } from '../store';
 	import { PULSE_LENGTH } from '../pulse';
+	import { DID, NEXT, bullets, updateParts, updateText } from '../updateText';
 	import { composing, draftKey, drafts, posted } from '../updatePost';
 
-	let words = '';
+	// The three parts as typed, one bullet a line, and the update they make.
+	let about = '', did = '', next = '';
 	let problem = '';
 	let box: HTMLTextAreaElement;
 	let from: HTMLElement | null = null;
@@ -19,32 +22,38 @@
 	$: project = $db.projects.find(p => p.id === $composing?.projectId);
 	$: editing = !!$composing?.was;
 	$: opened($composing);
-	$: said = words.trim();
+	$: words = updateText({ words: about, did: bullets(did), next: bullets(next) });
 	$: used = words.length / PULSE_LENGTH;
 	$: left = PULSE_LENGTH - words.length;
-	$: ready = !!said && words !== $composing?.was;
+	$: ready = !!words && left >= 0 && words !== updateText(updateParts($composing?.was ?? ''));
 	// A project only exec or its own people can see is not in everyone's feed.
 	$: hidden = project?.visibility === 'exec' || project?.visibility === 'private';
 
 	async function opened(now: typeof $composing) {
 		if (!now) return;
 		from = document.activeElement as HTMLElement | null;
-		words = drafts.get(draftKey(now)) ?? now.was;
+		const parts = updateParts(drafts.get(draftKey(now)) ?? now.was);
+		about = parts.words;
+		did = parts.did.join('\n');
+		next = parts.next.join('\n');
 		problem = '';
 		await tick();
 		box?.focus();
-		box?.setSelectionRange(words.length, words.length);
-		grow();
+		box?.setSelectionRange(about.length, about.length);
 	}
-	function grow() {
-		if (!box) return;
-		box.style.height = 'auto';
-		box.style.height = `${box.scrollHeight}px`;
+	/** A box as tall as what is in it. */
+	function grow(node: HTMLTextAreaElement, _text: string) {
+		const fit = () => {
+			node.style.height = 'auto';
+			// Nothing has a height until the pop-up is on screen.
+			if (node.scrollHeight) node.style.height = `${node.scrollHeight}px`;
+		};
+		tick().then(fit);
+		return { update: () => tick().then(fit) };
 	}
-	function typed() {
-		if ($composing) drafts.set(draftKey($composing), words);
-		grow();
-	}
+	const typed = () => {
+		if ($composing) drafts.set(draftKey($composing), updateText({ words: about, did: bullets(did), next: bullets(next) }));
+	};
 	function close() {
 		composing.set(null);
 		from?.focus();
@@ -78,15 +87,17 @@
 				<Avatar id={$me.id} name={$me.name} />
 				<div class="field">
 					<span class="to"><i class="fa-solid {hidden ? 'fa-lock' : 'fa-earth-americas'}" aria-hidden="true"></i>{hidden ? 'Only people who can see this project' : 'Everyone’s Home feed'}</span>
-					<textarea bind:this={box} bind:value={words} on:input={typed} maxlength={PULSE_LENGTH} rows="4" aria-label="Your update" placeholder="What got done, and what’s next?"></textarea>
+					<textarea class="about" bind:this={box} bind:value={about} on:input={typed} use:grow={about} maxlength={PULSE_LENGTH} rows="3" aria-label="Your update" placeholder="Two or three sentences, starting with “We”"></textarea>
+					<label><span>{DID}</span><textarea bind:value={did} on:input={typed} use:grow={did} maxlength={PULSE_LENGTH} rows="3" placeholder="One per line"></textarea></label>
+					<label><span>{NEXT}</span><textarea bind:value={next} on:input={typed} use:grow={next} maxlength={PULSE_LENGTH} rows="2" placeholder="One per line"></textarea></label>
 				</div>
 			</div>
-			{#if said}
+			{#if words}
 				<div class="look" transition:fade={{ duration: 140 }}>
 					<span class="p-small p-muted">How it looks in the feed</span>
 					<div class="card">
 						<Avatar small id={$me.id} name={$me.name} />
-						<div><div class="p-small p-muted"><span class="name">{$me.name}</span>, project update, just now</div><strong>{project.name}</strong><p>{said}</p></div>
+						<div><div class="p-small p-muted"><span class="name">{$me.name}</span>, project update, just now</div><strong>{project.name}</strong><UpdateText text={words} /></div>
 					</div>
 				</div>
 			{/if}
@@ -125,14 +136,17 @@
 	.field { min-width: 0; }
 	.to { display: inline-flex; align-items: center; gap: 7px; padding: 3px 11px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--maia-accent) 60%, transparent); font-size: 13px; font-weight: 600; color: var(--maia-accent); }
 	.to i { font-size: 12px; }
-	textarea { display: block; width: 100%; min-height: 132px; margin-top: 10px; padding: 0; border: 0; outline: 0; box-shadow: none; resize: none; overflow: hidden; background: transparent; color: inherit; font: inherit; font-size: 19px; line-height: 1.45; }
+	label { display: block; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--maia-border); }
+	label span { font-size: 13px; font-weight: 600; color: var(--maia-muted); }
+	textarea { display: block; width: 100%; margin-top: 4px; padding: 0; border: 0; outline: 0; box-shadow: none; resize: none; overflow: hidden; background: transparent; color: inherit; font: inherit; font-size: 16px; line-height: 1.5; min-height: 48px; }
+	.about { margin-top: 10px; min-height: 81px; font-size: 18px; }
 	textarea:focus { outline: 0; border: 0; box-shadow: none; }
 	textarea::placeholder { color: var(--maia-muted); opacity: 1; }
 	.look { padding: 4px 18px 12px 70px; }
 	.card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; margin-top: 6px; padding: 14px; max-height: 190px; overflow-y: auto; border: 1px solid var(--maia-border); border-radius: 12px; }
 	.card strong { font-weight: 600; }
 	.card .name { color: var(--maia-accent); }
-	.card p { margin: 4px 0 0; white-space: pre-line; overflow-wrap: anywhere; font-size: 14.5px; }
+	.card :global(.update) { margin-top: 4px; font-size: 14.5px; }
 	form > .p-error { margin: 0; padding: 0 18px 10px 70px; }
 	footer { display: flex; align-items: center; gap: 14px; padding: 12px 16px 12px 18px; border-top: 1px solid var(--maia-border); }
 	.note { flex: 1; min-width: 0; }

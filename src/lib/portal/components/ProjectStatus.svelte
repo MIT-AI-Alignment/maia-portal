@@ -5,6 +5,7 @@
 	import Heart from './Heart.svelte';
 	import DueMark from './DueMark.svelte';
 	import PostButton from './PostButton.svelte';
+	import UpdateText from './UpdateText.svelte';
 	import UpdatesDoc from './UpdatesDoc.svelte';
 	import { write } from '../updatePost';
 	import { shortDay } from '../format';
@@ -46,7 +47,7 @@
 				<li>
 					<span class="when" title={item.term ? undefined : `Due ${shortDay(item.due)}`}>{pulseName(item)}</span>
 						<div class="what">
-							<p>{item.text}</p>
+							<UpdateText text={item.text} />
 							<span class="by p-small p-muted">{#if item.by}<Who id={item.by} />{/if}{#if writes}<button type="button" class="p-link undo" title="Change this update" on:click={() => write(project, item.due, item.text)}>Edit</button>{/if}<Heart {project} {item} /></span>
 						</div>
 				</li>
@@ -67,7 +68,7 @@
 	li { display: flex; align-items: baseline; gap: 12px; }
 	.when { flex: none; width: var(--dates); font-size: 13px; font-weight: 600; color: var(--maia-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 	.what { flex: 1; min-width: 0; }
-	.what p { margin: 0; max-width: 72ch; white-space: pre-line; overflow-wrap: anywhere; }
+	.what > :global(.update) { max-width: 72ch; }
 	.by { display: inline-flex; align-items: center; gap: 10px; margin-top: 3px; }
 	.undo { color: var(--maia-accent); }
 	.p-empty { margin: 0; }

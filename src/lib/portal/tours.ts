@@ -29,7 +29,7 @@ export const TOURS: Tour[] = [
 		id: 'activity', on: (path, search) => path === '/portal/projects/' && search.get('view') === 'activity',
 		steps: [
 			{ at: '[data-tour="status"]', title: 'Updates', text: 'Every project’s written updates, two sets a month. Press the heart on one you like.' },
-			{ at: '.p-main .p-tabs', title: 'Tabs', text: 'Projects lists the projects. Summary is this page. Recent is everything logged, newest first.' }
+			{ at: '.p-main .p-tabs', title: 'Tabs', text: 'Projects lists the projects. Updates is this page. Recent is everything logged, newest first.' }
 		]
 	},
 	{

@@ -100,7 +100,7 @@ export function pulseEvents(projects: Project[], person: Person, now = new Date(
 }
 
 export type FeedItem = { project: Project; item: Pulse };
-/** Every update this person can read, newest first. A term's recaps are on the Summary tab, not here. */
+/** Every update this person can read, newest first. A term's recaps are on the Updates tab, not here. */
 export const pulseFeed = (projects: Project[], person: Person): FeedItem[] =>
 	projects.filter(p => p.status === 'active' && listsProject(p, person)).flatMap(project => (project.pulse ?? []).filter(item => !item.term).map(item => ({ project, item })))
 		.sort((a, b) => b.item.at.localeCompare(a.item.at));

@@ -2,6 +2,7 @@
 	// Every written project update (pulse.ts) as a card, by the half of the month it is about, newest first, with each term's recaps
 	// under the term's name. Beside a half that is late or due soon are the projects still to write theirs.
 	import Avatar from '$lib/portal/components/Avatar.svelte';
+	import UpdateText from '$lib/portal/components/UpdateText.svelte';
 	import Heart from '$lib/portal/components/Heart.svelte';
 	import UpdatesDoc from '$lib/portal/components/UpdatesDoc.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
@@ -13,10 +14,10 @@
 	import { db, me, peopleById } from '$lib/portal/store';
 
 	const STEP = 4;
-	/** The faces on a card: the project's leads, or the others on it when it has no lead. */
-	const FACES = 4;
-	const faces = (project: Project) => (project.leadIds.length ? project.leadIds : project.contributorIds).slice(0, FACES).map(id => ({
-		id, name: $peopleById.get(id)?.name ?? 'Someone', role: project.leadIds.length ? 'Lead' : 'Contributor'
+	/** The faces on a card: the project's leads, then its contributors. */
+	const FACES = 9;
+	const faces = (project: Project) => [...new Set([...project.leadIds, ...project.contributorIds])].map(id => ({
+		id, name: $peopleById.get(id)?.name ?? 'Someone', role: project.leadIds.includes(id) ? 'lead' : 'contributor'
 	}));
 	function peek(event: MouseEvent, id: string) {
 		const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
@@ -69,14 +70,13 @@
 				<ul>
 					{#each cards as { project, item } (project.id + item.due)}
 						{@const key = project.id + item.due}
+						{@const crew = faces(project)}
 						<li class="p-card">
-							<div class="top">
-								<h3><i class={project.icon} aria-hidden="true"></i><a class="p-cut" href="/portal/projects/{project.id}/#status" title="Open the updates of {project.name}">{project.name}</a></h3>
-								<span class="faces">{#each faces(project) as { id, name, role } (id)}<button type="button" class="face" data-peek-person={id} aria-haspopup="dialog" aria-label="{name}, {role.toLowerCase()}" title="{name}, {role.toLowerCase()}" on:click|stopPropagation={event => peek(event, id)}><Avatar {id} {name} /></button>{/each}</span>
-							</div>
-							<p class="words" class:cut={!open.has(key)} use:measure={key}>{open.has(key) ? item.text : item.text.replace(/\n\s*\n/g, '\n')}</p>
+							<h3><i class={project.icon} aria-hidden="true"></i><a class="p-cut" href="/portal/projects/{project.id}/#status" title="Open the updates of {project.name}">{project.name}</a></h3>
+							{#if crew.length}<div class="faces">{#each crew.slice(0, FACES) as { id, name, role }, i (id)}<button type="button" class="face" class:after={role === 'contributor' && crew[i - 1]?.role === 'lead'} data-peek-person={id} aria-haspopup="dialog" aria-label="{name}, {role}" title="{name}, {role}" on:click|stopPropagation={event => peek(event, id)}><Avatar {id} {name} /></button>{/each}{#if crew.length > FACES}<span class="p-small p-muted" title={crew.slice(FACES).map(one => one.name).join(', ')}>+{crew.length - FACES}</span>{/if}</div>{/if}
+							<div class="words" class:cut={!open.has(key)} class:over={long.has(key)} use:measure={key}><UpdateText text={item.text} /></div>
 							{#if long.has(key) && !open.has(key)}<button type="button" class="p-link p-small whole" title="Show the whole update" on:click={() => (open = new Set([...open, key]))}>Read more</button>{/if}
-							<div class="foot">{#if item.by}{#if !faces(project).some(one => one.id === item.by)}<Avatar small id={item.by} name={$peopleById.get(item.by)?.name ?? ''} />{/if}<span class="who p-small"><Who id={item.by} /></span>{/if}{#if project.facts?.doc}<UpdatesDoc href={project.facts.doc} name={project.name} />{/if}<Heart {project} {item} /></div>
+							<div class="foot">{#if item.by}{#if !crew.slice(0, FACES).some(one => one.id === item.by)}<Avatar small id={item.by} name={$peopleById.get(item.by)?.name ?? ''} />{/if}<span class="who p-small"><Who id={item.by} /></span>{/if}{#if project.facts?.doc}<UpdatesDoc href={project.facts.doc} name={project.name} />{/if}<Heart {project} {item} /></div>
 						</li>
 					{/each}
 				</ul>
@@ -99,14 +99,16 @@
 	li { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px; }
 	/* Set like a project's name on its card. */
 	h3 { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0; font-family: inherit; font-size: 15px; font-weight: 600; letter-spacing: normal; text-transform: none; }
-	.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; }
-	.faces { flex: none; display: inline-flex; gap: 4px; }
+	.faces { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+	/* A little room between the leads and the contributors. */
+	.after { margin-left: 8px; }
 	.face { display: inline-flex; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
 	h3 i { flex: none; width: 16px; font-size: 14px; text-align: center; color: var(--maia-accent); }
 	h3 a { color: inherit; transition: color 140ms ease; }
 	h3 a:hover { color: var(--maia-accent); }
-	.words { margin: 0; font-size: 15px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
-	.cut { display: -webkit-box; -webkit-line-clamp: 8; line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden; }
+	.words { font-size: 15px; }
+	.cut { max-height: 420px; overflow: hidden; }
+	.cut.over { mask-image: linear-gradient(#000 calc(100% - 48px), transparent); }
 	.whole { align-self: flex-start; }
 	.foot > :global(a) { margin-left: 8px; }
 	.foot > :global(a:first-child) { margin-left: 0; }

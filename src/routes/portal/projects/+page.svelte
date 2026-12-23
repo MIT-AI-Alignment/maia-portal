@@ -7,7 +7,7 @@
 	// Every project you may see, as cards. Anyone here can propose one; an exec approves it.
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
-	import Summary from './Summary.svelte';
+	import Updates from './Updates.svelte';
 	import Recent from './Recent.svelte';
 	import { askToJoin, db, me, peopleById, proposeProject, reviewProject } from '$lib/portal/store';
 	import { TERM, can, type Project } from '$lib/portal/model';
@@ -22,7 +22,7 @@
 	$: person = $me!;
 	// Two views of the same work: the projects themselves and what is being logged on them.
 	// Fellows are not sent hours or logged work, so their second view is every project's updates alone.
-	$: VIEWS = allowed ? [{ id: '', label: 'Projects' }, { id: 'activity', label: 'Summary' }, { id: 'recent', label: 'Recent' }] : [{ id: '', label: 'Projects' }, { id: 'activity', label: 'Updates' }];
+	$: VIEWS = allowed ? [{ id: '', label: 'Projects' }, { id: 'activity', label: 'Updates' }, { id: 'recent', label: 'Recent' }] : [{ id: '', label: 'Projects' }, { id: 'activity', label: 'Updates' }];
 	$: view = VIEWS.find(item => item.id === $page.url.searchParams.get('view'))?.id ?? '';
 	const show = (id: string) => goto(id ? `?view=${id}` : '/portal/projects/', { noScroll: true, keepFocus: true });
 	$: allowed = can(person.role, 'projects');
@@ -84,7 +84,7 @@
 	</div>
 
 	{#if view === 'activity'}
-		<Summary />
+		<Updates />
 	{:else if view === 'recent'}
 		<Recent />
 	{:else}

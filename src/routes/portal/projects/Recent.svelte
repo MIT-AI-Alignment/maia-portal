@@ -13,6 +13,7 @@
 	import { heartOf, listsProject } from '$lib/portal/projects';
 	import { halfFor, halfName } from '$lib/portal/pulse';
 	import { db, me, peopleById } from '$lib/portal/store';
+	import { updateParts } from '$lib/portal/updateText';
 
 	type Line = Pick<LogEntry, 'id' | 'authorId' | 'date' | 'at' | 'hours' | 'text' | 'status'> & { project: Project; update?: Pulse };
 
@@ -22,8 +23,13 @@
 	// Starting over at the top when what is listed changes.
 	$: project, who, (shown = STEP);
 
+	/** Its sentences, or its bullets when it has none. */
+	const said = (text: string) => {
+		const { words, did, next } = updateParts(text);
+		return words || [...did, ...next].join('. ');
+	};
 	$: written = $db.projects.filter(p => p.status === 'active').flatMap(p => (p.pulse ?? []).filter(item => !item.term).map((update): Line => ({
-		id: `pulse-${update.due}`, authorId: update.by, date: dayKey(update.at), at: update.at, hours: 0, text: update.text, project: p, update
+		id: `pulse-${update.due}`, authorId: update.by, date: dayKey(update.at), at: update.at, hours: 0, text: said(update.text), project: p, update
 	})));
 	$: all = $me ? [...(feed($db) as Line[]), ...written].filter(line => listsProject(line.project, $me!)).sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at)) : [];
 	$: lines = all.filter(line => (!project || line.project.id === project) && (!who || line.authorId === who));

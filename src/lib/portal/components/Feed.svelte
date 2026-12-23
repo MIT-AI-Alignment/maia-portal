@@ -5,6 +5,7 @@
 	import { onMount, tick } from 'svelte';
 	import { browser } from '$app/environment';
 	import Avatar from './Avatar.svelte';
+	import UpdateText from './UpdateText.svelte';
 	import Heart from './Heart.svelte';
 	import Who from './Who.svelte';
 	import { canSee, db, live, peopleById } from '../store';
@@ -95,7 +96,6 @@
 	/** How many attended, or for an event nobody counted, how many had said they were going. */
 	const came = ({ came, going }: PastEvent) =>
 		came ? `${came.about && typeof came.count === 'number' ? 'About ' : ''}${came.count} ${came.checked ? 'checked in' : 'attended'}` : going ? `${going} RSVPed` : '';
-	const paragraphs = (text: string) => text.split(/\n\s*\n/).map(part => part.trim()).filter(Boolean);
 	/** A question's median, and what this person said. */
 	const said = (id: string, all: typeof $db.forecasts) => {
 		const on = all.filter(f => f.questionId === id);
@@ -114,7 +114,7 @@
 						<div class="kind"><i class={entry.project.icon} aria-hidden="true"></i><span>Project update</span><time datetime={entry.at}>{ago(entry.at)}</time></div>
 						<h3><a href="/portal/projects/{entry.project.id}/#status" title="Open the updates of {entry.project.name}">{entry.project.name}</a></h3>
 						<div class="by"><Avatar small id={entry.item.by} name={$peopleById.get(entry.item.by)?.name ?? ''} /><Who id={entry.item.by} /></div>
-						{#each paragraphs(entry.item.text) as part}<p>{part}</p>{/each}
+						<UpdateText text={entry.item.text} />
 						<div class="acts"><Heart project={entry.project} item={entry.item} /></div>
 					</div>
 				</li>

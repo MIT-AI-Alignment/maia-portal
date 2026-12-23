@@ -164,3 +164,14 @@ test('a term’s recap is hearted like an update, and leaves the dates and the f
 	assert.equal(of(ACTIONS.setProjectFacts(ctx(lead), project.id, { doc })).facts.doc, doc);
 	assert.equal(typeof ACTIONS.setProjectFacts(ctx(lead), project.id, { doc: 'https://example.com/document/d/abcdefghijklmnop' }), 'string');
 });
+
+test('an update’s sentences and bullets are kept in its plain text and read back the same', async () => {
+	const { bullets, updateParts, updateText } = await import('../src/lib/portal/updateText.ts');
+	const parts = { words: 'We ran eight weeks.\n\nMost people stayed.', did: ['Wrote the guides', 'Cut two readings - both long'], next: ['Pick a new week 7'] };
+	assert.deepEqual(updateParts(updateText(parts)), parts);
+	assert.deepEqual(updateParts('Booked a room.'), { words: 'Booked a room.', did: [], next: [] });
+	assert.deepEqual(updateParts("We met.\n\nWhat we did\n- One\n\nWhat's next\n* Two"), { words: 'We met.', did: ['One'], next: ['Two'] }, 'either apostrophe');
+	assert.deepEqual(bullets('- one\n\n• two\n three '), ['one', 'two', 'three']);
+	const text = updateText(parts);
+	assert.equal(of(save(all, lead, '2027-01-20', '2027-01-21', text, '')).pulse[0].text, text, 'saving keeps the lines');
+});
