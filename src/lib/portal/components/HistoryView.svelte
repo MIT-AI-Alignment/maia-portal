@@ -1,34 +1,31 @@
 <script lang="ts">
-	// One person's history as a timeline, newest term first: this term's fellowship,
-	// facilitating, member meetings and projects, then what the records hold from before.
+	// One person's history as a timeline, newest term first: the programs they took part in or ran
+	// (AISF, member meetings, reading groups) and the events they were at. Projects and roles are not listed.
 	// Each entry is a few lines; clicking one with more behind it opens it to show all of it.
 	// Shown as the History tab of the Account page.
 	import { slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { page } from '$app/stores';
 	import Who from '$lib/portal/components/Who.svelte';
-	import Spark from '$lib/portal/components/Spark.svelte';
-	import ActivityStream from '$lib/portal/components/ActivityStream.svelte';
 	import { db, me, peopleById } from '$lib/portal/store';
-	import { ROLES, TERM, can, isAffiliate, standing, type LogEntry, type PortalEvent, type Project } from '$lib/portal/model';
-	import { SESSION_HOURS, activity, hours, lastWeeks, weekly } from '$lib/portal/activity';
+	import { TERM, can, standing, type PortalEvent } from '$lib/portal/model';
+	import { SESSION_HOURS } from '$lib/portal/activity';
 	import { WEEK_TOPICS } from '$lib/portal/aisf';
-	import { facilitated, fellowWeeks, pastAisf, rank, roleTerms, shortTerm, termOf } from '$lib/portal/history';
-	import { MEETINGS_PER_MONTH, lastMonths, monthRecord } from '$lib/portal/meetings';
-	import { onProject, placeLine } from '$lib/portal/projects';
-	import { WEEKDAYS, ago, clock, dayKey, shortDay } from '$lib/portal/format';
+	import { facilitated, fellowWeeks, pastAisf, rank, shortTerm, termOf } from '$lib/portal/history';
+	import { MEETINGS_PER_MONTH, isMeeting, lastMonths, monthRecord } from '$lib/portal/meetings';
+	import { onProject } from '$lib/portal/projects';
+	import { WEEKDAYS, clock, dayKey, shortDay } from '$lib/portal/format';
 
 	const STATUS = { present: 'Attended', makeup: 'Make-up', excused: 'Absent', absent: 'Absent', unmarked: 'Not marked', upcoming: 'Upcoming' };
 	const MONTH = new Intl.DateTimeFormat('en-US', { month: 'long', timeZone: 'UTC' });
 	const monthName = (key: string) => MONTH.format(new Date(key + '-15T12:00:00Z'));
 	const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-	const weeksBack = lastWeeks(8, dayKey(new Date()));
 
 	type Entry = {
 		id: string; term: string; icon: string; title: string; meta?: string; lines: string[];
-		href?: string; go?: string; bars?: number[];
+		href?: string; go?: string;
 		weeks?: ReturnType<typeof fellowWeeks>; cohorts?: ReturnType<typeof facilitated>; months?: ReturnType<typeof monthRecord>[];
-		log?: (LogEntry & { project: Project })[]; events?: PortalEvent[];
+		events?: PortalEvent[];
 	};
 
 	$: reader = $me!;
@@ -36,15 +33,16 @@
 	const other = undefined as typeof reader | undefined;
 	$: person = other ?? reader;
 	$: self = person.id === reader.id;
-	// Attendance goes to the person themselves and to organizers; logbooks to everyone with Projects.
+	// Attendance goes to the person themselves and to organizers.
 	$: marks = self || can(reader.role, 'register');
-	$: jobs = can(reader.role, 'jobs');
 	$: calendar = ($page.data.calendar ?? []) as PortalEvent[];
 
-	$: entries = build($db, person, marks, jobs, calendar);
-	function build(d: typeof $db, p: typeof person, seesMarks: boolean, seesLogs: boolean, extra: PortalEvent[]): Entry[] {
+	$: entries = build($db, person, marks, calendar);
+	function build(d: typeof $db, p: typeof person, seesMarks: boolean, extra: PortalEvent[]): Entry[] {
 		const list: Entry[] = [];
 		const now = TERM.label;
+		// Events on MAIA's shared calendars are not in the database; check-ins at them are.
+		const all = [...new Map([...extra, ...d.events].map(event => [event.id, event])).values()];
 		const names = (ids: string[]) => ids.map(id => d.people.find(item => item.id === id)?.name ?? '').filter(Boolean).join(' and ');
 
 		const cohort = d.cohorts.find(c => c.id === p.cohortId);
@@ -76,7 +74,7 @@
 		}
 
 		if (p.role !== 'fellow' && seesMarks) {
-			const months = lastMonths(4).map(month => monthRecord(d, p.id, month, [...d.events, ...extra]));
+			const months = lastMonths(4).map(month => monthRecord(d, p.id, month, all));
 			const [current] = months;
 			const last = months.flatMap(month => month.events).filter(event => (d.checkins[event.id] ?? []).includes(p.id)).sort((a, b) => b.start.localeCompare(a.start))[0];
 			list.push({
@@ -86,34 +84,24 @@
 			});
 		}
 
-		if (seesLogs) {
-			// Busiest first.
-			const total = (project: Project) => hours(activity(d, project).filter(entry => entry.authorId === p.id));
-			for (const project of d.projects.filter(item => item.status === 'active' || item.status === 'closed').sort((a, b) => total(b) - total(a) || a.name.localeCompare(b.name))) {
-				const log = activity(d, project).filter(entry => entry.authorId === p.id).sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at));
-				const place = onProject(project, p.id) ? placeLine(project, p.id) : log.length ? 'Earlier contributor' : '';
-				if (!place) continue;
-				const worked = log.filter(entry => !entry.status);
-				const live = project.status === 'active' && onProject(project, p.id);
+		const went = all.filter(event => event.source !== 'aisf' && (d.checkins[event.id] ?? []).includes(p.id)).sort((a, b) => b.start.localeCompare(a.start));
+		const termsOf = (events: PortalEvent[]) => [...new Set(events.map(event => termOf(dayKey(event.start)) || now))];
+		const during = (events: PortalEvent[], when: string) => events.filter(event => (termOf(dayKey(event.start)) || now) === when);
+		const recent = (events: PortalEvent[]) => events.slice(0, 2).map(event => `${shortDay(event.start)}: ${event.title}`);
+
+		// Programs other than AISF and member meetings, such as a reading group, with the sessions they were checked in at.
+		const programs = d.projects.filter(item => item.tool === 'activity' && item.status !== 'proposed');
+		for (const program of programs) {
+			const sessions = went.filter(event => event.projectId === program.id);
+			const live = program.status === 'active' && onProject(program, p.id);
+			for (const when of new Set([...(live ? [now] : []), ...termsOf(sessions)])) {
+				const events = during(sessions, when);
 				list.push({
-					id: `project:${project.id}`, term: live ? now : termOf(worked[0]?.date ?? project.createdAt) || now, icon: project.icon, title: project.name, meta: `${hours(log)} h`,
-					lines: [
-						`${place}${project.inactiveIds.includes(p.id) ? ', inactive' : ''}${project.status === 'closed' ? ', archived' : ''}`,
-						worked[0] ? `${shortDay(worked[0].date)}: ${worked[0].text}` : 'Nothing logged yet',
-						worked.length > 1 ? `${plural(worked.length, 'entry').replace('entrys', 'entries')}, the first ${shortDay(worked.at(-1)?.date ?? '')}` : ''
-					].filter(Boolean),
-					href: `/portal/projects/${project.id}/`, go: 'Go to project page', bars: live ? weekly(log, weeksBack) : undefined,
-					log: log.map(entry => ({ ...entry, project }))
+					id: `program:${program.id}:${when}`, term: when, icon: program.icon, title: program.name, meta: events.length ? plural(events.length, 'session') : '',
+					lines: [program.leadIds.includes(p.id) ? 'Facilitator' : 'Participant', ...recent(events)],
+					href: `/portal/projects/${program.id}/`, go: 'Go to program page', events
 				});
 			}
-		}
-
-		if (p.role !== 'fellow' || p.titles?.length) {
-			const terms = roleTerms(p).find(line => line.what === ROLES[p.role].label)?.when ?? '';
-			list.push({
-				id: 'role', term: now, icon: 'fa-solid fa-id-badge', title: p.titles?.join(', ') || ROLES[p.role].label,
-				lines: [isAffiliate(p.role, standing(p)) ? `Affiliate, past ${ROLES[p.role].label.toLowerCase()}` : `${ROLES[p.role].label}${terms ? `, ${terms}` : ''}${standing(p) === 'inactive' ? ', inactive' : standing(p) === 'alum' ? ', alum' : ''}`]
-			});
 		}
 
 		for (const [index, item] of pastAisf(p).entries()) {
@@ -123,23 +111,18 @@
 				lines: [item.cohort ? `Cohort: ${item.cohort}` : '', count ? `${plural(count, 'session')} attended${item.weeks?.length ? `, weeks ${item.weeks.join(', ')}` : ''}` : ''].filter(Boolean)
 			});
 		}
-		for (const [index, item] of (p.history ?? []).filter(line => !/AISF|fellowship/i.test(line.what) && line.when).entries()) {
-			list.push({ id: `was:${index}`, term: item.when ?? '', icon: 'fa-solid fa-id-badge', title: item.what, lines: [] });
-		}
-
-		const went = Object.entries(d.checkins).filter(([, people]) => people.includes(p.id)).flatMap(([id]) => d.events.filter(event => event.id === id));
-		const byTerm = new Map<string, PortalEvent[]>();
-		for (const event of went) byTerm.set(termOf(dayKey(event.start)) || now, [...(byTerm.get(termOf(dayKey(event.start)) || now) ?? []), event]);
-		for (const [when, events] of byTerm) {
-			const sorted = events.sort((a, b) => b.start.localeCompare(a.start));
-			list.push({ id: `events:${when}`, term: when, icon: 'fa-solid fa-calendar-check', title: 'Events attended', meta: `${sorted.length}`, lines: sorted.slice(0, 2).map(event => `${shortDay(event.start)}: ${event.title}`), events: sorted });
+		// Member meetings and programs have entries of their own.
+		const events = went.filter(event => !isMeeting(event) && !programs.some(program => program.id === event.projectId));
+		for (const when of termsOf(events)) {
+			const those = during(events, when);
+			list.push({ id: `events:${when}`, term: when, icon: 'fa-solid fa-calendar-check', title: 'Events attended', meta: `${those.length}`, lines: recent(those), events: those });
 		}
 		return list;
 	}
 
 	$: terms = [...new Set(entries.map(item => item.term))].sort((a, b) => rank(b) - rank(a));
 	// A card opens if there is more to show or somewhere to go from it.
-	const more = (item: Entry) => !!(item.href || item.weeks?.length || item.cohorts?.length || item.months?.length || (item.log?.length ?? 0) > 1 || (item.events?.length ?? 0) > 2);
+	const more = (item: Entry) => !!(item.href || item.weeks?.length || item.cohorts?.length || item.months?.length || (item.events?.length ?? 0) > 2);
 
 	let open: string[] = [];
 	const toggle = (id: string) => (open = open.includes(id) ? open.filter(item => item !== id) : [...open, id]);
@@ -163,7 +146,6 @@
 											<span class="head"><span class="name">{item.title}</span>{#if item.meta}<span class="p-num meta">{item.meta}</span>{/if}</span>
 											{#each item.lines as line}<span class="line-of">{line}</span>{/each}
 										</span>
-										{#if item.bars}<Spark values={item.bars} label="Hours on {item.title}" />{/if}
 									</button>
 								{:else}
 									<div class="top">
@@ -212,9 +194,7 @@
 													</li>
 												{/each}
 											</ul>
-										{:else if item.log}
-											<ActivityStream entries={item.log} named={false} step={15} />
-										{:else if item.events}
+										{:else if item.events?.length}
 											<ul class="rows">{#each item.events as event (event.id)}<li><span>{event.title}</span><span class="p-muted">{shortDay(event.start)}</span></li>{/each}</ul>
 										{/if}
 									</div>
@@ -272,6 +252,5 @@
 		.linked .line-of:last-child { padding-right: 0; }
 		/* The count drops under the name rather than squeezing it onto two lines. */
 		.head { flex-direction: column; gap: 0; }
-		.top :global(.spark) { display: none; }
 	}
 </style>

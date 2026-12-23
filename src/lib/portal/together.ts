@@ -1,5 +1,5 @@
 // What two people have done together at MAIA, for the foot of a profile: the AISF sessions both were at, the events both
-// were checked in at, projects both are on, and one-on-ones. Worked out on the server (api/together), since most people are not
+// were checked in at, and the programs both are in. Projects are left out. Worked out on the server (api/together), since most people are not
 // sent who else was at a session. Only what both were at is given, so nobody learns where someone went without them.
 import { WEEKS, WEEK_TOPICS, attended, sessionOf } from './aisf.ts';
 import { running } from './activity.ts';
@@ -16,7 +16,7 @@ export type SharedItem = { text: string; at?: string };
 /** One thing they share in a term. `note` is each one's part in it, `weeks` which sessions of an earlier term the records hold, `met` how many
  * of them both came to. Without items or weeks there is no attendance on record, and the line says nothing about it. */
 export type Shared = { when: string; what: string; note?: string; weeks?: string; met?: number; items: SharedItem[] };
-type Data = Pick<Database, 'people' | 'cohorts' | 'forms' | 'register' | 'events' | 'checkins' | 'projects' | 'meetings'>;
+type Data = Pick<Database, 'people' | 'cohorts' | 'forms' | 'register' | 'events' | 'checkins' | 'projects'>;
 
 const first = (person: Pick<Person, 'name'>) => person.name.split(' ')[0];
 
@@ -103,11 +103,11 @@ export function sharedPast(mine: PastLine[], theirs: PastLine[], other: Pick<Per
 }
 
 /** `calendar` is the events on MAIA's shared calendars, which are not in the database; check-ins at them are. `past` comes from `sharedPast`. */
-export function together(d: Data, meId: string, otherId: string, calendar: PortalEvent[] = [], past: Shared[] = [], now = new Date(), held = sessionsHeld(d, now)): Shared[] {
+export function together(d: Data, meId: string, otherId: string, calendar: PortalEvent[] = [], past: Shared[] = [], now = new Date()): Shared[] {
 	const me = d.people.find(p => p.id === meId), other = d.people.find(p => p.id === otherId);
 	if (!me || !other || me === other) return [];
 	const both = (ids: string[] = []) => ids.includes(me.id) && ids.includes(other.id);
-	const lines = [...aisfNow(d, held, me, other), ...aisfBefore(me, other), ...past];
+	const lines = [...aisfNow(d, sessionsHeld(d, now), me, other), ...aisfBefore(me, other), ...past];
 
 	const add = (when: string, what: string, note: string | undefined, item?: SharedItem) => {
 		let line = lines.find(one => one.when === when && one.what === what);
@@ -118,22 +118,18 @@ export function together(d: Data, meId: string, otherId: string, calendar: Porta
 		line.items = line.items.filter(one => one.at || one.text.toLowerCase() !== item.text.toLowerCase());
 		line.items.push(item);
 	};
-	// A program's sessions and a project's own go under its name; everything else under what kind of event it was.
+	// A program's sessions go under its name; everything else under what kind of event it was.
 	const events = [...new Map([...calendar, ...d.events].map(event => [event.id, event])).values()]
 		.filter(event => event.source !== 'aisf' && event.start <= now.toISOString() && both(d.checkins[event.id]))
 		.sort((a, b) => b.start.localeCompare(a.start));
 	for (const event of events) {
-		const project = isMeeting(event) ? undefined : d.projects.find(p => p.id === event.projectId && (p.tool === 'activity' || event.invite));
-		add(termCode(dayKey(event.start)), isMeeting(event) ? 'Member meetings' : project?.name ?? 'Events', undefined, { text: event.title, at: event.start });
+		const program = isMeeting(event) ? undefined : d.projects.find(p => p.id === event.projectId && p.tool === 'activity');
+		add(termCode(dayKey(event.start)), isMeeting(event) ? 'Member meetings' : program?.name ?? 'Events', undefined, { text: event.title, at: event.start });
 	}
-	for (const meeting of d.meetings) {
-		if (meeting.status === 'confirmed' && meeting.at && meeting.at <= now.toISOString() && both([meeting.a, meeting.b])) add(termCode(dayKey(meeting.at)), 'One-on-ones', undefined, { text: meeting.place || 'One-on-one', at: meeting.at });
-	}
-	for (const project of d.projects) {
-		// Facilitating is told by the cohorts above; that everyone who facilitates is on one project says nothing more.
-		if (project.status !== 'active' || project.tool === 'aisf' || !onProject(project, me.id) || !onProject(project, other.id)) continue;
-		const leads = (id: string) => project.leadIds.includes(id);
-		add(shortTerm(TERM.label), project.name, parts(leads(me.id), leads(other.id), other, project.tool === 'activity' ? 'Both took part' : 'Both on the project', project.tool === 'activity' ? 'led' : 'lead').replace(/^(?!You)(\S+) lead$/, '$1 leads'));
+	for (const program of d.projects) {
+		if (program.tool !== 'activity' || program.status !== 'active' || !onProject(program, me.id) || !onProject(program, other.id)) continue;
+		const leads = (id: string) => program.leadIds.includes(id);
+		add(shortTerm(TERM.label), program.name, parts(leads(me.id), leads(other.id), other, 'Both took part', 'led'));
 	}
 	for (const line of lines) line.items.sort((a, b) => (b.at ?? '').localeCompare(a.at ?? ''));
 	return lines.sort((a, b) => rank(b.when) - rank(a.when));
@@ -141,16 +137,3 @@ export function together(d: Data, meId: string, otherId: string, calendar: Porta
 
 /** How many sessions and events a line stands for. */
 export const timesMet = (line: Shared) => line.items.length || line.met || 0;
-
-/** One person in the list on the History tab: how often you were at the same thing, what, and in which terms. */
-export type Met = { id: string; times: number; what: string[]; terms: string[] };
-
-/** Everyone someone has done something with, whoever they were with most first. It goes by what the portal holds, not MAIA People. */
-export function everyoneMet(d: Data, meId: string, calendar: PortalEvent[] = [], now = new Date()): Met[] {
-	const held = sessionsHeld(d, now);
-	const went = calendar.filter(event => d.checkins[event.id]?.includes(meId));
-	return d.people.filter(p => p.id !== meId && !p.unlisted && !p.name.includes('@')).flatMap(p => {
-		const lines = together(d, meId, p.id, went, [], now, held);
-		return lines.length ? [{ id: p.id, name: p.name, times: lines.reduce((sum, line) => sum + timesMet(line), 0), what: [...new Set(lines.map(line => line.what))], terms: [...new Set(lines.map(line => line.when))] }] : [];
-	}).sort((a, b) => b.times - a.times || rank(b.terms[0]) - rank(a.terms[0]) || a.name.localeCompare(b.name)).map(({ name: _name, ...one }) => one);
-}

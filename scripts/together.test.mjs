@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { everyoneMet, sharedPast, together } from '../src/lib/portal/together.ts';
+import { sharedPast, together } from '../src/lib/portal/together.ts';
 import { pastLines } from '../src/lib/portal/applicantPast.ts';
 
 const now = new Date('2026-12-23T12:00:00Z');
@@ -14,7 +14,7 @@ const base = (more = {}) => ({
 	],
 	// Ana came to weeks 1 to 3, Ben to 1 and 3, and Cho made up week 3 with cohort A.
 	forms: [form('ana', 1, 'A'), form('ana', 2, 'A'), form('ana', 3, 'A'), form('ben', 1, 'A'), form('ben', 3, 'A'), form('cho', 1, 'B'), form('cho', 3, 'A')],
-	register: [], events: [], checkins: {}, projects: [], meetings: [], ...more
+	register: [], events: [], checkins: {}, projects: [], ...more
 });
 const weeks = line => line.items.map(item => Number(item.text.match(/Week (\d+)/)[1]));
 const of = (d, a, b, ...rest) => together(d, `example-${a}`, `example-${b}`, ...(rest.length ? rest : [[], [], now]));
@@ -42,23 +42,23 @@ test('sessions still to come are not shared, and with no attendance a shared coh
 	assert.deepEqual(of(base({ forms: [] }), 'cho', 'ben'), []);
 });
 
-test('events count only when both were checked in, and a mark of absent does not', () => {
+test('events count only when both were checked in, and projects are left out', () => {
 	const event = (id, start, more = {}) => ({ id, title: `Talk ${id}`, start, source: 'portal', audience: 'everyone', ...more });
 	const both = ['example-dee', 'example-cho'];
 	const d = base({
 		forms: [],
-		events: [event('e1', '2026-11-05T22:00:00Z'), event('e2', '2026-11-06T22:00:00Z'), event('m1', '2026-11-07T22:00:00Z', { kind: 'meeting' }), event('later', '2027-02-01T22:00:00Z'), event('p1', '2026-11-08T22:00:00Z', { projectId: 'p', invite: true })],
-		checkins: { e1: both, e2: ['example-dee'], 'absent:e2': both, m1: both, later: both, cal: both, p1: both },
+		events: [event('e1', '2026-11-05T22:00:00Z'), event('e2', '2026-11-06T22:00:00Z'), event('m1', '2026-11-07T22:00:00Z', { kind: 'meeting' }), event('later', '2027-02-01T22:00:00Z'), event('p1', '2026-11-08T22:00:00Z', { projectId: 'p', invite: true }), event('r1', '2026-11-09T22:00:00Z', { projectId: 'r' })],
+		checkins: { e1: both, e2: ['example-dee'], 'absent:e2': both, m1: both, later: both, cal: both, p1: both, r1: both },
 		projects: [
 			{ id: 'p', name: 'Website', status: 'active', leadIds: ['example-cho'], contributorIds: ['example-dee'] },
+			{ id: 'r', name: 'Reading group', tool: 'activity', status: 'active', leadIds: ['example-cho'], contributorIds: ['example-dee'] },
 			{ id: 'f', name: 'AISF facilitation', tool: 'aisf', status: 'active', leadIds: both, contributorIds: [] },
 			{ id: 'q', name: 'Proposal', status: 'proposed', leadIds: both, contributorIds: [] }
-		],
-		meetings: [{ id: 'o1', a: both[0], b: both[1], at: '2026-11-09T22:00:00Z', status: 'confirmed' }, { id: 'o2', a: both[0], b: both[1], at: '2026-11-10T22:00:00Z', status: 'declined' }]
+		]
 	});
 	const found = of(d, 'dee', 'cho', [event('cal', '2026-09-20', { source: 'calendar' })], [], now);
 	assert.deepEqual(found.map(line => [line.what, line.note, line.items.map(item => item.text)]), [
-		['Website', 'Cho leads', ['Talk p1']], ['Member meetings', undefined, ['Talk m1']], ['Events', undefined, ['Talk e1', 'Talk cal']], ['One-on-ones', undefined, ['One-on-one']]
+		['Reading group', 'Cho led', ['Talk r1']], ['Events', undefined, ['Talk p1', 'Talk e1', 'Talk cal']], ['Member meetings', undefined, ['Talk m1']]
 	]);
 });
 
@@ -107,11 +107,4 @@ test('an event checked in here and listed in MAIA People is given once, with its
 test('nobody shares anything with themselves or with someone who is not there', () => {
 	assert.deepEqual(of(base(), 'ana', 'ana'), []);
 	assert.deepEqual(of(base(), 'ana', 'nobody'), []);
-});
-
-test('the list of people met puts whoever was met most first and leaves out who never was', () => {
-	assert.deepEqual(everyoneMet(base(), 'example-ana', [], now), [
-		{ id: 'example-ben', times: 2, what: ['AISF cohort A'], terms: ['FA26'] }, { id: 'example-dee', times: 2, what: ['AISF cohort A'], terms: ['FA26'] },
-		{ id: 'example-cho', times: 1, what: ['AISF cohort A'], terms: ['FA26'] }, { id: 'example-eli', times: 1, what: ['AISF cohort A'], terms: ['FA26'] }
-	]);
 });
