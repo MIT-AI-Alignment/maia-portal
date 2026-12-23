@@ -220,7 +220,7 @@
 
 <main class="setup">
 	{#if confirmed && member}
-		<Confirmed {first} firstTerm={member.firstTerm} {onward} />
+		<Confirmed soon={member.soon} {onward} />
 	{:else}
 	<div class="box">
 		<img class="brand" src={$theme === 'dark' ? '/images/brand/maia-horizontal-size-5-dark-transparent.svg' : '/images/brand/maia-horizontal-size-5-light-transparent.svg'} alt="MIT AI Alignment" />

@@ -3,10 +3,8 @@
 // Google does not say who has added a calendar, so a calendar step is done only once the person says so.
 import { COURSES } from './courses.ts';
 import { dayKey } from './format.ts';
-import { termName } from './involvement.ts';
 import { standing, type Database, type Person } from './model.ts';
 import { featureOn } from './features.ts';
-import { memberTerm } from './reviewCycle.ts';
 import { ROUNDS, progress, type Round } from './rounds.ts';
 
 export type Step = {
@@ -62,14 +60,12 @@ export function setupSteps(d: Pick<Database, 'questions' | 'forecasts'> & Partia
 /** The steps still holding someone on the setup page. */
 export const stepsLeft = (steps: Step[]) => steps.filter(step => !step.done && !step.optional);
 
-/** What an active member is told once they finish: that they are confirmed as one and, when it is their first, the term they
- * start in ("Spring 2027"). Null for everyone else, who goes straight to the portal, and for anyone whose own application still
+/** What an active member is told once they finish: that they are confirmed as one and, until February 2027, to look out for January's
+ * announcements (`soon`). Null for everyone else, who goes straight to the portal, and for anyone whose own application still
  * reads as pending: its decision email has not gone out, so the portal does not say it first. */
-export function confirmation(d: Pick<Database, 'membership'>, person: Person, now = new Date()): { firstTerm?: string } | null {
+export function confirmation(d: Pick<Database, 'membership'>, person: Person, now = new Date()): { soon: boolean } | null {
 	if (person.role !== 'member' || standing(person) !== 'active' || d.membership.some(m => m.personId === person.id && m.status === 'pending')) return null;
-	const term = termName(memberTerm(dayKey(now)).term);
-	const held = person.terms?.member ?? [];
-	return { firstTerm: held.length && held.every(one => one === term) ? term : undefined };
+	return { soon: dayKey(now) < '2027-02-01' };
 }
 
 /** Where to go once set up: the portal page someone was on their way to, or home. */
