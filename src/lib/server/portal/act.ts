@@ -13,6 +13,7 @@ import { pushReview } from './sync.ts';
 import { sendInvites } from './invites.ts';
 import { waitUntil } from './later.ts';
 import { postFeedback } from './feedback.ts';
+import { postUpdates } from './updatesChannel.ts';
 
 let marks: Promise<unknown> = Promise.resolve();
 
@@ -75,6 +76,8 @@ export async function perform(personId: string, name: string, args: unknown[], n
 	if (review) waitUntil(pushReview(review, String(args[0])));
 	// Calendar invitations, updates and cancellations for sessions marked to send them, once the change is saved.
 	if (grant) waitUntil(sendInvites(...grant));
+	// A project update or a session goes to #organizers-updates.
+	if (grant) waitUntil(postUpdates(...grant));
 	// Feedback on a project or an event goes to the team's Slack channel. The event is the one api/act read from the calendar.
 	if (left) waitUntil(postFeedback(left, left.feedback[0], left.events.find(e => e.id === left!.feedback[0].eventId) ?? (args[0] as { event?: PortalEvent }).event));
 	return done;

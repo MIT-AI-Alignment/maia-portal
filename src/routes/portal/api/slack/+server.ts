@@ -1,13 +1,15 @@
 // Where Slack tells the portal that someone pressed a button in a message from Atlas, or on its Home tab (the
 // Request URL under Interactivity in the Slack app's settings; no final slash on the hosted portal), and where its
 // Events API brings messages Atlas should answer: a direct message, a mention in a channel, or any message in #exec-atlas (the Request URL
-// under Event Subscriptions, the same address; server/portal/ask.ts). Every call is checked against the app's signing
+// under Event Subscriptions, the same address; server/portal/ask.ts). The same way it hears of heart reactions to Atlas's messages
+// (server/portal/hearts.ts). Every call is checked against the app's signing
 // secret, ATLAS_SIGNING_SECRET; without the secret this address does not exist. Slack wants an answer within
 // three seconds, so the answer goes at once and the work carries on after it (server/portal/atlas.ts, `pressed`).
 import { error } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
 import { configured } from '$lib/server/portal/db';
 import { pressed, type Press } from '$lib/server/portal/atlas';
+import { reacted, type Reaction } from '$lib/server/portal/hearts';
 import { waitUntil } from '$lib/server/portal/later';
 import { answer, type SlackEvent } from '$lib/server/portal/ask';
 import { EXEC_ATLAS } from '$lib/portal/execNotes';
@@ -34,7 +36,7 @@ export async function POST({ request }) {
 
 	// Events come as JSON; button presses as a form.
 	if (request.headers.get('content-type')?.startsWith('application/json')) {
-		let body: { type?: string; challenge?: string; event?: SlackEvent };
+		let body: { type?: string; challenge?: string; event?: SlackEvent | Reaction; authorizations?: { user_id?: string }[] };
 		try {
 			body = JSON.parse(raw);
 		} catch {
@@ -44,6 +46,12 @@ export async function POST({ request }) {
 		// Slack sends an event again when the first answer was slow; the first is already being answered.
 		const retry = request.headers.has('x-slack-retry-num');
 		const event = body.event;
+		// Reactions come from every channel Atlas is in. Only those to its own messages are looked at.
+		if (event && 'reaction' in event) {
+			const atlas = body.authorizations?.[0]?.user_id;
+			if (body.type === 'event_callback' && !retry && (!atlas || event.item_user === atlas)) waitUntil(reacted(event).catch(problem => console.error('Atlas could not count a heart reaction', problem)));
+			return new Response(null, { status: 200 });
+		}
 		// Slack sends every message from the private channels Atlas is in (message.groups). Only #exec-atlas's are read.
 		if (body.type === 'event_callback' && event && !retry && (event.type === 'app_mention' || (event.type === 'message' && (event.channel_type === 'im' || event.channel === EXEC_ATLAS))))
 			waitUntil(answer(event).catch(problem => console.error('Atlas could not answer a message', problem)));
