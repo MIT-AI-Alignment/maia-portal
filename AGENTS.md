@@ -1,35 +1,23 @@
-# MAIA website: context for future agents
+# MAIA portal: context for future agents
 
 ## Start here
 
-- Repository: https://github.com/MIT-AI-Alignment/maia-website
-- Canonical site: https://mitaialignment.org. The October 5 migration record verifies the Vercel cutover and matching-path legacy MIT redirects; refresh live state before reporting a new deployment.
+- Repository: https://github.com/MIT-AI-Alignment/maia-portal, live at https://portal.mitaialignment.org. Vercel deploys every push to `main`.
+- This repository holds the portal only. The public website, https://mitaialignment.org, is https://github.com/MIT-AI-Alignment/maia-website. The website pages once copied here were removed on 23 December 2026: link to the site with `SITE` (`src/lib/portal/site.ts`), never with an address such as `/aisf/`. `vercel.json` sends old website addresses on the portal's domain to the website.
 - Stack: SvelteKit, TypeScript, Tailwind; Vercel output is `.vercel/output/`.
-- Everyday edits: see `docs/website-editing-guide.md`. Hosting and rollback: see `docs/vercel-migration.md`. Vercel Git integration builds branch previews and auto-deploys main; do not equate a merge with verified live deployment. Never upload this output to Athena.
-- On portal.mitaialignment.org only the portal is served. Link to the public website with `SITE` (`src/lib/portal/site.ts`), never with an address such as `/aisf/`: `vercel.json` sends website addresses there, and the portal's layout does the same for links followed inside the app.
-- Fetch current `origin/main` before editing; other maintainers work here. Preserve unrelated local changes and untracked files. Build the exact revision you intend to publish.
+- Fetch current `origin/main` before editing; other maintainers work here. Preserve unrelated local changes and untracked files.
 
-## Where content lives
+## Where things live
 
-| Content | Files |
+| What | Files |
 | --- | --- |
-| Application links, deadlines, banners, popups | `src/lib/config.ts` |
-| Organizer profiles, emails, LinkedIns | `src/lib/people.ts`; `src/lib/organizerPhotos2026.json` can override photos |
-| Events layout and undated planned events | `src/routes/events/+page.svelte` |
-| Public calendar import | `src/routes/events/+page.server.ts`, `src/lib/server/calendar.ts` |
-| Public RSVP metadata and verified link overrides | `src/lib/server/eventPages.ts`, `src/lib/eventSources.ts` |
-| Semester programs, including AISF and partner programs | `src/lib/programHistory.ts` |
-| Hermes Fellowship page (`/hermes/`): copy and mentor profiles | `src/lib/hermes.ts`; deadline and form link in `CONFIG.hermes` |
-| Event photos, attendance, collections/categories | `src/lib/eventMedia.ts`, `eventAttendance.ts`, `eventCollections.ts`, `semesterTimeline.ts` |
-| MAIA portal (`/portal/`): roles, rules for every change, example data | `src/lib/portal/` (`model.ts`, `actions.ts`, `store.ts`, `seed.ts`; sidebar projects in `projects.ts`; links to the handbook's four public Google Docs (Logistics and operations, Programs and events, Roles and responsibilities, Community health) in `BOOKS` in `handbook.ts`), pages in `src/routes/portal/`. Server side in `src/lib/server/portal/` and `src/routes/portal/{api,auth}/`; schema in `supabase/migrations/`. See “MAIA portal” below |
-| Local images and merch files | `static/images/`, `static/merch/` |
-| Site look: dark by default, theme picker, banner, icons | `src/site-theme.css` (scoped away from the portal), `src/lib/stores/theme.ts` and the first-paint script in `src/app.html`, `ThemePicker.svelte`, `SpotIcon.svelte` in `src/lib/components/`; image prompts in `docs/brand/image-prompts.md` |
-
-Both Events views read the **public** MAIA calendar configured in `config.ts` through 600-second Vercel ISR. Updates are request-triggered after expiration, without a rebuild. Errors must fail regeneration rather than overwrite the cache with empty content. Keep the private planning calendar private. Verify dates, links, and photos against current sources; do not invent missing details. Undated events can stay website-only with “Date TBD.” All-day calendar end dates are exclusive.
-
-Daily Vercel cron requests also warm both Events views. Public Partiful/Luma links in the calendar URL or description supply optional summaries/photos; curated local media takes priority. Public-calendar titles, dates, and locations stay authoritative. Bound enrichment requests and preserve calendar/last-good metadata on event-page errors. Never import private RSVP data. Prefer adding missing public RSVP links to the calendar; use `eventSources.ts` only for verified overrides. Update this guide if cron paths or cache behavior changes.
-
-Keep the compact event dates, Orientation/CPW groupings, and mobile layout. Store organizer photos locally so they do not depend on expiring links. Profiles without photos are currently hidden. Use verified contact details and distinguish partner-run programs from MAIA programs.
+| Roles, rules for every change, example data | `src/lib/portal/` (`model.ts`, `actions.ts`, `store.ts`, `seed.ts`; sidebar projects in `projects.ts`; links to the handbook's four public Google Docs (Logistics and operations, Programs and events, Roles and responsibilities, Community health) in `BOOKS` in `handbook.ts`) |
+| Pages | `src/routes/portal/` |
+| Server side | `src/lib/server/portal/`, `src/routes/portal/{api,auth}/`; schema in `supabase/migrations/` |
+| Public calendar import | `src/lib/config.ts`, `src/lib/server/calendar.ts` |
+| Past events: RSVP details, photos, attendance, collections | `src/lib/server/eventPages.ts`, `src/lib/eventSources.ts`, `eventMedia.ts`, `eventAttendance.ts`, `eventCollections.ts` |
+| Organizer profiles read by `scripts/portal-import.mjs` and `portal-photos.mjs` | `src/lib/people.ts`, `src/lib/organizerPhotos2026.json` |
+| Images | `static/images/` |
 
 ## MAIA portal
 
@@ -56,35 +44,8 @@ npm run build
 npm run preview -- --host 127.0.0.1 --port 4173
 ```
 
-Run `node --experimental-strip-types --test scripts/*.test.mjs`, `node scripts/verify-built-site.mjs`, and `node scripts/verify-events-runtime.mjs` after building. The latter verifies both Events HTML/data success and failure responses; CDN cache retention still needs a Vercel preview check. While `npm run dev` runs on 5199, `node scripts/preview-sizes.mjs` shows the same site full screen at phone width on 5200 and tablet width on 5201, with the same data and sign-in. Check desktop/mobile for layout changes, image loading, and link destinations. Restart the preview server after rebuilding if newly added assets return 404. Follow the user's current browser instructions; use Aside for browser tasks in this session and reuse existing tabs.
+Run `node --experimental-strip-types --test scripts/*.test.mjs` and `node scripts/verify-built-site.mjs` after building. While `npm run dev` runs on 5199, `node scripts/preview-sizes.mjs` shows the same site full screen at phone width on 5200 and tablet width on 5201, with the same data and sign-in. Check desktop/mobile for layout changes, image loading, and link destinations. Restart the preview server after rebuilding if newly added assets return 404. Follow the user's current browser instructions; use Aside for browser tasks in this session and reuse existing tabs.
 
-## Legacy Athena deployment (pre-migration revisions only)
-
-The following instructions apply only to a reviewed adapter-static revision that emits build/. They must NOT be used with the Vercel branch. Athena now hosts legacy redirects; inspect `docs/vercel-migration.md` and the current redirect/backup state before any operational rollback.
-
-Deploy when requested or already authorized in the current session. Use the signed-in maintainer's MIT Kerberos username, replacing `YOUR_KERB` below. Their account needs membership in `aialignment-www`. Never store passwords, tokens, or private Slack/email exports in this public repository.
-
-1. Save the approved source revision, build it, and run the checks above. Recheck `origin/main` before publishing so another maintainer's update is not silently overwritten.
-2. Open a terminal in the user's side panel and establish a reusable SSH connection:
-
-   ```sh
-   ssh -M -S /tmp/maia-athena-%C -o ControlPersist=10m -o ServerAliveInterval=30 YOUR_KERB@athena.dialup.mit.edu
-   ```
-
-   Complete MIT password/Duo login if needed. Leave this connection open. Use an existing working connection when available; verify it with `ssh -S /tmp/maia-athena-%C -O check YOUR_KERB@athena.dialup.mit.edu`. SSH sessions expire, so do not assume a previous session is still connected.
-3. Ensure a recoverable backup of the current live files exists outside the public web directory. Upload the verified build from the local repository:
-
-   ```sh
-   rsync -rltvzc --delay-updates --omit-dir-times -e 'ssh -S /tmp/maia-athena-%C' build/ YOUR_KERB@athena.dialup.mit.edu:/mit/aialignment/www/
-   ```
-
-   Keep the trailing slash on `build/`. Avoid `--delete` unless removal has been deliberately reviewed. Build locally, not on the shared Athena host. The older `scripts/deploy-reviewed-main.sh` contains maintainer-specific paths and an account; do not run it unchanged for another maintainer.
-4. Verify the changed **public URLs**, including image files, against the build. Use cache-busting URLs or hashes when needed. Only then report “deployed.” If login or upload is blocked, distinguish saved source, local preview, and live deployment clearly.
-
-Keep these instructions brief and update them when the workflow changes; semester-specific facts belong in the content files above.
-
-## AISF reading sources
-
-For Fall 2026 and future AISF weeks, publish only **Recent Developments in AI** in the built-in reader. All other readings must link directly to their original sources; do not publish curated, condensed, rewritten, or transcribed copies on the website. Keep the weekly overview, source links, additional-reading lists, and existing packet links. Week 0 already links to original resources; do not alter archived Summer curricula as part of Fall changes.
+## Svelte whitespace
 
 Svelte 4 drops whitespace at the start of an element's content: `<span> {email}</span>` renders with no space before the email. Put the space before the tag (`to <span>{email}</span>`) or write `{' '}`. `scripts/svelte-spaces.test.mjs` fails on any portal file that does this.

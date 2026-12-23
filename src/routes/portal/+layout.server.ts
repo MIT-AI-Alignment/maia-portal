@@ -118,7 +118,7 @@ async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): P
 // on every click, and this one sends the whole of the portal's data.
 export async function load({ fetch, cookies, request }) {
 	const server = await portal(cookies, new URL(request.url));
-	// MAIA's Google Calendars this person may see. Unlike /events, the portal carries on
+	// MAIA's Google Calendars this person may see. The portal carries on
 	// with its own events when a calendar cannot be reached.
 	// Example accounts get the public calendar only: the private ones hold real plans.
 	const role = isExample(server?.meId ?? undefined) ? null : server?.state.people.find(p => p.id === server.meId)?.role ?? null;

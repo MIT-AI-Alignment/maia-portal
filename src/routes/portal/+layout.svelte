@@ -62,12 +62,6 @@
 		cancel();
 		location.href = to.url.href;
 	});
-	// The website's pages are not part of the portal: a link to one opens it on the main site.
-	beforeNavigate(({ to, willUnload, cancel }) => {
-		if (willUnload || !to?.route.id || to.route.id.startsWith('/portal')) return;
-		cancel();
-		location.href = SITE + to.url.pathname + to.url.search + to.url.hash;
-	});
 	beforeNavigate(({ from, to, type }) => {
 		if (!app || calm || !from?.url || !to?.url || from.url.pathname === to.url.pathname) return;
 		// Swiping back on an iPhone already slid the old page away under the finger: the page just appears.
