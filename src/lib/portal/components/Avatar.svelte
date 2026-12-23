@@ -5,7 +5,7 @@
 	export let name: string;
 	export let id: string | undefined = undefined;
 	export let small = false;
-	$: initials = name.split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase();
+	$: initials = name.replace(/\([^)]*\)/g, ' ').trim().split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase();
 	$: photo = id ? $peopleById.get(id)?.photo : $photoByName.get(name);
 	// The initials are always there underneath, and the photo covers them only once it has loaded. A photo that
 	// is still loading, never arrives or fails (a file missing from the deployment, say) leaves the initials showing
