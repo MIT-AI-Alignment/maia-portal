@@ -11,7 +11,13 @@ const url = process.env.PORTAL_DATABASE_URL ?? '';
 const local = /@(127\.0\.0\.1|localhost)[:/]/.test(url);
 const withDatabase = { skip: !local && 'no local PORTAL_DATABASE_URL' };
 
-const tick = () => new Promise(resolve => setTimeout(resolve, 150));
+/** Copies are saved in the background: waits until this one's first piece, which is written last, is there. */
+const saved = async (cache, name) => {
+	for (let tries = 0; !cache.kept.has(`${name}/0`); tries++) {
+		assert.ok(tries < 500, `${name} was not saved`);
+		await new Promise(resolve => setTimeout(resolve, 20));
+	}
+};
 const fakeCache = () => {
 	const kept = new Map();
 	return { kept, get: async key => kept.get(key) ?? null, set: async (key, value) => void kept.set(key, structuredClone(value)) };
@@ -21,7 +27,7 @@ const rowsOf = (count, size = 10) => new Map(Array.from({ length: count }, (_, i
 test('a shared copy comes back whole, unreadable without the secret, and not in place of another table', async () => {
 	const cache = fakeCache(), rows = rowsOf(50);
 	sharedCopies('secret', cache).set('people', rows);
-	await tick();
+	await saved(cache, 'people');
 	assert.deepEqual(await sharedCopies('secret', cache).get('people'), rows);
 	assert.ok(!JSON.stringify([...cache.kept]).includes('é'));
 	const { error } = console;
@@ -40,7 +46,7 @@ test('a copy over the size limit of one entry is kept in pieces', async () => {
 	const noise = () => Buffer.from(crypto.getRandomValues(new Uint8Array(60_000))).toString('base64');
 	const rows = new Map(Array.from({ length: 40 }, (_, i) => [`h${i}`, { seq: i, json: JSON.stringify(noise()) }]));
 	sharedCopies('secret', cache).set('big', rows);
-	await tick();
+	await saved(cache, 'big');
 	assert.ok(cache.kept.size > 1);
 	for (const value of cache.kept.values()) assert.ok(JSON.stringify(value).length < 2_000_000);
 	assert.deepEqual(await sharedCopies('secret', cache).get('big'), rows);
@@ -110,7 +116,7 @@ test('what a transaction read before it was undone does not stay', withDatabase,
 test('a new server starts from the shared copy, and an old copy is brought up to date', withDatabase, async () => {
 	const cache = fakeCache();
 	await reader(sharedCopies('secret', cache))(sql, sources, false);
-	await tick();
+	await saved(cache, 'items');
 	await sql`update held_test.items set n = -1 where id = 'i3'`;
 	sent = 0;
 	const rows = await reader(sharedCopies('secret', cache))(counting(sql), sources, false);
