@@ -81,9 +81,9 @@ export async function syncFacilitatorFeedback(d: Database, applicationId?: strin
 	return run;
 }
 
-/** After a facilitator saves feedback: that fellow's rows, straight away, or everyone's after a ranking. A failure is logged and the scheduled
+/** After a facilitator saves feedback: that fellow's rows, straight away. A failure is logged and the scheduled
  * run (/portal/api/applications-sync) catches up; the save itself has already happened. */
-export async function pushFacilitatorFeedback(d: Database, applicationId?: string): Promise<void> {
+export async function pushFacilitatorFeedback(d: Database, applicationId: string): Promise<void> {
 	try {
 		await syncFacilitatorFeedback(d, applicationId);
 	} catch (problem) {

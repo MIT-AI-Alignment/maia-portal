@@ -13,7 +13,7 @@ import { ACTIONS, ids, isMitEmail, type ActionName, type Ctx } from './actions';
 import type {
 	PollAudience,
 	Annotation, CardStatus, Cell, ChartSpec, ColumnType, Contact, Database, Decision, FeatureId, PairingKind, Person, Project, ProjectFacts, RegisterStatus, Role,
-	ReactionKey, Stance, WeeklyForm, ContextAxis, ExecAxis,
+	ReactionKey, Stance, WeeklyForm,
 	Standing, PageKind
 } from './model';
 
@@ -259,11 +259,10 @@ export const cancelMakeup = (week: number) => void run('cancelMakeup', week);
 export const reviewSwitch = (id: string, approve: boolean) => run('reviewSwitch', id, approve).error;
 export const setDecision = (applicationId: string, decision: Decision | undefined) => void run('setDecision', applicationId, decision);
 export const applyForMembership = (why: string) => void run('applyForMembership', why);
-export const weighIn = (id: string, stance: Stance | '', note?: string, scores?: Partial<Record<ExecAxis, number>>) => void run('weighIn', id, stance, note, scores);
+export const weighIn = (id: string, stance: Stance | '', note?: string) => void run('weighIn', id, stance, note);
 export const decideMembership = (id: string, decision: string | null) => void run('decideMembership', id, decision);
 export const stageMembership = (id: string, stage: string) => void run('stageMembership', id, stage);
-export const rankFellows = (axis: ContextAxis, standings: Record<string, number>) => run('rankFellows', axis, standings).error;
-export const giveContext = (id: string, note?: string) => void run('giveContext', id, note);
+export const giveContext = (id: string, ratings: Record<string, number>, note?: string) => void run('giveContext', id, ratings, note);
 export const rateApplication = (applicationId: string, stance: string) => void run('rateApplication', applicationId, stance);
 export const toggleStandout = (personId: string, week: number) => void run('toggleStandout', personId, week);
 export const answerSession = (cohortId: string, week: number, value: 'yes' | 'no' | null) => void run('answerSession', cohortId, week, value);
