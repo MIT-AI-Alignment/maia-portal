@@ -8,7 +8,7 @@ export type FormLink = { label: string; about: string; url: string; members?: bo
 export const SUPPORT_FORM = '/portal/forms/support/';
 
 export const FORMS: FormLink[] = [
-	{ label: 'Help with MAIA', about: 'Offer to help with a project or become an organizer', url: '/portal/forms/organizing/' },
+	{ label: 'Help with MAIA', about: 'Offer to help with a project or suggest one', url: '/portal/forms/organizing/' },
 	{ label: 'Portal support', about: 'Something missing or wrong in the portal, such as an earlier term not shown, or a bug', url: SUPPORT_FORM },
 	{ label: 'Compute', about: 'GPUs or API credits for AI safety research, funded through CBAI', url: 'https://airtable.com/appTt9u5DVOpinDbq/pagUVhyhAV7K0nwyq/form', members: true },
 	{ label: 'Reimbursement', about: 'Repayment for MAIA expenses', url: '/portal/forms/reimbursement/', members: true },
