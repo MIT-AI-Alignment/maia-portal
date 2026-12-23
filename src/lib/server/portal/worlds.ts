@@ -27,6 +27,7 @@ const OWNED: { [K in keyof Database]: Database[K] extends unknown[] ? (row: Data
 	register: r => ex(r.personId),
 	standouts: s => ex(s.personId),
 	reflections: r => ex(r.cohortId, r.by),
+	rankings: r => ex(r.by),
 	switches: s => ex(s.personId, s.from, s.to),
 	membership: m => ex(m.id, m.personId),
 	meetings: m => ex(m.a, m.b),

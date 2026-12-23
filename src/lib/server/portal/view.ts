@@ -13,7 +13,7 @@ import type { Database, Person } from '../../portal/model.ts';
 
 export const EMPTY: Database = {
 	people: [], events: [], rsvps: {}, checkins: {}, hearts: {}, posts: [], annotations: [], comments: [], questions: [],
-	forecasts: [], polls: [], thanks: [], cohorts: [], applications: [], forms: [], register: [], standouts: [], reflections: [], switches: [], membership: [],
+	forecasts: [], polls: [], thanks: [], cohorts: [], applications: [], forms: [], register: [], standouts: [], reflections: [], rankings: [], switches: [], membership: [],
 	projects: [], rounds: [], meetings: [], feedback: [], features: []
 };
 
@@ -80,6 +80,8 @@ export function view(all: Database, me: Person, looking = false): Database {
 		standouts: organizer ? d.standouts : [],
 		// Facilitators' reflections: to that cohort's facilitators, and every one to AISF directors and exec.
 		reflections: director || exec ? d.reflections : organizer ? d.reflections.filter(r => r.by === me.id || myCohorts.has(r.cohortId)) : [],
+		// How a facilitator ranked their fellows is theirs alone. Exec see where an applicant stands on the application.
+		rankings: (d.rankings ?? []).filter(r => r.by === me.id),
 		// Facilitators need to know who is visiting which session, but not why.
 		switches: director ? d.switches : d.switches.flatMap(s => {
 			if (s.personId === me.id) return [s];

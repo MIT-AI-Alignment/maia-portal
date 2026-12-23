@@ -56,7 +56,7 @@ export async function perform(personId: string, name: string, args: unknown[], n
 		// Example people are never added to MAIA's real Slack channels.
 		if (!examples) grant = [d, next];
 		if (!examples && name === 'setRegister') attendance = { d: next, byName: me.name };
-		if (!examples && name === 'giveContext') feedback = next;
+		if (!examples && (name === 'giveContext' || name === 'rankFellows')) feedback = next;
 		if (!examples && (name === 'weighIn' || name === 'decideMembership' || name === 'stageMembership')) review = next;
 		if (!examples && name === 'leaveFeedback') left = next;
 		return { state: view(next, next.people.find(p => p.id === personId) ?? me, looking), changed: true };
@@ -72,8 +72,8 @@ export async function perform(personId: string, name: string, args: unknown[], n
 		waitUntil(marks);
 	}
 	// A facilitator's feedback on an applicant goes to the Membership Applications table exec decide in
-	// (aisfReview.ts), after the page is answered: a slow or failed write never holds up the save.
-	if (feedback) waitUntil(pushFacilitatorFeedback(feedback, String(args[0])));
+	// (aisfReview.ts), and a new ranking can change several, after the page is answered: a slow or failed write never holds up the save.
+	if (feedback) waitUntil(pushFacilitatorFeedback(feedback, name === 'giveContext' ? String(args[0]) : undefined));
 	// An exec's review goes to their own columns of the same table, and a final decision to its Decision column (sync.ts), the same way.
 	if (review) waitUntil(pushReview(review, String(args[0])));
 	// Calendar invitations, updates and cancellations for sessions marked to send them, once the change is saved.
