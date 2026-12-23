@@ -93,8 +93,6 @@
 </div>
 
 <style>
-	/* Posts read best in a column. */
-	.posts { max-width: 760px; }
 	.p-tabs button:disabled { opacity: 0.4; cursor: not-allowed; }
 	.posts li { padding: 14px 16px; }
 	.title { display: block; font-weight: 650; font-size: 16px; }
