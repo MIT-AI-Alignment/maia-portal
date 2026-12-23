@@ -77,6 +77,11 @@
 	const settle = () => { const on = options[measure]; if (on) thumb = { left: on.offsetLeft, width: on.offsetWidth }; };
 	const choose = (key: string) => { measure = key as Measure; settle(); };
 	onMount(() => { settle(); document.fonts?.ready.then(settle); });
+	$: lines = [
+		{ name: 'Discussion', colour: 'purple' as const, values: rated.map(row => row.discussion || null) },
+		{ name: 'Enjoyment', colour: 'amber' as const, values: rated.map(row => row.session || null) },
+		{ name: 'Content', colour: 'teal' as const, values: rated.map(row => row.content) }
+	];
 	$: held = weeks.filter(row => row.week <= sessionsHeld);
 	$: weekOptions = [{ value: 'all', label: 'Whole term' }, ...held.map(row => ({ value: String(row.week), label: `Week ${row.week}` }))];
 	const clock = (time: string) => {
@@ -149,11 +154,12 @@
 
 	<div class="pair">
 		<section class="p-card">
-			<header><h2>Attendance by week</h2><span class="p-small p-muted">Fellows at any session</span></header>
+			<header><h2>Attendance by week</h2><span class="p-small p-muted">Of {fellows.length} fellows</span></header>
 			<div class="bars">
 				{#each weeks as row, index}
 					<div class="bar" class:future={row.week > now} title="Week {row.week}: {row.count} of {fellows.length} fellows, {pct(row.share)}">
-						<span class="p-num p-small">{row.count}</span>
+						<span class="p-num p-small">{row.week > now ? '' : row.count}</span>
+						<span class="p-num share">{row.week > now ? '' : pct(row.share)}</span>
 						<div class="track"><div class="fill" style:height="{row.share * 100}%" style:animation-delay="{index * 60}ms"></div></div>
 						<span class="p-small p-muted">W{row.week}</span>
 					</div>
@@ -165,12 +171,14 @@
 			<header><h2>Ratings by week</h2><span class="p-small p-muted">Average, out of 7</span></header>
 			{#if rated.length}
 				<div class="p-pad line">
-					<LineChart
-						height={196} min={Math.max(1, Math.floor((Math.min(...ratings) - 0.25) * 2) / 2)} max={Math.min(7, Math.ceil((Math.max(...ratings) + 0.25) * 2) / 2)}
-						format={value => value.toFixed(1)} labels={rated.map(row => `W${row.week}`)}
-						order={['purple', 'amber', 'teal']}
-						series={[{ name: 'Discussion', values: rated.map(row => row.discussion || null) }, { name: 'Enjoyment', values: rated.map(row => row.session || null) }, { name: 'Content', values: rated.map(row => row.content) }]}
-					/>
+					<!-- One chart each, on the same scale: the three run so close together that their numbers would cover each other. -->
+					{#each lines as line, index}
+						<h3>{line.name}</h3>
+						<LineChart
+							height={index === lines.length - 1 ? 102 : 84} axis={index === lines.length - 1} min={Math.max(1, Math.floor(Math.min(...ratings)))} max={7}
+							format={value => value.toFixed(1)} labels={rated.map(row => `W${row.week}`)} order={[line.colour]} series={[line]}
+						/>
+					{/each}
 				</div>
 			{:else}
 				<p class="p-empty">No weekly forms yet.</p>
@@ -249,6 +257,9 @@
 	.bars { flex: 1; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 12px; padding: 16px; }
 	.bar { display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 0; }
 	.bar > span:first-child { font-size: 15px; font-weight: 600; color: var(--maia-ink); transition: color 160ms ease; }
+	.share { margin-top: -6px; font-size: 12px; color: var(--maia-muted); }
+	.line h3 { margin: 0; font-size: 13px; font-weight: 600; }
+	.line h3:not(:first-child) { margin-top: 12px; }
 	/* A slim meter per week: a hairline track, filled with the accent colour to the share who came. */
 	.track {
 		flex: 1; width: 8px; min-height: 120px; display: flex; align-items: flex-end; border-radius: 999px; overflow: hidden;

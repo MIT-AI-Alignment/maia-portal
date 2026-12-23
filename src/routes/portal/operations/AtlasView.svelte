@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Admin > Atlas: what people ask Atlas and what each prompt costs in Claude API fees (lib/portal/atlasUsage.ts).
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { page } from '$app/stores';
 	import Who from '$lib/portal/components/Who.svelte';
 	import Select from '$lib/portal/components/Select.svelte';
@@ -27,6 +27,9 @@
 
 	const SPANS = [{ value: 7, label: 'Last 7 days' }, { value: 30, label: 'Last 30 days' }, { value: 90, label: 'Last 90 days' }];
 	let span = 30;
+	// More days than fit scroll sideways, from today back.
+	let strip: HTMLElement | undefined;
+	$: if (strip && span) void tick().then(() => strip?.scrollTo({ left: strip.scrollWidth }));
 	let who = 'all';
 	$: days = byDay(rows, span);
 	$: first = days[0].day;
@@ -67,12 +70,11 @@
 					{#if all.left.prompts}<div title="Atlas reads every message in #exec-atlas to see whether it is for it. These are in the total and not in the average."><dt>Read, not answered</dt><dd class="p-num">{all.left.prompts.toLocaleString('en-US')} <span>{spent(all.left.cost)}</span></dd></div>{/if}
 				</dl>
 				<div class="days">
-					<div class="bars" class:dense={span > 30} role="img" aria-label="Cost by day, {shortDay(first)} to today. The highest day was {spent(most)}.">
-						{#each days as one (one.day)}
-							<div class="bar" title="{day(one.day)}: {spent(one.cost)} for {count(one.prompts, 'prompt')}"><span style:height="{most ? (one.cost / most) * 100 : 0}%"></span></div>
+					<div class="bars" class:upright={span > 7} bind:this={strip} role="img" aria-label="Cost by day, {shortDay(first)} to today. The highest day was {spent(most)}.">
+						{#each days as one, index (one.day)}
+							<div class="bar" title="{day(one.day)}: {spent(one.cost)} for {count(one.prompts, 'prompt')}">{#if one.cost}<b class="p-num">{spent(one.cost)}</b>{/if}<span style:height="calc((100% - {span === 7 ? 40 : 74}px) * {most ? one.cost / most : 0})"></span><i class="p-num" class:month={span > 7 && (index === 0 || one.day.endsWith('-01'))}>{span === 7 ? shortDay(one.day) : Number(one.day.slice(8))}{#if span > 7 && (index === 0 || one.day.endsWith('-01'))}<em>{shortDay(one.day).split(' ')[0]}</em>{/if}</i></div>
 						{/each}
 					</div>
-					<div class="ends p-small p-muted"><span>{shortDay(first)}</span>{#if most}<span>Highest day {spent(most)}</span>{/if}<span>Today</span></div>
 				</div>
 			</div>
 		</section>
@@ -140,12 +142,16 @@
 	.cost dd span { font-size: 13px; font-weight: 400; color: var(--maia-muted); }
 	.cost .lead dd { font-size: 34px; line-height: 1.15; }
 	.days { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-	.bars { flex: 1; min-height: 120px; display: flex; align-items: stretch; gap: 4px; border-bottom: 1px solid var(--maia-border); }
-	.bars.dense { gap: 1px; }
-	.bar { flex: 1; min-width: 0; display: flex; align-items: flex-end; justify-content: center; }
+	.bars { flex: 1; min-height: 180px; display: flex; align-items: stretch; gap: 0; overflow-x: auto; }
+	.bar i { position: relative; align-self: stretch; flex: none; height: 36px; padding-top: 5px; border-top: 1px solid var(--maia-border); font-size: 11px; font-style: normal; line-height: 1.2; text-align: center; white-space: nowrap; color: var(--maia-muted); }
+	.bar em { display: block; font-style: normal; color: var(--maia-ink); }
+	.bars.upright .bar { min-width: 20px; }
+	/* Every day has its cost over its bar and its date under it. The cost is on end when bars are narrower than it. */
+	.bar b { flex: none; margin-bottom: 4px; font-size: 12px; font-weight: 600; line-height: 1; }
+	.bars.upright b { font-size: 11px; writing-mode: vertical-rl; transform: rotate(180deg); }
+	.bar { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
 	.bar:hover { background: var(--p-hover); }
-	.bar span { display: block; width: 100%; max-width: 28px; border-radius: 3px 3px 0 0; background: var(--maia-accent); }
-	.ends { display: flex; justify-content: space-between; gap: 12px; }
+	.bar span { flex: 0 1 auto; display: block; width: calc(100% - 4px); max-width: 28px; border-radius: 3px 3px 0 0; background: var(--maia-accent); }
 	.people th:first-child, .people td:first-child { text-align: left; }
 	.p-list > li:has(> .row) { padding: 0; }
 	.row {

@@ -13,7 +13,7 @@ import { CHAKRA } from './fonts/chakra.ts';
 const sign = (data: string) => createHmac('sha256', env.ATLAS_SIGNING_SECRET!).update(`graphic:${data}`).digest('base64url');
 
 /** Raised when the drawing changes, so that Slack and the CDN, which keep a picture for good, fetch the new one. */
-const DRAWN = 2;
+const DRAWN = 3;
 
 export function graphicUrl(origin: string, graphic: Graphic | Chart): string | undefined {
 	if (!env.ATLAS_SIGNING_SECRET) return;

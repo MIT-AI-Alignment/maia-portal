@@ -73,7 +73,7 @@ export function svg(g: Graphic): string {
 			const h = item.value ? Math.max(2, (item.value / most) * tall) : 1;
 			const w = Math.min(column - 6, 30);
 			out.push(`<rect x="${(middle - w / 2).toFixed(1)}" y="${(base - h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${item.value ? accent : mix(ink, 0.2)}"/>`);
-			if (item.value) out.push(text(middle, base - h - 4, number(item.value), 12, ink, `${strong} text-anchor="middle"`));
+			out.push(text(middle, base - h - 4, number(item.value), 12, item.value ? ink : muted, `${strong} text-anchor="middle"`));
 			out.push(text(middle, base + 15, item.label, g.items.length > 8 ? 9 : 11.5, muted, 'text-anchor="middle"'));
 		});
 		height = base + 25;

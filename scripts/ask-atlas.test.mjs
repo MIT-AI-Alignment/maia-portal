@@ -185,6 +185,19 @@ test('a graph is drawn whole, with its dates and every series', () => {
 	for (const bad of [{ ...asked, labels: ['a'] }, { ...asked, series: [{ name: 'a', values: [1] }] }, { ...asked, kind: 'pie' }, { ...asked, series: [{ name: 'a', values: labels.map(() => 0) }] }, {}]) assert.equal(typeof chart(bad), 'string');
 });
 
+test('every point on a graph has its number, and every label along the bottom is there', () => {
+	const weeks = Array.from({ length: 8 }, (_, i) => `Week ${i + 1}`);
+	const numbers = picture => [...picture.matchAll(/<text[^>]*font-weight="600"[^>]*>([\d.]+)%?</g)].map(one => Number(one[1]));
+	const values = [92, 88, 81, 84, 76, 70, 73, 66];
+	for (const kind of ['line', 'bars']) assert.deepEqual(numbers(chartSvg(chart({ kind, title: 'x', labels: weeks, unit: '%', series: [{ name: 'Attendance', values }] }))), values, kind);
+	const two = [[5.4, 5.6, 5.2, 5.8, 5.5, 5.9, 5.7, 6], [6, 6.1, 5.9, 6.2, 6.3, 6.1, 6.4, 6.5]];
+	assert.equal(numbers(chartSvg(chart({ kind: 'line', title: 'x', labels: weeks, outOf7: true, series: two.map((one, i) => ({ name: `Rating ${i}`, values: one })) }))).length, 16);
+	const days = Array.from({ length: 62 }, (_, i) => `Day ${i + 1}`);
+	const long = chartSvg(chart({ kind: 'line', title: 'x', labels: days, series: [{ name: 'a', values: days.map((_, i) => 100 + ((i * 37) % 90)) }] }));
+	assert.equal(numbers(long).length, 62);
+	for (const day of days) assert.ok(long.includes(`>${day}<`), day);
+});
+
 test('reviews from before the portal dated them are said to be unknown, not none', () => {
 	const at = new Date('2026-12-21T17:00:00Z');
 	const own = { ...all, membership: [{ ...all.membership[0], id: 'real', personId: undefined, at: '2026-11-02', reviews: [{ by: exec.id, stance: 'Accept', at: '2026-11-02' }, { by: 'x', stance: 'Accept', at: '2026-12-15' }] }] };
