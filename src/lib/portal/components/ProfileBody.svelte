@@ -66,6 +66,7 @@
 
 <style>
 	.head { display: flex; align-items: flex-start; gap: 10px; }
+	.head > :global(.p-avatar) { width: 44px; height: 44px; font-size: 15px; }
 	.head > div { flex: 1; min-width: 0; }
 	.bio { margin: 10px 0 0; font-size: 14px; }
 	p.p-small { margin: 10px 0 0; }

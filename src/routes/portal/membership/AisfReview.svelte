@@ -91,7 +91,7 @@
 						<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
 						<div class="row" on:click={() => toggle(a)}>
 							<span class="who">
-								<Avatar id={accountOf(a) ?? a.id} name={a.name} small />
+								<Avatar id={accountOf(a) ?? a.id} name={a.name} />
 								{#if exec || accountOf(a)}<button type="button" class="p-who name" aria-haspopup="dialog" title="Profile" on:click|stopPropagation={() => showProfile(a)}>{a.name}</button>{:else}<strong>{a.name}</strong>{/if}
 								<span class="p-small p-muted">{[a.year, a.course, d?.university !== 'MIT' ? d?.university : '', applied(a) ? 'applied before' : ''].filter(Boolean).join(', ')}</span>
 							</span>
@@ -203,7 +203,7 @@
 	/* Only as wide as the name, so the rest of the row still opens the application. */
 	.name { justify-self: start; max-width: 100%; font-weight: 600; }
 	.who { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; min-width: 0; }
-	.who > :global(.p-avatar) { grid-row: span 2; }
+	.who > :global(.p-avatar) { grid-row: span 2; width: 38px; height: 38px; font-size: 13px; }
 	.who .p-small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	strong { font-weight: 600; }
 	.chips { display: flex; align-items: center; gap: 4px; }
