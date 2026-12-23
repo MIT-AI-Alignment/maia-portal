@@ -73,7 +73,7 @@ function aisfBefore(me: Person, other: Person): Shared[] {
 }
 
 // Programs in MAIA People where the same name in the same term does not mean the same room: being a member or organizer,
-// coworking and another group's meetings over several dates, one-on-ones with other people, and workshops in general.
+// coworking (told by day below) and another group's meetings over several dates, one-on-ones with other people, and workshops in general.
 const APART = /^(AISF|Membership|MAIA|Member meetings|(MAIA )?Organizing|Workshops)$|^(Organizer Coworking|AIST member meeting|1-1)\b/i;
 const RAN = /^(Facilitator|Organizer)\b/;
 const SPOKE = /^Speaker\b/;
@@ -102,7 +102,19 @@ export function sharedPast(mine: PastLine[], theirs: PastLine[], other: Pick<Per
 	return lines;
 }
 
-/** `calendar` is the events on MAIA's shared calendars, which are not in the database; check-ins at them are. `past` comes from `sharedPast`. */
+/** Organizer coworking both came to, by day (days as "2026-09-28"), one line a term. Coming on different days is not shared. */
+export function sharedCoworking(mine: string[], theirs: string[]): Shared[] {
+	const lines: Shared[] = [];
+	for (const day of [...new Set(mine)].filter(one => theirs.includes(one))) {
+		const when = termCode(day);
+		const line = lines.find(one => one.when === when);
+		if (line) line.items.push({ text: 'Coworking', at: day });
+		else lines.push({ when, what: 'Organizer coworking', items: [{ text: 'Coworking', at: day }] });
+	}
+	return lines;
+}
+
+/** `calendar` is the events on MAIA's shared calendars, which are not in the database; check-ins at them are. `past` comes from `sharedPast` and `sharedCoworking`. */
 export function together(d: Data, meId: string, otherId: string, calendar: PortalEvent[] = [], past: Shared[] = [], now = new Date()): Shared[] {
 	const me = d.people.find(p => p.id === meId), other = d.people.find(p => p.id === otherId);
 	if (!me || !other || me === other) return [];

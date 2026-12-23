@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { sharedPast, together } from '../src/lib/portal/together.ts';
+import { sharedCoworking, sharedPast, together } from '../src/lib/portal/together.ts';
 import { pastLines } from '../src/lib/portal/applicantPast.ts';
 
 const now = new Date('2026-12-23T12:00:00Z');
@@ -102,6 +102,13 @@ test('an event checked in here and listed in MAIA People is given once, with its
 	const both = ['example-dee', 'example-cho'];
 	const d = base({ forms: [], events: [{ id: 'e', title: 'Sunset cruise', start: '2026-10-05T22:00:00Z', source: 'portal', audience: 'everyone' }], checkins: { e: both } });
 	assert.deepEqual(of(d, 'dee', 'cho', [], [{ when: 'FA26', what: 'Events', items: [{ text: 'Sunset Cruise' }] }], now).map(line => line.items), [[{ text: 'Sunset cruise', at: '2026-10-05T22:00:00Z' }]]);
+});
+
+test('organizer coworking is shared only on the days both came', () => {
+	assert.deepEqual(sharedCoworking(['2026-09-28', '2026-10-05', '2026-10-07', '2026-02-02'], ['2026-10-07', '2026-10-05', '2026-02-02', '2026-09-30']).map(line => [line.when, line.what, line.items.map(item => item.at)]), [
+		['FA26', 'Organizer coworking', ['2026-10-05', '2026-10-07']], ['SP26', 'Organizer coworking', ['2026-02-02']]
+	]);
+	assert.deepEqual(sharedCoworking(['2026-09-28'], ['2026-09-30']), []);
 });
 
 test('nobody shares anything with themselves or with someone who is not there', () => {
