@@ -246,7 +246,7 @@
 	].map(item => ({ ...item, closed: notOpen($me, item.href) })) as Item[];
 	// A page that isn't open to this person yet (opening.ts) goes to home.
 	// A link to someone's profile (?person=) still opens it there.
-	$: if ($me && notOpen($me, $page.url.pathname)) {
+	$: if ($me && notOpen($me, $page.url.pathname + $page.url.search)) {
 		const person = $page.url.pathname.startsWith('/portal/people') ? $page.url.searchParams.get('person') : null;
 		goto(person ? `/portal/?person=${encodeURIComponent(person)}` : '/portal/', { replaceState: true });
 	}
@@ -264,7 +264,7 @@
 	$: waiting = person ? notices($db, person) : [];
 	$: counts = {
 		// The same number as the bubbles on home's list: what is waiting that they have not checked yet.
-		'/portal/': waiting.filter(n => person && unchecked(person, n) && !notOpen(person, n.href.split(/[?#]/)[0])).length,
+		'/portal/': waiting.filter(n => person && unchecked(person, n) && !notOpen(person, n.href)).length,
 		'/portal/meet/': waiting.filter(n => n.href === '/portal/meet/').length,
 		'/portal/people/': waiting.filter(n => n.href === '/portal/meet/').length,
 		'/portal/projects/': waiting.filter(n => n.href.startsWith('/portal/projects/') && !programs.some(p => n.href === p.href)).length,

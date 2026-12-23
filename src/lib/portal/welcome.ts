@@ -6,7 +6,7 @@ import { runsAisf } from './aisf.ts';
 import { MEETINGS_PER_MONTH, seesMeetings } from './meetings.ts';
 import { WEEKDAYS, clock } from './format.ts';
 import { bookUrl } from './handbook.ts';
-import { handbookOpen } from './opening.ts';
+import { eventsOpen, handbookOpen } from './opening.ts';
 import { yearLabel } from './studies.ts';
 import { majorLabel } from './courses.ts';
 
@@ -86,7 +86,7 @@ function aisf(d: Database, person: Person): Space {
 const meetings = (person: Person): Space => ({
 	id: 'meetings', icon: 'fa-solid fa-calendar-check', name: 'Member Meetings',
 	about: `Discussion meetings for active members, ${['', 'one', 'two', 'three', 'four'][MEETINGS_PER_MONTH] ?? MEETINGS_PER_MONTH} a month, in the office or a room on campus.`,
-	role: '', notes: '', people: [], places: [{ icon: 'fa-regular fa-calendar', title: 'Events', detail: 'Register for a section', href: '/portal/events/' }, ...handbook(person)]
+	role: '', notes: '', people: [], places: [...(eventsOpen(person) ? [{ icon: 'fa-regular fa-calendar', title: 'Events', detail: 'Register for a section', href: '/portal/events/' }] : []), ...handbook(person)]
 });
 
 /** The project or program the page belongs to, or nothing on any other page. */

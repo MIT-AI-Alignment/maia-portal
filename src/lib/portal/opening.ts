@@ -1,5 +1,5 @@
-// What fellows, members and affiliates have on the portal (David, 23 Dec 2026): Home, Events, the Forum's forecasting rounds, their account
-// with their own history, and AISF for whoever took part in it. Community is grayed out until it opens, Programs is not shown, and a page
+// What fellows, members and affiliates have on the portal (David, 23 Dec 2026): Home, the Forum's forecasting rounds, their account
+// with their own history, and AISF for whoever took part in it. Events and Community are grayed out until they open, Programs is not shown, and a page
 // that isn't open leads to home. Projects opens on a page that says it will open soon.
 // Organizers and exec keep everything else. The Forum's posts and polls are open to exec alone for now, and the questions members ask one
 // at a time to nobody.
@@ -42,11 +42,21 @@ export const HANDBOOK_OPEN: boolean = false;
 /** Whether someone is shown links to the handbook, anywhere in the portal. */
 export const handbookOpen = (person: Person | undefined | null) => HANDBOOK_OPEN || insider(person);
 
+/** Set to true to bring back the Events page for fellows, members and affiliates (David, 23 Dec 2026: grayed out for now). Home has their
+ * upcoming events, with the way to sign up. Whoever takes attendance at an event still opens its check-in. */
+export const EVENTS_OPEN: boolean = false;
+export const eventsOpen = (person: Person | undefined | null) => EVENTS_OPEN || insider(person);
+const EVENTS_PAGE = '/portal/events/';
+
 export const notOpenFor = (person: Person | undefined | null) => !!person && !insider(person);
 
 /** Whether someone has the Forum's posts and polls. For everyone else those tabs are grayed out. */
 export const postsOpen = (person: Person | undefined | null) => can(person?.role, 'approvals');
 
-export const notOpen = (person: Person | undefined | null, path: string) =>
-	(!!person && !postsOpen(person) && path.startsWith(ROUNDS_PAGE) && path !== ROUNDS_PAGE) ||
+/** Whether an address in the portal is closed to someone. It may have a query, which matters only for an event's check-in. */
+export function notOpen(person: Person | undefined | null, href: string): boolean {
+	const [path, query = ''] = href.split('#')[0].split('?');
+	if (`${path}/`.startsWith(EVENTS_PAGE)) return !!person && !eventsOpen(person) && new URLSearchParams(query).get('tab') !== 'checkin';
+	return (!!person && !postsOpen(person) && path.startsWith(ROUNDS_PAGE) && path !== ROUNDS_PAGE) ||
 	(notOpenFor(person) && path !== ROUNDS_PAGE && path !== ROUNDS_PAGE.slice(0, -1) && (NOT_OPEN.some(prefix => path === prefix.slice(0, -1) || path.startsWith(prefix)) || (path.startsWith(PROJECTS_PAGE) && path !== PROJECTS_PAGE)));
+}

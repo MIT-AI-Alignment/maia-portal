@@ -623,7 +623,7 @@ export async function runAtlas({ send, drawn }: { send: boolean; drawn?: string 
 		run.sent++;
 		// The same news on their phone, where they have the MAIA app (push.ts); nothing happens without it.
 		const first = named(list[0].text, plain).replace(/[*_~`]/g, '');
-		await pushTo(person.id, { title: list.length === 1 ? 'MAIA' : `MAIA: ${list.length} things for you`, body: first, href: list[0].href.startsWith('/') ? list[0].href : '/portal/events/' }).catch(() => 0);
+		await pushTo(person.id, { title: list.length === 1 ? 'MAIA' : `MAIA: ${list.length} things for you`, body: first, href: list[0].href.startsWith('/') ? list[0].href : '/portal/' }).catch(() => 0);
 		// Slack allows about one message a second.
 		await new Promise(resolve => setTimeout(resolve, 1100));
 	}

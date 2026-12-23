@@ -1,10 +1,11 @@
 // What someone has to be at soon: AISF sessions they run, cover or attend, events they said
 // they are going to or registered for, and confirmed one-on-ones. Listed under the bell in
 // the top right of the portal (components/DutyFlags.svelte).
-import { TERM, weekRange } from './model';
-import type { Database, Person, PortalEvent } from './model';
-import { cohortSessions } from './actions';
-import { sectionPlace, signupOf } from './events';
+import { eventsOpen } from './opening.ts';
+import { TERM, weekRange } from './model.ts';
+import type { Database, Person, PortalEvent } from './model.ts';
+import { cohortSessions } from './actions.ts';
+import { sectionPlace, signupOf } from './events.ts';
 
 export type Duty = {
 	id: string;
@@ -49,16 +50,17 @@ export function duties(d: Database, person: Person, calendar: PortalEvent[] = []
 		});
 	}
 
+	const events = eventsOpen(person) ? '/portal/events/' : '/portal/';
 	for (const event of [...d.events, ...calendar]) {
 		if (event.source === 'aisf' || !soon(event.start, event.end)) continue;
 		const signup = signupOf(event, person.id);
 		if (signup) {
 			list.push({
 				id: event.id, role: signup.waiting ? `Waiting list, #${signup.waiting}` : 'Registered', icon: 'fa-solid fa-user-check',
-				title: event.title, start: event.start, end: event.end, place: sectionPlace(signup.section), href: '/portal/events/'
+				title: event.title, start: event.start, end: event.end, place: sectionPlace(signup.section), href: events
 			});
 		} else if ((d.rsvps[event.id] ?? []).includes(person.id)) {
-			list.push({ id: event.id, role: 'Going', icon: 'fa-solid fa-calendar-check', title: event.title, start: event.start, end: event.end, place: event.location, href: '/portal/events/' });
+			list.push({ id: event.id, role: 'Going', icon: 'fa-solid fa-calendar-check', title: event.title, start: event.start, end: event.end, place: event.location, href: events });
 		}
 	}
 

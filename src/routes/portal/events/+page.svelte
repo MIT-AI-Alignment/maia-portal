@@ -5,13 +5,14 @@
 	import EventCheckIn from './EventCheckIn.svelte';
 	import { isMeeting } from '$lib/portal/meetings';
 	import { runsCheckin } from '$lib/portal/actions';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { can } from '$lib/portal/model';
 	import { scheduleFor } from '$lib/portal/schedule';
 	import { dayKey, daySpan, longDay, plusDays, relativeDay, shortDay, weekOf } from '$lib/portal/format';
 	import EventCalendar from '$lib/portal/components/EventCalendar.svelte';
 	import EventRow from '$lib/portal/components/EventRow.svelte';
-	import { insider } from '$lib/portal/opening';
+	import { eventsOpen, insider } from '$lib/portal/opening';
 	import { addsEvents } from '$lib/portal/events';
 	import { pulseEvents } from '$lib/portal/pulse';
 	import { editing } from '$lib/portal/eventEdit';
@@ -54,6 +55,10 @@
 		commentsOn = $page.url.searchParams.get('comments') ?? '';
 		if (commentsOn) tab = past.some(event => event.id === commentsOn) ? 'past' : 'upcoming';
 	}
+	// Someone the page is closed to has only the check-in of an event they take attendance at.
+	$: whole = eventsOpen(person);
+	$: if (!whole) tab = 'checkin';
+	$: if (person && !whole && !portalEvents.length) goto('/portal/', { replaceState: true });
 	let scanning = $page.url.searchParams.get('scan') === '1';
 	$: if (!checkinEvent && portalEvents.length) {
 		checkinEvent = (portalEvents.find(event => dayKey(event.start) >= dayKey(new Date())) ?? portalEvents[portalEvents.length - 1]).id;
@@ -96,17 +101,17 @@
 		<div>
 			<h1>Events<PageHelp /></h1>
 		</div>
-		<div class="top">
+		{#if whole}<div class="top">
 			<a title="See which events you were checked in to" class="p-btn" href="/portal/attendance/">Your attendance</a>
 			{#if adds}<button type="button" class="p-btn primary" title="Put an event on the schedule for one of your projects, or for all members" on:click={() => editing.set('new')}>Add event</button>{/if}
-		</div>
+		</div>{/if}
 	</div>
 
-	<div class="p-tabs" role="tablist">
+	{#if whole}<div class="p-tabs" role="tablist">
 		<button role="tab" aria-selected={tab === 'upcoming'} on:click={() => (tab = 'upcoming')}>Upcoming</button>
 		<button role="tab" aria-selected={tab === 'past'} on:click={() => (tab = 'past')}>Past</button>
 		{#if canCheckIn}<button role="tab" aria-selected={tab === 'checkin'} on:click={() => (tab = 'checkin')}>Check-in</button>{/if}
-	</div>
+	</div>{/if}
 
 	{#if data.calendarFailed}<p class="p-small p-muted note">A MAIA calendar could not be loaded, so some events may be missing.</p>{/if}
 

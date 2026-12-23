@@ -11,7 +11,7 @@
 	import type { PortalEvent } from '$lib/portal/model';
 	import { AUDIENCE_LABEL, scheduleFor } from '$lib/portal/schedule';
 	import { day, dayKey, dayNumber, longDay, relativeDay, placeName, shortDay, time } from '$lib/portal/format';
-	import { notOpen, postsOpen, withoutLoose } from '$lib/portal/opening';
+	import { eventsOpen, notOpen, postsOpen, withoutLoose } from '$lib/portal/opening';
 	import { isMeeting } from '$lib/portal/meetings';
 	import { rsvpHost } from '$lib/portal/events';
 	import Feed from '$lib/portal/components/Feed.svelte';
@@ -36,7 +36,7 @@
 	$: forum = postsOpen(person);
 
 	// Waiting on you has its own list at the top, so only forecasts and polls that close soon are on the line.
-	$: waiting = notices($db, person).filter(item => !notOpen(person, item.href.split(/[?#]/)[0]));
+	$: waiting = notices($db, person).filter(item => !notOpen(person, item.href));
 	$: due = dues(withoutLoose($db), person, [], forum, now);
 	$: line = timeline(schedule, due.dated, now);
 	$: owed = line.stops.flatMap(stop => (stop.kind === 'event' ? [] : [stop]));
@@ -101,7 +101,7 @@
 	<div class="home">
 	{#if waiting.length}<WaitingList items={waiting} />{/if}
 	<section class="upcoming" aria-labelledby="upcoming-title">
-		<div class="top-line"><h2 id="upcoming-title">Upcoming</h2><a class="p-link p-small" href="/portal/events/">All events</a></div>
+		<div class="top-line"><h2 id="upcoming-title">Upcoming</h2>{#if eventsOpen(person)}<a class="p-link p-small" href="/portal/events/">All events</a>{/if}</div>
 		{#if next && poster}
 			<div class="next">
 				<h3 class="head">{whenLabel(next.start)}</h3>

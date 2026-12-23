@@ -5,6 +5,7 @@ import { ACTIONS, ids } from '../src/lib/portal/actions.ts';
 import { addsEvents } from '../src/lib/portal/events.ts';
 import { FORMS, formsFor } from '../src/lib/portal/forms.ts';
 import { notices } from '../src/lib/portal/notices.ts';
+import { duties } from '../src/lib/portal/duties.ts';
 import { spaceFor } from '../src/lib/portal/welcome.ts';
 import { PROJECTS_OPEN, formClosed, handbookOpen, insider, notOpen } from '../src/lib/portal/opening.ts';
 import { PORTAL_FORMS } from '../src/lib/portal/portalForms.ts';
@@ -37,7 +38,7 @@ test('organizers and exec have every page; a past organizer, a member and a fell
 	assert.ok(insider({ ...of('exec'), active: false }), 'exec on leave stay exec');
 	for (const [who, me] of Object.entries(outside)) {
 		for (const path of ['/portal/forum/a-post/', '/portal/people/', '/portal/meet/', '/portal/programs/', `/portal/projects/${project.id}/`]) assert.ok(notOpen(me, path), `${who} ${path}`);
-		for (const path of ['/portal/', '/portal/events/', '/portal/forum/', '/portal/projects/', '/portal/aisf/', '/portal/account/', '/portal/meetings/']) assert.ok(!notOpen(me, path), `${who} ${path}`);
+		for (const path of ['/portal/', '/portal/events/?tab=checkin&event=e-one', '/portal/forum/', '/portal/projects/', '/portal/aisf/', '/portal/account/', '/portal/meetings/']) assert.ok(!notOpen(me, path), `${who} ${path}`);
 	}
 	assert.ok(!notOpen(null, '/portal/people/'));
 });
@@ -62,6 +63,17 @@ test('they are sent no project, even one they lead, and a program they took part
 	const me = outside.member;
 	assert.equal(addsEvents(world(me), me), false);
 	assert.ok(view(world(plain), plain).projects.length > 1);
+});
+
+test('Events is closed to them except the check-in of an event, and nothing sends them there', () => {
+	const now = new Date();
+	const event = { id: 'e-soon', title: 'Dinner', kind: 'social', source: 'portal', audience: 'everyone', start: new Date(now.getTime() + 36e5).toISOString() };
+	const soon = me => duties({ ...base, people: [...base.people.filter(p => p.id !== me.id), me], events: [event], rsvps: { 'e-soon': [me.id] } }, me, [], now).find(duty => duty.id === 'e-soon').href;
+	for (const [who, me] of Object.entries(outside)) {
+		for (const path of ['/portal/events', '/portal/events/', '/portal/events/?tab=past', '/portal/events/?comments=e-one#top']) assert.ok(notOpen(me, path), `${who} ${path}`);
+		assert.equal(soon(me), '/portal/', who);
+	}
+	for (const role of ['organizer', 'exec']) assert.ok(!notOpen(of(role), '/portal/events/') && soon(of(role)) === '/portal/events/', role);
 });
 
 test('nothing links them to the handbook, and organizers and exec keep it', () => {

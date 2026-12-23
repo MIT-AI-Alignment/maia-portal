@@ -19,7 +19,7 @@ import { ROLES, can, currentWeek, directsAisf, isExample, slackUrl, roleLabel, s
 import { PORTAL_FORMS } from './portalForms.ts';
 import { areaOf, automatic, canSeeProject, channelsOf, leadsProject, onProject } from './projects.ts';
 import { hasPulse, pulseName, pulseNow, pulses } from './pulse.ts';
-import { formOpenOutside, notOpen } from './opening.ts';
+import { eventsOpen, formOpenOutside, notOpen } from './opening.ts';
 import { stageOf } from './reviewStage.ts';
 import { overTime, semesterName, type Asked } from './atlasHistory.ts';
 import { admin, aisfApplications, aisfFellows, aisfRatings, eventPeople, forum, hours, meetups, memberMeetings, profile, recentActivity, type Ask, type Extra } from './atlasPages.ts';
@@ -267,7 +267,7 @@ function events(d: Database, person: Person, origin: string, past: boolean, aske
 	return [
 		...(list.length > 30 ? [`${list.length} in all, 30 listed.`] : []),
 		list.slice(0, 30).map(e => eventLine(d, e) + came(e)).join('\n') || 'None.', ...only, ...said,
-		...(oldest ? [`Events on record go back to ${longDay(oldest)}.`] : []), `All events: ${origin}/portal/events/`
+		...(oldest ? [`Events on record go back to ${longDay(oldest)}.`] : []), ...(eventsOpen(person) ? [`All events: ${origin}/portal/events/`] : [])
 	].join('\n');
 }
 
