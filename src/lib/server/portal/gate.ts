@@ -6,6 +6,11 @@
 // and adding photos of an event they ran.
 import { env } from '$env/dynamic/private';
 
+/** The one switch for what Atlas sends by itself: reminders and news, to a person or to a project's channel, by Slack, email or phone. While
+ * this is false nobody is sent any, whoever they are, and what comes due is recorded as held, so none of it goes out once this is
+ * true again. Sign-in codes, a reminder someone asked Atlas for, and posts of what someone wrote are not reminders. */
+export const REMINDERS: boolean = false;
+
 const list = (value: string | undefined) => (value || '').split(',').map(id => id.trim()).filter(Boolean);
 
 /** May be sent reminders and act from Slack. */
