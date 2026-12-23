@@ -38,11 +38,11 @@
 <style>
 	.sitting { display: flex; flex-direction: column; gap: 6px; }
 	.sitting p { margin: 0; }
-	.line { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+	.line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 	.count { margin-left: auto; font-size: 13px; color: var(--maia-muted); }
 	.chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 	.chips li { padding: 1px 8px; border: 1px solid var(--maia-border); border-radius: 999px; font-size: 12px; }
 	.notes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-	.notes li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; align-items: start; font-size: 14px; }
+	.notes li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; align-items: center; font-size: 14px; }
 	.notes :global(.p-who) { text-align: left; }
 </style>

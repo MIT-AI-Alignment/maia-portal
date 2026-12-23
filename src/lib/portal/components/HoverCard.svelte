@@ -147,7 +147,7 @@
 		transform-origin: 24px 0;
 	}
 	.p-peek.above { transform-origin: 24px 100%; }
-	.head { display: flex; align-items: flex-start; gap: 10px; }
+	.head { display: flex; align-items: center; gap: 10px; }
 	.grow { flex: 1; min-width: 0; line-height: 1.35; }
 	.mark { color: var(--maia-accent); font-size: 15px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--p-radius); background: color-mix(in srgb, var(--maia-accent) 12%, transparent); flex: none; }
 	.text { margin: 10px 0 0; line-height: 1.5; color: color-mix(in srgb, var(--maia-ink) 82%, transparent); }

@@ -475,7 +475,7 @@
 	.values summary:hover { color: var(--maia-ink); }
 	.values table { max-width: 420px; }
 	.shape { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-	.shape li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px 0; }
+	.shape li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 0; }
 	.shape li:first-child { border-top: 0; padding-top: 0; }
 	.shape .none { display: block; }
 	.order { display: flex; flex-direction: column; }
@@ -486,7 +486,7 @@
 	.newcol .p-input { flex: 1 1 180px; min-width: 0; width: auto; }
 	.newcol .wide { flex-basis: 100%; }
 	.sheet th, .sheet td { min-width: 120px; overflow-wrap: anywhere; }
-	.sheet td { padding: 4px 8px; vertical-align: top; }
+	.sheet td { padding: 4px 8px; vertical-align: middle; }
 	.sheet :is(th, td).narrow { min-width: 0; width: 36px; text-align: right; }
 	.sheet :is(th, td).n, .sheet td.n .cell { text-align: right; }
 	.sheet tfoot td { border-top: 1px solid var(--maia-border); border-bottom: 0; padding: 8px 14px; }

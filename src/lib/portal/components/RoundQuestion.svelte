@@ -35,7 +35,7 @@
 {#if SOURCES[question.id] && !closed}<p class="p-small sources">{#each SOURCES[question.id] as [name, url] (url)}<a class="p-link bare" href={url} target="_blank" rel="noopener">{name}</a>{/each}</p>{/if}
 
 <style>
-	.asks { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+	.asks { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 	.asks h3 { margin: 0; font-family: inherit; font-size: 16px; font-weight: 600; line-height: 1.35; text-transform: none; letter-spacing: 0; }
 	.detail { margin: 6px 0 0; max-width: 70ch; }
 	ul { margin: 8px 0 0; padding: 0; list-style: none; max-width: 70ch; columns: 2 220px; column-gap: 24px; }

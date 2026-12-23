@@ -138,9 +138,9 @@
 <style>
 	.topics { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
 	.going { display: flex; align-items: center; gap: 4px 8px; margin-top: 6px; flex-wrap: wrap; }
-	.event { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px; align-items: start; }
-	.lead { font-size: 12.5px; color: var(--maia-muted); padding-top: 2px; white-space: nowrap; }
-	.date { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; padding-top: 0; }
+	.event { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+	.lead { font-size: 12.5px; color: var(--maia-muted); white-space: nowrap; }
+	.date { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
 	.date span { font-size: 12px; }
 	.date strong { font-size: 18px; font-weight: 600; color: var(--maia-ink); }
 	.title { font-weight: 600; }
@@ -157,7 +157,7 @@
 	.description { margin-top: 2px; }
 	.readings li { display: list-item; }
 	.readings { margin: 4px 0 0; padding-left: 18px; list-style: decimal; display: flex; flex-direction: column; gap: 2px; }
-	.state { white-space: nowrap; padding-top: 2px; }
+	.state { white-space: nowrap; }
 	.side { display: flex; align-items: center; gap: 8px; }
 	/* After the event: whether you came goes under the button, leaving the details their width. */
 	@container (min-width: 481px) {
@@ -186,7 +186,7 @@
 	/* In a narrow box (a phone, home's side column) the RSVP or check-in goes under the details,
 	   so the title and details get the full width. */
 	.fit { container-type: inline-size; }
-	@container (max-width: 480px) { .event { grid-template-columns: 44px minmax(0, 1fr); row-gap: 6px; } .event > .side, .event > .state { grid-column: 2; justify-self: start; } .side .pen { order: 2; } }
+	@container (max-width: 480px) { .event { grid-template-columns: 44px minmax(0, 1fr); row-gap: 6px; } .event:has(> .side, > .state) > .lead { grid-row: 1 / span 2; } .event > .side, .event > .state { grid-column: 2; justify-self: start; } .side .pen { order: 2; } }
 	.past .date strong { color: var(--maia-muted); }
-	.event :global(.p-btn) { margin-top: 1px; }
+	
 </style>

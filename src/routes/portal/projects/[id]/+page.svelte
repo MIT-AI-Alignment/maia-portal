@@ -487,7 +487,7 @@
 	.buttons { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 	@media (max-width: 860px) { .buttons { justify-content: flex-start; } }
 	h1 a { color: inherit; }
-	.mark { color: var(--maia-accent); font-size: 0.8em; margin-right: 10px; }
+	.mark { color: var(--maia-accent); font-size: 0.8em; margin-right: 10px; vertical-align: 0.06em; }
 	.icons { display: grid; gap: 4px; }
 	.icons button { width: 34px; height: 34px; border: 1px solid var(--maia-border); border-radius: var(--p-radius); color: var(--maia-muted); transition: color 120ms ease, border-color 120ms ease, background-color 120ms ease; }
 	.icons button:hover { background: var(--p-hover); color: var(--maia-ink); }
@@ -509,7 +509,7 @@
 	/* A logbook set like a ledger: the date on the left in the sidebar's small label type,
 	   what was done in the middle, and the hours in their own column down the right. */
 	.stream ul { list-style: none; margin: 0; padding: 12px 16px 14px; font-size: 15px; line-height: 1.5; color: color-mix(in srgb, var(--maia-ink) 72%, transparent); display: flex; flex-direction: column; gap: 9px; }
-	.stream li { display: flex; align-items: baseline; gap: 12px; }
+	.stream li { display: flex; align-items: center; gap: 12px; }
 	.stream .when { flex: none; width: var(--dates); font-size: 13px; font-weight: 600; color: var(--maia-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 	.stream .what { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 	.stream .hours { flex: none; min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; color: var(--maia-ink); white-space: nowrap; }

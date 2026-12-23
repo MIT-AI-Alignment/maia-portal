@@ -244,12 +244,12 @@
 	.term > ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 	.entry { padding: 0; animation: rise 360ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; animation-delay: calc(var(--i) * 45ms); transition: border-color 160ms ease, box-shadow 200ms ease; }
 	.entry:hover, .entry.open { border-color: color-mix(in srgb, var(--maia-accent) 38%, var(--maia-border)); box-shadow: 0 4px 18px -10px color-mix(in srgb, var(--maia-accent) 60%, transparent); }
-	.top { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 12px 14px; text-align: left; border-radius: inherit; }
+	.top { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; text-align: left; border-radius: inherit; }
 	button.top { cursor: pointer; }
 	button.top:hover { background: var(--p-hover); }
 	.top > i:first-child { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: var(--p-radius); font-size: 13px; color: var(--maia-accent); background: color-mix(in srgb, var(--maia-accent) 11%, transparent); }
 	.body { flex: 1; min-width: 0; display: block; }
-	.head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+	.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 	.name { font-size: 15.5px; font-weight: 600; }
 	.meta { flex: none; font-size: 13.5px; color: var(--maia-ink); }
 	.line-of { display: block; margin: 2px 0 0; font-size: 14px; line-height: 1.45; color: color-mix(in srgb, var(--maia-ink) 68%, transparent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -275,7 +275,7 @@
 		.to { position: static; display: inline-block; margin: -4px 14px 12px 56px; }
 		.linked .line-of:last-child { padding-right: 0; }
 		/* The count drops under the name rather than squeezing it onto two lines. */
-		.head { flex-direction: column; gap: 0; }
+		.head { flex-direction: column; align-items: flex-start; gap: 0; }
 		.top :global(.spark) { display: none; }
 	}
 </style>

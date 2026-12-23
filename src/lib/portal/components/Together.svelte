@@ -71,7 +71,7 @@
 	.terms { display: grid; grid-template-columns: 46px minmax(0, 1fr); font-size: 13.5px; }
 	.when, .terms > ul { padding: 8px 0; border-top: 1px solid var(--maia-border); }
 	.terms > :nth-child(-n + 2) { border-top: 0; }
-	.when { color: var(--maia-muted); font-variant-numeric: tabular-nums; }
+	.when { display: grid; align-content: center; color: var(--maia-muted); font-variant-numeric: tabular-nums; }
 	/* Columns that may shrink, so a long title is cut and the dates stay inside the panel. */
 	.terms > ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 	.what { display: flex; justify-content: space-between; gap: 14px; }

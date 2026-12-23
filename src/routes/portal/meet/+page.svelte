@@ -351,7 +351,7 @@
 <style>
 	.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 	.actions { display: flex; justify-content: flex-end; gap: 8px; }
-	.meeting { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; align-items: start; }
+	.meeting { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; align-items: center; }
 	.body strong { font-weight: 600; }
 	.buttons { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px; }
 	.buttons:empty { display: none; }

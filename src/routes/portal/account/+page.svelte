@@ -302,7 +302,7 @@
 <style>
 	.topics { display: flex; flex-wrap: wrap; gap: 6px; }
 	.out { display: flex; justify-content: flex-end; margin-top: 24px; }
-	.handbook { display: flex; align-items: baseline; gap: 12px; padding: 8px 16px; margin-bottom: 16px; color: inherit; text-decoration: none; }
+	.handbook { display: flex; align-items: center; gap: 12px; padding: 8px 16px; margin-bottom: 16px; color: inherit; text-decoration: none; }
 	.handbook strong { font-size: 14px; }
 	.handbook .p-muted { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.handbook .open { color: var(--maia-accent); white-space: nowrap; }

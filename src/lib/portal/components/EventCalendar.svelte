@@ -93,7 +93,7 @@
 	.grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 2px; padding: 0 12px; }
 	.grid:not(.head) { padding-bottom: 12px; }
 	.head span { padding-bottom: 4px; font-size: 11.5px; text-align: center; color: var(--maia-muted); }
-	.cell { display: flex; flex-direction: column; align-items: center; gap: 3px; height: 40px; padding-top: 4px; border-radius: var(--p-radius); transition: background-color 140ms ease; }
+	.cell { display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; height: 40px; border-radius: var(--p-radius); transition: background-color 140ms ease; }
 	.cell:hover { background: var(--p-hover); }
 	/* The week listed is one band across the month. */
 	.cell.marked { border-radius: 0; background: var(--p-mark); }
@@ -103,7 +103,8 @@
 	.out .number, .out .dots { opacity: 0.4; }
 	.number { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 22px; border-radius: var(--p-radius); font-size: 13px; }
 	.today .number { background: var(--maia-action); color: #fff; opacity: 1; }
-	.dots { display: flex; gap: 3px; height: 5px; }
+	/* Under the number, which stays in the middle of its day. */
+	.dots { position: absolute; bottom: 3px; display: flex; gap: 3px; height: 5px; }
 	.dots span { width: 5px; height: 5px; border-radius: 50%; background: var(--maia-muted); }
 	.dots .mine { background: var(--maia-accent); }
 </style>

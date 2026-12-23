@@ -38,6 +38,6 @@
 
 <style>
 	.sum { margin: 0 0 12px; }
-	li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
+	li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
 	.what { font-weight: 550; }
 </style>

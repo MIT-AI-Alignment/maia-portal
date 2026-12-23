@@ -27,10 +27,10 @@
 	.terms { display: grid; grid-template-columns: 46px minmax(0, 1fr); font-size: 13.5px; }
 	.when, ul { padding: 8px 0; border-top: 1px solid var(--maia-border); }
 	.terms > :nth-child(-n + 2) { border-top: 0; }
-	.when { color: var(--maia-muted); font-variant-numeric: tabular-nums; }
+	.when { display: grid; align-content: center; color: var(--maia-muted); font-variant-numeric: tabular-nums; }
 	ul { list-style: none; margin: 0; display: grid; gap: 5px; }
 	/* A long status wraps on its side instead of squeezing it. */
-	li { display: flex; justify-content: space-between; gap: 14px; }
+	li { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 	li > span:first-child { flex: 1 1 40%; min-width: 0; overflow-wrap: anywhere; }
 	.note { flex: 0 1 auto; max-width: 60%; text-align: right; color: var(--maia-muted); }
 	.note strong { white-space: nowrap; font-weight: 600; color: var(--maia-ink); font-variant-numeric: tabular-nums; }

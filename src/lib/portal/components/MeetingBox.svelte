@@ -237,8 +237,8 @@
 	}
 	.title:focus { border-bottom-color: var(--maia-accent); }
 	.title::placeholder { color: var(--maia-muted); }
-	.line { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 12px; align-items: start; }
-	.line > i { padding-top: 10px; font-size: 14px; text-align: center; color: var(--maia-muted); }
+	.line { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 12px; align-items: center; }
+	.line > i { font-size: 14px; text-align: center; color: var(--maia-muted); }
 	.topics { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 6px; }
 	.said { display: flex; flex-wrap: wrap; column-gap: 8px; margin-left: -8px; }
 	/* A line of words that turns into its fields when pressed. */

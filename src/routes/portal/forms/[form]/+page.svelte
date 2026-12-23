@@ -292,8 +292,7 @@
 	fieldset h2:first-child { margin-top: 0; }
 	.p-field .opt { font-weight: 400; margin-left: 0.4em; }
 	.checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 16px; }
-	.box { display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; font-size: 14px; font-weight: 400; line-height: 20px; cursor: pointer; }
-	.box input { margin-top: 1px; }
+	.box { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 14px; font-weight: 400; line-height: 20px; cursor: pointer; }
 	.bad .box input { border-color: var(--p-bad); }
 	.trap { position: absolute; left: -9999px; }
 	.money { position: relative; }

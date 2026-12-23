@@ -83,6 +83,6 @@
 <style>
 	.pick { display: flex; }
 	h2 { font-size: 16px; }
-	.p-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+	.p-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 	td:first-child { white-space: nowrap; }
 </style>

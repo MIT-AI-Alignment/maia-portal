@@ -169,7 +169,7 @@
 </div>
 
 <style>
-	.named { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin: 4px 0 16px; }
+	.named { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; margin: 4px 0 16px; }
 	.name-of { margin: 0; font-size: 24px; font-weight: 600; text-transform: none; letter-spacing: -0.01em; }
 	.top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
 	article { scroll-margin-top: 72px; }
@@ -198,7 +198,7 @@
 	li.none { display: block; }
 	li.me { background: var(--p-mark); }
 	.place { text-align: right; color: var(--maia-muted); }
-	.name { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+	.name { display: flex; align-items: center; gap: 8px; min-width: 0; }
 	.name :global(.p-who) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.name .p-small { flex: none; }
 	.points { text-align: right; font-size: 17px; font-weight: 600; }

@@ -65,8 +65,8 @@
 	.side { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; white-space: nowrap; }
 	/* Set like the activity ledger below it: the date on the left, the words beside it. */
 	ol { list-style: none; margin: 0; padding: 14px 16px; display: flex; flex-direction: column; gap: 16px; }
-	li { display: flex; align-items: baseline; gap: 12px; }
-	@media (max-width: 560px) { li { flex-direction: column; gap: 4px; } }
+	li { display: flex; align-items: center; gap: 12px; }
+	@media (max-width: 560px) { li { flex-direction: column; align-items: flex-start; gap: 4px; } }
 	.when { flex: none; width: var(--dates); font-size: 13px; font-weight: 600; color: var(--maia-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 	.what { flex: 1; min-width: 0; }
 	.what > :global(.update) { max-width: 72ch; }

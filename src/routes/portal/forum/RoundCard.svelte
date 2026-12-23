@@ -43,7 +43,7 @@
 	h2 a:focus-visible { outline: none; }
 	li:has(h2 a:focus-visible) { outline: 2px solid var(--maia-accent); outline-offset: 2px; }
 	p { margin: 0; }
-	.top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+	.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 	/* Above the link that covers the card. */
 	.over { position: relative; z-index: 1; }
 	.top + p { margin-top: -6px; }

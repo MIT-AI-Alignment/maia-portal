@@ -251,7 +251,7 @@
 	.resolve summary:hover { color: var(--maia-ink); }
 	.resolve[open] summary { margin-right: 2px; }
 
-	.total { display: flex; align-items: baseline; gap: 10px; margin: 0; padding: 12px 16px 0; }
+	.total { display: flex; align-items: center; gap: 10px; margin: 0; padding: 12px 16px 0; }
 	.total strong { font-size: 24px; font-weight: 600; }
 	.chart { padding-bottom: 0; }
 	.against { margin: 0; padding: 8px 16px 12px; }

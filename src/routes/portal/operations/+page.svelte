@@ -138,7 +138,7 @@
 	.as button { flex-shrink: 0; }
 	.person { margin-top: 20px; }
 	.person .find { padding-bottom: 4px; }
-	.scroll .p-table :is(th, td) { text-align: left; vertical-align: top; }
+	.scroll .p-table :is(th, td) { text-align: left; vertical-align: middle; }
 	.logins :is(th, td) { text-align: left; }
 	.find { padding: 12px 16px 0; display: flex; flex-wrap: wrap; gap: 8px; }
 	.find input { flex: 1; min-width: 140px; }

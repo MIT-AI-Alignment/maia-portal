@@ -134,7 +134,7 @@
 <style>
 	.pick { margin-left: auto; }
 	/* The average is what the page is for, so it is the one large figure. The days run beside it. */
-	.cost { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 32px; padding: 16px; }
+	.cost { display: grid; align-items: center; grid-template-columns: auto minmax(0, 1fr); gap: 32px; padding: 16px; }
 	.cost dl { display: grid; grid-template-columns: repeat(2, auto); gap: 14px 28px; margin: 0; align-content: start; }
 	.cost .lead { grid-column: 1 / -1; }
 	.cost dt { font-size: 13px; color: var(--maia-muted); white-space: nowrap; }
@@ -155,7 +155,7 @@
 	.people th:first-child, .people td:first-child { text-align: left; }
 	.p-list > li:has(> .row) { padding: 0; }
 	.row {
-		display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1.6fr) 56px 84px 52px 12px; align-items: baseline; gap: 14px;
+		display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1.6fr) 56px 84px 52px 12px; align-items: center; gap: 14px;
 		width: 100%; padding: 10px 16px; font-size: 14px; text-align: left;
 	}
 	.row:hover { background: var(--p-hover); }
