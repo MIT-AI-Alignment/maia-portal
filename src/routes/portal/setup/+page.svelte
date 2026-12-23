@@ -129,7 +129,7 @@
 				{#each steps as step (step.key)}
 					<li class:done={step.done} class:tall={['bio', 'phone', 'topics'].includes(step.key) && !step.done}>
 						<span class="tick" aria-hidden="true">{#if step.done}<i class="fa-solid fa-check"></i>{/if}</span>
-						<span class="title">{step.title}<span class="sr-only">{step.done ? ', done' : ''}</span>
+						<span class="title">{step.title}{#if step.key === 'phone' && !step.done}{' '}<span class="p-muted">(optional but recommended)</span>{/if}<span class="sr-only">{step.done ? ', done' : ''}</span>
 							{#if step.key === 'phone' && !step.done}<span class="p-small p-muted note">{WHY_PHONE}</span>{/if}
 							{#if step.key === 'topics' && !step.done}<span class="p-small p-muted note">{seesMeetings(person) ? 'We’ll message you the day before a member meeting on one of these.' : 'Members get a message the day before a meeting on one of these.'}</span>{/if}
 							{#if step.key === 'photo' && !step.done}<span class="p-small p-muted note" role="status">{photoNote}</span>{/if}</span>
