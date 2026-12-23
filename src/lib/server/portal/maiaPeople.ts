@@ -231,3 +231,11 @@ export async function applicantHistory(email: string, applied: string): Promise<
 	const review = keys.length ? await picked('Match review', `AND({Status} != 'Confirmed same person', OR(${keys.map(key => `{Source Key} = ${quote(key)}`).join(', ')}))`, ['Source Key']) : [];
 	return applicantPast(record, found as HistoryFields[], termCode(applied), new Set(review.map(f => f['Source Key'] ?? ''))).past;
 }
+
+/** The days someone came to organizer coworking, from MAIA People's Attendance table. Empty when no one record has the address. */
+export async function coworkingDays(email: string): Promise<string[]> {
+	const maiaId = await maiaIdOf(email);
+	if (!maiaId) return [];
+	const found = await picked('Attendance', `AND({MAIA ID} = ${quote(maiaId)}, {Program} = 'Organizer coworking')`, ['Date']);
+	return found.map(f => f.Date).filter((day): day is string => !!day);
+}
