@@ -28,7 +28,7 @@
 	import { runsAisf } from '$lib/portal/aisf';
 	import { PROJECT_FACTS, can, runsOperations, slackId, slackUrl, type LogEntry } from '$lib/portal/model';
 	import { SESSION_HOURS, activity } from '$lib/portal/activity';
-	import { HELP_OPEN, ICON_COLUMNS, PROJECT_ICONS, asksLeads, MOVED, automatic, canSeeProject, channelsOf, contactOf, editsEntry, heartOf, helpForm, leadsProject, listsProject, mayHelp, onProject, otherPages, overviewOf, pagesFor, placesOf } from '$lib/portal/projects';
+	import { HELP_OPEN, ICON_COLUMNS, PROJECT_ICONS, asksLeads, MOVED, automatic, canSeeProject, channelsOf, contactOf, editsEntry, heartOf, helpForm, leadsProject, listsProject, mayHelp, onProject, otherPages, overviewOf, pagesFor, placeLine } from '$lib/portal/projects';
 	import { dayKey, shortDay } from '$lib/portal/format';
 	import Heart from '$lib/portal/components/Heart.svelte';
 	import ProjectStatus from '$lib/portal/components/ProjectStatus.svelte';
@@ -219,12 +219,14 @@
 			redo += 1; // the dropdown goes back to showing Lead
 		} else problem = setProjectRole(project!.id, id, value === 'remove' ? null : (value as 'lead' | 'contributor')) ?? '';
 	}
-	// On a project with roles, the dropdown ticks as many as someone holds. The last entries act on the person instead.
+	// On a project with roles, the dropdown ticks as many as someone holds. A lead does what every role does, so theirs says only Lead;
+	// the roles they held before are kept for when they stop leading. The last entries act on the person instead.
 	$: parts = project?.parts ?? [];
-	$: held = (id: string) => [...(project!.leadIds.includes(id) ? ['lead'] : []), ...parts.filter(part => part.personIds.includes(id)).map(part => part.id)];
+	$: inParts = (id: string) => parts.filter(part => part.personIds.includes(id)).map(part => part.id);
+	$: held = (id: string) => (project!.leadIds.includes(id) ? ['lead'] : inParts(id));
 	function setHeld(id: string, value: string[]) {
 		if (value.includes('contact') || value.includes('remove')) role(id, value.includes('remove') ? 'remove' : 'contact');
-		else setProjectParts(project!.id, id, value);
+		else setProjectParts(project!.id, id, project!.leadIds.includes(id) ? inParts(id) : value);
 	}
 	const ROLES = [{ value: 'lead', label: 'Lead' }, { value: 'contributor', label: 'Contributor' }, { value: 'remove', label: 'Remove from project' }];
 	const CONTACT = { value: 'contact', label: 'Make point of contact' };
@@ -369,11 +371,11 @@
 								<span class="state p-muted">{member.inactive ? 'Inactive' : ''}</span>
 								{#if inside}<span class="p-num sum">{byPerson.get(member.id) ?? 0} h</span>{/if}
 								{#if lead && parts.length}
-									{#key redo}<Select small multiple value={held(member.id)} placeholder="Contributor" options={[ROLES[0], ...parts.map(part => ({ value: part.id, label: part.name })), ...(member.place === 'lead' && member.id !== contact ? [CONTACT] : []), ROLES[2]]} label="Roles of {name(member.id)} on the project" on:change={event => setHeld(member.id, [event.detail].flat().map(String))} />{/key}
+									{#key redo}<Select small multiple joiner=" & " value={held(member.id)} placeholder="Contributor" options={[ROLES[0], ...(member.place === 'lead' ? [] : parts.map(part => ({ value: part.id, label: part.name }))), ...(member.place === 'lead' && member.id !== contact ? [CONTACT] : []), ROLES[2]]} label="Roles of {name(member.id)} on the project" on:change={event => setHeld(member.id, [event.detail].flat().map(String))} />{/key}
 								{:else if lead}
 									{#key redo}<Select small value={member.place} options={member.place === 'lead' && member.id !== contact ? [ROLES[0], CONTACT, ...ROLES.slice(1)] : ROLES} label="Place of {name(member.id)} on the project" on:change={event => role(member.id, event.detail)} />{/key}
 								{:else}
-									<span class="p-muted place">{placesOf(project, member.id).join(', ')}</span>
+									<span class="p-muted place">{placeLine(project, member.id)}</span>
 								{/if}
 							</li>
 						{/each}

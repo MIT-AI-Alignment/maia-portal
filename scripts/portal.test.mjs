@@ -1858,7 +1858,7 @@ test('event attendance: marked present or absent by hand, and the host is asked 
 });
 
 test('A project with roles: several at once, a channel for each, and links from the projects folded into it', async () => {
-	const { MOVED, automatic, channelRosters, channelsOf, countedFor, overdue, placesOf } = await import('../src/lib/portal/projects.ts');
+	const { MOVED, automatic, channelRosters, channelsOf, countedFor, overdue, placeLine, placesOf } = await import('../src/lib/portal/projects.ts');
 	const { hasPulse } = await import('../src/lib/portal/pulse.ts');
 	const [lead, a, b] = world.people.filter(p => p.role === 'organizer');
 	const base = world.projects.find(p => p.tool === 'aisf');
@@ -1878,9 +1878,10 @@ test('A project with roles: several at once, a channel for each, and links from 
 	next = ACTIONS.setProjectParts(ctx(lead, next), 'aisf', b.id, ['curriculum', 'facilitator']);
 	assert.deepEqual(placesOf(of(next), b.id), ['Facilitator', 'Curriculum']);
 	assert.deepEqual(of(next).contributorIds, [a.id, b.id]);
-	assert.deepEqual(of(next).log.map(entry => entry.text), ['now has the roles facilitator, curriculum']);
+	assert.deepEqual(of(next).log.map(entry => entry.text), ['now has the roles facilitator & curriculum']);
 	next = ACTIONS.setProjectParts(ctx(lead, next), 'aisf', b.id, ['lead', 'curriculum']);
-	assert.deepEqual([of(next).leadIds, of(next).contributorIds, placesOf(of(next), b.id)], [[lead.id, b.id], [a.id], ['Lead', 'Curriculum']]);
+	assert.deepEqual([of(next).leadIds, of(next).contributorIds, placesOf(of(next), b.id), of(next).parts[1].personIds], [[lead.id, b.id], [a.id], ['Lead'], [b.id]], 'a lead is only called Lead');
+	assert.equal(placeLine({ ...of(next), leadIds: [], parts: of(next).parts.map(part => ({ ...part, personIds: [b.id] })) }, b.id), 'Facilitator & Curriculum');
 	assert.equal(ACTIONS.setProjectParts(ctx(a, d), 'aisf', b.id, ['lead']), undefined, 'only leads give roles');
 	assert.deepEqual(of(ACTIONS.setProjectRole(ctx(lead, next), 'aisf', b.id, null)).parts[1].personIds, []);
 	assert.deepEqual(of(ACTIONS.leaveProject(ctx(a, d), 'aisf')).parts[0].personIds, []);

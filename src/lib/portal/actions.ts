@@ -939,9 +939,9 @@ export const ACTIONS = {
 			const now = placesOf(next, personId);
 			if (now.join() === was.join()) return p;
 			// Roles are ticked one at a time, so the day's changes to one person are one note.
-			const words = lead || next.parts!.some(part => held.includes(part.id)) ? `now has the role${now.length > 1 ? 's' : ''} ${now.join(', ').toLowerCase()}` : 'is now a contributor';
+			const words = lead ? 'became a lead' : next.parts!.some(part => held.includes(part.id)) ? `now has the role${now.length > 1 ? 's' : ''} ${now.join(' & ').toLowerCase()}` : 'is now a contributor';
 			const today = ctx.now().slice(0, 10);
-			const log = p.log.filter(entry => !(entry.authorId === personId && entry.date === today && entry.status && /^(now has the role|is now a contributor)/.test(entry.text)));
+			const log = p.log.filter(entry => !(entry.authorId === personId && entry.date === today && entry.status && /^(now has the role|is now a contributor|became a lead)/.test(entry.text)));
 			return { ...next, log: [placed(ctx, personId, was.length ? (lead ? 'lead' : 'contributor') : 'joined', words), ...log] };
 		});
 	},
