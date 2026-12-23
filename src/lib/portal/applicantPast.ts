@@ -68,6 +68,7 @@ function status(kind: string, detail: string) {
 		const came = attendance(detail);
 		return came ? `Attended ${came}` : 'Attended';
 	}
+	if (kind === 'Facilitated' && /speaker/i.test(detail)) return 'Speaker';
 	if (kind === 'Accepted' && detail === 'Did not take part') return 'Accepted, did not take part';
 	return ({ Facilitated: 'Facilitator', Organized: 'Organizer' } as Record<string, string>)[kind] ?? kind;
 }

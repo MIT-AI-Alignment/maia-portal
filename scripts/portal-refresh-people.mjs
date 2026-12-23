@@ -106,25 +106,6 @@ for (const label of new Set(programs.filter(row => row.Program === 'AISF' && ter
 	pastOf.set(fits[0][0], [...(pastOf.get(fits[0][0]) ?? []), { what: 'AISF facilitator', when: 'Summer 2026', cohort: slot }]);
 }
 if (unplaced.size) console.log(`Summer 2026 cohorts with no single match in the People table: ${[...unplaced].join(', ')}.`);
-// Week-by-week attendance the Ops Hub only counts: Spring 2026 from that term's attendance table, Summer 2026 from
-// its weekly form export. Both are optional files. A person is found by email only: a row with no address is left out.
-const weeklyOf = { 'Spring 2026': new Map(), 'Summer 2026': new Map() };
-const mark = (term, key, week) => {
-	if (!key || !(week >= 1 && week <= 12)) return;
-	weeklyOf[term].set(key, (weeklyOf[term].get(key) ?? new Set()).add(week));
-};
-if (existsSync('tmp/airtable-s26-attendance.json')) {
-	for (const { fields: row } of read('tmp/airtable-s26-attendance.json')) {
-		for (const key of [mail(row.Email), mail(row['Email (from Name)']?.[0])]) mark('Spring 2026', key, Number(row['Week Number']));
-	}
-}
-if (existsSync('tmp/summer26-feedback.csv')) {
-	// Email, Week Number and Name are the first three columns, and none of them holds a comma or a line break.
-	for (const line of readFileSync('tmp/summer26-feedback.csv', 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/).slice(1)) {
-		const cells = line.match(/^([^,"]*),(\d+),([^,"]*),/);
-		if (cells) mark('Summer 2026', mail(cells[1]), Number(cells[2]));
-	}
-}
 const membershipOf = new Map(memberships.map(row => [row.Member?.[0], row]));
 // Where the Ops Hub's Program History and MAIA People's Involvement disagree about a fellowship, MAIA People wins:
 // the Ops Hub linked some people by name, and MAIA People is where those links are corrected. With both MAIA People
@@ -168,7 +149,7 @@ await sql.begin(async tx => {
 	const changed = [];
 	const byEmail = new Map(people.filter(p => p.email).map(p => [mail(p.email), p]));
 	const ids = new Set(people.map(p => p.id));
-	const tally = { added: 0, active: 0, inactive: 0, dated: 0, history: 0, alum: 0, weekly: 0, profile: 0, past: 0, pastHistory: 0 };
+	const tally = { added: 0, active: 0, inactive: 0, dated: 0, history: 0, alum: 0, profile: 0, past: 0, pastHistory: 0 };
 	const noEmail = [];
 
 	for (const [recordId, person] of ops) {
@@ -235,12 +216,6 @@ await sql.begin(async tx => {
 			if (same < 0) fresh.push(item);
 			else if ((item.sessions ?? 0) > (fresh[same].sessions ?? 0) || (item.status === 'Completed' && fresh[same].status !== 'Completed')) fresh[same] = item;
 		}
-		for (const item of fresh) {
-			const weekly = item.what === 'AISF fellow' && weeklyOf[item.when];
-			if (!weekly) continue;
-			const weeks = emails.map(key => weekly.get(key)).find(Boolean);
-			if (weeks) { item.weeks = [...weeks].sort((a, b) => a - b); tally.weekly += 1; }
-		}
 		const history = [...(found.history ?? []).filter(old => !fresh.some(item => item.what === old.what && item.when === old.when)), ...fresh];
 		if (JSON.stringify(history) !== JSON.stringify(found.history ?? [])) {
 			tally.history += 1;
@@ -301,7 +276,11 @@ await sql.begin(async tx => {
 			for (const item of past) {
 				const same = history.findIndex(old => old.when === item.when && (old.what === item.what || (/^Intro .*fellowship$/.test(old.what) && item.what === 'Intro fellowship')));
 				if (same < 0) history.push(item);
-				else history[same] = { ...item, ...history[same] }; // what the portal already says is kept
+				else {
+					// What the portal already says is kept, except which sessions they came to: MAIA People holds that.
+					const { weeks, sessions = weeks?.length } = item;
+					history[same] = { ...item, ...history[same], ...(weeks ? { weeks, sessions } : {}) };
+				}
 			}
 			if (JSON.stringify(history) === JSON.stringify(found.history ?? [])) continue;
 			if (!found.fresh) tally.pastHistory += 1;
@@ -318,7 +297,7 @@ await sql.begin(async tx => {
 		if (write) await tx`update portal.people set role = 'member', titles = null, card = null where id = ${p.id}`;
 	}
 	if (changed.length) console.log(changed.join('\n'));
-	console.log(`${dry ? 'Would change' : 'Changed'}: ${tally.added} members added, ${tally.active} active and ${tally.inactive} inactive members marked, ${tally.dated} approval dates set, ${tally.alum} alums, ${tally.history} people with more history (${tally.weekly} terms given weeks from the Spring and Summer 2026 forms), ${tally.profile} with a new class or major, ${tally.past} people from earlier terms added and ${tally.pastHistory} given more history from the MAIA People base.`);
+	console.log(`${dry ? 'Would change' : 'Changed'}: ${tally.added} members added, ${tally.active} active and ${tally.inactive} inactive members marked, ${tally.dated} approval dates set, ${tally.alum} alums, ${tally.history} people with more history, ${tally.profile} with a new class or major, ${tally.past} people from earlier terms added and ${tally.pastHistory} given more history from the MAIA People base.`);
 	if (noEmail.length) console.log(`Left out, no email address on file: ${noEmail.join(', ')}.`);
 });
 await sql.end();

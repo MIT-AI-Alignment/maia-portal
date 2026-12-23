@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { everyoneMet, sharedPast, together } from '../src/lib/portal/together.ts';
+import { pastLines } from '../src/lib/portal/applicantPast.ts';
 
 const now = new Date('2026-12-23T12:00:00Z');
 const person = (id, more = {}) => ({ id: `example-${id}`, name: `${id[0].toUpperCase()}${id.slice(1)} Example`, role: 'fellow', ...more });
@@ -84,6 +85,17 @@ test('past events and programs are shared only when both took part in the same o
 		['FA26', 'Workshop 3', 'Ben ran', []], ['FA26', 'Events', undefined, ['Sunset Cruise', 'AISF Hackathon', 'Organizer meeting']],
 		['IAP25', 'ARENA', 'Both fellows', []], ['FA26', 'AIST Policy Fellowship', 'Both took part', []]
 	]);
+});
+
+test('someone who spoke at a workshop is not said to have run it', () => {
+	const at = note => [{ what: 'Workshop 1', when: 'FA26', note }];
+	const note = (mine, theirs) => sharedPast(at(mine), at(theirs), { name: 'Ben Example' })[0]?.note;
+	assert.equal(note('Attended', 'Speaker'), 'Ben spoke');
+	assert.equal(note('Organizer', 'Speaker'), 'You ran, Ben spoke');
+	assert.equal(note('Speaker', 'Speaker'), 'You both spoke');
+	assert.equal(note('Confirmed', 'Organizer'), undefined);
+	const [line] = pastLines([{ Kind: 'Facilitated', Program: 'Workshop: Fall 2026 Workshop 1 (Nov 6-8)', Term: 'FA26', Detail: 'Guest speaker' }], '');
+	assert.equal(line.note, 'Speaker');
 });
 
 test('an event checked in here and listed in MAIA People is given once, with its date', () => {

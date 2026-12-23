@@ -76,7 +76,8 @@ function aisfBefore(me: Person, other: Person): Shared[] {
 // coworking and another group's meetings over several dates, one-on-ones with other people, and workshops in general.
 const APART = /^(AISF|Membership|MAIA|Member meetings|(MAIA )?Organizing|Workshops)$|^(Organizer Coworking|AIST member meeting|1-1)\b/i;
 const RAN = /^(Facilitator|Organizer)\b/;
-const took = (line: PastLine) => /^(Attended|Fellow|Facilitator|Organizer)\b/.test(line.note ?? '') && !APART.test(line.what);
+const SPOKE = /^Speaker\b/;
+const took = (line: PastLine) => /^(Attended|Fellow|Facilitator|Organizer|Speaker)\b/.test(line.note ?? '') && !APART.test(line.what);
 
 /** Events, workshops and other programs both took part in, from what MAIA People holds about each (applicantPast.ts). Being
  * accepted, applying or signing up is not taking part. AISF is told by cohort instead. */
@@ -93,7 +94,9 @@ export function sharedPast(mine: PastLine[], theirs: PastLine[], other: Pick<Per
 			else lines.push({ when, what: 'Events', items: [{ text: line.what }] });
 		} else {
 			const fellows = [line, same].every(one => one.note?.startsWith('Fellow'));
-			lines.push({ when, what: line.what, note: parts(RAN.test(line.note ?? ''), RAN.test(same.note ?? ''), other, fellows ? 'Both fellows' : 'Both took part', 'ran'), items: [] });
+			const did = (part: RegExp, verb: string) => parts(part.test(line.note ?? ''), part.test(same.note ?? ''), other, '', verb);
+			const said = [did(RAN, 'ran'), did(SPOKE, 'spoke')].filter(Boolean).join(', ');
+			lines.push({ when, what: line.what, note: said || (fellows ? 'Both fellows' : 'Both took part'), items: [] });
 		}
 	}
 	return lines;
