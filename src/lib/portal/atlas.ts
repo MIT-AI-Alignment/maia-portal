@@ -421,10 +421,11 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 	}
 
 	// What the portal is waiting on each person for. A new project is news for everyone at once, so it belongs
-	// in one post in a channel rather than a message to each person; Atlas leaves it out.
+	// in one post in a channel rather than a message to each person; Atlas leaves it out. A heart on a thank-you
+	// is not worth a message either: it waits on the portal.
 	for (const person of people.values()) {
 		for (const notice of notices(seen(person), person, now)) {
-			if (notice.kind === 'newProject') continue;
+			if (notice.kind === 'newProject' || notice.kind === 'hearted') continue;
 			// The week's form and marking attendance are asked for once the session is over (the form an hour
 			// after), not from the start of the week.
 			const [what, ...rest] = (notice.ask ?? '').split(':');
