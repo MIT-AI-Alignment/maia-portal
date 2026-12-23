@@ -42,11 +42,11 @@ test('checking a notice takes its bubble away and leaves it listed, until it say
 test('an archived project says which semesters it ran in, as typed or from its logged work', () => {
 	const entry = (date, hours, more = {}) => ({ id: date, authorId: 'x', date, hours, text: '', at: date, ...more });
 	const project = { ...seed().projects[0], createdAt: '2026-12-01', facts: undefined, pulse: [], log: [entry('2026-03-02', 2), entry('2025-10-01', 1), entry('2026-11-01', 0, { status: 'left' })] };
-	assert.equal(ranIn(project), "FA'25, SP'26");
+	assert.equal(ranIn(project), "FA25, SP26");
 	assert.equal(ranIn({ ...project, log: [] }), '');
 	const d = { ...seed(), projects: [project] }, me = d.people.find(p => p.role === 'exec'), ctx = { d, me, now: '2026-12-22T12:00:00Z' };
-	const set = ACTIONS.setProjectFacts(ctx, project.id, { ran: "SP'25" });
-	assert.equal(ranIn(set.projects[0]), "SP'25");
+	const set = ACTIONS.setProjectFacts(ctx, project.id, { ran: "SP25" });
+	assert.equal(ranIn(set.projects[0]), "SP25");
 	const kept = ACTIONS.setProjectFacts({ ...ctx, d: set }, project.id, {});
-	assert.equal(kept === undefined ? "SP'25" : ranIn(kept.projects[0]), "SP'25", 'saving the rest leaves it');
+	assert.equal(kept === undefined ? "SP25" : ranIn(kept.projects[0]), "SP25", 'saving the rest leaves it');
 });

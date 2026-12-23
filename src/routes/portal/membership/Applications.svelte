@@ -112,9 +112,9 @@
 		const applied = $db.applications.find(a => a.email === m.email);
 		return [p?.year ? yearLabel(p.year) : applied?.year, p?.course ? majorLabel(p.course) : applied?.course].filter(Boolean).join(', ');
 	};
-	// Earlier involvement grouped by term, in the order given (newest first). "FA'26" reads as "Fall 2026".
+	// Earlier involvement grouped by term, in the order given (newest first). "FA26" (or "FA'26", in older records) reads as "Fall 2026".
 	const SEASONS: Record<string, string> = { IAP: 'IAP', SP: 'Spring', SU: 'Summer', FA: 'Fall' };
-	const termName = (when: string) => { const [, season, year] = when.match(/^([A-Z]+)'(\d\d)$/) ?? []; return season ? `${SEASONS[season] ?? season} 20${year}` : when || 'Undated'; };
+	const termName = (when: string) => { const [, season, year] = when.match(/^([A-Z]+)'?(\d\d)$/) ?? []; return season ? `${SEASONS[season] ?? season} 20${year}` : when || 'Undated'; };
 	const byTerm = (lines: { what: string; when: string; note?: string }[]) =>
 		lines.reduce<{ when: string; lines: typeof lines }[]>((groups, line) => {
 			const last = groups[groups.length - 1];

@@ -20,10 +20,10 @@ test('two different people with the same name never share history', () => {
 	const newer = found.get('example-sam@mit.edu'), older = found.get('example-sam-old@mit.edu');
 	assert.equal(newer.id, 'example-rec-new');
 	assert.equal(found.get('example-sam-old@mit.edu').id, 'example-rec-old', 'a Kerberos leads to its own record');
-	assert.deepEqual(applicantPast(newer, rowsOf(newer), 'SP27'), { past: [{ what: 'AISF', when: "FA'26", note: 'Fellow, 6 sessions' }], flagged: [] });
-	assert.deepEqual(applicantPast(older, rowsOf(older), 'SP27').past.map(line => line.when), ["SP'25", "FA'24"]);
+	assert.deepEqual(applicantPast(newer, rowsOf(newer), 'SP27'), { past: [{ what: 'AISF', when: "FA26", note: 'Fellow, 6 sessions' }], flagged: [] });
+	assert.deepEqual(applicantPast(older, rowsOf(older), 'SP27').past.map(line => line.when), ["SP25", "FA24"]);
 	// Even handed every row, a record is given only its own.
-	assert.deepEqual(applicantPast(newer, history, 'SP27').past.map(line => line.when), ["FA'26"]);
+	assert.deepEqual(applicantPast(newer, history, 'SP27').past.map(line => line.when), ["FA26"]);
 	// No record for the address, no history: a matching name is not looked for.
 	assert.deepEqual(applicantPast(found.get('example-nobody@mit.edu'), history, 'SP27'), { past: [], flagged: [] });
 });
@@ -38,8 +38,8 @@ test('a line before an undergraduate could have arrived is flagged and not shown
 	// The wrong link this guards against: the older Sam's Fall 2024 term on the class of 2030 record.
 	const rows = [...rowsOf(newer), { ...history[1], Person: ['example-rec-new'] }];
 	const { past, flagged } = applicantPast(newer, rows, 'SP27');
-	assert.deepEqual(past, [{ what: 'AISF', when: "FA'26", note: 'Fellow, 6 sessions' }]);
-	assert.deepEqual(flagged, [{ what: 'AISF', when: "FA'24", note: 'Fellow, 3 sessions', why: 'Before a class of 2030 undergraduate would have started.' }]);
+	assert.deepEqual(past, [{ what: 'AISF', when: "FA26", note: 'Fellow, 6 sessions' }]);
+	assert.deepEqual(flagged, [{ what: 'AISF', when: "FA24", note: 'Fellow, 3 sessions', why: 'Before a class of 2030 undergraduate would have started.' }]);
 	// The summer before they arrive is the first term that can be theirs.
 	assert.equal(beforeTheirTime(newer.fields, 'SP26'), 'Before a class of 2030 undergraduate would have started.');
 	assert.equal(beforeTheirTime(newer.fields, 'SU26'), undefined);
@@ -51,14 +51,14 @@ test('a line before an undergraduate could have arrived is flagged and not shown
 test('a line still waiting in Match review is flagged and not shown', () => {
 	const [, older] = people;
 	const { past, flagged } = applicantPast(older, rowsOf(older), 'SP27', new Set(['example-key-3']));
-	assert.deepEqual(past.map(line => line.when), ["FA'24"]);
-	assert.deepEqual(flagged, [{ what: 'Example retreat workshop', when: "SP'25", note: 'Applied', why: UNCONFIRMED }]);
+	assert.deepEqual(past.map(line => line.when), ["FA24"]);
+	assert.deepEqual(flagged, [{ what: 'Example retreat workshop', when: "SP25", note: 'Applied', why: UNCONFIRMED }]);
 });
 
 test('exec see each held-back line on Checks, with the applicant and the reason', () => {
 	const application = { id: 'example-app', name: 'Sam Example', reviews: [], airtable: { row: 'example-row', pastFlagged: [
-		{ what: 'AISF', when: "FA'24", note: 'Fellow, 3 sessions', why: 'Before a class of 2030 undergraduate would have started.' },
-		{ what: 'Example retreat workshop', when: "SP'25", note: 'Applied', why: UNCONFIRMED }
+		{ what: 'AISF', when: "FA24", note: 'Fellow, 3 sessions', why: 'Before a class of 2030 undergraduate would have started.' },
+		{ what: 'Example retreat workshop', when: "SP25", note: 'Applied', why: UNCONFIRMED }
 	] } };
 	const found = checks({ people: [], projects: [], cohorts: [], membership: [application] }, null).filter(check => check.what.startsWith('Sam Example'));
 	assert.deepEqual(found.map(check => [check.state, check.what, check.detail]), [

@@ -677,8 +677,9 @@ test('application essays keep track of where each answer sits, and terms are wri
 	const parts = essayParts(application);
 	assert.deepEqual(parts.map(part => part.index), [0, 2]);
 	assert.equal(essay(application).slice(parts[1].start, parts[1].start + 9), 'Research.');
-	assert.equal(shortTerm('Fall 2026'), "FA'26");
-	assert.equal(shortTerm('Summer 2026'), "SU'26");
+	assert.equal(shortTerm('Fall 2026'), "FA26");
+	assert.equal(shortTerm('Summer 2026'), "SU26");
+	assert.equal(shortTerm("FA'25, SP’26"), 'FA25, SP26', 'as older records have it');
 
 	// The newer table: lookups arrive as lists, fellowship applications are left out, and a reason in brackets becomes the note.
 	const record = fields => ({ id: 'rec1', createdTime: '2026-11-01T00:00:00.000Z', fields });
@@ -921,7 +922,7 @@ test('history: the same involvement in several terms is one line', async () => {
 	const person = { id: 'x', name: 'X', email: '', role: 'organizer', year: '', course: '', joined: '2025-09-01', history: [{ what: 'AISF facilitator', when: 'Spring 2026' }, { what: 'AISF fellow', when: 'Fall 2025' }, { what: 'AISF facilitator', when: 'Fall 2025' }] };
 	const d = { ...world, cohorts: [{ ...world.cohorts[0], facilitatorIds: ['x'] }] };
 	const lines = involvement(d, person);
-	assert.deepEqual(lines.find(line => line.what === 'AISF facilitator'), { what: 'AISF facilitator', when: "FA'26, SP'26, FA'25" });
+	assert.deepEqual(lines.find(line => line.what === 'AISF facilitator'), { what: 'AISF facilitator', when: "FA26, SP26, FA25" });
 	assert.equal(lines.filter(line => line.what === 'AISF facilitator').length, 1);
 });
 

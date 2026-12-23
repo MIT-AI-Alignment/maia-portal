@@ -48,7 +48,7 @@ function next(start: string, by: Asked['by']): string {
 	return startOf(shift(start, by === 'month' ? 31 : { Winter: 31, Spring: 125, Summer: 80, Fall: 145 }[semester(start)]), by);
 }
 const written = (date: string, options: Intl.DateTimeFormatOptions) => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', ...options });
-const label = (start: string, by: Asked['by']) => by === 'term' ? `${SEASONS[semester(start)]}'${start.slice(2, 4)}`
+const label = (start: string, by: Asked['by']) => by === 'term' ? `${SEASONS[semester(start)]}${start.slice(2, 4)}`
 	: by === 'month' ? `${written(start, { month: 'short' })} '${start.slice(2, 4)}` : written(start, { month: 'short', day: 'numeric' });
 
 /** The first day the portal dated reviews itself. An earlier one carries the day of its application, since the bases it

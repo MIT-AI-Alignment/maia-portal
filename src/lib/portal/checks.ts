@@ -51,7 +51,7 @@ function memberApplicationChecks(d: Database): Check[] {
 }
 
 const SEASONS: Record<string, string> = { FA: 'Fall', SP: 'Spring', SU: 'Summer', IAP: 'Winter' };
-const termName = (when: string) => { const [, season, year] = when.match(/^([A-Z]+)'(\d\d)$/) ?? []; return season ? `${SEASONS[season] ?? season} 20${year}` : when || 'undated'; };
+const termName = (when: string) => { const [, season, year] = when.match(/^([A-Z]+)'?(\d\d)$/) ?? []; return season ? `${SEASONS[season] ?? season} 20${year}` : when || 'undated'; };
 
 /** Earlier involvement left off a membership application because it may be someone else's: the term is before an
  * undergraduate's time (to fix in MAIA People), or the line was matched by name and nobody has confirmed it. */

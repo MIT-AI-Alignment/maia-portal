@@ -88,7 +88,7 @@
 		timer = setTimeout(() => (saved = false), 2000);
 	}
 
-	// The terms they held their current role, from MAIA People: "FA'26, SP'26".
+	// The terms they held their current role, from MAIA People: "FA26, SP26".
 	$: terms = roleTerms(person).find(line => line.what === ROLES[person.role].label)?.when ?? '';
 	let why = '';
 	// An application from before fall 2026 is no longer a record: its outcome is kept on the person.

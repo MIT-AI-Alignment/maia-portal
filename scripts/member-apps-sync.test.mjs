@@ -311,7 +311,7 @@ test('the decision the ratings give', async () => {
 test('having done AISF is coming to it, not applying to it', async () => {
 	const { didAisf } = await import('../src/lib/portal/decisionRule.ts');
 	const d = { people: [{ id: 'p', email: 'p@x.edu', cohortId: 'U01' }], cohorts: [], register: [], forms: [] };
-	const past = note => ({ email: 'q@x.edu', airtable: { past: [{ what: 'AISF', when: "SP'26", note }] } });
+	const past = note => ({ email: 'q@x.edu', airtable: { past: [{ what: 'AISF', when: "SP26", note }] } });
 	assert.deepEqual(['Fellow, 6 sessions', 'Facilitator', 'Not accepted', 'Applied', 'Accepted, did not take part', undefined].map(note => didAisf(d, past(note))), [true, true, false, false, false, false]);
 	assert.equal(didAisf(d, { personId: 'p', email: 'p@x.edu' }), false, 'on a cohort list and never came');
 	assert.equal(didAisf({ ...d, register: [{ personId: 'p', week: 1, status: 'present' }] }, { personId: 'p', email: 'p@x.edu' }), true);

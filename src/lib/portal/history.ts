@@ -1,13 +1,13 @@
 // A person's involvement with MAIA, newest first: what they are doing this term, worked
 // out from the roster, then what the records hold from before (`person.history`).
-// Terms are written short: FA'26, SP'26, SU'26, and IAP'26 for January (kept as "Winter 2026").
+// Terms are written short: FA26, SP26, SU26, and IAP26 for January (kept as "Winter 2026").
 import { ROLES, TERM, type Database, type LogEntry, type Person, type Project, type RegisterStatus } from './model.ts';
 import { WEEKS, sessionOf } from './aisf.ts';
 import { running } from './activity.ts';
 
 const SEASON: Record<string, string> = { Spring: 'SP', Summer: 'SU', Fall: 'FA', Winter: 'IAP' };
-/** "Fall 2026" as "FA'26", "Winter 2026" as "IAP'26". Anything else is left as it is. */
-export const shortTerm = (term: string) => term.replace(/\b(Spring|Summer|Fall|Winter) (?:\d\d)?(\d\d)\b/g, (_, season, year) => `${SEASON[season]}'${year}`);
+/** "Fall 2026" as "FA26", "Winter 2026" as "IAP26", and "FA'26", as older records have it, as "FA26". Anything else is left as it is. */
+export const shortTerm = (term: string) => term.replace(/\b(Spring|Summer|Fall|Winter) (?:\d\d)?(\d\d)\b/g, (_, season, year) => `${SEASON[season]}${year}`).replace(/\b(FA|SP|SU|IAP)['’](\d\d)\b/g, '$1$2');
 
 /** The term a date falls in: January to May is Spring, June to August Summer, the rest Fall. */
 export function termOf(date: string): string {
@@ -18,17 +18,17 @@ export function termOf(date: string): string {
 const ORDER = ['Spring', 'Summer', 'Fall'];
 export const rank = (term = '') => Number(term.slice(-4)) * 10 + ORDER.indexOf(term.split(' ')[0]);
 
-/** The semesters a project ran in, "FA'25, SP'26": what its leads typed, else those with work logged or an update written. Empty when
+/** The semesters a project ran in, "FA25, SP26": what its leads typed, else those with work logged or an update written. Empty when
  * nothing says; the day it was added here does not, since old projects were added later. */
 export function ranIn(project: Project, entries: LogEntry[] = project.log): string {
-	if (project.facts?.ran) return project.facts.ran;
+	if (project.facts?.ran) return shortTerm(project.facts.ran);
 	const terms = [...entries.filter(entry => entry.hours > 0 && !entry.status && !entry.hidden).map(entry => termOf(entry.date)), ...(project.pulse ?? []).map(item => item.term ?? termOf(item.due))];
 	return [...new Set(terms.filter(Boolean))].sort((a, b) => rank(a) - rank(b)).map(shortTerm).join(', ');
 }
 
 const ROLE_LABELS = new Set(['Fellow', 'Member', 'Organizer', 'Exec', 'Alum']);
 
-/** The terms someone held each role, highest role first: "Organizer, FA'26, SP'26". Read from MAIA People's
+/** The terms someone held each role, highest role first: "Organizer, FA26, SP26". Read from MAIA People's
  * Involvement rows, and from organizing and exec terms in their history. IAP is not a term anyone holds a role in,
  * so it is left out. The current role is listed even with no terms on file. */
 export function roleTerms(person: Person): { what: string; when: string }[] {
