@@ -24,7 +24,7 @@ import { load, save, sql, transact } from './db.ts';
 import { calendarsFor } from './calendars.ts';
 import { view } from './view.ts';
 import { perform, Refused } from './act.ts';
-import { maySignIn, postsInChannels, reached } from './gate.ts';
+import { postsInChannels, reached, reachedEarly } from './gate.ts';
 import { personOfSlack, slackIdOf } from './slackPeople.ts';
 import { autoInactive, ids } from '../../portal/actions.ts';
 import { GRACE_DAYS, OLD_GRACE_DAYS, SHORTER_GRACE_FROM } from '../../portal/projects.ts';
@@ -125,10 +125,9 @@ async function email(person: Person, list: Reminder[], name: (id: string) => str
 export const canMessage = () => !!token();
 
 /** One Slack DM from Atlas to this person, found in MAIA's Slack (slackPeople.ts). False when it was not sent, which includes anyone
- * PORTAL_ONLY holds back; a sign-in code (`code`) also goes to the people in PORTAL_SIGNIN (gate.ts). */
+ * PORTAL_ONLY holds back (gate.ts). `code` is for a sign-in code alone, which auth/link sends once it knows the person may sign in. */
 export async function directMessage(person: { id: string; email: string }, text: string, blocks?: object[], code = false): Promise<boolean> {
-	const allowed = code ? maySignIn(person.id) : reached(person.id);
-	if (!token() || !allowed) return false;
+	if (!token() || !(code || reached(person.id))) return false;
 	const found = await slackIdOf(person.id).catch(() => undefined);
 	if (!found) return false;
 	const posted = await slack('chat.postMessage', { channel: found, text, ...(blocks ? { blocks: JSON.stringify(blocks) } : {}) }).catch(() => ({ ok: false }));
@@ -562,8 +561,8 @@ export async function runAtlas({ send, drawn }: { send: boolean; drawn?: string 
 			continue;
 		}
 		if (!reached(person.id)) {
-			// Held back while the portal is tried out, except what is marked for anyone who may sign in (`open`).
-			const open = maySignIn(person.id) ? list.filter(reminder => reminder.open) : [];
+			// Held back while the portal is tried out, except what is marked `open`, for the people in PORTAL_SIGNIN.
+			const open = reachedEarly(person.id) ? list.filter(reminder => reminder.open) : [];
 			for (const reminder of list.filter(item => !open.includes(item))) await sql()`insert into portal.atlas_sent (key, person_id, channel) values (${reminder.key}, ${person.id}, 'held') on conflict (key) do nothing`;
 			if (!open.length) {
 				run.skipped.held++;
