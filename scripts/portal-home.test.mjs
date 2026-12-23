@@ -55,14 +55,18 @@ test('someone whose photo cannot come from Slack is not held at the photo step',
 	assert.equal(photo([NO_PHOTO]), true);
 });
 
-test('everyone is asked for their topics once, and may pick none', () => {
-	const topics = person => setupSteps(d, { ...someone, ...person }, []).find(s => s.key === 'topics').done;
+test('topics are not asked for while they are off', () => {
+	assert.ok(!setupSteps(d, { ...someone, dismissed: [] }, []).some(s => s.key === 'topics'));
+});
+
+test('once topics are on, everyone is asked for them once, and may pick none', () => {
+	const topics = person => setupSteps(d, { ...someone, ...person }, [], true).find(s => s.key === 'topics').done;
 	assert.equal(topics({ interests: ['control'], dismissed: [] }), false);
 	assert.equal(topics({ interests: [], dismissed: [TOPICS_PICKED] }), true);
 });
 
 test('the phone number is asked for but holds nobody on the setup page', () => {
-	const ready = { ...someone, bio: 'I work on evals.', course: '6-3', phone: undefined, dismissed: [BIO_READ, NO_PHOTO, TOPICS_PICKED] };
+	const ready = { ...someone, bio: 'I work on evals.', course: '6-3', phone: undefined, dismissed: [BIO_READ, NO_PHOTO] };
 	const steps = setupSteps(d, ready, []);
 	assert.equal(steps.find(s => s.key === 'phone').done, false);
 	assert.deepEqual(stepsLeft(steps), []);

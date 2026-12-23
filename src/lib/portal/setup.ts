@@ -3,6 +3,7 @@
 // Google does not say who has added a calendar, so a calendar step is done only once the person says so.
 import { COURSES } from './courses.ts';
 import type { Database, Person } from './model.ts';
+import { INTERESTS_OPEN } from './opening.ts';
 
 export type Step = {
 	key: string;
@@ -25,13 +26,13 @@ export const BIO_READ = 'bio:confirmed';
 /** Recorded when someone saves the topics they want to hear about, even none. Asked of everyone once. */
 export const TOPICS_PICKED = 'topics:picked';
 
-export function setupSteps(_d: Database, person: Person, calendars: { key: string; name: string; addUrl: string }[]): Step[] {
+export function setupSteps(_d: Database, person: Person, calendars: { key: string; name: string; addUrl: string }[], topics = INTERESTS_OPEN): Step[] {
 	const dismissed = new Set(person.dismissed ?? []);
 	return [
 		{ key: 'bio', title: 'Your bio', done: !!person.bio?.trim() && dismissed.has(BIO_READ), action: 'Save', confirm: BIO_READ },
 		{ key: 'major', title: 'Your major', done: person.course.split(', ').some(code => Object.hasOwn(COURSES, code)), action: 'Save' },
 		{ key: 'phone', title: 'Phone number', done: !!person.phone, action: 'Save', optional: true },
-		{ key: 'topics', title: 'Topics you’re interested in', done: dismissed.has(TOPICS_PICKED), action: 'Save', confirm: TOPICS_PICKED },
+		...(topics ? [{ key: 'topics', title: 'Topics you’re interested in', done: dismissed.has(TOPICS_PICKED), action: 'Save', confirm: TOPICS_PICKED }] : []),
 		// The portal takes photos from Slack, so the step says where to put one.
 		{ key: 'photo', title: 'Add a profile photo on Slack', done: !!person.photo || dismissed.has(NO_PHOTO), action: 'Open Slack', href: 'https://app.slack.com/client' },
 		...calendars.map((c): Step => ({ key: `calendar-${c.key}`, title: `${c.name} on your Google Calendar`, done: dismissed.has(`calendar:${c.key}`), action: 'Add', href: c.addUrl, confirm: `calendar:${c.key}` }))

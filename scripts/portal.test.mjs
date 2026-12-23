@@ -1281,14 +1281,14 @@ test('Atlas follows a cover request through, confirms make-ups, and tells an abs
 	assert.ok(!reminders(d, new Date(lastOther + 3600 * 1000)).some(r => r.key === `absent:3:${mine.id}`));
 });
 
-test('Atlas tells members who picked a topic about a meeting on it, the day before', () => {
+test('once topics are on, Atlas tells members who picked one about a meeting on it, the day before', () => {
 	const active = world.people.filter(p => p.role === 'member' && !p.id.startsWith('example-') && p.active !== false);
 	const [keen, bored, host] = active;
 	const fellow = world.people.find(p => p.role === 'fellow' && !p.id.startsWith('example-'));
 	const people = world.people.map(p => (p === keen || p === fellow ? { ...p, interests: ['geopolitics', 'control'] } : p === bored ? { ...p, interests: ['misuse'] } : p));
 	const meeting = extra => ({ id: 'meet-1', title: 'Do chip export controls work?', start: '2030-01-06T00:00:00Z', audience: 'members', source: 'portal', kind: 'meeting', createdBy: host.id,
 		sections: [{ id: 's', name: 'Office', place: 'office' }], topics: ['governance', 'geopolitics'], readings: [{ title: 'Chip rules' }, { title: 'Distillation' }], ...extra });
-	const due = (extra, now = '2030-01-05T01:00:00Z') => reminders({ ...world, people, events: [meeting(extra)] }, new Date(now)).filter(r => r.key.startsWith('meeting:meet-1:'));
+	const due = (extra, now = '2030-01-05T01:00:00Z', on = true) => reminders({ ...world, people, events: [meeting(extra)] }, new Date(now), undefined, undefined, undefined, on).filter(r => r.key.startsWith('meeting:meet-1:'));
 
 	const told = due({ url: 'https://luma.com/abc' });
 	assert.deepEqual(told.map(r => r.personId).sort(), [keen.id, host.id].sort());
@@ -1302,6 +1302,10 @@ test('Atlas tells members who picked a topic about a meeting on it, the day befo
 	const signed = due({ signups: [{ personId: keen.id, sectionId: 's', at: '1' }] });
 	assert.deepEqual(signed.map(r => [r.personId, r.action]), [[keen.id, 'Open meeting']]);
 	assert.ok(due({ topics: undefined }).some(r => r.personId === bored.id));
+	// While topics are off, a meeting with them is announced like any other, with nothing said about picking.
+	const off = due({}, undefined, false);
+	assert.deepEqual(off, due({ topics: undefined }, undefined, false));
+	assert.ok(off.some(r => r.personId === bored.id) && off.every(r => !/You picked/.test(r.note ?? '')));
 
 	// Picked in the profile: only topics that exist, and nobody else is sent them.
 	const d = ACTIONS.updateProfile(ctx(keen), { name: keen.name, year: keen.year, course: keen.course, interests: ['control', 'made-up'] });

@@ -9,7 +9,7 @@
 	import { COURSES, COURSE_OPTIONS, YEARS } from '$lib/portal/courses';
 	import { BIO, PHONE, WHY_PHONE, phoneFormat, written } from '$lib/portal/profileFields';
 	import { classOf, plainYear } from '$lib/portal/studies';
-	import { HELP_SOON, formClosed, insider } from '$lib/portal/opening';
+	import { HELP_SOON, INTERESTS_OPEN, formClosed, insider } from '$lib/portal/opening';
 	import { helpForm } from '$lib/portal/projects';
 	import { formsFor } from '$lib/portal/forms';
 	import { FOLDER_URL, bookUrl } from '$lib/portal/handbook';
@@ -245,10 +245,12 @@
 						<Select multiple searchable bind:value={courses} label="Course" placeholder={person.course || 'Choose your course'} options={COURSE_OPTIONS} on:change={() => (saved = false)} />
 					</div>
 				</div>
+				{#if INTERESTS_OPEN}
 				<div class="p-field" role="group" aria-labelledby="topics">
 					<span id="topics">Topics you’re interested in {#if seesMeetings(person)}<span class="p-muted">(we’ll message you the day before a member meeting on one)</span>{/if}</span>
 					<div class="topics">{#each TOPIC_LIST as topic (topic)}<TopicPill {topic} on={interests.includes(topic)} on:click={() => pick(topic)} />{/each}</div>
 				</div>
+				{/if}
 				<div class="p-field diet" role="group" aria-labelledby="diet">
 					<span id="diet">Dietary restrictions</span>
 					<div class="diets">
