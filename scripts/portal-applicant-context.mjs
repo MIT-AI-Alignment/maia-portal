@@ -12,7 +12,7 @@
 // The token must read MAIA People. Without --write it only says what would change.
 import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
-import { applicantPast, byAddress as addresses } from '../src/lib/portal/applicantPast.ts';
+import { applicantPast, byAddress as addresses, termCode } from '../src/lib/portal/applicantPast.ts';
 
 const env = name => process.env[name] ?? readFileSync('.env.local', 'utf8').match(new RegExp(`^${name}=(.+)$`, 'm'))?.[1];
 const url = env('PORTAL_DATABASE_URL');
@@ -51,12 +51,6 @@ for (const { fields: f } of history) for (const person of f.Person ?? []) histor
 // Lines nobody has confirmed yet: everything in Match review that is not marked as the same person.
 const inReview = new Set(review.filter(row => row.fields.Status !== 'Confirmed same person').map(row => clean(row.fields['Source Key'])).filter(Boolean));
 
-// The term an application falls in, as MAIA People writes terms: January IAP, to May SP, to August SU, else FA.
-const termOf = date => {
-	const month = Number(String(date).slice(5, 7));
-	return month ? `${month === 1 ? 'IAP' : month <= 5 ? 'SP' : month <= 8 ? 'SU' : 'FA'}${String(date).slice(2, 4)}` : '';
-};
-
 const sql = postgres(url, { onnotice: () => {} });
 const roster = await sql`select id, name, lower(email) as email from portal.people where id not like 'example-%'`;
 const aisf = await sql`select name, lower(email) as email from portal.applications`;
@@ -76,7 +70,7 @@ for (const application of applications) {
 		: full(application.name) ? undefined
 		: candidates.find(name => full(name) && first(name) === first(application.name))
 		?? candidates.find(name => full(name) && name.toLowerCase().includes(application.name.toLowerCase()));
-	const { past: lines, flagged } = applicantPast(record, record ? historyOf.get(record.id) ?? [] : [], termOf(application.at), inReview);
+	const { past: lines, flagged } = applicantPast(record, record ? historyOf.get(record.id) ?? [] : [], termCode(application.at), inReview);
 	if (record) matched += 1;
 	const airtable = { ...(application.airtable ?? {}), maiaId: record?.fields['MAIA ID'] || undefined, past: lines.length ? lines : undefined, pastFlagged: flagged.length ? flagged : undefined };
 	const shown = list => (list ?? []).map(line => `${line.what}|${line.when}|${line.note ?? ''}`).join('\n');

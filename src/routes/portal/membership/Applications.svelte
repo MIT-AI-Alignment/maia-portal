@@ -10,11 +10,14 @@
 	// Two modes, never mixed: "exec" (Member apps page, exec only) and "facilitator" (AISF's
 	// Membership view, only applicants from your own cohorts, even for exec who facilitate).
 	import Select from '$lib/portal/components/Select.svelte';
+	import MaiaHistory from '$lib/portal/components/MaiaHistory.svelte';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import { db, decideMembership, filling, giveContext, me, peopleById, stageMembership, weighIn } from '$lib/portal/store';
 	import { CONTEXT_AXES, FINAL_DECISIONS, PERCENTILES, REVIEW_STAGES, STANCES, TERM, can, currentWeek, type ContextAxis, type MembershipApplication, type RegisterStatus } from '$lib/portal/model';
 	import { WEEKS, runsAisf } from '$lib/portal/aisf';
 	import { shortTerm } from '$lib/portal/history';
+	import { aisfMarks } from '$lib/portal/applicantHistory';
+	import { profile } from '$lib/portal/profile';
 	import { decided, essayParts } from '$lib/portal/memberApps';
 	import { stageOf } from '$lib/portal/reviewStage';
 	import { CYCLE, isEarlier } from '$lib/portal/reviewCycle';
@@ -112,15 +115,6 @@
 		const applied = $db.applications.find(a => a.email === m.email);
 		return [p?.year ? yearLabel(p.year) : applied?.year, p?.course ? majorLabel(p.course) : applied?.course].filter(Boolean).join(', ');
 	};
-	// Earlier involvement grouped by term, in the order given (newest first). "FA'26" reads as "Fall 2026".
-	const SEASONS: Record<string, string> = { IAP: 'IAP', SP: 'Spring', SU: 'Summer', FA: 'Fall' };
-	const termName = (when: string) => { const [, season, year] = when.match(/^([A-Z]+)'(\d\d)$/) ?? []; return season ? `${SEASONS[season] ?? season} 20${year}` : when || 'Undated'; };
-	const byTerm = (lines: { what: string; when: string; note?: string }[]) =>
-		lines.reduce<{ when: string; lines: typeof lines }[]>((groups, line) => {
-			const last = groups[groups.length - 1];
-			if (last?.when === line.when) last.lines.push(line); else groups.push({ when: line.when, lines: [line] });
-			return groups;
-		}, []);
 	const fileUrl = (m: MembershipApplication, name: string) => `/portal/api/file/${m.id}/${encodeURIComponent(name)}`;
 	// Every file that could be the résumé, in the order to show them: the Airtable row's first (passed through the
 	// portal, which shows it in place; a demo file under the site is shown as is), then any copied from the form.
@@ -209,6 +203,13 @@
 	// Checks made up to December 8, 2026 could lose highlights; five points of slack covers rounding.
 	const partial = (m: MembershipApplication) => !!m.ai && m.ai.ai + m.ai.assisted - highlighted(m) > 0.05;
 
+	// Their name opens the side panel: for exec, their history with MAIA; for a facilitator, their fellow's profile.
+	const outline = (m: MembershipApplication) => [m.airtable?.school !== 'MIT' && m.airtable?.school, background(m) || [m.airtable?.year, m.airtable?.major].filter(Boolean).join(', ')].filter(Boolean).join(', ');
+	function showHistory(m: MembershipApplication) {
+		if (exec) profile.set({ id: m.personId ?? '', x: 0, y: 0, applicant: { application: m.id, personId: m.personId, name: m.name, email: m.email, about: outline(m), past: m.airtable?.past ?? [] } });
+		else if (m.personId) profile.set({ id: m.personId, x: 0, y: 0 });
+	}
+
 	// The review being written. Nothing is kept until Save.
 	let draft: { stance: string; note: string } = { stance: '', note: '' };
 	function toggle(m: MembershipApplication) {
@@ -259,13 +260,7 @@
 		const id = m.personId;
 		const cohortId = id && $peopleById.get(id)?.cohortId;
 		if (!id || !cohortId) return null;
-		const marks = new Map<number, RegisterStatus>($db.register.filter(r => r.personId === id).map(r => [r.week, r.status]));
-		// A weekly form names the session they came to, so it counts as attending (at another cohort's, a make-up).
-		for (const f of $db.forms) {
-			if (f.personId !== id) continue;
-			const mark = marks.get(f.week);
-			if (mark !== 'present' && mark !== 'makeup') marks.set(f.week, f.cohortId === cohortId ? 'present' : 'makeup');
-		}
+		const marks = aisfMarks($db, id, cohortId);
 		return {
 			cohortId, marks,
 			came: weeks.filter(n => marks.get(n) === 'present' || marks.get(n) === 'makeup').length,
@@ -343,9 +338,11 @@
 			{@const expanded = open === application.id}
 			{@const yours = mineOn(application)}
 			<li id="app-{application.id}">
-				<button title="Show or hide this application" type="button" class="row" class:exec aria-expanded={expanded} on:click={() => toggle(application)}>
+				<!-- The whole row opens the application for a pointer; the chevron does for a keyboard. -->
+				<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
+				<div class="row" class:exec on:click={() => toggle(application)}>
 					<span class="who">
-						<strong class="cut">{application.name}</strong>
+						<button type="button" class="p-who name cut" aria-haspopup="dialog" title={exec ? 'History with MAIA' : 'Profile'} on:click|stopPropagation={() => showHistory(application)}>{application.name}</button>
 						<span class="p-small p-muted cut">
 							{[application.email, cohort(application) && `Fellow in ${cohort(application)}`, background(application)].filter(Boolean).join(', ')}<span class="narrow">, Applied {shortDay(application.at)}</span>
 						</span>
@@ -358,8 +355,8 @@
 					{:else if exec}<span class="p-small p-muted votes cut">{#each application.reviews as review}<span class="chip dot" style:background={color(review.stance)} title="{reviewer(review.by)}: {review.stance}"></span>{/each}{#if application.reviews.length}{application.reviews.length} {application.reviews.length === 1 ? 'review' : 'reviews'}{:else}No reviews{/if}</span>{/if}
 					<span class="p-small p-muted applied cut" title="Date they applied">Applied {shortDay(application.at)}</span>
 					<span class="p-small status cut" class:p-ok={application.status === 'approved'} class:p-bad={application.status === 'declined'} title={application.airtable?.emailedAt ? `Decision email sent ${shortDay(application.airtable.emailedAt)}` : application.status === 'pending' ? 'No decision email sent yet' : 'No decision email found'}>{held(application) ? 'Decision set, email not sent' : exec && application.status === 'pending' && !finalOf(application) ? (needsThird(application) ? 'Third rating needed' : stageOf(application)) : STATUS[application.status]}{#if application.airtable?.emailedAt}<span class="p-muted emailed">, emailed {shortDay(application.airtable.emailedAt)}</span>{/if}</span>
-					<i class="fa-solid fa-chevron-{expanded ? 'up' : 'down'}" aria-hidden="true"></i>
-				</button>
+					<button type="button" class="expand" title="{expanded ? 'Hide' : 'Show'} this application" aria-label="{expanded ? 'Hide' : 'Show'} {application.name}’s application" aria-expanded={expanded} on:click|stopPropagation={() => toggle(application)}><i class="fa-solid fa-chevron-{expanded ? 'up' : 'down'}" aria-hidden="true"></i></button>
+				</div>
 
 				{#if expanded}
 					{@const aisf = record(application)}
@@ -413,18 +410,9 @@
 								{#each application.airtable?.resume ?? [] as file}<p class="p-small"><a class="p-link" href={file.url} target="_blank" rel="noreferrer" title="Open the résumé they uploaded">{file.name}</a></p>{/each}
 								{#each application.files ?? [] as file}<p class="p-small"><a class="p-link" href={fileUrl(application, file.name)} target="_blank" rel="noreferrer" title="Open this file">{file.name}</a></p>{/each}
 								{#if !beside && files.some(file => file.shows)}<p class="p-small"><button type="button" class="p-link" on:click={() => setBeside(true)}><i class="fa-solid fa-table-columns" aria-hidden="true"></i> Show the résumé side by side</button></p>{/if}
-								{#if application.airtable?.past?.length}
+								{#if exec}
 									<h4>With MAIA before</h4>
-									<div class="past">
-										{#each byTerm(application.airtable.past) as group (group.when)}
-											<span class="p-small p-muted term">{termName(group.when)}</span>
-											<ul>
-												{#each group.lines as line}<li class="p-small"><span>{line.what}</span>{#if line.note} <span class="p-muted">{line.note}</span>{/if}</li>{/each}
-											</ul>
-										{/each}
-									</div>
-								{:else if exec}
-									<p class="p-small p-muted">No earlier involvement on record in MAIA People.</p>
+									<MaiaHistory application={application.id} personId={application.personId} past={application.airtable?.past ?? []} />
 								{/if}
 							</div>
 							{#if !exec}
@@ -595,7 +583,10 @@
 	.row { display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.2fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.5fr) 16px; align-items: center; gap: 16px; width: 100%; padding: 12px 16px; text-align: left; }
 	.row:not(.exec) { grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.5fr) 16px; }
 	.row:hover { background: var(--p-hover); }
-	.row > i { font-size: 11px; color: var(--maia-muted); }
+	.row { cursor: pointer; }
+	.expand { display: grid; place-items: center; width: 28px; height: 28px; margin: 0 -6px; border-radius: 6px; font-size: 11px; color: var(--maia-muted); }
+	/* Only as wide as the name, so the rest of the row still opens the application. */
+	.name { align-self: flex-start; max-width: 100%; font-weight: 600; }
 	.who { display: flex; flex-direction: column; min-width: 0; }
 	.cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	strong { font-weight: 600; }
@@ -660,15 +651,7 @@
 	/* A facilitator's ratings, one per line: the axis on the left, where the fellow stands on the right. */
 	.box p.rating { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 2px; }
 	.rating strong { white-space: nowrap; }
-	/* Earlier involvement: each term, then its programs with what they did on the right. */
 	.contact { display: flex; flex-wrap: wrap; gap: 2px 10px; }
-	.past .term { display: block; margin-top: 8px; }
-	.past .term:first-child { margin-top: 0; }
-	.past ul { list-style: none; margin: 2px 0 0; padding: 0; }
-	/* The program keeps at least half the line; a long status wraps on its side instead of squeezing it. */
-	.past li { display: flex; gap: 0 12px; padding: 1px 0 !important; }
-	.past li > span:first-child { flex: 1 1 50%; min-width: 50%; overflow-wrap: anywhere; }
-	.past li > span:last-child:not(:first-child) { flex: 0 1 auto; max-width: 50%; text-align: right; overflow-wrap: anywhere; }
 	.box p.email-state { margin: 0; }
 	/* Status and decision, half the width each. */
 	.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

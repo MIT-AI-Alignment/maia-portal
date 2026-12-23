@@ -7,6 +7,7 @@
 import { env } from '$env/dynamic/private';
 import { airtableChoices, joinDietary, splitDietary } from '$lib/portal/dietary';
 import { CONTACT, isExample, type Contact } from '$lib/portal/model';
+import { applicantPast, termCode, type HistoryFields, type PastLine } from '$lib/portal/applicantPast';
 import { studyFields } from '$lib/portal/studies';
 import type { DecisionEmails } from '$lib/portal/memberApps';
 import { sql } from './db';
@@ -150,20 +151,23 @@ export async function decisionEmails(): Promise<DecisionEmails> {
 /** One row of MAIA People's History table: something that happened to a person, from the old bases or since. */
 export type HistoryRow = { kind: string; program?: string; term?: string; date?: string; detail?: string; source?: string; link?: string };
 
-/** The MAIA ID of the MAIA People record that has this address. Null when it matches no record, or more than one. */
-export async function maiaIdOf(email: string): Promise<string | null> {
+/** The MAIA People record that has this address. Null when it matches no record, or more than one. */
+async function recordAt(email: string, extra: string[] = []): Promise<Row | null> {
 	if (!env.PORTAL_PEOPLE_TOKEN) return null;
 	const address = email.toLowerCase();
 	const kerberos = address.endsWith('@mit.edu') ? address.split('@')[0] : '';
 	const match = (await rows(
 		`OR(LOWER({MIT Email}) = ${quote(address)}, LOWER({Personal Email}) = ${quote(address)}, FIND(${quote(address)}, LOWER({Other Emails} & ''))${kerberos ? `, LOWER({Kerberos}) = ${quote(kerberos)}` : ''})`,
-		[...FIELDS, 'MAIA ID', 'Merged Into']
+		[...FIELDS, 'MAIA ID', 'Merged Into', ...extra]
 	)).filter(row => !row.fields['Merged Into']?.length && ((kerberos && row.fields.Kerberos?.toLowerCase() === kerberos) || addresses(row).includes(address)));
 	// An address listed as someone's own beats the same address among another record's other emails.
 	const own = match.filter(row => [row.fields['MIT Email'], row.fields['Personal Email']].some(value => value?.toLowerCase() === address));
 	const one = match.length === 1 ? match : own.length === 1 ? own : [];
-	return one[0]?.fields['MAIA ID'] ?? null;
+	return one[0] ?? null;
 }
+
+/** The MAIA ID of the MAIA People record that has this address. Null when it matches no record, or more than one. */
+export const maiaIdOf = async (email: string): Promise<string | null> => (await recordAt(email))?.fields['MAIA ID'] ?? null;
 
 /** A History row's detail without where the row was copied from ("from Ops Hub Program History"). */
 export const plainDetail = (detail?: string) =>
@@ -187,24 +191,43 @@ export async function personHistory(email: string): Promise<{ maiaId: string; ro
 	return maiaId ? { maiaId, rows: await historyOf(maiaId) } : null;
 }
 
-/** Everything the History table holds under one MAIA ID, oldest first. */
-export async function historyOf(maiaId: string): Promise<HistoryRow[]> {
-	const found: HistoryRow[] = [];
+type Cells = Record<string, string | undefined>;
+
+/** Every record of a table in MAIA People that a formula picks. Sent as a POST, since a formula can be long. */
+async function picked(table: string, formula: string, fields: string[]): Promise<Cells[]> {
+	const found: Cells[] = [];
 	let offset: string | undefined;
 	do {
-		const url = new URL('https://api.airtable.com/v0/appsXTn00J4MHSPWb/History');
-		url.searchParams.set('filterByFormula', `{MAIA ID} = ${quote(maiaId)}`);
-		for (const field of ['Kind', 'Program', 'Term', 'Date', 'Detail', 'Source Base', 'Source Table', 'Source Record']) url.searchParams.append('fields[]', field);
-		if (offset) url.searchParams.set('offset', offset);
-		const response = await fetch(url, { headers: headers(), signal: AbortSignal.timeout(15000) });
-		if (!response.ok) throw new Error(`Airtable responded ${response.status}`);
-		const page = (await response.json()) as { records: { fields: Record<string, string | undefined> }[]; offset?: string };
-		for (const { fields: f } of page.records) if (!leftOut(f)) found.push({
-			kind: f.Kind ?? 'Other', program: f.Program, term: f.Term, date: f.Date, detail: plainDetail(f.Detail),
-			// Which base or table a row came from is not shown; a document it points to is, by its name.
-			...(docName(f) && f['Source Record'] ? { source: docName(f), link: f['Source Record'] } : {})
+		const response = await fetch(`https://api.airtable.com/v0/appsXTn00J4MHSPWb/${encodeURIComponent(table)}/listRecords`, {
+			method: 'POST', headers: headers(), signal: AbortSignal.timeout(15000),
+			body: JSON.stringify({ filterByFormula: formula, fields, ...(offset ? { offset } : {}) })
 		});
+		if (!response.ok) throw new Error(`Airtable responded ${response.status}`);
+		const page = (await response.json()) as { records: { fields: Cells }[]; offset?: string };
+		found.push(...page.records.map(record => record.fields));
 		offset = page.offset;
 	} while (offset);
 	return found;
+}
+
+/** Everything the History table holds under one MAIA ID, oldest first. */
+export async function historyOf(maiaId: string): Promise<HistoryRow[]> {
+	const found = await picked('History', `{MAIA ID} = ${quote(maiaId)}`, ['Kind', 'Program', 'Term', 'Date', 'Detail', 'Source Base', 'Source Table', 'Source Record']);
+	return found.filter(f => !leftOut(f)).map(f => ({
+		kind: f.Kind ?? 'Other', program: f.Program, term: f.Term, date: f.Date, detail: plainDetail(f.Detail),
+		// Which base or table a row came from is not shown; a document it points to is, by its name.
+		...(docName(f) && f['Source Record'] ? { source: docName(f), link: f['Source Record'] } : {})
+	}));
+}
+
+/** What an applicant did with MAIA before, read now: the lines applicantPast.ts keeps, leaving out those that cannot
+ * be theirs or are still to be confirmed. `applied` is the day they applied. Null when no one record has the address. */
+export async function applicantHistory(email: string, applied: string): Promise<PastLine[] | null> {
+	const record = await recordAt(email, ['Degree Type', 'Class Year', 'Expected Grad Year']);
+	const maiaId = record?.fields['MAIA ID'];
+	if (!record || !maiaId) return null;
+	const found = (await picked('History', `{MAIA ID} = ${quote(maiaId)}`, ['Kind', 'Program', 'Term', 'Date', 'Detail', 'Source Base', 'Source Table', 'Source Key'])).filter(f => !leftOut(f));
+	const keys = found.map(f => f['Source Key']).filter((key): key is string => !!key);
+	const review = keys.length ? await picked('Match review', `AND({Status} != 'Confirmed same person', OR(${keys.map(key => `{Source Key} = ${quote(key)}`).join(', ')}))`, ['Source Key']) : [];
+	return applicantPast(record, found as HistoryFields[], termCode(applied), new Set(review.map(f => f['Source Key'] ?? ''))).past;
 }

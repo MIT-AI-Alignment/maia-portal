@@ -7,7 +7,8 @@
 	import Select from '$lib/portal/components/Select.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import { db, filling, me, peopleById, rateApplication, setDecision } from '$lib/portal/store';
-	import { DECISIONS, directsAisf, type Application, type Decision } from '$lib/portal/model';
+	import { DECISIONS, can, directsAisf, type Application, type Decision } from '$lib/portal/model';
+	import { profile } from '$lib/portal/profile';
 	import { shortDay } from '$lib/portal/format';
 	import { answerHtml } from '$lib/portal/rich';
 
@@ -22,10 +23,17 @@
 
 	$: person = $me!;
 	$: allowed = directsAisf($db, person);
+	// History with MAIA holds membership decisions too, so only exec are given it here.
+	$: exec = can(person.role, 'approvals');
 	let query = '';
 	let filter = 'all';
 	let before = 'any';
 	let open = '';
+	const toggle = (a: Application) => { open = open === a.id ? '' : a.id; sheet = 0; };
+	function showHistory(a: Application) {
+		const personId = $db.people.find(p => p.email.toLowerCase() === a.email.toLowerCase())?.id;
+		profile.set({ id: personId ?? '', x: 0, y: 0, applicant: { application: a.id, personId, name: a.name, email: a.email, about: [a.year, a.course, a.detail?.university !== 'MIT' ? a.detail?.university : ''].filter(Boolean).join(', '), past: [] } });
+	}
 	$: applied = (a: Application) => /^y/i.test(a.detail?.previous ?? '');
 	$: rows = $db.applications
 		.filter(a => filter === 'all' || (filter === 'undecided' ? !a.decision : filter === 'mine' ? !stance(a) : a.decision === filter))
@@ -75,9 +83,11 @@
 					{@const expanded = open === a.id}
 					{@const d = a.detail}
 					<li>
-						<button title="Show or hide this application" type="button" class="row" aria-expanded={expanded} on:click={() => { open = expanded ? '' : a.id; sheet = 0; }}>
+						<!-- The whole row opens the application for a pointer; the chevron does for a keyboard. -->
+						<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
+						<div class="row" on:click={() => toggle(a)}>
 							<span class="who">
-								<strong>{a.name}</strong>
+								{#if exec}<button type="button" class="p-who name" aria-haspopup="dialog" title="History with MAIA" on:click|stopPropagation={() => showHistory(a)}>{a.name}</button>{:else}<strong>{a.name}</strong>{/if}
 								<span class="p-small p-muted">{[a.year, a.course, d?.university !== 'MIT' ? d?.university : '', applied(a) ? 'applied before' : ''].filter(Boolean).join(', ')}</span>
 							</span>
 							<span class="chips side">
@@ -85,8 +95,8 @@
 								{#each d?.scores ?? [] as score}<span class="p-small p-muted" title={score.label}>{score.label.split(' ')[0]} <span class="p-num">{score.value}</span></span>{/each}
 							</span>
 							<span class="chip final" style:background={color(a.decision)}>{a.decision ?? 'Awaiting decision'}</span>
-							<i class="fa-solid fa-chevron-{expanded ? 'up' : 'down'}" aria-hidden="true"></i>
-						</button>
+							<button type="button" class="expand" title="{expanded ? 'Hide' : 'Show'} this application" aria-label="{expanded ? 'Hide' : 'Show'} {a.name}’s application" aria-expanded={expanded} on:click|stopPropagation={() => toggle(a)}><i class="fa-solid fa-chevron-{expanded ? 'up' : 'down'}" aria-hidden="true"></i></button>
+						</div>
 
 						{#if expanded}
 							{@const files = ordered(a)}
@@ -183,7 +193,10 @@
 	.none { padding: 14px 16px !important; }
 	.row { display: grid; grid-template-columns: minmax(0, 1fr) auto 120px 16px; align-items: center; gap: 16px; width: 100%; padding: 11px 16px; text-align: left; }
 	.row:hover { background: var(--p-hover); }
-	.row > i { font-size: 11px; color: var(--maia-muted); }
+	.row { cursor: pointer; }
+	.expand { display: grid; place-items: center; width: 28px; height: 28px; margin: 0 -6px; border-radius: 6px; font-size: 11px; color: var(--maia-muted); }
+	/* Only as wide as the name, so the rest of the row still opens the application. */
+	.name { align-self: flex-start; max-width: 100%; font-weight: 600; }
 	.who { display: flex; flex-direction: column; min-width: 0; }
 	.who .p-small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	strong { font-weight: 600; }
