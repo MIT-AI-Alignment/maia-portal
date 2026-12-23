@@ -88,13 +88,13 @@ export function view(all: Database, me: Person): Database {
 			return m.personId === me.id ? [{ ...m, reviews: [], ai: undefined, airtable: undefined, context: undefined }] : [];
 		}),
 		// Fellows are sent every live project's name, description, people and Status. Its hours and logbook, Slack channel,
-		// Drive folder, links, pages and join requests go only to members and up, and to the people on it.
+		// Drive folder, links, pages and join requests go only to members and up, and to the people on it. They are told only whether it has a channel, so the feedback box can say where feedback goes.
 		projects: d.projects.flatMap(project => {
 			// Member applications are not a project any more: exec review them under Applications.
 			if (project.tool === 'membership') return [];
 			// Pages marked for leads go only to the project's leads, and to exec. Links marked for organizers go only to organizers and exec.
 			if (canSeeProject(project, me)) return [{ ...project, pages: pagesFor(project, me), links: project.links.filter(link => organizer || !link.organizersOnly) }];
-			return listsProject(project, me) ? [{ ...project, log: [], links: [], pages: [], requestIds: [], inactiveIds: [], facts: undefined }] : [];
+			return listsProject(project, me) ? [{ ...project, log: [], links: [], pages: [], requestIds: [], inactiveIds: [], facts: undefined, ...(project.facts?.slackId ? { inSlack: true as const } : {}) }] : [];
 		}),
 		// One sent without a name has none stored, so there is none to leave out here.
 		feedback,

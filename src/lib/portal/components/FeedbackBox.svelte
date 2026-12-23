@@ -3,11 +3,12 @@
 	// read, newest first. The name goes with it unless the box is unticked, and then it is not stored at all.
 	import { onDestroy } from 'svelte';
 	import Heart from './Heart.svelte';
+	import SlackLink from './SlackLink.svelte';
 	import Who from './Who.svelte';
 	import { confirm } from '../confirm';
 	import { db, leaveFeedback, removeFeedback } from '../store';
 	import { shortDay } from '../format';
-	import { readsFeedback, removesFeedback } from '../feedback';
+	import { heardBy, readsFeedback, removesFeedback } from '../feedback';
 	import { FEEDBACK_LENGTH, type Feedback, type Person, type PortalEvent } from '../model';
 
 	/** The project or the event it is about. */
@@ -24,6 +25,7 @@
 	onDestroy(() => clearTimeout(timer));
 
 	$: list = $db.feedback.filter(item => (about.projectId ? item.projectId === about.projectId : item.eventId === about.event?.id) && readsFeedback($db, item, person));
+	$: team = heardBy($db.projects, about);
 	$: shown = all ? list : list.slice(0, FIRST);
 
 	function send() {
@@ -45,9 +47,10 @@
 	<form on:submit|preventDefault={send}>
 		<textarea class="p-input" aria-label="Your feedback" bind:value={words} maxlength={FEEDBACK_LENGTH} rows="2" required></textarea>
 		{#if problem}<p class="p-error" role="alert">{problem}</p>{/if}
+		{#if team}<p class="p-small p-muted slack">Also posted on Slack in {#if team.facts?.slack}<SlackLink name={team.facts.slack} id={team.facts.slackId} />{:else}the team’s channel{/if}</p>{/if}
 		<div class="row">
 			<label class="check" title="Untick to send it anonymously. Your name is then not stored anywhere, so you can’t delete it later."><input type="checkbox" bind:checked={named} /><span>Include my name</span></label>
-			<button type="submit" class="p-btn small primary" class:done={sent} disabled={sent || !words.trim()} title={about.projectId ? 'The people on the project and exec read it here and in the team’s Slack channel' : 'Everyone who can see the event reads it here. The team that runs it also gets it in Slack.'}>
+			<button type="submit" class="p-btn small primary" class:done={sent} disabled={sent || !words.trim()} title={about.projectId ? 'The people on the project and exec read it here' : 'Everyone who can see the event reads it here'}>
 				{#if sent}<i class="fa-solid fa-check" aria-hidden="true"></i>Sent{:else}{about.projectId ? 'Send to the team' : 'Send feedback'}{/if}
 			</button>
 		</div>
@@ -68,6 +71,7 @@
 <style>
 	form { display: flex; flex-direction: column; gap: 10px; }
 	textarea { min-height: 60px; }
+	.slack { margin: 0; }
 	.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 	.check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
 	.check input { accent-color: var(--maia-accent); width: 16px; height: 16px; }

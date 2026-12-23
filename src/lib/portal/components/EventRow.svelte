@@ -87,7 +87,7 @@
 			</ol>
 		{/if}
 		{#if photos || talks}<div class="p-small under">
-			{#if talks}<button type="button" class="p-link said" aria-expanded={talking} title="{said ? 'Read the feedback or add yours' : 'Leave feedback on this event'}. The team that runs it also gets it in Slack." on:click={() => (talking = !talking)}><i class="fa-regular fa-comment" aria-hidden="true"></i>{said ? `Feedback (${said})` : 'Feedback'}</button>{/if}
+			{#if talks}<button type="button" class="p-link said" aria-expanded={talking} title="{said ? 'Read the feedback or add yours' : 'Leave feedback on this event'}" on:click={() => (talking = !talking)}><i class="fa-regular fa-comment" aria-hidden="true"></i>{said ? `Feedback (${said})` : 'Feedback'}</button>{/if}
 			{#if photos}<a class="p-link" href={photos} target="_blank" rel="noopener" title="Opens the photo folder in MAIA’s drive. Make a folder with the event’s name and date, and put the photos in it.">Add photos</a>{/if}
 		</div>{/if}
 	</div>
