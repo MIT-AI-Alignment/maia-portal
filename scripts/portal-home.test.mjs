@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { seed } from '../src/lib/portal/seed.ts';
 import { dues, posterOf, timeline } from '../src/lib/portal/home.ts';
-import { BIO_READ, NO_PHOTO, TOPICS_PICKED, afterSetup, setupSteps, stepsLeft } from '../src/lib/portal/setup.ts';
+import { BIO_READ, NO_PHOTO, TOPICS_PICKED, afterSetup, confirmation, setupSteps, stepsLeft } from '../src/lib/portal/setup.ts';
 
 const d = seed();
 const someone = d.people.find(p => p.role === 'member');
@@ -71,6 +71,17 @@ test('the phone number is asked for but holds nobody on the setup page', () => {
 	assert.equal(steps.find(s => s.key === 'phone').done, false);
 	assert.deepEqual(stepsLeft(steps), []);
 	assert.deepEqual(stepsLeft(setupSteps(d, { ...ready, bio: '' }, [])).map(s => s.key), ['bio']);
+});
+
+test('only an active member is told they are confirmed, with the term when it is their first', () => {
+	const now = new Date('2026-12-23T17:00:00Z');
+	const told = person => confirmation({ ...someone, role: 'member', active: true, alum: undefined, terms: undefined, ...person }, now);
+	assert.deepEqual(told({ terms: { member: ['Spring 2027'] } }), { firstTerm: 'Spring 2027' });
+	assert.deepEqual(told({ terms: { member: ['Spring 2027', 'Fall 2026'] } }), { firstTerm: undefined });
+	assert.deepEqual(told({}), { firstTerm: undefined });
+	for (const role of ['fellow', 'organizer', 'exec']) assert.equal(told({ role }), null);
+	assert.equal(told({ active: false }), null);
+	assert.equal(told({ alum: true }), null);
 });
 
 test('setup goes on to the portal page someone was after, and nowhere else', () => {
