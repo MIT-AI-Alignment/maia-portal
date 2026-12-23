@@ -5,7 +5,7 @@ import { coming, dues } from '../src/lib/portal/home.ts';
 import { QUESTIONS } from '../src/lib/portal/rounds/welcome-2027.ts';
 import { ROUNDS } from '../src/lib/portal/rounds.ts';
 import { merge, world } from '../src/lib/server/portal/worlds.ts';
-import { BIO_READ, NO_PHOTO, TOPICS_PICKED, afterSetup, confirmation, roundAsked, roundLater, setupRound, setupSteps, stepsLeft } from '../src/lib/portal/setup.ts';
+import { BIO_READ, TOPICS_PICKED, afterSetup, confirmation, roundAsked, roundLater, setupRound, setupSteps, stepsLeft } from '../src/lib/portal/setup.ts';
 
 const d = seed();
 const someone = d.people.find(p => p.role === 'member');
@@ -43,10 +43,11 @@ test('a bio is done once written and read over on the setup page', () => {
 	assert.equal(bio({ bio: 'I work on evals.', dismissed: [BIO_READ] }), true);
 });
 
-test('someone whose photo cannot come from Slack is not held at the photo step', () => {
-	const photo = dismissed => setupSteps(d, { ...someone, photo: undefined, dismissed }, []).find(s => s.key === 'photo').done;
-	assert.equal(photo([]), false);
-	assert.equal(photo([NO_PHOTO]), true);
+test('a photo is asked for, and nobody is held up without one', () => {
+	const step = photo => setupSteps(d, { ...someone, photo, dismissed: [] }, []).find(s => s.key === 'photo');
+	assert.equal(step(undefined).done, false);
+	assert.ok(!stepsLeft([step(undefined)]).length);
+	assert.equal(step('https://example.org/me.jpg'), undefined);
 });
 
 test('whoever has a photo is not asked for one, unless they have just added it', () => {
@@ -68,7 +69,7 @@ test('once topics are on, everyone is asked for them once, and may pick none', (
 });
 
 test('the phone number is asked for but holds nobody on the setup page', () => {
-	const ready = { ...someone, bio: 'I work on evals.', course: '6-3', phone: undefined, dismissed: [BIO_READ, NO_PHOTO] };
+	const ready = { ...someone, bio: 'I work on evals.', course: '6-3', phone: undefined, dismissed: [BIO_READ] };
 	const steps = setupSteps(d, ready, []);
 	assert.equal(steps.find(s => s.key === 'phone').done, false);
 	assert.deepEqual(stepsLeft(steps), []);
@@ -77,7 +78,7 @@ test('the phone number is asked for but holds nobody on the setup page', () => {
 
 test('whoever is still setting up answers the open forecasting round too, until it closes', () => {
 	const open = new Date(Date.parse(ROUNDS[0].closes) - 864e5), closed = new Date(Date.parse(ROUNDS[0].closes) + 1);
-	const ready = { ...someone, bio: 'I work on evals.', course: '6-3', dismissed: [BIO_READ, NO_PHOTO] };
+	const ready = { ...someone, bio: 'I work on evals.', course: '6-3', dismissed: [BIO_READ] };
 	const answers = QUESTIONS.map(q => ({ questionId: q.id, personId: someone.id, p: 0.5, at: '' }));
 	const step = (person, forecasts = [], now = open) => setupSteps({ questions: QUESTIONS, forecasts }, person, [], undefined, false, now).find(s => s.key === 'forecasts');
 	const asked = { ...ready, dismissed: [...ready.dismissed, roundAsked(ROUNDS[0])] };

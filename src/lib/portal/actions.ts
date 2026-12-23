@@ -1291,9 +1291,9 @@ export const ACTIONS = {
 		return { ...d, people: d.people.map(p => (p.id === me.id ? { ...p, dismissed: [...(p.dismissed ?? []).slice(-280), key] } : p)) };
 	},
 
-	/** Take back what was said in setting up: a calendar added, or going on without a photo. */
+	/** Take back what was said in setting up: a calendar added. */
 	undoNotice({ d, me }: Ctx, key: string): Out {
-		if (!/^(calendar:[\w-]{1,80}|photo:unavailable)$/i.test(key ?? '') || !me.dismissed?.includes(key)) return;
+		if (!/^calendar:[\w-]{1,80}$/i.test(key ?? '') || !me.dismissed?.includes(key)) return;
 		return { ...d, people: d.people.map(p => (p.id === me.id ? { ...p, dismissed: (p.dismissed ?? []).filter(one => one !== key) } : p)) };
 	},
 
