@@ -4,7 +4,7 @@ import katex from 'katex';
 
 const FORMULAS = {
 	chance: ['S = 10\\left[1 - 4(1-q)^2\\right]', true],
-	number: ['S = 10\\log_{10} f(x), \\qquad f(x) \\propto e^{-(x-m)^2 / 2\\sigma^2}', true],
+	number: ['\\begin{gathered} S = 10\\log_{10} f(x) \\\\[4pt] f(x) \\propto e^{-(x-m)^2 / 2\\sigma^2} \\end{gathered}', true],
 	q: ['q'], f: ['f'], x: ['x'], m: ['m'], sigma: ['\\sigma'],
 	chances: ['-30 \\le S \\le 10'], numbers: ['-20 \\le S \\le 10']
 };
