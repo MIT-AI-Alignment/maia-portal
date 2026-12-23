@@ -46,6 +46,8 @@ export async function ensureExample(id: string) {
 		on conflict (id) do nothing`;
 	if (id !== NEWCOMER) return;
 	await sql()`delete from portal.forecasts where "personId" = ${id}`;
+	// Its stand-in Slack photo too (exampleSlack.ts).
+	await sql()`delete from portal.photos where name = 'example-slack.jpg'`;
 	await sql()`
 		update portal.people set bio = null, course = '', phone = null, photo = null, "contactEmail" = null, "inviteEmail" = null, interests = null, dismissed = null,
 			terms = ${sql().json({ member: [termName(memberTerm(dayKey(new Date())).term)] })}

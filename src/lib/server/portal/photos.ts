@@ -11,6 +11,8 @@ import { isExample } from '$lib/portal/model';
 import { slackMatch, type SlackMember } from '$lib/portal/slackMatch';
 import { sql } from './db';
 import { photoAccount } from './slackPeople';
+import { exampleSlackPhoto } from './exampleSlack';
+import { NEWCOMER } from './session';
 
 const EVERY = 6 * 60 * 60 * 1000;
 const FROM_SLACK = /^https:\/\/avatars\.slack-edge\.com\//;
@@ -57,6 +59,12 @@ type Found = { photo: 'added' | 'none' | 'missing' | 'off' | 'error'; /** The pi
 export async function checkPhoto(personId: string, { look = false, was }: { look?: boolean; was?: string } = {}): Promise<Found> {
 	const [person] = await sql()<{ photo: string | null }[]>`select photo from portal.people where id = ${personId}`;
 	if (person?.photo && !look && was === undefined) return { photo: 'added' };
+	if (person && personId === NEWCOMER) {
+		const slack = await exampleSlackPhoto();
+		if (look || !slack || slack === was) return { photo: 'none', slack };
+		await sql()`update portal.people set photo = ${slack} where id = ${personId}`;
+		return { photo: 'added', slack };
+	}
 	const who = allowed();
 	if (!person || isExample(personId) || !env.ATLAS_SLACK_TOKEN || !who.length) return { photo: 'off' };
 	try {

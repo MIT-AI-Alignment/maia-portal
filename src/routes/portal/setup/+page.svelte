@@ -16,6 +16,8 @@
 	import { seesMeetings } from '$lib/portal/meetings';
 	import { BIO_READ, TOPICS_PICKED, afterSetup, confirmation, roundAsked, roundLater, setupRound, setupSteps, stepsLeft, stillNew, type Step } from '$lib/portal/setup';
 	import { closing, progress } from '$lib/portal/rounds';
+	import Confirmed from './Confirmed.svelte';
+	import ExampleSlack from './ExampleSlack.svelte';
 	import Forecasts from './Forecasts.svelte';
 	import { db, dismissNotice, me, refresh, signOut, undoNotice, updateProfile } from '$lib/portal/store';
 	import { theme } from '$lib/stores/theme';
@@ -115,7 +117,6 @@
 	// A member sees that they are confirmed before going on.
 	$: member = confirmation($db, person);
 	let confirmed = false;
-	let heading: HTMLElement;
 	async function enter() {
 		// What is typed but not saved is kept.
 		if (editing.has('bio')) saveBio();
@@ -126,7 +127,6 @@
 		confirmed = true;
 		await tick();
 		scrollTo(0, 0);
-		heading?.focus({ preventScroll: true });
 	}
 
 	// An exec going through setup as the example new member goes back to their own account; signing out would end their own session.
@@ -157,6 +157,9 @@
 		: 'Once it’s on your Slack profile, it syncs here within about 15 seconds.';
 	// Someone who went to Slack to change the photo they have: it is read again when they come back.
 	$: fromSlack = /^https:\/\/avatars\.slack-edge\.com\//.test(person.photo ?? '');
+	// The example new member has no Slack: a stand-in profile opens here in its place.
+	$: standIn = !!data.portal && person.id === 'example-newcomer';
+	let slackOpen = false;
 	/** The photo Slack showed when they set out to change it. */
 	let was: string | undefined;
 	$: swapping = was !== undefined;
@@ -182,6 +185,7 @@
 			swapped = swapping;
 			await refresh();
 			was = undefined;
+			slackOpen = false;
 		}
 	}
 	// "I've added it": looks right away, then every 4 seconds for about half a minute, in case Slack is slow to show it.
@@ -215,26 +219,24 @@
 <svelte:head><title>Set up | MAIA portal</title></svelte:head>
 
 <main class="setup">
+	{#if confirmed && member}
+		<Confirmed {first} firstTerm={member.firstTerm} {onward} />
+	{:else}
 	<div class="box">
 		<img class="brand" src={$theme === 'dark' ? '/images/brand/maia-horizontal-size-5-dark-transparent.svg' : '/images/brand/maia-horizontal-size-5-light-transparent.svg'} alt="MIT AI Alignment" />
-		{#if confirmed && member}
-			<span class="seal" aria-hidden="true"><i class="fa-solid fa-check"></i></span>
-			<h1 bind:this={heading} tabindex="-1">You’re confirmed as a MAIA member, {first}</h1>
-			{#if member.firstTerm}<p class="term">Your first term as a member is {member.firstTerm}.</p>{/if}
-			<div class="go on"><button type="button" class="p-btn primary" on:click={onward}>Go to the portal</button></div>
-		{:else}
 			<div class="hello">
 				{#if person.photo}<span class="face big" class:arrived={landed}><Avatar id={person.id} name={person.name} /></span>{/if}
 				<div>
 					<h1>Welcome, {first}</h1>
 					{#if person.photo}
 						<p class="p-small swap" role="status">
-							{#if swapping}<span class="p-muted">Looking for your new photo on Slack…</span>{' '}<button type="button" class="p-link p-small" title="Keep the photo you have" on:click={() => (was = undefined)}>Cancel</button>
-							{:else}{#if swapped}<span class="p-muted">Updated.</span>{' '}{/if}<a class="p-link" href="https://app.slack.com/client" target="_blank" rel="noreferrer" title="Opens Slack. The photo here changes once it changes on your Slack profile." on:click={swap}>Change photo on Slack</a>{/if}
+							{#if swapping}<span class="p-muted">Looking for your new photo on Slack…</span>{' '}<button type="button" class="p-link p-small" title="Keep the photo you have" on:click={() => { was = undefined; slackOpen = false; }}>Cancel</button>
+							{:else}{#if swapped}<span class="p-muted">Updated.</span>{' '}{/if}{#if standIn}<button type="button" class="p-link p-small" title="Opens the example Slack profile" on:click={() => { slackOpen = true; swap(); }}>Change photo on Slack</button>{:else}<a class="p-link" href="https://app.slack.com/client" target="_blank" rel="noreferrer" title="Opens Slack. The photo here changes once it changes on your Slack profile." on:click={swap}>Change photo on Slack</a>{/if}{/if}
 						</p>
 					{/if}
 				</div>
 			</div>
+			{#if standIn && slackOpen && person.photo}<div class="changing"><ExampleSlack name={person.name} /></div>{/if}
 			<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax={required} aria-valuenow={done} aria-label="Steps done">
 				<span class="bar"><i style:width="{(done / required) * 100}%"></i></span>
 				<span class="p-small p-muted">{done} of {required} done</span>
@@ -293,10 +295,12 @@
 								<span class="face" class:empty={!syncing} class:syncing><Avatar id={person.id} name={person.name} /></span>
 								<p class="p-small p-muted says" role="status">{photoNote}</p>
 								<span class="acts">
-									<a class="p-btn small" class:primary={!opened.has('photo') && !syncing} href={step.href} target="_blank" rel="noreferrer" title="Opens Slack. Set the photo in your Slack profile." on:click={() => open('photo')}>{step.action}</a>
+									{#if standIn}<button type="button" class="p-btn small" class:primary={!opened.has('photo') && !syncing} aria-expanded={slackOpen} title="Opens the example Slack profile" on:click={() => { slackOpen = !slackOpen; open('photo'); }}>{slackOpen ? 'Close Slack' : step.action}</button>
+									{:else}<a class="p-btn small" class:primary={!opened.has('photo') && !syncing} href={step.href} target="_blank" rel="noreferrer" title="Opens Slack. Set the photo in your Slack profile." on:click={() => open('photo')}>{step.action}</a>{/if}
 									<button type="button" class="p-btn small" class:primary={opened.has('photo') && !syncing} disabled={syncing} title="Looks for your photo on Slack now" on:click={sync}>{photo === 'missing' ? 'Check again' : 'I’ve added it'}</button>
 									{#if stuck}<a class="p-btn small" href={SUPPORT_FORM} target="_blank" rel="noreferrer" title="Opens the Portal support form">Get help</a>{/if}
 								</span>
+								{#if standIn && slackOpen}<ExampleSlack name={person.name} />{/if}
 							</div>
 						{:else}
 							<span class="acts">
@@ -311,8 +315,8 @@
 				{#if data.portal?.viewingAs}<button type="button" class="p-btn quiet" on:click={back}>Back to my account</button>{:else}<button type="button" class="p-btn quiet" on:click={signOut}>Sign out</button>{/if}
 				<button type="button" class="p-btn primary" disabled={left > 0} title={left > 0 ? 'Finish the required steps first' : undefined} on:click={enter}>{member ? 'Finish' : 'Go to the portal'}</button>
 			</div>
-		{/if}
 	</div>
+	{/if}
 </main>
 
 <style>
@@ -348,10 +352,7 @@
 	.write textarea { width: 100%; resize: vertical; }
 	.go { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; }
 	.go .p-btn { height: 44px; padding: 0 22px; font-size: 15px; }
-	.seal { display: grid; place-items: center; width: 72px; height: 72px; margin-bottom: 24px; border-radius: 50%; background: var(--maia-accent); color: #fff; font-size: 32px; animation: seal 360ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
-	h1:focus { outline: none; }
-	.term { margin: 14px 0 0; font-size: 18px; }
-	.go.on { margin-top: 32px; }
+	.changing { display: flex; margin-top: 16px; }
 	.photo { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; min-width: 0; }
 	.says { flex: 1 1 190px; margin: 0; }
 	/* The photo's place: a dashed outline until there is one, a turning arc while it syncs, a full ring as it lands. */
@@ -370,7 +371,7 @@
 	@keyframes turning { to { transform: rotate(360deg); } }
 	@keyframes land { from { transform: scale(1.5); opacity: 0; } }
 	@keyframes seal { from { transform: scale(0.4); opacity: 0; } }
-	@media (prefers-reduced-motion: reduce) { .seal, .face::before, .face :global(.p-avatar) { animation: none !important; } }
+	@media (prefers-reduced-motion: reduce) { .face::before, .face :global(.p-avatar) { animation: none !important; } }
 	.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 	@media (max-width: 520px) {
 		.steps li { flex-wrap: wrap; }
