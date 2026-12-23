@@ -1,7 +1,7 @@
 // Who can see a project, who is on it, and who owes it an update.
 import { NUDGE_DAYS, VISIBILITY, can, isAffiliate, standing } from './model.ts';
 import { PORTAL_FORMS } from './portalForms.ts';
-import type { LogEntry, Person, Project } from './model.ts';
+import type { LogEntry, Person, Project, SlackChannel } from './model.ts';
 
 export const onProject = (project: Project, personId: string) =>
 	project.leadIds.includes(personId) || project.contributorIds.includes(personId);
@@ -15,6 +15,39 @@ export const editsEntry = (project: Project, person: Person, entry: LogEntry) =>
 
 /** What a heart on logged work is kept under. */
 export const heartOf = (project: Project, entry: Pick<LogEntry, 'id'>) => `log:${project.id}/${entry.id}`;
+
+/** Someone's roles on a project, in words: "Lead", "Curriculum", or "Contributor" with neither. */
+export function placesOf(project: Project, personId: string): string[] {
+	const held = [...(project.leadIds.includes(personId) ? ['Lead'] : []), ...(project.parts ?? []).filter(part => part.personIds.includes(personId)).map(part => part.name)];
+	return held.length ? held : onProject(project, personId) ? ['Contributor'] : [];
+}
+/** The same person off every role, for when they leave. */
+export const withoutParts = (project: Project, personId: string): Pick<Project, 'parts'> =>
+	project.parts ? { parts: project.parts.map(part => ({ ...part, personIds: part.personIds.filter(id => id !== personId) })) } : {};
+
+/** A project's Slack channels: its own first, then its roles'. Atlas posts in its own. */
+export const channelsOf = (project: Pick<Project, 'facts' | 'parts'>): SlackChannel[] => [
+	...(project.facts?.slack ? [{ name: project.facts.slack, ...(project.facts.slackId ? { id: project.facts.slackId } : {}) }] : []),
+	...(project.parts ?? []).flatMap(part => (part.slack?.name ? [part.slack] : []))
+];
+/** Who belongs in each of a live project's channels. Without roles, everyone on it is in its channel. With roles, leads are in
+ * all of them and everyone else in the channel of each role they hold. */
+export function channelRosters(project: Project): { channel: SlackChannel; personIds: string[] }[] {
+	if (project.status !== 'active') return [];
+	const everyone = [...project.leadIds, ...project.contributorIds];
+	const [own] = channelsOf({ facts: project.facts });
+	return [
+		...(own ? [{ channel: own, personIds: project.parts?.length ? project.leadIds : everyone }] : []),
+		...(project.parts ?? []).flatMap(part => (part.slack?.name ? [{ channel: part.slack, personIds: [...new Set([...project.leadIds, ...part.personIds])] }] : []))
+	];
+}
+
+/** Projects that were folded into another, by their old id, so that links to them still open. */
+export const MOVED: Record<string, string> = {
+	'aisf-curriculum': 'aisf', 'aisf-facilitation': 'aisf', 'aisf-logistics': 'aisf',
+	'aisf-curriculum-spring-2027': 'aisf', 'aisf-facilitation-spring-2027': 'aisf', 'aisf-logistics-spring-2027': 'aisf',
+	'mm-facilitation': 'member-meetings', 'mm-preparation': 'member-meetings', 'mm-logistics': 'member-meetings'
+};
 
 /** Who to go to about a project: the lead named for it, otherwise the first lead. */
 export const contactOf = (project: Project) => (project.contactId && project.leadIds.includes(project.contactId) ? project.contactId : project.leadIds[0]);
@@ -41,10 +74,13 @@ export const overviewOf = (project: Project) => project.pages.find(page => page.
 /** The pages this person is shown besides the Overview: what is listed under the project in the sidebar. */
 export const otherPages = (project: Project, person: Person) => pagesFor(project, person).filter(page => page !== overviewOf(project));
 
+/** A project a team works on, rather than a program people take part in or one that only counts facilitated sessions. */
+export const isTeam = (project: Project) => !project.tool || project.tool === 'applications' || (project.tool === 'aisf' && !!project.parts?.length);
+
 /** Whether a project is listed for this person at all. Fellows are shown every live project: what it is, who is on it and its
- * updates, without its hours, activity, pages, Slack channel or Drive folder (view.ts). Programs and AISF facilitation are left out. */
+ * updates, without its hours, activity, pages, Slack channel or Drive folder (view.ts). Programs, and a project that only counts AISF sessions, are left out. */
 export const listsProject = (project: Project, person: Person) =>
-	canSeeProject(project, person) || (project.status === 'active' && project.visibility !== 'exec' && project.visibility !== 'private' && (!project.tool || project.tool === 'applications'));
+	canSeeProject(project, person) || (project.status === 'active' && project.visibility !== 'exec' && project.visibility !== 'private' && isTeam(project));
 
 /** Who is told that they can help: everyone who is not an organizer or exec, affiliates included. */
 export const mayHelp = (person: Person) => !can(person.role, 'register') || isAffiliate(person.role, standing(person));
@@ -78,15 +114,20 @@ export function lastWrote(project: Project, personId: string, entries: LogEntry[
 
 /** A project logs one of two ways. Most are manual: people on it write entries with the hours they took, and
  * are reminded when they go quiet. A few are automatic: the portal counts the hours itself (activity.ts), so
- * nobody logs anything and nobody is reminded to. AISF facilitation is automatic: three hours a session run. */
-export const automatic = (project: Project) => project.tool === 'aisf';
+ * nobody logs anything and nobody is reminded to. AISF facilitation is automatic: three hours a session run. An AISF project with
+ * roles does both: its sessions are counted, and everything else is logged. */
+export const automatic = (project: Project) => project.tool === 'aisf' && !project.parts?.length;
+/** Whether the portal counts all of this person's hours on it, so that they are not reminded to log any: someone who only
+ * facilitates AISF. */
+export const countedFor = (project: Project, personId: string) =>
+	automatic(project) || (project.tool === 'aisf' && placesOf(project, personId).join() === 'Facilitator');
 
 /** People on an active project who have gone the reminder interval without an update. Inactive people are left alone,
  * and so is everyone on a project that logs automatically. */
 export function overdue(project: Project, now = new Date(), entries: LogEntry[] = project.log): { personId: string; days: number }[] {
 	if (project.status !== 'active' || automatic(project)) return [];
 	return [...new Set([...project.leadIds, ...project.contributorIds])]
-		.filter(personId => !project.inactiveIds.includes(personId))
+		.filter(personId => !project.inactiveIds.includes(personId) && !countedFor(project, personId))
 		.map(personId => ({ personId, days: daysQuiet(project, personId, now, entries) }))
 		.filter(row => row.days >= NUDGE_DAYS);
 }

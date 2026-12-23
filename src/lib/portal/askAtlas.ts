@@ -16,7 +16,7 @@ import { rank, shortTerm } from './history.ts';
 import { decided } from './memberApps.ts';
 import { ROLES, can, currentWeek, directsAisf, isExample, slackUrl, roleLabel, standing, type Database, type Feedback, type Person, type PortalEvent, type Project } from './model.ts';
 import { PORTAL_FORMS } from './portalForms.ts';
-import { canSeeProject, leadsProject, onProject } from './projects.ts';
+import { automatic, canSeeProject, channelsOf, leadsProject, onProject } from './projects.ts';
 import { hasPulse, pulseName, pulseNow, pulses } from './pulse.ts';
 import { notOpen } from './opening.ts';
 import { stageOf } from './reviewStage.ts';
@@ -35,7 +35,7 @@ export const answered = (person: Person | undefined) => !!person && can(person.r
 export function scopeOf(all: Database, person: Person | undefined, channel: Channel): Scope {
 	if (channel.dm) return { kind: 'own' };
 	if (person && channel.private && /^exec(-|$)/.test(channel.name ?? '') && can(person.role, 'approvals')) return { kind: 'exec' };
-	const linked = all.projects.filter(p => p.status === 'active' && !isExample(p.id) && (p.facts?.slackId ? p.facts.slackId === channel.id : !!channel.name && p.facts?.slack === channel.name));
+	const linked = all.projects.filter(p => p.status === 'active' && !isExample(p.id) && channelsOf(p).some(one => (one.id ? one.id === channel.id : !!channel.name && one.name === channel.name)));
 	return person && linked.length ? { kind: 'project', ids: linked.map(p => p.id), open: !channel.private } : { kind: 'public' };
 }
 
@@ -200,8 +200,9 @@ function projects(d: Database, person: Person, scope: Scope, origin: string, wan
 	const each = (some: Map<string, number>) => [...some].filter(([, n]) => n).sort((a, b) => b[1] - a[1]).map(([id, n]) => `${name(id)} ${n}`).join(', ');
 	const lines = [
 		`${p.name}: ${p.summary}`, `Page: ${url(p)}`,
-		`Leads: ${p.leadIds.map(name).join(', ') || 'none'}. Contributors: ${p.contributorIds.map(name).join(', ') || 'none'}.${p.inactiveIds.length ? ` Marked inactive: ${p.inactiveIds.map(name).join(', ')}.` : ''}`,
-		...(p.facts?.slack ? [`Slack: #${p.facts.slack}${p.facts.slackId ? ` ${slackUrl(p.facts.slackId)}` : ''}`] : []),
+		`Leads: ${p.leadIds.map(name).join(', ') || 'none'}. Contributors: ${p.contributorIds.map(name).join(', ') || 'none'}.${(p.parts ?? []).map(part => ` ${part.name}: ${part.personIds.map(name).join(', ') || 'nobody'}.`).join('')}${p.inactiveIds.length ? ` Marked inactive: ${p.inactiveIds.map(name).join(', ')}.` : ''}`,
+		...channelsOf(p).map(channel => { const part = p.parts?.find(one => one.slack === channel); return `Slack${part ? `, for ${part.name.toLowerCase()}` : ''}: #${channel.name}${channel.id ? ` ${slackUrl(channel.id)}` : ''}`; }),
+		...(p.tool === 'aisf' ? ['Every AISF session run is counted on its own, three hours each. Nobody logs those.'] : []),
 		...(p.facts?.drive ? [`Drive folder: ${p.facts.drive}`] : []),
 		...(p.facts?.doc ? [`Google Doc with its updates, open to comments: ${p.facts.doc}`] : []),
 		...(p.links.length ? [`Links: ${p.links.map(link => `${link.label} ${link.url}`).join('; ')}`] : []),
@@ -383,7 +384,7 @@ function work(full: Database, d: Database, person: Person, asked: Change, now: D
 	switch (asked.change) {
 		case 'log_hours': {
 			if (!onProject(p, person.id) && !leadsProject(p, person)) return `They are not on ${p.name}, so they can't log hours there. They can ask to join it.`;
-			if (p.tool === 'aisf') return 'AISF facilitation hours are counted by the portal: three hours to whoever ran each session, a cover included. Preparing and debriefing are not logged on top. Say so in a sentence. If they say they covered a session, look up aisf_fellows to see whether the cover is marked, and if it is not, link Attendance to mark it.';
+			if (automatic(p)) return 'AISF facilitation hours are counted by the portal: three hours to whoever ran each session, a cover included. Preparing and debriefing are not logged on top. Say so in a sentence. If they say they covered a session, look up aisf_fellows to see whether the cover is marked, and if it is not, link Attendance to mark it.';
 			const kept = entry(asked.hours, asked.date ?? today, asked.text);
 			if (typeof kept === 'string') return kept;
 			return { name: 'logUpdate', args: [p.id, kept], summary: `Log ${span(kept.hours)} on ${p.name} for ${day(kept.date)}: ${kept.text}`, done: `Logged ${span(kept.hours)} on ${p.name}.`, then: page(p) };

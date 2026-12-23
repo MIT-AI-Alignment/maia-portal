@@ -624,6 +624,10 @@ export const slackName = (value: string) => {
 	return /^[a-z0-9][a-z0-9_-]{0,79}$/.test(name) ? name : '';
 };
 
+/** A role on a project besides lead, such as Facilitator or Curriculum. Someone can hold several, and be a lead as well.
+ * `slack` is the channel of the people who hold it. */
+export type ProjectPart = { id: string; name: string; personIds: string[]; slack?: SlackChannel };
+
 export type Project = {
 	id: string;
 	name: string;
@@ -639,6 +643,8 @@ export type Project = {
 	/** The lead to go to about the project. Unset, it is the first lead. */
 	contactId?: string;
 	contributorIds: string[];
+	/** Its roles besides lead, and who holds each. Everyone in one is also in `leadIds` or `contributorIds`. Most projects have none. */
+	parts?: ProjectPart[];
 	/** People who asked to help and are waiting for a lead. */
 	requestIds: string[];
 	/** People on the project who are marked inactive: no reminders. */

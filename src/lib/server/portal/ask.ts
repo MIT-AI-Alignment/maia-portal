@@ -45,6 +45,7 @@ import { dayKey, longDay } from '../../portal/format.ts';
 import { kept, placeOf, plainWords, tally, type Billed, type Model, type Outcome } from '../../portal/atlasUsage.ts';
 import { noteUsage, usageSince } from './atlasUsage.ts';
 import { can, isExample, type Database, type Person } from '../../portal/model.ts';
+import { channelsOf, isTeam, placesOf } from '../../portal/projects.ts';
 
 /** A new model needs its prices in atlasUsage.ts. */
 const MODEL: Model = 'claude-opus-5-6';
@@ -113,10 +114,10 @@ function portalFacts(all: Database, person: Person, now = new Date()): string {
 	const projects = d.projects.filter(p => p.status === 'active');
 	const mine = projects.filter(p => p.leadIds.includes(person.id) || p.contributorIds.includes(person.id));
 	for (const p of mine) {
-		const channel = p.facts?.slack ? `, Slack #${p.facts.slack}` : '';
-		lines.push(`On project "${p.name}" as ${p.leadIds.includes(person.id) ? 'a lead' : 'a contributor'} (leads: ${p.leadIds.map(name).join(', ') || 'none'}${channel}): ${origin()}/portal/projects/${p.id}/`);
+		const channel = channelsOf(p).map(one => `, Slack #${one.name}`).join('');
+		lines.push(`On project "${p.name}" as ${placesOf(p, person.id).join(' and ').toLowerCase()} (leads: ${p.leadIds.map(name).join(', ') || 'none'}${channel}): ${origin()}/portal/projects/${p.id}/`);
 	}
-	const others = projects.filter(p => !mine.includes(p) && !p.tool);
+	const others = projects.filter(p => !mine.includes(p) && (!p.tool || (p.tool === 'aisf' && isTeam(p))));
 	if (others.length) lines.push(`Other projects they can see and ask to join: ${others.map(p => `"${p.name}" (leads: ${p.leadIds.map(name).join(', ') || 'none'}) ${origin()}/portal/projects/${p.id}/`).join('; ')}.`);
 	const soon = new Date(now.getTime() + 30 * 24 * HOUR);
 	const events = d.events.filter(e => new Date(e.start) >= now && new Date(e.start) <= soon).sort((a, b) => a.start.localeCompare(b.start)).slice(0, 15);

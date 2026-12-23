@@ -4,7 +4,7 @@
 // in the project's Slack channel, the morning after it was due.
 // Dates are Eastern calendar days (YYYY-MM-DD), so they compare as text.
 import { dayKey, easternIso, shortDay } from './format.ts';
-import { leadsProject, listsProject, onProject } from './projects.ts';
+import { isTeam, leadsProject, listsProject, onProject } from './projects.ts';
 import type { Person, PortalEvent, Project, Pulse } from './model.ts';
 
 /** The days of the month one is due. */
@@ -45,9 +45,9 @@ export function halfName(half: string): string {
 /** What an update is called: the half of the month it is about, or the term a recap covers. */
 export const pulseName = (item: Pick<Pulse, 'due' | 'term'>) => item.term ?? halfName(halfFor(item.due));
 
-/** Whether a project writes one: every live project with someone on it, except programs people take part in and AISF facilitation, whose
- * activity the portal counts itself. */
-export const hasPulse = (project: Project) => project.status === 'active' && (!project.tool || project.tool === 'applications') && project.leadIds.length + project.contributorIds.length > 0;
+/** Whether a project writes one: every live project with someone on it, except programs people take part in and one that only counts
+ * AISF sessions. */
+export const hasPulse = (project: Project) => project.status === 'active' && isTeam(project) && project.leadIds.length + project.contributorIds.length > 0;
 /** Leads, contributors and exec write it. */
 export const writesPulse = (project: Project, person: Person) => hasPulse(project) && (leadsProject(project, person) || onProject(project, person.id));
 

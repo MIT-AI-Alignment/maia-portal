@@ -1,31 +1,30 @@
-// When someone is added to a project, Atlas invites them to the project's Slack channel. When a project's channel
-// is set or changed, everyone on the project is invited to it. Nothing is taken away when someone leaves.
+// When someone is added to a project, Atlas invites them to the project's Slack channel, or on a project with roles
+// to the channels of the roles they are given (channelRosters). When a channel is set or changed, everyone who belongs in it is invited. Nothing is taken away when someone leaves.
 // Uses Atlas's bot token (ATLAS_SLACK_TOKEN; SLACK_BOT_TOKEN if that is unset), which needs channels:read,
 // groups:read, channels:join, channels:manage and groups:write as well as Atlas's own scopes. Slack lets a bot
 // invite people to a private channel only once the bot is in it, so each team- channel needs Atlas added by hand
 // (/invite @Atlas). Without a token this does nothing.
 import { env } from '$env/dynamic/private';
-import type { Database, Person, Project } from '$lib/portal/model';
+import type { Database, Person, Project, SlackChannel } from '$lib/portal/model';
+import { channelRosters } from '$lib/portal/projects';
 import { slackIdOf } from './slackPeople.ts';
 
 export const slackToken = () => env.ATLAS_SLACK_TOKEN || env.SLACK_BOT_TOKEN || '';
 export const connected = () => ({ slack: !!slackToken() });
 
-const on = (project: Project) => (project.status === 'active' ? [...project.leadIds, ...project.contributorIds] : []);
 // The channel's id when known, so a channel renamed in Slack and renamed here to match is not a new channel.
-const channelOf = (project: Project) => project.facts?.slackId || project.facts?.slack || '';
+const key = (channel: SlackChannel) => channel.id || channel.name;
 
-/** Everyone a change put on a live project who was not on it before, and everyone on a project whose channel the
- * change set or replaced. */
-export function added(before: Database, after: Database): { project: Project; person: Person }[] {
+/** Everyone a change put in a live project's channel who did not belong in it before: people who joined or were given a role,
+ * and everyone who belongs in a channel the change set or replaced. */
+export function added(before: Database, after: Database): { project: Project; person: Person; channel: SlackChannel }[] {
 	return after.projects.flatMap(project => {
-		const earlier = before.projects.find(p => p.id === project.id) ?? { ...project, status: 'closed' as const };
-		const newChannel = !!project.facts?.slack && channelOf(earlier) !== channelOf(project);
-		const was = new Set(newChannel ? [] : on(earlier));
-		return on(project).filter(id => !was.has(id)).flatMap(id => {
+		const earlier = before.projects.find(p => p.id === project.id);
+		const were = new Map((earlier ? channelRosters(earlier) : []).map(row => [key(row.channel), row.personIds]));
+		return channelRosters(project).flatMap(({ channel, personIds }) => personIds.filter(id => !were.get(key(channel))?.includes(id)).flatMap(id => {
 			const person = after.people.find(p => p.id === id);
-			return person?.email ? [{ project, person }] : [];
-		});
+			return person?.email ? [{ project, person, channel }] : [];
+		}));
 	});
 }
 
@@ -61,11 +60,10 @@ async function findChannel(name: string, id?: string): Promise<{ id: string; pri
 	}
 }
 
-async function toSlack(project: Project, person: Person) {
-	const name = project.facts!.slack!;
+async function toSlack({ name, id }: SlackChannel, person: Person) {
 	const userId = (await slackIdOf(person.id).catch(() => undefined)) ?? (await slack('users.lookupByEmail', { email: person.email })).user?.id;
 	if (!userId) return console.error('Portal Slack: no Slack account for', person.id);
-	const channel = await findChannel(name, project.facts?.slackId);
+	const channel = await findChannel(name, id);
 	// A private channel Atlas is not in is invisible to it.
 	if (!channel) return console.error(`Portal Slack: #${name} not found (archived, misspelled, or private without Atlas in it)`);
 	if (!channel.private) await slack('conversations.join', { channel: channel.id });
@@ -76,7 +74,7 @@ async function toSlack(project: Project, person: Person) {
 /** Invite everyone a change put on a project to its Slack channel. Failures are logged, never thrown. */
 export async function grantAccess(before: Database, after: Database) {
 	if (!connected().slack) return;
-	for (const { project, person } of added(before, after)) {
-		if (project.facts?.slack) await toSlack(project, person).catch(error => console.error('Portal Slack failed', error));
+	for (const { channel, person } of added(before, after)) {
+		await toSlack(channel, person).catch(error => console.error('Portal Slack failed', error));
 	}
 }

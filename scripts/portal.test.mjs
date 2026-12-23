@@ -1856,3 +1856,48 @@ test('event attendance: marked present or absent by hand, and the host is asked 
 	// Someone who doesn't run the event can't mark it.
 	assert.equal(ACTIONS.markEvent(ctx(as('fellow'), d), event.id, guests[0].id, 'absent'), undefined);
 });
+
+test('A project with roles: several at once, a channel for each, and links from the projects folded into it', async () => {
+	const { MOVED, automatic, channelRosters, channelsOf, countedFor, overdue, placesOf } = await import('../src/lib/portal/projects.ts');
+	const { hasPulse } = await import('../src/lib/portal/pulse.ts');
+	const [lead, a, b] = world.people.filter(p => p.role === 'organizer');
+	const base = world.projects.find(p => p.tool === 'aisf');
+	const project = {
+		...base, id: 'aisf', leadIds: [lead.id], contributorIds: [a.id], inactiveIds: [], log: [], createdAt: '2026-08-01T12:00:00.000Z',
+		facts: { slack: 'team-main', slackId: 'C000000001' },
+		parts: [{ id: 'facilitator', name: 'Facilitator', personIds: [a.id], slack: { name: 'facilitators', id: 'C000000002' } }, { id: 'curriculum', name: 'Curriculum', personIds: [] }]
+	};
+	const d = { ...world, projects: [project] };
+	const of = db => db.projects[0];
+	assert.deepEqual([placesOf(project, lead.id), placesOf(project, a.id), placesOf(project, b.id)], [['Lead'], ['Facilitator'], []]);
+	assert.deepEqual([automatic(project), hasPulse(project), countedFor(project, a.id), countedFor(project, lead.id)], [false, true, true, false]);
+	assert.deepEqual(overdue(project, new Date('2026-11-24T12:00:00Z')).map(row => row.personId), [lead.id], 'someone who only facilitates is not reminded');
+
+	// Two roles for someone new, ticked one after the other: on the project, one note.
+	let next = ACTIONS.setProjectParts(ctx(lead, d), 'aisf', b.id, ['curriculum']);
+	next = ACTIONS.setProjectParts(ctx(lead, next), 'aisf', b.id, ['curriculum', 'facilitator']);
+	assert.deepEqual(placesOf(of(next), b.id), ['Facilitator', 'Curriculum']);
+	assert.deepEqual(of(next).contributorIds, [a.id, b.id]);
+	assert.deepEqual(of(next).log.map(entry => entry.text), ['now has the roles facilitator, curriculum']);
+	next = ACTIONS.setProjectParts(ctx(lead, next), 'aisf', b.id, ['lead', 'curriculum']);
+	assert.deepEqual([of(next).leadIds, of(next).contributorIds, placesOf(of(next), b.id)], [[lead.id, b.id], [a.id], ['Lead', 'Curriculum']]);
+	assert.equal(ACTIONS.setProjectParts(ctx(a, d), 'aisf', b.id, ['lead']), undefined, 'only leads give roles');
+	assert.deepEqual(of(ACTIONS.setProjectRole(ctx(lead, next), 'aisf', b.id, null)).parts[1].personIds, []);
+	assert.deepEqual(of(ACTIONS.leaveProject(ctx(a, d), 'aisf')).parts[0].personIds, []);
+
+	// Leads are in every channel, the others in the channels of their roles, and a plain contributor in none.
+	assert.deepEqual(channelsOf(project).map(channel => channel.name), ['team-main', 'facilitators']);
+	assert.deepEqual(channelRosters(project).map(row => row.personIds), [[lead.id], [lead.id, a.id]]);
+	assert.deepEqual(channelRosters({ ...project, parts: undefined }).map(row => row.personIds), [[lead.id, a.id]]);
+	assert.equal(typeof ACTIONS.setPartChannel(ctx(lead, d), 'aisf', 'curriculum', { name: 'x', link: 'nonsense' }), 'string');
+	assert.deepEqual(of(ACTIONS.setPartChannel(ctx(lead, d), 'aisf', 'curriculum', { name: 'readings', link: 'https://x.slack.com/archives/C000000003' })).parts[1].slack, { name: 'readings', id: 'C000000003' });
+	assert.ok(Object.entries(MOVED).every(([from, to]) => from !== to && !(to in MOVED)));
+
+	// A real account's change keeps the example people in their roles, and neither side is sent the other's.
+	const mixed = { ...d, projects: [{ ...project, contributorIds: [a.id, 'example-x'], parts: [{ ...project.parts[0], personIds: [a.id, 'example-x'] }, project.parts[1]] }] };
+	const real = side(mixed, false);
+	assert.deepEqual(of(real).parts[0].personIds, [a.id]);
+	assert.deepEqual([of(side(mixed, true)).parts[0].personIds, of(side(mixed, true)).parts[0].slack], [['example-x'], undefined]);
+	const merged = merge(mixed, ACTIONS.setProjectParts(ctx(lead, real), 'aisf', b.id, ['facilitator']), false);
+	assert.deepEqual(of(merged).parts[0].personIds.sort(), [a.id, b.id, 'example-x'].sort());
+});

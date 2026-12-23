@@ -8,7 +8,7 @@ import { NUDGE_DAYS, can, currentWeek, termOver, weekRange } from './model.ts';
 import { activity } from './activity.ts';
 import { COURSES } from './courses.ts';
 import { WEEKS, sessionOf } from './aisf.ts';
-import { GRACE_DAYS, automatic, canSeeProject, daysQuiet, lastWrote, leadsProject, onProject } from './projects.ts';
+import { GRACE_DAYS, countedFor, canSeeProject, daysQuiet, lastWrote, leadsProject, onProject } from './projects.ts';
 import { marksAttendance, unmarked } from './events.ts';
 import type { Database, NoticeKind, Person } from './model.ts';
 
@@ -74,7 +74,7 @@ export function notices(d: Database, person: Person, now = new Date()): Notice[]
 	const recent = new Date(now.getTime() - 7 * 864e5).toISOString();
 	const all: Notice[] = [
 		// Projects: your own update is due, people want to join, proposals want a decision, new ones appeared.
-		...d.projects.filter(p => p.status === 'active' && !automatic(p) && onProject(p, person.id) && !p.inactiveIds.includes(person.id)).flatMap(project => {
+		...d.projects.filter(p => p.status === 'active' && onProject(p, person.id) && !countedFor(p, person.id) && !p.inactiveIds.includes(person.id)).flatMap(project => {
 			const quiet = daysQuiet(project, person.id, now, activity(d, project, now));
 			return quiet >= NUDGE_DAYS
 				? [{ kind: 'projectUpdate' as const, text: `${project.name}: log your activity`, note: `Last entry ${quiet} days ago`, href: `/portal/projects/${project.id}/`, action: 'Log activity', ask: `log:${project.id}`, since: lastWrote(project, person.id, activity(d, project, now)),

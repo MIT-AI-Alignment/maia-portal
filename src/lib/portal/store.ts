@@ -298,6 +298,9 @@ export const askToJoin = (id: string, inactive = false) => void run('askToJoin',
 export const reviewJoin = (id: string, personId: string, accept: boolean) => void run('reviewJoin', id, personId, accept);
 /** Returns a message when the change is refused. */
 export const setProjectRole = (id: string, personId: string, role: 'lead' | 'contributor' | null) => run('setProjectRole', id, personId, role).error;
+export const setProjectParts = (id: string, personId: string, held: string[]) => void run('setProjectParts', id, personId, held);
+/** Returns a message when the change is refused. */
+export const setPartChannel = (id: string, partId: string, channel: { name: string; link: string }) => run('setPartChannel', id, partId, channel).error;
 /** Returns a message when the change is refused. */
 export const leaveProject = (id: string) => run('leaveProject', id).error;
 export const logUpdate = (id: string, entry: { date: string; hours: number; text: string }) => void run('logUpdate', id, entry);

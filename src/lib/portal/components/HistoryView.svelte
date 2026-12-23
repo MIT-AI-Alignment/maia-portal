@@ -15,7 +15,7 @@
 	import { WEEK_TOPICS } from '$lib/portal/aisf';
 	import { facilitated, fellowWeeks, pastAisf, rank, roleTerms, shortTerm, termOf } from '$lib/portal/history';
 	import { MEETINGS_PER_MONTH, lastMonths, monthRecord } from '$lib/portal/meetings';
-	import { onProject } from '$lib/portal/projects';
+	import { onProject, placesOf } from '$lib/portal/projects';
 	import { WEEKDAYS, ago, clock, dayKey, shortDay } from '$lib/portal/format';
 
 	const STATUS = { present: 'Attended', makeup: 'Make-up', excused: 'Absent', absent: 'Absent', unmarked: 'Not marked', upcoming: 'Upcoming' };
@@ -91,7 +91,7 @@
 			const total = (project: Project) => hours(activity(d, project).filter(entry => entry.authorId === p.id));
 			for (const project of d.projects.filter(item => item.status === 'active' || item.status === 'closed').sort((a, b) => total(b) - total(a) || a.name.localeCompare(b.name))) {
 				const log = activity(d, project).filter(entry => entry.authorId === p.id).sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at));
-				const place = project.leadIds.includes(p.id) ? 'Lead' : onProject(project, p.id) ? 'Contributor' : log.length ? 'Earlier contributor' : '';
+				const place = onProject(project, p.id) ? placesOf(project, p.id).join(', ') : log.length ? 'Earlier contributor' : '';
 				if (!place) continue;
 				const worked = log.filter(entry => !entry.status);
 				const live = project.status === 'active' && onProject(project, p.id);

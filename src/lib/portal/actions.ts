@@ -10,7 +10,7 @@ import { AUDIENCES, FEEDBACK_LENGTH, NUDGE_DAYS, inAudience, mayAnswer, pollOpen
 import { notOpenFor } from './opening.ts';
 import { didAisf, ownDecision, settleDecision } from './decisionRule.ts';
 import { pickStage, settleStage } from './reviewStage.ts';
-import { GRACE_DAYS, automatic, canSeeProject, daysQuiet, editsEntry, iconFor, leadsProject, listsProject, onProject, PROJECT_ICONS } from './projects.ts';
+import { GRACE_DAYS, automatic, countedFor, placesOf, withoutParts, canSeeProject, daysQuiet, editsEntry, iconFor, leadsProject, listsProject, onProject, PROJECT_ICONS } from './projects.ts';
 import { activity } from './activity.ts';
 import { publishedDay } from './articleDate.ts';
 import { PULSE_LENGTH, pulseNow, pulses, writesPulse } from './pulse.ts';
@@ -913,7 +913,7 @@ export const ACTIONS = {
 				: !was ? placed(ctx, personId, 'joined', `joined as a ${role}`)
 				: placed(ctx, personId, role, `became a ${role}`);
 			return {
-			...p, requestIds: p.requestIds.filter(item => item !== personId), log: note ? [note, ...p.log] : p.log,
+			...p, ...(role ? {} : withoutParts(p, personId)), requestIds: p.requestIds.filter(item => item !== personId), log: note ? [note, ...p.log] : p.log,
 			inactiveIds: role ? p.inactiveIds : p.inactiveIds.filter(item => item !== personId),
 			leadIds: role === 'lead' ? [...new Set([...p.leadIds, personId])] : p.leadIds.filter(item => item !== personId),
 			contributorIds: role === 'contributor' ? [...new Set([...p.contributorIds, personId])] : p.contributorIds.filter(item => item !== personId)
@@ -921,11 +921,47 @@ export const ACTIONS = {
 		});
 	},
 
+	/** A lead sets every role someone holds on a project that has roles: `lead`, and the ids of its other roles. With none of
+	 * them they are a contributor. Someone not on the project yet is added. */
+	setProjectParts(ctx: Ctx, id: string, personId: string, held: string[]): Out {
+		if (!ctx.d.people.some(p => p.id === personId) || !Array.isArray(held)) return;
+		return editProject(ctx, id, true, p => {
+			if (!p.parts?.length) return p;
+			const was = placesOf(p, personId);
+			const lead = held.includes('lead');
+			const others = (ids: string[]) => ids.filter(item => item !== personId);
+			const next: Project = {
+				...p, requestIds: others(p.requestIds),
+				leadIds: !lead ? others(p.leadIds) : p.leadIds.includes(personId) ? p.leadIds : [...p.leadIds, personId],
+				contributorIds: lead ? others(p.contributorIds) : p.contributorIds.includes(personId) ? p.contributorIds : [...p.contributorIds, personId],
+				parts: p.parts.map(part => ({ ...part, personIds: !held.includes(part.id) ? others(part.personIds) : part.personIds.includes(personId) ? part.personIds : [...part.personIds, personId] }))
+			};
+			const now = placesOf(next, personId);
+			if (now.join() === was.join()) return p;
+			// Roles are ticked one at a time, so the day's changes to one person are one note.
+			const words = lead || next.parts!.some(part => held.includes(part.id)) ? `now has the role${now.length > 1 ? 's' : ''} ${now.join(', ').toLowerCase()}` : 'is now a contributor';
+			const today = ctx.now().slice(0, 10);
+			const log = p.log.filter(entry => !(entry.authorId === personId && entry.date === today && entry.status && /^(now has the role|is now a contributor)/.test(entry.text)));
+			return { ...next, log: [placed(ctx, personId, was.length ? (lead ? 'lead' : 'contributor') : 'joined', words), ...log] };
+		});
+	},
+
+	/** The Slack channel of one of a project's roles. Left blank, it is dropped. */
+	setPartChannel(ctx: Ctx, id: string, partId: string, channel: { name: string; link: string }): Out {
+		const link = text(channel?.link, 300);
+		const name = slackName(text(channel?.name, 90));
+		if (link && !slackId(link)) return 'Paste the channel’s link from Slack: open the channel, then Copy link.';
+		if (link && !name) return 'Type the channel’s name as Slack shows it: lower-case letters, numbers, hyphens and underscores.';
+		return editProject(ctx, id, true, project => ({
+			...project, parts: project.parts?.map(part => (part.id !== partId ? part : { id: part.id, name: part.name, personIds: part.personIds, ...(link ? { slack: { name, id: slackId(link) } } : {}) }))
+		}));
+	},
+
 	leaveProject(ctx: Ctx, id: string): Out {
 		const { d, me } = ctx;
 		const project = d.projects.find(p => p.id === id);
 		if (!project || !onProject(project, me.id)) return;
-		return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, leadIds: p.leadIds.filter(i => i !== me.id), contributorIds: p.contributorIds.filter(i => i !== me.id), inactiveIds: p.inactiveIds.filter(i => i !== me.id), log: [placed(ctx, me.id, 'left', 'left the project'), ...p.log] } : p)) };
+		return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, ...withoutParts(p, me.id), leadIds: p.leadIds.filter(i => i !== me.id), contributorIds: p.contributorIds.filter(i => i !== me.id), inactiveIds: p.inactiveIds.filter(i => i !== me.id), log: [placed(ctx, me.id, 'left', 'left the project'), ...p.log] } : p)) };
 	},
 
 	/** The logbook: what you did, when, and how many hours it took. Anyone on the project writes in it, unless
@@ -1256,7 +1292,7 @@ export function autoInactive(d: Database, uid: () => string, reminded: ReadonlyS
 	const projects = d.projects.map(project => {
 		if (project.status !== 'active' || automatic(project)) return project;
 		const entries = activity(d, project, now);
-		const quiet = [...project.leadIds, ...project.contributorIds].filter(id => !project.inactiveIds.includes(id) && reminded.has(`${id} ${project.id}`) && daysQuiet(project, id, now, entries) >= NUDGE_DAYS + GRACE_DAYS);
+		const quiet = [...project.leadIds, ...project.contributorIds].filter(id => !project.inactiveIds.includes(id) && !countedFor(project, id) && reminded.has(`${id} ${project.id}`) && daysQuiet(project, id, now, entries) >= NUDGE_DAYS + GRACE_DAYS);
 		if (!quiet.length) return project;
 		changed = true;
 		const notes: LogEntry[] = quiet.map(id => ({ id: `quiet-${uid()}`, authorId: id, date: now.toISOString().slice(0, 10), hours: 0, text: `was marked inactive after ${daysQuiet(project, id, now, entries)} days without activity`, at: now.toISOString(), status: 'inactive' }));

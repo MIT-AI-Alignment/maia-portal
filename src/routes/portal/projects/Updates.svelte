@@ -9,7 +9,7 @@
 	import { shortDay } from '$lib/portal/format';
 	import type { Project, Pulse } from '$lib/portal/model';
 	import { profile } from '$lib/portal/profile';
-	import { listsProject } from '$lib/portal/projects';
+	import { listsProject, placesOf } from '$lib/portal/projects';
 	import { PULSE_FROM, halfFor, hasPulse, pulseName, pulseNow } from '$lib/portal/pulse';
 	import { db, me, peopleById } from '$lib/portal/store';
 
@@ -17,7 +17,7 @@
 	/** The faces on a card: the project's leads, then its contributors. */
 	const FACES = 9;
 	const faces = (project: Project) => [...new Set([...project.leadIds, ...project.contributorIds])].map(id => ({
-		id, name: $peopleById.get(id)?.name ?? 'Someone', role: project.leadIds.includes(id) ? 'lead' : 'contributor'
+		id, name: $peopleById.get(id)?.name ?? 'Someone', role: project.leadIds.includes(id) ? 'lead' : 'contributor', places: placesOf(project, id).join(', ').toLowerCase()
 	}));
 	function peek(event: MouseEvent, id: string) {
 		const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
@@ -73,7 +73,7 @@
 						{@const crew = faces(project)}
 						<li class="p-card">
 							<h3><i class={project.icon} aria-hidden="true"></i><a class="p-cut" href="/portal/projects/{project.id}/#status" title="Open the updates of {project.name}">{project.name}</a></h3>
-							{#if crew.length}<div class="faces">{#each crew.slice(0, FACES) as { id, name, role }, i (id)}<button type="button" class="face" class:after={role === 'contributor' && crew[i - 1]?.role === 'lead'} data-peek-person={id} aria-haspopup="dialog" aria-label="{name}, {role}" title="{name}, {role}" on:click|stopPropagation={event => peek(event, id)}><Avatar {id} {name} /></button>{/each}{#if crew.length > FACES}<span class="p-small p-muted" title={crew.slice(FACES).map(one => one.name).join(', ')}>+{crew.length - FACES}</span>{/if}</div>{/if}
+							{#if crew.length}<div class="faces">{#each crew.slice(0, FACES) as { id, name, role, places }, i (id)}<button type="button" class="face" class:after={role === 'contributor' && crew[i - 1]?.role === 'lead'} data-peek-person={id} aria-haspopup="dialog" aria-label="{name}, {places}" title="{name}, {places}" on:click|stopPropagation={event => peek(event, id)}><Avatar {id} {name} /></button>{/each}{#if crew.length > FACES}<span class="p-small p-muted" title={crew.slice(FACES).map(one => one.name).join(', ')}>+{crew.length - FACES}</span>{/if}</div>{/if}
 							<div class="words" class:cut={!open.has(key)} class:over={long.has(key)} use:measure={key}><UpdateText text={item.text} /></div>
 							{#if long.has(key) && !open.has(key)}<button type="button" class="p-link p-small whole" title="Show the whole update" on:click={() => (open = new Set([...open, key]))}>Read more</button>{/if}
 							<div class="foot">{#if item.by}{#if !crew.slice(0, FACES).some(one => one.id === item.by)}<Avatar small id={item.by} name={$peopleById.get(item.by)?.name ?? ''} />{/if}<span class="who p-small"><Who id={item.by} /></span>{/if}{#if project.facts?.doc}<UpdatesDoc href={project.facts.doc} name={project.name} />{/if}<Heart {project} {item} /></div>

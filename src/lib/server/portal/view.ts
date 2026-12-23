@@ -96,7 +96,7 @@ export function view(all: Database, me: Person, looking = false): Database {
 			if (project.tool === 'membership') return [];
 			// Pages marked for leads go only to the project's leads, and to exec. Links marked for organizers go only to organizers and exec.
 			if (canSeeProject(project, me)) return [{ ...project, pages: pagesFor(project, me), links: project.links.filter(link => organizer || !link.organizersOnly) }];
-			return listsProject(project, me) ? [{ ...project, log: [], links: [], pages: [], requestIds: [], inactiveIds: [], facts: undefined, ...(project.facts?.slackId ? { inSlack: true as const } : {}) }] : [];
+			return listsProject(project, me) ? [{ ...project, log: [], links: [], pages: [], requestIds: [], inactiveIds: [], facts: undefined, ...(project.parts ? { parts: project.parts.map(part => ({ id: part.id, name: part.name, personIds: part.personIds })) } : {}), ...(project.facts?.slackId ? { inSlack: true as const } : {}) }] : [];
 		}),
 		// One sent without a name has none stored, so there is none to leave out here.
 		feedback,

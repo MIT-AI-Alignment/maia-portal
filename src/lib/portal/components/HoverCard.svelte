@@ -11,7 +11,7 @@
 	import { asking } from '../confirm';
 	import { can, TERM } from '../model';
 	import { activity, hours, lastWeeks, weekly } from '../activity';
-	import { contactOf } from '../projects';
+	import { channelsOf, contactOf } from '../projects';
 	import { shortTerm } from '../history';
 	import { WEEKDAYS, ago, clock, dayKey } from '../format';
 	import ProfileBody from './ProfileBody.svelte';
@@ -118,7 +118,7 @@
 				<dl>
 					{#if project.leadIds.length}<div><dt>{project.leadIds.length === 1 ? 'Lead' : 'Leads'}</dt><dd>{[contactOf(project), ...project.leadIds.filter(id => id !== contactOf(project))].map(id => name(id ?? '')).join(', ')}</dd></div>{/if}
 					<div><dt>People</dt><dd>{project.leadIds.length + project.contributorIds.length}</dd></div>
-					{#if project.facts?.slack}<div><dt>Slack</dt><dd><SlackLink name={project.facts.slack} id={project.facts.slackId} /></dd></div>{/if}
+					{#if channelsOf(project).length}<div><dt>Slack</dt><dd>{#each channelsOf(project) as channel, i}{i ? ', ' : ''}<SlackLink name={channel.name} id={channel.id} />{/each}</dd></div>{/if}
 					{#if entries.length}<div><dt>Last logged</dt><dd>{name(entries[0].authorId).split(' ')[0]}: {entries[0].text} <span class="p-muted">{ago(entries[0].at)}</span></dd></div>{/if}
 				</dl>
 				<div class="foot"><Spark values={weekly(entries, weeks)} label="Hours logged" /><span class="p-num">{hours(entries)} h</span></div>

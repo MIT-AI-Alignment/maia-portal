@@ -47,6 +47,7 @@ const onlyIds = (project: Project, examples: boolean): Project => ({
 	...project,
 	...Object.fromEntries(ID_LISTS.map(key => [key, (project[key] ?? []).filter(id => isExample(id) === examples)])),
 	contactId: project.contactId && isExample(project.contactId) === examples ? project.contactId : undefined,
+	...(project.parts ? { parts: project.parts.map(part => ({ ...part, personIds: part.personIds.filter(id => isExample(id) === examples) })) } : {}),
 	log: project.log.filter(entry => onSide(entry, examples)),
 	...(project.pulse ? { pulse: project.pulse.filter(item => isExample(item.by) === examples) } : {})
 });
@@ -71,7 +72,7 @@ export function world(d: Database, examples: boolean): Database {
 	// own; the public calendar reaches them separately (calendars.ts).
 	view.projects = d.projects
 		.filter(project => ID_LISTS.some(key => (project[key] ?? []).some(isExample)))
-		.map(project => ({ ...onlyIds(project, true), links: [], pages: [], facts: undefined }));
+		.map(project => ({ ...onlyIds(project, true), links: [], pages: [], facts: undefined, ...(project.parts ? { parts: onlyIds(project, true).parts!.map(({ slack: _slack, ...part }) => part) } : {}) }));
 	view.rounds = [];
 	return view;
 }
@@ -115,8 +116,8 @@ export function merge(before: Database, after: Database, examples: boolean): Dat
 			// Unchanged by this account: keep the stored row exactly as it was.
 			if (JSON.stringify(project) === JSON.stringify(onlyIds(earlier, false))) return earlier;
 			// The project as this account left it, with the people and entries it was never sent put back.
-			const { leadIds, contributorIds, requestIds, inactiveIds, contactId, log, pulse } = withSide(earlier, project, false);
-			return { ...project, leadIds, contributorIds, requestIds, inactiveIds, contactId, log, ...(pulse ? { pulse } : {}) };
+			const { leadIds, contributorIds, requestIds, inactiveIds, contactId, log, pulse, parts } = withSide(earlier, project, false);
+			return { ...project, leadIds, contributorIds, requestIds, inactiveIds, contactId, log, ...(pulse ? { pulse } : {}), ...(parts ? { parts } : {}) };
 		});
 	if (!examples) d.rounds = after.rounds;
 	return d;
@@ -131,6 +132,11 @@ function withSide(base: Project, from: Project, examples: boolean): Project {
 		...base,
 		...Object.fromEntries(ID_LISTS.map(key => [key, [...(kept[key] ?? []), ...(side[key] ?? [])]])),
 		contactId: base.contactId && isExample(base.contactId) !== examples ? base.contactId : side.contactId ?? kept.contactId,
+		// The roles themselves belong to the real side; each side has its own people in them.
+		...(base.parts || from.parts ? { parts: ((examples ? base.parts : from.parts) ?? []).map(part => {
+			const of = (project: Project) => project.parts?.find(one => one.id === part.id)?.personIds ?? [];
+			return { ...part, personIds: [...of(base).filter(id => isExample(id) !== examples), ...of(from).filter(id => isExample(id) === examples)] };
+		}) } : {}),
 		// Newest first, as the log is kept.
 		log: [...kept.log, ...side.log].sort((a, b) => b.at.localeCompare(a.at)),
 		...(kept.pulse || side.pulse ? { pulse: [...(kept.pulse ?? []), ...(side.pulse ?? [])].sort((a, b) => b.due.localeCompare(a.due)) } : {})

@@ -1,6 +1,7 @@
 // Things that should be true of the portal's records, worked out fresh each time so
 // someone can see at a glance what is missing or miswired. Shown on /portal/checks/.
 import { can, isExample, type Database, type Person } from './model.ts';
+import { channelsOf } from './projects.ts';
 
 export type Check = { state: 'ok' | 'bad' | 'unknown'; what: string; detail: string; href?: string };
 
@@ -14,19 +15,17 @@ export function checks(d: Database, channels: string[] | null): Check[] {
 	return [
 		...active.flatMap((project): Check[] => {
 			const href = `/portal/projects/${project.id}/`;
-			const channel = project.facts?.slack;
 			const leads = project.leadIds.filter(id => people.has(id));
 			return [
 				leads.length
 					? { state: 'ok', what: `${project.name} has a lead`, detail: leads.map(id => people.get(id)!.name).join(', '), href }
 					: { state: 'bad', what: `${project.name} has no lead`, detail: 'An exec can add one from the project’s People list.', href },
-				!channel
-					? { state: 'bad', what: `${project.name} has no Slack channel`, detail: 'A lead can set it with Edit details on the project’s Overview.', href }
-					: !channels
-						? { state: 'unknown', what: `${project.name} uses #${channel}`, detail: 'Not checked against Slack. The MAIA portal has no Slack connection yet.', href }
-						: channels.includes(channel)
-							? { state: 'ok', what: `${project.name} uses #${channel}`, detail: 'The channel exists in Slack.', href }
-							: { state: 'bad', what: `#${channel} is not a channel in Slack`, detail: `Set for ${project.name}. It may be misspelled or archived, or private without Atlas in it.`, href }
+				...(!channelsOf(project).length ? [{ state: 'bad', what: `${project.name} has no Slack channel`, detail: 'A lead can set it with Edit details on the project’s Overview.', href } satisfies Check] : []),
+				...channelsOf(project).map(({ name }): Check => (!channels
+					? { state: 'unknown', what: `${project.name} uses #${name}`, detail: 'Not checked against Slack. The MAIA portal has no Slack connection yet.', href }
+					: channels.includes(name)
+						? { state: 'ok', what: `${project.name} uses #${name}`, detail: 'The channel exists in Slack.', href }
+						: { state: 'bad', what: `#${name} is not a channel in Slack`, detail: `Set for ${project.name}. It may be misspelled or archived, or private without Atlas in it.`, href }))
 			];
 		}),
 		...memberApplicationChecks(d),
