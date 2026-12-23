@@ -10,9 +10,13 @@ export type FormField = {
 	/** `checks` takes several options, kept one to a line; `agree` is a box to tick, kept as "yes". */
 	type: 'money' | 'date' | 'pick' | 'switch' | 'checks' | 'agree' | 'line' | 'email' | 'link' | 'text' | 'files';
 	options?: string[];
+	/** The choices for someone who is not signed in, where they differ. */
+	guestOptions?: string[];
 	/** What it holds before anyone touches it. */
 	start?: string;
 	optional?: boolean;
+	/** Optional, but marked as recommended. */
+	recommended?: boolean;
 	/** Takes half the row on a wide screen. */
 	half?: boolean;
 	/** Asked only when the other answers call for it. */
@@ -47,10 +51,12 @@ export type Answers = Record<string, string>;
 /** What was ticked in a `checks` answer. */
 export const ticked = (answer = '') => answer.split('\n').filter(Boolean);
 
-// Support's first two requests are about records MAIA is missing, so they come with when and what.
-const NO_ACCOUNT = "I should have an account but don't";
-const EARLIER = 'Earlier involvement is missing';
-const missing = (answers: Answers) => [NO_ACCOUNT, EARLIER].some(request => ticked(answers.request).includes(request));
+// These two support requests are about records MAIA is missing, so they come with when and what. Everyone signed in has an account, so only
+// someone signed out is asked whether they can't sign in.
+export const NO_SIGN_IN = "I can't sign in";
+export const NO_HISTORY = 'Something is missing from my history';
+export const WRONG_PROFILE = 'My profile is wrong';
+const missing = (answers: Answers) => [NO_SIGN_IN, NO_HISTORY].some(request => ticked(answers.request).includes(request));
 
 // The spring check-in asks the rest only of members who are staying.
 export const STAYING = ['Yes', 'Taking the semester off', 'Leaving MAIA'];
@@ -199,15 +205,15 @@ export const PORTAL_FORMS: Record<string, PortalForm> = {
 		fields: [
 			{ id: 'name', label: 'Name', type: 'line', guest: true, half: true },
 			{ id: 'email', label: 'Email', type: 'email', guest: true, half: true },
-			{ id: 'request', label: 'What you need help with', type: 'checks', options: [NO_ACCOUNT, EARLIER, 'My details are wrong', 'Something is broken', 'Something else'] },
+			{ id: 'request', label: 'What you need help with', type: 'checks', options: ['Something is broken', NO_HISTORY, WRONG_PROFILE, 'Something else'], guestOptions: [NO_SIGN_IN, 'Something is broken', 'Something else'] },
 			{
 				id: 'involvement', label: 'What you did with MAIA', type: 'checks', when: missing,
 				options: ['AISF fellow', 'AISF facilitator', 'Member', 'Organizer or exec', 'Project or research', 'Events or workshops', 'Other']
 			},
-			{ id: 'term', label: 'When, such as Spring 2025', type: 'line', when: missing, half: true },
+			{ id: 'term', label: 'Terms, such as FA25', type: 'line', when: missing, half: true },
 			{ id: 'others', label: 'Other emails you have used', type: 'line', when: missing, optional: true, half: true },
 			{ id: 'details', label: 'Details', type: 'text' },
-			{ id: 'screenshot', label: 'Screenshots', type: 'files', optional: true }
+			{ id: 'screenshot', label: 'Screenshots', type: 'files', optional: true, recommended: true }
 		]
 	}
 };
@@ -226,7 +232,8 @@ export const mayFill = (form: PortalForm, role: Role | undefined) =>
 	form.draft ? can(role, 'approvals') : role ? !form.members || can(role, 'jobs') : !!form.open;
 
 /** The questions asked, given the answers so far. `guest`: they are not signed in. */
-export const asked = (form: PortalForm, answers: Answers, guest = false) => form.fields.filter(field => (guest || !field.guest) && (!field.when || field.when(answers)));
+export const asked = (form: PortalForm, answers: Answers, guest = false) =>
+	form.fields.filter(field => (guest || !field.guest) && (!field.when || field.when(answers))).map(field => (guest && field.guestOptions ? { ...field, options: field.guestOptions } : field));
 
 export const FILE_LIMIT = 4 * 1024 * 1024;
 export const FILES_MOST = 10;

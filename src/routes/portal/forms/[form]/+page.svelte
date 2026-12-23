@@ -179,7 +179,7 @@
 	{:else}<a class="p-back" href={guest ? '/portal/login/' : '/portal/account/?tab=forms'}><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>{guest ? 'Sign in' : 'Forms'}</a>{/if}
 	{#if !open}
 		<div class="p-head"><h1>{form?.title ?? 'No such form'}</h1></div>
-		<p class="p-muted">{closed ? HELP_SOON : form ? 'This form is for members.' : 'There is no form at this address.'}</p>
+		<p class="p-muted">{form && closed ? (id === 'organizing' ? HELP_SOON : 'This form isn’t open yet.') : form ? 'This form is for members.' : 'There is no form at this address.'}</p>
 	{:else if done}
 		<div class="p-head"><h1>{form?.sent}</h1></div>
 		<section class="p-card" aria-live="polite">
@@ -205,9 +205,9 @@
 					{#if field.part}<h2>{field.part}</h2>{/if}
 					<div class="p-field" class:half={field.half} class:short={field.type === 'date' || field.type === 'money'} class:bad={error}>
 						{#if field.type === 'agree'}
-							<label class="box"><input type="checkbox" checked={answers[field.id] === 'yes'} on:change={event => { answers[field.id] = event.currentTarget.checked ? 'yes' : ''; clear(field.id); }} />{field.label}</label>
+							<label class="box"><input class="p-check" type="checkbox" checked={answers[field.id] === 'yes'} on:change={event => { answers[field.id] = event.currentTarget.checked ? 'yes' : ''; clear(field.id); }} />{field.label}</label>
 						{:else if field.type === 'pick' || field.type === 'date' || field.type === 'files' || field.type === 'switch' || field.type === 'checks'}
-							<span id="label-{field.id}">{field.label}{#if field.optional}<span class="p-muted opt">(optional)</span>{/if}</span>
+							<span id="label-{field.id}">{field.label}{#if field.optional}<span class="p-muted opt">({field.recommended ? 'recommended' : 'optional'})</span>{/if}</span>
 						{:else}
 							<label class="p-label" for="field-{field.id}">{field.label}{#if field.optional}<span class="p-muted">(optional)</span>{/if}</label>
 						{/if}
@@ -230,7 +230,7 @@
 						{:else if field.type === 'checks'}
 							<div class="checks" role="group" aria-labelledby="label-{field.id}">
 								{#each field.options ?? [] as option}
-									<label class="box"><input type="checkbox" checked={ticked(answers[field.id]).includes(option)} on:change={() => toggle(field.id, field.options ?? [], option)} />{option}</label>
+									<label class="box"><input class="p-check" type="checkbox" checked={ticked(answers[field.id]).includes(option)} on:change={() => toggle(field.id, field.options ?? [], option)} />{option}</label>
 								{/each}
 							</div>
 						{:else if field.type === 'text'}
@@ -258,7 +258,7 @@
 									on:drop|preventDefault={event => { dragging = false; add(event.dataTransfer?.files ?? null, field.id); }}>
 									<input type="file" multiple accept="image/*,application/pdf" aria-labelledby="label-{field.id}" on:change={event => { const input = event.currentTarget; add(input.files, field.id).then(() => (input.value = '')); }} />
 									<i class="fa-solid {reading ? 'fa-spinner fa-spin' : 'fa-paperclip'}" aria-hidden="true"></i>
-									{files.length ? 'Add another' : 'Add photos or PDFs'}
+									{files.length ? 'Add another' : field.id === 'screenshot' ? 'Add screenshots' : 'Add photos or PDFs'}
 								</label>
 							{/if}
 						{/if}
@@ -293,8 +293,8 @@
 	.p-field .opt { font-weight: 400; margin-left: 0.4em; }
 	.checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 16px; }
 	.box { display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; font-size: 14px; font-weight: 400; line-height: 20px; cursor: pointer; }
-	.box input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--maia-accent); cursor: pointer; }
-	.bad .box input { outline: 1px solid var(--p-bad); outline-offset: 1px; }
+	.box input { margin-top: 1px; }
+	.bad .box input { border-color: var(--p-bad); }
 	.trap { position: absolute; left: -9999px; }
 	.money { position: relative; }
 	.money > span { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--maia-muted); }
