@@ -14,7 +14,7 @@
 	import { connect, db, live, me, refresh, resetDemo, syncError } from '$lib/portal/store';
 	import { onProject, otherPages } from '$lib/portal/projects';
 	import { seesMeetings } from '$lib/portal/meetings';
-	import { notices } from '$lib/portal/notices';
+	import { notices, unchecked } from '$lib/portal/notices';
 	import { aisfHome, aisfViews, runsAisf } from '$lib/portal/aisf';
 	import { ROLES, can, directsAisf, isExample, runsOperations } from '$lib/portal/model';
 	import { SUPPORT_FORM } from '$lib/portal/forms';
@@ -260,8 +260,8 @@
 	// A count sits on an entry with something waiting.
 	$: waiting = person ? notices($db, person) : [];
 	$: counts = {
-		// The same number as home's To do list: what is waiting plus its suggestions.
-		'/portal/': waiting.filter(n => !notOpen(person?.role, n.href.split(/[?#]/)[0])).length,
+		// The same number as the bubbles on home's list: what is waiting that they have not checked yet.
+		'/portal/': waiting.filter(n => person && unchecked(person, n) && !notOpen(person?.role, n.href.split(/[?#]/)[0])).length,
 		'/portal/meet/': waiting.filter(n => n.href === '/portal/meet/').length,
 		'/portal/people/': waiting.filter(n => n.href === '/portal/meet/').length,
 		'/portal/projects/': waiting.filter(n => n.href.startsWith('/portal/projects/') && !programs.some(p => n.href === p.href)).length,

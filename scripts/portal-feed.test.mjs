@@ -78,23 +78,25 @@ test('before the database can hold hearts, there are none to add and everything 
 	assert.ok((await opening(without, member.id)).tags.people);
 });
 
-test('past events stay in date order with everything else between them, and fetching more moves nothing already shown', () => {
-	const entry = (kind, at) => ({ id: `${kind}-${at}`, kind, at, ...(kind === 'event' ? { event: { id: at, title: at, start: at } } : {}) });
-	const days = (kind, month, count) => Array.from({ length: count }, (_, i) => entry(kind, `2026-${String(month - Math.floor(i / 9)).padStart(2, '0')}-${String(28 - (i % 9) * 3).padStart(2, '0')}`));
-	const other = [...days('question', 12, 6), ...days('update', 11, 4)];
-	const first = days('event', 10, 6), older = days('event', 9, 12);
+test('the feed is roughly newest first, each kind in date order, and fetching more moves nothing already shown', () => {
+	const entry = (kind, at) => ({ id: `${kind}-${at}`, kind, at });
 	const sort = list => [...list].sort((a, b) => b.at.localeCompare(a.at));
-	const all = mixed(sort([...other, ...first, ...older]));
-	assert.equal(all.length, 28);
-	const events = all.filter(e => e.kind === 'event').map(e => e.at);
-	assert.deepEqual(events, [...events].sort().reverse());
-	// Something else follows every event until there is nothing else left.
-	const lastOther = all.findLastIndex(e => e.kind !== 'event');
-	assert.ok(all.slice(0, lastOther).every((e, i) => e.kind !== 'event' || all[i + 1].kind !== 'event'));
-	assert.ok(all.slice(0, lastOther - 1).every((e, i) => e.kind === 'event' || all[i + 1].kind === 'event' || all[i + 2].kind === 'event'));
-	const some = mixed(sort([...other, ...first]), true);
-	assert.ok(some.length > 5);
-	assert.deepEqual(some.map(e => e.id), all.slice(0, some.length).map(e => e.id));
+	const events = Array.from({ length: 24 }, (_, i) => entry('event', new Date(Date.UTC(2026, 10, 20) - i * 2 * 864e5).toISOString()));
+	const others = [...[0, 1, 5, 40, 41].map(n => entry('question', new Date(Date.UTC(2026, 11, 1, 5) - n * 864e5).toISOString())), entry('update', '2026-11-29T00:00:00.000Z'), entry('post', '2026-11-12T00:00:00.000Z')];
+	const all = mixed(sort([...others, ...events]));
+	assert.equal(all.length, 31);
+	for (const kind of ['event', 'question']) {
+		const of = all.filter(e => e.kind === kind).map(e => e.at);
+		assert.deepEqual(of, [...of].sort().reverse());
+	}
+	// Nothing comes before something more than a week newer than it.
+	assert.ok(all.every((e, i) => all.slice(i + 1).every(later => Date.parse(later.at) - Date.parse(e.at) <= 7 * 864e5)));
+	const run = all.findIndex(e => e.kind === 'post');
+	assert.ok(run > 0 && all.indexOf(events[4]) > run, 'a post comes up between events from the same week');
+	for (const known of [3, 6, 10, 15]) {
+		const some = mixed(sort([...others, ...events.slice(0, known)]), true);
+		assert.deepEqual(some.map(e => e.id), all.slice(0, some.length).map(e => e.id));
+	}
 	assert.deepEqual(mixed([], true), []);
-	assert.equal(mixed(sort(first)).length, 6, 'a kind by itself still all shows');
+	assert.equal(mixed(events).length, 24, 'a kind by itself still all shows');
 });

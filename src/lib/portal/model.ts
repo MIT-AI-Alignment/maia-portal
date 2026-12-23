@@ -597,7 +597,7 @@ export const PROJECT_FACTS = { slack: 'Slack channel', drive: 'Google Drive fold
 export const driveFolder = (value: string) => value.trim().match(/^https:\/\/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/([A-Za-z0-9_-]{10,})/)?.[1] ?? '';
 /** A project's channel and folder. `slackId` is the channel's id in Slack, taken from its link, which is what makes the name a link. `doc` is the Google Doc
  * its updates are discussed in. */
-export type ProjectFacts = Partial<Record<keyof typeof PROJECT_FACTS, string>> & { slackId?: string; doc?: string };
+export type ProjectFacts = Partial<Record<keyof typeof PROJECT_FACTS, string>> & { slackId?: string; doc?: string; /** The semester an archived project ran in, as its leads typed it (ranIn in history.ts works it out otherwise). */ ran?: string };
 /** The address of a Google Doc, or empty when it is not one. */
 export const googleDoc = (value: string) => value.trim().match(/^https:\/\/docs\.google\.com\/document\/(?:u\/\d+\/)?d\/[A-Za-z0-9_-]{10,}(?:[/?#]\S*)?$/)?.[0] ?? '';
 /** A Slack channel: its name, and its id when known. */

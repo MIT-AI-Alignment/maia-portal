@@ -2,6 +2,8 @@
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import Spark from '$lib/portal/components/Spark.svelte';
+	import PostButton from '$lib/portal/components/PostButton.svelte';
+	import { ranIn } from '$lib/portal/history';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import { activity, hours as total, lastWeeks, weekly } from '$lib/portal/activity';
 	// Every project you may see, as cards. Anyone here can propose one; an exec approves it.
@@ -32,12 +34,13 @@
 	$: name = (id: string) => $peopleById.get(id)?.name ?? 'Someone';
 	// By first name, so a list reads the same every time.
 	$: sorted = (ids: string[]) => [...ids].sort((a, b) => name(a).localeCompare(name(b)));
-	// Alphabetical, whether or not you are on them; the Joined mark shows which are yours. Programs kept as
+	// Alphabetical. Programs kept as
 	// projects (tool 'activity') are on the Programs page instead.
 	$: active = $db.projects.filter(p => p.status === 'active' && p.tool !== 'activity' && listsProject(p, person)).sort((a, b) => a.name.localeCompare(b.name));
-	// Yours first, as larger cards with your own hours; then the rest.
+	// Yours first, as larger cards with your own hours; then the rest, those with the most people first.
 	$: yours = active.filter(p => onProject(p, person.id));
-	$: rest = active.filter(p => !onProject(p, person.id));
+	const size = (project: Project) => project.leadIds.length + project.contributorIds.length;
+	$: rest = active.filter(p => !onProject(p, person.id)).sort((a, b) => size(b) - size(a));
 	$: myEntries = (project: Project) => activity($db, project).filter(entry => entry.authorId === person.id && !entry.status);
 	// This term only, yours against everyone's, so the pair reads as a share.
 	$: mine = (project: Project) => total(myEntries(project), TERM.start);
@@ -178,7 +181,7 @@
 						{#if mayHelp(person) && !automatic(project)}
 							{#if !asksLeads(person)}{#if HELP_OPEN}<a class="p-btn small act" href={helpForm(project)} title="Tell exec you want to help with {project.name}">Help with this project</a>{/if}
 							{:else if project.requestIds.includes(person.id)}<button type="button" class="p-btn small act" title="Take back your request to join {project.name}" aria-pressed="true" on:click={() => askToJoin(project.id)}>Withdraw request</button>
-							{:else}<button type="button" class="p-btn small act" title="Ask the leads to add you to {project.name}" on:click={() => askToJoin(project.id)}>Ask to join</button>{/if}
+							{:else}<span class="act"><PostButton small label="Ask to join" title="Ask the leads to add you to {project.name}" on:click={() => askToJoin(project.id)} /></span>{/if}
 						{/if}
 					</div>{/if}
 				</li>
@@ -193,7 +196,11 @@
 				{#each closed as project (project.id)}
 					<li class="p-row old">
 						<span><a class="p-link" href="/portal/projects/{project.id}/">{project.name}</a>{#if onProject(project, person.id)}<span class="p-tag organizer">You were on it</span>{/if}</span>
-						<span class="p-small p-muted">{#each project.leadIds as id, i (id)}{i ? ', ' : ''}<Who {id} />{/each}, {hours(project)} h logged</span>
+						<span class="ran">
+							{#if crew(project).length}<span class="faces">{#each crew(project).slice(0, FACES).reverse() as id (id)}<span class="face" title="{name(id)}{project.leadIds.includes(id) ? ', lead' : ''}"><Avatar {id} name={name(id)} /></span>{/each}</span>{/if}
+							{#if crew(project).length > FACES}<span class="p-small p-muted">+{crew(project).length - FACES}</span>{/if}
+							<span class="p-small p-muted">{[ranIn(project, activity($db, project)) || (exec ? 'Semester not set' : ''), `${hours(project)} h logged`].filter(Boolean).join(', ')}</span>
+						</span>
 					</li>
 				{/each}
 			</ul>
@@ -243,5 +250,7 @@
 	.proposal strong { font-weight: 600; }
 	@media (max-width: 700px) { .proposal { flex-direction: column; align-items: stretch; } }
 	.tally { display: inline-flex; align-items: flex-end; gap: 10px; white-space: nowrap; }
+	.ran { display: inline-flex; align-items: center; gap: 10px; }
+	@media (max-width: 560px) { .old { flex-wrap: wrap; row-gap: 8px; } }
 	.old > span:first-child { display: inline-flex; align-items: center; gap: 10px; }
 </style>

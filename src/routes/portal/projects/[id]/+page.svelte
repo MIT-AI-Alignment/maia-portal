@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PostButton from '$lib/portal/components/PostButton.svelte';
 	import DateField from '$lib/portal/components/DateField.svelte';
 	import { rsvpHost } from '$lib/portal/events';
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
@@ -11,6 +12,7 @@
 	// at the top, where leads edit the name, description and links, then its people, a place to log activity and the
 	// stream of it. Its other pages are listed under the project in the sidebar; ?page=<id> opens one.
 	import { goto } from '$app/navigation';
+	import { ranIn } from '$lib/portal/history';
 	import PageView from './PageView.svelte';
 	import { page } from '$app/stores';
 	import Select from '$lib/portal/components/Select.svelte';
@@ -135,10 +137,10 @@
 	// The Overview's one Edit button: leads edit the name, description, notes, Slack channel, Drive folder and
 	// symbol together and save them with one button; contributors edit the notes alone.
 	let editingAbout = false;
-	let about = { name: '', summary: '', notes: '', slack: '', slackId: '', drive: '', doc: '' };
+	let about = { name: '', summary: '', notes: '', slack: '', slackId: '', drive: '', doc: '', ran: '' };
 	let factsProblem = '';
 	let aboutFor = '';
-	$: stored = project ? { name: project.name, summary: project.summary, notes: overview?.body ?? '', slack: project.facts?.slack ?? '', slackId: project.facts?.slackId ? slackUrl(project.facts.slackId) : '', drive: project.facts?.drive ?? '', doc: project.facts?.doc ?? '' } : { name: '', summary: '', notes: '', slack: '', slackId: '', drive: '', doc: '' };
+	$: stored = project ? { name: project.name, summary: project.summary, notes: overview?.body ?? '', slack: project.facts?.slack ?? '', slackId: project.facts?.slackId ? slackUrl(project.facts.slackId) : '', drive: project.facts?.drive ?? '', doc: project.facts?.doc ?? '', ran: project.facts?.ran ?? '' } : { name: '', summary: '', notes: '', slack: '', slackId: '', drive: '', doc: '', ran: '' };
 	// Pasting a channel's link fills in its name: from a channel the portal already knows
 	// (a cohort's, another project's), otherwise from Slack. Only if neither knows it is the name asked for.
 	$: channel = slackId(about.slackId);
@@ -167,7 +169,7 @@
 	}
 	$: dirty = JSON.stringify(about) !== JSON.stringify(stored);
 	function saveAbout() {
-		factsProblem = setProjectFacts(project!.id, { slack: channel || !about.slackId ? about.slack : '', slackId: about.slackId, drive: about.drive, doc: about.doc }) ?? '';
+		factsProblem = setProjectFacts(project!.id, { slack: channel || !about.slackId ? about.slack : '', slackId: about.slackId, drive: about.drive, doc: about.doc, ran: about.ran }) ?? '';
 		if (factsProblem) return;
 		updateProject(project!.id, { name: about.name, summary: about.summary });
 		if (overview && about.notes !== (overview.body ?? '')) updatePage(project!.id, overview.id, { body: about.notes });
@@ -237,7 +239,7 @@
 					{#if asked}
 						<button title="Take back your request to join" type="button" class="p-btn" aria-pressed="true" on:click={() => askToJoin(project.id)}>Withdraw request</button>
 					{:else}
-						<button title="Ask the leads to add you to this project" type="button" class="p-btn primary" on:click={() => askToJoin(project.id)}>Ask to join</button>
+						<PostButton label="Ask to join" title="Ask the leads to add you to this project" on:click={() => askToJoin(project.id)} />
 					{/if}
 				{/if}
 			</div>
@@ -281,6 +283,7 @@
 								{/if}
 								<label class="p-field"><span>Google Drive folder</span><input class="p-input" type="url" bind:value={about.drive} maxlength="300" placeholder="Paste the folder’s address" title="The address of the project’s Drive folder, linked from the Overview." /></label>
 								<label class="p-field"><span>Google Doc for updates</span><input class="p-input" type="url" bind:value={about.doc} maxlength="300" placeholder="Paste the doc’s address" title="Where people comment on the project’s updates. Linked from each update for everyone who gets the Drive folder." /></label>
+								{#if project.status === 'closed'}<label class="p-field"><span>Semester it ran in</span><input class="p-input" bind:value={about.ran} maxlength="60" placeholder={ranIn(project, activity($db, project)) || 'FA’25, SP’26'} title="Shown beside the project under Archived. Left empty, it is worked out from the activity logged." /></label>{/if}
 								<div class="auto" title="When someone is added to the project they are added to the Slack channel. Leaving the project does not take them out of it.">
 									<span class="p-small p-muted">Added automatically</span>
 									<span class="p-tag" class:on={links.slack}>Slack {links.slack ? 'connected' : 'not connected'}</span>

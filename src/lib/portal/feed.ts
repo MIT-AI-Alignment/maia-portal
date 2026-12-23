@@ -1,5 +1,5 @@
-// Home's feed: project updates, events that have happened, forum posts and forecasting questions in one list, past events by date
-// with the rest mixed in between.
+// Home's feed: project updates, events that have happened, forum posts and forecasting questions in one list,
+// roughly newest first.
 import { pulseFeed } from './pulse.ts';
 import type { FeedItem } from './pulse.ts';
 import { EVENT_KINDS } from './model.ts';
@@ -75,23 +75,26 @@ export function homeFeed(d: Pick<Database, 'projects' | 'posts' | 'comments' | '
 	].sort((a, b) => b.at.localeCompare(a.at));
 }
 
-/** How many other entries may come between two events. */
-const BETWEEN = 2;
-/** The same entries with the past events in date order, newest first, and everything else (updates, posts, forecasts) put between
- * them: at least one after every event while there are any left, up to BETWEEN where they are newer than the next event, and not
- * two of a kind together if that can be helped. With `more` past events still to fetch it stops where the next of them would go, so nothing
- * moves once it has been shown. */
+/** How many of a kind may follow each other, and how far down, in days, something else is looked for to put between them. */
+const RUN = 2;
+const NEAR = 7 * 864e5;
+/** The same entries roughly newest first: after two of a kind, the next thing of another kind comes up if it is from within a week,
+ * so each kind stays in date order. With `more` past events still to fetch it stops where one of them could go, so nothing moves
+ * once it has been shown. */
 export function mixed(entries: FeedEntry[], more = false): FeedEntry[] {
-	const events = entries.filter(entry => entry.kind === 'event');
-	const others = entries.filter(entry => entry.kind !== 'event');
+	const left = [...entries];
+	const edge = more ? left.filter(entry => entry.kind === 'event').at(-1)?.at ?? '\uffff' : '';
 	const out: FeedEntry[] = [];
-	let run = 0;
-	while (events.length || (others.length && !more)) {
-		const last = out[out.length - 1]?.kind;
-		const other = others.length > 0 && (!events.length || last === 'event' || (run < BETWEEN && others[0].at > events[0].at));
-		if (other) out.push(...others.splice(Math.max(0, others.findIndex(entry => entry.kind !== last)), 1));
-		else out.push(events.shift()!);
-		run = other ? run + 1 : 0;
+	while (left.length && left[0].at >= edge) {
+		const { kind, at } = left[0];
+		let take = 0;
+		if (out.length >= RUN && out.slice(-RUN).every(entry => entry.kind === kind)) {
+			const other = left.findIndex(entry => entry.kind !== kind);
+			const from = Date.parse(at) - NEAR;
+			if (other > 0 && left[other].at >= edge && Date.parse(left[other].at) >= from) take = other;
+			else if (more && from < Date.parse(edge)) break;
+		}
+		out.push(...left.splice(take, 1));
 	}
 	return out;
 }

@@ -88,8 +88,8 @@
 				<div class="field">
 					<span class="to"><i class="fa-solid {hidden ? 'fa-lock' : 'fa-earth-americas'}" aria-hidden="true"></i>{hidden ? 'Only people who can see this project' : 'Everyone’s Home feed'}</span>
 					<textarea class="about" bind:this={box} bind:value={about} on:input={typed} use:grow={about} maxlength={PULSE_LENGTH} rows="3" aria-label="Your update" placeholder="Two or three sentences, starting with “We”"></textarea>
-					<label><span>{DID}</span><textarea bind:value={did} on:input={typed} use:grow={did} maxlength={PULSE_LENGTH} rows="3" placeholder="One per line"></textarea></label>
-					<label><span>{NEXT}</span><textarea bind:value={next} on:input={typed} use:grow={next} maxlength={PULSE_LENGTH} rows="2" placeholder="One per line"></textarea></label>
+					<label><span>{DID}</span><textarea bind:value={did} on:input={typed} use:grow={did} maxlength={PULSE_LENGTH} rows="3" placeholder="Bulleted list of updates"></textarea></label>
+					<label><span>{NEXT}</span><textarea bind:value={next} on:input={typed} use:grow={next} maxlength={PULSE_LENGTH} rows="2" placeholder="Bulleted list of updates"></textarea></label>
 				</div>
 			</div>
 			{#if words}

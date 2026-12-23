@@ -1,6 +1,6 @@
 <script lang="ts">
 	// A bell in the top right corner. Nothing opens by itself: the number is how many things wait on this person
-	// (notices.ts), and pressing it lists them, then what they have to be at in the next two
+	// that they have not checked yet (notices.ts), and pressing it lists all of them, then what they have to be at in the next two
 	// days (duties.ts). The one exception is a session they run, on now or within the hour, whose flag shows on its
 	// own with Take attendance until closed.
 	// On localhost, ?flags=YYYY-MM-DD shows them as if it were that day, for trying it out.
@@ -11,9 +11,9 @@
 	import { duties, type Duty } from '$lib/portal/duties';
 	import { flagPreview } from '$lib/portal/design';
 	import { dayKey, relativeDay, time } from '$lib/portal/format';
-	import { notices } from '$lib/portal/notices';
+	import { checkedKey, notices, unchecked } from '$lib/portal/notices';
 	import { notOpen } from '$lib/portal/opening';
-	import { dismissNotice } from '$lib/portal/store';
+	import { checkNotice, dismissNotice } from '$lib/portal/store';
 
 	const KEY = 'maia-portal:flags-closed';
 	let ready = false;
@@ -40,6 +40,7 @@
 	] : [];
 	// The same notices the Home badge counts. Open forecasts and polls stay on Home and the Forum.
 	$: todos = $me ? notices($db, $me).filter(item => !notOpen($me!.role, item.href.split(/[?#]/)[0])) : [];
+	$: fresh = todos.filter(item => $me && unchecked($me, item)).length;
 	$: flags = [...samples, ...real].map(item => (takes(item) ? { ...item, href: item.href + '&scan=1' } : item));
 
 	function close(id: string) {
@@ -77,8 +78,8 @@
 
 {#if (ready || $flagPreview) && (flags.length || todos.length)}
 	<div class="anchor"><div class="corner" bind:this={corner}>
-		<button type="button" class="bell" aria-expanded={listing} aria-label="Notifications{todos.length ? `, ${todos.length} to do` : ''}" title="What is waiting on you and what you have to be at soon" on:click={() => (open = !open)}>
-			<i class="fa-regular fa-bell" aria-hidden="true"></i>{#if todos.length}<span class="p-num">{todos.length}</span>{/if}
+		<button type="button" class="bell" aria-expanded={listing} aria-label="Notifications{fresh ? `, ${fresh} to check` : ''}" title="What is waiting on you and what you have to be at soon" on:click={() => (open = !open)}>
+			<i class="fa-regular fa-bell" aria-hidden="true"></i>{#if fresh}<span class="p-num">{fresh}</span>{/if}
 		</button>
 		{#if listing}
 			<div class="panel" role="region" aria-label="Notifications" transition:fade={{ duration: calm ? 0 : 120 }}>
@@ -89,7 +90,7 @@
 							<li>
 								<span class="text">{item.text}{#if item.note}<span class="when">{item.note}</span>{/if}</span>
 								<span class="acts">
-									<a class="p-btn small" href={item.href} on:click={() => (open = false)}>{item.action}</a>
+									<a class="p-btn small" href={item.href} on:click={() => { checkNotice(checkedKey(item)); open = false; }}>{item.action}</a>
 									{#if item.dismiss}<button type="button" class="x" title="Stop showing this. Nothing else changes." aria-label="Dismiss {item.text}" on:click|stopPropagation={() => dismissNotice(item.dismiss ?? '')}><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>{/if}
 								</span>
 							</li>

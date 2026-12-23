@@ -68,9 +68,12 @@ export const OLD_GRACE_DAYS = 10;
 /** Days since this person last wrote in the project's logbook (or since it started, if never). */
 
 export function daysQuiet(project: Project, personId: string, now = new Date(), entries: LogEntry[] = project.log): number {
+	return Math.max(0, Math.floor((now.getTime() - new Date(lastWrote(project, personId, entries) + 'T12:00:00Z').getTime()) / DAY));
+}
+/** The day they last wrote in it, or the day it started. */
+export function lastWrote(project: Project, personId: string, entries: LogEntry[] = project.log): string {
 	// Coming back to active starts the count again.
-	const last = entries.filter(entry => entry.authorId === personId && (!entry.status || entry.status === 'active') && !entry.hidden).map(entry => entry.date).sort().at(-1) ?? project.createdAt.slice(0, 10);
-	return Math.max(0, Math.floor((now.getTime() - new Date(last + 'T12:00:00Z').getTime()) / DAY));
+	return entries.filter(entry => entry.authorId === personId && (!entry.status || entry.status === 'active') && !entry.hidden).map(entry => entry.date).sort().at(-1) ?? project.createdAt.slice(0, 10);
 }
 
 /** A project logs one of two ways. Most are manual: people on it write entries with the hours they took, and

@@ -1,7 +1,7 @@
 // A person's involvement with MAIA, newest first: what they are doing this term, worked
 // out from the roster, then what the records hold from before (`person.history`).
 // Terms are written short: FA'26, SP'26, SU'26, and IAP'26 for January (kept as "Winter 2026").
-import { ROLES, TERM, type Database, type Person, type RegisterStatus } from './model.ts';
+import { ROLES, TERM, type Database, type LogEntry, type Person, type Project, type RegisterStatus } from './model.ts';
 import { WEEKS, sessionOf } from './aisf.ts';
 import { running } from './activity.ts';
 
@@ -17,6 +17,14 @@ export function termOf(date: string): string {
 
 const ORDER = ['Spring', 'Summer', 'Fall'];
 export const rank = (term = '') => Number(term.slice(-4)) * 10 + ORDER.indexOf(term.split(' ')[0]);
+
+/** The semesters a project ran in, "FA'25, SP'26": what its leads typed, else those with work logged or an update written. Empty when
+ * nothing says; the day it was added here does not, since old projects were added later. */
+export function ranIn(project: Project, entries: LogEntry[] = project.log): string {
+	if (project.facts?.ran) return project.facts.ran;
+	const terms = [...entries.filter(entry => entry.hours > 0 && !entry.status && !entry.hidden).map(entry => termOf(entry.date)), ...(project.pulse ?? []).map(item => item.term ?? termOf(item.due))];
+	return [...new Set(terms.filter(Boolean))].sort((a, b) => rank(a) - rank(b)).map(shortTerm).join(', ');
+}
 
 const ROLE_LABELS = new Set(['Fellow', 'Member', 'Organizer', 'Exec', 'Alum']);
 

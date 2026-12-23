@@ -1,12 +1,12 @@
 <script lang="ts">
-	// Home: what is coming at the top, then the feed (feed.ts). An event in the next two weeks opens up as a ticket (home.ts),
+	// Home: what is waiting on this person, what is coming, then the feed (feed.ts). An event in the next two weeks opens up as a ticket (home.ts),
 	// with who is going, its readings and the check-in code; anything due follows, then a card for each event after it.
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import EventRow from '$lib/portal/components/EventRow.svelte';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import MyCode from '$lib/portal/components/MyCode.svelte';
 	import { notices } from '$lib/portal/notices';
-	import { db, dismissNotice, me, peopleById } from '$lib/portal/store';
+	import { db, me, peopleById } from '$lib/portal/store';
 	import { TERM, currentWeek, termOver } from '$lib/portal/model';
 	import type { PortalEvent } from '$lib/portal/model';
 	import { AUDIENCE_LABEL, scheduleFor } from '$lib/portal/schedule';
@@ -16,6 +16,7 @@
 	import { rsvpHost } from '$lib/portal/events';
 	import Feed from '$lib/portal/components/Feed.svelte';
 	import Heart from '$lib/portal/components/Heart.svelte';
+	import WaitingList from '$lib/portal/components/WaitingList.svelte';
 	import UpcomingCards from '$lib/portal/components/UpcomingCards.svelte';
 	import { browser } from '$app/environment';
 	import { asFeedEvent, comingUp, withCover } from '$lib/portal/feed';
@@ -34,9 +35,9 @@
 	$: schedule = scheduleFor($db, person, data.calendar);
 	$: forum = !notOpenFor(person.role);
 
-	// Waiting on you, then the line.
+	// Waiting on you has its own list at the top, so only forecasts and polls that close soon are on the line.
 	$: waiting = notices($db, person).filter(item => !notOpen(person.role, item.href.split(/[?#]/)[0]));
-	$: due = dues($db, person, waiting, forum, now);
+	$: due = dues($db, person, [], forum, now);
 	$: line = timeline(schedule, due.dated, now);
 	$: owed = line.stops.flatMap(stop => (stop.kind === 'event' ? [] : [stop]));
 	$: ahead = schedule.filter(event => event.source !== 'updates' && (event.end ?? event.start) >= nowIso);
@@ -98,6 +99,7 @@
 	{/if}
 
 	<div class="home">
+	{#if waiting.length}<WaitingList items={waiting} />{/if}
 	<section class="upcoming" aria-labelledby="upcoming-title">
 		<div class="top-line"><h2 id="upcoming-title">Upcoming</h2><a class="p-link p-small" href="/portal/events/">All events</a></div>
 		{#if next && poster}
@@ -171,7 +173,7 @@
 	.answers h3 { margin: 12px 0 2px; font-size: 13.5px; font-weight: 600; }
 	.answers p { margin: 0; white-space: pre-wrap; color: color-mix(in srgb, var(--maia-ink) 78%, transparent); }
 
-	/* One column: what is coming, then the feed. */
+	/* One column: what is waiting, what is coming, then the feed. */
 	.home { display: flex; flex-direction: column; gap: 32px; max-width: 760px; }
 	.upcoming { display: flex; flex-direction: column; gap: 12px; }
 	.top-line { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }

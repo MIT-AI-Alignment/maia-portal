@@ -845,7 +845,7 @@ export const ACTIONS = {
 		if (doc && !googleDoc(doc)) return 'Paste the address of a Google Doc, the one that starts with https://docs.google.com/document/';
 		return editProject(ctx, id, true, project => {
 			// The channel's link gives its id, which is what lets the name open the channel.
-			const kept = { slack: slackName(channel), slackId: slackName(channel) ? slackId(text(facts?.slackId, 300)) : '', drive: folder, doc: googleDoc(doc) };
+			const kept = { slack: slackName(channel), slackId: slackName(channel) ? slackId(text(facts?.slackId, 300)) : '', drive: folder, doc: googleDoc(doc), ran: facts?.ran === undefined ? project.facts?.ran ?? '' : text(facts.ran, 60) };
 			const filled = Object.fromEntries(Object.entries(kept).filter(([, value]) => value));
 			return { ...project, facts: Object.keys(filled).length ? filled : undefined };
 		});
@@ -1154,7 +1154,15 @@ export const ACTIONS = {
 	/** Put a notice away. Only the kinds that are just for your information can be dismissed. */
 	dismissNotice({ d, me }: Ctx, key: string): Out {
 		if (!/^[a-z]+:[\w-]{1,80}$/i.test(key ?? '') || me.dismissed?.includes(key)) return;
-		return { ...d, people: d.people.map(p => (p.id === me.id ? { ...p, dismissed: [...(p.dismissed ?? []).slice(-200), key] } : p)) };
+		return { ...d, people: d.people.map(p => (p.id === me.id ? { ...p, dismissed: [...(p.dismissed ?? []).slice(-280), key] } : p)) };
+	},
+
+	/** Mark a notice as checked (checkedKey in notices.ts). Only the latest are kept, apart from everything else put away. */
+	checkNotice({ d, me }: Ctx, key: string): Out {
+		if (!/^seen:[a-z0-9]{1,8}-[a-z0-9]{1,8}$/.test(key ?? '') || me.dismissed?.includes(key)) return;
+		const seen = (one: string) => one.startsWith('seen:');
+		const kept = me.dismissed ?? [];
+		return { ...d, people: d.people.map(p => (p.id === me.id ? { ...p, dismissed: [...kept.filter(one => !seen(one)), ...kept.filter(seen).slice(-79), key] } : p)) };
 	},
 
 	bookMeeting({ d, me, uid, now }: Ctx, withId: string, at: string, place: string, note: string): Out {

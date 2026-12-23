@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Home's feed (feed.ts): project updates, past events, forum posts and forecasting questions, newest first and mixed. Every
+	// Home's feed (feed.ts): project updates, past events, forum posts and forecasting questions, roughly newest first. Every
 	// item is a card that opens the same way: what it is and when, then its title in large type. It scrolls with the page, and older events
 	// are fetched as the end of it comes near.
 	import { onMount, tick } from 'svelte';

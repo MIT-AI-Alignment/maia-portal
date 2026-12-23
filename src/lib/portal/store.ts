@@ -7,7 +7,7 @@
 import { karma } from './karma';
 import { derived, get, writable } from 'svelte/store';
 import { browser } from '$app/environment';
-import { seed } from './seed';
+import { demo } from './demo';
 import { NO_TEXTS, joinApplications, joinMembership, type Parts, type Tags, type Texts } from './parts';
 import { ACTIONS, ids, isMitEmail, type ActionName, type Ctx } from './actions';
 import type {
@@ -50,17 +50,7 @@ function write(key: string, value: unknown) {
 export const live = writable(false);
 /** Set when the server refuses or cannot save a change. */
 export const syncError = writable('');
-/** The copy kept in this browser, with any kinds of records and example questions added since it was saved. */
-function kept(): Database | undefined {
-	const saved = read<Database>(DB_KEY);
-	if (!saved) return;
-	const examples = seed();
-	const added = examples.questions.filter(q => q.at && !saved.questions.some(old => old.id === q.id));
-	// An example post saved before articles had dates gets its own.
-	const posts = saved.posts.map(post => (post.source && !post.source.date ? { ...post, source: examples.posts.find(p => p.id === post.id)?.source ?? post.source } : post));
-	return { ...examples, ...saved, posts, questions: [...saved.questions, ...added], forecasts: [...saved.forecasts, ...examples.forecasts.filter(f => added.some(q => q.id === f.questionId))] };
-}
-export const db = writable<Database>(kept() ?? seed());
+export const db = writable<Database>(demo(read<Database>(DB_KEY)));
 export const sessionId = writable<string | null>(read<string>(SESSION_KEY) ?? null);
 db.subscribe(value => write(DB_KEY, value));
 sessionId.subscribe(value => write(SESSION_KEY, value));
@@ -106,7 +96,7 @@ function take(body: { parts: Partial<Parts>; tags: Tags }) {
 }
 
 export function resetDemo() {
-	if (!get(live)) db.set(seed());
+	if (!get(live)) db.set(demo());
 }
 
 // --- Saving --------------------------------------------------------------------
@@ -321,6 +311,7 @@ export const savePulse = (id: string, due: string, words: string, was: string) =
 export const leaveFeedback = (about: Parameters<typeof ACTIONS.leaveFeedback>[1], words: string, named: boolean) => run('leaveFeedback', about, words, named).error;
 export const removeFeedback = (id: string) => void run('removeFeedback', id);
 export const dismissNotice = (key: string) => void run('dismissNotice', key);
+export const checkNotice = (key: string) => void run('checkNotice', key);
 
 export const bookMeeting = (withId: string, at: string, place: string, note: string) => void run('bookMeeting', withId, at, place, note);
 export const proposeTime = (id: string, at: string, place: string) => void run('proposeTime', id, at, place);

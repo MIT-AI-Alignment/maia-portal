@@ -8,7 +8,7 @@ import { NUDGE_DAYS, can, currentWeek, termOver, weekRange } from './model.ts';
 import { activity } from './activity.ts';
 import { COURSES } from './courses.ts';
 import { WEEKS, sessionOf } from './aisf.ts';
-import { GRACE_DAYS, automatic, canSeeProject, daysQuiet, leadsProject, onProject } from './projects.ts';
+import { GRACE_DAYS, automatic, canSeeProject, daysQuiet, lastWrote, leadsProject, onProject } from './projects.ts';
 import { marksAttendance, unmarked } from './events.ts';
 import type { Database, NoticeKind, Person } from './model.ts';
 
@@ -31,12 +31,28 @@ export type Notice = {
 	 * record of how soon they did it (responsiveness.ts) goes by this. `until` is when the chance runs out. */
 	ask?: string;
 	until?: string;
+	/** What tells this time from the last where the words would be the same, so one checked before counts as new. */
+	since?: string;
 	/** Set on notices that are only for your information: they can be put away. */
 	dismiss?: string;
 };
 
 /** Where someone chooses the address their calendar invites go to. */
 const INVITES = '/portal/account/#invites';
+
+/** What is kept (`person.dismissed`) once someone has checked a notice: opened it, or pressed its bubble. It goes by the words,
+ * so "3 applications" is new again after "2 applications". The notice itself stays until what it asks for is done. */
+export function checkedKey(notice: Pick<Notice, 'text' | 'ask' | 'dismiss' | 'since'>): string {
+	let a = 0xdeadbeef, b = 0x41c6ce57;
+	for (const char of [notice.ask ?? notice.dismiss ?? '', notice.since ?? '', notice.text].join('|')) {
+		const code = char.codePointAt(0)!;
+		a = Math.imul(a ^ code, 2654435761);
+		b = Math.imul(b ^ code, 1597334677);
+	}
+	return `seen:${(a >>> 0).toString(36)}-${(b >>> 0).toString(36)}`;
+}
+/** Whether this person has yet to check it. Home's number, in the sidebar and on the bell, counts these. */
+export const unchecked = (person: Person, notice: Notice) => !person.dismissed?.includes(checkedKey(notice));
 
 /** Where a notice belongs on home: its project by name, or a general heading. */
 export function groupOf(d: Database, notice: Pick<Notice, 'href'>): string {
@@ -61,7 +77,7 @@ export function notices(d: Database, person: Person, now = new Date()): Notice[]
 		...d.projects.filter(p => p.status === 'active' && !automatic(p) && onProject(p, person.id) && !p.inactiveIds.includes(person.id)).flatMap(project => {
 			const quiet = daysQuiet(project, person.id, now, activity(d, project, now));
 			return quiet >= NUDGE_DAYS
-				? [{ kind: 'projectUpdate' as const, text: `${project.name}: log your activity`, note: `Last entry ${quiet} days ago`, href: `/portal/projects/${project.id}/`, action: 'Log activity', ask: `log:${project.id}`,
+				? [{ kind: 'projectUpdate' as const, text: `${project.name}: log your activity`, note: `Last entry ${quiet} days ago`, href: `/portal/projects/${project.id}/`, action: 'Log activity', ask: `log:${project.id}`, since: lastWrote(project, person.id, activity(d, project, now)),
 					say: `You have not logged activity on ${project.name} for ${quiet} days. Log your activity, or mark yourself inactive on the project. If nothing is logged in ${GRACE_DAYS} days, you will be marked inactive.`,
 					choices: [{ action: 'Log activity', href: `/portal/projects/${project.id}/` },
 						{ action: 'Mark myself inactive', href: `/portal/projects/${project.id}/`, do: { name: 'setProjectActive' as const, args: [project.id, false], done: `You are marked inactive on ${project.name}.` } }] }] : [];
