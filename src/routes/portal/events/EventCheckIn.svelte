@@ -8,7 +8,7 @@
 	import TakeAttendance from '$lib/portal/components/TakeAttendance.svelte';
 	import { db, checkIn, markEvent } from '$lib/portal/store';
 	import { absentKey, invitedTo } from '$lib/portal/events';
-	import { shortDay, when } from '$lib/portal/format';
+	import { placeName, shortDay, when } from '$lib/portal/format';
 	import type { PortalEvent } from '$lib/portal/model';
 
 	/** The events this person checks people in to. */
@@ -33,7 +33,7 @@
 <div class="p-stack">
 	<div class="pick">
 		<Select bind:value={eventId} label="Event" options={events.map(item => ({ value: item.id, label: `${shortDay(item.start)}, ${item.title}` }))} />
-		<span class="p-small p-muted">{when(event.start, event.end)}{#if event.location}, {event.location}{/if}</span>
+		<span class="p-small p-muted">{when(event.start, event.end)}{#if event.location}, {placeName(event.location)}{/if}</span>
 	</div>
 
 	<section class="p-card">

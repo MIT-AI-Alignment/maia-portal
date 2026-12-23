@@ -102,7 +102,7 @@ export function notices(d: Database, person: Person, now = new Date()): Notice[]
 			.map(w => ({
 				kind: 'requests' as const, text: `Say whether you can run ${cohort.id} on ${shortDay(sessionOf(d, cohort.id, w).start)}`,
 				href: `/portal/aisf/?view=attendance&tab=facilitators&week=${w}`, action: 'Answer', ask: `run:${cohort.id}:${w}`, until: sessionOf(d, cohort.id, w).start,
-				say: `Can you run cohort ${cohort.id} on ${shortDay(sessionOf(d, cohort.id, w).start)}? It is week ${w}${cohort.room ? `, in ${cohort.room}` : ''}.`,
+				say: `Can you run cohort ${cohort.id} on ${shortDay(sessionOf(d, cohort.id, w).start)}? It is week ${w}${sessionOf(d, cohort.id, w).location ? `, in ${sessionOf(d, cohort.id, w).location}` : ''}.`,
 				choices: [
 					{ action: 'I can run it', href: `/portal/aisf/?view=attendance&tab=facilitators&week=${w}`, do: { name: 'answerSession' as const, args: [cohort.id, w, 'yes'], done: 'You said you can run it.' } },
 					{ action: 'I can’t make it', href: `/portal/aisf/?view=attendance&tab=facilitators&week=${w}`,

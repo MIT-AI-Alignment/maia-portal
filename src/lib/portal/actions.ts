@@ -82,7 +82,7 @@ export function cohortSessions(d: Database, cohortId: string, weeks: number, wee
 		const end = new Date(new Date(start).getTime() + 120 * 60000).toISOString();
 		return {
 			id: `aisf-${cohort.id}-${week}`, title: `AISF Week ${week}, Cohort ${cohort.id}`,
-			start, end, location: cohort.room, audience: 'fellows', source: 'aisf'
+			start, end, location: cohort.rooms?.[week] ?? cohort.room, audience: 'fellows', source: 'aisf'
 		};
 	});
 }

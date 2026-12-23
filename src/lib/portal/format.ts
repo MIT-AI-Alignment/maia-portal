@@ -12,6 +12,17 @@ const keyFormat = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'nume
 const date = (value: string | Date) =>
 	value instanceof Date ? value : new Date(value.length === 10 ? value + 'T12:00:00Z' : value);
 
+/** A place without its postal address: "245 Main St, Cambridge, MA 02142, USA" is "245 Main St", and a named place
+ * loses its street too ("Central Rock Gym, 20 Brattle St, …" is "Central Rock Gym"). Anything else is left alone. */
+export function placeName(location = ''): string {
+	const parts = location.split(',').map(part => part.trim()).filter(Boolean);
+	const state = parts.findIndex((part, i) => i > 0 && /^[A-Z]{2}(\s+\d{5}(-\d{4})?)?$/.test(part));
+	if (state < 0) return location.trim();
+	// The city stands before the state.
+	const kept = parts.slice(0, Math.max(1, state - 1));
+	return (kept.length > 1 && /^\d+\S*\s+\D/.test(kept[kept.length - 1]) ? kept.slice(0, -1) : kept).join(', ');
+}
+
 // A bio is one paragraph: line breaks, including ones saved before they were taken out, read as spaces.
 export const oneLine = (text: string) => text.replace(/\s*\n\s*/g, ' ').trim();
 export const day = (value: string | Date) => dayFormat.format(date(value));
