@@ -12,6 +12,7 @@
 // With ATLAS_SIGNING_SECRET set, and Slack's interactivity pointed at /portal/api/slack, a button that one press
 // can settle (I can run it, I'll cover it) does it in Slack: `pressed` makes the change as that person, through the
 // same rules as the portal, and puts what happened in the buttons' place. Without it every button opens the portal.
+// REMINDERS (gate.ts) turns all of them off at once.
 // ATLAS_ALERT, people's ids, are told (once a day) when a run fails.
 // PORTAL_ONLY (gate.ts), a comma-separated list of people's ids, limits sending to them for testing. Everyone else's
 // reminders are recorded as held, not kept: someone let in later is sent what comes due from then on, not a backlog.
@@ -24,7 +25,7 @@ import { load, save, sql, transact } from './db.ts';
 import { calendarsFor } from './calendars.ts';
 import { view } from './view.ts';
 import { perform, Refused } from './act.ts';
-import { postsInChannels, reached, reachedEarly } from './gate.ts';
+import { REMINDERS, postsInChannels, reached, reachedEarly } from './gate.ts';
 import { personOfSlack, slackIdOf } from './slackPeople.ts';
 import { autoInactive, ids } from '../../portal/actions.ts';
 import { GRACE_DAYS, OLD_GRACE_DAYS, SHORTER_GRACE_FROM } from '../../portal/projects.ts';
@@ -416,6 +417,8 @@ export async function pressed(press: Press) {
  * on that project (autoInactive); the next run tells them. What was asked of them is closed as out of time.
  * A reminder sent before SHORTER_GRACE_FROM said ten more days, so it gets OLD_GRACE_DAYS. */
 export async function markQuiet() {
+	// They could not be told.
+	if (!REMINDERS) return;
 	const rows = await sql()<{ person_id: string; ask: string }[]>`
 		select person_id, ask from portal.atlas_asks
 		where ask like 'log:%' and answered_at is null and lapsed_at is null and asked_at < now() - make_interval(days => case when asked_at < ${SHORTER_GRACE_FROM}::timestamptz then ${OLD_GRACE_DAYS}::int else ${GRACE_DAYS}::int end)`;
@@ -454,7 +457,7 @@ async function pulseReminders(d: Database, now: Date, already: ReadonlySet<strin
 			run.preview.push({ to: `#${project.facts?.slack ?? channel}`, text: named(reminder.text, book.plain), notes: [], buttons: [reminder.action] });
 			continue;
 		}
-		if (!postsInChannels()) {
+		if (!REMINDERS || !postsInChannels()) {
 			await sql()`insert into portal.atlas_sent (key, person_id, channel) values (${reminder.key}, '', 'held') on conflict (key) do nothing`;
 			run.skipped.held++;
 			continue;
@@ -560,9 +563,9 @@ export async function runAtlas({ send, drawn }: { send: boolean; drawn?: string 
 			run.preview.push({ to: person.name, text: message(person, list, plain), notes: list.flatMap(item => (item.note ? [named(item.note, plain)] : [])), buttons: list.flatMap(item => [item.action, ...(item.also ? [item.also.action] : [])]) });
 			continue;
 		}
-		if (!reached(person.id)) {
-			// Held back while the portal is tried out, except what is marked `open`, for the people in PORTAL_SIGNIN.
-			const open = reachedEarly(person.id) ? list.filter(reminder => reminder.open) : [];
+		if (!REMINDERS || !reached(person.id)) {
+			// Held back while reminders are off, and while the portal is tried out, except what is marked `open`, for the people in PORTAL_SIGNIN.
+			const open = REMINDERS && reachedEarly(person.id) ? list.filter(reminder => reminder.open) : [];
 			for (const reminder of list.filter(item => !open.includes(item))) await sql()`insert into portal.atlas_sent (key, person_id, channel) values (${reminder.key}, ${person.id}, 'held') on conflict (key) do nothing`;
 			if (!open.length) {
 				run.skipped.held++;

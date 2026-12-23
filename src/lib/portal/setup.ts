@@ -2,8 +2,11 @@
 // phone number is required, so the rest of the portal opens once those are done (+layout.svelte sends people here until then).
 // Google does not say who has added a calendar, so a calendar step is done only once the person says so.
 import { COURSES } from './courses.ts';
-import type { Database, Person } from './model.ts';
+import { dayKey } from './format.ts';
+import { termName } from './involvement.ts';
+import { standing, type Database, type Person } from './model.ts';
 import { INTERESTS_OPEN } from './opening.ts';
+import { memberTerm } from './reviewCycle.ts';
 
 export type Step = {
 	key: string;
@@ -41,6 +44,16 @@ export function setupSteps(_d: Database, person: Person, calendars: { key: strin
 
 /** The steps still holding someone on the setup page. */
 export const stepsLeft = (steps: Step[]) => steps.filter(step => !step.done && !step.optional);
+
+/** What an active member is told once they finish: that they are confirmed as one and, when it is their first, the term they
+ * start in ("Spring 2027"). Null for everyone else, who goes straight to the portal, and for anyone whose own application still
+ * reads as pending: its decision email has not gone out, so the portal does not say it first. */
+export function confirmation(d: Pick<Database, 'membership'>, person: Person, now = new Date()): { firstTerm?: string } | null {
+	if (person.role !== 'member' || standing(person) !== 'active' || d.membership.some(m => m.personId === person.id && m.status === 'pending')) return null;
+	const term = termName(memberTerm(dayKey(now)).term);
+	const held = person.terms?.member ?? [];
+	return { firstTerm: held.length && held.every(one => one === term) ? term : undefined };
+}
 
 /** Where to go once set up: the portal page someone was on their way to, or home. */
 export const afterSetup = (next: string | null) => (next && /^\/portal\/(?!setup)/.test(next) ? next : '/portal/');

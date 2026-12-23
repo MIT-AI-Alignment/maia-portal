@@ -1,6 +1,7 @@
 // One file for a form just sent: the body is the file, and ?record=, ?field= and ?name= say where it goes.
 import { error, json } from '@sveltejs/kit';
 import { FILE_LIMIT, fileType, mayFill, PORTAL_FORMS } from '$lib/portal/portalForms';
+import { formClosed } from '$lib/portal/opening';
 import { attachFile, formsConnected } from '$lib/server/portal/forms';
 import { allowVisitor, sender } from '$lib/server/portal/formSender';
 
@@ -10,7 +11,7 @@ export async function POST({ params, request, url, cookies, getClientAddress }) 
 	const record = url.searchParams.get('record') ?? '';
 	if (!form || !field || !formsConnected() || !/^rec[A-Za-z0-9]{14}$/.test(record)) error(404);
 	const person = await sender(cookies, form);
-	if (!mayFill(form, person?.role)) error(403);
+	if (!mayFill(form, person?.role) || formClosed(person, params.form)) error(403);
 	const name = (url.searchParams.get('name') ?? '').replace(/[\\/\p{Cc}]/gu, ' ').trim().slice(-120) || 'file';
 	const type = fileType(name, (request.headers.get('content-type') ?? '').split(';')[0]);
 	if (!type) error(415, 'Photos and PDFs only.');

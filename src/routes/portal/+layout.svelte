@@ -310,8 +310,8 @@
 	let welcomes = false;
 	afterNavigate(() => {
 		more = false;
-		// Setting up comes first: until every step is done, any page leads there and then back to itself.
-		if ($me && !onLogin && !bare && $page.route.id && !$page.url.pathname.startsWith(SUPPORT_FORM) && !data.portal?.viewingAs && stepsLeft(setupSteps($db, $me, data.calendars)).length)
+		// Setting up comes first: until every step is done, any page leads there and then back to itself. Under View as only the example new member does it.
+		if ($me && !onLogin && !bare && $page.route.id && !$page.url.pathname.startsWith(SUPPORT_FORM) && (!data.portal?.viewingAs || data.portal.viewingAs === 'example-newcomer') && stepsLeft(setupSteps($db, $me, data.calendars)).length)
 			goto(`/portal/setup/?next=${encodeURIComponent($page.url.pathname + $page.url.search + $page.url.hash)}`, { replaceState: true });
 	});
 	// Inside a tab (a project's page under Projects) that tab is lit, not More.

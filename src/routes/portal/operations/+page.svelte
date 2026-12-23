@@ -5,7 +5,7 @@
 	import Who from '$lib/portal/components/Who.svelte';
 	import { db, me } from '$lib/portal/store';
 	import { pickPeople } from '$lib/portal/pickPeople';
-	import { ROLES, can, isExample, runsOperations } from '$lib/portal/model';
+	import { ROLES, can, isExample, runsOperations, type Role } from '$lib/portal/model';
 	import { seesChecks } from '$lib/portal/checks';
 	import { ago, day, time } from '$lib/portal/format';
 	import ChecksView from './ChecksView.svelte';
@@ -31,13 +31,14 @@
 	$: prompt = ($page.data.portal as { promptness?: Record<string, Promptness> } | null)?.promptness;
 	$: tabs = [{ id: 'requests', label: 'Requests' }, ...(seesChecks(person) ? [{ id: 'checks', label: 'Checks' }] : []), ...(seen ? [{ id: 'logins', label: 'Logins' }] : []), ...(prompt ? [{ id: 'promptness', label: 'Promptness' }] : []), ...(can(person.role, 'approvals') ? [{ id: 'atlas', label: 'Atlas' }] : []), ...(viewAs ? [{ id: 'view', label: 'View as' }] : [])];
 
-	// One example account per role. They belong to nobody and see only example records (worlds.ts).
+	// One example account per role, and a new member for going through setup. They belong to nobody and see only example records (worlds.ts).
 	const AS = [
 		{ id: 'example-fellow', role: 'fellow' },
+		{ id: 'example-newcomer', role: 'member', label: 'New member', summary: 'Starts at the first setup step every time you open it.' },
 		{ id: 'example-member', role: 'member' },
 		{ id: 'example-facilitator', role: 'organizer' },
 		{ id: 'example-exec', role: 'exec' }
-	] as const;
+	].map(account => ({ label: ROLES[account.role as Role].label, summary: ROLES[account.role as Role].summary, ...account }));
 	let switching = '';
 	let switchError = '';
 	async function viewAsRole(id: string) {
@@ -98,10 +99,10 @@
 				{#each AS as account (account.id)}
 					<li class="p-row as">
 						<div>
-							<strong>{ROLES[account.role].label}</strong>
-							<p class="p-small p-muted">{ROLES[account.role].summary}</p>
+							<strong>{account.label}</strong>
+							<p class="p-small p-muted">{account.summary}</p>
 						</div>
-						<button title="Open the portal as the example {ROLES[account.role].label.toLowerCase()} account" type="button" class="p-btn small" disabled={!!switching} on:click={() => viewAsRole(account.id)}>{switching === account.id ? 'Opening…' : `View as ${ROLES[account.role].label.toLowerCase()}`}</button>
+						<button title="Open the portal as the example {account.label.toLowerCase()} account" type="button" class="p-btn small" disabled={!!switching} on:click={() => viewAsRole(account.id)}>{switching === account.id ? 'Opening…' : `View as ${account.label.toLowerCase()}`}</button>
 					</li>
 				{/each}
 			</ul>

@@ -9,8 +9,7 @@
 	import { COURSES, COURSE_OPTIONS, YEARS } from '$lib/portal/courses';
 	import { BIO, PHONE, WHY_PHONE, phoneFormat, written } from '$lib/portal/profileFields';
 	import { classOf, plainYear } from '$lib/portal/studies';
-	import { HELP_SOON, INTERESTS_OPEN, formClosed, insider } from '$lib/portal/opening';
-	import { helpForm } from '$lib/portal/projects';
+	import { INTERESTS_OPEN, insider } from '$lib/portal/opening';
 	import { formsFor } from '$lib/portal/forms';
 	import { FOLDER_URL, bookUrl } from '$lib/portal/handbook';
 	import Select from '$lib/portal/components/Select.svelte';
@@ -176,18 +175,16 @@
 		<ThanksView />
 	{:else if tab === 'forms'}
 		<div class="forms">
-			{#each formsFor(person.role) as form (form.url)}
-				{@const shut = form.url === helpForm() && formClosed(person, 'organizing')}
-				<section class="p-card p-pad formcard" class:shut aria-disabled={shut || undefined}>
+			{#each formsFor(person) as form (form.url)}
+				<section class="p-card p-pad formcard">
 					<h3>
-						{#if shut}{form.label}
-						{:else if form.url.startsWith('/')}
+						{#if form.url.startsWith('/')}
 							<a href={form.url}>{form.label}</a>
 						{:else}
 							<a href={form.url} target="_blank" rel="noopener" title="Opens in a new tab">{form.label}</a>
 						{/if}
 					</h3>
-					<p class="p-small p-muted">{shut ? HELP_SOON : form.about}</p>
+					<p class="p-small p-muted">{form.about}</p>
 				</section>
 			{/each}
 		</div>
@@ -255,7 +252,7 @@
 					<span id="diet">Dietary restrictions</span>
 					<div class="diets">
 						{#each DIETARY as choice}
-							<label><input type="checkbox" value={choice} bind:group={profile.diet} on:change={() => (saved = false)} />{choice}</label>
+							<label><input class="p-check" type="checkbox" value={choice} bind:group={profile.diet} on:change={() => (saved = false)} />{choice}</label>
 						{/each}
 					</div>
 				</div>
@@ -282,7 +279,7 @@
 						<span id="notify">Notifications</span>
 						<div class="checks">
 							{#each CONTACTS as [channel, label]}
-								<label title={lastOn(notify, channel) ? 'Keep at least one way to be notified' : undefined}><input type="checkbox" bind:checked={notify[channel]} disabled={lastOn(notify, channel)} on:change={() => (contactSaved = false)} />{label}</label>
+								<label title={lastOn(notify, channel) ? 'Keep at least one way to be notified' : undefined}><input class="p-check" type="checkbox" bind:checked={notify[channel]} disabled={lastOn(notify, channel)} on:change={() => (contactSaved = false)} />{label}</label>
 							{/each}
 						</div>
 					</div>
@@ -315,16 +312,13 @@
 	.formcard h3 { font-size: 16px; margin: 0; }
 	.diets { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 4px 16px; }
 	.diets label { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font-size: 14px; cursor: pointer; }
-	.diets input { width: 16px; height: 16px; margin: 0; accent-color: var(--maia-accent); }
 	@media (max-width: 640px) { .pair { grid-template-columns: minmax(0, 1fr); } }
 	/* The title is the link, and its clickable area covers the whole card. */
 	.formcard { position: relative; display: flex; flex-direction: column; gap: 8px; }
 	.formcard p { margin: 0; }
 	.formcard a { color: var(--maia-accent); text-decoration: none; }
 	.formcard a::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
-	.formcard.shut { cursor: not-allowed; }
-	.formcard.shut h3 { color: var(--maia-muted); }
-	.formcard:not(.shut):is(:hover, :focus-within) { border-color: var(--maia-accent); }
+	.formcard:hover, .formcard:focus-within { border-color: var(--maia-accent); }
 	.formcard:hover a { text-decoration: underline; text-underline-offset: 3px; }
 	.formcard a:focus-visible { outline: none; }
 	.formcard a:focus-visible::after { outline: 2px solid var(--maia-accent); outline-offset: 2px; }
@@ -337,7 +331,6 @@
 	@media (max-width: 640px) { #contact .pair { grid-template-columns: minmax(0, 1fr); } }
 	.checks { display: flex; gap: 24px; min-height: 32px; align-items: center; }
 	.checks label { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
-	.checks input { width: 16px; height: 16px; margin: 0; accent-color: var(--maia-accent); }
 	.save .p-btn { min-width: 132px; transition: background-color 200ms ease, border-color 200ms ease, opacity 200ms ease; }
 	.save .p-btn.done { background: var(--p-ok); border-color: var(--p-ok); opacity: 1; }
 	.status { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 12px; align-items: center; }

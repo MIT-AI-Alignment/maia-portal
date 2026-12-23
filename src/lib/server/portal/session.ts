@@ -2,6 +2,9 @@
 // lasts six months, so people sign in once per browser.
 import type { Cookies } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
+import { dayKey } from '$lib/portal/format';
+import { termName } from '$lib/portal/involvement';
+import { memberTerm } from '$lib/portal/reviewCycle';
 import { sql } from './db';
 
 const COOKIE = 'maia_portal';
@@ -25,10 +28,14 @@ const AS = 'maia_portal_as';
 export const EXAMPLE_ACCOUNTS: Record<string, { name: string; role: string }> = {
 	'example-fellow': { name: 'Example fellow 1', role: 'fellow' },
 	'example-member': { name: 'Example member', role: 'member' },
+	'example-newcomer': { name: 'Alex Example', role: 'member' },
 	'example-facilitator': { name: 'Example facilitator 1', role: 'organizer' },
 	'example-exec': { name: 'Example exec', role: 'exec' }
 };
 export const EXAMPLE_IDS = Object.keys(EXAMPLE_ACCOUNTS);
+
+/** The example account for going through setup: it starts again from the first step each time it is opened. */
+export const NEWCOMER = 'example-newcomer';
 
 /** Makes an example account the first time it is opened. */
 export async function ensureExample(id: string) {
@@ -37,6 +44,10 @@ export async function ensureExample(id: string) {
 		insert into portal.people (id, name, email, role, year, course, joined, active)
 		values (${id}, ${account.name}, ${`${id}@example.org`}, ${account.role}, '', '', ${new Date().toISOString().slice(0, 10)}, true)
 		on conflict (id) do nothing`;
+	if (id === NEWCOMER) await sql()`
+		update portal.people set bio = null, course = '', phone = null, photo = null, "contactEmail" = null, "inviteEmail" = null, interests = null, dismissed = null,
+			terms = ${sql().json({ member: [termName(memberTerm(dayKey(new Date())).term)] })}
+		where id = ${id}`;
 }
 
 /** Who is signed in on this browser, ignoring View as. */

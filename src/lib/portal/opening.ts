@@ -29,8 +29,13 @@ const PROJECTS_PAGE = '/portal/projects/';
 export const insider = (person: Person | undefined | null): boolean =>
 	!!person && (runsOperations(person) || (can(person.role, 'register') && !isAffiliate(person.role, standing(person)) && standing(person) !== 'alum'));
 
-/** The Help with MAIA form is closed to them along with projects. */
-export const formClosed = (person: Person | undefined | null, form: string) => form === 'organizing' && !PROJECTS_OPEN && notOpenFor(person);
+/** Set to true to bring back the rest of the forms in Account for fellows, members and affiliates (David, 23 Dec 2026). While false they have
+ * only `FORMS_KEPT`; the others are not listed and their pages are closed, the spring check-in included. Help with MAIA opens with projects instead. */
+export const FORMS_OPEN: boolean = false;
+const FORMS_KEPT = ['support', 'feedback'];
+/** Whether a form (its id in portalForms.ts) is open to them. */
+export const formOpenOutside = (form: string) => FORMS_KEPT.includes(form) || (form === 'organizing' ? PROJECTS_OPEN : FORMS_OPEN);
+export const formClosed = (person: Person | undefined | null, form: string) => notOpenFor(person) && !formOpenOutside(form);
 
 export const notOpenFor = (person: Person | undefined | null) => !!person && !insider(person);
 
