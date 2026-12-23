@@ -30,7 +30,7 @@
 </script>
 
 <div class="head">
-	<Avatar name={person.name} />
+	<Avatar id={person.id} name={person.name} />
 	<div>
 		<strong>{person.name}</strong>
 		{#if person.titles?.length}<div class="p-small">{person.titles.join(', ')}</div>{/if}

@@ -1,6 +1,6 @@
 <script lang="ts">
 	// The panel that opens at the side when a name is clicked: who they are, what they do at MAIA, their bio.
-	// For an applicant on Applications it is their history with MAIA (ApplicantCard).
+	// An applicant with no account has no profile, so it shows their history with MAIA instead (ApplicantCard).
 	// The page stays usable beside it: it scrolls on its own, another name swaps who it shows, and it
 	// closes with its button, Escape, or by going to another page. On a phone it rises from the bottom.
 	import { afterNavigate } from '$app/navigation';
@@ -33,7 +33,7 @@
 
 {#if $profile && (applicant || person)}
 	<aside class="p-card p-panel" role="dialog" aria-label={name} bind:this={panel} transition:fly={{ x: phone() ? 0 : 24, y: phone() ? 24 : 0, duration: calm ? 0 : 200, easing: cubicOut }}>
-		<button type="button" class="shut" title="Close {name.split(' ')[0]}’s {applicant ? 'history' : 'profile'}" aria-label="Close" on:click={close}><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+		<button type="button" class="shut" title="Close {name.split(' ')[0]}’s profile" aria-label="Close" on:click={close}><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
 		{#if applicant}<ApplicantCard {applicant} />{:else if person}<ProfileBody {person} />{/if}
 	</aside>
 {/if}

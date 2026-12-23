@@ -203,11 +203,11 @@
 	// Checks made up to December 8, 2026 could lose highlights; five points of slack covers rounding.
 	const partial = (m: MembershipApplication) => !!m.ai && m.ai.ai + m.ai.assisted - highlighted(m) > 0.05;
 
-	// Their name opens the side panel: for exec, their history with MAIA; for a facilitator, their fellow's profile.
+	// Their name opens their profile, as everywhere else. Someone with no account has none, so exec get what the application says.
 	const outline = (m: MembershipApplication) => [m.airtable?.school !== 'MIT' && m.airtable?.school, background(m) || [m.airtable?.year, m.airtable?.major].filter(Boolean).join(', ')].filter(Boolean).join(', ');
-	function showHistory(m: MembershipApplication) {
-		if (exec) profile.set({ id: m.personId ?? '', x: 0, y: 0, applicant: { application: m.id, personId: m.personId, name: m.name, email: m.email, about: outline(m), past: m.airtable?.past ?? [] } });
-		else if (m.personId) profile.set({ id: m.personId, x: 0, y: 0 });
+	function showProfile(m: MembershipApplication) {
+		if (m.personId && $peopleById.has(m.personId)) profile.set({ id: m.personId, x: 0, y: 0 });
+		else if (exec) profile.set({ id: '', x: 0, y: 0, applicant: { application: m.id, name: m.name, email: m.email, about: outline(m), past: m.airtable?.past ?? [] } });
 	}
 
 	// The review being written. Nothing is kept until Save.
@@ -342,7 +342,8 @@
 				<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
 				<div class="row" class:exec on:click={() => toggle(application)}>
 					<span class="who">
-						<button type="button" class="p-who name cut" aria-haspopup="dialog" title={exec ? 'History with MAIA' : 'Profile'} on:click|stopPropagation={() => showHistory(application)}>{application.name}</button>
+						<Avatar id={application.personId ?? application.id} name={application.name} small />
+						<button type="button" class="p-who name cut" aria-haspopup="dialog" title="Profile" on:click|stopPropagation={() => showProfile(application)}>{application.name}</button>
 						<span class="p-small p-muted cut">
 							{[application.email, cohort(application) && `Fellow in ${cohort(application)}`, background(application)].filter(Boolean).join(', ')}<span class="narrow">, Applied {shortDay(application.at)}</span>
 						</span>
@@ -586,8 +587,9 @@
 	.row { cursor: pointer; }
 	.expand { display: grid; place-items: center; width: 28px; height: 28px; margin: 0 -6px; border-radius: 6px; font-size: 11px; color: var(--maia-muted); }
 	/* Only as wide as the name, so the rest of the row still opens the application. */
-	.name { align-self: flex-start; max-width: 100%; font-weight: 600; }
-	.who { display: flex; flex-direction: column; min-width: 0; }
+	.name { justify-self: start; max-width: 100%; font-weight: 600; }
+	.who { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; min-width: 0; }
+	.who > :global(.p-avatar) { grid-row: span 2; }
 	.cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	strong { font-weight: 600; }
 	.narrow { display: none; }

@@ -9,6 +9,7 @@
 	import { db, filling, me, peopleById, rateApplication, setDecision } from '$lib/portal/store';
 	import { DECISIONS, can, directsAisf, type Application, type Decision } from '$lib/portal/model';
 	import { profile } from '$lib/portal/profile';
+	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import { shortDay } from '$lib/portal/format';
 	import { answerHtml } from '$lib/portal/rich';
 
@@ -23,16 +24,19 @@
 
 	$: person = $me!;
 	$: allowed = directsAisf($db, person);
-	// History with MAIA holds membership decisions too, so only exec are given it here.
+	// What an applicant with no account did before holds membership decisions too, so only exec are given it.
 	$: exec = can(person.role, 'approvals');
 	let query = '';
 	let filter = 'all';
 	let before = 'any';
 	let open = '';
 	const toggle = (a: Application) => { open = open === a.id ? '' : a.id; sheet = 0; };
-	function showHistory(a: Application) {
-		const personId = $db.people.find(p => p.email.toLowerCase() === a.email.toLowerCase())?.id;
-		profile.set({ id: personId ?? '', x: 0, y: 0, applicant: { application: a.id, personId, name: a.name, email: a.email, about: [a.year, a.course, a.detail?.university !== 'MIT' ? a.detail?.university : ''].filter(Boolean).join(', '), past: [] } });
+	$: accounts = new Map($db.people.filter(p => p.email).map(p => [p.email.toLowerCase(), p.id]));
+	$: accountOf = (a: Application) => accounts.get(a.email.toLowerCase());
+	function showProfile(a: Application) {
+		const personId = accountOf(a);
+		if (personId) profile.set({ id: personId, x: 0, y: 0 });
+		else profile.set({ id: '', x: 0, y: 0, applicant: { application: a.id, name: a.name, email: a.email, about: [a.year, a.course, a.detail?.university !== 'MIT' ? a.detail?.university : ''].filter(Boolean).join(', '), past: [] } });
 	}
 	$: applied = (a: Application) => /^y/i.test(a.detail?.previous ?? '');
 	$: rows = $db.applications
@@ -87,7 +91,8 @@
 						<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
 						<div class="row" on:click={() => toggle(a)}>
 							<span class="who">
-								{#if exec}<button type="button" class="p-who name" aria-haspopup="dialog" title="History with MAIA" on:click|stopPropagation={() => showHistory(a)}>{a.name}</button>{:else}<strong>{a.name}</strong>{/if}
+								<Avatar id={accountOf(a) ?? a.id} name={a.name} small />
+								{#if exec || accountOf(a)}<button type="button" class="p-who name" aria-haspopup="dialog" title="Profile" on:click|stopPropagation={() => showProfile(a)}>{a.name}</button>{:else}<strong>{a.name}</strong>{/if}
 								<span class="p-small p-muted">{[a.year, a.course, d?.university !== 'MIT' ? d?.university : '', applied(a) ? 'applied before' : ''].filter(Boolean).join(', ')}</span>
 							</span>
 							<span class="chips side">
@@ -196,8 +201,9 @@
 	.row { cursor: pointer; }
 	.expand { display: grid; place-items: center; width: 28px; height: 28px; margin: 0 -6px; border-radius: 6px; font-size: 11px; color: var(--maia-muted); }
 	/* Only as wide as the name, so the rest of the row still opens the application. */
-	.name { align-self: flex-start; max-width: 100%; font-weight: 600; }
-	.who { display: flex; flex-direction: column; min-width: 0; }
+	.name { justify-self: start; max-width: 100%; font-weight: 600; }
+	.who { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; min-width: 0; }
+	.who > :global(.p-avatar) { grid-row: span 2; }
 	.who .p-small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	strong { font-weight: 600; }
 	.chips { display: flex; align-items: center; gap: 4px; }
