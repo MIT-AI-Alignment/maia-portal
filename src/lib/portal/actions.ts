@@ -14,7 +14,9 @@ import { GRACE_DAYS, automatic, canSeeProject, daysQuiet, editsEntry, iconFor, l
 import { activity } from './activity.ts';
 import { publishedDay } from './articleDate.ts';
 import { PULSE_LENGTH, pulseNow, pulses, writesPulse } from './pulse.ts';
-import { ALL_MEMBERS, absentKey, addsForAll, canEditEvent, eventProjects, isKind } from './events.ts';
+import { ALL_MEMBERS, absentKey, addsForAll, canEditEvent, eventProjects, isKind, meetingProject } from './events.ts';
+import { seesMeetings } from './meetings.ts';
+import { topicsIn } from './topics.ts';
 import { COURSES, YEARS } from './courses.ts';
 import { classOf } from './studies.ts';
 import { dayKey, oneLine } from './format.ts';
@@ -237,19 +239,22 @@ export const ACTIONS = {
 	},
 
 	/**
-	 * Add an event, or with `draft.id` change one. Anyone on a project adds events for it;
+	 * Add an event, or with `draft.id` change one. Anyone on a project adds events for it, and
+	 * any active member adds a member meeting;
 	 * whoever added it, people on its project and exec change it. Sections that survive an
 	 * edit keep their sign-ups.
 	 */
 	saveEvent({ d, me, uid }: Ctx, draft: {
 		id?: string; title: string; projectId: string; kind?: string; start: string; end?: string; location?: string; description?: string;
 		audience?: string; url?: string; sections?: { id?: string; name: string; place?: string; room?: string; capacity?: number | null }[];
-		readings?: { title: string; url?: string }[]; invite?: boolean;
+		readings?: { title: string; url?: string }[]; invite?: boolean; topics?: string[];
 	}): Out {
 		const old = draft?.id ? d.events.find(event => event.id === draft.id) : undefined;
 		// Organizers and exec can also add an event for all members, in place of one project.
 		const allowed = (id?: string) => (id === ALL_MEMBERS ? addsForAll(me) : eventProjects(d, me).some(p => p.id === id));
-		if (draft?.id ? !old || !canEditEvent(d, me, old) : !allowed(draft?.projectId)) return;
+		// Someone with no project to add for may still add a member meeting. Theirs stays one: no other kind, no invitations.
+		const runs = allowed(draft?.projectId) || (!!old && allowed(old.projectId));
+		if (draft?.id ? !old || !canEditEvent(d, me, old) : !runs && !(draft?.kind === 'meeting' && seesMeetings(me))) return;
 		const title = text(draft.title, 120);
 		const start = Number.isNaN(Date.parse(draft.start)) ? '' : new Date(draft.start).toISOString();
 		const end = draft.end && !Number.isNaN(Date.parse(draft.end)) ? new Date(draft.end).toISOString() : undefined;
@@ -272,7 +277,11 @@ export const ACTIONS = {
 			const link = text(item?.url, 500);
 			return name ? [{ title: name, url: /^https?:\/\/\S+$/.test(link) ? link : undefined }] : [];
 		});
-		const kind = isKind(draft.kind) ? draft.kind : old?.kind ?? 'other';
+		const kind = !runs ? old?.kind ?? 'meeting' : isKind(draft.kind) ? draft.kind : old?.kind ?? 'other';
+		// One already on the schedule without a reading can still be changed.
+		if (kind === 'meeting' && !readings.length && !(old?.kind === 'meeting' && !old.readings?.length)) return 'A member meeting needs a reading.';
+		const invite = runs ? draft.invite === true : !!old?.invite;
+		const topics = kind === 'meeting' ? topicsIn(draft.topics) : [];
 		const event: PortalEvent = {
 			id: old?.id ?? uid(), title, start, end, source: 'portal',
 			location: text(draft.location, 120) || undefined, description: text(draft.description, 2000) || undefined,
@@ -280,13 +289,14 @@ export const ACTIONS = {
 			audience: kind === 'meeting' ? 'members' : (['everyone', 'fellows', 'members', 'organizers', 'exec'] as const).find(value => value === draft.audience) ?? old?.audience ?? 'members',
 			url: url || undefined, kind,
 			// An event stays with a project its editor is on; otherwise it keeps the one it had.
-			projectId: allowed(draft.projectId) ? draft.projectId : old?.projectId,
+			projectId: allowed(draft.projectId) ? draft.projectId : old ? old.projectId : meetingProject(d, me)?.id,
 			createdBy: old?.createdBy ?? me.id,
 			sections: sections.length ? sections : undefined,
 			signups: sections.length ? (old?.signups ?? []).filter(item => sections.some(section => section.id === item.sectionId)) : undefined,
+			topics: topics.length ? topics : undefined,
 			readings: readings.length ? readings : undefined,
-			invite: draft.invite === true || undefined,
-			sequence: old?.invite || draft.invite === true ? (old?.sequence ?? -1) + 1 : undefined
+			invite: invite || undefined,
+			sequence: old?.invite || invite ? (old?.sequence ?? -1) + 1 : undefined
 		};
 		return { ...d, events: old ? d.events.map(item => (item.id === old.id ? event : item)) : [...d.events, event] };
 	},

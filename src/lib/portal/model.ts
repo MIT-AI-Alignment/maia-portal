@@ -1,6 +1,8 @@
 // Portal data model. The prototype keeps everything in the browser (see store.ts);
 // these types are the contract a real database would implement later.
 
+import type { Topic } from './topics.ts';
+
 export type Role = 'fellow' | 'member' | 'organizer' | 'exec';
 
 export const ROLES: Record<Role, { label: string; rank: number; summary: string; grants: string[] }> = {
@@ -168,7 +170,9 @@ export type PortalEvent = {
 	sections?: EventSection[];
 	/** Who registered for which section, in the order they did. */
 	signups?: { personId: string; sectionId: string; at: string }[];
-	/** A member meeting's reading list, in order. The title is the meeting's topic. */
+	/** What a member meeting is about (topics.ts), shown as coloured pills. */
+	topics?: Topic[];
+	/** A member meeting's reading list, in order. */
 	readings?: { title: string; url?: string }[];
 	/** Everyone on its project is sent a calendar invitation, and an update or cancellation when it changes (invites.ts). */
 	invite?: boolean;

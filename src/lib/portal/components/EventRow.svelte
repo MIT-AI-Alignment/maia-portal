@@ -3,6 +3,7 @@
 	import { slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import Who from './Who.svelte';
+	import TopicPill from './TopicPill.svelte';
 	import Avatar from './Avatar.svelte';
 	import { goingTo } from '../home';
 	import { db, me, peopleById, registerSection, toggleRsvp } from '../store';
@@ -38,7 +39,9 @@
 	$: going = !!$me && ($db.rsvps[event.id] ?? []).includes($me.id);
 	$: attended = !!$me && ($db.checkins[event.id] ?? []).includes($me.id);
 	$: count = ($db.rsvps[event.id] ?? []).length;
-	$: sections = event.source === 'portal' ? event.sections ?? [] : [];
+	// A meeting with a sign-up link is signed up for there, so its places are only listed under the title.
+	$: sections = event.source === 'portal' && !event.url ? event.sections ?? [] : [];
+	$: places = event.sections?.length ? event.sections.map(sectionPlace).join(', ') : '';
 	$: mine = $me ? signupOf(event, $me.id) : undefined;
 	$: editable = !!$me && canEditEvent($db, $me, event);
 	$: host = rsvpHost(event.url);
@@ -56,7 +59,7 @@
 	$: hours = event.source === 'updates' ? 'by midnight' : start ? start + (event.end ? '–' + time(event.end) : '') : 'All day';
 	$: details = [
 		lead === 'date' ? `${day(event.start).split(',')[0]} ${hours}` : chips ? hours : event.end && start ? `until ${time(event.end)}` : '',
-		placeName(event.location),
+		placeName(event.location) || places,
 		!chips && event.audience !== 'everyone' && event.source !== 'aisf' ? AUDIENCE_LABEL[event.audience] : ''
 	].filter(Boolean);
 	$: comers = faces && !past ? goingTo($db, event) : [];
@@ -74,6 +77,7 @@
 			{#if event.url && !chips}<a class="lit" href={event.url} target={event.url.startsWith('/') ? null : '_blank'} rel="noopener">{event.title}</a>{:else}{event.title}{/if}
 		</div>{/if}
 		{#if detailed}<div class="p-small p-muted" title={placeName(event.location) === (event.location ?? '') ? undefined : event.location}>{details.join(', ')}{#each tags as tag}<span class="chip">{tag}</span>{/each}</div>{/if}
+		{#if event.topics?.length}<div class="topics">{#each event.topics as topic (topic)}<TopicPill {topic} />{/each}</div>{/if}
 		{#if comers.length}
 			<div class="faces" title={comers.map(id => $peopleById.get(id)?.name ?? '').filter(Boolean).join('\n')}>
 				{#each comers.slice(0, 8) as id (id)}<Avatar small {id} name={$peopleById.get(id)?.name ?? ''} />{/each}
@@ -140,6 +144,7 @@
 </div></div>
 
 <style>
+	.topics { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
 	.faces { display: flex; align-items: center; gap: 3px; margin-top: 6px; flex-wrap: wrap; }
 	.faces .p-small { margin-left: 6px; }
 	.chip { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 4px; font-size: 11.5px; line-height: 1.5; color: var(--maia-ink); background: color-mix(in srgb, var(--maia-accent) 22%, transparent); vertical-align: 1px; }

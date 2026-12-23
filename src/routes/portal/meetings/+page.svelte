@@ -9,7 +9,7 @@
 	import { db, me } from '$lib/portal/store';
 	import { can, runsOperations, standing, type PortalEvent } from '$lib/portal/model';
 	import { MEETINGS_PER_MONTH, isMeeting, lastMonths, monthRecord, seesMeetings } from '$lib/portal/meetings';
-	import { eventProjects, invitedTo } from '$lib/portal/events';
+	import { invitedTo } from '$lib/portal/events';
 	import { editing } from '$lib/portal/eventEdit';
 	import FoodList from '$lib/portal/components/FoodList.svelte';
 	import { placeName, shortDay, time } from '$lib/portal/format';
@@ -35,7 +35,6 @@
 	$: held = meetings.filter(event => (event.end ?? event.start) < now).reverse();
 	$: months = lastMonths(4).map(month => monthRecord($db, person.id, month, meetings));
 	$: current = months[0];
-	$: adds = eventProjects($db, person).length > 0;
 
 	// Organizers see check-ins, so they see how every active member stands this month and last.
 	$: tracks = can(person.role, 'register');
@@ -53,7 +52,7 @@
 			<h1>Member meetings<PageHelp /></h1>
 			<p class="p-muted">Active members come to {MEETINGS_PER_MONTH} a month</p>
 		</div>
-		{#if adds}<button type="button" class="p-btn primary" title="Put a member meeting on the schedule" on:click={() => editing.set('new-meeting')}>Add member meeting</button>{/if}
+		{#if seesMeetings(person)}<button type="button" class="p-btn primary" title="Put a member meeting on the schedule" on:click={() => editing.set('new-meeting')}>Add member meeting</button>{/if}
 	</div>
 
 	{#if operates && seesMeetings(person)}

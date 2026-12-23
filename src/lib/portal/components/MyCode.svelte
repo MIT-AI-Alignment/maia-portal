@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Your personal check-in QR code (qr.ts). Small in the corner of your account page; tap it to
 	// show it large for whoever is checking people in. It changes every two minutes.
+	import { overPage } from '$lib/portal/overPage';
 	import { onDestroy, onMount } from 'svelte';
 	import { page } from '$app/stores';
 	import { live, me } from '$lib/portal/store';
@@ -40,7 +41,7 @@
 	{/if}
 	{#if big}
 		<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
-		<div class="sheet" on:click={() => (big = false)}>
+		<div class="sheet" use:overPage on:click={() => (big = false)}>
 			<div class="card" role="dialog" aria-modal="true" aria-label="Your check-in code">
 				<div class="code">{@html svg}</div>
 				<strong>{$me?.name}</strong>
