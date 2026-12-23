@@ -20,6 +20,8 @@ import { topicsIn } from './topics.ts';
 import { COURSES, YEARS } from './courses.ts';
 import { classOf } from './studies.ts';
 import { dayKey, oneLine } from './format.ts';
+import { involvementTerm, termName, withRole } from './involvement.ts';
+import { memberTerm } from './reviewCycle.ts';
 import { dinnerGroups, encode, matchByAvailability, pairFellows, pairUp, sharedSlots, stretches, week } from './pairing.ts';
 import type {
 	PollAudience,
@@ -181,9 +183,11 @@ export const ACTIONS = {
 			return 'Facilitators are organizers. Remove them from their cohort first.';
 		}
 		// Organizers get card access: promotion opens a request, demotion ends it.
+		const today = dayKey(now());
+		const termFor = (from: Role) => termName((from === 'fellow' && role === 'member' ? memberTerm(today) : involvementTerm(today)).term);
 		return {
 			...d,
-			people: d.people.map(p => (p.id === personId ? { ...p, role, roleSince: p.role === role ? p.roleSince : now().slice(0, 10), card: organizer ? (p.card ?? 'requested') : undefined, titles: organizer ? p.titles : undefined } : p))
+			people: d.people.map(p => (p.id === personId ? { ...p, role, roleSince: p.role === role ? p.roleSince : now().slice(0, 10), terms: p.role === role ? p.terms : withRole(p.terms, role, termFor(p.role)), card: organizer ? (p.card ?? 'requested') : undefined, titles: organizer ? p.titles : undefined } : p))
 		};
 	},
 
@@ -624,7 +628,7 @@ export const ACTIONS = {
 		};
 	},
 
-	reviewMembership({ d, me }: Ctx, id: string, approve: boolean): Out {
+	reviewMembership({ d, me, now }: Ctx, id: string, approve: boolean): Out {
 		if (!can(me.role, 'approvals')) return;
 		const application = d.membership.find(m => m.id === id);
 		if (!application) return;
@@ -632,7 +636,7 @@ export const ACTIONS = {
 			...d,
 			membership: d.membership.map(m => (m.id === id ? { ...m, status: approve ? 'approved' : 'declined' } : m)),
 			// Approval promotes a fellow to member; their cohort assignment is kept.
-			people: approve ? d.people.map(p => (p.id === application.personId && p.role === 'fellow' ? { ...p, role: 'member' } : p)) : d.people
+			people: approve ? d.people.map(p => (p.id === application.personId && p.role === 'fellow' ? { ...p, role: 'member', terms: withRole(p.terms, 'member', termName(memberTerm(dayKey(now())).term)) } : p)) : d.people
 		};
 	},
 

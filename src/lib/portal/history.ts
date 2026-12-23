@@ -4,6 +4,7 @@
 import { ROLES, TERM, type Database, type LogEntry, type Person, type Project, type RegisterStatus } from './model.ts';
 import { WEEKS, sessionOf } from './aisf.ts';
 import { running } from './activity.ts';
+import { oneRoleATerm } from './involvement.ts';
 
 const SEASON: Record<string, string> = { Spring: 'SP', Summer: 'SU', Fall: 'FA', Winter: 'IAP' };
 /** "Fall 2026" as "FA26", "Winter 2026" as "IAP26", and "FA'26", as older records have it, as "FA26". Anything else is left as it is. */
@@ -33,14 +34,16 @@ const ROLE_LABELS = new Set(['Fellow', 'Member', 'Organizer', 'Exec', 'Alum']);
 
 /** The terms someone held each role, highest role first: "Organizer, FA26, SP26". Read from MAIA People's
  * Involvement rows, and from organizing and exec terms in their history. IAP is not a term anyone holds a role in,
- * so it is left out. The current role is listed even with no terms on file. */
+ * so it is left out. A term is listed once, under the highest role held in it. The current role is listed even with no
+ * terms on file. */
 export function roleTerms(person: Person): { what: string; when: string }[] {
-	return (['exec', 'organizer', 'member'] as const).flatMap(role => {
-		const label = ROLES[role].label;
-		const terms = [...new Set([...(person.terms?.[role] ?? []), ...(person.history ?? []).filter(item => item.what === label && item.when).map(item => item.when!)])]
-			.filter(term => !term.startsWith('Winter'))
-			.sort((a, b) => rank(b) - rank(a));
-		return terms.length || role === person.role ? [{ what: label, when: terms.map(shortTerm).join(', ') }] : [];
+	const roles = ['exec', 'organizer', 'member'] as const;
+	const held = oneRoleATerm(Object.fromEntries(roles.map(role => [role, [
+		...(person.terms?.[role] ?? []), ...(person.history ?? []).filter(item => item.what === ROLES[role].label && item.when).map(item => item.when!)
+	].filter(term => !term.startsWith('Winter'))])));
+	return roles.flatMap(role => {
+		const terms = (held[role] ?? []).sort((a, b) => rank(b) - rank(a));
+		return terms.length || role === person.role ? [{ what: ROLES[role].label, when: terms.map(shortTerm).join(', ') }] : [];
 	});
 }
 

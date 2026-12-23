@@ -14,11 +14,11 @@ const person = {
 	]
 };
 
-test('each role is listed once per term, IAP is IAP and never a role term, and Alum is left to the tag', () => {
+test('each term is listed once, under the highest role held in it, IAP is IAP and never a role term, and Alum is left to the tag', () => {
 	assert.deepEqual(involvement(d, person), [
 		{ what: 'Exec', when: "SP25" },
 		{ what: 'Organizer', when: "FA25" },
-		{ what: 'Member', when: "FA25, SP25, FA24" },
+		{ what: 'Member', when: "FA24" },
 		{ what: 'AISF facilitator', when: "FA25" },
 		{ what: 'AISF fellow', when: "FA24" },
 		{ what: 'ARENA', when: "IAP25" }

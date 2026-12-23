@@ -1,6 +1,6 @@
 // How a role changed on the Community page counts when the portal is synced from MAIA People
-// (scripts/portal-sync-people.mjs). Involvement rows are never edited or deleted, so a step down leaves the higher
-// row where it is; the change itself is in the History table (roleChanges.ts) and is what settles the role.
+// (scripts/portal-sync-people.mjs). A change is kept in the History table (roleChanges.ts) and settles the role, whatever
+// Involvement rows still say: a step down to fellow, or one made before 23 December 2026, left the higher row where it was.
 // People with no such change are untouched by any of this.
 import { ROLES, type Role } from './model.ts';
 
@@ -19,6 +19,21 @@ export type RoleRow = { role: string; term: string; created: string };
 export function roleChange(f: Record<string, unknown>): RoleChange | undefined {
 	const [, role, at] = String(f['Source Key'] ?? '').match(/^portal\/setRole\/[^/]+\/([a-z]+)\/(.+)$/) ?? [];
 	return role && Object.hasOwn(ROLES, role) && !Number.isNaN(Date.parse(at)) ? { role: role as Role, at, date: String(f.Date ?? at.slice(0, 10)), term: String(f.Term ?? '') } : undefined;
+}
+
+/** The Involvement rows as they count: exec, organizer and member rule each other out, so where Community changed someone's role
+ * in a term, only rows of the role it left them with count for that term. */
+export function settledRows<T extends { Role?: string; Term?: string; createdTime: string }>(rows: T[], changes: RoleChange[]): T[] {
+	return rows.filter(row => {
+		const change = changes.filter(one => one.term === row.Term).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
+		return !change || row.Role === 'Fellow' || row.Role === ROLES[change.role].label || Date.parse(row.createdTime) > Date.parse(change.at);
+	});
+}
+
+/** Someone's highest row in this term or one still to come: whoever is recorded as exec from next term already has the role. */
+export function leadRow<T extends { Role?: string; Term?: string }>(rows: T[], term: string): T | undefined {
+	const held = rows.filter(row => termOrder(row.Term) >= termOrder(term));
+	return held.find(row => row.Role === 'Exec') ?? held.find(row => row.Role === 'Organizer');
 }
 
 /** The role someone holds: `derived` from their Involvement rows, unless their newest change in Community says otherwise.

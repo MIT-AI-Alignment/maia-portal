@@ -2,15 +2,16 @@
 // for who someone is and what role they hold. Reads the base directly; nothing is written to it.
 //
 // What MAIA People decides, for each portal person matched to a People record (by Kerberos, then email):
-//   role       exec or organizer from an Involvement row this term; otherwise member if any row ever
+//   role       exec or organizer from an Involvement row this term or a later one; otherwise member if any row ever
 //              says Member, Organizer or Exec; otherwise fellow. Someone with no Involvement row keeps
 //              the portal's role, and is listed. A change made on the portal's Community page since those rows
 //              were added (a History row) settles it instead, so a step down holds (src/lib/portal/roleSync.ts).
-//   roleSince  the Started date of this term's Exec or Organizer row (its Term Start when undated)
+//   roleSince  the Started date of that Exec or Organizer row (its Term Start when undated)
 //   since      when they first became a member, an organizer and exec: the earliest Started (or Term Start)
 //              of any row at that role or higher
-//   terms      the terms of their Member, Organizer and Exec rows ("Fall 2026"), newest first, listed on their profile
-//   active     whether they have any Involvement row this term
+//   terms      the terms of their Member, Organizer and Exec rows ("Fall 2026"), newest first, listed on their profile.
+//              A term counts once, for the highest role held in it.
+//   active     whether they have any Involvement row this term or a later one
 //   alum       People's Standing is Alum
 //   dietary    People's Dietary Restrictions and Other Dietary Restrictions, where filled
 //   year       degree and class year, and gradYear and gradTerm, when an undergraduate finishes (a year, and December or May;
@@ -23,12 +24,15 @@
 //
 //   PORTAL_PEOPLE_TOKEN=… node --experimental-strip-types scripts/portal-sync-people.mjs [--write] [--add] [--not-local]
 // Without --write it only prints what would change. --add also puts this term's people the portal lacks into it.
-// --terms changes only `terms` and leaves everything else as it is.
+// It refuses to write when more than five organizers or exec would lose their role, as when a new term has no rows yet;
+// --demote allows it. --terms changes only `terms` and leaves everything else as it is.
 import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
 import { airtableChoices, joinDietary } from '../src/lib/portal/dietary.ts';
 import { gradTermOf, studiesOf } from '../src/lib/portal/studies.ts';
-import { roleChange, settledRole } from '../src/lib/portal/roleSync.ts';
+import { oneRoleATerm, termName } from '../src/lib/portal/involvement.ts';
+import { memberTerm } from '../src/lib/portal/reviewCycle.ts';
+import { leadRow, roleChange, settledRole, settledRows, termOrder } from '../src/lib/portal/roleSync.ts';
 
 const BASE = 'https://api.airtable.com/v0/appsXTn00J4MHSPWb';
 const token = process.env.PORTAL_PEOPLE_TOKEN;
@@ -74,7 +78,9 @@ for (const { fields: f } of changed) {
 const acceptedBy = new Map();
 for (const { fields: f } of accepted) {
 	if (f.Kind === 'Membership decision email' && !/Accepted/.test(f.Detail ?? '')) continue;
-	const term = f.Date ? termOfDate(f.Date) : f.Term;
+	// Whoever is accepted at the end of a term is a member from the next one (memberTerm); any other day is in its own term.
+	const starts = f.Date && memberTerm(f.Date).term;
+	const term = !f.Date ? f.Term : termOrder(starts) > termOrder(termOfDate(f.Date)) ? starts : termOfDate(f.Date);
 	if (f['MAIA ID'] && term) acceptedBy.set(f['MAIA ID'], [...(acceptedBy.get(f['MAIA ID']) ?? []), term]);
 }
 
@@ -94,16 +100,13 @@ const record = new Map(people.map(p => [p.id, p.fields]));
 function derive(personId) {
 	const rows = rowsOf.get(personId) ?? [];
 	if (!rows.length) return undefined;
-	const now = rows.filter(r => r.Term === TERM);
-	const lead = now.find(r => r.Role === 'Exec') ?? now.find(r => r.Role === 'Organizer');
+	const now = rows.filter(r => termOrder(r.Term) >= termOrder(TERM));
+	const lead = leadRow(rows, TERM);
 	const role = lead ? lead.Role.toLowerCase() : rows.some(r => r.Role !== 'Fellow') ? 'member' : 'fellow';
 	const settled = settledRole(role, changesOf.get(personId) ?? [], rows.map(r => ({ role: r.Role ?? '', term: r.Term ?? '', created: r.createdTime })), TERM);
-	return { role: settled.role, roleSince: settled.change ? settled.change.date : lead ? started(lead) : null, active: now.length > 0, since: firstDates(rows), terms: termsOf(rows, acceptedBy.get(record.get(personId)?.['MAIA ID']) ?? []) };
+	return { role: settled.role, roleSince: settled.change ? settled.change.date : lead ? started(lead) : null, active: now.length > 0, since: firstDates(rows), terms: termsOf(settledRows(rows, changesOf.get(personId) ?? []), acceptedBy.get(record.get(personId)?.['MAIA ID']) ?? []) };
 }
 
-// A term as MAIA People writes it ("FA26") as the portal does ("Fall 2026"); IAP counts as Winter.
-const TERM_NAME = { FA: 'Fall', SP: 'Spring', SU: 'Summer', IAP: 'Winter' };
-const termName = term => { const [, season, yy] = String(term ?? '').match(/^(FA|SP|SU|IAP)(\d\d)$/) ?? []; return season ? `${TERM_NAME[season]} 20${yy}` : ''; };
 const termRank = term => Number(term.slice(-4)) * 10 + ['Winter', 'Spring', 'Summer', 'Fall'].indexOf(term.split(' ')[0]);
 // The MAIA People term a date falls in ("2024-11-21" is FA24): January IAP, to May spring, to August summer, then fall.
 function termOfDate(date) {
@@ -119,7 +122,8 @@ function schoolTerms(first, last) {
 }
 // The terms of each role someone held, newest first, leaving out IAP (a role is held through a school term). Organizer and
 // exec are their own rows. Member runs from their acceptance, or their first row at member level or higher, to their last
-// such row, every fall and spring between, since Involvement lists members for only some terms. Null when they held none.
+// such row, every fall and spring between, since Involvement lists members for only some terms. A term is given to the
+// highest role held in it. Null when they held none.
 function termsOf(rows, acceptedTerms = []) {
 	const out = {};
 	const named = role => [...new Set(rows.filter(r => r.Role === role).map(r => termName(r.Term)).filter(term => term && !term.startsWith('Winter')))];
@@ -133,7 +137,8 @@ function termsOf(rows, acceptedTerms = []) {
 	const last = held.at(-1) ?? first;
 	if (first && last && (held.length || named('Member').length || started.length) && rows.some(r => ['Member', 'Organizer', 'Exec'].includes(r.Role)))
 		out.member = schoolTerms(first, termRank(last) >= termRank(first) ? last : first);
-	return Object.keys(out).length ? out : null;
+	const single = oneRoleATerm(out);
+	return Object.keys(single).length ? single : null;
 }
 
 // A row's date: Started, or its term's start when undated (a lookup can come back as a list).
@@ -221,6 +226,12 @@ const fresh = !add || termsOnly ? [] : missing.flatMap(([id]) => {
 });
 if (fresh.length) console.log(`${write ? 'Adding' : 'Would add'}: ${fresh.map(p => `${p.name} (${p.id}, ${p.role})`).join(', ')}`);
 
+const RANK = { fellow: 0, member: 1, organizer: 2, exec: 3 };
+const demoted = changes.filter(({ p, diff }) => diff.role && RANK[p.role] >= 2 && RANK[diff.role] < RANK[p.role]);
+if (write && demoted.length > 5 && !process.argv.includes('--demote')) {
+	await sql.end();
+	throw new Error(`${demoted.length} organizers and exec would lose their role. Does ${TERM} have its Involvement rows? Pass --demote to write it anyway.`);
+}
 if (write) {
 	await sql.begin(async tx => {
 		for (const p of fresh) await tx`insert into portal.people ${tx(p)}`;
