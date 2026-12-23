@@ -43,7 +43,10 @@
 		<section>
 			<h3>Numbers: log score</h3>
 			<p class="f"><i>S</i> = 10 log₁₀ [<i>f</i>(<i>x</i>) / <i>u</i>(<i>x</i>)]</p>
-			<p><i>x</i> is the outcome on the question’s scale, mapped to [0, 1] (in logs for dollars and hours). <i>f</i> is the bounded Johnson density (J-QPD-B) with your low, median and high as its 10th, 50th and 90th percentiles. The default is the uniform <i>u</i> = 1, so it always scores 0. Doubling <i>f</i>(<i>x</i>) adds 3 points.</p>
+			<p><i>x</i> is the outcome on the question’s scale, mapped to [0, 1] (in logs for dollars and hours). Your low, median and high <i>l</i>, <i>m</i>, <i>h</i> are the 10th, 50th and 90th percentiles of <i>f</i>, the density of</p>
+			<p class="e"><i>m</i> + <i>aw</i> + <i>b</i> [√(<i>w</i>² + <i>ε</i>²) − <i>ε</i>], <i>ε</i> = ¼</p>
+			<p>where <i>w</i> = −1, 0, 1 give <i>l</i>, <i>m</i>, <i>h</i>, which fixes <i>a</i> and <i>b</i>. <i>w</i> = <i>c</i> [2Φ(<i>sZ</i>) − 1] with <i>Z</i> standard normal and <i>s</i> set so that P(<i>w</i> &lt; 1) = 0.9. It is uniform at <i>c</i> = 5/4 and tends to a normal as <i>c</i> grows. If |<i>w</i>| ≤ <i>r</i> just covers [0, 1], <i>c</i> = 5/4 + 5/4 max(0, <i>r</i> − 5/4). <i>f</i> has one peak for every answer, and can leave some probability outside [0, 1].</p>
+			<p>The default is the uniform <i>u</i> = 1, so it always scores 0. Doubling <i>f</i>(<i>x</i>) adds 3 points.</p>
 			{#if question && ask}
 				<div class="try">
 					<p class="p-muted">{question.title} {mine ? 'Your' : 'An example'} <i>f</i>:</p>
@@ -63,7 +66,7 @@
 			{/if}
 			<p>With <i>D</i> the KL divergence in base 10, if you believe <i>p</i> and report <i>f</i>,</p>
 			<p class="e">E[<i>S</i>] = 10 [<i>D</i>(<i>p</i> ‖ <i>u</i>) − <i>D</i>(<i>p</i> ‖ <i>f</i>)]</p>
-			<p>which is maximized at <i>f</i> = <i>p</i>, up to these limits: <i>f</i> includes 1% uniform, so <i>S</i> ≥ −20, and <i>S</i> is capped at 10. The interval extends at least 0.05 + 0.1<i>d</i> to each side of the median, where <i>d</i> is its extent on the other side. Percentiles and <i>x</i> stay 0.03 from 0 and 1.</p>
+			<p>which is maximized at <i>f</i> = <i>p</i>, up to these limits: <i>f</i> includes 1% uniform, so <i>S</i> ≥ −20, and <i>S</i> is capped at 10. The interval extends at least 0.05 + 0.1<i>d</i> to each side of the median, where <i>d</i> is its extent on the other side. An outcome off the scale scores as the nearer end.</p>
 		</section>
 	{/if}
 	{#if !one}<p>Your total is the sum of <i>S</i> over all the questions.</p>{/if}

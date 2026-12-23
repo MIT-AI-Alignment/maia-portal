@@ -5,9 +5,13 @@
 // A number, with f the density of the answer given:          S = 10 log10( f(x) / f0(x) )      from -20 to 10
 //
 // x is the place of the true value on the question's scale (0 to 1, linear or log), and f0 = 1 is the uniform density.
-// Low, median and high are the 10th, 50th and 90th percentiles of f. Between them f is the bounded Johnson distribution
-// with those percentiles (J-QPD-B, Hadlock and Bickel 2017): one smooth curve for any three, lopsided ones included, and
-// nothing outside the scale. 1% of it is spread evenly, which sets the floor. Percentiles at 0.1, 0.5 and 0.9 are the uniform's own.
+// Low, median and high (l, m, h) are the 10th, 50th and 90th percentiles of f. The curve f is the density of
+//   x = m + a w + b (sqrt(w^2 + e^2) - e),   a = (h - l) / 2,   b = (h + l - 2m) / (2 (sqrt(1 + e^2) - e)),   e = 1/4
+// where w is symmetric about 0 with its 10th and 90th percentiles at -1 and 1, so x has the three given exactly. w runs over
+// (-c, c) as c (2 Phi(s Z) - 1), Z standard normal: uniform at c = 5/4, close to normal once c is large. With r the least reach of
+// w that takes x over the whole scale, c = 5/4 + 5/4 max(0, r - 5/4), so f is above 0 all along the scale. A wide answer puts some of its chance past an end, which is what keeps f to one peak:
+// a 90th percentile near the top with everything held under the top would have to turn up again there. 1% of f is spread evenly,
+// which sets the floor. Percentiles at 0.1, 0.5 and 0.9 are the uniform's own.
 
 export const DEFAULT = [0.1, 0.5, 0.9] as const;
 export const MOST = 10;
@@ -18,8 +22,10 @@ const EVEN = 0.01;
 /** The median is scored as at least this far from each end of the interval, plus LEAN of the distance to the other end, so only an answer against an end of the scale can still pass MOST, and is held there. */
 export const NARROWEST = 0.05;
 export const LEAN = 0.1;
-/** A percentile and an outcome are scored as at least this far from the ends of the scale, where the curve falls to nothing. */
-export const EDGE = 0.03;
+/** How gradually the curve's two sides, one for each half of the interval, turn into each other at the median. */
+const TURN = 0.25;
+/** The reach of the uniform, whose 90th percentile is at 1. */
+const FLAT = 1.25;
 
 const normal = (z: number) => Math.exp((-z * z) / 2) / Math.sqrt(2 * Math.PI);
 /** The standard normal's quantile (Acklam's approximation, off by less than 1.2e-9 of the value). */
@@ -39,31 +45,26 @@ function quantile(p: number): number {
 const NINETY = quantile(0.9);
 const within = (x: number, low: number, high: number) => Math.min(high, Math.max(low, x));
 
-/** The percentiles an answer is scored with: in order, inside the scale and not too near each other. */
+/** The percentiles an answer is scored with, not too near each other. The outer two can pass the ends of the scale. */
 export function percentiles(low: number, median: number, high: number): [number, number, number] {
-	const middle = within(median, EDGE + NARROWEST, 1 - EDGE - NARROWEST);
-	const under = Math.max(0, middle - Math.max(low, EDGE)), over = Math.max(0, Math.min(high, 1 - EDGE) - middle);
-	return [Math.max(EDGE, middle - Math.max(under, NARROWEST + LEAN * over)), middle, Math.min(1 - EDGE, middle + Math.max(over, NARROWEST + LEAN * under))];
+	const under = Math.max(0, median - low), over = Math.max(0, high - median);
+	return [median - Math.max(under, NARROWEST + LEAN * over), median, median + Math.max(over, NARROWEST + LEAN * under)];
 }
 
 /** The density of an answer at a place on the scale. All are places, 0 to 1. */
 export function density(low: number, median: number, high: number, at: number): number {
-	const [l, m, h] = percentiles(low, median, high).map(quantile);
-	const z = quantile(within(at, EDGE, 1 - EDGE));
-	const lean = l + h - 2 * m;
-	let w: number, slope: number;
-	if (Math.abs(lean) < 1e-6) {
-		const spread = (h - l) / (2 * NINETY);
-		w = (z - m) / spread;
-		slope = 1 / spread;
-	} else {
-		const side = Math.sign(lean), from = side > 0 ? l : h;
-		const bend = Math.acosh((h - l) / (2 * Math.min(m - l, h - m))) / NINETY;
-		const wide = (h - l) / Math.sinh(2 * bend * NINETY);
-		w = Math.asinh((z - from) / wide) / bend - side * NINETY;
-		slope = 1 / (bend * Math.hypot(wide, z - from));
-	}
-	return EVEN + ((1 - EVEN) * normal(w) * slope) / normal(z);
+	const [l, m, h] = percentiles(low, median, high);
+	const a = (h - l) / 2, b = (h + l - 2 * m) / (2 * (Math.hypot(1, TURN) - TURN));
+	/** The w that gives an x. */
+	const back = (x: number) => {
+		const y = x - m + b * TURN, square = a * a - b * b;
+		return (a * y - b * Math.sqrt(y * y + TURN * TURN * square)) / square;
+	};
+	const reach = FLAT + FLAT * Math.max(0, -back(0) - FLAT, back(1) - FLAT);
+	const spread = quantile((1 + 1 / reach) / 2) / NINETY;
+	const w = back(within(at, 0, 1));
+	const z = quantile(within((1 + w / reach) / 2, 1e-9, 1 - 1e-9));
+	return EVEN + ((1 - EVEN) * normal(z / spread)) / (spread * normal(z) * 2 * reach * (a + (b * w) / Math.hypot(w, TURN)));
 }
 
 export const scoreRange = (low: number, median: number, high: number, at: number) => Math.min(MOST, 10 * Math.log10(density(low, median, high, at)));

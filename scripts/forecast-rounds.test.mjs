@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ROUNDS, answerOf, dayNumberOf, entrants, placeOf, points, progress, roundBoard, roundsDue, sealed, show, valueAt } from '../src/lib/portal/rounds.ts';
-import { QUESTIONS, SOURCES } from '../src/lib/portal/rounds/welcome-2027.ts';
+import { LINKS, QUESTIONS, SOURCES } from '../src/lib/portal/rounds/welcome-2027.ts';
 import { density, scoreChance, scoreRange, signed } from '../src/lib/portal/scoring.ts';
 import { ACTIONS } from '../src/lib/portal/actions.ts';
 import { dues } from '../src/lib/portal/home.ts';
@@ -31,14 +31,31 @@ test('the default earns exactly 0, and a question earns 10 at most', () => {
 });
 
 test('low, median and high are the 10th, 50th and 90th percentiles of one smooth curve, lopsided or not', () => {
-	for (const set of [[0.1, 0.5, 0.9], [0.3, 0.5, 0.7], [0.2, 0.3, 0.6], [0.33, 0.42, 0.55], [0.2, 0.55, 0.75], [0.5, 0.75, 0.9]]) {
-		const under = end => every.slice(1).reduce((sum, x) => (x <= end ? sum + density(...set, x - 1 / 4000) / 2000 : sum), 0);
-		[0.1, 0.5, 0.9, 1].forEach((share, i) => assert.ok(Math.abs(under([...set, 1][i]) - share) < 0.012, `${set} at ${share}: ${under([...set, 1][i])}`));
+	for (const set of [[0.1, 0.5, 0.9], [0.3, 0.5, 0.7], [0.2, 0.3, 0.6], [0.33, 0.42, 0.55], [0.2, 0.55, 0.75], [0.5, 0.75, 0.9], [0.2, 0.5, 0.95], [0.05, 0.3, 0.95]]) {
+		const between = (from, to) => every.slice(1).reduce((sum, x) => (x > from + 1e-9 && x <= to + 1e-9 ? sum + density(...set, x - 1 / 4000) / 2000 : sum), 0);
+		const [low, median, high] = set;
+		// 80% is inside the interval, half on each side of the median, and at most 10% beyond each end of it. Some of that can be off the scale.
+		assert.ok(Math.abs(between(low, median) - 0.4) < 0.007 && Math.abs(between(median, high) - 0.4) < 0.007, String(set));
+		assert.ok(between(0, low) < 0.112 && between(high, 1) < 0.112, `${set}: ${between(0, low)} ${between(high, 1)}`);
 		for (let i = 1; i < every.length; i++) assert.ok(Math.abs(scoreRange(...set, every[i]) - scoreRange(...set, every[i - 1])) < 0.6, `${set} at ${every[i]}`);
 	}
 	// Moving a handle never makes the score jump, through an even answer and through one narrower than is scored.
 	for (let low = 0; low < 0.499; low += 0.0005) assert.ok(Math.abs(scoreRange(low, 0.5, 0.8, 0.45) - scoreRange(low + 0.0005, 0.5, 0.8, 0.45)) < 0.3, String(low));
 	for (let high = 0.501; high < 1; high += 0.0005) assert.ok(Math.abs(scoreRange(0.3, 0.5, high, 0.6) - scoreRange(0.3, 0.5, high + 0.0005, 0.6)) < 0.3, String(high));
+});
+
+test('every answer gives a curve with one peak, on the scale and past it', () => {
+	const steps = Array.from({ length: 26 }, (_, i) => i / 25), fine = every.filter((_, i) => i % 5 === 0);
+	for (const m of steps) for (const l of steps.filter(x => x <= m)) for (const h of steps.filter(x => x >= m)) {
+		let last = 0, falling = false;
+		for (const x of fine) {
+			const f = density(l, m, h, x);
+			assert.ok(Number.isFinite(f) && f >= 0.01 - 1e-12, `${[l, m, h]} at ${x}: ${f}`);
+			if (f < last - 1e-9) falling = true;
+			else assert.ok(!falling || f <= last + 1e-9, `${[l, m, h]} turns up again at ${x}`);
+			last = f;
+		}
+	}
 });
 
 test('stating what you believe scores best on average', () => {
@@ -68,7 +85,9 @@ test('answers past the end of a scale count as the end, and scales read back', (
 	assert.equal(QUESTIONS.length, 10);
 	assert.ok(QUESTIONS.every(q => q.settles === '2027-03-31' && q.closes === ROUNDS[0].closes && q.round === ROUNDS[0].id));
 	assert.equal(new Set(QUESTIONS.map(q => q.id)).size, QUESTIONS.length);
-	assert.ok(QUESTIONS.every(q => SOURCES[q.id]?.length && SOURCES[q.id].every(([name, url]) => name && url.startsWith('https://')) && !('sources' in q)));
+	assert.ok(QUESTIONS.every(q => SOURCES[q.id]?.length && SOURCES[q.id].every(([name, url]) => name && url.startsWith('https://')) && !('sources' in q) && !('links' in q)));
+	for (const q of QUESTIONS) for (const [words, url] of LINKS[q.id]) assert.ok(`${q.detail}\n${q.today}`.includes(words) && url.startsWith('https://'), `${q.id}: ${words}`);
+	assert.equal(QUESTIONS.find(q => q.id === 'w27-open-problems').detail.split('\n- ').length, 11);
 });
 
 test('the board ranks only people who answered everything, and remembers where they stood', () => {
