@@ -9,7 +9,7 @@
 	import { COURSES, COURSE_OPTIONS, YEARS } from '$lib/portal/courses';
 	import { BIO, PHONE, WHY_PHONE, phoneFormat, written } from '$lib/portal/profileFields';
 	import { classOf, plainYear } from '$lib/portal/studies';
-	import { INTERESTS_OPEN, insider } from '$lib/portal/opening';
+	import { INTERESTS_OPEN, handbookOpen, insider } from '$lib/portal/opening';
 	import { formsFor } from '$lib/portal/forms';
 	import { FOLDER_URL, bookUrl } from '$lib/portal/handbook';
 	import Select from '$lib/portal/components/Select.svelte';
@@ -156,11 +156,11 @@
 	</div>
 
 	<!-- The handbook: one link to the public Google Drive folder that holds its four docs. -->
-	<a class="p-card handbook" href={FOLDER_URL} target="_blank" rel="noopener" title="Open the handbook folder in Google Drive in a new tab">
+	{#if handbookOpen(person)}<a class="p-card handbook" href={FOLDER_URL} target="_blank" rel="noopener" title="Open the handbook folder in Google Drive in a new tab">
 		<strong>Handbook</strong>
 		<span class="p-small p-muted">Logistics, programs, roles and community health</span>
 		<span class="open p-small">Open folder</span>
-	</a>
+	</a>{/if}
 
 	<!-- The person's details, forms, appreciation, and their own history. -->
 	<div class="p-tabs" role="tablist">
@@ -191,7 +191,7 @@
 	{:else}
 	<div class="p-stack">
 		<section class="p-card">
-			<header><h2 class="with-help">Your status <a class="help" href={bookUrl('roles')} target="_blank" rel="noopener" title="Open Roles and responsibilities" aria-label="Open Roles and responsibilities">?</a></h2></header>
+			<header><h2 class="with-help">Your status {#if handbookOpen(person)}<a class="help" href={bookUrl('roles')} target="_blank" rel="noopener" title="Open Roles and responsibilities" aria-label="Open Roles and responsibilities">?</a>{/if}</h2></header>
 			<ul class="p-list">
 				{#each status as row}
 					<li class="status">

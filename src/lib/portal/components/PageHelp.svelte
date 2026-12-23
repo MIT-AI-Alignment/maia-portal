@@ -1,9 +1,11 @@
 <script lang="ts">
 	// The small ? beside a page's title. It opens a panel saying what the page is for, with a
-	// link to the handbook document that covers it. The page is worked out from the route.
+	// link to the handbook document that covers it, for whoever is shown the handbook. The page is worked out from the route.
 	import { page } from '$app/stores';
 	import { fade } from 'svelte/transition';
 	import { BOOKS, docUrl } from '$lib/portal/handbook';
+	import { handbookOpen } from '$lib/portal/opening';
+	import { me } from '$lib/portal/store';
 
 	type Help = { title: string; intro: string; notes?: string[]; book: string };
 	const PAGES: Record<string, Help> = {
@@ -26,7 +28,7 @@
 		'/portal/membership': { title: 'Applications', intro: 'Membership applications and the spring check-in, for exec to review.', book: 'roles' },
 		'/portal/forms/spring-check-in': { title: 'Spring check-in', intro: 'Asked of every member at the start of spring term, and of past members who are now affiliates. Answering that you are staying makes an affiliate a member again. Not open to members yet.', book: 'roles' },
 		'/portal/applications': { title: 'Application review', intro: 'This term’s AISF applications, with each director’s stance, the AI reviews and scores.', book: 'programs' },
-		'/portal/account': { title: 'Account', intro: 'Your status, role, details and notification settings. The handbook link at the top opens its Drive folder. The other tabs have forms, appreciation and your record by term.', book: 'logistics' },
+		'/portal/account': { title: 'Account', intro: 'Your status, role, details and notification settings. The other tabs have forms, appreciation and your record by term.', book: 'logistics' },
 		'/portal/forms/reimbursement': { title: 'Reimbursement', intro: 'For money you spent for MAIA.', book: 'logistics' },
 		'/portal/forms/organizing': { title: 'Help with MAIA', intro: 'Sending this starts a conversation between you and exec, on Slack or by email.', book: 'roles' },
 		'/portal/forms/travel': { title: 'Conference travel', intro: 'For MAIA funding to attend an AI safety conference.', book: 'logistics' },
@@ -36,7 +38,7 @@
 
 	// Each form has its own words, though they share a route.
 	$: help = PAGES[($page.route.id ?? '').replace(/\/$/, '')] ?? PAGES[$page.url.pathname.replace(/\/$/, '')];
-	$: book = BOOKS.find(item => item.id === help?.book);
+	$: book = handbookOpen($me) ? BOOKS.find(item => item.id === help?.book) : undefined;
 
 	let open = false;
 	let root: HTMLElement;

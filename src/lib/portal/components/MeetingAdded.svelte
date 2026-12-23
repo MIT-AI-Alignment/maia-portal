@@ -4,6 +4,7 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { page } from '$app/stores';
 	import { ROOM_HELP } from '../handbook';
+	import { handbookOpen } from '../opening';
 	import { ROOM_BOOKING, isExample, type PortalEvent } from '../model';
 	import { rsvpHost } from '../events';
 	import { day, time } from '../format';
@@ -80,7 +81,7 @@
 		<h3>Room at the CIC</h3>
 		<div class="row">
 			<a class="p-btn small primary" href={ROOM_BOOKING} target="_blank" rel="noopener">Book on Roomzilla</a>
-			<a class="help" href={ROOM_HELP} target="_blank" rel="noopener"><i class="fa-regular fa-circle-question" aria-hidden="true"></i>How do I book a Roomzilla?</a>
+			{#if handbookOpen($me)}<a class="help" href={ROOM_HELP} target="_blank" rel="noopener"><i class="fa-regular fa-circle-question" aria-hidden="true"></i>How do I book a Roomzilla?</a>{/if}
 		</div>
 	</div>
 {/if}

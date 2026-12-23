@@ -5,7 +5,8 @@ import { ACTIONS, ids } from '../src/lib/portal/actions.ts';
 import { addsEvents } from '../src/lib/portal/events.ts';
 import { FORMS, formsFor } from '../src/lib/portal/forms.ts';
 import { notices } from '../src/lib/portal/notices.ts';
-import { PROJECTS_OPEN, formClosed, insider, notOpen } from '../src/lib/portal/opening.ts';
+import { spaceFor } from '../src/lib/portal/welcome.ts';
+import { PROJECTS_OPEN, formClosed, handbookOpen, insider, notOpen } from '../src/lib/portal/opening.ts';
 import { PORTAL_FORMS } from '../src/lib/portal/portalForms.ts';
 import { helpForm, listsProject } from '../src/lib/portal/projects.ts';
 import { seed } from '../src/lib/portal/seed.ts';
@@ -61,6 +62,16 @@ test('they are sent no project, even one they lead, and a program they took part
 	const me = outside.member;
 	assert.equal(addsEvents(world(me), me), false);
 	assert.ok(view(world(plain), plain).projects.length > 1);
+});
+
+test('nothing links them to the handbook, and organizers and exec keep it', () => {
+	const linked = (person, path) => spaceFor({ ...base, people: [...base.people.filter(p => p.id !== person.id), person] }, person, new URL(`http://portal.test${path}`))?.places.some(place => place.title === 'Handbook');
+	for (const me of Object.values(outside)) {
+		assert.ok(!handbookOpen(me));
+		assert.ok(!linked({ ...me, cohortId: base.cohorts[0].id }, '/portal/aisf/') && !linked(me, '/portal/meetings/'));
+	}
+	for (const role of ['organizer', 'exec']) assert.ok(handbookOpen(of(role)) && linked(of(role), '/portal/meetings/'), role);
+	assert.ok(!handbookOpen(null), 'signed out');
 });
 
 test('they have only Portal support and Feedback; organizers and exec keep every form', () => {

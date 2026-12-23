@@ -6,6 +6,7 @@ import { runsAisf } from './aisf.ts';
 import { MEETINGS_PER_MONTH, seesMeetings } from './meetings.ts';
 import { WEEKDAYS, clock } from './format.ts';
 import { bookUrl } from './handbook.ts';
+import { handbookOpen } from './opening.ts';
 import { yearLabel } from './studies.ts';
 import { majorLabel } from './courses.ts';
 
@@ -18,7 +19,8 @@ const PAGE_ICONS: Record<string, string> = { notes: 'fa-regular fa-file-lines', 
 const host = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } };
 const linkIcon = (url: string) =>
 	/docs\.google\.com\/spreadsheets/.test(url) ? 'fa-solid fa-table' : /docs\.google\.com/.test(url) ? 'fa-regular fa-file-lines' : /airtable\.com/.test(url) ? 'fa-solid fa-table-cells' : 'fa-solid fa-link';
-const handbook = (id: 'programs' | 'roles' | 'logistics', detail: string): Place => ({ icon: 'fa-solid fa-book', title: 'Handbook', detail, href: bookUrl(id) });
+/** The handbook, for whoever is shown it. */
+const handbook = (person: Person): Place[] => (handbookOpen(person) ? [{ icon: 'fa-solid fa-book', title: 'Handbook', detail: 'Programs and events', href: bookUrl('programs') }] : []);
 function member(d: Database, id: string, part: string): Member | undefined {
 	const person = d.people.find(p => p.id === id);
 	if (!person) return undefined;
@@ -44,7 +46,7 @@ function project(d: Database, person: Person, item: Project): Space {
 	const linked = [...item.links, ...[...notes.matchAll(/\[([^\]\n]{1,80})\]\((https?:\/\/[^)\s]+)\)/g)].map(([, label, url]) => ({ label, url }))];
 	for (const link of linked) places.push({ icon: linkIcon(link.url), title: link.label, detail: host(link.url), href: link.url });
 	for (const page of otherPages(item, person)) places.push({ icon: PAGE_ICONS[page.kind] ?? 'fa-regular fa-file', title: page.title, detail: 'Page', href: `/portal/projects/${item.id}/?page=${page.id}` });
-	places.push(handbook('programs', 'Programs and events'));
+	places.push(...handbook(person));
 	const about = item.summary || notes.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[#*_>`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 240);
 	const rest = notes.split(/\n{2,}/).filter((block, i) => !(i === 0 && block.trim() === item.summary.trim())).join('\n\n').trim();
 	const current = (ids: string[]) => ids.filter(id => !item.inactiveIds.includes(id));
@@ -70,7 +72,7 @@ function aisf(d: Database, person: Person): Space {
 	if (theirs) places.push(slack(theirs.name, theirs.id));
 	if (facilitation?.facts?.drive) places.push({ icon: 'fa-brands fa-google-drive', title: 'Drive', detail: 'AISF folder', href: facilitation.facts.drive });
 	places.push({ icon: 'fa-solid fa-book-open', title: 'Curriculum', detail: 'mitaialignment.org', href: '/aisf/' });
-	places.push(handbook('programs', 'Programs and events'));
+	places.push(...handbook(person));
 	const role = cohort ? `Cohort ${cohort.id}, ${WEEKDAYS[cohort.day]}s at ${clock(cohort.time)}${cohort.room ? ', ' + cohort.room : ''}` : runs.length ? `You facilitate ${runs.length === 1 ? 'cohort ' + runs[0].id : 'cohorts ' + runs.map(c => c.id).join(' and ')}` : '';
 	// A fellow sees their cohort; a facilitator, the cohorts they run.
 	const cohorts = cohort ? [cohort] : runs;
@@ -81,10 +83,10 @@ function aisf(d: Database, person: Person): Space {
 	return { id: 'aisf', icon: 'fa-solid fa-graduation-cap', name: 'AI Safety Fundamentals', about: 'Eight weeks of readings and weekly cohort sessions, each led by a facilitator.', role, notes: '', places: [...new Map(places.map(p => [p.href, p])).values()], people: team };
 }
 
-const meetings = (): Space => ({
+const meetings = (person: Person): Space => ({
 	id: 'meetings', icon: 'fa-solid fa-calendar-check', name: 'Member Meetings',
 	about: `Discussion meetings for active members, ${['', 'one', 'two', 'three', 'four'][MEETINGS_PER_MONTH] ?? MEETINGS_PER_MONTH} a month, in the office or a room on campus.`,
-	role: '', notes: '', people: [], places: [{ icon: 'fa-regular fa-calendar', title: 'Events', detail: 'Register for a section', href: '/portal/events/' }, handbook('programs', 'Programs and events')]
+	role: '', notes: '', people: [], places: [{ icon: 'fa-regular fa-calendar', title: 'Events', detail: 'Register for a section', href: '/portal/events/' }, ...handbook(person)]
 });
 
 /** The project or program the page belongs to, or nothing on any other page. */
@@ -96,7 +98,7 @@ export function spaceFor(d: Database, person: Person, url: URL): Space | null {
 		return item && item.status === 'active' && canSeeProject(item, person) ? project(d, person, item) : null;
 	}
 	if (path === '/portal/aisf/' && (person.cohortId || runsAisf(d, person))) return aisf(d, person);
-	if (path === '/portal/meetings/' && seesMeetings(person)) return meetings();
+	if (path === '/portal/meetings/' && seesMeetings(person)) return meetings(person);
 	return null;
 }
 

@@ -37,6 +37,11 @@ const FORMS_KEPT = ['support', 'feedback'];
 export const formOpenOutside = (form: string) => FORMS_KEPT.includes(form) || (form === 'organizing' ? PROJECTS_OPEN : FORMS_OPEN);
 export const formClosed = (person: Person | undefined | null, form: string) => notOpenFor(person) && !formOpenOutside(form);
 
+/** Set to true to link fellows, members and affiliates to the handbook (David, 23 Dec 2026: not yet). */
+export const HANDBOOK_OPEN: boolean = false;
+/** Whether someone is shown links to the handbook, anywhere in the portal. */
+export const handbookOpen = (person: Person | undefined | null) => HANDBOOK_OPEN || insider(person);
+
 export const notOpenFor = (person: Person | undefined | null) => !!person && !insider(person);
 
 /** Whether someone has the Forum's posts and polls. For everyone else those tabs are grayed out. */
