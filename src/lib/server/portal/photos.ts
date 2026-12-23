@@ -83,7 +83,7 @@ export function syncPhotos(): Promise<void> | undefined {
 		try {
 			const { members, pictures } = await workspace();
 			const roster = await sql()<{ id: string; name: string; email: string; photo: string | null }[]>`select id, name, email, photo from portal.people`;
-			// Who is who in Slack as already settled (slackPeople.ts), else the same rule it uses (slackMatch.ts).
+			// Who is who in Slack as already settled (slackPeople.ts), else by address or full name (slackMatch.ts).
 			const kept = new Map((await sql()<{ person_id: string; slack_id: string }[]>`select person_id, slack_id from portal.slack_people`).map(row => [row.person_id, row.slack_id]));
 			let updated = 0;
 			for (const person of roster) {

@@ -11,6 +11,7 @@ import { ACTIONS, type Ctx } from './actions.ts';
 import { activity } from './activity.ts';
 import { WEEKS, attended, undecidedApplications } from './aisf.ts';
 import { clock, day, dayKey, longDay, shortDay, when, WEEKDAYS } from './format.ts';
+import { EXEC_ATLAS } from './execNotes.ts';
 import { FORMS } from './forms.ts';
 import { rank, shortTerm } from './history.ts';
 import { decided } from './memberApps.ts';
@@ -30,11 +31,14 @@ export type Channel = { id: string; name?: string; private?: boolean; dm?: boole
 /** Who Atlas answers for now: exec. Anyone else's message gets no reply. */
 export const answered = (person: Person | undefined) => !!person && can(person.role, 'approvals');
 
-/** Where a question was asked, as what may be said there. Exec's channel is a private one named exec or exec-…;
+/** Exec's own channels in Slack, by id: #exec-atlas, #exec-fall-26 and #exec-sp27. A new one is added here. */
+export const EXEC_CHANNELS: readonly string[] = [EXEC_ATLAS, 'C0BSKQU248H', 'C0CUR5ZB3FT'];
+
+/** Where a question was asked, as what may be said there. Exec's channel is a private one in EXEC_CHANNELS;
  * asked by anyone who is not exec, it counts as any other channel. */
 export function scopeOf(all: Database, person: Person | undefined, channel: Channel): Scope {
 	if (channel.dm) return { kind: 'own' };
-	if (person && channel.private && /^exec(-|$)/.test(channel.name ?? '') && can(person.role, 'approvals')) return { kind: 'exec' };
+	if (person && channel.private && EXEC_CHANNELS.includes(channel.id) && can(person.role, 'approvals')) return { kind: 'exec' };
 	const linked = all.projects.filter(p => p.status === 'active' && !isExample(p.id) && channelsOf(p).some(one => (one.id ? one.id === channel.id : !!channel.name && one.name === channel.name)));
 	return person && linked.length ? { kind: 'project', ids: linked.map(p => p.id), open: !channel.private } : { kind: 'public' };
 }

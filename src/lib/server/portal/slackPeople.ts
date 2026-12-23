@@ -40,7 +40,8 @@ export async function slackIdOf(personId: string): Promise<string | undefined> {
 	const person = roster.find(one => one.id === personId);
 	if (!person) return undefined;
 	const match = slackMatch(person, roster, await members().catch(() => []));
-	if (!match) return undefined;
+	// By address only: a sign-in code goes to this account, and it acts as this person. Anyone else is linked by hand.
+	if (match?.how !== 'email') return undefined;
 	await sql()`insert into portal.slack_people (person_id, slack_id, how) values (${personId}, ${match.id}, ${match.how}) on conflict do nothing`;
 	return match.id;
 }
