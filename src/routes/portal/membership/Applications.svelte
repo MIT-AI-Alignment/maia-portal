@@ -313,9 +313,9 @@
 					<Select bind:value={order} label="Order" options={[
 						{ value: 'newest', label: 'Newest first' }, { value: 'oldest', label: 'Oldest first' }, { value: 'fewest', label: 'Fewest reviews first' }
 					]} />
-					<label class="tick p-small" title="Show only fellows whose facilitator has not given feedback yet"><input type="checkbox" bind:checked={filters.waiting} on:change={refilter} /> Waiting on facilitator feedback ({counted({ waiting: true })})</label>
-					<label class="tick p-small" title="Show only applications that need a third rating before anything is decided"><input type="checkbox" bind:checked={filters.split} on:change={refilter} /> Third rating needed ({counted({ split: true })})</label>
-					{#if flags}<label class="tick p-small" title="Show only applications flagged for exec review"><input type="checkbox" bind:checked={filters.flaggedOnly} on:change={refilter} /> Flagged ({counted({ flaggedOnly: true })})</label>{/if}
+					<label class="tick p-small" title="Show only fellows whose facilitator has not given feedback yet"><input class="p-check" type="checkbox" bind:checked={filters.waiting} on:change={refilter} /> Waiting on facilitator feedback ({counted({ waiting: true })})</label>
+					<label class="tick p-small" title="Show only applications that need a third rating before anything is decided"><input class="p-check" type="checkbox" bind:checked={filters.split} on:change={refilter} /> Third rating needed ({counted({ split: true })})</label>
+					{#if flags}<label class="tick p-small" title="Show only applications flagged for exec review"><input class="p-check" type="checkbox" bind:checked={filters.flaggedOnly} on:change={refilter} /> Flagged ({counted({ flaggedOnly: true })})</label>{/if}
 				{/if}
 			{/if}
 		</div>
@@ -323,8 +323,8 @@
 			<div class="filters second">
 				<span class="p-small p-muted">Showing {list.length} of {pool.length} {#if filtered}<button type="button" class="p-link clear" on:click={reset}>Clear filters</button>{/if}</span>
 				<span class="ticks">
-					<label class="tick p-small" title="Hide other reviewers' ratings and comments, so they do not sway yours"><input type="checkbox" checked={hideOthers} on:change={event => setHideOthers(event.currentTarget.checked)} /> Hide others' reviews</label>
-					<label class="tick p-small" title="Show the résumé next to the answers when you open an application"><input type="checkbox" checked={beside} on:change={event => setBeside(event.currentTarget.checked)} /> Résumé side by side</label>
+					<label class="tick p-small" title="Hide other reviewers' ratings and comments, so they do not sway yours"><input class="p-check" type="checkbox" checked={hideOthers} on:change={event => setHideOthers(event.currentTarget.checked)} /> Hide others' reviews</label>
+					<label class="tick p-small" title="Show the résumé next to the answers when you open an application"><input class="p-check" type="checkbox" checked={beside} on:change={event => setBeside(event.currentTarget.checked)} /> Résumé side by side</label>
 				</span>
 			</div>
 		{:else}
@@ -332,7 +332,7 @@
 		{/if}
 	</header>
 	{#each groups as group (group.label)}
-	{#if group.label}<h3 class="stage">{group.label}<span class="p-muted">{group.items.length}</span></h3>{/if}
+	{#if group.label}<h2 class="stage">{group.label}<span class="p-muted">{group.items.length}</span></h2>{/if}
 	<ul class="p-list">
 		{#each group.items as application (application.id)}
 			{@const expanded = open === application.id}
@@ -352,8 +352,8 @@
 						{#if exec}{#if application.airtable?.flag}<span class="flag" title={application.airtable.flag}>Flagged</span>{/if}{#if (application.context ?? []).length}<span title="{(application.context ?? []).map(entry => reviewer(entry.by)).join(', ')} wrote about them as their facilitator">Facilitator feedback</span>{/if}
 						{:else}{said(application) ? 'Feedback given' : ''}{/if}
 					</span>
-					{#if exec && hideOthers}<span class="p-small p-muted votes cut">{#if yours}<span class="chip dot" style:background={color(yours.stance)} title="You: {yours.stance}"></span>Reviewed{:else}Not reviewed by you{/if}</span>
-					{:else if exec}<span class="p-small p-muted votes cut">{#each application.reviews as review}<span class="chip dot" style:background={color(review.stance)} title="{reviewer(review.by)}: {review.stance}"></span>{/each}{#if application.reviews.length}{application.reviews.length} {application.reviews.length === 1 ? 'review' : 'reviews'}{:else}No reviews{/if}</span>{/if}
+					{#if exec && hideOthers}<span class="p-small p-muted votes cut">{#if yours}<span class="chip dot" style:--tone={color(yours.stance)} title="You: {yours.stance}"></span>Reviewed{:else}Not reviewed by you{/if}</span>
+					{:else if exec}<span class="p-small p-muted votes cut">{#each application.reviews as review}<span class="chip dot" style:--tone={color(review.stance)} title="{reviewer(review.by)}: {review.stance}"></span>{/each}{#if application.reviews.length}{application.reviews.length} {application.reviews.length === 1 ? 'review' : 'reviews'}{:else}No reviews{/if}</span>{/if}
 					<span class="p-small p-muted applied cut" title="Date they applied">Applied {shortDay(application.at)}</span>
 					<span class="p-small status cut" class:p-ok={application.status === 'approved'} class:p-bad={application.status === 'declined'} title={application.airtable?.emailedAt ? `Decision email sent ${shortDay(application.airtable.emailedAt)}` : application.status === 'pending' ? 'No decision email sent yet' : 'No decision email found'}>{held(application) ? 'Decision set, email not sent' : exec && application.status === 'pending' && !finalOf(application) ? (needsThird(application) ? 'Third rating needed' : stageOf(application)) : STATUS[application.status]}{#if application.airtable?.emailedAt}<span class="p-muted emailed">, emailed {shortDay(application.airtable.emailedAt)}</span>{/if}</span>
 					<button type="button" class="expand" title="{expanded ? 'Hide' : 'Show'} this application" aria-label="{expanded ? 'Hide' : 'Show'} {application.name}’s application" aria-expanded={expanded} on:click|stopPropagation={() => toggle(application)}><i class="fa-solid fa-chevron-{expanded ? 'up' : 'down'}" aria-hidden="true"></i></button>
@@ -440,10 +440,10 @@
 								<h3>Your exec review</h3>
 								<div class="options" role="radiogroup" aria-label="Your stance on {application.name}">
 									{#each STANCES as option}
-										<button type="button" role="radio" class="chip" class:on={draft.stance === option} aria-checked={draft.stance === option} style:background={color(option)} title={draft.stance === option ? 'Click again to clear your rating' : undefined} on:click={() => (draft.stance = draft.stance === option ? '' : option)}>{option}</button>
+										<button type="button" role="radio" class="chip" class:on={draft.stance === option} aria-checked={draft.stance === option} style:--tone={color(option)} title={draft.stance === option ? 'Click again to clear your rating' : undefined} on:click={() => (draft.stance = draft.stance === option ? '' : option)}>{option}</button>
 									{/each}
 								</div>
-								{#if yours && !onOffer(yours.stance)}<p class="p-small earlier">You rated this <span class="chip" style:background={color(yours.stance)}>{yours.stance}</span> before. Pick one above to change it{#if draft.stance}, or <button type="button" class="p-link" on:click={() => (draft.stance = '')}>clear it</button>{/if}.</p>{/if}
+								{#if yours && !onOffer(yours.stance)}<p class="p-small earlier">You rated this <span class="chip" style:--tone={color(yours.stance)}>{yours.stance}</span> before. Pick one above to change it{#if draft.stance}, or <button type="button" class="p-link" on:click={() => (draft.stance = '')}>clear it</button>{/if}.</p>{/if}
 								<textarea class="p-input" bind:value={draft.note} maxlength="2000" aria-label="Your comment on {application.name}"></textarea>
 								<div class="save">
 									<button title={yours && !draft.stance ? 'Take back your rating. Your comment is kept for you.' : 'Save your stance and comment. Other reviewers see them.'} type="submit" class="p-btn primary" disabled={!draft.stance ? !yours : !onOffer(draft.stance) || unchanged(application)}>{yours && !draft.stance ? 'Remove rating' : yours ? 'Save changes' : 'Save review'}</button>
@@ -475,7 +475,7 @@
 									<div class="review">
 										<Avatar id={review.by} name={reviewer(review.by)} small />
 										<div>
-											<p><strong><Who id={review.by} fallback={review.by} /></strong>{#if aisf?.facilitators.has(review.by)}<span class="p-small p-muted">their facilitator</span>{/if}<span class="chip" style:background={color(review.stance)}>{review.stance}</span></p>
+											<p><strong><Who id={review.by} fallback={review.by} /></strong>{#if aisf?.facilitators.has(review.by)}<span class="p-small p-muted">their facilitator</span>{/if}<span class="chip" style:--tone={color(review.stance)}>{review.stance}</span></p>
 											{#if review.note}<div class="p-small p-answer">{@html answerHtml(review.note)}</div>{/if}
 										</div>
 									</div>
@@ -580,7 +580,7 @@
 	.row:not(.exec) { grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.5fr) 16px; }
 	.row:hover { background: var(--p-hover); }
 	.row { cursor: pointer; }
-	.expand { display: grid; place-items: center; width: 28px; height: 28px; margin: 0 -6px; border-radius: 6px; font-size: 11px; color: var(--maia-muted); }
+	.expand { display: grid; place-items: center; width: 28px; height: 28px; margin: 0 -6px; border-radius: var(--p-radius); font-size: 11px; color: var(--maia-muted); }
 	/* Only as wide as the name, so the rest of the row still opens the application. */
 	.name { justify-self: start; max-width: 100%; font-weight: 600; }
 	.who { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; min-width: 0; }
@@ -592,8 +592,11 @@
 	.votes .dot { margin-right: 4px; vertical-align: -1px; }
 	.votes .dot:last-of-type { margin-right: 8px; }
 	/* Airtable-style option pills: a light fill with dark text, the same in both themes. */
-	.chip { display: inline-block; padding: 1px 8px; border-radius: 9px; font-size: 13px; line-height: 20px; color: #1d1f25; white-space: nowrap; }
-	.chip.dot { width: 10px; height: 10px; padding: 0; border-radius: 50%; }
+	/* The rating's own colour, mixed with the page so it reads in both themes. */
+	.chip { display: inline-block; padding: 1px 8px; border-radius: var(--p-radius); font-size: 13px; line-height: 20px; white-space: nowrap; color: var(--maia-ink); background: color-mix(in srgb, var(--tone) 60%, transparent); }
+	:global(.dark) .chip { color: color-mix(in srgb, var(--tone) 80%, var(--maia-ink)); background: color-mix(in srgb, var(--tone) 24%, transparent); }
+	.chip.dot { width: 10px; height: 10px; padding: 0; border-radius: 50%; background: color-mix(in srgb, var(--tone) 82%, var(--maia-ink)); }
+	:global(.dark) .chip.dot { background: var(--tone); }
 	.detail { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 28px; padding: 6px 16px 20px; align-items: start; }
 	dl { margin: 0; }
 	dt { font-size: 13px; font-weight: 600; color: var(--maia-muted); margin-top: 12px; }
@@ -611,20 +614,20 @@
 	mark.assisted, .answer :global(mark.assisted) { background: color-mix(in srgb, #f59e0b 22%, transparent); text-decoration: underline dashed color-mix(in srgb, #f59e0b 80%, transparent); text-underline-offset: 3px; }
 	.box mark { padding: 1px 6px; }
 	.aside { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
-	.box { border: 1px solid var(--maia-border); border-radius: 8px; padding: 12px 14px; }
+	.box { border: 1px solid var(--maia-border); border-radius: var(--p-radius); padding: 12px 14px; }
 	h3 { margin: 0 0 10px; font-size: 14px; }
 	h3 span { font-weight: 400; margin-left: 4px; }
 	h4 { margin: 14px 0 4px; font-size: 13px; color: var(--maia-muted); font-weight: 600; }
 	.box p { margin: 0 0 6px; }
 	.box p:last-child { margin-bottom: 0; }
-	.stage { display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 14px 16px 6px; font-size: 13.5px; font-weight: 600; }
+	.stage { display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 14px 16px 6px; }
 	.stage:first-of-type { border-top: 0; }
 	.stage span { font-weight: 400; margin: 0; }
 	.among { color: var(--maia-muted); margin-bottom: 10px !important; }
 	.axis { margin-bottom: 10px; }
 	.axis > .p-small { display: block; margin-bottom: 4px; }
 	.five { display: flex; flex-wrap: wrap; gap: 4px; }
-	.five button { padding: 0 8px; height: 26px; border: 1px solid var(--maia-border); border-radius: 6px; font-size: 13px; color: var(--maia-muted); transition: background 120ms ease, color 120ms ease, border-color 120ms ease; }
+	.five button { padding: 0 8px; height: 26px; border: 1px solid var(--maia-border); border-radius: var(--p-radius); font-size: 13px; color: var(--maia-muted); transition: background 120ms ease, color 120ms ease, border-color 120ms ease; }
 	.five button:hover { border-color: var(--maia-accent); color: var(--maia-ink); }
 	.five button.on { background: var(--maia-accent); border-color: var(--maia-accent); color: #fff; }
 	.options { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
@@ -656,7 +659,7 @@
 	.box h3.then { margin-top: 16px; }
 	/* One box per week, sharing the full width. */
 	.weeks { list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin: 8px 0; padding: 0; }
-	.weeks li { display: flex; flex-direction: column; align-items: center; padding: 3px 0 !important; border: 1px solid var(--maia-border); border-radius: 6px; font-size: 13px; color: var(--maia-muted); }
+	.weeks li { display: flex; flex-direction: column; align-items: center; padding: 3px 0 !important; border: 1px solid var(--maia-border); border-radius: var(--p-radius); font-size: 13px; color: var(--maia-muted); }
 	.weeks span { font-size: 11px; }
 	.star { color: var(--p-warn); font-size: 11px; margin-right: 6px; }
 	.weeks .present { color: var(--p-ok); }
@@ -684,14 +687,14 @@
 	/* With the résumé beside them, the answers and the review boxes share the left column and the résumé
 	   keeps to the right, held in view while the left side scrolls. */
 	.detail.split { grid-template-columns: minmax(0, 1fr); }
-	.viewer { display: flex; flex-direction: column; height: 75vh; margin-top: 12px; border: 1px solid var(--maia-border); border-radius: 8px; overflow: hidden; }
+	.viewer { display: flex; flex-direction: column; height: 75vh; margin-top: 12px; border: 1px solid var(--maia-border); border-radius: var(--p-radius); overflow: hidden; }
 	/* Moved by splitScreen to the right half of the window, full height. */
 	.viewer:global(.split-screen) { position: fixed; top: 0; right: 0; bottom: 0; width: 50vw; height: auto; margin: 0; z-index: 1000; border: 0; border-left: 1px solid var(--maia-border); border-radius: 0; background: var(--maia-canvas); }
 	/* Open and Hide at the left of its bar there, clear of anything floating at the window's top right. */
 	:global(.split-screen) .viewer-bar > :is(a, button) { order: -1; }
 	.viewer-bar { display: flex; align-items: center; gap: 12px; padding: 6px 10px; border-bottom: 1px solid var(--maia-border); }
 	.sheets { flex: 1; display: flex; gap: 4px; min-width: 0; overflow-x: auto; }
-	.sheet { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 8px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--maia-muted); cursor: pointer; }
+	.sheet { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 8px; border: 1px solid transparent; border-radius: var(--p-radius); background: none; color: var(--maia-muted); cursor: pointer; }
 	.sheet.on { border-color: var(--maia-border); color: var(--maia-ink); font-weight: 600; }
 	.viewer-bar a { white-space: nowrap; }
 	.viewer iframe { flex: 1; width: 100%; border: 0; background: #fff; }

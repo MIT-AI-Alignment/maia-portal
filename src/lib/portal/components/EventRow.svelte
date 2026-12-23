@@ -19,17 +19,9 @@
 
 	export let event: PortalEvent;
 	/** Left column: the date (lists spanning days) or the start time (lists already grouped by day). */
-	export let lead: 'date' | 'time' | 'none' = 'date';
-	/** False where the title is already shown above the row, as on the home page's ticket. */
-	export let titled = true;
-	/** Leaves out the description and reading list, as on the home page's timeline. */
-	export let compact = false;
-	/** Home: the title is plain text (the RSVP button links out) and where to RSVP and who it is for are small chips. */
-	export let chips = false;
+	export let lead: 'date' | 'time' = 'date';
 	/** Photos of who is going, under the details. */
 	export let faces = false;
-	/** False where the time and place are already shown above the row. */
-	export let detailed = true;
 	/** False where the list holds sessions that are not the reader's own, as on the Operations page. */
 	export let own = true;
 	/** Offers the event's feedback under its details. `opened`: they start open and the row is scrolled to. */
@@ -59,25 +51,24 @@
 	$: start = time(event.start);
 	$: hours = event.source === 'updates' ? 'by midnight' : start ? start + (event.end ? '–' + time(event.end) : '') : 'All day';
 	$: details = [
-		lead === 'date' ? `${day(event.start).split(',')[0]} ${hours}` : chips ? hours : event.end && start ? `until ${time(event.end)}` : '',
+		lead === 'date' ? `${day(event.start).split(',')[0]} ${hours}` : event.end && start ? `until ${time(event.end)}` : '',
 		placeName(event.location) || places,
-		!chips && event.audience !== 'everyone' && event.source !== 'aisf' ? AUDIENCE_LABEL[event.audience] : ''
+		event.audience !== 'everyone' && event.source !== 'aisf' ? AUDIENCE_LABEL[event.audience] : ''
 	].filter(Boolean);
 	$: comers = faces && !past ? goingTo($db, event) : [];
-	$: tags = chips ? [host, event.audience !== 'everyone' && event.source !== 'aisf' ? AUDIENCE_LABEL[event.audience] : ''].filter(Boolean) : [];
 </script>
 
-<div class="fit" use:reveal><div class="event" class:past class:bare={lead === 'none'} class:chips>
-	{#if lead === 'none'}{:else if lead === 'date'}
+<div class="fit" use:reveal><div class="event" class:past>
+	{#if lead === 'date'}
 		<div class="lead date" aria-hidden="true"><span>{monthShort(event.start)}</span><strong class="p-num">{dayNumber(event.start)}</strong></div>
 	{:else}
 		<div class="lead p-num">{start || 'All day'}</div>
 	{/if}
 	<div class="body">
-		{#if titled}<div class="title">
-			{#if event.url && !chips}<a class="lit" href={event.url} target={event.url.startsWith('/') ? null : '_blank'} rel="noopener">{event.title}</a>{:else}{event.title}{/if}
-		</div>{/if}
-		{#if detailed}<div class="p-small p-muted" title={placeName(event.location) === (event.location ?? '') ? undefined : event.location}>{details.join(', ')}{#each tags as tag}<span class="chip">{tag}</span>{/each}</div>{/if}
+		<div class="title">
+			{#if event.url}<a class="lit" href={event.url} target={event.url.startsWith('/') ? null : '_blank'} rel="noopener">{event.title}</a>{:else}{event.title}{/if}
+		</div>
+		<div class="p-small p-muted" title={placeName(event.location) === (event.location ?? '') ? undefined : event.location}>{details.join(', ')}</div>
 		{#if event.topics?.length}<div class="topics">{#each event.topics as topic (topic)}<TopicPill {topic} />{/each}</div>{/if}
 		{#if comers.length}
 			<div class="going" title={comers.map(id => $peopleById.get(id)?.name ?? '').filter(Boolean).join('\n')}>
@@ -85,8 +76,8 @@
 				<span class="p-small p-muted">{comers.length} going</span>
 			</div>
 		{/if}
-		{#if event.description && !compact}<div class="p-small description p-clamp">{event.description}</div>{/if}
-		{#if event.readings?.length && !compact}
+		{#if event.description}<div class="p-small description p-clamp">{event.description}</div>{/if}
+		{#if event.readings?.length}
 			<ol class="p-small readings" aria-label="Reading list">
 				{#each event.readings as item}<li class="p-cut">{#if item.url}<a class="lit" href={item.url} target="_blank" rel="noopener">{item.title}</a>{:else}{item.title}{/if}</li>{/each}
 			</ol>
@@ -100,7 +91,7 @@
 		<div class="side" class:stack={past && take}>
 		{#if editable}<button type="button" class="pen" aria-label="Edit {event.title}" title="Edit this event’s details" on:click={() => editing.set(event)}><i class="fa-solid fa-pen" aria-hidden="true"></i></button>{#if event.kind === 'meeting'}<button type="button" class="pen bin" aria-label="Delete {event.title}" title="Delete this meeting. You are asked to confirm." on:click={() => deleteMeeting(event)}><i class="fa-solid fa-trash" aria-hidden="true"></i></button>{/if}{/if}
 		{#if sections.length}
-			<span class="p-small state" class:p-ok={mine && !mine.waiting} class:p-muted={!mine || !!mine.waiting}>{mine ? (mine.waiting ? `Waiting, ${mine.section.name}` : mine.section.name) : ''}</span>
+			{#if mine}<span class="p-small state" class:p-ok={!mine.waiting} class:p-muted={!!mine.waiting}>{mine.waiting ? `Waiting, ${mine.section.name}` : mine.section.name}</span>{/if}
 			{#if !past}<button type="button" class="p-btn small" class:primary={!mine} aria-expanded={open} title="See the sections and register for one" on:click={() => (open = !open)}>{mine ? 'Change' : 'Register'}</button>{/if}
 		{:else if event.url && !past}
 			<a class="p-btn small" href={event.url} target="_blank" rel="noopener" title="Opens the event’s {host || 'RSVP'} page">RSVP{host ? ` on ${host}` : ''}</a>
@@ -147,10 +138,7 @@
 <style>
 	.topics { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
 	.going { display: flex; align-items: center; gap: 4px 8px; margin-top: 6px; flex-wrap: wrap; }
-	.chip { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 4px; font-size: 11.5px; line-height: 1.5; color: var(--maia-ink); background: color-mix(in srgb, var(--maia-accent) 22%, transparent); vertical-align: 1px; }
 	.event { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px; align-items: start; }
-	.event.bare { grid-template-columns: minmax(0, 1fr) auto; }
-	.event.bare .sections { grid-column: 1 / -1; }
 	.lead { font-size: 12.5px; color: var(--maia-muted); padding-top: 2px; white-space: nowrap; }
 	.date { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; padding-top: 0; }
 	.date span { font-size: 12px; }
@@ -166,7 +154,6 @@
 	.said { display: inline-flex; align-items: center; gap: 5px; }
 	.said i { font-size: 11px; }
 	.talk { max-width: 640px; grid-column: 2 / -1; padding: 6px 0 4px; }
-	.bare .talk { grid-column: 1 / -1; }
 	.description { margin-top: 2px; }
 	.readings li { display: list-item; }
 	.readings { margin: 4px 0 0; padding-left: 18px; list-style: decimal; display: flex; flex-direction: column; gap: 2px; }
@@ -179,7 +166,7 @@
 		.stack .state { grid-area: 2 / 1 / 3 / 4; }
 	}
 	.take i { margin-right: 2px; }
-	.pen { width: 26px; height: 26px; border-radius: 6px; font-size: 12px; color: var(--maia-muted); opacity: 0; transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease; }
+	.pen { width: 26px; height: 26px; border-radius: var(--p-radius); font-size: 12px; color: var(--maia-muted); opacity: 0; transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease; }
 	.event:hover .pen, .pen:focus-visible { opacity: 1; }
 	.pen:hover { background: var(--p-hover); color: var(--maia-ink); }
 	.bin { margin-left: -6px; }
@@ -187,7 +174,7 @@
 	@media (hover: none) { .pen { opacity: 1; } }
 	/* A meeting's sections open under it: who is in each, and how full it is. */
 	.sections { grid-column: 2 / -1; list-style: none; margin: 4px 0 2px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-	.sections li { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--maia-ink) 4%, transparent); border: 1px solid transparent; transition: border-color 180ms ease, background-color 180ms ease; }
+	.sections li { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 8px 10px; border-radius: var(--p-radius); background: color-mix(in srgb, var(--maia-ink) 4%, transparent); border: 1px solid transparent; transition: border-color 180ms ease, background-color 180ms ease; }
 	.sections li.here { border-color: color-mix(in srgb, var(--maia-accent) 55%, transparent); background: color-mix(in srgb, var(--maia-accent) 9%, transparent); }
 	.name { display: flex; flex-direction: column; line-height: 1.3; min-width: 0; }
 	.name strong { font-weight: 600; }
@@ -199,9 +186,7 @@
 	/* In a narrow box (a phone, home's side column) the RSVP or check-in goes under the details,
 	   so the title and details get the full width. */
 	.fit { container-type: inline-size; }
-	@container (max-width: 480px) { .event { grid-template-columns: 44px minmax(0, 1fr); row-gap: 6px; } .event > .side, .event > .state { grid-column: 2; justify-self: start; } .side .pen { order: 2; } .event.bare:not(.chips) { grid-template-columns: minmax(0, 1fr); } .event.bare:not(.chips) > .side, .event.bare:not(.chips) > .state { grid-column: 1; } .event.chips > .side, .event.chips > .state { grid-column: 2; justify-self: end; } }
-	/* Home's list keeps the button beside the title until the row is phone-narrow. */
-	@container (max-width: 340px) { .event.bare.chips { grid-template-columns: minmax(0, 1fr); } .event.bare.chips > .side, .event.bare.chips > .state { grid-column: 1; justify-self: start; } }
+	@container (max-width: 480px) { .event { grid-template-columns: 44px minmax(0, 1fr); row-gap: 6px; } .event > .side, .event > .state { grid-column: 2; justify-self: start; } .side .pen { order: 2; } }
 	.past .date strong { color: var(--maia-muted); }
 	.event :global(.p-btn) { margin-top: 1px; }
 </style>

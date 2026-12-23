@@ -200,9 +200,9 @@
 <svelte:window on:keydown={event => event.key === 'Escape' && cancel()} on:blur={cancel} />
 
 <div class="p-page wide">
+	<a class="p-back" href="/portal/meet/">Meetups</a>
 	<div class="p-head">
 		<div>
-			<p><a class="p-link" href="/portal/meet/">Meetups</a></p>
 			<h1>When you can meet<PageHelp /></h1>
 		</div>
 		<a title="Go back to Meetups. Your times are already saved." class="p-btn primary" href="/portal/meet/">Done</a>
@@ -298,7 +298,7 @@
 	.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 	.brushes { display: flex; flex-wrap: wrap; gap: 8px; }
 	.brush {
-		display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 8px;
+		display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: var(--p-radius);
 		border: 1px solid var(--maia-border); font-weight: 600; font-size: 14px; transition: border-color 140ms ease, background-color 140ms ease;
 	}
 	.brush:hover { border-color: color-mix(in srgb, var(--fill) 60%, var(--maia-border)); }
@@ -332,7 +332,7 @@
 	/* Marked times: soft fills that join into rounded blocks, inset from the lines so each day reads as a column. */
 	.cell.office, .cell.campus, .cell.flexible { border-top-color: transparent; }
 	.cell.office::before, .cell.campus::before, .cell.flexible::before {
-		content: ''; position: absolute; inset: 1px 3px; border-radius: 6px;
+		content: ''; position: absolute; inset: 1px 3px; border-radius: var(--p-radius);
 		/* Solid (mixed with the card), so where cells join the fills overlap without a seam. */
 		background: color-mix(in srgb, var(--fill) 30%, var(--maia-card)); border: 1px solid color-mix(in srgb, var(--fill) 70%, var(--maia-card));
 		transition: border-radius 120ms ease, background-color 120ms ease;
@@ -350,7 +350,7 @@
 	.erasing .cell.sweep { background: color-mix(in srgb, var(--p-bad) 8%, transparent); }
 	.grid.dragging { cursor: crosshair; }
 	.chip {
-		position: absolute; z-index: 5; transform: translate(-50%, 6px); padding: 4px 9px; border-radius: 6px; white-space: nowrap; pointer-events: none;
+		position: absolute; z-index: 5; transform: translate(-50%, 6px); padding: 4px 9px; border-radius: var(--p-radius); white-space: nowrap; pointer-events: none;
 		font-size: 12px; font-weight: 600; color: var(--maia-ink); background: var(--maia-card); border: 1px solid var(--maia-border);
 		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
 	}

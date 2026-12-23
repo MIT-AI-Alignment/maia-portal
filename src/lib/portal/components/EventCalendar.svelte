@@ -53,7 +53,7 @@
 	const about = (event: PortalEvent) => [event.title, [time(event.start), placeName(event.location)].filter(Boolean).join(', ')].filter(Boolean).join('\n');
 </script>
 
-<div class="views" role="group" aria-label="Events to list">
+<div class="p-seg views" role="group" aria-label="Events to list">
 	{#each VIEWS as [key, label]}<button type="button" aria-pressed={view === key && !picked} on:click={() => show(key)}>{label}</button>{/each}
 </div>
 <div class="bar">
@@ -87,24 +87,21 @@
 </div>
 
 <style>
-	.views { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin: 12px 12px 0; padding: 2px; border: 1px solid var(--maia-border); border-radius: 6px; }
-	.views button { height: 28px; border-radius: 4px; font-size: 13px; color: var(--maia-muted); transition: background-color 140ms ease, color 140ms ease; }
-	.views button:hover { color: var(--maia-ink); }
-	.views button[aria-pressed='true'] { color: var(--maia-ink); font-weight: 600; background: var(--p-mark); }
+	.views { margin: 12px 12px 0; }
 	.bar { display: flex; align-items: center; padding: 10px 8px 6px 18px; }
 	.bar h2 { margin-right: auto; }
 	.grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 2px; padding: 0 12px; }
 	.grid:not(.head) { padding-bottom: 12px; }
 	.head span { padding-bottom: 4px; font-size: 11.5px; text-align: center; color: var(--maia-muted); }
-	.cell { display: flex; flex-direction: column; align-items: center; gap: 3px; height: 40px; padding-top: 4px; border-radius: 6px; transition: background-color 140ms ease; }
+	.cell { display: flex; flex-direction: column; align-items: center; gap: 3px; height: 40px; padding-top: 4px; border-radius: var(--p-radius); transition: background-color 140ms ease; }
 	.cell:hover { background: var(--p-hover); }
 	/* The week listed is one band across the month. */
 	.cell.marked { border-radius: 0; background: var(--p-mark); }
-	.cell.marked:nth-child(7n + 1) { border-radius: 6px 0 0 6px; }
-	.cell.marked:nth-child(7n) { border-radius: 0 6px 6px 0; }
+	.cell.marked:nth-child(7n + 1) { border-radius: var(--p-radius) 0 0 var(--p-radius); }
+	.cell.marked:nth-child(7n) { border-radius: 0 var(--p-radius) var(--p-radius) 0; }
 	.cell.selected { background: var(--p-mark-strong); }
 	.out .number, .out .dots { opacity: 0.4; }
-	.number { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 22px; border-radius: 5px; font-size: 13px; }
+	.number { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 22px; border-radius: var(--p-radius); font-size: 13px; }
 	.today .number { background: var(--maia-action); color: #fff; opacity: 1; }
 	.dots { display: flex; gap: 3px; height: 5px; }
 	.dots span { width: 5px; height: 5px; border-radius: 50%; background: var(--maia-muted); }

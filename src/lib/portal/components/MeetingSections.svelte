@@ -36,7 +36,7 @@
 	.heads { font-size: 12px; color: var(--maia-muted); }
 	.heads span { padding-left: 2px; }
 	.p-input { min-height: 32px; padding: 4px 8px; }
-	.drop { width: 28px; height: 28px; border-radius: 6px; color: var(--maia-muted); }
+	.drop { width: 28px; height: 28px; border-radius: var(--p-radius); color: var(--maia-muted); }
 	.drop:hover:not(:disabled) { background: var(--p-hover); color: var(--p-bad); }
 	.drop:disabled { opacity: 0.3; }
 	@container (max-width: 500px) { .heads { display: none; } li, li.campus { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 28px; } .drop { grid-area: 1 / 3; } }

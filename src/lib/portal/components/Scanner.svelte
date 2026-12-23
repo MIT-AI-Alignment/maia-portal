@@ -218,16 +218,16 @@
 
 <style>
 	.sheet { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; background: rgba(10, 8, 16, 0.5); }
-	.scanner { width: min(920px, 100%); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: 12px; background: var(--maia-card); border: 1px solid var(--maia-border); overflow: auto; }
+	.scanner { width: min(920px, 100%); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: var(--p-radius); background: var(--maia-card); border: 1px solid var(--maia-border); overflow: auto; }
 	header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 	h2 { margin: 0; font-size: 1.1rem; }
 	h3 { margin: 6px 0 0; font-size: 0.9rem; font-weight: 600; }
 	.body { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; }
-	.camera { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: #0c0b10; }
+	.camera { position: relative; aspect-ratio: 1; border-radius: var(--p-radius); overflow: hidden; background: #0c0b10; }
 	video { width: 100%; height: 100%; object-fit: cover; display: block; }
 	video.hidden { display: none; }
 	.placeholder { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; margin: 0; text-align: center; color: #c9c6d2; }
-	.frame { position: absolute; inset: 18%; border: 2px solid rgba(255, 255, 255, 0.7); border-radius: 12px; pointer-events: none; }
+	.frame { position: absolute; inset: 18%; border: 2px solid rgba(255, 255, 255, 0.7); border-radius: var(--p-radius); pointer-events: none; }
 
 	.result { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 20px; text-align: center; color: #fff; animation: fade 160ms ease-out; }
 	.result strong { font-size: 1.35rem; font-weight: 600; }

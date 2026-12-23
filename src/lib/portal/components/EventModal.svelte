@@ -135,7 +135,7 @@
 			{/if}
 			<label class="p-field wide"><span>Description</span><textarea class="p-input" bind:value={draft.description} maxlength="2000"></textarea></label>
 			<label class="invite wide" title="Each person gets an email invitation they can accept into their own calendar, and an update or cancellation if this changes.">
-				<input type="checkbox" bind:checked={draft.invite} />
+				<input class="p-check" type="checkbox" bind:checked={draft.invite} />
 				<span>{toAll ? `Send a calendar invite to ${everyone} (${reach})` : `Send a calendar invite to everyone on ${chosen?.name ?? 'the project'}`}<span class="p-small p-muted">They answer in Google Calendar, Outlook or Apple Calendar. Changes and cancellations follow.</span></span>
 			</label>
 		</div>
@@ -153,7 +153,7 @@
 	.veil { position: fixed; inset: 0; z-index: 80; background: rgba(10, 8, 16, 0.5); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
 	.modal {
 		position: fixed; z-index: 81; left: 50%; top: 50%; translate: -50% -50%; width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; padding: 20px 22px;
-		border-radius: 12px; border: 1px solid color-mix(in srgb, var(--maia-ink) 14%, transparent);
+		border-radius: var(--p-radius); border: 1px solid color-mix(in srgb, var(--maia-ink) 14%, transparent);
 		background: color-mix(in srgb, var(--maia-card) 88%, transparent); backdrop-filter: blur(18px) saturate(1.6); -webkit-backdrop-filter: blur(18px) saturate(1.6);
 		box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 18%, transparent), 0 8px 28px rgba(0, 0, 0, 0.28);
 	}
@@ -163,7 +163,7 @@
 	.when { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 12px; }
 	textarea.p-input { min-height: 70px; }
 	.invite { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; font-size: 14px; }
-	.invite input { margin-top: 3px; accent-color: var(--maia-accent); }
+	.invite input { margin-top: 2px; }
 	.invite > span { display: flex; flex-direction: column; gap: 2px; }
 	.go { display: flex; align-items: center; gap: 8px; margin-top: 18px; }
 	.gap { flex: 1; }

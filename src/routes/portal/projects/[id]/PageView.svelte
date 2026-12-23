@@ -288,7 +288,7 @@
 										{#if item.type === 'choice'}<input class="p-input" value={(item.options ?? []).join(', ')} on:change={event => reoption(item, event)} aria-label="Options for {item.name}, separated by commas" />{/if}
 										<span class="meta p-small p-muted">
 											<span>{COLUMN_TYPES[item.type]}</span>
-											<label class="tick"><input type="checkbox" checked={!!item.required} on:change={event => require(item, event)} /> Required</label>
+											<label class="tick"><input class="p-check" type="checkbox" checked={!!item.required} on:change={event => require(item, event)} /> Required</label>
 										</span>
 									</div>
 									<button type="button" class="x" aria-label="Remove {item.name}" title="Remove question" on:click={() => removeColumn(project.id, page.id, item.id)}><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
@@ -301,7 +301,7 @@
 							<input class="p-input" bind:value={column.name} required maxlength="60" placeholder="New question" aria-label="New question" />
 							<Select value={column.type} label="Kind of answer" options={TYPES} on:change={event => pickType(event.detail)} />
 							{#if column.type === 'choice'}<input class="p-input wide" bind:value={column.options} required placeholder="Options, separated by commas" aria-label="Options" />{/if}
-							<label class="tick p-small"><input type="checkbox" bind:checked={column.required} /> Required</label>
+							<label class="tick p-small"><input class="p-check" type="checkbox" bind:checked={column.required} /> Required</label>
 							<button title="Add a question to this form" type="submit" class="p-btn">Add question</button>
 						</form>
 						{#if problem && !sent}<p class="p-error" role="alert">{problem}</p>{/if}
@@ -322,7 +322,7 @@
 						{#if page.body}<p class="intro text">{page.body}</p>{/if}
 						{#each page.columns as item (item.id)}
 							{#if item.type === 'check'}
-								<label class="tick"><input type="checkbox" checked={answers[item.id] === true} required={item.required} on:change={event => answer(item, event)} /> {item.name}{#if item.required}<span class="p-small p-muted">Required</span>{/if}</label>
+								<label class="tick"><input class="p-check" type="checkbox" checked={answers[item.id] === true} required={item.required} on:change={event => answer(item, event)} /> {item.name}{#if item.required}<span class="p-small p-muted">Required</span>{/if}</label>
 							{:else if item.type === 'choice'}
 								<div class="p-field"><span>{item.name}{#if item.required}<span class="p-small p-muted req">Required</span>{/if}</span>
 									<Select value={String(answers[item.id] ?? '')} label={item.name} options={(item.options ?? []).map(option => ({ value: option, label: option }))} on:change={event => answerChoice(item, event.detail)} />
@@ -407,7 +407,7 @@
 									<td class:n={item.type === 'number'}>
 										{#if edit && !form}
 											{#if item.type === 'check'}
-												<input type="checkbox" checked={row.cells[item.id] === true} on:change={event => write(row.id, item, event)} aria-label={item.name} />
+												<input class="p-check" type="checkbox" checked={row.cells[item.id] === true} on:change={event => write(row.id, item, event)} aria-label={item.name} />
 											{:else if item.type === 'choice'}
 												<Select small value={String(row.cells[item.id] ?? '')} placeholder="" label={item.name} options={(item.options ?? []).map(option => ({ value: option, label: option }))} on:change={event => choose(row.id, item, event.detail)} />
 											{:else if item.type === 'long'}
@@ -450,7 +450,7 @@
 
 <style>
 	.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-	.title { flex: 1; min-width: 180px; margin: 0; font-size: 18px; font-weight: 600; color: var(--maia-ink); background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 4px 8px; margin-left: -9px; font-family: inherit; }
+	.title { flex: 1; min-width: 180px; margin: 0; font-size: 18px; font-weight: 600; color: var(--maia-ink); background: transparent; border: 1px solid transparent; border-radius: var(--p-radius); padding: 4px 8px; margin-left: -9px; font-family: inherit; }
 	input.title:hover { border-color: var(--maia-border); }
 	input.title:focus { outline: none; border-color: var(--maia-accent); background: var(--maia-canvas); }
 	.danger { background: var(--p-bad); border-color: var(--p-bad); color: #fff; }
@@ -466,7 +466,6 @@
 	.intro { margin: 0; }
 	.req { margin-left: 8px; font-weight: 400; }
 	.tick { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
-	.tick input, td input[type='checkbox'] { accent-color: var(--maia-accent); width: 16px; height: 16px; }
 	.acts { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 	.find { width: 160px; height: 30px; padding: 4px 10px; font-size: 14px; }
 	.setup { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }

@@ -150,9 +150,9 @@
 							{@const other = $peopleById.get(meeting.a === person.id ? meeting.b : meeting.a)}
 							<li>
 								<div class="meeting">
-									<Avatar name={other?.name ?? '?'} />
+									<Avatar peek={!!other} id={other?.id} name={other?.name ?? '?'} />
 									<div class="body">
-										<div><strong>{other?.name}</strong> {#if other}<RoleTag role={other.role} />{/if}</div>
+										<div><strong>{#if other}<Who id={other.id} />{/if}</strong> {#if other}<RoleTag role={other.role} />{/if}</div>
 										<div class="p-small p-muted">
 											{[meeting.at ? when(meeting.at) : 'No time yet', meeting.at && meeting.place, origin(meeting)].filter(Boolean).join(', ')}
 										</div>
@@ -186,9 +186,7 @@
 			{:else}
 				<p class="p-card p-empty">No one-on-ones yet.</p>
 			{/each}
-		</div>
 
-		<div class="p-stack">
 			<section class="p-card">
 				<header><h2>Group dinners</h2><span class="p-small p-muted">{dinnerCount} interested</span></header>
 				<div class="p-pad optin">
@@ -205,7 +203,7 @@
 						{#each dinner.tables as table}
 							<li class:mine={table.ids.includes(person.id)}>
 								<div class="p-small p-muted">{tableLabel(table.block)}, {table.ids.length} people</div>
-								<div>{table.ids.map(name).join(', ')}</div>
+								<div>{#each table.ids as id, i (id)}{i ? ', ' : ''}<Who {id} />{/each}</div>
 							</li>
 						{/each}
 					</ul>
@@ -237,7 +235,7 @@
 					{#if person.role !== 'fellow'}
 						<li class="bl">
 							<span class="p-small p-muted">Littles</span>
-							<span class="p-muted">{person.canBig ? 'You are open to taking a Little.' : littles.length ? 'Not taking more.' : 'You have none.'}</span>
+							<span class="p-muted">{person.canBig ? 'Open to taking a Little' : littles.length ? 'Not taking more' : 'None yet'}</span>
 							<button title="Offer to mentor a newer member, or take the offer back" type="button" class="p-btn small" aria-pressed={!!person.canBig} on:click={() => setBigLittle({ wantsBig: person.wantsBig, canBig: !person.canBig })}>
 								{person.canBig ? 'Stop offering' : 'Offer to be a Big'}
 							</button>
@@ -254,7 +252,7 @@
 						{#if bigProblem}<p class="p-error" role="alert">{bigProblem}</p>{/if}
 						{#each waiting as little (little.id)}
 							<div class="p-row">
-								<span>{little.name}</span>
+								<Who id={little.id} />
 								<Select small searchable value="" placeholder="Choose a Big" label="Big for {little.name}" options={pickPeople(offers.filter(o => o.id !== little.id))} on:change={event => give(little.id, event.detail)} />
 							</div>
 						{/each}
@@ -266,21 +264,23 @@
 					<ul class="p-list pairs families">
 						{#each families as family (family.big.id)}
 							<li>
-								<span class="half"><Avatar name={family.big.name} small /><span>{family.big.name}</span></span>
+								<span class="half"><Avatar name={family.big.name} small /><span><Who id={family.big.id} /></span></span>
 								<span class="p-muted">Big of</span>
-								<span class="littles">{family.littles.map(l => l.name).join(', ')}</span>
+								<span class="littles">{#each family.littles as little, i (little.id)}{i ? ', ' : ''}<Who id={little.id} />{/each}</span>
 							</li>
 						{/each}
 					</ul>
 				{/if}
 			</section>
 
+		</div>
+
+		<div class="p-stack">
 			<section class="p-card">
 				<header><h2>Weekly pairs</h2><span class="p-small p-muted">{optedIn} opted in</span></header>
 				<div class="p-pad optin">
 					<div>
 						<strong>{person.pairUp ? 'You are in.' : 'Get paired with someone new each week'}</strong>
-						<p class="p-small p-muted">{person.pairUp ? 'You will be matched in the next round. Pairs are posted here for everyone to see.' : 'Pairs are posted here for everyone to see.'}</p>
 					</div>
 					<button title={person.pairUp ? 'Stop being paired each week' : 'Get paired with another member each week'} type="button" class="p-btn" class:primary={!person.pairUp} aria-pressed={!!person.pairUp} on:click={() => setPairUp(!person.pairUp)}>
 						{person.pairUp ? 'Opt out' : 'Opt in'}
@@ -319,9 +319,6 @@
 							</li>
 						{/each}
 					</ul>
-					<p class="p-pad p-small p-muted note">
-						The weekly pairing and the dinner tables run by themselves once a week, on the first visit of the week. An exec can also run one now. The weekly round pairs everyone who opted in by shared free time and place, and its pairs are public. A dinner round seats everyone interested at tables on an evening they share. Organizer and member rounds pair people at random and avoid pairs from earlier rounds. With an odd number, one person sits out. Facilitator rounds give every fellow a one-on-one with a facilitator of their cohort.
-					</p>
 				</section>
 
 				<section class="p-card">
@@ -365,28 +362,25 @@
 	.families li { grid-template-columns: minmax(0, 0.8fr) auto minmax(0, 1.2fr); }
 	.littles { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
-	.days div { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0; border: 1px solid var(--maia-border); border-radius: 6px; }
+	.days div { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0; border: 1px solid var(--maia-border); border-radius: var(--p-radius); }
 	.days span { font-size: 12px; color: var(--maia-muted); }
 	.days strong { font-weight: 600; min-height: 22px; }
 	.days .none { opacity: 0.45; }
 	li.mine { background: color-mix(in srgb, var(--maia-accent) 9%, transparent); }
 	.optin { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 	.optin strong { font-weight: 600; }
-	.optin p { margin: 2px 0 0; }
 	.round { margin: 0; padding: 8px 16px; }
 	.pairs { max-height: 360px; overflow-y: auto; }
 	.pairs li { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; padding-top: 8px; padding-bottom: 8px; font-size: 14px; }
 	.pairs li.mine { background: color-mix(in srgb, var(--maia-accent) 9%, transparent); }
-	.pairs i { font-size: 11px; color: var(--maia-muted); }
 	.half { display: flex; align-items: center; gap: 8px; min-width: 0; }
 	.half span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.half:last-child { justify-content: flex-end; }
-	.note { margin: 0; }
 	@media (max-width: 520px) {
 		.slot { grid-template-columns: 1fr; margin-left: 0; }
 		.cols { grid-template-columns: 1fr; }
 	}
 	.when { margin-bottom: 20px; }
-	.meet { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; align-items: start; }
-	.meet > .p-stack { display: contents; }
+	.meet { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+	@media (max-width: 1000px) { .meet { grid-template-columns: minmax(0, 1fr); } }
 </style>

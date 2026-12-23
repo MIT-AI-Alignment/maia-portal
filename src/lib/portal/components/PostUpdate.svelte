@@ -123,7 +123,7 @@
 {/if}
 
 <style>
-	dialog { width: min(600px, calc(100vw - 24px)); max-height: calc(100dvh - 48px); margin: min(9vh, 80px) auto auto; padding: 0; overflow: hidden; border: 1px solid color-mix(in srgb, var(--maia-ink) 14%, transparent); border-radius: 16px; color: var(--maia-ink); background: var(--maia-card); box-shadow: 0 16px 48px rgb(0 0 0 / 0.4); }
+	dialog { width: min(600px, calc(100vw - 24px)); max-height: calc(100dvh - 48px); margin: min(9vh, 80px) auto auto; padding: 0; overflow: hidden; border: 1px solid color-mix(in srgb, var(--maia-ink) 14%, transparent); border-radius: var(--p-radius); color: var(--maia-ink); background: var(--maia-card); box-shadow: 0 16px 48px rgb(0 0 0 / 0.4); }
 	dialog::backdrop { background: rgb(10 8 16 / 0.6); animation: dim 180ms ease; }
 	@keyframes dim { from { opacity: 0; } }
 	form { display: flex; flex-direction: column; max-height: calc(100dvh - 50px); }
@@ -134,7 +134,7 @@
 	.write { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding: 8px 18px 4px; min-height: 0; overflow-y: auto; }
 	.write :global(.p-avatar) { width: 40px; height: 40px; font-size: 14px; }
 	.field { min-width: 0; }
-	.to { display: inline-flex; align-items: center; gap: 7px; padding: 3px 11px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--maia-accent) 60%, transparent); font-size: 13px; font-weight: 600; color: var(--maia-accent); }
+	.to { display: inline-flex; align-items: center; gap: 7px; padding: 2px 9px; border-radius: var(--p-radius); border: 1px solid color-mix(in srgb, var(--maia-accent) 60%, transparent); font-size: 13px; font-weight: 600; color: var(--maia-accent); }
 	.to i { font-size: 12px; }
 	label { display: block; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--maia-border); }
 	label span { font-size: 13px; font-weight: 600; color: var(--maia-muted); }
@@ -143,7 +143,7 @@
 	textarea:focus { outline: 0; border: 0; box-shadow: none; }
 	textarea::placeholder { color: var(--maia-muted); opacity: 1; }
 	.look { padding: 4px 18px 12px 70px; }
-	.card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; margin-top: 6px; padding: 14px; max-height: 190px; overflow-y: auto; border: 1px solid var(--maia-border); border-radius: 12px; }
+	.card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; margin-top: 6px; padding: 14px; max-height: 190px; overflow-y: auto; border: 1px solid var(--maia-border); border-radius: var(--p-radius); }
 	.card strong { font-weight: 600; }
 	.card .name { color: var(--maia-accent); }
 	.card :global(.update) { margin-top: 4px; font-size: 14.5px; }
@@ -156,7 +156,7 @@
 	.fill { stroke: var(--maia-accent); }
 	.low { color: var(--p-warn); }
 	.low .fill { stroke: var(--p-warn); }
-	.toast { position: fixed; z-index: 95; left: 50%; bottom: 104px; translate: -50% 0; display: flex; align-items: center; gap: 20px; width: max-content; max-width: calc(100vw - 32px); padding: 13px 20px; border-radius: 10px; font-weight: 600; font-size: 15px; color: #fff; background: var(--maia-action); box-shadow: 0 8px 28px rgb(0 0 0 / 0.35); }
+	.toast { position: fixed; z-index: 95; left: 50%; bottom: 104px; translate: -50% 0; display: flex; align-items: center; gap: 20px; width: max-content; max-width: calc(100vw - 32px); padding: 13px 20px; border-radius: var(--p-radius); font-weight: 600; font-size: 15px; color: #fff; background: var(--maia-action); box-shadow: 0 8px 28px rgb(0 0 0 / 0.35); }
 	.toast a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 	@media (max-width: 560px) { .look { padding-left: 18px; } form > .p-error { padding-left: 18px; } dialog { margin-top: 12px; } }
 	@media (prefers-reduced-motion: reduce) { dialog::backdrop { animation: none; } }

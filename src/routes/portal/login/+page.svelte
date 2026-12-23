@@ -142,7 +142,7 @@
 					{#if choice}
 						<div class="p-field">
 							<span id="code-by">Send the code by</span>
-							<div class="choice" role="radiogroup" aria-labelledby="code-by">
+							<div class="p-seg" role="radiogroup" aria-labelledby="code-by">
 								{#each WAYS as [way, label]}
 									<button type="button" role="radio" aria-checked={by === way} on:click={() => choose(way)}>{label}</button>
 								{/each}
@@ -223,10 +223,6 @@
 </div>
 
 <style>
-	.choice { display: flex; border: 1px solid var(--maia-border); border-radius: 6px; overflow: hidden; }
-	.choice button { flex: 1; padding: 8px 12px; font: inherit; font-size: 14px; font-weight: 600; color: var(--maia-muted); background: none; border: 0; cursor: pointer; }
-	.choice button + button { border-left: 1px solid var(--maia-border); }
-	.choice button[aria-checked='true'] { color: var(--maia-ink); background: var(--p-mark); }
 	.login { max-width: 400px; margin: 0 auto; padding: 56px 16px; display: flex; flex-direction: column; gap: 24px; }
 	.logo img { height: 40px; width: auto; }
 	.examples { display: flex; flex-direction: column; gap: 8px; }

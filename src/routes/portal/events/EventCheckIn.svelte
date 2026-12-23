@@ -79,7 +79,7 @@
 	.count { margin-left: auto; }
 	/* One small card per person, as many across as fit, as on an AISF session. */
 	.people { list-style: none; margin: 0; padding: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 10px; }
-	.people li { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px; border: 1px solid var(--maia-border); border-radius: 8px; background: var(--maia-canvas); }
+	.people li { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px; border: 1px solid var(--maia-border); border-radius: var(--p-radius); background: var(--maia-canvas); }
 	.who { display: flex; flex-direction: column; min-width: 0; }
 	.who strong { font-weight: 600; }
 	/* A photo (initials until it loads). */
@@ -93,8 +93,8 @@
 		flex: 1; height: 28px; padding: 0 10px; font-size: 13px; color: var(--maia-muted); border: 1px solid var(--maia-border); margin-left: -1px;
 		transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
 	}
-	.marks button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
-	.marks button:last-child { border-radius: 0 6px 6px 0; }
+	.marks button:first-child { border-radius: var(--p-radius) 0 0 var(--p-radius); margin-left: 0; }
+	.marks button:last-child { border-radius: 0 var(--p-radius) var(--p-radius) 0; }
 	.marks button:hover { background: var(--p-hover); color: var(--maia-ink); }
 	.marks button.on { position: relative; color: #fff; font-weight: 600; }
 	.marks .present.on { background: var(--p-ok); border-color: var(--p-ok); }

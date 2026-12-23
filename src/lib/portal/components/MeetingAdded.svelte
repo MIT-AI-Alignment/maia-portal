@@ -92,7 +92,7 @@
 	p { margin: 0; }
 	.done { font-size: 18px; color: var(--maia-ink); overflow-wrap: anywhere; }
 	.done i { margin-right: 10px; color: var(--maia-accent); }
-	.step { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--maia-border); border-radius: 10px; }
+	.step { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--maia-border); border-radius: var(--p-radius); }
 	h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
 	.row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
 	.link { flex: 1 1 160px; min-width: 0; color: var(--maia-accent); }

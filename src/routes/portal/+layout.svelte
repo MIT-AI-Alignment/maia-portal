@@ -185,7 +185,7 @@
 	type Item = { href: string; label: string; short?: string; icon: string; phone?: boolean; closed?: boolean };
 	// What each page holds, shown beside a sidebar entry on hover.
 	const ABOUT: Record<string, string> = {
-		'/portal/': 'Your next event, the two weeks after it, and what happened at MAIA lately.',
+		'/portal/': 'Your next events, and what happened at MAIA lately.',
 		'/portal/events/': 'Everything on MAIA’s calendars: talks, socials and member meetings. RSVP or register here.',
 		'/portal/forum/': 'Posts to read and discuss, polls, and forecasting questions scored on a leaderboard.',
 		'/portal/projects/': 'Your projects, where you log hours, and every other MAIA project.',

@@ -57,12 +57,12 @@
 	:global(.portal:has(> .welcome)) .p-panel { z-index: 121; }
 	.shut {
 		position: sticky; top: 0; float: right; margin: -6px -8px 0 8px; z-index: 1;
-		width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 6px;
+		width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: var(--p-radius);
 		background: var(--maia-card); color: var(--maia-muted); font-size: 15px; cursor: pointer;
 	}
 	.shut:hover { color: var(--maia-ink); background: var(--p-hover); }
 	.shut:focus-visible { outline: 2px solid var(--maia-accent); outline-offset: 1px; }
 	@media (max-width: 640px) {
-		.p-panel { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-width: none; max-height: 82vh; border-radius: 14px 14px 0 0; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+		.p-panel { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-width: none; max-height: 82vh; border-radius: var(--p-radius) var(--p-radius) 0 0; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
 	}
 </style>

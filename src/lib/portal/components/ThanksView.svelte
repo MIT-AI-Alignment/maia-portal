@@ -77,8 +77,8 @@
 
 <section class="p-card">
 	<div class="p-tabs panes" role="tablist" aria-label="Appreciation">
-		<button role="tab" type="button" aria-selected={pane === 'received'} on:click={() => (pane = 'received')}>Received ({received.length})</button>
-		<button role="tab" type="button" aria-selected={pane === 'given'} on:click={() => (pane = 'given')}>Given ({given.length})</button>
+		<button role="tab" type="button" aria-selected={pane === 'received'} on:click={() => (pane = 'received')}>Received</button>
+		<button role="tab" type="button" aria-selected={pane === 'given'} on:click={() => (pane = 'given')}>Given</button>
 	</div>
 	<ul class="p-list">
 		{#if pane === 'received'}

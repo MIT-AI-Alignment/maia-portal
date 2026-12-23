@@ -127,7 +127,7 @@
 	/* The foot sits at the bottom of every card: the numbers, and the one action. */
 	.foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; }
 	.offer {
-		height: 24px; padding: 0 10px; font-size: 12px; border-radius: 5px; color: var(--maia-ink); border: 1px solid var(--maia-border);
+		height: 24px; padding: 0 10px; font-size: 12px; border-radius: var(--p-radius); color: var(--maia-ink); border: 1px solid var(--maia-border);
 		transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
 	}
 	.offer:hover { background: var(--p-hover); border-color: var(--maia-accent); }
@@ -141,14 +141,14 @@
 		height: 22px; padding: 0 7px; font-size: 11.5px; color: var(--maia-muted); border: 1px solid var(--maia-border); margin-left: -1px;
 		transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
 	}
-	.answer button:first-child { border-radius: 5px 0 0 5px; margin-left: 0; }
-	.answer button:last-child { border-radius: 0 5px 5px 0; }
+	.answer button:first-child { border-radius: var(--p-radius) 0 0 var(--p-radius); margin-left: 0; }
+	.answer button:last-child { border-radius: 0 var(--p-radius) var(--p-radius) 0; }
 	.answer button:hover { background: var(--p-hover); color: var(--maia-ink); }
 	.answer button.on { position: relative; background: var(--p-ok); border-color: var(--p-ok); color: #fff; font-weight: 600; }
 	.answer button.no.on { background: var(--p-bad); border-color: var(--p-bad); }
 	/* Request cover sits at the foot, where others' cards have Offer cover. */
 	.request {
-		height: 24px; padding: 0 10px; font-size: 12px; border-radius: 5px; color: var(--maia-ink); border: 1px solid var(--maia-border);
+		height: 24px; padding: 0 10px; font-size: 12px; border-radius: var(--p-radius); color: var(--maia-ink); border: 1px solid var(--maia-border);
 		transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
 	}
 	.request:hover { background: var(--p-hover); border-color: var(--p-bad); }

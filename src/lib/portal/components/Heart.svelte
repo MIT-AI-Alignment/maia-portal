@@ -117,7 +117,7 @@
 
 	.who {
 		position: fixed; inset: auto; margin: 0; padding: 6px; min-width: 180px; max-width: min(300px, calc(100vw - 16px)); max-height: min(320px, calc(100vh - 16px)); overflow-y: auto;
-		border: 1px solid var(--maia-border); border-radius: 10px; background: var(--maia-card); color: var(--maia-ink); box-shadow: 0 10px 28px -12px rgb(0 0 0 / 0.45); font-size: 14px; line-height: 1.35;
+		border: 1px solid var(--maia-border); border-radius: var(--p-radius); background: var(--maia-card); color: var(--maia-ink); box-shadow: 0 10px 28px -12px rgb(0 0 0 / 0.45); font-size: 14px; line-height: 1.35;
 	}
 	.who ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 	.who li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; }
