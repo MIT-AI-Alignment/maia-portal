@@ -10,7 +10,7 @@ export const TOPICS = {
 	misuse: { label: 'Misuse', color: '#e0483e', about: 'AI in cyberattacks, bioweapons and the like' },
 	jobs: { label: 'Jobs and power', color: '#ee7420', about: 'Who gains and who loses as AI does more work' },
 	forecasting: { label: 'Forecasting', color: '#db4a9a', about: 'How soon, and how we would know' },
-	ais: { label: 'AIS', color: '#71809a', about: 'The AI safety field itself' }
+	ais: { label: 'Community', color: '#71809a', about: 'The AI safety community itself' }
 } as const;
 export type Topic = keyof typeof TOPICS;
 export const TOPIC_LIST = Object.keys(TOPICS) as Topic[];

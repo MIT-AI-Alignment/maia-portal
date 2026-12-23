@@ -400,7 +400,7 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 		if (topics.length) for (const person of d.people) {
 			const picked = topics.filter(id => person.interests?.includes(id));
 			if (!picked.length || !seesMeetings(person) || invited.includes(person.id)) continue;
-			const said = (ids: typeof topics) => list(ids.map(id => (id === 'ais' ? 'AIS' : TOPICS[id].label.toLowerCase())));
+			const said = (ids: typeof topics) => list(ids.map(id => TOPICS[id].label.toLowerCase()));
 			const readings = (event.readings ?? []).map(item => item.title);
 			add(person, {
 				key: `meeting:${event.id}:${person.id}`, kind: 'sessions', href: event.url ?? '/portal/meetings/', action: 'Register here',
