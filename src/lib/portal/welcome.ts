@@ -1,7 +1,7 @@
 // The welcome shown the first time someone opens a project or a program: what it is, where it talks and
 // keeps its files, its documents, and then the page guide. Pressing Guide on the page shows it again.
 import { slackUrl, type Database, type Person, type Project } from './model.ts';
-import { canSeeProject, channelsOf, otherPages, overviewOf, placesOf } from './projects.ts';
+import { canSeeProject, channelsOf, otherPages, overviewOf, placeLine } from './projects.ts';
 import { runsAisf } from './aisf.ts';
 import { MEETINGS_PER_MONTH, seesMeetings } from './meetings.ts';
 import { WEEKDAYS, clock } from './format.ts';
@@ -33,7 +33,7 @@ function project(d: Database, person: Person, item: Project): Space {
 	const program = item.tool === 'activity';
 	const lead = item.leadIds.includes(person.id);
 	const on = item.contributorIds.includes(person.id);
-	const role = program ? (lead ? 'You facilitate' : on ? 'You take part' : '') : lead ? 'You lead this project' : on ? `You’re on this project${item.parts?.length ? `: ${placesOf(item, person.id).join(', ').toLowerCase()}` : ''}` : '';
+	const role = program ? (lead ? 'You facilitate' : on ? 'You take part' : '') : lead ? 'You lead this project' : on ? `You’re on this project${item.parts?.length ? `: ${placeLine(item, person.id).toLowerCase()}` : ''}` : '';
 	const places: Place[] = [];
 	for (const channel of channelsOf(item)) places.push(slack(channel.name, channel.id));
 	if (item.facts?.drive) places.push({ icon: 'fa-brands fa-google-drive', title: 'Drive', detail: `${item.name} folder`, href: item.facts.drive });
@@ -47,8 +47,8 @@ function project(d: Database, person: Person, item: Project): Space {
 	const rest = notes.split(/\n{2,}/).filter((block, i) => !(i === 0 && block.trim() === item.summary.trim())).join('\n\n').trim();
 	const current = (ids: string[]) => ids.filter(id => !item.inactiveIds.includes(id));
 	const team = people([
-		...current(item.leadIds).map(id => member(d, id, program ? 'Facilitator' : placesOf(item, id).join(', '))),
-		...current(item.contributorIds).map(id => member(d, id, program ? 'Taking part' : placesOf(item, id).join(', ')))
+		...current(item.leadIds).map(id => member(d, id, program ? 'Facilitator' : placeLine(item, id))),
+		...current(item.contributorIds).map(id => member(d, id, program ? 'Taking part' : placeLine(item, id)))
 	]);
 	return { id: item.id, icon: item.icon, name: item.name, about, role, notes: rest, places: [...new Map(places.map(p => [p.href, p])).values()], people: team };
 }

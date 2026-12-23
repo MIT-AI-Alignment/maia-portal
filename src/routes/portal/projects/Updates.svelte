@@ -9,7 +9,7 @@
 	import { shortDay } from '$lib/portal/format';
 	import type { Project, Pulse } from '$lib/portal/model';
 	import { profile } from '$lib/portal/profile';
-	import { listsProject, placesOf } from '$lib/portal/projects';
+	import { listsProject, placeLine } from '$lib/portal/projects';
 	import { PULSE_FROM, halfFor, hasPulse, pulseName, pulseNow } from '$lib/portal/pulse';
 	import { db, me, peopleById } from '$lib/portal/store';
 
@@ -17,7 +17,7 @@
 	/** The faces on a card: the project's leads, then its contributors. */
 	const FACES = 9;
 	const faces = (project: Project) => [...new Set([...project.leadIds, ...project.contributorIds])].map(id => ({
-		id, name: $peopleById.get(id)?.name ?? 'Someone', role: project.leadIds.includes(id) ? 'lead' : 'contributor', places: placesOf(project, id).join(', ').toLowerCase()
+		id, name: $peopleById.get(id)?.name ?? 'Someone', role: project.leadIds.includes(id) ? 'lead' : 'contributor', places: placeLine(project, id).toLowerCase()
 	}));
 	function peek(event: MouseEvent, id: string) {
 		const box = (event.currentTarget as HTMLElement).getBoundingClientRect();

@@ -16,11 +16,14 @@ export const editsEntry = (project: Project, person: Person, entry: LogEntry) =>
 /** What a heart on logged work is kept under. */
 export const heartOf = (project: Project, entry: Pick<LogEntry, 'id'>) => `log:${project.id}/${entry.id}`;
 
-/** Someone's roles on a project, in words: "Lead", "Curriculum", or "Contributor" with neither. */
+/** Someone's roles on a project: "Lead" alone, since a lead does what every role does, else the roles they hold, or "Contributor" with none. */
 export function placesOf(project: Project, personId: string): string[] {
-	const held = [...(project.leadIds.includes(personId) ? ['Lead'] : []), ...(project.parts ?? []).filter(part => part.personIds.includes(personId)).map(part => part.name)];
+	if (project.leadIds.includes(personId)) return ['Lead'];
+	const held = (project.parts ?? []).filter(part => part.personIds.includes(personId)).map(part => part.name);
 	return held.length ? held : onProject(project, personId) ? ['Contributor'] : [];
 }
+/** Those roles in one line: "Facilitator & Curriculum". */
+export const placeLine = (project: Project, personId: string) => placesOf(project, personId).join(' & ');
 /** The same person off every role, for when they leave. */
 export const withoutParts = (project: Project, personId: string): Pick<Project, 'parts'> =>
 	project.parts ? { parts: project.parts.map(part => ({ ...part, personIds: part.personIds.filter(id => id !== personId) })) } : {};
