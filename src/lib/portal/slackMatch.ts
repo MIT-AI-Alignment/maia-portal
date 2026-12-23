@@ -1,7 +1,8 @@
 // Which Slack account belongs to someone on the roster. The roster holds MIT addresses and many people joined
-// Slack with another one, so the address alone misses them. A sign-in code goes to whoever this names, so a
-// match is only made when it can be one person: the same address, or the same full name held by exactly one
-// person on the roster and exactly one account in Slack. Anything less certain is left for a person to settle.
+// Slack with another one, so the address alone misses them. A match by name is only good for a profile photo
+// (server/portal/photos.ts): sign-in codes and messages go by address (server/portal/slackPeople.ts). A match is
+// only made when it can be one person: the same address, or the same full name held by exactly one person on the
+// roster and exactly one account in Slack. Anything less certain is left for a person to settle.
 
 export type SlackMember = { id: string; email?: string; names: string[] };
 

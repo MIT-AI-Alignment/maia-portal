@@ -22,7 +22,7 @@ project.pages = [...project.pages, { id: 'pl', title: 'Leads only', kind: 'notes
 const on = all.people.find(p => p.id === project.contributorIds[0]);
 
 const DM = { id: 'D1', dm: true };
-const EXEC = { id: 'G1', name: 'exec-fall-26', private: true };
+const EXEC = { id: 'C0BSKQU248H', name: 'exec-fall-26', private: true };
 const TEAM = { id: 'C0000TEAM', name: 'team-one', private: true };
 const GENERAL = { id: 'C2', name: 'general', private: false };
 const ask = (person, channel, what, name) => {
@@ -46,7 +46,7 @@ test('where a question is asked decides what may be said', () => {
 	assert.equal(scopeOf(all, exec, EXEC).kind, 'exec');
 	assert.equal(scopeOf(all, fellow, EXEC).kind, 'public', 'only exec get exec answers in the exec channel');
 	assert.equal(scopeOf(all, exec, { ...EXEC, private: false }).kind, 'public', 'a public channel is never exec');
-	assert.equal(scopeOf(all, exec, { ...EXEC, name: 'executive-fans' }).kind, 'public');
+	assert.equal(scopeOf(all, exec, { ...EXEC, id: 'G1' }).kind, 'public', 'a channel is known by its id, not its name');
 	assert.deepEqual(scopeOf(all, exec, TEAM), { kind: 'project', ids: [project.id], open: false });
 	assert.equal(scopeOf(all, exec, GENERAL).kind, 'public');
 	assert.equal(scopeOf(all, undefined, TEAM).kind, 'public');
