@@ -183,10 +183,10 @@
 	.notes { padding: 4px 12px 14px; }
 	.notes h3 { font-size: 14px; margin: 0 0 8px; }
 	.notes ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-	.notes li { display: grid; grid-template-columns: 180px minmax(0, 1fr); align-items: start; gap: 12px; }
-	.notes label { padding-top: 6px; font-size: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.notes li { display: grid; grid-template-columns: 180px minmax(0, 1fr); align-items: center; gap: 12px; }
+	.notes label { font-size: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.notes textarea { font-size: 13px; padding: 5px 8px; min-height: 32px; resize: vertical; field-sizing: content; }
-	@media (max-width: 640px) { .notes li { grid-template-columns: 1fr; gap: 2px; } .notes label { padding-top: 0; } }
+	@media (max-width: 640px) { .notes li { grid-template-columns: 1fr; gap: 2px; } }
 	/* Away at another session: shown so nobody wonders where they are, with nothing to press. */
 	.away { color: var(--maia-muted); opacity: 0.6; border-style: dashed; }
 	.away .who strong { font-weight: 400; }
@@ -208,7 +208,7 @@
 	.marks .absent.on { background: var(--p-bad); border-color: var(--p-bad); }
 	:global(.dark) .marks button.on { color: #14121a; }
 	.fac { display: flex; align-items: center; gap: 12px; }
-	.fac .grow { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+	.fac .grow { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
 	.fac strong { font-weight: 600; }
 	.facts { display: flex; flex-wrap: wrap; gap: 10px 32px; margin: 0; font-size: 14px; }
 	.facts dt { font-size: 13px; color: var(--maia-muted); }

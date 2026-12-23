@@ -43,7 +43,7 @@
 
 <style>
 	.ledger { list-style: none; margin: 0; padding: 12px 16px 14px; font-size: 15px; line-height: 1.5; color: color-mix(in srgb, var(--maia-ink) 72%, transparent); display: flex; flex-direction: column; gap: 9px; }
-	.ledger li { display: flex; align-items: baseline; gap: 12px; animation: rise 320ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; animation-delay: calc(var(--i) * 18ms); }
+	.ledger li { display: flex; align-items: center; gap: 12px; animation: rise 320ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; animation-delay: calc(var(--i) * 18ms); }
 	.when { flex: none; width: var(--dates); font-size: 13px; font-weight: 600; color: var(--maia-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 	.what { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 	.where { margin-left: 8px; font-size: 13px; color: var(--maia-muted); white-space: nowrap; }

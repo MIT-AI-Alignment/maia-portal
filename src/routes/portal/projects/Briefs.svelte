@@ -89,7 +89,7 @@
 
 <style>
 	section { margin-bottom: 32px; }
-	header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 12px; }
+	header { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 12px; }
 	h2 { margin: 0; font-size: 18px; }
 	header p { margin: 0; }
 	header a:hover { color: var(--maia-accent); }

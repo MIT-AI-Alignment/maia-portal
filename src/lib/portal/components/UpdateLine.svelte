@@ -53,7 +53,7 @@
 </li>
 
 <style>
-	li { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; }
+	li { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
 	li + :global(li) { border-top: 1px solid var(--maia-border); }
 	.what { flex: 1; min-width: 0; }
 	.head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 24px; }

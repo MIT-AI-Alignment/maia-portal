@@ -110,7 +110,7 @@
 	.card.open { border-color: color-mix(in srgb, var(--maia-accent) 50%, var(--maia-border)); }
 	.head { width: 100%; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; text-align: left; color: var(--maia-ink); border-radius: inherit; }
 	.head:hover { background: var(--p-hover); }
-	.top { display: flex; align-items: baseline; gap: 8px; }
+	.top { display: flex; align-items: center; gap: 8px; }
 	.top strong { font-weight: 650; font-size: 15px; }
 	.twist { margin-left: auto; font-size: 10px; color: var(--maia-muted); transition: transform 160ms ease; }
 	.twist.on { transform: rotate(180deg); }

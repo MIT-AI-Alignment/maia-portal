@@ -556,7 +556,7 @@
 <style>
 	/* The exec tally spans the card: every exec gets an equal share of the width, centred in it. */
 	.tally { display: flex; flex-wrap: wrap; gap: 10px 0; padding: 12px 6px; margin-bottom: 12px; }
-	.tally > div { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 6px; padding: 0 8px; border-left: 1px solid var(--maia-border); overflow-wrap: anywhere; }
+	.tally > div { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 6px; padding: 0 8px; border-left: 1px solid var(--maia-border); overflow-wrap: anywhere; }
 	.tally > div:first-child { border-left: 0; }
 	.tally strong { font-variant-numeric: tabular-nums; }
 	.tally .characters { flex-basis: 100%; text-align: center; font-variant-numeric: tabular-nums; }
@@ -620,7 +620,7 @@
 	h4 { margin: 14px 0 4px; font-size: 13px; color: var(--maia-muted); font-weight: 600; }
 	.box p { margin: 0 0 6px; }
 	.box p:last-child { margin-bottom: 0; }
-	.stage { display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 14px 16px 6px; }
+	.stage { display: flex; align-items: center; gap: 8px; margin: 0; padding: 14px 16px 6px; }
 	.stage:first-of-type { border-top: 0; }
 	.stage span { font-weight: 400; margin: 0; }
 	.among { color: var(--maia-muted); margin-bottom: 10px !important; }

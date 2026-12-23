@@ -219,7 +219,7 @@
 <style>
 	.sheet { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; background: rgba(10, 8, 16, 0.5); }
 	.scanner { width: min(920px, 100%); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: var(--p-radius); background: var(--maia-card); border: 1px solid var(--maia-border); overflow: auto; }
-	header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+	header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 	h2 { margin: 0; font-size: 1.1rem; }
 	h3 { margin: 6px 0 0; font-size: 0.9rem; font-weight: 600; }
 	.body { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; }

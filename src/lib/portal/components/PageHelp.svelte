@@ -69,7 +69,7 @@
 <style>
 	/* Sits inside an h1, so it sets its own type rather than inheriting the title's. */
 	.p-help {
-		position: relative; display: inline-flex; vertical-align: middle; margin-left: 10px;
+		position: relative; display: inline-flex; vertical-align: middle; top: -3px; margin-left: 10px;
 		font-family: var(--p-body-font, inherit); font-size: 13px; font-weight: 400; line-height: 1.45; letter-spacing: 0; text-transform: none;
 	}
 	.q {

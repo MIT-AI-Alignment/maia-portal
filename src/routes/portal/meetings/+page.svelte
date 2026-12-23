@@ -125,7 +125,7 @@
 </div>
 
 <style>
-	.count { display: flex; align-items: baseline; gap: 8px; padding: 14px 16px 6px; }
+	.count { display: flex; align-items: center; gap: 8px; padding: 14px 16px 6px; }
 	.count strong { font-size: 34px; font-weight: 600; line-height: 1; }
 	.pips { display: inline-flex; align-items: center; gap: 5px; }
 	.pips.big { margin-left: auto; gap: 8px; align-self: center; }

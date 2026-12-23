@@ -200,7 +200,7 @@
 	.words { min-width: 0; padding: 14px 16px; }
 
 	/* The same for every item: what it is and when, then its title. */
-	.kind { display: flex; align-items: baseline; gap: 8px; font-size: 13px; font-weight: 600; line-height: 1.35; color: var(--maia-accent); }
+	.kind { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; line-height: 1.35; color: var(--maia-accent); }
 	.kind i { width: 16px; font-size: 13px; text-align: center; }
 	.kind time { flex: none; margin-left: auto; font-size: 13px; font-weight: 400; color: var(--maia-muted); }
 	/* Set like a post's title on the forum or a project's on its card. */

@@ -162,8 +162,7 @@
 	.wide { grid-column: 1 / -1; }
 	.when { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 12px; }
 	textarea.p-input { min-height: 70px; }
-	.invite { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; font-size: 14px; }
-	.invite input { margin-top: 2px; }
+	.invite { display: flex; gap: 10px; align-items: center; cursor: pointer; font-size: 14px; }
 	.invite > span { display: flex; flex-direction: column; gap: 2px; }
 	.go { display: flex; align-items: center; gap: 8px; margin-top: 18px; }
 	.gap { flex: 1; }

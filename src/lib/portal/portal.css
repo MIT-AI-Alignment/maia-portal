@@ -124,10 +124,9 @@
 .portal h1 { font-size: 22px; font-weight: 650; letter-spacing: -0.02em; margin: 0; }
 .portal h2 { font-size: 15px; font-weight: 650; margin: 0; }
 .portal h3 { font-size: 14px; font-weight: 650; margin: 0; }
-.portal .p-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.portal .p-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
 .portal .p-head p { margin: 4px 0 0; }
 /* Buttons sit level with the title, whether or not a line follows it. */
-.portal .p-head > :not(:first-child) { margin-top: 5px; }
 .portal .p-muted { color: var(--maia-muted); }
 .portal .p-small { font-size: 13px; }
 /* Numbers share the text face, with digits of equal width so columns line up. */

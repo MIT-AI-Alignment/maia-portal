@@ -99,11 +99,11 @@
 
 	.home { display: flex; flex-direction: column; gap: 32px; }
 	.upcoming { display: flex; flex-direction: column; gap: 12px; }
-	.top-line { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+	.top-line { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 	.none { margin: 0; color: var(--maia-muted); }
 
 	/* Laid out as an event's row is, so the dates and the buttons line up. */
-	.due { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px; align-items: start; }
+	.due { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
 	.date { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
 	.date span { font-size: 12px; color: var(--maia-muted); }
 	.date strong { font-size: 18px; font-weight: 600; }

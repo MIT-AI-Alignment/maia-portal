@@ -113,7 +113,7 @@
 	.board { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); grid-auto-rows: 1fr; gap: 12px; }
 	.card { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 0; min-width: 0; }
 	.card.mine { border-color: var(--maia-accent); }
-	.top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+	.top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 	.name { font-weight: 650; font-size: 15px; color: var(--maia-ink); }
 	.name:hover { color: var(--maia-accent); text-decoration: underline; }
 	.room { margin: 0; }
