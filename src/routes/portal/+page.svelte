@@ -9,7 +9,8 @@
 	import type { PortalEvent } from '$lib/portal/model';
 	import { scheduleFor } from '$lib/portal/schedule';
 	import { dayNumber, longDay, monthShort, shortDay, time } from '$lib/portal/format';
-	import { postsOpen, withoutLoose } from '$lib/portal/opening';
+	import { insider, postsOpen, withoutLoose } from '$lib/portal/opening';
+	import { pulseEvents } from '$lib/portal/pulse';
 	import { isMeeting } from '$lib/portal/meetings';
 	import Feed from '$lib/portal/components/Feed.svelte';
 	import { coming, dues } from '$lib/portal/home';
@@ -24,7 +25,9 @@
 	$: schedule = scheduleFor($db, person, data.calendar);
 	$: forum = postsOpen(person);
 
-	$: stops = coming(schedule.filter(event => event.source !== 'updates'), dues(withoutLoose($db), person, [], forum, now).dated, now);
+	// The next day Biweekly Briefs are due is on the list too, for everyone who sees projects, as on Events.
+	$: briefs = insider(person) ? pulseEvents($db.projects, person, now).slice(0, 1) : [];
+	$: stops = coming([...schedule, ...briefs].sort((a, b) => a.start.localeCompare(b.start)), dues(withoutLoose($db), person, [], forum, now).dated, now);
 	// Checking in by code is for AISF sessions and member meetings, from an hour before until the end.
 	const codeOpen = (event: PortalEvent) => (event.source === 'aisf' || isMeeting(event)) && Date.parse(event.start) - 3600e3 <= now.getTime() && now.getTime() <= Date.parse(event.end ?? event.start);
 
