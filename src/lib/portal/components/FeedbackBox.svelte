@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Feedback on a project or an event (feedback.ts): the box to write one, then the ones this person may
+	// Feedback on a project, an event or a set of forecasts (feedback.ts): the box to write one, then the ones this person may
 	// read, newest first. The name goes with it unless Anonymous is chosen, and then it is not stored at all.
 	import { onDestroy } from 'svelte';
 	import AreaPick from './AreaPick.svelte';
@@ -12,10 +12,11 @@
 	import { heardBy, readsFeedback, removesFeedback } from '../feedback';
 	import { insider } from '../opening';
 	import { areaOf, areasOf, channelFor } from '../projects';
-	import { FEEDBACK_LENGTH, type Feedback, type Person, type PortalEvent } from '../model';
+	import { TEAM_FORUM } from '../updatesChannel';
+	import { FEEDBACK_LENGTH, can, type Feedback, type Person, type PortalEvent } from '../model';
 
-	/** The project or the event it is about. */
-	export let about: { projectId: string; event?: undefined } | { event: PortalEvent; projectId?: undefined };
+	/** The project, the event or the set of forecasts it is about. */
+	export let about: { projectId: string; event?: undefined; setId?: undefined } | { event: PortalEvent; projectId?: undefined; setId?: undefined } | { setId: string; projectId?: undefined; event?: undefined };
 	export let person: Person;
 
 	const FIRST = 5;
@@ -28,8 +29,9 @@
 	let timer: ReturnType<typeof setTimeout>;
 	onDestroy(() => clearTimeout(timer));
 
-	$: list = $db.feedback.filter(item => (about.projectId ? item.projectId === about.projectId : item.eventId === about.event?.id) && readsFeedback($db, item, person));
-	$: team = heardBy($db.projects, about);
+	$: list = $db.feedback.filter(item => (about.projectId ? item.projectId === about.projectId : about.setId ? item.setId === about.setId : item.eventId === about.event?.id) && readsFeedback($db, item, person));
+	$: team = about.setId ? undefined : heardBy($db.projects, about);
+	$: exec = can(person.role, 'approvals');
 	// On a project with areas it goes to the channel of the one it is about.
 	$: project = about.projectId ? $db.projects.find(p => p.id === about.projectId) : undefined;
 	$: areas = project ? areasOf(project) : [];
@@ -38,7 +40,7 @@
 
 	function send() {
 		const { id, title, start, audience } = about.event ?? ({} as Partial<PortalEvent>);
-		problem = leaveFeedback(about.projectId ? { projectId: about.projectId, part } : { event: { id: id!, title, start, audience } }, words, named) ?? '';
+		problem = leaveFeedback(about.projectId ? { projectId: about.projectId, part } : about.setId ? { setId: about.setId } : { event: { id: id!, title, start, audience } }, words, named) ?? '';
 		if (problem) return;
 		words = '';
 		part = undefined;
@@ -57,16 +59,17 @@
 		{#if areas.length}<AreaPick {areas} bind:value={part} name="feedback-{about.projectId}" />{/if}
 		<textarea class="p-input" aria-label="Your feedback" bind:value={words} maxlength={FEEDBACK_LENGTH} rows="2" required></textarea>
 		{#if problem}<p class="p-error" role="alert">{problem}</p>{/if}
-		{#if team && areas.length && !part}<!-- Which channel depends on the area. -->
+		{#if about.setId}<p class="p-small p-muted slack">{#if exec}Also posted on Slack in <SlackLink {...TEAM_FORUM} />{:else}Read by exec, and also posted in a private Slack channel{/if}</p>
+		{:else if team && areas.length && !part}<!-- Which channel depends on the area. -->
 		{:else if team}<p class="p-small p-muted slack">Also posted on Slack in {#if channel}<SlackLink name={channel.name} id={channel.id} />{:else}the team’s channel{/if}</p>
 		<!-- Whoever isn't sent the projects (opening.ts) can't be told which channel, only that there may be one. -->
 		{:else if !insider(person)}<p class="p-small p-muted slack">May also be posted in the team’s Slack channel</p>{/if}
 		<div class="row">
 			<div class="p-seg" role="radiogroup" aria-label="Send as">
-				<label class:on={named}><input type="radio" name="as-{about.projectId ?? about.event?.id}" value={true} bind:group={named} />Include my name</label>
-				<label class:on={!named} title="Your name is not stored anywhere, so you can’t delete it later"><input type="radio" name="as-{about.projectId ?? about.event?.id}" value={false} bind:group={named} />Anonymous</label>
+				<label class:on={named}><input type="radio" name="as-{about.projectId ?? about.setId ?? about.event?.id}" value={true} bind:group={named} />Include my name</label>
+				<label class:on={!named} title="Your name is not stored anywhere, so you can’t delete it later"><input type="radio" name="as-{about.projectId ?? about.setId ?? about.event?.id}" value={false} bind:group={named} />Anonymous</label>
 			</div>
-			<button type="submit" class="p-btn small primary" class:done={sent} disabled={sent || !words.trim() || (areas.length > 0 && !part)} title={areas.length && !part ? 'Choose what it is about first' : about.projectId ? 'The people on the project and exec read it here' : 'Everyone who can see the event reads it here'}>
+			<button type="submit" class="p-btn small primary" class:done={sent} disabled={sent || !words.trim() || (areas.length > 0 && !part)} title={areas.length && !part ? 'Choose what it is about first' : about.projectId ? 'The people on the project and exec read it here' : about.setId ? 'Exec read it here' : 'Everyone who can see the event reads it here'}>
 				{#if sent}<i class="fa-solid fa-check" aria-hidden="true"></i>Sent{:else}{about.projectId ? 'Send to the team' : 'Send feedback'}{/if}
 			</button>
 		</div>

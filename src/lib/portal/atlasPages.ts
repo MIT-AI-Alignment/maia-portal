@@ -321,6 +321,10 @@ export function forum({ d, person, scope, origin, now, name }: Ask): string {
 	const questions = loose(d.questions).filter(q => fits(q.title)).sort((a, b) => a.closes.localeCompare(b.closes));
 	const board = wanted ? [] : standings(d.people.map(p => p.id), loose(d.questions), d.forecasts, MINIMUM_RESOLVED).slice(0, 5);
 	// A round: never what anyone forecast. The leaders once every question has its answer.
+	const feedbackOn = (set: string) => {
+		const list = d.feedback.filter(f => f.setId === set);
+		return list.length ? [`Feedback on this set, ${list.length} in all:`, ...list.slice(0, 15).map(f => `- ${f.at}, ${f.authorId ? who(f.authorId) : 'anonymous'}: ${cut(f.text, 500)}`)] : [];
+	};
 	const rounds = ROUNDS.flatMap(round => {
 		const asked = inRound(d.questions, round.id), shown = asked.filter(q => fits(q.title));
 		if (!shown.length) return [];
@@ -329,6 +333,7 @@ export function forum({ d, person, scope, origin, now, name }: Ask): string {
 		return [
 			`${round.name}, a forecast set: ${asked.length} questions, everyone answers all of them. ${closed ? `Closed ${shortDay(round.closes)}` : `Closes ${closing(round)}, and answers can be changed until this forecast set closes`}. ${forecasters(round.id, d.questions, d.forecasts).length} people have started, ${scored} questions have their answer.`,
 			...shown.map(q => `- ${q.title} ${settled(q) ? `Answer: ${answerOf(q)}` : `Known by ${shortDay(q.settles ?? q.closes)}`}`),
+			...feedbackOn(round.id),
 			...(top.length ? [`Leaders: ${top.map(row => `${row.rank}. ${who(row.personId)}, ${signed(row.points)} points`).join('; ')}.`] : [])
 		];
 	});

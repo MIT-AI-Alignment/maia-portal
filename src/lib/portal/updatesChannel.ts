@@ -1,18 +1,21 @@
 // What Atlas posts in #organizers-updates: each Biweekly Brief (pulse.ts) and each session added to a project with
 // invitations, which is what Add session on a project's page makes. A project update (updates.ts) goes to the channel of the
 // area it is about, or the project's own. Changing one changes its message, and deleting a session or an update
-// says so there. Sending is in server/portal/updatesChannel.ts.
+// says so there. New posts, polls and sets of forecasts in the Forum go to #team-forum the same way. Sending is in server/portal/updatesChannel.ts.
 import { ALL_MEMBERS } from './events.ts';
-import { when } from './format.ts';
+import { shortDay, when } from './format.ts';
 import { heartButton, updateKey } from './hearts.ts';
-import { isExample, type Database, type Person, type PortalEvent, type Project, type ProjectUpdate, type Pulse, type SlackChannel } from './model.ts';
+import { isExample, type Database, type Person, type Poll, type Post, type PortalEvent, type Project, type ProjectUpdate, type Pulse, type SlackChannel } from './model.ts';
 import { areaOf, channelFor } from './projects.ts';
 import { pulseName } from './pulse.ts';
+import { closing, inRound, type Round } from './rounds.ts';
 import { newsKey } from './updates.ts';
 import { DID, NEXT, updateParts } from './updateText.ts';
 
 /** The channel, by its id, so renaming it changes nothing. */
 export const ORGANIZERS_UPDATES = 'C0D0EM96WAU';
+/** Private, for the people who look after the Forum: its news, and the feedback on sets of forecasts (feedback.ts). */
+export const TEAM_FORUM = { id: 'C0CV3NJPP7F', name: 'team-forum' };
 
 type Block = { type: string } & Record<string, unknown>;
 export type Message = { text: string; blocks: Block[] };
@@ -69,12 +72,45 @@ export function cancelledMessage(project: Project, event: PortalEvent): Message 
 	return { text, blocks: [words(text)] };
 }
 
+const forumNews = (head: string, title: string, more: string, action: string, url: string): Message => ({
+	text: `${head}: ${escaped(title)}`,
+	blocks: [words(`${head}\n*${escaped(title)}*`), ...(more ? [plain(more)] : []), { type: 'actions', block_id: 'r0', elements: [{ type: 'button', text: { type: 'plain_text', text: action }, action_id: 'open:0:0', url }] }]
+});
+const by = (author: string | undefined) => (author ? ` by ${escaped(author)}` : '');
+export const postMessage = (post: Post, author: string | undefined, { origin }: Look): Message =>
+	forumNews(`New Forum post${by(author)}`, post.title, (post.paragraphs[0] ?? '').slice(0, 300), 'Open post', `${origin}/portal/forum/${encodeURIComponent(post.id)}/`);
+export const pollMessage = (poll: Poll, author: string | undefined, { origin }: Look): Message =>
+	forumNews(`New poll${by(author)}`, poll.title, [poll.detail, ...poll.options.map(option => `• ${option}`), poll.closes && `Closes ${shortDay(poll.closes)}`].filter(Boolean).join('\n'), 'Open poll', `${origin}/portal/forum/?tab=polls`);
+/** A set comes in with a deploy and not from a page, so Atlas's ten-minute run looks for one that is open and was not posted. */
+export const setChange = (round: Round, questions: Database['questions']): Change => ({
+	on: setKey(round), isNew: true, channel: TEAM_FORUM,
+	draw: ({ origin }) => forumNews('New forecast set', round.name, `${inRound(questions, round.id).length} questions, closes ${closing(round)}`, 'Open forecasts', `${origin}/portal/forum/?tab=forecasts&set=${encodeURIComponent(round.id)}`)
+});
+export const setKey = (round: Round) => `forum:set:${round.id}`;
+
 /** One message to post, or to change if it was posted. `on` is what its heart button carries, and the key it is kept under. */
 export type Change = { on: string; isNew: boolean; /** Where a new one goes, and what that channel is called. */ channel: SlackChannel & { id: string }; draw: (look: Look) => Message };
 const EVERYONE = { id: ORGANIZERS_UPDATES, name: 'organizers-updates' };
 
-/** What a change to the portal means for the channel. */
-export function channelChanges(before: Pick<Database, 'projects' | 'events'>, after: Pick<Database, 'projects' | 'events' | 'people'>): Change[] {
+/** New posts and polls. An edited post changes its message, and a poll that is taken back says so there. */
+function forumChanges(before: Forum, after: Forum, name: (id: string) => string | undefined): Change[] {
+	const posts = before.posts === after.posts ? [] : after.posts.filter(post => !isExample(post.authorId)).flatMap((post): Change[] => {
+		const was = before.posts.find(one => one.id === post.id);
+		return was === post || (was?.title === post.title && was.paragraphs[0] === post.paragraphs[0]) ? [] : [{ on: `forum:post:${post.id}`, isNew: !was, channel: TEAM_FORUM, draw: look => postMessage(post, name(post.authorId), look) }];
+	});
+	if (before.polls === after.polls) return posts;
+	const polls = after.polls.filter(poll => !isExample(poll.authorId) && !before.polls.some(one => one.id === poll.id))
+		.map((poll): Change => ({ on: `forum:poll:${poll.id}`, isNew: true, channel: TEAM_FORUM, draw: look => pollMessage(poll, name(poll.authorId), look) }));
+	const gone = before.polls.filter(poll => !after.polls.some(one => one.id === poll.id)).map((poll): Change => {
+		const text = `Poll deleted: ${escaped(poll.title)}`;
+		return { on: `forum:poll:${poll.id}`, isNew: false, channel: TEAM_FORUM, draw: () => ({ text, blocks: [words(text)] }) };
+	});
+	return [...posts, ...polls, ...gone];
+}
+type Forum = Pick<Database, 'posts' | 'polls'>;
+
+/** What a change to the portal means for the channels. */
+export function channelChanges(before: Pick<Database, 'projects' | 'events'> & Forum, after: Pick<Database, 'projects' | 'events' | 'people'> & Forum): Change[] {
 	const name = (id: string | undefined): Person['name'] | undefined => after.people.find(p => p.id === id)?.name;
 	const briefs = after.projects.filter(open).flatMap(project => {
 		const old = before.projects.find(p => p.id === project.id)?.pulse ?? [];
@@ -101,7 +137,7 @@ export function channelChanges(before: Pick<Database, 'projects' | 'events'>, af
 			...old.filter(item => !now.some(one => one.id === item.id)).flatMap(item => change(item, false, () => deletedMessage(project, item)))
 		];
 	});
-	const updates = [...briefs, ...news];
+	const updates = [...briefs, ...news, ...forumChanges(before, after, name)];
 	if (before.events === after.events) return updates;
 	const project = (event: PortalEvent) => after.projects.find(p => p.id === event.projectId);
 	const had = new Map(before.events.map(event => [event.id, event]));

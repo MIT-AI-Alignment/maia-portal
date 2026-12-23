@@ -6,6 +6,7 @@
 	import { tweened } from 'svelte/motion';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import Faces from '$lib/portal/components/Faces.svelte';
+	import FeedbackBox from '$lib/portal/components/FeedbackBox.svelte';
 	import Heart from '$lib/portal/components/Heart.svelte';
 	import DateField from '$lib/portal/components/DateField.svelte';
 	import RangeForecast from '$lib/portal/components/RangeForecast.svelte';
@@ -63,10 +64,10 @@
 		const value = q.ask!.kind === 'date' ? dayNumberOf(typed) : Number(typed);
 		if (typed && Number.isFinite(value)) resolveQuestion(q.id, value);
 	}
-	const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' });
+	const go = (id: string, block: ScrollLogicalPosition = 'center') => document.getElementById(id)?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block });
 </script>
 
-<div class="named"><div class="top"><h2 class="name-of">{round.name}</h2><Heart on="round:{round.id}" />{#if round.by}<span class="p-small p-muted">Curated by <Who id={round.by.id} fallback={round.by.name} /></span>{/if}</div><a class="p-link p-small" href="/portal/forum/?tab=forecasts" title="Every forecast set">All forecasts</a></div>
+<div class="named"><div class="top"><h2 class="name-of">{round.name}</h2><Heart on="round:{round.id}" />{#if round.by}<span class="p-small p-muted">Curated by <Who id={round.by.id} fallback={round.by.name} /></span>{/if}</div><div class="top p-small"><a class="p-link" href="#feedback" title="Say what you think of this forecast set" on:click|preventDefault={() => go('feedback', 'start')}>Give feedback</a><a class="p-link" href="/portal/forum/?tab=forecasts" title="Every forecast set">All forecasts</a></div></div>
 {#if ranked}
 	<section class="p-card board">
 		<header>
@@ -124,6 +125,10 @@
 				{/if}
 			</article>
 		{/each}
+		<section class="p-card talk" id="feedback">
+			<header><h2>Feedback and suggestions</h2></header>
+			<div class="p-pad"><FeedbackBox about={{ setId: round.id }} {person} /></div>
+		</section>
 	</div>
 
 	{#if !ranked}
@@ -156,7 +161,7 @@
 	.named { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; margin: 4px 0 16px; }
 	.name-of { margin: 0; font-size: 24px; font-weight: 600; text-transform: none; letter-spacing: -0.01em; }
 	.top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
-	article { scroll-margin-top: 72px; }
+	article, .talk { scroll-margin-top: 72px; }
 	footer { display: flex; justify-content: flex-end; padding: 0 16px 10px; color: var(--maia-muted); }
 	details[open] { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 	summary { cursor: pointer; font-weight: 600; list-style: none; }
@@ -191,7 +196,7 @@
 	.total { position: relative; height: 8px; }
 	.total i { position: absolute; top: 0; height: 100%; min-width: 2px; border-radius: 2px; background: var(--maia-accent); }
 	.total i.lost { background: var(--p-bad); }
-	@media (min-width: 1100px) { .after .questions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; } }
+	@media (min-width: 1100px) { .after .questions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; } .after .talk { grid-column: 1 / -1; } }
 	@media (max-width: 900px) { .side { position: static; grid-row: 1; max-height: none; } }
 	@media (max-width: 640px) {
 		li { grid-template-columns: 20px auto minmax(0, 1fr) auto; gap: 6px 10px; padding: 9px 12px; }

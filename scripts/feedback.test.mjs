@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ACTIONS, ids } from '../src/lib/portal/actions.ts';
 import { lookUp, narrow } from '../src/lib/portal/askAtlas.ts';
-import { feedbackMessage, heardBy, teamFor } from '../src/lib/portal/feedback.ts';
+import { feedbackMessage, heardBy, postedIn, teamFor } from '../src/lib/portal/feedback.ts';
 import { seed } from '../src/lib/portal/seed.ts';
 import { merge, world } from '../src/lib/server/portal/worlds.ts';
 import { view } from '../src/lib/server/portal/view.ts';
@@ -126,4 +126,24 @@ test('Atlas says it only where the team reads it, and has no name for a nameless
 	assert.doesNotMatch(ask({ ...team, open: true }), /NAMELESS/);
 	assert.equal(narrow(d, exec, { kind: 'public' }).feedback.length, 0);
 	assert.match(lookUp(d, exec, { kind: 'own' }, { what: 'past_events', name: 'capstone' }, 'https://p', new Date(NOW)), /anonymous: EVENT/);
+});
+
+test('feedback on a set of forecasts: anyone leaves it, exec read it, and it goes to #team-forum', () => {
+	const on = { setId: 'welcome-2027' };
+	const d = leave(leave(all, fellow, on, 'Mine', true), member, on, 'NAMELESS', false);
+	assert.deepEqual(Object.keys(d.feedback[0]).sort(), ['at', 'id', 'setId', 'text']);
+	assert.deepEqual([reads(d, exec), reads(d, fellow), reads(d, member), reads(d, visitor)], [['NAMELESS', 'Mine'], ['Mine'], [], []]);
+	assert.equal(leave(all, fellow, { setId: 'nope' }, 'Hi', true), undefined);
+	const { channel, about } = postedIn(d.projects, d.feedback[0]);
+	assert.equal(channel.name, 'team-forum');
+	const { blocks } = feedbackMessage(d.feedback[0], about, undefined, 'https://p');
+	assert.equal(blocks[0].text.text, 'Anonymous feedback on *Welcome to 2027* forecasts');
+	assert.equal(blocks[2].elements[0].url, 'https://p/portal/forum/?tab=forecasts&set=welcome-2027#feedback');
+	const heart = me => ACTIONS.heart({ d, me, uid: ids('n'), now: () => NOW }, `feedback:${d.feedback[0].id}`);
+	assert.equal(typeof heart(member), 'string');
+	assert.equal(typeof heart(exec), 'object');
+	const questions = [{ id: 'q-set', round: 'welcome-2027', title: 'Will it?', detail: '', topic: 'AI', closes: '2027-01-15', at: '2026-12-22' }];
+	const ask = (person, scope) => lookUp(narrow(view({ ...d, questions }, person), person, scope), person, scope, { what: 'forum' }, 'https://p', new Date(NOW));
+	assert.match(ask(exec, { kind: 'own' }), /anonymous: NAMELESS/);
+	assert.doesNotMatch(ask(exec, { kind: 'public' }), /NAMELESS/);
 });

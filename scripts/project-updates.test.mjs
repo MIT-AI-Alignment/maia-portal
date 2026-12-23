@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ACTIONS, ids } from '../src/lib/portal/actions.ts';
-import { feedbackChannel, feedbackMessage } from '../src/lib/portal/feedback.ts';
+import { feedbackMessage, postedIn } from '../src/lib/portal/feedback.ts';
 import { inSlack } from '../src/lib/portal/hearts.ts';
 import { areasOf } from '../src/lib/portal/projects.ts';
 import { seed } from '../src/lib/portal/seed.ts';
@@ -90,7 +90,7 @@ test('feedback says which area too, and goes to that channel', () => {
 	const [item] = act(start, organizer, 'leaveFeedback', { projectId: 'course', part: 'facilitator' }, 'More snacks', false).feedback;
 	assert.equal(item.part, 'facilitator');
 	assert.equal(item.authorId, undefined);
-	assert.equal(feedbackChannel(project, item).id, 'C0FACILITATE');
+	assert.equal(postedIn([project], item).channel.id, 'C0FACILITATE');
 	assert.ok(feedbackMessage(item, { name: 'Course', area: 'Facilitators' }, undefined, 'https://p').blocks[0].text.text.includes('*Course* facilitators'));
 	assert.equal(act({ ...start, projects: [{ ...project, parts: undefined }] }, organizer, 'leaveFeedback', { projectId: 'course' }, 'Fine', true).feedback[0].part, undefined);
 });
