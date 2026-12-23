@@ -99,7 +99,7 @@ export async function pushReviews(d: Database, applicationId?: string): Promise<
 		if (patch.reviews.length || patch.taken.length || final) patches.push({ ...patch, final });
 	}
 	if (patches.length && !token()) return { written: 0, waiting: waiting + patches.reduce((sum, p) => sum + p.reviews.length, 0) };
-	// typecast: a rating, Decision or Review status option the table doesn't list yet (Accept (not local), AISF apply) is added on first use.
+	// typecast: a rating, Decision or Review status option the table doesn't list yet (AISF apply, say) is added on first use.
 	for (let at = 0; at < patches.length; at += 10) {
 		const batch = patches.slice(at, at + 10);
 		const response = await fetch(TABLE, { method: 'PATCH', headers: headers(), signal: AbortSignal.timeout(15000), body: JSON.stringify({ records: batch.map(({ id, fields }) => ({ id, fields })), typecast: true }) });
