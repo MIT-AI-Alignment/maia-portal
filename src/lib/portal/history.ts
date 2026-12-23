@@ -26,6 +26,9 @@ export function ranIn(project: Project, entries: LogEntry[] = project.log): stri
 	return [...new Set(terms.filter(Boolean))].sort((a, b) => rank(a) - rank(b)).map(shortTerm).join(', ');
 }
 
+/** The semesters an active project covers, as its leads typed them. Empty for one that runs all year, and once archived (ranIn). */
+export const semesters = (project: Project) => (project.status === 'active' ? shortTerm(project.facts?.ran ?? '') : '');
+
 const ROLE_LABELS = new Set(['Fellow', 'Member', 'Organizer', 'Exec', 'Alum']);
 
 /** The terms someone held each role, highest role first: "Organizer, FA26, SP26". Read from MAIA People's

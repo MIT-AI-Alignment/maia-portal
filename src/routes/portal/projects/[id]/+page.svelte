@@ -13,7 +13,7 @@
 	// stream of it. Its other pages are listed under the project in the sidebar; ?page=<id> opens one.
 	import { browser } from '$app/environment';
 	import { goto } from '$app/navigation';
-	import { ranIn } from '$lib/portal/history';
+	import { ranIn, semesters } from '$lib/portal/history';
 	import PageView from './PageView.svelte';
 	import { page } from '$app/stores';
 	import Select from '$lib/portal/components/Select.svelte';
@@ -239,7 +239,7 @@
 		<div class="p-head">
 			<div>
 				<h1><i class="{project.icon} mark" aria-hidden="true"></i>{#if current}<a href="/portal/projects/{project.id}/" title="Open the project’s people and activity">{project.name}</a>{:else}{project.name}{/if}<PageHelp /></h1>
-				{#if headNote}<p class="p-muted">{headNote}</p>{/if}
+				{#if headNote || semesters(project)}<p class="p-muted">{[semesters(project), headNote].filter(Boolean).join('. ')}</p>{/if}
 			</div>
 			<div class="buttons">
 				{#if lead && project.status === 'active'}<button type="button" class="p-btn" title="Add a session to the calendar and send everyone on {project.name} an invite" on:click={() => eventForm.set({ session: project.id })}><i class="fa-solid fa-calendar-plus" aria-hidden="true"></i>Add session</button>{/if}
@@ -314,7 +314,7 @@
 								{/each}
 								<label class="p-field"><span>Google Drive folder</span><input class="p-input" type="url" bind:value={about.drive} maxlength="300" placeholder="Paste the folder’s address" title="The address of the project’s Drive folder, linked from the Overview." /></label>
 								<label class="p-field"><span>Google Doc for updates</span><input class="p-input" type="url" bind:value={about.doc} maxlength="300" placeholder="Paste the doc’s address" title="Where people comment on the project’s updates. Linked from each update for everyone who gets the Drive folder." /></label>
-								{#if project.status === 'closed'}<label class="p-field"><span>Semester it ran in</span><input class="p-input" bind:value={about.ran} maxlength="60" placeholder={ranIn(project, activity($db, project)) || 'FA25, SP26'} title="Shown beside the project under Archived. Left empty, it is worked out from the activity logged." /></label>{/if}
+								<label class="p-field"><span>{project.status === 'closed' ? 'Semester it ran in' : 'Semesters'}</span><input class="p-input" bind:value={about.ran} maxlength="60" placeholder={(project.status === 'closed' && ranIn(project, activity($db, project))) || 'FA25, SP26'} title={project.status === 'closed' ? 'Shown beside the project under Archived. Left empty, it is worked out from the activity logged.' : 'Shown beside the project’s name. Leave it empty for a project that runs all year.'} /></label>
 								<div class="auto" title="When someone is added to the project{parts.length ? ' or given a role' : ''} they are added to {parts.length ? 'the channels of their roles, and leads to all of them' : 'the Slack channel'}. Leaving the project does not take them out.">
 									<span class="p-small p-muted">Added automatically</span>
 									<span class="p-tag" class:on={links.slack}>Slack {links.slack ? 'connected' : 'not connected'}</span>

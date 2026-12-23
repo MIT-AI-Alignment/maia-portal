@@ -3,7 +3,7 @@
 	import Who from '$lib/portal/components/Who.svelte';
 	import Spark from '$lib/portal/components/Spark.svelte';
 	import PostButton from '$lib/portal/components/PostButton.svelte';
-	import { ranIn } from '$lib/portal/history';
+	import { ranIn, semesters } from '$lib/portal/history';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import { activity, hours as total, lastWeeks, weekly } from '$lib/portal/activity';
 	// Every project you may see, as cards. Anyone here can propose one; an exec approves it.
@@ -122,6 +122,7 @@
 						<div class="top">
 							<i class={project.icon} aria-hidden="true"></i>
 							<a class="title" href="/portal/projects/{project.id}/">{project.name}</a>
+							{#if semesters(project)}<span class="p-small p-muted terms">{semesters(project)}</span>{/if}
 							{#if project.leadIds.includes(person.id)}<span class="p-tag organizer">Lead</span>{/if}
 						</div>
 						{#if project.summary}<p class="about p-clamp">{project.summary}</p>{/if}
@@ -170,6 +171,7 @@
 					<div class="top">
 						<i class={project.icon} aria-hidden="true"></i>
 						<a class="title" href="/portal/projects/{project.id}/">{project.name}</a>
+						{#if semesters(project)}<span class="p-small p-muted terms">{semesters(project)}</span>{/if}
 					</div>
 					{#if project.summary}<p class="about p-clamp">{project.summary}</p>{/if}
 					<div class="people">
@@ -228,7 +230,7 @@
 	.title { color: inherit; text-decoration: none; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.title::before { content: ''; position: absolute; inset: 0; }
 	.card:hover .title { color: var(--maia-accent); }
-	.top .p-tag { flex: none; }
+	.top .p-tag, .terms { flex: none; }
 	.about { margin: 0; font-size: 14px; color: var(--maia-muted); }
 	.people { display: flex; align-items: center; gap: 10px; min-width: 0; }
 	/* Overlapping round photos, each ringed in the card's colour so the edges read. The first sits on top. */

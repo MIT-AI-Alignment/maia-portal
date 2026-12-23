@@ -3,7 +3,7 @@ import test from 'node:test';
 import { demo } from '../src/lib/portal/demo.ts';
 import { seed } from '../src/lib/portal/seed.ts';
 import { checkedKey, notices, unchecked } from '../src/lib/portal/notices.ts';
-import { ranIn } from '../src/lib/portal/history.ts';
+import { ranIn, semesters } from '../src/lib/portal/history.ts';
 import { ACTIONS } from '../src/lib/portal/actions.ts';
 
 test('the demo has no made-up posts, polls or forecasts, and keeps what was written in it', () => {
@@ -49,4 +49,6 @@ test('an archived project says which semesters it ran in, as typed or from its l
 	assert.equal(ranIn(set.projects[0]), "SP25");
 	const kept = ACTIONS.setProjectFacts({ ...ctx, d: set }, project.id, {});
 	assert.equal(kept === undefined ? "SP25" : ranIn(kept.projects[0]), "SP25", 'saving the rest leaves it');
+	assert.equal(semesters({ ...project, facts: { ran: 'Fall 2026, SP27' }, status: 'active' }), 'FA26, SP27');
+	assert.equal(semesters({ ...project, status: 'active' }), '', 'an active project says only what its leads typed');
 });
