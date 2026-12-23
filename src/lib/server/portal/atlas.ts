@@ -36,7 +36,7 @@ import { ASKED_DEEDS } from '../../portal/askAtlas.ts';
 import { answered } from '../../portal/execNotes.ts';
 import { answeredWords } from '../../portal/atlasVoice.ts';
 import { settleNote } from './execNotes.ts';
-import { showHearts } from './hearts.ts';
+import { heartAs, showHearts } from './hearts.ts';
 import { heartButton, inSlack } from '../../portal/hearts.ts';
 import { can, isExample, notifiedBy, type Database, type Person } from '../../portal/model.ts';
 import { reminderEmail } from './reminderEmail.ts';
@@ -297,9 +297,9 @@ async function notePressed(press: Press, user: string, what: 'is' | 'new' | 'dro
 }
 
 /** Whose Slack account this is. Slack is asked for its address only when the account is not known yet. */
-const whose = async (user: string) => (await personOfSlack(user)) ?? (await personOfSlack(user, (await slack('users.info', { user }).catch(() => ({ ok: false }) as Awaited<ReturnType<typeof slack>>)).user?.profile?.email));
+export const whose = async (user: string) => (await personOfSlack(user)) ?? (await personOfSlack(user, (await slack('users.info', { user }).catch(() => ({ ok: false }) as Awaited<ReturnType<typeof slack>>)).user?.profile?.email));
 
-/** The heart under a thank-you or feedback (hearts.ts): adds this person's, or takes it back. PORTAL_ONLY does not hold it
+/** The heart under a thank-you, feedback, a project update or a session (hearts.ts): adds this person's, or takes it back. PORTAL_ONLY does not hold it
  * back, as it does not hold back the feedback itself. */
 async function heartPressed(press: Press, user: string, on: string) {
 	const say = async (text: string) => {
@@ -308,10 +308,10 @@ async function heartPressed(press: Press, user: string, on: string) {
 	const me = await whose(user);
 	if (!me || isExample(me)) return say('Atlas could not find you in the MAIA portal.');
 	try {
-		const { state, changed } = await perform(me, 'heart', [on], randomToken(4));
+		const { changed, hearted } = await heartAs(me, on);
 		if (!changed) return say('That did not work. Try it in the portal.');
 		// In a channel the button only shows how many there are.
-		if (!on.startsWith('thanks:') && !state.hearts?.[on]?.includes(me)) await say('You took back your heart.');
+		if (!on.startsWith('thanks:') && !hearted) await say('You took back your heart.');
 	} catch (problem) {
 		if (!(problem instanceof Refused)) console.error('Atlas could not add a heart', problem);
 		return say(problem instanceof Refused && problem.status === 409 ? problem.message : 'That did not work. Try it in the portal.');

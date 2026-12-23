@@ -965,17 +965,18 @@ export const ACTIONS = {
 		return { ...ctx.d, projects: ctx.d.projects.map(p => (p.id === id ? { ...p, pulse: pulses({ ...p, pulse: [next, ...(p.pulse ?? []).filter(item => item.due !== due)] }) } : p)) };
 	},
 
-	/** Heart a project's status, or take the heart back. Anyone who can see the project. */
-	heartPulse({ d, me }: Ctx, id: string, due: string): Out {
+	/** Heart a project's status, or take the heart back. Anyone who can see the project. `to` sets it one way, for a reaction in Slack. */
+	heartPulse({ d, me }: Ctx, id: string, due: string, to?: boolean): Out {
 		const project = d.projects.find(p => p.id === id);
 		if (!project || !listsProject(project, me) || !project.pulse?.some(item => item.due === due)) return;
+		if (to !== undefined && to === !!project.pulse.find(item => item.due === due)!.hearts?.includes(me.id)) return;
 		return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, pulse: p.pulse!.map(item => (item.due === due ? { ...item, hearts: toggle(item.hearts, me.id) } : item)) } : p)) };
 	},
 
 	/** Heart an event, a forum post or a forecasting question in Home's feed, logged work on a project, a thank-you you were sent, or
 	 * feedback you can read, or take the heart back. `on` is `event:<id>`, `post:<id>`, `question:<id>`, `log:<project>/<entry>`
-	 * (`heartOf` in projects.ts), `thanks:<id>` or `feedback:<id>`. */
-	heart(ctx: Ctx, on: string): Out {
+	 * (`heartOf` in projects.ts), `thanks:<id>` or `feedback:<id>`. `to` sets it one way, for a reaction in Slack. */
+	heart(ctx: Ctx, on: string, to?: boolean): Out {
 		const { d, me } = ctx;
 		const [, kind, id] = (typeof on === 'string' && on.length <= 300 && on.match(/^(event|post|question|log|thanks|feedback):(.+)$/)) || [];
 		if (!kind || !d.hearts) return;
@@ -1001,6 +1002,7 @@ export const ACTIONS = {
 			if (event ? !canSee(event.audience, me.role) : !/^(organizers:)?[^\s/]+\/\d{4}-\d\d-\d\d[\dTZ:]*$/.test(id)) return;
 			if (id.startsWith('organizers:') && !can(me.role, 'organizerEvents')) return;
 		}
+		if (to !== undefined && to === !!d.hearts[on]?.includes(me.id)) return;
 		return { ...d, hearts: { ...d.hearts, [on]: toggle(d.hearts?.[on], me.id) } };
 	},
 
