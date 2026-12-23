@@ -83,12 +83,13 @@ test('the board ranks only people who answered everything, and remembers where t
 test('answering, hiding others until the answer is known, and settling', () => {
 	const d = seed(), member = d.people.find(p => p.role === 'member'), exec = d.people.find(p => p.role === 'exec');
 	const at = now => (me, data = d) => ({ d: data, me, uid: () => 'x', now: () => now });
-	const open = at('2026-12-23T12:00:00.000Z'), late = at('2027-01-09T12:00:00.000Z');
+	const open = at('2026-12-23T12:00:00.000Z'), late = at('2027-01-17T12:00:00.000Z');
 	const q = d.questions.find(one => one.id === 'w27-metr');
 	assert.equal(ACTIONS.placeForecast(open(member), q.id, 400), undefined);
 	const placed = ACTIONS.placeForecast(open(member), q.id, 5000, 300, 200).forecasts.at(-1);
 	assert.deepEqual([placed.low, placed.p, placed.high], [300, 640, 640]);
 	assert.equal(typeof ACTIONS.placeForecast(late(member), q.id, 400, 300, 500), 'string');
+	assert.equal(ACTIONS.placeForecast(at('2027-01-14T12:00:00.000Z')(member, { ...d, forecasts: [...d.forecasts, placed] }), q.id, 50, 40, 60).forecasts.at(-1).p, 50, 'changed later');
 
 	const hidden = sealed(d.questions, d.forecasts, member.id).filter(f => f.questionId === q.id);
 	assert.ok(hidden.some(f => f.sealed) && hidden.every(f => f.personId === member.id || (f.p === 0 && f.low === undefined && f.high === undefined)));
@@ -105,9 +106,9 @@ test('answering, hiding others until the answer is known, and settling', () => {
 	assert.equal(back.resolvedAt, undefined);
 
 	const round = ROUNDS[0];
-	assert.equal(progress(d, exec, round, new Date('2027-01-09')), undefined);
-	assert.equal(roundsDue(d, exec, new Date('2026-12-23')).length, 1);
-	assert.equal(roundsDue({ ...d, forecasts: [] }, exec, new Date('2027-01-09')).length, 0);
+	assert.equal(progress(d, exec, round, new Date('2027-01-17')), undefined);
+	assert.deepEqual(roundsDue(d, exec, new Date('2027-01-14')).map(due => [due.at, due.note]), [['', 'Closes sometime in January']]);
+	assert.equal(roundsDue({ ...d, forecasts: [] }, exec, new Date('2027-01-17')).length, 0);
 });
 
 test('everyone has the rounds, and posts and polls are open to exec alone', () => {

@@ -4,7 +4,7 @@
 	import Heart from '$lib/portal/components/Heart.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import { shortDay } from '$lib/portal/format';
-	import { forecasters, inRound, roundBoard, settled, type Round } from '$lib/portal/rounds';
+	import { closing, forecasters, inRound, roundBoard, settled, type Round } from '$lib/portal/rounds';
 	import { signed } from '$lib/portal/scoring';
 	import { db, me } from '$lib/portal/store';
 
@@ -19,7 +19,7 @@
 	$: due = asked.filter(q => !settled(q) && q.settles).map(q => q.settles!).sort()[0];
 	$: board = scored ? roundBoard(round.id, $db.questions, $db.forecasts) : [];
 	$: place = board.find(row => row.personId === $me?.id);
-	$: when = !closed ? `closes ${shortDay(round.closes)}` : due ? `scored on ${shortDay(due)}` : 'scored';
+	$: when = !closed ? `closes ${closing(round)}` : due ? `scored on ${shortDay(due)}` : 'scored';
 </script>
 
 <li class="p-card">

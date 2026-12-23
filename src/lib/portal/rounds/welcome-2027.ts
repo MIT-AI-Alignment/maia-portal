@@ -75,6 +75,6 @@ const entries: Entry[] = [
 	}
 ];
 
-export const QUESTIONS: Question[] = entries.map(({ sources: _, ...entry }) => ({ topic: 'AI', ...entry, round: 'welcome-2027', closes: '2027-01-07T23:59:00-05:00', settles: '2027-03-31', at: '2026-12-23T04:00:00-05:00' }));
+export const QUESTIONS: Question[] = entries.map(({ sources: _, ...entry }) => ({ topic: 'AI', ...entry, round: 'welcome-2027', closes: '2027-01-15T23:59:00-05:00', settles: '2027-03-31', at: '2026-12-23T04:00:00-05:00' }));
 /** Kept here and not in the database: they only ever change with this file. */
 export const SOURCES: Record<string, [string, string][]> = Object.fromEntries(entries.map(entry => [entry.id, entry.sources]));

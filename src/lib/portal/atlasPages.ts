@@ -13,7 +13,7 @@ import { MEETINGS_PER_MONTH, isMeeting, lastMonths, monthRecord, seesMeetings } 
 import { CARD, PAIRINGS, audienceOf, can, currentWeek, directsAisf, isExample, pollOpen, roleLabel, runsOperations, standing, tally, type Cohort, type Database, type Person, type WeeklyForm } from './model.ts';
 import { signed } from './scoring.ts';
 import { MEMBER_QUESTIONS, notOpen, postsOpen } from './opening.ts';
-import { ROUNDS, answerOf, forecasters, inRound, loose, roundBoard, settled, show } from './rounds.ts';
+import { ROUNDS, answerOf, closing, forecasters, inRound, loose, roundBoard, settled, show } from './rounds.ts';
 import type { Promptness } from './promptness.ts';
 import { byPerson, spent, totals, type Usage } from './atlasUsage.ts';
 import { TOPICS } from './topics.ts';
@@ -327,7 +327,7 @@ export function forum({ d, person, scope, origin, now, name }: Ask): string {
 		const closed = Date.parse(round.closes) < now.getTime(), scored = asked.filter(settled).length;
 		const top = scored ? roundBoard(round.id, d.questions, d.forecasts).slice(0, 5) : [];
 		return [
-			`${round.name} round: ${asked.length} questions, everyone answers all of them. ${closed ? 'Closed' : 'Closes'} ${shortDay(round.closes)}. ${forecasters(round.id, d.questions, d.forecasts).length} people have started, ${scored} questions have their answer.`,
+			`${round.name} round: ${asked.length} questions, everyone answers all of them. ${closed ? `Closed ${shortDay(round.closes)}` : `Closes ${closing(round)}, and answers can be changed until then`}. ${forecasters(round.id, d.questions, d.forecasts).length} people have started, ${scored} questions have their answer.`,
 			...shown.map(q => { const middle = settled(q) ? median(d.forecasts.filter(f => f.questionId === q.id).map(f => f.p)) : undefined; return `- ${q.title} ${settled(q) ? `Answer: ${answerOf(q)}` : `Known by ${shortDay(q.settles ?? q.closes)}`}${middle === undefined ? '' : `, median ${show(q.ask, middle)}`}`; }),
 			...(top.length ? [`Leaders: ${top.map(row => `${row.rank}. ${who(row.personId)}, ${signed(row.points)} points`).join('; ')}.`] : [])
 		];

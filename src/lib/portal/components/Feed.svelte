@@ -11,7 +11,7 @@
 	import { canSee, db, live, peopleById } from '../store';
 	import { ago, shortDay } from '../format';
 	import { median } from '../brier';
-	import { answerOf, settled, show } from '../rounds';
+	import { answerOf, closing, settled, show } from '../rounds';
 	import ForecastControl from './ForecastControl.svelte';
 	import { withoutLoose } from '../opening';
 	import { asFeedEvent, homeFeed, mixed, withCover } from '../feed';
@@ -157,7 +157,7 @@
 					<div class="words">
 						<div class="kind"><i class="fa-solid fa-chart-line" aria-hidden="true"></i><span>Forecasts</span><time datetime={entry.at}>{ago(entry.at)}</time></div>
 						<h3><a href="/portal/forum/?tab=forecasts&set={entry.round.id}" title="Open the questions">{entry.round.name}</a></h3>
-						<p>{entry.total} forecasts for the end of March, from OpenAI’s IPO to the Millennium Prize Problems. Answer all of them by {shortDay(entry.round.closes)} to be ranked.</p>
+						<p>{entry.total} forecasts for the end of March, from OpenAI’s IPO to the Millennium Prize Problems. Answer all of them to be ranked. You can change your answers until it closes {closing(entry.round)}.</p>
 						<div class="acts"><a class="p-btn {entry.done < entry.total ? 'primary' : ''}" href="/portal/forum/?tab=forecasts&set={entry.round.id}" title="Open the questions">{entry.done === entry.total ? 'Change answers' : 'Forecast'}</a><span class="said">{entry.done} of {entry.total} answered</span></div>
 					</div>
 				</li>
