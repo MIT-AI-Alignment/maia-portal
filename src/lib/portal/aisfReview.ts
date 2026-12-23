@@ -1,8 +1,9 @@
 // Facilitator feedback on a membership applicant (giveContext), laid out for the Membership Applications
 // table of the Airtable base exec decide in: two blocks of columns, "AISF review 1:" and "AISF review 2:",
 // each a facilitator's name, a standing on each of CONTEXT_AXES and their comments.
-// Nothing here talks to Airtable; src/lib/server/portal/aisfReview.ts does.
-import { CONTEXT_AXES, PERCENTILES, type ContextAxis, type MembershipApplication, type Person } from './model.ts';
+// Feedback entered in those columns directly is read back the same way (withTableFeedback).
+// Nothing here talks to Airtable; src/lib/server/portal/aisfReview.ts and sync.ts do.
+import { CONTEXT_AXES, PERCENTILES, type ContextAxis, type Database, type MembershipApplication, type Person } from './model.ts';
 
 /** One block as the table holds it: empty cells are ''. */
 export type Block = { facilitator: string; comments: string } & Record<ContextAxis, string>;
@@ -36,13 +37,48 @@ export function feedbackOf(entry: NonNullable<MembershipApplication['context']>[
 	return { facilitator: name, understanding: standing('understanding'), participation: standing('participation'), interest: standing('interest'), comments: entry.note?.trim() ?? '' };
 }
 
-/** Everyone with facilitator feedback, one entry per fellow however many applications they have. A facilitator
+const cell = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+/** One of a row's two blocks, read by column name. */
+export const blockOf = (fields: Record<string, unknown>, n: 1 | 2): Block => ({
+	facilitator: cell(fields[`AISF review ${n}: Facilitator`]), understanding: cell(fields[`AISF review ${n}: Understanding of the material`]),
+	participation: cell(fields[`AISF review ${n}: Contribution to discussions`]), interest: cell(fields[`AISF review ${n}: Interest in AI safety`]), comments: cell(fields[`AISF review ${n}: Comments`])
+});
+
+/** The application with the feedback its row holds. Feedback given in the portal stays as it is, and is written over the
+ * table's. Any other comes from the table and follows it: changed there, it changes here, and emptied there, it goes.
+ * A block counts when its name is a facilitator's, one of the applicant's own cohort first, and nobody else's. */
+export function withTableFeedback(m: MembershipApplication, fields: Record<string, unknown>, d: Pick<Database, 'people' | 'cohorts'>, today: string): MembershipApplication {
+	const own = (m.context ?? []).filter(entry => !entry.table);
+	const cohortId = d.people.find(p => p.id === m.personId)?.cohortId;
+	const leads = (ids: string[], name: string) => d.people.filter(p => ids.includes(p.id) && same(p.name, name));
+	const read: NonNullable<MembershipApplication['context']> = [];
+	for (const block of [blockOf(fields, 1), blockOf(fields, 2)]) {
+		if (!block.facilitator) continue;
+		const theirs = leads(d.cohorts.find(c => c.id === cohortId)?.facilitatorIds ?? [], block.facilitator);
+		const named = theirs.length ? theirs : leads(d.cohorts.flatMap(c => c.facilitatorIds), block.facilitator);
+		const by = named.length === 1 ? named[0].id : undefined;
+		if (!by || [...own, ...read].some(entry => entry.by === by)) continue;
+		const ratings = Object.fromEntries((Object.keys(CONTEXT_AXES) as ContextAxis[]).flatMap(axis => {
+			const standing = Object.entries(PERCENTILES).find(([, label]) => same(label, block[axis]));
+			return standing ? [[axis, Number(standing[0])]] : [];
+		}));
+		if (!Object.keys(ratings).length && !block.comments) continue;
+		const entry = { by, ratings, note: block.comments || undefined, table: true as const };
+		const known = m.context?.find(k => k.by === by && (k.note ?? '') === block.comments && Object.keys(CONTEXT_AXES).every(axis => k.ratings[axis as ContextAxis] === entry.ratings[axis as keyof typeof entry.ratings]));
+		read.push({ ...entry, at: known?.at ?? today });
+	}
+	const context = [...own, ...read];
+	return { ...m, context: context.length ? context : m.context && [] };
+}
+
+/** Everyone with feedback given in the portal, one entry per fellow however many applications they have. A facilitator
  * who gave feedback on two of a fellow's applications counts once, with the later of the two. */
 export function fellows(membership: MembershipApplication[], people: Pick<Person, 'id' | 'name' | 'email'>[]): Fellow[] {
 	type Gathering = Fellow & { entries: Map<string, { at: string; feedback: Feedback }> };
 	const byKey = new Map<string, Gathering>();
 	for (const application of membership) {
-		if (!application.context?.length) continue;
+		const given = application.context?.filter(entry => !entry.table);
+		if (!given?.length) continue;
 		const person = people.find(p => p.id === application.personId);
 		const maiaId = application.airtable?.maiaId?.trim() ?? '';
 		const key = application.personId || maiaId || application.email.toLowerCase();
@@ -51,7 +87,7 @@ export function fellows(membership: MembershipApplication[], people: Pick<Person
 		fellow.applicationIds.push(application.id);
 		fellow.maiaId ||= maiaId;
 		for (const email of [application.email, person?.email]) if (email && !fellow.emails.includes(email.toLowerCase())) fellow.emails.push(email.toLowerCase());
-		for (const entry of application.context) {
+		for (const entry of given) {
 			const feedback = feedbackOf(entry, people);
 			const known = fellow.entries.get(entry.by);
 			if (feedback && (!known || entry.at >= known.at)) fellow.entries.set(entry.by, { at: entry.at, feedback });

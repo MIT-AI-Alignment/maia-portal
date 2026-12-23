@@ -459,8 +459,9 @@ export type MembershipApplication = {
 	reviews: { by: string; stance: string; note?: string; at: string; pending?: true; older?: true }[];
 	/** The résumé and anything else attached to the form. */
 	files?: FileRef[];
-	/** What the fellow's facilitators say about them: a percentile on each axis and a note. Context for exec, not a vote. */
-	context?: { by: string; ratings: Partial<Record<ContextAxis, number>>; note?: string; at: string }[];
+	/** What the fellow's facilitators say about them: a percentile on each axis and a note. Context for exec, not a vote.
+	 * `table` marks feedback entered in Airtable, which follows the table. */
+	context?: { by: string; ratings: Partial<Record<ContextAxis, number>>; note?: string; at: string; table?: true }[];
 	/** What the Airtable table holds besides the reviews: shared notes, interview notes, the initial and final decisions. */
 	airtable?: {
 		notes?: string; interview?: string; initial?: string; final?: string;

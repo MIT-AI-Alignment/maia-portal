@@ -1,7 +1,7 @@
 // Where the portal and the Membership Applications table in Airtable disagree, as counts. Nothing is changed.
 // It covers the rows of fall 2026 and later, the ones still being reviewed. Zero everywhere means in step.
 // Used by scripts/portal-member-apps-drift.mjs and by /portal/api/applications-sync?drift=1.
-import { assign, current, fellows, isTheirs, type Block } from './aisfReview.ts';
+import { assign, blockOf, current, fellows, isTheirs, type Block } from './aisfReview.ts';
 import { hasPangram, knownFor, mergeApplication, pangramCells, reviewCells, tableApplication } from './memberApps.ts';
 import type { MembershipApplication, Person } from './model.ts';
 
@@ -25,10 +25,6 @@ export type Drift = {
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 const said = (m: MembershipApplication) => JSON.stringify(m.reviews.filter(r => !r.pending).map(r => [r.by, r.stance.toLowerCase(), r.note ?? '']).sort());
-const block = (f: Record<string, unknown>, n: number): Block => ({
-	facilitator: text(f[`AISF review ${n}: Facilitator`]), understanding: text(f[`AISF review ${n}: Understanding of the material`]),
-	participation: text(f[`AISF review ${n}: Contribution to discussions`]), interest: text(f[`AISF review ${n}: Interest in AI safety`]), comments: text(f[`AISF review ${n}: Comments`])
-});
 
 export function drift(records: AirtableRecord[], membership: MembershipApplication[], people: Person[]): Drift {
 	const rows = records.filter(record => current(text(record.fields.Term)));
@@ -57,7 +53,7 @@ export function drift(records: AirtableRecord[], membership: MembershipApplicati
 	for (const fellow of fellows(membership, people)) {
 		for (const record of rows) {
 			const f = record.fields;
-			const row = { id: record.id, maiaId: text(f['MAIA ID']).trim(), email: text(f.Email).trim(), term: text(f.Term), source: text(f['Record Link']).replace(/\/+$/, '').split('/').pop() ?? '', blocks: [block(f, 1), block(f, 2)] as [Block, Block] };
+			const row = { id: record.id, maiaId: text(f['MAIA ID']).trim(), email: text(f.Email).trim(), term: text(f.Term), source: text(f['Record Link']).replace(/\/+$/, '').split('/').pop() ?? '', blocks: [blockOf(f, 1), blockOf(f, 2)] as [Block, Block] };
 			if (!isTheirs(row, fellow)) continue;
 			const { writes, skipped } = assign(row.blocks, fellow.feedback);
 			out.feedbackBlocks += writes.length;
