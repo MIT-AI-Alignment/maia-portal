@@ -165,6 +165,61 @@ test('leads of the AISF projects get the fellowship permissions without being ex
 	assert.equal(ACTIONS.setRole(ctx(director, withDirector), organizer.id, 'exec'), undefined);
 });
 
+import { RANKED, fits, ownFellows, places, standings, steps, toRank } from '../src/lib/portal/ranking.ts';
+
+// Every quality ranked by one facilitator, with `firstId` at the front each time.
+function rankAll(d, me, firstId) {
+	const ids = ownFellows(d, me.id).map(p => p.id).sort((a, b) => Number(b === firstId) - Number(a === firstId));
+	const size = places(ids.length);
+	const given = standings(ids, { 50: ids.slice(0, size[50]), 25: ids.slice(0, size[25]), 10: ids.slice(0, size[10]) });
+	return RANKED.reduce((now, axis) => ACTIONS.rankFellows(ctx(me, now), axis, given), d);
+}
+const topOf = (d, me) => { const n = places(ownFellows(d, me.id).length); const top = n[10] ? 10 : n[25] ? 25 : 50; return Object.fromEntries(RANKED.map(axis => [axis, top])); };
+
+test('ranking fellows: each group holds its share, one inside the other', () => {
+	assert.deepEqual([46, 13, 4, 1].map(places), [{ 50: 23, 25: 12, 10: 5 }, { 50: 7, 25: 3, 10: 1 }, { 50: 2, 25: 1, 10: 0 }, { 50: 1, 25: 0, 10: 0 }]);
+	assert.deepEqual([46, 4, 5, 1].map(steps), [[50, 25, 10], [50, 25], [50, 25], [50]], 'a group that holds nobody, or the same people, is not asked');
+	const five = ['a', 'b', 'c', 'd', 'e'];
+	const given = standings(five, { 50: ['a', 'b', 'c'], 25: ['a'] });
+	assert.deepEqual(given, { a: 10, b: 50, c: 50, d: 100, e: 100 });
+	assert.equal(fits(five, given), true);
+	assert.equal(fits(five, { ...given, b: 10 }), false, 'too many in the top 10%');
+	assert.equal(fits(five, { ...given, c: 100 }), false, 'too few in the top half');
+	assert.equal(fits(five, { ...given, z: 100 }), false, 'someone who is not theirs');
+	assert.equal(fits(five, { ...given, e: 30 }), false, 'not a standing');
+});
+
+test('ranking fellows: a ranking corrects feedback already given, and only its facilitator is sent it', () => {
+	const application = world.membership[0];
+	const applicant = world.people.find(p => p.id === application.personId);
+	const me = world.people.find(p => p.id === world.cohorts.find(c => c.id === applicant.cohortId).facilitatorIds[0]);
+	const old = { by: me.id, ratings: { interest: 100 }, note: 'Kind', at: '2026-12-01', table: true };
+	const given = (status) => ({ ...world, membership: [{ ...application, status, context: [old] }] });
+	assert.equal(toRank(world, me.id).length, 3);
+	const ranked = rankAll(given('pending'), me, applicant.id);
+	assert.deepEqual(ranked.membership[0].context, [{ by: me.id, ratings: topOf(ranked, me), note: 'Kind', at: '2026-12-01' }], 'now the portal’s own, so the table follows it');
+	assert.deepEqual(rankAll(given('approved'), me, applicant.id).membership[0].context, [old], 'a decided application is left alone');
+	assert.deepEqual(toRank(ranked, me.id), []);
+	assert.equal(ranked.rankings.length, 1);
+	assert.equal(view(ranked, me).rankings.length, 1);
+	for (const other of ranked.people.filter(p => p.id !== me.id)) assert.equal(view(ranked, other).rankings.length, 0);
+	assert.equal(ACTIONS.rankFellows(ctx(applicant, world), 'interest', {}), undefined, 'nobody to rank');
+	assert.equal(typeof ACTIONS.rankFellows(ctx(me, world), 'interest', { [applicant.id]: 10 }), 'string');
+	// Someone who has since come to a first session is still to be placed.
+	const late = { ...ranked, people: [...ranked.people, { ...applicant, id: 'late' }], register: [...ranked.register, { personId: 'late', week: 8, status: 'present', by: me.id }] };
+	assert.equal(toRank(late, me.id).length, 3);
+});
+
+test('exec scores on a fellow go with the review, and leave the decision to the overall rating', () => {
+	const exec = as('exec');
+	const id = world.membership[0].id;
+	const weigh = (d, ...args) => ACTIONS.weighIn(ctx(exec, d), id, ...args);
+	const one = weigh(world, 'Accept', 'Good', { technical: 5, engagement: 3, thoughtfulness: 9, made_up: 2 });
+	assert.deepEqual(one.membership[0].reviews.find(r => r.by === exec.id).scores, { technical: 5, engagement: 3 });
+	assert.deepEqual(weigh(one, 'Reject', 'No').membership[0].reviews.find(r => r.by === exec.id).scores, { technical: 5, engagement: 3 }, 'kept when none are sent');
+	assert.equal(one.membership[0].airtable?.final, weigh(world, 'Accept', 'Good').membership[0].airtable?.final);
+});
+
 test('membership applications: exec review, facilitators give context on their own fellows and never see reviews', () => {
 	const application = world.membership[0];
 	const applicant = world.people.find(p => p.id === application.personId);
@@ -187,10 +242,11 @@ test('membership applications: exec review, facilitators give context on their o
 	const accepted = ACTIONS.weighIn(ctx(exec, both), application.id, 'Accept');
 	const undone = ACTIONS.weighIn(ctx(exec, accepted), application.id, '');
 	assert.deepEqual([accepted, undone].map(w => w.membership[0].airtable.final), ['Accept', undefined], 'the decision follows');
-	assert.equal(ACTIONS.giveContext(ctx(other, reviewed), application.id, { understanding: 10 }, 'x'), undefined, 'only their own facilitators');
-	assert.equal(ACTIONS.giveContext(ctx(organizer, reviewed), application.id, { understanding: 4 }, ''), undefined, 'a standing is one of the percentiles on offer');
-	const after = ACTIONS.giveContext(ctx(organizer, reviewed), application.id, { understanding: 10, made_up: 5 }, 'Always prepared');
-	assert.deepEqual(after.membership[0].context.map(c => [c.by, c.ratings, c.note]), [[organizer.id, { understanding: 10 }, 'Always prepared']]);
+	assert.equal(ACTIONS.giveContext(ctx(other, reviewed), application.id, 'x'), undefined, 'only their own facilitators');
+	assert.equal(ACTIONS.giveContext(ctx(organizer, reviewed), application.id, 'Always prepared'), 'Rank your fellows first');
+	const ranked = rankAll(reviewed, organizer, applicant.id);
+	const after = ACTIONS.giveContext(ctx(organizer, ranked), application.id, 'Always prepared');
+	assert.deepEqual(after.membership[0].context.map(c => [c.by, c.ratings, c.note]), [[organizer.id, topOf(ranked, organizer), 'Always prepared']]);
 	const seen = view(after, organizer).membership;
 	assert.equal(seen.length, 1);
 	assert.deepEqual(seen[0].reviews, [], 'no exec reviews, and not who said what');

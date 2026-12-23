@@ -6,9 +6,10 @@
 import { ROUNDS, settled } from './rounds.ts';
 import { SCORE_FLOOR, scoreOf } from './karma.ts';
 import { readsFeedback } from './feedback.ts';
-import { AUDIENCES, FEEDBACK_LENGTH, UPDATE_LENGTH, NUDGE_DAYS, inAudience, mayAnswer, pollOpen, driveFolder, googleDoc, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, REVIEW_STAGES, MEASURES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, MAX_POST, can, directsAisf, editsPost, isExample } from './model.ts';
+import { AUDIENCES, FEEDBACK_LENGTH, UPDATE_LENGTH, NUDGE_DAYS, inAudience, mayAnswer, pollOpen, driveFolder, googleDoc, slackId, slackName, CARD, CONTEXT_AXES, EXEC_AXES, MAX_SCORE, TERM, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, REVIEW_STAGES, MEASURES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, MAX_POST, can, directsAisf, editsPost, isExample } from './model.ts';
 import { notOpenFor } from './opening.ts';
 import { didAisf, ownDecision, settleDecision } from './decisionRule.ts';
+import { fits, ownFellows, rankingOf, standingsOf, toRank } from './ranking.ts';
 import { pickStage, settleStage } from './reviewStage.ts';
 import { editsUpdate, newsKey, postsUpdates } from './updates.ts';
 import { GRACE_DAYS, areaOf, areasOf, automatic, countedFor, placesOf, withoutParts, canSeeProject, daysQuiet, editsEntry, iconFor, leadsProject, listsProject, onProject, PROJECT_ICONS } from './projects.ts';
@@ -27,7 +28,7 @@ import { dinnerGroups, encode, matchByAvailability, pairFellows, pairUp, sharedS
 import type {
 	PollAudience,
 	Standing,
-	Annotation, Audience, CardStatus, Cell, ChartSpec, Column, ColumnType, Comment, Contact, Database, Decision, Feedback, LogEntry, Meeting, PageKind, PairingKind, Person,
+	Annotation, Audience, CardStatus, Cell, ChartSpec, ContextAxis, Column, ColumnType, Comment, Contact, Database, Decision, Feedback, LogEntry, Meeting, PageKind, PairingKind, Person,
 	PortalEvent, Post, Project, ProjectFacts, ProjectPage, ProjectUpdate, Question, ReactionKey, RegisterStatus, Role, Row, Stance, WeeklyForm
 } from './model.ts';
 
@@ -643,7 +644,7 @@ export const ACTIONS = {
 
 	/** An exec member's stance on a membership application. Facilitators give context instead (giveContext).
 	 * An empty stance takes theirs back. It is marked as not yet in the Airtable table; the server writes it there and takes the mark off (sync.ts). */
-	weighIn({ d, me, now }: Ctx, id: string, stance: Stance | '', note?: string | null): Out {
+	weighIn({ d, me, now }: Ctx, id: string, stance: Stance | '', note?: string | null, scores?: Record<string, unknown> | null): Out {
 		const application = d.membership.find(m => m.id === id);
 		if (!application || (stance && !(STANCES as readonly string[]).includes(stance))) return;
 		if (!can(me.role, 'approvals')) return;
@@ -654,7 +655,12 @@ export const ACTIONS = {
 			if (others.length === application.reviews.length) return;
 			return settled({ ...application, reviews: others, airtable: { ...application.airtable, withdrawn: [...withdrawn, { by: me.id, note: text(note, 2000) || undefined, pending: true }] } });
 		}
-		const review = { by: me.id, stance, note: text(note, 2000) || undefined, at: now().slice(0, 10), pending: true as const };
+		// Without any sent, the ones given before stay.
+		const given = scores ? Object.fromEntries(Object.keys(EXEC_AXES).flatMap(axis => {
+			const value = Number(scores[axis]);
+			return whole(value) && value >= 1 && value <= MAX_SCORE ? [[axis, value]] : [];
+		})) : application.reviews.find(r => r.by === me.id)?.scores ?? {};
+		const review = { by: me.id, stance, note: text(note, 2000) || undefined, ...(Object.keys(given).length ? { scores: given } : {}), at: now().slice(0, 10), pending: true as const };
 		return settled({ ...application, reviews: [...others, review], ...(application.airtable ? { airtable: { ...application.airtable, withdrawn: withdrawn.length ? withdrawn : undefined } } : {}) });
 	},
 
@@ -679,17 +685,37 @@ export const ACTIONS = {
 		return { ...d, membership: d.membership.map(m => (m.id === id ? settleDecision(pickStage(m, stage), didAisf(d, m)) : m)) };
 	},
 
-	/** A facilitator's read of one of their own fellows who has applied: a percentile among their own fellows who came to at least one session on each axis, and a note. It is context for exec, not a decision. */
-	giveContext({ d, me, now }: Ctx, id: string, ratings: Record<string, unknown>, note?: string | null): Out {
+	/** Where a facilitator puts every one of their own fellows on one axis (ranking.ts). Feedback they already gave on a
+	 * fellow still awaiting a decision takes the new standing. */
+	rankFellows({ d, me, now }: Ctx, axis: string, given: Record<string, unknown>): Out {
+		const fellows = ownFellows(d, me.id).map(p => p.id);
+		if (!has(CONTEXT_AXES, axis) || !fellows.length || !given || typeof given !== 'object') return;
+		if (!fits(fellows, given)) return 'Your fellows have changed since you opened this page. Reload it and rank them again';
+		const at = now().slice(0, 10);
+		const ranking = { by: me.id, term: TERM.label, ranks: { ...rankingOf(d, me.id)?.ranks, [axis]: given }, at };
+		return {
+			...d,
+			rankings: [...(d.rankings ?? []).filter(r => !(r.by === me.id && r.term === TERM.label)), ranking],
+			membership: d.membership.map(m => {
+				const standing = m.status === 'pending' && m.personId ? given[m.personId] : undefined;
+				if (!standing || !m.context?.some(c => c.by === me.id && c.ratings[axis as ContextAxis] !== standing)) return m;
+				// Feedback entered in Airtable becomes the portal's own, so the table takes the new standing and does not undo it.
+				return { ...m, context: m.context.map(c => (c.by === me.id ? { by: c.by, ratings: { ...c.ratings, [axis]: standing }, note: c.note, at: c.at } : c)) };
+			})
+		};
+	},
+
+	/** A facilitator's read of one of their own fellows who has applied: a note, with where the fellow stands in their
+	 * ranking, which comes first. A fellow who never came to a session is not ranked. It is context for exec, not a decision. */
+	giveContext({ d, me, now }: Ctx, id: string, note?: string | null): Out {
 		const application = d.membership.find(m => m.id === id);
-		const cohortId = d.people.find(p => p.id === application?.personId)?.cohortId;
-		if (!application || !cohortId || !d.cohorts.find(c => c.id === cohortId)?.facilitatorIds.includes(me.id)) return;
-		const kept = Object.fromEntries(Object.keys(CONTEXT_AXES).flatMap(axis => {
-			const value = Number(ratings?.[axis]);
-			return Object.hasOwn(PERCENTILES, value) ? [[axis, value]] : [];
-		}));
-		if (!Object.keys(kept).length && !text(note, 2000)) return;
-		const entry = { by: me.id, ratings: kept, note: text(note, 2000) || undefined, at: now().slice(0, 10) };
+		const personId = application?.personId;
+		const cohortId = d.people.find(p => p.id === personId)?.cohortId;
+		if (!application || !personId || !cohortId || !d.cohorts.find(c => c.id === cohortId)?.facilitatorIds.includes(me.id)) return;
+		if (toRank(d, me.id).length) return 'Rank your fellows first';
+		const ratings = standingsOf(rankingOf(d, me.id), personId);
+		if (!Object.keys(ratings).length && !text(note, 2000)) return;
+		const entry = { by: me.id, ratings, note: text(note, 2000) || undefined, at: now().slice(0, 10) };
 		return { ...d, membership: d.membership.map(m => (m.id === id ? { ...m, context: [...(m.context ?? []).filter(c => c.by !== me.id), entry] } : m)) };
 	},
 
