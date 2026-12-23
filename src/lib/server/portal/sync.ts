@@ -121,7 +121,7 @@ export async function pushReviews(d: Database, applicationId?: string): Promise<
 				if (m.airtable?.withdrawn?.some(w => w.pending && gone(w))) m = { ...m, airtable: { ...m.airtable, withdrawn: m.airtable.withdrawn.map(w => (w.pending && gone(w) ? { by: w.by, note: w.note } : w)) } };
 				const written = done.filter(item => item.id === m.id);
 				if (!written.some(item => m.reviews.some(r => r.pending && same(r, item.review)))) return m;
-				return { ...m, reviews: m.reviews.map(r => (r.pending && written.some(item => same(r, item.review)) ? { by: r.by, stance: r.stance, note: r.note, scores: r.scores, at: r.at } : r)) };
+				return { ...m, reviews: m.reviews.map(r => (r.pending && written.some(item => same(r, item.review)) ? { by: r.by, stance: r.stance, note: r.note, at: r.at } : r)) };
 			});
 			await save(tx, now, { ...now, membership });
 		});

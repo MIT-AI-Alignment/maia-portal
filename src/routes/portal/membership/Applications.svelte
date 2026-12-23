@@ -6,16 +6,14 @@
 	// Membership applications, synced from the application form. Exec sees all of them: each
 	// saves one decision with a comment and sees what the other reviewers said. A fellow's
 	// facilitators see the application and its status and say what they know of the fellow
-	// (a note, beside where they ranked them among their own fellows, which comes first: RankFellows.svelte); they are not shown reviews and do not vote.
+	// (a rating on a few axes and a note); they are not shown reviews and do not vote.
 	// Two modes, never mixed: "exec" (Member apps page, exec only) and "facilitator" (AISF's
 	// Membership view, only applicants from your own cohorts, even for exec who facilitate).
 	import Select from '$lib/portal/components/Select.svelte';
 	import MaiaHistory from '$lib/portal/components/MaiaHistory.svelte';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import { db, decideMembership, filling, giveContext, me, peopleById, stageMembership, weighIn } from '$lib/portal/store';
-	import { CONTEXT_AXES, EXEC_AXES, FINAL_DECISIONS, PERCENTILES, MAX_SCORE, REVIEW_STAGES, STANCES, TERM, can, currentWeek, type ContextAxis, type ExecAxis, type MembershipApplication, type RegisterStatus } from '$lib/portal/model';
-	import RankFellows from './RankFellows.svelte';
-	import { ownFellows, rankingOf, standingsOf, toRank } from '$lib/portal/ranking';
+	import { CONTEXT_AXES, FINAL_DECISIONS, PERCENTILES, REVIEW_STAGES, STANCES, TERM, can, currentWeek, type ContextAxis, type MembershipApplication, type RegisterStatus } from '$lib/portal/model';
 	import { WEEKS, runsAisf } from '$lib/portal/aisf';
 	import { shortTerm } from '$lib/portal/history';
 	import { aisfMarks } from '$lib/portal/applicantHistory';
@@ -96,21 +94,21 @@
 	const AXES = Object.entries(CONTEXT_AXES) as [ContextAxis, string][];
 	const STANDINGS = Object.entries(PERCENTILES).map(([value, label]) => ({ value: Number(value), label }));
 	const standingOf = (value = 0) => STANDINGS.find(item => item.value === value)?.label ?? '';
+	// The group a facilitator ranks against: their own fellows who came to at least one session.
 	$: theirs = new Set($db.cohorts.filter(c => c.facilitatorIds.includes(person.id)).map(c => c.id));
 	// Exec mode lists everyone who applied; facilitator mode only the applicants from your own cohorts.
 	$: mine = $db.membership.filter(m => m.personId !== person.id && (exec || theirs.has($peopleById.get(m.personId ?? '')?.cohortId ?? '')));
 	// Exec see one review cycle at a time. A facilitator's list has no cycles.
 	$: earlier = new Set(exec ? mine.filter(m => isEarlier(m, mine)).map(m => m.id) : []);
 	$: pool = exec ? mine.filter(m => earlier.has(m.id) === (filters.cycle === 'earlier')) : mine;
-	// The group a facilitator ranks: their own fellows who came to at least one session.
-	$: fellows = ownFellows($db, person.id);
-	$: unranked = toRank($db, person.id).length > 0;
-	$: placed = (m: MembershipApplication) => standingsOf(rankingOf($db, person.id), m.personId ?? '');
+	$: came = new Set([...$db.register.filter(r => r.status === 'present' || r.status === 'makeup').map(r => r.personId), ...$db.forms.map(f => f.personId)]);
+	$: fellows = $db.people.filter(p => p.cohortId && theirs.has(p.cohortId) && came.has(p.id)).length;
 	// What a facilitator has said about this fellow, and the form for saying it.
 	$: said = (m: MembershipApplication) => (m.context ?? []).find(c => c.by === person.id);
-	let about = '';
-	const same = (m: MembershipApplication) => !!said(m) && about.trim() === (said(m)?.note ?? '');
-	const tell = (m: MembershipApplication) => giveContext(m.id, about);
+	let about: { ratings: Partial<Record<ContextAxis, number>>; note: string } = { ratings: {}, note: '' };
+	// Compared axis by axis: the database hands the ratings back with their keys in another order.
+	const same = (m: MembershipApplication) => AXES.every(([axis]) => about.ratings[axis] === said(m)?.ratings?.[axis]) && about.note.trim() === (said(m)?.note ?? '');
+	const tell = (m: MembershipApplication) => giveContext(m.id, about.ratings as Record<string, number>, about.note);
 	// Year and course, from the roster or from their AISF application.
 	$: background = (m: MembershipApplication) => {
 		const p = $peopleById.get(m.personId ?? '');
@@ -151,16 +149,9 @@
 		filters = filters.cycle === 'earlier' ? { ...ANY, cycle: 'earlier' } : { ...START };
 		refilter();
 	}
-	// An applicant's average score over every exec and quality, or only over your own scores while others' reviews are hidden.
-	$: average = (m: MembershipApplication) => {
-		const given = m.reviews.filter(r => !hideOthers || r.by === person.id).flatMap(r => Object.values(r.scores ?? {}));
-		return given.length ? given.reduce((sum, n) => sum + n, 0) / given.length : undefined;
-	};
-	let SORTS: Record<string, (a: MembershipApplication, b: MembershipApplication) => number>;
-	$: SORTS = {
+	const SORTS: Record<string, (a: MembershipApplication, b: MembershipApplication) => number> = {
 		newest: (a, b) => b.at.localeCompare(a.at),
 		oldest: (a, b) => a.at.localeCompare(b.at),
-		scores: (a, b) => (average(b) ?? 0) - (average(a) ?? 0) || b.at.localeCompare(a.at),
 		fewest: (a, b) => a.reviews.length - b.reviews.length || a.at.localeCompare(b.at)
 	};
 	$: list = pool.filter(m => named(m) && (m.id === open || matches(m, filters))).sort(SORTS[order] ?? SORTS.newest);
@@ -220,24 +211,19 @@
 	}
 
 	// The review being written. Nothing is kept until Save.
-	type Scores = Partial<Record<ExecAxis, number>>;
-	let draft: { stance: string; note: string; scores: Scores } = { stance: '', note: '', scores: {} };
-	const SCORED = Object.entries(EXEC_AXES) as [ExecAxis, string][];
-	const SCALE = Array.from({ length: MAX_SCORE }, (_, i) => i + 1);
+	let draft: { stance: string; note: string } = { stance: '', note: '' };
 	function toggle(m: MembershipApplication) {
 		open = open === m.id ? '' : m.id;
 		sheet = 0;
-		draft = { stance: m.reviews.find(r => r.by === person.id)?.stance ?? '', note: m.reviews.find(r => r.by === person.id)?.note ?? leftNote(m), scores: { ...(m.reviews.find(r => r.by === person.id)?.scores ?? {}) } };
-		about = said(m)?.note ?? '';
+		draft = { stance: m.reviews.find(r => r.by === person.id)?.stance ?? '', note: m.reviews.find(r => r.by === person.id)?.note ?? leftNote(m) };
+		about = { ratings: { ...(said(m)?.ratings ?? {}) }, note: said(m)?.note ?? '' };
 	}
 	// The comment left behind by a rating they took back.
 	const leftNote = (m: MembershipApplication) => m.airtable?.withdrawn?.find(w => w.by === person.id)?.note ?? '';
 	const mineOn = (m: MembershipApplication) => m.reviews.find(r => r.by === person.id);
-	const unchanged = (m: MembershipApplication) => draft.stance === (mineOn(m)?.stance ?? '') && draft.note.trim() === (mineOn(m)?.note ?? '') && SCORED.every(([axis]) => draft.scores[axis] === mineOn(m)?.scores?.[axis]);
-	// A fellow is scored on all three with the rating. A review from before there were scores can still be changed without them.
-	const unscored = (m: MembershipApplication) => !!cohort(m) && SCORED.some(([axis]) => !draft.scores[axis]) && !(mineOn(m) && !mineOn(m)?.scores && !Object.keys(draft.scores).length);
+	const unchanged = (m: MembershipApplication) => draft.stance === (mineOn(m)?.stance ?? '') && draft.note.trim() === (mineOn(m)?.note ?? '');
 	const onOffer = (stance: string): stance is (typeof STANCES)[number] => (STANCES as readonly string[]).includes(stance);
-	const save = (m: MembershipApplication) => { if (draft.stance === '' ? mineOn(m) : onOffer(draft.stance)) weighIn(m.id, draft.stance as (typeof STANCES)[number] | '', draft.note, draft.scores); };
+	const save = (m: MembershipApplication) => { if (draft.stance === '' ? mineOn(m) : onOffer(draft.stance)) weighIn(m.id, draft.stance as (typeof STANCES)[number] | '', draft.note); };
 	// The decision, picked from a dropdown and written to Airtable as soon as it is picked.
 	const finalOf = (m: MembershipApplication) => m.airtable?.final ?? '';
 	const decisionOptions = (m: MembershipApplication) => {
@@ -297,8 +283,6 @@
 	</section>
 {/if}
 
-{#if !exec}<RankFellows />{/if}
-
 <section class="p-card">
 	<header class:stacked={exec}>
 		<div class="filters">
@@ -327,7 +311,7 @@
 						...REVIEW_STAGES.map(stage => ({ value: stage, label: `${stage} (${counted({ stage })})` }))
 					]} />
 					<Select bind:value={order} label="Order" options={[
-						{ value: 'newest', label: 'Newest first' }, { value: 'oldest', label: 'Oldest first' }, { value: 'fewest', label: 'Fewest reviews first' }, { value: 'scores', label: 'Highest scores first' }
+						{ value: 'newest', label: 'Newest first' }, { value: 'oldest', label: 'Oldest first' }, { value: 'fewest', label: 'Fewest reviews first' }
 					]} />
 					<label class="tick p-small" title="Show only fellows whose facilitator has not given feedback yet"><input class="p-check" type="checkbox" bind:checked={filters.waiting} on:change={refilter} /> Waiting on facilitator feedback ({counted({ waiting: true })})</label>
 					<label class="tick p-small" title="Show only applications that need a third rating before anything is decided"><input class="p-check" type="checkbox" bind:checked={filters.split} on:change={refilter} /> Third rating needed ({counted({ split: true })})</label>
@@ -435,21 +419,20 @@
 							{#if !exec}
 								<form class="box" on:submit|preventDefault={() => tell(application)}>
 									<h3>Facilitator feedback</h3>
-									{#if unranked}
-										<p class="p-small among">Rank your {fellows.length} fellows before you give feedback on any of them.</p>
-										<div class="save"><button type="button" class="p-btn primary" on:click={() => document.getElementById('rank-fellows')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Go to the ranking</button></div>
-									{:else}
-									{@const place = placed(application)}
-									{#if Object.keys(place).length}
-										<p class="p-small among">Where you ranked them among your {fellows.length} fellows.</p>
-										{#each AXES as [axis, label]}<p class="p-small rating"><span>{label}</span><strong>{standingOf(place[axis])}</strong></p>{/each}
-									{:else}<p class="p-small among">Not ranked: they came to no sessions.</p>{/if}
-									<textarea class="p-input note" rows="2" bind:value={about} maxlength="2000" aria-label="What you know of {application.name} from the fellowship"></textarea>
+									<p class="p-small among">Where they stand among your {fellows} fellows who came to at least one session.</p>
+									{#each AXES as [axis, label]}
+										<div class="axis">
+											<span class="p-small">{label}</span>
+											<span class="five" role="radiogroup" aria-label="{label}, as a percentile of your fellows">
+												{#each STANDINGS as option}<button type="button" role="radio" aria-checked={about.ratings[axis] === option.value} class:on={about.ratings[axis] === option.value} title="{option.label} of your fellows who came to at least one session" on:click={() => (about.ratings = { ...about.ratings, [axis]: option.value })}>{option.label}</button>{/each}
+											</span>
+										</div>
+									{/each}
+									<textarea class="p-input note" rows="2" bind:value={about.note} maxlength="2000" aria-label="What you know of {application.name} from the fellowship"></textarea>
 									<div class="save">
-										<button title="Save what you know of this fellow. The exec board reads it beside the application." type="submit" class="p-btn primary" disabled={same(application) || (!Object.keys(place).length && !about.trim())}>{said(application) ? 'Save changes' : 'Save feedback'}</button>
+										<button title="Save what you know of this fellow. The exec board reads it beside the application." type="submit" class="p-btn primary" disabled={same(application) || (!Object.keys(about.ratings).length && !about.note.trim())}>{said(application) ? 'Save changes' : 'Save feedback'}</button>
 										{#if said(application) && same(application)}<span class="p-small p-ok"><i class="fa-solid fa-check" aria-hidden="true"></i> Saved</span>{/if}
 									</div>
-									{/if}
 								</form>
 								{#if isExec}<p class="p-small exec-link"><a class="p-link" href="/portal/membership/?open={application.id}" title="Open this application on Member apps, where exec decide">Review as exec</a></p>{/if}
 							{:else}
@@ -461,20 +444,9 @@
 									{/each}
 								</div>
 								{#if yours && !onOffer(yours.stance)}<p class="p-small earlier">You rated this <span class="chip" style:--tone={color(yours.stance)}>{yours.stance}</span> before. Pick one above to change it{#if draft.stance}, or <button type="button" class="p-link" on:click={() => (draft.stance = '')}>clear it</button>{/if}.</p>{/if}
-								{#if cohort(application)}
-									{#each SCORED as [axis, label]}
-										<div class="score">
-											<span class="p-small">{label}</span>
-											<span class="five" role="radiogroup" aria-label="{label}, from 1 to {MAX_SCORE}">
-												{#each SCALE as n}<button type="button" role="radio" aria-checked={draft.scores[axis] === n} class:on={draft.scores[axis] === n} on:click={() => (draft.scores = { ...draft.scores, [axis]: n })}>{n}</button>{/each}
-											</span>
-										</div>
-									{/each}
-									<p class="p-small p-muted scale">1 is low, {MAX_SCORE} is high.</p>
-								{/if}
 								<textarea class="p-input" bind:value={draft.note} maxlength="2000" aria-label="Your comment on {application.name}"></textarea>
 								<div class="save">
-									<button title={yours && !draft.stance ? 'Take back your rating. Your comment is kept for you.' : 'Save your stance and comment. Other reviewers see them.'} type="submit" class="p-btn primary" disabled={!draft.stance ? !yours : !onOffer(draft.stance) || unchanged(application) || unscored(application)}>{yours && !draft.stance ? 'Remove rating' : yours ? 'Save changes' : 'Save review'}</button>
+									<button title={yours && !draft.stance ? 'Take back your rating. Your comment is kept for you.' : 'Save your stance and comment. Other reviewers see them.'} type="submit" class="p-btn primary" disabled={!draft.stance ? !yours : !onOffer(draft.stance) || unchanged(application)}>{yours && !draft.stance ? 'Remove rating' : yours ? 'Save changes' : 'Save review'}</button>
 									{#if yours && draft.stance && unchanged(application)}<span class="p-small p-ok"><i class="fa-solid fa-check" aria-hidden="true"></i> Saved</span>{/if}
 								</div>
 							</form>
@@ -504,7 +476,6 @@
 										<Avatar id={review.by} name={reviewer(review.by)} small />
 										<div>
 											<p><strong><Who id={review.by} fallback={review.by} /></strong>{#if aisf?.facilitators.has(review.by)}<span class="p-small p-muted">their facilitator</span>{/if}<span class="chip" style:--tone={color(review.stance)}>{review.stance}</span></p>
-											{#if review.scores}{#each SCORED.filter(([axis]) => review.scores?.[axis]) as [axis, label]}<p class="p-small rating"><span>{label}</span><strong>{review.scores[axis]}/{MAX_SCORE}</strong></p>{/each}{/if}
 											{#if review.note}<div class="p-small p-answer">{@html answerHtml(review.note)}</div>{/if}
 										</div>
 									</div>
@@ -653,10 +624,10 @@
 	.stage:first-of-type { border-top: 0; }
 	.stage span { font-weight: 400; margin: 0; }
 	.among { color: var(--maia-muted); margin-bottom: 10px !important; }
-	.score { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-bottom: 6px; }
-	.box p.scale { margin: 0 0 10px; }
+	.axis { margin-bottom: 10px; }
+	.axis > .p-small { display: block; margin-bottom: 4px; }
 	.five { display: flex; flex-wrap: wrap; gap: 4px; }
-	.five button { min-width: 30px; padding: 0 8px; height: 26px; border: 1px solid var(--maia-border); border-radius: var(--p-radius); font-size: 13px; color: var(--maia-muted); transition: background 120ms ease, color 120ms ease, border-color 120ms ease; }
+	.five button { padding: 0 8px; height: 26px; border: 1px solid var(--maia-border); border-radius: var(--p-radius); font-size: 13px; color: var(--maia-muted); transition: background 120ms ease, color 120ms ease, border-color 120ms ease; }
 	.five button:hover { border-color: var(--maia-accent); color: var(--maia-ink); }
 	.five button.on { background: var(--maia-accent); border-color: var(--maia-accent); color: #fff; }
 	.options { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
@@ -693,12 +664,14 @@
 	.star { color: var(--p-warn); font-size: 11px; margin-right: 6px; }
 	.weeks .present { color: var(--p-ok); }
 	.weeks .makeup { color: var(--maia-accent); }
-	/* On a phone the filters fill the width, and the decision gets more
+	/* On a phone the four standings share one row, the filters fill the width, and the decision gets more
 	   room for its text. */
 	@media (max-width: 560px) {
 		.filters input[type='search'] { width: 100%; }
 		.filters > :global(.p-select) { flex: 1 1 auto; }
 		.pair :global(.p-select) { padding-inline: 8px; gap: 4px; }
+		.five { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+		.five button { padding: 0 2px; font-size: 12.5px; white-space: nowrap; }
 	}
 	/* Narrower, the applied date moves under the name, then the notes and reviews go too. */
 	@container (max-width: 820px) {

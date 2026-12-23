@@ -453,10 +453,6 @@ export const CONTEXT_AXES = {
 	understanding: 'Understanding of the material', participation: 'Contribution to discussions', interest: 'Interest in AI safety'
 } as const;
 export type ContextAxis = keyof typeof CONTEXT_AXES;
-/** What each exec scores an applicant who is a fellow on, from 1 to MAX_SCORE, beside their overall rating. The decision still follows the overall ratings alone (decisionRule.ts). */
-export const EXEC_AXES = { technical: 'Technical excellence', engagement: 'Engagement', thoughtfulness: 'Thoughtfulness and vibes' } as const;
-export type ExecAxis = keyof typeof EXEC_AXES;
-export const MAX_SCORE = 5;
 /** The standings on offer, stored as the share of fellows at or above them: 10 is the top 10%, 100 the bottom half. */
 export const PERCENTILES = { 10: 'Top 10%', 25: 'Top 25%', 50: 'Top half', 100: 'Bottom half' } as const;
 
@@ -475,11 +471,10 @@ export type MembershipApplication = {
 	/** Each reviewer's rating: one of STANCES, or an older option on a review from before. `pending` marks one
 	 * saved in the portal that has not reached the reviewer's columns in Airtable yet. */
 	// `older` marks one from the columns used before each reviewer had their own.
-	// `scores` are on EXEC_AXES and are kept in the portal only: the table has no columns for them.
-	reviews: { by: string; stance: string; note?: string; scores?: Partial<Record<ExecAxis, number>>; at: string; pending?: true; older?: true }[];
+	reviews: { by: string; stance: string; note?: string; at: string; pending?: true; older?: true }[];
 	/** The résumé and anything else attached to the form. */
 	files?: FileRef[];
-	/** What the fellow's facilitators say about them: a percentile on each axis, from their ranking (ranking.ts), and a note. Context for exec, not a vote.
+	/** What the fellow's facilitators say about them: a percentile on each axis and a note. Context for exec, not a vote.
 	 * `table` marks feedback entered in Airtable, which follows the table. */
 	context?: { by: string; ratings: Partial<Record<ContextAxis, number>>; note?: string; at: string; table?: true }[];
 	/** What the Airtable table holds besides the reviews: shared notes, interview notes, the initial and final decisions. */
@@ -523,9 +518,6 @@ export type MembershipApplication = {
 		task?: string;
 	};
 };
-
-/** Where a facilitator puts each of their own fellows, one row a term (ranking.ts). Sent only to that facilitator. */
-export type Ranking = { by: string; term: string; ranks: Partial<Record<ContextAxis, Record<string, number>>>; at: string };
 
 /** A fellow a facilitator singled out for a week's session. */
 export type Standout = { personId: string; week: number; by: string; note?: string };
@@ -773,7 +765,6 @@ export type Database = {
 	register: RegisterEntry[];
 	standouts: Standout[];
 	reflections: Reflection[];
-	rankings: Ranking[];
 	switches: SwitchRequest[];
 	membership: MembershipApplication[];
 	projects: Project[];

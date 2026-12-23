@@ -76,8 +76,6 @@ test('conflict rule: the table wins over what the portal held', () => {
 	const merged = mergeApplication(fresh, known, owners);
 	assert.deepEqual(merged.reviews.map(r => [r.by, r.stance, r.note]), [['dana', 'Reject', 'Changed in Airtable']], 'the edit made in Airtable shows, and a rating cleared there is gone');
 	assert.equal(merged.answers[0].text, 'New words');
-	const scored = held({ reviews: [{ by: 'dana', stance: 'Accept', scores: { technical: 4 }, at: '2026-12-02' }] });
-	assert.deepEqual(mergeApplication(fresh, scored, owners).reviews[0].scores, { technical: 4 }, 'scores are only in the portal, so they stay');
 	// What only the portal holds stays.
 	assert.deepEqual([merged.context.length, merged.files.length, merged.ai.label, merged.airtable.past.length, merged.airtable.maiaId], [1, 1, 'Human', 1, 'MAIA-0042']);
 });

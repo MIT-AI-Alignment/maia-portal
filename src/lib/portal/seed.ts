@@ -408,7 +408,7 @@ export function seed(): Database {
 			{ id: 't2', toId: 'kmensah', fromId: 'praman', text: 'The speaker dinner ran without a hitch. Thanks for sorting the room and the food.', named: true, at: '2026-11-20T02:30:00.000Z' },
 			{ id: 't3', toId: 'praman', fromId: 'hsato', text: 'Your notes from the member meeting saved me an hour.', at: '2026-11-21T16:00:00.000Z' }
 		],
-		cohorts, applications, forms, register, standouts: [], reflections: [], rankings: [],
+		cohorts, applications, forms, register, standouts: [], reflections: [],
 		switches: [
 			{ id: 's1', personId: 'rgupta', kind: 'makeup', week: 8, from: 'U01', to: 'U03', reason: 'Problem set due Monday night; Wednesday works this week.', status: 'pending', at: '2026-11-21' },
 			{ id: 's2', personId: 'mbauer', kind: 'permanent', from: 'U02', to: 'U01', reason: 'Lab section moved to Tuesday afternoons.', status: 'pending', at: '2026-11-20' },
