@@ -63,7 +63,7 @@
 		box.value = String(values[index]);
 	}
 	const NAMES = ['80% CI, low', 'Median', '80% CI, high'];
-	const TIPS = ['The low end of your 80% confidence interval: a 10% chance the value is below this', 'Your best guess: as likely to come in above this as below it', 'The high end of your 80% confidence interval: a 10% chance the value is above this'];
+	const TIPS = ['10th percentile', '50th percentile', '90th percentile'];
 	$: handles = ask ? [0, 2, 1] : [1];
 	$: spoken = (index: number) => (ask ? show(ask, values[index]) : `${Math.round(at[1] * 100)}%`);
 </script>

@@ -5,7 +5,7 @@
 	import RoundQuestion from '$lib/portal/components/RoundQuestion.svelte';
 	import { inRound, type Round } from '$lib/portal/rounds';
 	import { db, me } from '$lib/portal/store';
-	import Explainer from '../forum/Explainer.svelte';
+	import Scoring from '../forum/Scoring.svelte';
 
 	export let round: Round;
 	const dispatch = createEventDispatcher<{ close: void }>();
@@ -35,15 +35,13 @@
 		<div>
 			<RoundQuestion {question} />
 			<RangeForecast {question} />
-			{#if question.ask?.kind === 'number'}
-				<button type="button" class="p-link p-small how" title="Show or hide how scoring works" aria-expanded={how} on:click={() => (how = !how)}>{how ? 'Hide how scoring works' : 'How scoring works'}</button>
-				{#if how}<Explainer {question} />{/if}
-			{/if}
+			<button type="button" class="p-link p-small how" title="Show or hide how this question is scored" aria-expanded={how} on:click={() => (how = !how)}>{how ? 'Hide scoring details' : 'Scoring details'}</button>
+			{#if how}<Scoring {question} one />{/if}
 		</div>
 	{/key}
 	<div class="turn">
 		<button type="button" class="p-btn small" disabled={index === 0} on:click={() => show(index - 1)}>Back</button>
-		<span class="p-small p-muted" aria-live="polite">{index + 1} of {asked.length}{answered.has(question.id) ? '' : '. Drag the slider to answer.'}</span>
+		<span class="p-small p-muted" aria-live="polite">{index + 1} of {asked.length}{answered.has(question.id) ? '' : ', not answered'}</span>
 		{#if all && last}
 			<button type="button" class="p-btn small primary" on:click={() => dispatch('close')}>Done</button>
 		{:else}
