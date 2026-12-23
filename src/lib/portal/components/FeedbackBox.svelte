@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Feedback on a project or an event (feedback.ts): the box to write one, then the ones this person may
-	// read, newest first. The name goes with it unless the box is unticked, and then it is not stored at all.
+	// read, newest first. The name goes with it unless Anonymous is chosen, and then it is not stored at all.
 	import { onDestroy } from 'svelte';
 	import Heart from './Heart.svelte';
 	import SlackLink from './SlackLink.svelte';
@@ -49,7 +49,10 @@
 		{#if problem}<p class="p-error" role="alert">{problem}</p>{/if}
 		{#if team}<p class="p-small p-muted slack">Also posted on Slack in {#if team.facts?.slack}<SlackLink name={team.facts.slack} id={team.facts.slackId} />{:else}the team’s channel{/if}</p>{/if}
 		<div class="row">
-			<label class="check" title="Untick to send it anonymously. Your name is then not stored anywhere, so you can’t delete it later."><input type="checkbox" bind:checked={named} /><span>Include my name</span></label>
+			<div class="as" class:anonymous={!named} role="radiogroup" aria-label="Send as">
+				<label class:on={named}><input type="radio" name="as-{about.projectId ?? about.event?.id}" value={true} bind:group={named} />Include my name</label>
+				<label class:on={!named} title="Your name is not stored anywhere, so you can’t delete it later"><input type="radio" name="as-{about.projectId ?? about.event?.id}" value={false} bind:group={named} />Anonymous</label>
+			</div>
 			<button type="submit" class="p-btn small primary" class:done={sent} disabled={sent || !words.trim()} title={about.projectId ? 'The people on the project and exec read it here' : 'Everyone who can see the event reads it here'}>
 				{#if sent}<i class="fa-solid fa-check" aria-hidden="true"></i>Sent{:else}{about.projectId ? 'Send to the team' : 'Send feedback'}{/if}
 			</button>
@@ -73,8 +76,16 @@
 	textarea { min-height: 60px; }
 	.slack { margin: 0; }
 	.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-	.check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
-	.check input { accent-color: var(--maia-accent); width: 16px; height: 16px; }
+	/* Two halves of one switch: the highlight slides to the chosen one. */
+	.as { position: relative; display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--maia-border); border-radius: 6px; overflow: hidden; background: var(--maia-canvas); }
+	.as::before { content: ''; position: absolute; inset: 0 50% 0 0; background: var(--p-mark); transition: transform 180ms ease; }
+	.as.anonymous::before { transform: translateX(100%); }
+	.as label { position: relative; display: flex; align-items: center; justify-content: center; min-height: 32px; padding: 0 12px; font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--maia-muted); cursor: pointer; transition: color 140ms ease; }
+	.as label:hover, .as label.on { color: var(--maia-ink); }
+	.as input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+	.as label:has(:focus-visible) { outline: 2px solid var(--maia-accent); outline-offset: -2px; border-radius: 6px; }
+	@media (max-width: 480px) { .as { flex: 1 1 100%; } .row .p-btn { margin-left: auto; } }
+	@media (prefers-reduced-motion: reduce) { .as::before { transition: none; } }
 	ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
 	li p { margin: 0; max-width: 72ch; white-space: pre-line; overflow-wrap: anywhere; }
 	.by { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-top: 2px; }
