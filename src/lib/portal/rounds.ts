@@ -4,9 +4,10 @@
 import { scoreChance, scoreRange } from './scoring.ts';
 import type { Ask, Database, Forecast, Person, Question } from './model.ts';
 
-export type Round = { id: string; name: string; closes: string };
+/** `by` is who picked the questions: their id in the portal, and their name for where that id is not on the roster. */
+export type Round = { id: string; name: string; closes: string; by?: { id: string; name: string } };
 /** Newest first. Rows of a round that is not listed here (the first draft, '2027') stay in the database and show nowhere. */
-export const ROUNDS: Round[] = [{ id: 'welcome-2027', name: 'Welcome to 2027', closes: '2027-01-07T23:59:00-05:00' }];
+export const ROUNDS: Round[] = [{ id: 'welcome-2027', name: 'Welcome to 2027', closes: '2027-01-07T23:59:00-05:00', by: { id: 'djzhang', name: 'David Zhang' } }];
 
 export const settled = (q: Question) => q.outcome !== undefined || q.answer !== undefined;
 /** The questions members ask one at a time, outside any round. */

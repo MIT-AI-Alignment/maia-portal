@@ -126,3 +126,15 @@ test('everyone has the rounds, and posts and polls are open to exec alone', () =
 	const { now: undated, dated } = dues(d, person, [], false, now);
 	assert.deepEqual([...undated, ...dated].map(item => item.action), ['Forecast']);
 });
+
+test('everyone can heart a set and each of its questions, and everyone sees who did', () => {
+	const d = { ...seed(), hearts: {} };
+	const [fellow, exec] = ['fellow', 'exec'].map(role => d.people.find(p => p.role === role));
+	for (const key of [`round:${ROUNDS[0].id}`, `question:${QUESTIONS[0].id}`]) {
+		const once = ACTIONS.heart({ d, me: fellow }, key);
+		assert.deepEqual(view(once, exec).hearts[key], [fellow.id]);
+		assert.deepEqual(view(ACTIONS.heart({ d, me: exec }, key), fellow).hearts[key], [exec.id]);
+		assert.deepEqual(ACTIONS.heart({ d: once, me: fellow }, key).hearts[key], []);
+	}
+	assert.equal(ACTIONS.heart({ d, me: exec }, 'round:nope'), undefined);
+});

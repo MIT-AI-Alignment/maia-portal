@@ -8,7 +8,7 @@
 	import Who from './Who.svelte';
 	import type { Project, Pulse } from '../model';
 
-	/** A brief, or `on`: `news:<project>/<id>` for an update, `event:<id>`, `post:<id>`, `question:<id>`, `log:<project>/<entry>`, `thanks:<id>` or `feedback:<id>`. */
+	/** A brief, or `on`: `news:<project>/<id>` for an update, `event:<id>`, `post:<id>`, `question:<id>`, `round:<id>`, `log:<project>/<entry>`, `thanks:<id>` or `feedback:<id>`. */
 	export let project: Project | undefined = undefined;
 	export let item: Pulse | undefined = undefined;
 	export let on = '';
@@ -16,7 +16,7 @@
 	export let own = false;
 
 	$: hearts = (item ? item.hearts : $db.hearts?.[on]) ?? [];
-	const WHAT: Record<string, string> = { thanks: 'thank-you', log: 'work', news: 'update' };
+	const WHAT: Record<string, string> = { thanks: 'thank-you', log: 'work', news: 'update', round: 'set' };
 	$: kind = on.split(':')[0];
 	$: what = item ? 'brief' : WHAT[kind] ?? kind;
 	$: mine = !!$me && hearts.includes($me.id);
