@@ -6,6 +6,7 @@ import { canSee } from '../../portal/actions.ts';
 import { canSeeProject, listsProject, onProject, pagesFor } from '../../portal/projects.ts';
 import { readsFeedback } from '../../portal/feedback.ts';
 import { insider } from '../../portal/opening.ts';
+import { ownProjects } from '../../portal/history.ts';
 import { heartsFor } from '../../portal/hearts.ts';
 import { sealed } from '../../portal/rounds.ts';
 import type { Database, Person } from '../../portal/model.ts';
@@ -56,6 +57,8 @@ export function view(all: Database, me: Person, looking = false): Database {
 		}),
 		// Fellows see names, plus contact details for their own facilitators. Card status is for execs.
 		people: d.people.map(p => {
+			// Whoever is not sent projects still has the ones they were on in their own history, by name.
+			if (p.id === me.id && !insider(me)) return { ...p, wasOn: ownProjects(d, me).map(({ log: _log, live: _live, ...line }) => line) };
 			if (p.id === me.id || exec) return p;
 			// Notification settings, the topics someone picked and an earlier membership outcome are for the person and exec; a phone number, for organizers too; what someone cannot eat, for Operations too.
 			const { card: _card, phone, channelsOff: _channelsOff, dismissed: _dismissed, inviteEmail: _invite, applied: _applied, interests: _interests, dietary, ...open } = p;
