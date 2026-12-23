@@ -11,26 +11,26 @@
 	import { HELP_WORDS } from '$lib/portal/portalForms';
 	import { helpForm, listsProject } from '$lib/portal/projects';
 	import { db, me } from '$lib/portal/store';
-	import Updates from './Updates.svelte';
+	import Briefs from './Briefs.svelte';
 
 	const FACES = 8;
 	const show = (id: string) => goto(id ? `?view=${id}` : '/portal/projects/', { noScroll: true, keepFocus: true });
-	$: updates = PROJECTS_OPEN && $page.url.searchParams.get('view') === 'activity';
+	$: briefs = PROJECTS_OPEN && ['briefs', 'activity'].includes($page.url.searchParams.get('view') ?? '');
 	$: projects = $db.projects.filter(p => PROJECTS_OPEN && p.status === 'active' && p.tool !== 'activity' && listsProject(p, $me!)).sort((a, b) => a.name.localeCompare(b.name));
 	const crew = (project: Project) => [...project.leadIds, ...project.contributorIds];
 </script>
 
 <div class="p-tabs" role="tablist">
-	<button type="button" role="tab" aria-selected={!updates} on:click={() => show('')}>Projects</button>
+	<button type="button" role="tab" aria-selected={!briefs} on:click={() => show('')}>Projects</button>
 	{#if PROJECTS_OPEN}
-		<button type="button" role="tab" aria-selected={updates} on:click={() => show('activity')}>Updates</button>
+		<button type="button" role="tab" aria-selected={briefs} on:click={() => show('briefs')}>Briefs</button>
 	{:else}
-		{#each ['Updates', 'Recent'] as label}<button type="button" role="tab" aria-selected="false" disabled title="{label} isn't open yet">{label}</button>{/each}
+		{#each ['Briefs', 'Updates'] as label}<button type="button" role="tab" aria-selected="false" disabled title="{label} aren't open yet">{label}</button>{/each}
 	{/if}
 </div>
 
-{#if updates}
-	<Updates />
+{#if briefs}
+	<Briefs />
 {:else}
 	<section class="p-card help" class:closed={!PROJECTS_OPEN} data-tour="help">
 		<div><h2>Want to help with a project?</h2><p>{PROJECTS_OPEN ? HELP_WORDS : HELP_SOON}</p></div>

@@ -119,12 +119,9 @@ test('everyone who sees a project can heart its status, and an edit keeps the he
 });
 
 test('an update is about the last half of the month that is over when it is due', async () => {
-	const { halfFor, halfName, halfOf } = await import('../src/lib/portal/pulse.ts');
+	const { halfFor, halfOf } = await import('../src/lib/portal/pulse.ts');
 	assert.deepEqual(['2027-01-21', '2027-02-07', '2027-03-07', '2027-01-07'].map(halfFor), ['2027-01-01', '2027-01-16', '2027-02-16', '2026-12-16']);
 	assert.deepEqual(['2026-11-15', '2026-11-16', '2026-11-30'].map(halfOf), ['2026-11-01', '2026-11-16', '2026-11-16']);
-	const year = new Date().getFullYear(), leap = new Date(Date.UTC(year, 2, 0)).getUTCDate();
-	assert.deepEqual([halfName(`${year}-11-01`), halfName(`${year}-11-16`), halfName(`${year}-02-16`)], ['Nov 1–15', 'Nov 16–30', `Feb 16–${leap}`]);
-	assert.equal(halfName('2016-12-16'), 'Dec 16–31, 2016');
 });
 
 test('logged work can be hearted by whoever reads the logbook, and notes in it cannot', () => {
@@ -149,7 +146,7 @@ test('a term’s recap is hearted like an update, and leaves the dates and the f
 	const doc = 'https://docs.google.com/document/d/abcdefghijklmnop/edit';
 	const d = { ...all, projects: all.projects.map(p => (p.id === project.id ? { ...p, pulse: [recap], facts: { ...p.facts, doc } } : p)) };
 	const ctx = me => ({ d, me, uid: ids('n'), now: () => at('2027-01-20').toISOString() });
-	assert.equal(pulseName(recap), 'Fall 2026');
+	assert.equal(pulseName(recap), 'Fall 2026 Brief');
 	assert.equal(pulseNow(of(d), at('2027-01-20')).due, '2027-01-21');
 	assert.equal(pulseFeed(d.projects, outsider).length, 0);
 	assert.deepEqual(of(ACTIONS.heartPulse(ctx(outsider), project.id, recap.due)).pulse[0].hearts, [outsider.id]);

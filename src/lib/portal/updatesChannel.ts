@@ -1,11 +1,14 @@
-// What Atlas posts in #organizers-updates: each project update (pulse.ts) and each session added to a project with
-// invitations, which is what Add session on a project's page makes. Changing one changes its message, and deleting a session
+// What Atlas posts in #organizers-updates: each Biweekly Brief (pulse.ts) and each session added to a project with
+// invitations, which is what Add session on a project's page makes. A project update (updates.ts) goes to the channel of the
+// area it is about, or the project's own. Changing one changes its message, and deleting a session or an update
 // says so there. Sending is in server/portal/updatesChannel.ts.
 import { ALL_MEMBERS } from './events.ts';
 import { when } from './format.ts';
 import { heartButton, updateKey } from './hearts.ts';
-import { isExample, type Database, type Person, type PortalEvent, type Project, type Pulse } from './model.ts';
+import { isExample, type Database, type Person, type PortalEvent, type Project, type ProjectUpdate, type Pulse, type SlackChannel } from './model.ts';
+import { areaOf, channelFor } from './projects.ts';
 import { pulseName } from './pulse.ts';
+import { newsKey } from './updates.ts';
 import { DID, NEXT, updateParts } from './updateText.ts';
 
 /** The channel, by its id, so renaming it changes nothing. */
@@ -27,15 +30,28 @@ const foot = (on: string, count: number, action: string, url: string, hearts: bo
 
 type Look = { origin: string; hearts: boolean; count?: number };
 
-export function updateMessage(project: Project, item: Pulse, author: string | undefined, { origin, hearts, count = 0 }: Look): Message {
+export function briefMessage(project: Project, item: Pulse, author: string | undefined, { origin, hearts, count = 0 }: Look): Message {
 	const { words: said, did, next } = updateParts(item.text);
-	const head = `*${escaped(project.name)}* update, ${pulseName(item)}${author ? `, by ${escaped(author)}` : ''}`;
+	const head = `*${escaped(project.name)}* Biweekly Brief, ${pulseName(item)}${author ? `, by ${escaped(author)}` : ''}`;
 	const list = (title: string, items: string[]) => (items.length ? [words(`*${title}*`), plain(items.map(one => `• ${one}`).join('\n'))] : []);
 	return {
 		text: head.replace(/\*/g, ''),
 		blocks: [words(head), ...(said ? [plain(said)] : []), ...list(DID, did), ...list(NEXT, next),
 			foot(updateKey(project.id, item.due), count, 'Open project', `${origin}/portal/projects/${encodeURIComponent(project.id)}/#status`, hearts)]
 	};
+}
+
+const newsHead = (project: Project, item: ProjectUpdate) => `*${escaped(project.name)}* ${item.part ? `${areaOf(project, item.part)?.name.toLowerCase() ?? ''} update`.trim() : 'update'}`;
+export function newsMessage(project: Project, item: ProjectUpdate, author: string | undefined, { origin, hearts, count = 0 }: Look): Message {
+	const head = `${newsHead(project, item)}${author ? `, by ${escaped(author)}` : ''}`;
+	return {
+		text: `${head.replace(/\*/g, '')}: ${escaped(item.text)}`,
+		blocks: [words(head), plain(item.text), foot(newsKey(project, item), count, 'Open project', `${origin}/portal/projects/${encodeURIComponent(project.id)}/#updates`, hearts)]
+	};
+}
+export function deletedMessage(project: Project, item: ProjectUpdate): Message {
+	const text = `${newsHead(project, item).replace(/\*/g, '')} deleted`;
+	return { text, blocks: [words(text)] };
 }
 
 export function sessionMessage(project: Project, event: PortalEvent, author: string | undefined, { origin, hearts, count = 0 }: Look): Message {
@@ -54,20 +70,38 @@ export function cancelledMessage(project: Project, event: PortalEvent): Message 
 }
 
 /** One message to post, or to change if it was posted. `on` is what its heart button carries, and the key it is kept under. */
-export type Change = { on: string; isNew: boolean; draw: (look: Look) => Message };
+export type Change = { on: string; isNew: boolean; /** Where a new one goes, and what that channel is called. */ channel: SlackChannel & { id: string }; draw: (look: Look) => Message };
+const EVERYONE = { id: ORGANIZERS_UPDATES, name: 'organizers-updates' };
 
 /** What a change to the portal means for the channel. */
 export function channelChanges(before: Pick<Database, 'projects' | 'events'>, after: Pick<Database, 'projects' | 'events' | 'people'>): Change[] {
 	const name = (id: string | undefined): Person['name'] | undefined => after.people.find(p => p.id === id)?.name;
-	const updates = after.projects.filter(open).flatMap(project => {
+	const briefs = after.projects.filter(open).flatMap(project => {
 		const old = before.projects.find(p => p.id === project.id)?.pulse ?? [];
 		if (old === project.pulse) return [];
-		// A term's recap is written once for the Updates tab, and is not news.
+		// A term's brief is written once for the Briefs tab, and is not news.
 		return (project.pulse ?? []).filter(item => !item.term).flatMap(item => {
 			const was = old.find(one => one.due === item.due);
-			return was?.text === item.text ? [] : [{ on: updateKey(project.id, item.due), isNew: !was, draw: (look: Look) => updateMessage(project, item, name(item.by), look) }];
+			return was?.text === item.text ? [] : [{ on: updateKey(project.id, item.due), isNew: !was, channel: EVERYONE, draw: (look: Look) => briefMessage(project, item, name(item.by), look) }];
 		});
 	});
+	// A team's channel hears about its own project whoever can see it.
+	const news = after.projects.filter(project => project.status === 'active' && !isExample(project.id)).flatMap((project): Change[] => {
+		const old = before.projects.find(p => p.id === project.id)?.updates ?? [], now = project.updates ?? [];
+		if (old === now) return [];
+		const change = (item: ProjectUpdate, isNew: boolean, draw: Change['draw']): Change[] => {
+			const channel = channelFor(project, item.part);
+			return isExample(item.by) || !channel?.id ? [] : [{ on: newsKey(project, item), isNew, channel: { ...channel, id: channel.id }, draw }];
+		};
+		return [
+			...now.flatMap(item => {
+				const was = old.find(one => one.id === item.id);
+				return was?.text === item.text ? [] : change(item, !was, look => newsMessage(project, item, name(item.by), look));
+			}),
+			...old.filter(item => !now.some(one => one.id === item.id)).flatMap(item => change(item, false, () => deletedMessage(project, item)))
+		];
+	});
+	const updates = [...briefs, ...news];
 	if (before.events === after.events) return updates;
 	const project = (event: PortalEvent) => after.projects.find(p => p.id === event.projectId);
 	const had = new Map(before.events.map(event => [event.id, event]));
@@ -76,11 +110,11 @@ export function channelChanges(before: Pick<Database, 'projects' | 'events'>, af
 		const [was, of] = [had.get(event.id), project(event)];
 		if (was === event || !open(of) || !isSession(event)) return [];
 		if (was && (['title', 'start', 'end', 'location', 'description', 'projectId'] as const).every(field => was[field] === event[field])) return [];
-		return [{ on: `event:${event.id}`, isNew: !was, draw: (look: Look) => sessionMessage(of, event, name(event.createdBy), look) }];
+		return [{ on: `event:${event.id}`, isNew: !was, channel: EVERYONE, draw: (look: Look) => sessionMessage(of, event, name(event.createdBy), look) }];
 	});
 	const gone = before.events.flatMap(event => {
 		const of = project(event);
-		return has.has(event.id) || !open(of) || !isSession(event) ? [] : [{ on: `event:${event.id}`, isNew: false, draw: () => cancelledMessage(of, event) }];
+		return has.has(event.id) || !open(of) || !isSession(event) ? [] : [{ on: `event:${event.id}`, isNew: false, channel: EVERYONE, draw: () => cancelledMessage(of, event) }];
 	});
 	return [...updates, ...sessions, ...gone];
 }

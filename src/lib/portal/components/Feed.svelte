@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Home's feed (feed.ts): project updates, past events, forum posts and forecasting questions, roughly newest first. Every
+	// Home's feed (feed.ts): briefs, past events, forum posts and forecasting questions, roughly newest first. Every
 	// item is a card that opens the same way: what it is and when, then its title in large type. It scrolls with the page, and older events
 	// are fetched as the end of it comes near.
 	import { onMount, tick } from 'svelte';
@@ -112,8 +112,8 @@
 			{#if entry.kind === 'update'}
 				<li class="p-card">
 					<div class="words">
-						<div class="kind"><i class={entry.project.icon} aria-hidden="true"></i><span>Project update</span><time datetime={entry.at}>{ago(entry.at)}</time></div>
-						<h3>{#if insider(person)}<a href="/portal/projects/{entry.project.id}/#status" title="Open the updates of {entry.project.name}">{entry.project.name}</a>{:else}{entry.project.name}{/if}</h3>
+						<div class="kind"><i class={entry.project.icon} aria-hidden="true"></i><span>Biweekly Brief</span><time datetime={entry.at}>{ago(entry.at)}</time></div>
+						<h3>{#if insider(person)}<a href="/portal/projects/{entry.project.id}/#status" title="Open the briefs of {entry.project.name}">{entry.project.name}</a>{:else}{entry.project.name}{/if}</h3>
 						<div class="by"><Avatar small id={entry.item.by} name={$peopleById.get(entry.item.by)?.name ?? ''} /><Who id={entry.item.by} /></div>
 						<UpdateText text={entry.item.text} />
 						<div class="acts"><Heart project={entry.project} item={entry.item} /></div>

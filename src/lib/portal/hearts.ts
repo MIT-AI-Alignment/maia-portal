@@ -1,13 +1,13 @@
 // The heart button under what Atlas posts in Slack: a thank-you in the DM to whoever was thanked, feedback or a comment in
-// the team's channel, and project updates and sessions in #organizers-updates. A heart reaction on one of these messages counts too. It is the same heart as the portal's (`heart` in actions.ts, `hearts` in the database), and the button
+// the team's channel, project updates in the same, and briefs and sessions in #organizers-updates. A heart reaction on one of these messages counts too. It is the same heart as the portal's (`heart` in actions.ts, `hearts` in the database), and the button
 // says how many there are. Finding and editing the message is in server/portal/hearts.ts.
 import type { Database } from './model.ts';
 
-/** What can be hearted from Slack too: `thanks:<id>`, `feedback:<id>`, `event:<id>` or `update:<project>/<due>` (a project update
+/** What can be hearted from Slack too: `thanks:<id>`, `feedback:<id>`, `event:<id>`, `news:<project>/<id>` (a project update) or `update:<project>/<due>` (a brief, which
  * keeps its own hearts, so this last one is only a name for it here). */
-export const inSlack = (on: unknown): on is string => typeof on === 'string' && /^(thanks|feedback|event|update):./.test(on);
+export const inSlack = (on: unknown): on is string => typeof on === 'string' && /^(thanks|feedback|event|news|update):./.test(on);
 const personal = (on: string) => /^(thanks|feedback):/.test(on);
-/** A project update by the name its button carries, and back. */
+/** A brief by the name its button carries, and back. */
 export const updateKey = (project: string, due: string) => `update:${project}/${due}`;
 export const updateOf = (on: string) => {
 	const [, project, due] = on.match(/^update:(.+)\/(\d{4}-\d\d-\d\d)$/) ?? [];

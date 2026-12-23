@@ -17,7 +17,7 @@ import { rank, shortTerm } from './history.ts';
 import { decided } from './memberApps.ts';
 import { ROLES, can, currentWeek, directsAisf, isExample, slackUrl, roleLabel, standing, type Database, type Feedback, type Person, type PortalEvent, type Project } from './model.ts';
 import { PORTAL_FORMS } from './portalForms.ts';
-import { automatic, canSeeProject, channelsOf, helpForm, leadsProject, onProject } from './projects.ts';
+import { areaOf, automatic, canSeeProject, channelsOf, helpForm, leadsProject, onProject } from './projects.ts';
 import { hasPulse, pulseName, pulseNow, pulses } from './pulse.ts';
 import { PROJECTS_OPEN, notOpen } from './opening.ts';
 import { stageOf } from './reviewStage.ts';
@@ -65,7 +65,9 @@ export function narrow(d: Database, person: Person, scope: Scope): Database {
 		// Pages for the leads alone stay out of the channel, and so do links for organizers. A public channel gets neither pages nor links.
 		pages: scope.open ? [] : p.pages.filter(page => !page.leadsOnly),
 		links: scope.open ? [] : p.links.filter(link => !link.organizersOnly),
-		requestIds: [], facts: p.facts && { slack: p.facts.slack, slackId: p.facts.slackId, ...(scope.open ? {} : { drive: p.facts.drive }) }
+		requestIds: [], facts: p.facts && { slack: p.facts.slack, slackId: p.facts.slackId, ...(scope.open ? {} : { drive: p.facts.drive }) },
+		// Updates are for organizers, so a public channel gets none of them.
+		...(scope.open ? { updates: undefined, parts: p.parts?.map(({ drive: _drive, ...part }) => part) } : {})
 	}));
 	const on = new Set(projects.flatMap(p => [...p.leadIds, ...p.contributorIds, ...p.log.map(entry => entry.authorId)]));
 	const events = scope.open ? none.events : d.events.filter(e => e.audience === 'everyone' || (scope.ids.includes(e.projectId ?? '') && e.audience !== 'exec'));
@@ -193,7 +195,7 @@ function projects(d: Database, person: Person, scope: Scope, origin: string, wan
 	const live = d.projects.filter(p => p.status === 'active' || (p.status === 'proposed' && canSeeProject(p, person)));
 	const url = (p: Project) => `${origin}/portal/projects/${p.id}/`;
 	if (!wanted?.trim() && live.length !== 1) return live.length ? live.map(p =>
-		`${p.name}${p.status === 'proposed' ? ' (proposed, waiting for exec)' : ''}: ${cut(p.summary, 160)} Leads: ${p.leadIds.map(name).join(', ') || 'none'}. ${p.contributorIds.length} others on it.${hasPulse(p) && pulseNow(p, now).late ? ` Its ${pulseNow(p, now).due} update is late.` : ''} ${url(p)}`).join('\n') : 'No projects can be seen from here.';
+		`${p.name}${p.status === 'proposed' ? ' (proposed, waiting for exec)' : ''}: ${cut(p.summary, 160)} Leads: ${p.leadIds.map(name).join(', ') || 'none'}. ${p.contributorIds.length} others on it.${hasPulse(p) && pulseNow(p, now).late ? ` Its ${pulseNow(p, now).due} Biweekly Brief is late.` : ''} ${url(p)}`).join('\n') : 'No projects can be seen from here.';
 	const p = wanted?.trim() ? pick(live, wanted, 'project') : live[0];
 	if (typeof p === 'string') return p;
 	const entries = activity(d, p, now);
@@ -208,13 +210,16 @@ function projects(d: Database, person: Person, scope: Scope, origin: string, wan
 		...channelsOf(p).map(channel => { const part = p.parts?.find(one => one.slack === channel); return `Slack${part ? `, for ${part.name.toLowerCase()}` : ''}: #${channel.name}${channel.id ? ` ${slackUrl(channel.id)}` : ''}`; }),
 		...(p.tool === 'aisf' ? ['Every AISF session run is counted on its own, three hours each. Nobody logs those.'] : []),
 		...(p.facts?.drive ? [`Drive folder: ${p.facts.drive}`] : []),
-		...(p.facts?.doc ? [`Google Doc with its updates, open to comments: ${p.facts.doc}`] : []),
+		...(p.facts?.doc ? [`Briefs and Updates, the Google Doc: ${p.facts.doc}`] : []),
+		...(p.facts?.plan ? [`Planning Doc: ${p.facts.plan}`] : []),
+		...(p.parts ?? []).flatMap(part => (part.drive ? [`Drive folder for ${part.name.toLowerCase()}: ${part.drive}`] : [])),
 		...(p.links.length ? [`Links: ${p.links.map(link => `${link.label} ${link.url}`).join('; ')}`] : []),
 		...(scope.kind !== 'project' && leadsProject(p, person) && p.requestIds.length ? [`Asked to join: ${p.requestIds.map(name).join(', ')}`] : []),
 		`Hours logged since the project started: ${each(total) || 'none'}.`,
 		...(byTerm.size > 1 ? [`Hours by term: ${[...byTerm].map(([term, some]) => `${term}: ${each(some)}`).join('; ')}.`] : []),
-		...(hasPulse(p) ? [`Project update, the summary due on the 7th and 21st: ${pulseNow(p, now).late ? `the one due ${pulseNow(p, now).due} is late` : `the next is due ${pulseNow(p, now).due}${pulseNow(p, now).written ? ', already written' : ''}`}.`] : []),
-		...pulses(p).slice(0, 6).map(one => `- ${one.term ? `${one.term} recap` : `Update for ${pulseName(one)}, ${name(one.by)}`}: ${cut(one.text, 600)}`),
+		...(hasPulse(p) ? [`Biweekly Brief, the summary due on the 7th and 21st: ${pulseNow(p, now).late ? `the one due ${pulseNow(p, now).due} is late` : `the next is due ${pulseNow(p, now).due}${pulseNow(p, now).written ? ', already written' : ''}`}.`] : []),
+		...pulses(p).slice(0, 6).map(one => `- ${one.term ? pulseName(one) : `Brief due ${pulseName(one)}`}${one.by ? `, ${name(one.by)}` : ''}: ${cut(one.text, 600)}`),
+		...(p.updates?.length ? ['Updates, newest first:', ...p.updates.slice(0, 10).map(one => `- ${dayKey(one.at)}, ${name(one.by)}${one.part ? `, ${areaOf(p, one.part)?.name.toLowerCase() ?? ''}` : ''}: ${cut(one.text, 400)}`)] : []),
 		...remarks(d, d.feedback.filter(f => f.projectId === p.id), 'Feedback'),
 		'Latest activity:', ...entries.slice(0, 15).map(entry => `- [entry ${entry.id}] ${entry.date}, ${name(entry.authorId)}${entry.hours ? `, ${entry.hours} h` : ''}: ${cut(entry.text, 200)}`)
 	];

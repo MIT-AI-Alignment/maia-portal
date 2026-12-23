@@ -26,6 +26,8 @@ export function placeName(location = ''): string {
 // A bio is one paragraph: line breaks, including ones saved before they were taken out, read as spaces.
 export const oneLine = (text: string) => text.replace(/\s*\n\s*/g, ' ').trim();
 export const day = (value: string | Date) => dayFormat.format(date(value));
+/** "November 24", with the year added when it is not this year. */
+export const dueOn = (value: string) => format({ month: 'long', day: 'numeric', ...(yearOf.format(date(value)) === yearOf.format(new Date()) ? {} : { year: 'numeric' }) }).format(date(value));
 /** "Nov 24", with the year added when it is not this year. */
 export const shortDay = (value: string | Date) =>
 	(yearOf.format(date(value)) === yearOf.format(new Date()) ? shortFormat : yearFormat).format(date(value));

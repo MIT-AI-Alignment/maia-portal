@@ -3,9 +3,10 @@
 // signed in to the portal can open it to see what the next run would send, without sending.
 import { error, json } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
-import { configured, sql } from '$lib/server/portal/db';
+import { configured, load, sql } from '$lib/server/portal/db';
 import { sessionPerson } from '$lib/server/portal/session';
 import { alert, markQuiet, runAtlas } from '$lib/server/portal/atlas';
+import { syncDocs } from '$lib/server/portal/projectDocs';
 import { syncPhotos } from '$lib/server/portal/photos';
 import { can, isExample, type Role } from '$lib/portal/model';
 
@@ -31,6 +32,8 @@ export async function GET({ request, cookies }) {
 		throw problem;
 	});
 	if (run.skipped.failed) await alert(`Atlas could not deliver ${run.skipped.failed} ${run.skipped.failed === 1 ? 'message' : 'messages'} this hour. They stay due and will be tried again.`).catch(() => {});
+	// Briefs and updates that did not reach their Google Doc when they were saved.
+	await load(sql()).then(syncDocs).catch(problem => console.error('The project docs were not checked', problem));
 	// The scheduler's log gets counts, not names or messages.
 	return json({ ...run, preview: [] }, { headers: { 'cache-control': 'no-store' } });
 }

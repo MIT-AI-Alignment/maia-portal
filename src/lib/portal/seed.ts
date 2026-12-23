@@ -297,6 +297,10 @@ const drafts: Project[] = [
 		pulse: [
 			{ due: '2026-12-07', text: 'The January speaker is confirmed for the 21st in 32-155.\n\nNext: invite two people for February. Suggestions are welcome on the form.', by: 'kmensah', at: '2026-12-06T18:40:00.000Z', hearts: ['lferrei', 'praman'] }
 		],
+		updates: [
+			{ id: 'u1', by: 'lferrei', at: '2026-12-11T19:30:00.000Z', text: 'Posters for the January talk are printed. They are in the office by the whiteboard if you want to put some up.' },
+			{ id: 'u2', by: 'kmensah', at: '2026-12-09T16:10:00.000Z', text: '32-155 holds 120 and we booked it until 9, so there is time for questions after.' }
+		],
 		facts: { slack: 'team-speakers', drive: 'https://drive.google.com/drive/folders/0SpeakerEventsFolder' },
 		links: [{ label: 'Speaker wishlist', url: 'https://example.com/speaker-wishlist' }],
 		log: [

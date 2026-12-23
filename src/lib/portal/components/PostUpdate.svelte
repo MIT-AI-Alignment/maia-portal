@@ -1,5 +1,5 @@
 <script lang="ts">
-	// The pop-up a project update is written in (updatePost.ts), and the line that says it was posted. Opened from the reminder on
+	// The pop-up a Biweekly Brief is written in (updatePost.ts), and the line that says it was posted. Opened from the reminder on
 	// the Projects page and from the project's own page. Escape or the cross closes it and keeps the words; Cmd or Ctrl and Enter posts.
 	import { tick } from 'svelte';
 	import { fade, fly, scale } from 'svelte/transition';
@@ -12,7 +12,7 @@
 	import { DID, NEXT, bullets, updateParts, updateText } from '../updateText';
 	import { composing, draftKey, drafts, posted } from '../updatePost';
 
-	// The three parts as typed, one bullet a line, and the update they make.
+	// The three parts as typed, one bullet a line, and the brief they make.
 	let about = '', did = '', next = '';
 	let problem = '';
 	let box: HTMLTextAreaElement;
@@ -63,7 +63,7 @@
 		problem = savePulse(project.id, $composing.due, words, $composing.was) ?? '';
 		if (problem) return;
 		drafts.delete(draftKey($composing));
-		posted.set({ id: Date.now(), text: editing ? 'Your changes are saved.' : hidden ? 'Your update is posted.' : 'Your update is in everyone’s Home feed.' });
+		posted.set({ id: Date.now(), text: editing ? 'Your changes are saved.' : hidden ? 'Your brief is posted.' : 'Your brief is in everyone’s Home feed.' });
 		clearTimeout(timer);
 		timer = setTimeout(() => posted.set(null), 6000);
 		close();
@@ -76,20 +76,20 @@
 
 {#if $composing && project && $me}
 	<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-noninteractive-element-interactions -->
-	<dialog use:modal aria-label={editing ? 'Edit update' : `Post an update for ${project.name}`} transition:scale={{ start: 0.96, duration: 180, easing: cubicOut }}
+	<dialog use:modal aria-label={editing ? 'Edit brief' : `Write the brief for ${project.name}`} transition:scale={{ start: 0.96, duration: 180, easing: cubicOut }}
 		on:cancel|preventDefault={close} on:click|self={close} on:keydown={keys}>
 		<form on:submit|preventDefault={post}>
 			<header>
 				<button type="button" class="shut" aria-label="Close" title="Close. What you wrote is kept until you leave the portal." on:click={close}><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
-				<strong>{project.name}</strong>
+				<strong>{project.name} brief</strong>
 			</header>
 			<div class="write">
 				<Avatar id={$me.id} name={$me.name} />
 				<div class="field">
 					<span class="to"><i class="fa-solid {hidden ? 'fa-lock' : 'fa-earth-americas'}" aria-hidden="true"></i>{hidden ? 'Only people who can see this project' : 'Everyone’s Home feed'}</span>
-					<textarea class="about" bind:this={box} bind:value={about} on:input={typed} use:grow={about} maxlength={PULSE_LENGTH} rows="3" aria-label="Your update" placeholder="Two or three sentences, starting with “We”"></textarea>
-					<label><span>{DID}</span><textarea bind:value={did} on:input={typed} use:grow={did} maxlength={PULSE_LENGTH} rows="3" placeholder="Bulleted list of updates"></textarea></label>
-					<label><span>{NEXT}</span><textarea bind:value={next} on:input={typed} use:grow={next} maxlength={PULSE_LENGTH} rows="2" placeholder="Bulleted list of updates"></textarea></label>
+					<textarea class="about" bind:this={box} bind:value={about} on:input={typed} use:grow={about} maxlength={PULSE_LENGTH} rows="3" aria-label="Your brief" placeholder="Two or three sentences, starting with “We”"></textarea>
+					<label><span>{DID}</span><textarea bind:value={did} on:input={typed} use:grow={did} maxlength={PULSE_LENGTH} rows="3" placeholder="One thing on each line"></textarea></label>
+					<label><span>{NEXT}</span><textarea bind:value={next} on:input={typed} use:grow={next} maxlength={PULSE_LENGTH} rows="2" placeholder="One thing on each line"></textarea></label>
 				</div>
 			</div>
 			{#if words}
@@ -97,7 +97,7 @@
 					<span class="p-small p-muted">How it looks in the feed</span>
 					<div class="card">
 						<Avatar small id={$me.id} name={$me.name} />
-						<div><div class="p-small p-muted"><span class="name">{$me.name}</span>, project update, just now</div><strong>{project.name}</strong><UpdateText text={words} /></div>
+						<div><div class="p-small p-muted"><span class="name">{$me.name}</span>, Biweekly Brief, just now</div><strong>{project.name}</strong><UpdateText text={words} /></div>
 					</div>
 				</div>
 			{/if}
@@ -110,7 +110,7 @@
 						<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><circle class="fill" cx="12" cy="12" r="9" pathLength="1" stroke-dasharray="{Math.min(used, 1)} 1" /></svg>
 					</span>
 				{/if}
-				<PostButton type="submit" label={editing ? 'Save' : 'Post'} title={editing ? 'Save your changes' : 'Post this update. You can edit it later.'} disabled={!ready} />
+				<PostButton type="submit" label={editing ? 'Save' : 'Post'} title={editing ? 'Save your changes' : 'Post this brief. You can edit it later.'} disabled={!ready} />
 			</footer>
 		</form>
 	</dialog>

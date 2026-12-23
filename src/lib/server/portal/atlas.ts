@@ -47,7 +47,7 @@ export type AtlasRun = {
 	sending: boolean;
 	/** Reminders due and not sent before, by kind. Each person gets them in one message. */
 	due: Record<string, number>;
-	/** Messages sent: one per person, and one per late project update. */
+	/** Messages sent: one per person, and one per late brief. */
 	sent: number;
 	/** Email and Slack both unchecked, or no way to reach them on the ones that are checked. */
 	skipped: { off: number; noWay: number; failed: number; held: number; later: number; night: number };
@@ -299,7 +299,7 @@ async function notePressed(press: Press, user: string, what: 'is' | 'new' | 'dro
 /** Whose Slack account this is. Slack is asked for its address only when the account is not known yet. */
 export const whose = async (user: string) => (await personOfSlack(user)) ?? (await personOfSlack(user, (await slack('users.info', { user }).catch(() => ({ ok: false }) as Awaited<ReturnType<typeof slack>>)).user?.profile?.email));
 
-/** The heart under a thank-you, feedback, a project update or a session (hearts.ts): adds this person's, or takes it back. PORTAL_ONLY does not hold it
+/** The heart under a thank-you, feedback, a brief, a project update or a session (hearts.ts): adds this person's, or takes it back. PORTAL_ONLY does not hold it
  * back, as it does not hold back the feedback itself. */
 async function heartPressed(press: Press, user: string, on: string) {
 	const say = async (text: string) => {
@@ -477,7 +477,7 @@ async function pulseReminders(d: Database, now: Date, already: ReadonlySet<strin
 			await sql()`delete from portal.atlas_sent where key = ${reminder.key} and slack_ts is null`;
 			run.skipped.failed++;
 			console.error('Atlas could not post a late status', project.id, posted.error);
-			await alert(`Atlas could not post in #${project.facts?.slack ?? channel} that the update for ${project.name} is late (${posted.error ?? 'no answer'}).`);
+			await alert(`Atlas could not post in #${project.facts?.slack ?? channel} that the brief for ${project.name} is late (${posted.error ?? 'no answer'}).`);
 			continue;
 		}
 		const place = posted.channel ?? channel;

@@ -6,11 +6,12 @@
 import { settled } from './rounds.ts';
 import { SCORE_FLOOR, scoreOf } from './karma.ts';
 import { readsFeedback } from './feedback.ts';
-import { AUDIENCES, FEEDBACK_LENGTH, NUDGE_DAYS, inAudience, mayAnswer, pollOpen, driveFolder, googleDoc, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, REVIEW_STAGES, MEASURES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, MAX_POST, can, directsAisf, editsPost, isExample } from './model.ts';
+import { AUDIENCES, FEEDBACK_LENGTH, UPDATE_LENGTH, NUDGE_DAYS, inAudience, mayAnswer, pollOpen, driveFolder, googleDoc, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, REVIEW_STAGES, MEASURES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, MAX_POST, can, directsAisf, editsPost, isExample } from './model.ts';
 import { notOpenFor } from './opening.ts';
 import { didAisf, ownDecision, settleDecision } from './decisionRule.ts';
 import { pickStage, settleStage } from './reviewStage.ts';
-import { GRACE_DAYS, automatic, countedFor, placesOf, withoutParts, canSeeProject, daysQuiet, editsEntry, iconFor, leadsProject, listsProject, onProject, PROJECT_ICONS } from './projects.ts';
+import { editsUpdate, newsKey, postsUpdates } from './updates.ts';
+import { GRACE_DAYS, areaOf, areasOf, automatic, countedFor, placesOf, withoutParts, canSeeProject, daysQuiet, editsEntry, iconFor, leadsProject, listsProject, onProject, PROJECT_ICONS } from './projects.ts';
 import { activity } from './activity.ts';
 import { publishedDay } from './articleDate.ts';
 import { PULSE_LENGTH, pulseNow, pulses, writesPulse } from './pulse.ts';
@@ -27,7 +28,7 @@ import type {
 	PollAudience,
 	Standing,
 	Annotation, Audience, CardStatus, Cell, ChartSpec, Column, ColumnType, Comment, Contact, Database, Decision, Feedback, LogEntry, Meeting, PageKind, PairingKind, Person,
-	PortalEvent, Post, Project, ProjectFacts, ProjectPage, Question, ReactionKey, RegisterStatus, Role, Row, Stance, WeeklyForm
+	PortalEvent, Post, Project, ProjectFacts, ProjectPage, ProjectUpdate, Question, ReactionKey, RegisterStatus, Role, Row, Stance, WeeklyForm
 } from './model.ts';
 
 /** The notification channels someone turned off. At least one stays on: a choice that turns all of them off keeps the old one. */
@@ -859,9 +860,11 @@ export const ACTIONS = {
 		if (folder && !driveFolder(folder)) return 'Paste the address of a Google Drive folder, the one that starts with https://drive.google.com/drive/folders/';
 		const doc = text(facts?.doc, 300);
 		if (doc && !googleDoc(doc)) return 'Paste the address of a Google Doc, the one that starts with https://docs.google.com/document/';
+		const plan = text(facts?.plan, 300);
+		if (plan && !googleDoc(plan)) return 'Paste the address of the Planning Doc, the one that starts with https://docs.google.com/document/';
 		return editProject(ctx, id, true, project => {
 			// The channel's link gives its id, which is what lets the name open the channel.
-			const kept = { slack: slackName(channel), slackId: slackName(channel) ? slackId(text(facts?.slackId, 300)) : '', drive: folder, doc: googleDoc(doc), ran: facts?.ran === undefined ? project.facts?.ran ?? '' : text(facts.ran, 60) };
+			const kept = { slack: slackName(channel), slackId: slackName(channel) ? slackId(text(facts?.slackId, 300)) : '', drive: folder, doc: googleDoc(doc), plan: googleDoc(plan), ran: facts?.ran === undefined ? project.facts?.ran ?? '' : text(facts.ran, 60) };
 			const filled = Object.fromEntries(Object.entries(kept).filter(([, value]) => value));
 			return { ...project, facts: Object.keys(filled).length ? filled : undefined };
 		});
@@ -950,14 +953,16 @@ export const ACTIONS = {
 		});
 	},
 
-	/** The Slack channel of one of a project's roles. Left blank, it is dropped. */
-	setPartChannel(ctx: Ctx, id: string, partId: string, channel: { name: string; link: string }): Out {
+	/** The Slack channel and Drive folder of one of a project's roles. Left blank, they are dropped. */
+	setPartChannel(ctx: Ctx, id: string, partId: string, channel: { name: string; link: string; drive?: string }): Out {
 		const link = text(channel?.link, 300);
 		const name = slackName(text(channel?.name, 90));
 		if (link && !slackId(link)) return 'Paste the channel’s link from Slack: open the channel, then Copy link.';
 		if (link && !name) return 'Type the channel’s name as Slack shows it: lower-case letters, numbers, hyphens and underscores.';
+		const drive = text(channel?.drive, 300);
+		if (drive && !driveFolder(drive)) return 'Paste the address of a Google Drive folder, the one that starts with https://drive.google.com/drive/folders/';
 		return editProject(ctx, id, true, project => ({
-			...project, parts: project.parts?.map(part => (part.id !== partId ? part : { id: part.id, name: part.name, personIds: part.personIds, ...(link ? { slack: { name, id: slackId(link) } } : {}) }))
+			...project, parts: project.parts?.map(part => (part.id !== partId ? part : { id: part.id, name: part.name, personIds: part.personIds, ...(link ? { slack: { name, id: slackId(link) } } : {}), ...(drive ? { drive } : {}) }))
 		}));
 	},
 
@@ -1003,7 +1008,7 @@ export const ACTIONS = {
 		});
 	},
 
-	/** Write the project update (pulse.ts) that is due, or change one already written. Anyone on the project and exec. `was` is the text the
+	/** Write the brief (pulse.ts) that is due, or change one already written. Anyone on the project and exec. `was` is the text the
 	 * writer started from: if someone else saved another in the meantime, theirs is not written over. */
 	savePulse(ctx: Ctx, id: string, due: string, words: string, was = ''): Out {
 		const project = ctx.d.projects.find(p => p.id === id);
@@ -1011,14 +1016,42 @@ export const ACTIONS = {
 		if (!project || !due || !said || !canSeeProject(project, ctx.me) || !writesPulse(project, ctx.me)) return;
 		const old = project.pulse?.find(item => item.due === due);
 		if (!old && pulseNow(project, new Date(ctx.now())).due !== due) return;
-		if ((old?.text ?? '') !== was) return 'Someone else saved this update while you were writing. Copy your text, reload the page and add to theirs.';
+		if ((old?.text ?? '') !== was) return 'Someone else saved this brief while you were writing. Copy your text, reload the page and add to theirs.';
 		if (said === old?.text) return;
-		// A term's recap is the team's, whoever last corrected it.
+		// A term's brief is the team's, whoever last corrected it.
 		const next = { ...old, due, text: said, by: old?.term ? old.by : ctx.me.id, at: ctx.now() };
 		return { ...ctx.d, projects: ctx.d.projects.map(p => (p.id === id ? { ...p, pulse: pulses({ ...p, pulse: [next, ...(p.pulse ?? []).filter(item => item.due !== due)] }) } : p)) };
 	},
 
-	/** Heart a project's status, or take the heart back. Anyone who can see the project. `to` sets it one way, for a reaction in Slack. */
+	/** Post an update on a project (updates.ts). On a project with areas, `part` says which one it is about. */
+	postUpdate(ctx: Ctx, id: string, words: string, part?: string): Out {
+		const project = ctx.d.projects.find(p => p.id === id);
+		const said = text(words, UPDATE_LENGTH);
+		if (!project || !said || !postsUpdates(project, ctx.me)) return;
+		const area = areaOf(project, part);
+		if (project.parts?.length && !area) return `Choose what it is about: ${areasOf(project).map(one => one.name.toLowerCase()).join(', ')}.`;
+		const item: ProjectUpdate = { id: ctx.uid(), by: ctx.me.id, at: ctx.now(), text: said, ...(area ? { part: area.id } : {}) };
+		return { ...ctx.d, projects: ctx.d.projects.map(p => (p.id === id ? { ...p, updates: [item, ...(p.updates ?? [])] } : p)) };
+	},
+
+	/** Change the words of an update: your own, or any on a project you lead (exec, any). It stays in its area, whose channel it was posted in. */
+	editUpdate({ d, me }: Ctx, id: string, updateId: string, words: string): Out {
+		const project = d.projects.find(p => p.id === id);
+		const item = project?.updates?.find(one => one.id === updateId);
+		const said = text(words, UPDATE_LENGTH);
+		if (!project || !item || !said || said === item.text || !canSeeProject(project, me) || !editsUpdate(project, me, item)) return;
+		return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, updates: p.updates!.map(one => (one.id === updateId ? { ...one, text: said } : one)) } : p)) };
+	},
+
+	removeUpdate({ d, me }: Ctx, id: string, updateId: string): Out {
+		const project = d.projects.find(p => p.id === id);
+		const item = project?.updates?.find(one => one.id === updateId);
+		if (!project || !item || !canSeeProject(project, me) || !editsUpdate(project, me, item)) return;
+		const { [newsKey(project, item)]: _gone, ...hearts } = d.hearts ?? {};
+		return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, updates: p.updates!.filter(one => one.id !== updateId) } : p)), ...(d.hearts ? { hearts } : {}) };
+	},
+
+	/** Heart a project's brief, or take the heart back. Anyone who can see the project. `to` sets it one way, for a reaction in Slack. */
 	heartPulse({ d, me }: Ctx, id: string, due: string, to?: boolean): Out {
 		const project = d.projects.find(p => p.id === id);
 		if (!project || !listsProject(project, me) || !project.pulse?.some(item => item.due === due)) return;
@@ -1028,16 +1061,22 @@ export const ACTIONS = {
 
 	/** Heart an event, a forum post or a forecasting question in Home's feed, logged work on a project, a thank-you you were sent, or
 	 * feedback you can read, or take the heart back. `on` is `event:<id>`, `post:<id>`, `question:<id>`, `log:<project>/<entry>`
-	 * (`heartOf` in projects.ts), `thanks:<id>` or `feedback:<id>`. `to` sets it one way, for a reaction in Slack. */
+	 * (`heartOf` in projects.ts), `news:<project>/<id>` (an update), `thanks:<id>` or `feedback:<id>`. `to` sets it one way, for a reaction in Slack. */
 	heart(ctx: Ctx, on: string, to?: boolean): Out {
 		const { d, me } = ctx;
-		const [, kind, id] = (typeof on === 'string' && on.length <= 300 && on.match(/^(event|post|question|log|thanks|feedback):(.+)$/)) || [];
+		const [, kind, id] = (typeof on === 'string' && on.length <= 300 && on.match(/^(event|post|question|log|news|thanks|feedback):(.+)$/)) || [];
 		if (!kind || !d.hearts) return;
 		if (kind === 'log') {
 			// Whoever can read a project's logbook. Notes in it (joined, went inactive) are not work, and take none.
 			const project = d.projects.find(p => id.startsWith(p.id + '/'));
 			const entry = project && canSeeProject(project, me) ? entryOf(ctx, project, id.slice(project.id.length + 1)) : undefined;
 			if (!entry || entry.status) return;
+		}
+		if (kind === 'news') {
+			// Said in words, since anyone in the team's Slack channel can press the button there.
+			const project = d.projects.find(p => id.startsWith(p.id + '/'));
+			if (!project?.updates?.some(item => newsKey(project, item) === on)) return 'This was deleted from the portal.';
+			if (!canSeeProject(project, me)) return 'You can’t see this project in the portal.';
 		}
 		if (kind === 'post' && (notOpenFor(me) || !d.posts.some(p => p.id === id))) return;
 		if (kind === 'question' && !d.questions.some(q => q.id === id && (q.round || !notOpenFor(me)))) return;
@@ -1063,14 +1102,16 @@ export const ACTIONS = {
 
 	/** Anyone who can see a project or an event can leave feedback on it. Unless `named` is true, nothing about who wrote it is
 	 * kept. An event that is not the portal's own comes with its details, which the server fills in from the calendar itself. */
-	leaveFeedback({ d, me, uid, now }: Ctx, about: { projectId?: string; event?: Pick<PortalEvent, 'id'> & Partial<PortalEvent> }, words: string, named: boolean): Out {
+	leaveFeedback({ d, me, uid, now }: Ctx, about: { projectId?: string; part?: string; event?: Pick<PortalEvent, 'id'> & Partial<PortalEvent> }, words: string, named: boolean): Out {
 		const said = text(words, FEEDBACK_LENGTH);
 		if (!said) return;
 		let on: Partial<Feedback>;
 		if (about?.projectId) {
 			const project = d.projects.find(p => p.id === about.projectId);
 			if (!project || !listsProject(project, me)) return;
-			on = { projectId: project.id };
+			const area = areaOf(project, about.part);
+			if (project.parts?.length && !area) return `Choose what it is about: ${areasOf(project).map(one => one.name.toLowerCase()).join(', ')}.`;
+			on = { projectId: project.id, ...(area ? { part: area.id } : {}) };
 		} else {
 			const own = d.events.find(event => event.id === about?.event?.id);
 			const event = own ?? about?.event;

@@ -162,7 +162,7 @@ export type PortalEvent = {
 	url?: string;
 	/** The Luma event the portal made for a member meeting, whose page is `url` (luma.ts). */
 	lumaId?: string;
-	/** `updates` is a date project updates are due (pulse.ts), which nobody attends. */
+	/** `updates` is a date Biweekly Briefs are due (pulse.ts), which nobody attends. */
 	source: 'portal' | 'calendar' | 'aisf' | 'updates';
 	kind?: EventKind;
 	/** The project that runs it. People on that project can change it. */
@@ -538,20 +538,32 @@ export type LogEntry = {
 	hidden?: true;
 };
 
-/** One of a project's biweekly updates (pulse.ts). `due` is the date it was for, `by` and `at` who saved it last and when, `hearts` who hearted it. */
+/** One of a project's Biweekly Briefs (pulse.ts). `due` is the date it was for, `by` and `at` who saved it last and when, `hearts` who hearted it. */
 export type Pulse = {
 	due: string; text: string; at: string; hearts?: string[];
-	/** Empty on a recap nobody signed. */
+	/** Empty on one nobody signed. */
 	by: string;
-	/** A recap of a whole term, "Fall 2026". */
+	/** A brief on a whole term, "Fall 2026", which has no due date to show. */
 	term?: string;
 };
+
+/** Something a project's people wrote about it on any day (updates.ts), next to its briefs. `at` is when it was posted. Hearts are kept
+ * under `news:<project>/<id>`. */
+export type ProjectUpdate = {
+	id: string; by: string; at: string; text: string;
+	/** The area it is about, on a project that has them (`areasOf` in projects.ts): MAIN_AREA or a part's id. */
+	part?: string;
+};
+/** The most one holds, in characters. */
+export const UPDATE_LENGTH = 2000;
 
 /** Feedback on a project or a comment on an event (feedback.ts). Without a name there is no `authorId`, and `at` is only the day,
  * so that nothing kept says who wrote it. `eventTitle` and `audience` are copied from an event on MAIA's calendars. */
 export type Feedback = {
 	id: string; projectId?: string; eventId?: string; eventTitle?: string; audience?: Audience;
 	authorId?: string; text: string; at: string;
+	/** The area of the project it is about, as on ProjectUpdate. */
+	part?: string;
 	/** Written by an example account. */
 	example?: true;
 };
@@ -606,10 +618,12 @@ export const PROJECT_FACTS = { slack: 'Slack channel', drive: 'Google Drive fold
 /** The id in a Drive folder's address, or empty when the address is not a folder's. */
 export const driveFolder = (value: string) => value.trim().match(/^https:\/\/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/([A-Za-z0-9_-]{10,})/)?.[1] ?? '';
 /** A project's channel and folder. `slackId` is the channel's id in Slack, taken from its link, which is what makes the name a link. `doc` is the Google Doc
- * its updates are discussed in. */
-export type ProjectFacts = Partial<Record<keyof typeof PROJECT_FACTS, string>> & { slackId?: string; doc?: string; /** The semesters the project covers, as its leads typed them. An archived one with none typed has them worked out (ranIn in history.ts). */ ran?: string };
+ * Atlas copies its briefs and updates into (projectDocs.ts), and `plan` its Planning Doc. */
+export type ProjectFacts = Partial<Record<keyof typeof PROJECT_FACTS, string>> & { slackId?: string; doc?: string; plan?: string; /** The semesters the project covers, as its leads typed them. An archived one with none typed has them worked out (ranIn in history.ts). */ ran?: string };
 /** The address of a Google Doc, or empty when it is not one. */
 export const googleDoc = (value: string) => value.trim().match(/^https:\/\/docs\.google\.com\/document\/(?:u\/\d+\/)?d\/[A-Za-z0-9_-]{10,}(?:[/?#]\S*)?$/)?.[0] ?? '';
+/** The id in a Google Doc's address. */
+export const docId = (value: string | undefined) => value?.match(/\/document\/(?:u\/\d+\/)?d\/([A-Za-z0-9_-]{10,})/)?.[1];
 /** A Slack channel: its name, and its id when known. */
 export type SlackChannel = { name: string; id?: string };
 /** The channel id in a link copied from Slack ("…/archives/C0123ABCD"), in the portal's own channel link, or an id on its own. Empty when there is none. */
@@ -623,8 +637,8 @@ export const slackName = (value: string) => {
 };
 
 /** A role on a project besides lead, such as Facilitator or Curriculum. Someone can hold several, and be a lead as well.
- * `slack` is the channel of the people who hold it. */
-export type ProjectPart = { id: string; name: string; personIds: string[]; slack?: SlackChannel };
+ * `slack` is the channel of the people who hold it, and `drive` the address of their subfolder. */
+export type ProjectPart = { id: string; name: string; personIds: string[]; slack?: SlackChannel; drive?: string };
 
 export type Project = {
 	id: string;
@@ -661,8 +675,10 @@ export type Project = {
 	proposedBy: string;
 	createdAt: string;
 	log: LogEntry[];
-	/** Its updates, newest first, one for each due date. */
+	/** Its briefs, newest first, one for each due date. */
 	pulse?: Pulse[];
+	/** Its updates, newest first, posted on any day. */
+	updates?: ProjectUpdate[];
 };
 
 /** What someone can be told about. Everyone is told about all of it, by email and on Slack (`CONTACT`). */
@@ -727,7 +743,7 @@ export type Database = {
 	events: PortalEvent[];
 	rsvps: Record<string, string[]>;
 	checkins: Record<string, string[]>;
-	/** Who hearted an event or a forum post in Home's feed, by `event:<id>`, `post:<id>` or `question:<id>`. A project update holds its own.
+	/** Who hearted an event or a forum post in Home's feed, by `event:<id>`, `post:<id>` or `question:<id>`. A brief holds its own.
 	 * Missing until the database has the table. */
 	hearts?: Record<string, string[]>;
 	posts: Post[];

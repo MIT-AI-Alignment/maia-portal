@@ -26,18 +26,26 @@ export const TOURS: Tour[] = [
 		]
 	},
 	{
-		id: 'activity', on: (path, search) => path === '/portal/projects/' && search.get('view') === 'activity',
+		id: 'activity', on: (path, search) => path === '/portal/projects/' && ['briefs', 'activity'].includes(search.get('view') ?? ''),
 		steps: [
-			{ at: '[data-tour="status"]', title: 'Updates', text: 'Every project’s written updates, two sets a month. Press the heart on one you like.' },
-			{ at: '.p-main .p-tabs', title: 'Tabs', text: 'Projects lists the projects. Updates is this page. Recent is everything logged, newest first.' }
+			{ at: '[data-tour="status"]', title: 'Briefs', text: 'Every project’s Biweekly Briefs, two sets a month. Press the heart on one you like.' },
+			{ at: '.p-main .p-tabs', title: 'Tabs', text: 'Projects lists the projects. Briefs is this page. Updates has what each project posts in between.' }
+		]
+	},
+	{
+		id: 'updates', on: (path, search) => path === '/portal/projects/' && ['updates', 'recent'].includes(search.get('view') ?? ''),
+		steps: [
+			{ at: '[data-tour="updates"] .write', title: 'Post an update', text: 'Pick a project and say what happened. For AISF and Member Meetings, pick what it is about too. Atlas posts it in that Slack channel and copies it into the project’s Google Doc.' },
+			{ at: '.p-main .p-tabs', title: 'Tabs', text: 'Briefs has the summary every project writes twice a month. Updates is this page.' }
 		]
 	},
 	{
 		id: 'project', on: (path, search) => /^\/portal\/projects\/[^/]+\/$/.test(path) && !search.get('page'),
 		steps: [
 			{ at: '.p-main .p-head', title: 'Project', text: 'Its name, and buttons to join, leave or archive it.' },
-			{ at: 'card:Overview', title: 'Overview', text: 'What the project is, its Slack channel and Drive folder, and its notes. Its Edit button changes the name, description, notes, symbol and links. Talk about the project in that channel.' },
-			{ at: 'card:Updates', title: 'Updates', text: 'A short update from the project’s leads, due on the 7th and 21st. Anyone can heart one, and anyone on the project can write it. Atlas posts in the project’s Slack channel when one is late.' },
+			{ at: 'card:Overview', title: 'Overview', text: 'What the project is, its Slack channels, Drive folders and Google Docs, and its notes. Its Edit button changes the name, description, notes, symbol and links. Talk about the project in that channel.' },
+			{ at: 'card:Biweekly Briefs', title: 'Biweekly Briefs', text: 'A short brief from the project’s leads, due on the 7th and 21st. Anyone can heart one, and anyone on the project can write it. Atlas posts in the project’s Slack channel when one is late.' },
+			{ at: 'card:Updates', title: 'Updates', text: 'Anything the project’s people want to say on any day. Atlas posts each one in the team’s Slack channel and copies it into the project’s Google Doc.' },
 			{ at: 'card:People', title: 'People', text: 'Leads, then contributors, with hours logged. Click a name for their profile. Leads and exec add people, answer requests to join, and choose who leads and who is the point of contact.' },
 			{ at: 'card:Log activity', title: 'Log activity', text: 'A few words, the hours and the date. “week 7 curriculum” is enough. AISF facilitation has no form: its hours are counted automatically.' },
 			{ at: 'card:Activity', title: 'Activity', text: 'Everything logged on this project, newest first.' },

@@ -38,8 +38,8 @@ export function view(all: Database, me: Person, looking = false): Database {
 	return {
 		...d,
 		// Which thank-yous and feedback there are is told only to whoever is sent them, so their hearts are too.
-		// Hearts on logged work go to whoever is sent the logbook.
-		hearts: hearts && (insider(me) ? hearts : Object.fromEntries(Object.entries(hearts).filter(([on]) => !on.startsWith('log:') || d.projects.some(p => on.startsWith(`log:${p.id}/`) && canSeeProject(p, me))))),
+		// Hearts on logged work and on updates go to whoever is sent those.
+		hearts: hearts && (insider(me) ? hearts : Object.fromEntries(Object.entries(hearts).filter(([on]) => !/^(log|news):/.test(on) || d.projects.some(p => (on.startsWith(`log:${p.id}/`) || on.startsWith(`news:${p.id}/`)) && canSeeProject(p, me))))),
 		// A poll goes to the people it is for, whoever asked it and exec. Everyone's answers but your own are sent without names.
 		polls: d.polls.filter(p => mayAnswer(p, me) || p.authorId === me.id || exec).map(p => ({
 			...p,
@@ -90,8 +90,8 @@ export function view(all: Database, me: Person, looking = false): Database {
 			if (m.personId && m.personId !== me.id && myCohorts.has(cohortOf.get(m.personId) ?? '')) return [{ ...m, reviews: [], airtable: m.airtable?.emailedAt ? { emailedAt: m.airtable.emailedAt } : undefined, context: (m.context ?? []).filter(c => c.by === me.id) }];
 			return m.personId === me.id ? [{ ...m, reviews: [], ai: undefined, airtable: undefined, context: undefined }] : [];
 		}),
-		// Only organizers and exec are sent a project's hours and logbook, Slack channel, Drive folder, links, pages and join requests, whoever is
-		// on it. Everyone else is sent no projects until they open to them (opening.ts), then every live one's name, description, people and updates,
+		// Only organizers and exec are sent a project's updates, hours and logbook, Slack channel, Drive folder, links, pages and join requests, whoever is
+		// on it. Everyone else is sent no projects until they open to them (opening.ts), then every live one's name, description, people and briefs,
 		// and whether it has a channel, so the feedback box can say where feedback goes.
 		projects: d.projects.flatMap(project => {
 			// Member applications are not a project any more: exec review them under Applications.
@@ -102,9 +102,9 @@ export function view(all: Database, me: Person, looking = false): Database {
 			if (project.tool === 'activity') {
 				if (!onProject(project, me.id) && !d.events.some(event => event.projectId === project.id && d.checkins[event.id]?.includes(me.id))) return [];
 				const own = (ids: string[]) => ids.filter(id => id === me.id);
-				return [{ ...project, summary: '', leadIds: own(project.leadIds), contributorIds: own(project.contributorIds), log: [], links: [], pages: [], requestIds: [], inactiveIds: [], facts: undefined, parts: undefined, pulse: undefined, contactId: undefined }];
+				return [{ ...project, summary: '', leadIds: own(project.leadIds), contributorIds: own(project.contributorIds), log: [], links: [], pages: [], requestIds: [], inactiveIds: [], facts: undefined, parts: undefined, pulse: undefined, updates: undefined, contactId: undefined }];
 			}
-			return listsProject(project, me) ? [{ ...project, log: [], links: [], pages: [], requestIds: [], inactiveIds: [], facts: undefined, ...(project.parts ? { parts: project.parts.map(part => ({ id: part.id, name: part.name, personIds: part.personIds })) } : {}), ...(project.facts?.slackId ? { inSlack: true as const } : {}) }] : [];
+			return listsProject(project, me) ? [{ ...project, log: [], links: [], pages: [], requestIds: [], inactiveIds: [], facts: undefined, updates: undefined, ...(project.parts ? { parts: project.parts.map(part => ({ id: part.id, name: part.name, personIds: part.personIds })) } : {}), ...(project.facts?.slackId ? { inSlack: true as const } : {}) }] : [];
 		}),
 		// One sent without a name has none stored, so there is none to leave out here.
 		feedback,

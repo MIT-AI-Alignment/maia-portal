@@ -28,11 +28,13 @@
 	import { runsAisf } from '$lib/portal/aisf';
 	import { PROJECT_FACTS, can, runsOperations, slackId, slackUrl, type LogEntry } from '$lib/portal/model';
 	import { SESSION_HOURS, activity } from '$lib/portal/activity';
-	import { ICON_COLUMNS, PROJECT_ICONS, MOVED, automatic, canSeeProject, channelsOf, contactOf, editsEntry, heartOf, leadsProject, onProject, otherPages, overviewOf, pagesFor, placeLine } from '$lib/portal/projects';
+	import { ICON_COLUMNS, MAIN_AREA, PROJECT_ICONS, MOVED, areasOf, automatic, canSeeProject, channelsOf, contactOf, editsEntry, heartOf, leadsProject, onProject, otherPages, overviewOf, pagesFor, placeLine } from '$lib/portal/projects';
 	import { dayKey, shortDay } from '$lib/portal/format';
 	import Heart from '$lib/portal/components/Heart.svelte';
+	import ProjectUpdates from '$lib/portal/components/ProjectUpdates.svelte';
 	import ProjectStatus from '$lib/portal/components/ProjectStatus.svelte';
 	import { hasPulse } from '$lib/portal/pulse';
+	import { postsUpdates } from '$lib/portal/updates';
 	import FeedbackBox from '$lib/portal/components/FeedbackBox.svelte';
 	import FoodList from '$lib/portal/components/FoodList.svelte';
 	import { fromHtml } from '$lib/portal/rich';
@@ -108,6 +110,7 @@
 	// The Slack channel (a link once its id is known) and the Drive folder, each shown only when a lead has filled it in.
 	// A project with roles can have a channel for each as well.
 	$: channels = project && visible ? channelsOf(project) : [];
+	$: areas = project && visible ? areasOf(project) : [];
 	$: folder = visible ? project?.facts?.drive : undefined;
 	// Bumped when a change is cancelled, so the dropdown goes back to what is stored.
 	let redo = 0;
@@ -139,11 +142,11 @@
 	// The Overview's one Edit button: leads edit the name, description, notes, Slack channel, Drive folder and
 	// symbol together and save them with one button; contributors edit the notes alone.
 	let editingAbout = false;
-	type Channels = Record<string, { name: string; link: string }>;
-	let about = { name: '', summary: '', notes: '', slack: '', slackId: '', drive: '', doc: '', ran: '', parts: {} as Channels };
+	type Channels = Record<string, { name: string; link: string; drive: string }>;
+	let about = { name: '', summary: '', notes: '', slack: '', slackId: '', drive: '', doc: '', plan: '', ran: '', parts: {} as Channels };
 	let factsProblem = '';
 	let aboutFor = '';
-	$: stored = project ? { name: project.name, summary: project.summary, notes: overview?.body ?? '', slack: project.facts?.slack ?? '', slackId: project.facts?.slackId ? slackUrl(project.facts.slackId) : '', drive: project.facts?.drive ?? '', doc: project.facts?.doc ?? '', ran: project.facts?.ran ?? '', parts: Object.fromEntries((project.parts ?? []).map(part => [part.id, { name: part.slack?.name ?? '', link: part.slack?.id ? slackUrl(part.slack.id) : '' }])) as Channels } : { name: '', summary: '', notes: '', slack: '', slackId: '', drive: '', doc: '', ran: '', parts: {} as Channels };
+	$: stored = project ? { name: project.name, summary: project.summary, notes: overview?.body ?? '', slack: project.facts?.slack ?? '', slackId: project.facts?.slackId ? slackUrl(project.facts.slackId) : '', drive: project.facts?.drive ?? '', doc: project.facts?.doc ?? '', plan: project.facts?.plan ?? '', ran: project.facts?.ran ?? '', parts: Object.fromEntries((project.parts ?? []).map(part => [part.id, { name: part.slack?.name ?? '', link: part.slack?.id ? slackUrl(part.slack.id) : '', drive: part.drive ?? '' }])) as Channels } : { name: '', summary: '', notes: '', slack: '', slackId: '', drive: '', doc: '', plan: '', ran: '', parts: {} as Channels };
 	// Pasting a channel's link fills in its name: from a channel the portal already knows
 	// (a cohort's, another project's), otherwise from Slack. Only if neither knows it is the name asked for.
 	$: channel = slackId(about.slackId);
@@ -178,10 +181,10 @@
 	}
 	$: dirty = JSON.stringify(about) !== JSON.stringify(stored);
 	function saveAbout() {
-		factsProblem = setProjectFacts(project!.id, { slack: channel || !about.slackId ? about.slack : '', slackId: about.slackId, drive: about.drive, doc: about.doc, ran: about.ran }) ?? '';
+		factsProblem = setProjectFacts(project!.id, { slack: channel || !about.slackId ? about.slack : '', slackId: about.slackId, drive: about.drive, doc: about.doc, plan: about.plan, ran: about.ran }) ?? '';
 		for (const part of parts) {
-			const { name, link } = about.parts[part.id];
-			if (!factsProblem && (name !== stored.parts[part.id].name || link !== stored.parts[part.id].link)) factsProblem = setPartChannel(project!.id, part.id, { name, link }) ?? '';
+			const { name, link, drive } = about.parts[part.id];
+			if (!factsProblem && (name !== stored.parts[part.id].name || link !== stored.parts[part.id].link || drive !== stored.parts[part.id].drive)) factsProblem = setPartChannel(project!.id, part.id, { name, link, drive }) ?? '';
 		}
 		if (factsProblem) return;
 		updateProject(project!.id, { name: about.name, summary: about.summary });
@@ -312,7 +315,9 @@
 									{/if}
 								{/each}
 								<label class="p-field"><span>Google Drive folder</span><input class="p-input" type="url" bind:value={about.drive} maxlength="300" placeholder="Paste the folder’s address" title="The address of the project’s Drive folder, linked from the Overview." /></label>
-								<label class="p-field"><span>Google Doc for updates</span><input class="p-input" type="url" bind:value={about.doc} maxlength="300" placeholder="Paste the doc’s address" title="Where people comment on the project’s updates. Linked from each update for everyone who gets the Drive folder." /></label>
+								{#each parts as part (part.id)}<label class="p-field"><span>{part.name} Drive folder</span><input class="p-input" type="url" bind:value={about.parts[part.id].drive} maxlength="300" placeholder="Paste the folder’s address" title="The subfolder for this role, linked from the Overview." /></label>{/each}
+								<label class="p-field"><span>Briefs and Updates doc</span><input class="p-input" type="url" bind:value={about.doc} maxlength="300" placeholder="Paste the doc’s address" title="The Google Doc Atlas copies this project’s briefs and updates into. Share it with Atlas as an Editor." /></label>
+								<label class="p-field"><span>Planning Doc</span><input class="p-input" type="url" bind:value={about.plan} maxlength="300" placeholder="Paste the doc’s address" title="The Google Doc the team plans in, linked from the Overview." /></label>
 								<label class="p-field"><span>{project.status === 'closed' ? 'Semester it ran in' : 'Semesters'}</span><input class="p-input" bind:value={about.ran} maxlength="60" placeholder={(project.status === 'closed' && ranIn(project, activity($db, project))) || 'FA25, SP26'} title={project.status === 'closed' ? 'Shown beside the project under Archived. Left empty, it is worked out from the activity logged.' : 'Shown beside the project’s name. Leave it empty for a project that runs all year.'} /></label>
 								<div class="auto" title="When someone is added to the project{parts.length ? ' or given a role' : ''} they are added to {parts.length ? 'the channels of their roles, and leads to all of them' : 'the Slack channel'}. Leaving the project does not take them out.">
 									<span class="p-small p-muted">Added automatically</span>
@@ -343,10 +348,13 @@
 							{#key overview.id}<PageView bare bind:writing={writingOverview} {project} page={overview} edit={mine || lead} {lead} onRemoved={() => undefined} />{/key}
 						{/if}
 						<!-- Where the project talks and keeps its files, and its own links, under the text. -->
-						{#if !editingAbout && (channels.length || folder || project.links.length)}
+						{#if !editingAbout && (channels.length || folder || project.facts?.doc || project.facts?.plan || project.links.length)}
 							<dl class="facts">
-								{#if channels.length}<div><dt>{channels.length > 1 ? 'Slack channels' : PROJECT_FACTS.slack}</dt>{#each channels as channel (channel.name)}<dd><SlackLink name={channel.name} id={channel.id} /></dd>{/each}</div>{/if}
-								{#if folder}<div><dt>{PROJECT_FACTS.drive}</dt><dd><a class="p-link" href={folder} target="_blank" rel="noopener">Open folder</a></dd></div>{/if}
+								{#each [{ name: 'Briefs and Updates', url: project.facts?.doc }, { name: 'Planning Doc', url: project.facts?.plan }] as { name, url }}{#if url}<div><dt>{name}</dt><dd><a class="p-link" href={url} target="_blank" rel="noopener" title="Open the {name} of {project.name} in Google Docs">Open doc</a></dd></div>{/if}{/each}
+								<!-- On a project with areas, each has its channel and folder together. -->
+								{#each areas as area (area.id)}{#if area.slack || area.drive}<div><dt>{area.name}</dt>{#if area.slack}<dd><SlackLink name={area.slack.name} id={area.slack.id} /></dd>{/if}{#if area.drive}<dd><a class="p-link" href={area.drive} target="_blank" rel="noopener">{area.id === MAIN_AREA ? 'Drive folder' : `${area.name} folder`}</a></dd>{/if}</div>{/if}{/each}
+								{#if !areas.length && channels.length}<div><dt>{channels.length > 1 ? 'Slack channels' : PROJECT_FACTS.slack}</dt>{#each channels as channel (channel.name)}<dd><SlackLink name={channel.name} id={channel.id} /></dd>{/each}</div>{/if}
+								{#if !areas.length && folder}<div><dt>{PROJECT_FACTS.drive}</dt><dd><a class="p-link" href={folder} target="_blank" rel="noopener">Open folder</a></dd></div>{/if}
 								{#each project.links as link}<div><dt>{rsvpHost(link.url) || 'Link'}</dt><dd><a class="p-link" href={link.url} target="_blank" rel="noopener" title="Open {link.label} on {rsvpHost(link.url) || 'its site'}">{link.label}</a></dd></div>{/each}
 							</dl>
 						{/if}
@@ -355,6 +363,7 @@
 			</section>
 
 			{#if project.status !== 'proposed' && project.status !== 'declined' && (hasPulse(project) || project.pulse?.length)}{#key project.id}<ProjectStatus {project} {person} />{/key}{/if}
+			{#if postsUpdates(project, person) || project.updates?.length}{#key project.id}<ProjectUpdates {project} {person} />{/key}{/if}
 
 			<div class="activity">
 				<div class="p-stack">

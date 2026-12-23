@@ -9,8 +9,8 @@
 	// propose a project; an exec approves it.
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
+	import Briefs from './Briefs.svelte';
 	import Updates from './Updates.svelte';
-	import Recent from './Recent.svelte';
 	import Outside from './Outside.svelte';
 	import { db, me, peopleById, proposeProject, reviewProject } from '$lib/portal/store';
 	import { TERM, can, type Project } from '$lib/portal/model';
@@ -23,11 +23,14 @@
 	import UpdateReminder from '$lib/portal/components/UpdateReminder.svelte';
 
 	$: person = $me!;
-	// Two views of the same work: the projects themselves and what is being logged on them.
-	const VIEWS = [{ id: '', label: 'Projects' }, { id: 'activity', label: 'Updates' }, { id: 'recent', label: 'Recent' }];
-	$: view = VIEWS.find(item => item.id === $page.url.searchParams.get('view'))?.id ?? '';
+	// The projects themselves, the brief each owes twice a month, and what people post in between.
+	const VIEWS = [{ id: '', label: 'Projects' }, { id: 'briefs', label: 'Briefs' }, { id: 'updates', label: 'Updates' }];
+	// What these tabs were called before, in links already sent.
+	const WAS: Record<string, string> = { activity: 'briefs', recent: 'updates' };
+	$: asked = $page.url.searchParams.get('view') ?? '';
+	$: view = VIEWS.find(item => item.id === (WAS[asked] ?? asked))?.id ?? '';
 	const show = (id: string) => goto(id ? `?view=${id}` : '/portal/projects/', { noScroll: true, keepFocus: true });
-	// Leads are asked here, and nowhere else on the portal, for an update that is late or due within a week.
+	// Leads are asked here, and nowhere else on the portal, for a brief that is late or due within a week.
 	$: owed = owedBy($db.projects, person, $pretend);
 	$: exec = can(person.role, 'approvals');
 	$: name = (id: string) => $peopleById.get(id)?.name ?? 'Someone';
@@ -91,10 +94,10 @@
 		{#each VIEWS as item}<button role="tab" aria-selected={view === item.id} on:click={() => show(item.id)}>{item.label}</button>{/each}
 	</div>
 
-	{#if view === 'activity'}
+	{#if view === 'briefs'}
+		<Briefs />
+	{:else if view === 'updates'}
 		<Updates />
-	{:else if view === 'recent'}
-		<Recent />
 	{:else}
 		{#if proposing}
 			<form class="p-card new" on:submit|preventDefault={propose}>
@@ -127,7 +130,7 @@
 						<div class="people">
 							<Faces ids={on(project).slice(0, FACES)} />
 							<span class="p-small p-muted" title="{crew(project).length} on the project, inactive people included">{count(project)}</span>
-							{#if hasPulse(project) && pulseNow(project).open && !project.leadIds.includes(person.id)}<a class="beat p-small" class:p-warn={pulseNow(project).late} href="/portal/projects/{project.id}/#status" title="Write the update">{pulseNow(project).late ? 'Update late' : `Update due ${shortDay(pulseNow(project).due)}`}</a>{/if}
+							{#if hasPulse(project) && pulseNow(project).open && !project.leadIds.includes(person.id)}<a class="beat p-small" class:p-warn={pulseNow(project).late} href="/portal/projects/{project.id}/#status" title="Write the brief">{pulseNow(project).late ? 'Brief late' : `Brief due ${shortDay(pulseNow(project).due)}`}</a>{/if}
 						</div>
 						<div class="foot">
 							<span class="figure" title="You logged {mine(project)} h of the {termHours(project)} h logged on {project.name} this term"><strong class="p-num">{mine(project)} h</strong> <span class="p-num p-muted">of {termHours(project)}</span></span>

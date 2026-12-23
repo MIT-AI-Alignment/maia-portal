@@ -1,4 +1,4 @@
-// Home's feed: project updates, events that have happened, forum posts and forecasting questions in one list,
+// Home's feed: briefs, events that have happened, forum posts and forecasting questions in one list,
 // roughly newest first.
 import { pulseFeed } from './pulse.ts';
 import type { FeedItem } from './pulse.ts';

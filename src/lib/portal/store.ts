@@ -300,7 +300,7 @@ export const reviewJoin = (id: string, personId: string, accept: boolean) => voi
 export const setProjectRole = (id: string, personId: string, role: 'lead' | 'contributor' | null) => run('setProjectRole', id, personId, role).error;
 export const setProjectParts = (id: string, personId: string, held: string[]) => void run('setProjectParts', id, personId, held);
 /** Returns a message when the change is refused. */
-export const setPartChannel = (id: string, partId: string, channel: { name: string; link: string }) => run('setPartChannel', id, partId, channel).error;
+export const setPartChannel = (id: string, partId: string, channel: { name: string; link: string; drive?: string }) => run('setPartChannel', id, partId, channel).error;
 /** Returns a message when the change is refused. */
 export const leaveProject = (id: string) => run('leaveProject', id).error;
 export const logUpdate = (id: string, entry: { date: string; hours: number; text: string }) => void run('logUpdate', id, entry);
@@ -311,6 +311,9 @@ export const heart = (on: string) => run('heart', on);
 export const heartPulse = (id: string, due: string) => run('heartPulse', id, due);
 export const savePulse = (id: string, due: string, words: string, was: string) => run('savePulse', id, due, words, was).error;
 /** Returns a message when it is refused. */
+export const postUpdate = (id: string, words: string, part?: string) => run('postUpdate', id, words, part).error;
+export const editUpdate = (id: string, updateId: string, words: string) => run('editUpdate', id, updateId, words).error;
+export const removeUpdate = (id: string, updateId: string) => run('removeUpdate', id, updateId);
 export const leaveFeedback = (about: Parameters<typeof ACTIONS.leaveFeedback>[1], words: string, named: boolean) => run('leaveFeedback', about, words, named).error;
 export const removeFeedback = (id: string) => void run('removeFeedback', id);
 export const dismissNotice = (key: string) => void run('dismissNotice', key);

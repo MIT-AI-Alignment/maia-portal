@@ -33,6 +33,28 @@ export const channelsOf = (project: Pick<Project, 'facts' | 'parts'>): SlackChan
 	...(project.facts?.slack ? [{ name: project.facts.slack, ...(project.facts.slackId ? { id: project.facts.slackId } : {}) }] : []),
 	...(project.parts ?? []).flatMap(part => (part.slack?.name ? [part.slack] : []))
 ];
+/** The id of a project's first area, which has the project's own channel and folder. */
+export const MAIN_AREA = 'main';
+export type Area = { id: string; name: string; slack?: SlackChannel; drive?: string };
+/** What updates and feedback are sorted into on a project with roles: logistics, whose channel and folder are the project's own, then one for
+ * each role, facilitators last. Without roles there are none. */
+export function areasOf(project: Pick<Project, 'facts' | 'parts'>): Area[] {
+	if (!project.parts?.length) return [];
+	const last = (name: string) => Number(/^facilitator/i.test(name));
+	return [
+		{ id: MAIN_AREA, name: 'Logistics', slack: channelsOf({ facts: project.facts })[0], drive: project.facts?.drive },
+		...[...project.parts].sort((a, b) => last(a.name) - last(b.name)).map(part => ({ id: part.id, name: part.name.replace(/^facilitator$/i, 'Facilitators'), slack: part.slack, drive: part.drive }))
+	];
+}
+export const areaOf = (project: Pick<Project, 'facts' | 'parts'>, part: string | undefined) => areasOf(project).find(area => area.id === part);
+/** Where Atlas posts about an area: its channel, or the project's own when it has none. */
+export const channelFor = (project: Pick<Project, 'facts' | 'parts'>, part?: string): SlackChannel | undefined => {
+	const own = areaOf(project, part)?.slack;
+	return own?.id ? own : channelsOf({ facts: project.facts })[0];
+};
+/** The areas someone works on, to start them on the right one: the roles they hold, else logistics. */
+export const areaFor = (project: Project, personId: string) => areasOf(project).find(area => project.parts?.some(part => part.id === area.id && part.personIds.includes(personId)))?.id ?? (project.parts?.length ? MAIN_AREA : undefined);
+
 /** Who belongs in each of a live project's channels. Without roles, everyone on it is in its channel. With roles, leads are in
  * all of them and everyone else in the channel of each role they hold. */
 export function channelRosters(project: Project): { channel: SlackChannel; personIds: string[] }[] {

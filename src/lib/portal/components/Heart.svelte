@@ -1,5 +1,5 @@
 <script lang="ts">
-	// The heart on a project update, an event, a forum post, logged work, a thank-you or feedback: outlined until
+	// The heart on a brief, a project update, an event, a forum post, logged work, a thank-you or feedback: outlined until
 	// you press it, then filled. Pressing again takes yours back. Beside it are the faces of whoever hearted it, which open the list of names.
 	import { scale } from 'svelte/transition';
 	import { backOut } from 'svelte/easing';
@@ -8,7 +8,7 @@
 	import Who from './Who.svelte';
 	import type { Project, Pulse } from '../model';
 
-	/** A project update, or `on`: `event:<id>`, `post:<id>`, `question:<id>`, `log:<project>/<entry>`, `thanks:<id>` or `feedback:<id>`. */
+	/** A brief, or `on`: `news:<project>/<id>` for an update, `event:<id>`, `post:<id>`, `question:<id>`, `log:<project>/<entry>`, `thanks:<id>` or `feedback:<id>`. */
 	export let project: Project | undefined = undefined;
 	export let item: Pulse | undefined = undefined;
 	export let on = '';
@@ -16,9 +16,9 @@
 	export let own = false;
 
 	$: hearts = (item ? item.hearts : $db.hearts?.[on]) ?? [];
-	const WHAT: Record<string, string> = { thanks: 'thank-you', log: 'work' };
+	const WHAT: Record<string, string> = { thanks: 'thank-you', log: 'work', news: 'update' };
 	$: kind = on.split(':')[0];
-	$: what = item ? 'update' : WHAT[kind] ?? kind;
+	$: what = item ? 'brief' : WHAT[kind] ?? kind;
 	$: mine = !!$me && hearts.includes($me.id);
 	$: name = (id: string) => $peopleById.get(id)?.name ?? 'Someone';
 	// You first, then by name.

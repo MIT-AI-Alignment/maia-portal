@@ -15,6 +15,7 @@ import { waitUntil } from './later.ts';
 import { postFeedback } from './feedback.ts';
 import { syncLuma } from './luma.ts';
 import { postUpdates } from './updatesChannel.ts';
+import { syncChanged } from './projectDocs.ts';
 
 let marks: Promise<unknown> = Promise.resolve();
 
@@ -79,8 +80,10 @@ export async function perform(personId: string, name: string, args: unknown[], n
 	if (grant) waitUntil(sendInvites(...grant));
 	// A member meeting gets its Luma event, which is changed and cancelled with it.
 	if (grant) waitUntil(syncLuma(...grant));
-	// A project update or a session goes to #organizers-updates.
+	// A brief or a session goes to #organizers-updates, and a project update to its team's channel.
 	if (grant) waitUntil(postUpdates(...grant));
+	// Briefs and updates go into the project's Google Doc too.
+	if (grant) waitUntil(syncChanged(...grant));
 	// Feedback on a project or an event goes to the team's Slack channel. The event is the one api/act read from the calendar.
 	if (left) waitUntil(postFeedback(left, left.feedback[0], left.events.find(e => e.id === left!.feedback[0].eventId) ?? (args[0] as { event?: PortalEvent }).event));
 	return done;

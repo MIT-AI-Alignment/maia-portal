@@ -1,5 +1,5 @@
 <script lang="ts">
-	// The button a lead sees at the bottom right of the Projects page when an update is late or due within a week.
+	// The button a lead sees at the bottom right of the Projects page when a brief is late or due soon.
 	import DueMark from './DueMark.svelte';
 	import PostButton from './PostButton.svelte';
 	import { write } from '../updatePost';
@@ -14,8 +14,8 @@
 		{#each owed as { project, due, words } (project.id)}
 			<div class="bubble">
 				<DueMark size={26} />
-				<div><strong>{words}</strong><span class="p-small p-muted">{project.name}, to everyone’s feed</span></div>
-				<PostButton title="Write the update for {project.name}" on:click={() => write(project, due)} />
+				<div><strong>{words}</strong><span class="p-small p-muted">{project.name} brief</span></div>
+				<PostButton title="Write the brief for {project.name}" on:click={() => write(project, due)} />
 			</div>
 		{/each}
 	</div>

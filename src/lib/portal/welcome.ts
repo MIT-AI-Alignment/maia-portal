@@ -1,7 +1,7 @@
 // The welcome shown the first time someone opens a project or a program: what it is, where it talks and
 // keeps its files, its documents, and then the page guide. Pressing Guide on the page shows it again.
 import { slackUrl, type Database, type Person, type Project } from './model.ts';
-import { canSeeProject, channelsOf, otherPages, overviewOf, placeLine } from './projects.ts';
+import { MAIN_AREA, areasOf, canSeeProject, channelsOf, otherPages, overviewOf, placeLine } from './projects.ts';
 import { runsAisf } from './aisf.ts';
 import { MEETINGS_PER_MONTH, seesMeetings } from './meetings.ts';
 import { WEEKDAYS, clock } from './format.ts';
@@ -37,6 +37,8 @@ function project(d: Database, person: Person, item: Project): Space {
 	const places: Place[] = [];
 	for (const channel of channelsOf(item)) places.push(slack(channel.name, channel.id));
 	if (item.facts?.drive) places.push({ icon: 'fa-brands fa-google-drive', title: 'Drive', detail: `${item.name} folder`, href: item.facts.drive });
+	for (const area of areasOf(item)) if (area.id !== MAIN_AREA && area.drive) places.push({ icon: 'fa-brands fa-google-drive', title: 'Drive', detail: `${area.name} folder`, href: area.drive });
+	for (const [title, href] of [['Briefs and Updates', item.facts?.doc], ['Planning Doc', item.facts?.plan]]) if (title && href) places.push({ icon: 'fa-regular fa-file-lines', title, detail: 'Google Doc', href });
 	// Links kept on the project, and the documents its Overview notes link to.
 	const notes = overviewOf(item)?.body ?? '';
 	const linked = [...item.links, ...[...notes.matchAll(/\[([^\]\n]{1,80})\]\((https?:\/\/[^)\s]+)\)/g)].map(([, label, url]) => ({ label, url }))];

@@ -1,6 +1,6 @@
 <script lang="ts">
-	// The round, filled button that posts an update, opens the pop-up to write one, or asks to join a project.
-	export let label = 'Post update';
+	// The round, filled button that posts a brief, opens the pop-up to write one, or asks to join a project.
+	export let label = 'Write brief';
 	export let title: string;
 	export let type: 'button' | 'submit' = 'button';
 	export let disabled = false;

@@ -1,4 +1,4 @@
-// The three parts of a project update: a few sentences, then bullets on what was done and what is next. Kept as plain text in
+// The three parts of a brief: a few sentences, then bullets on what was done and what is next. Kept as plain text in
 // `Pulse.text`, so Atlas and anything else that reads one needs nothing special. Written in PostUpdate.svelte, drawn in
 // UpdateText.svelte.
 export const DID = 'What we did', NEXT = 'What’s next';

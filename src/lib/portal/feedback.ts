@@ -6,7 +6,7 @@ import { ALL_MEMBERS, kindFor, kindOf } from './events.ts';
 import { shortDay } from './format.ts';
 import { EVENT_KINDS, can, isExample, type Database, type Feedback, type Person, type PortalEvent, type Project } from './model.ts';
 import { heartButton } from './hearts.ts';
-import { canSeeProject, onProject } from './projects.ts';
+import { canSeeProject, channelFor, onProject } from './projects.ts';
 
 /** A project's feedback is read by the people on it, exec and whoever signed it; an event's by everyone who can see the event. */
 export function readsFeedback(d: Pick<Database, 'projects' | 'events'>, item: Feedback, person: Person): boolean {
@@ -22,6 +22,8 @@ export const removesFeedback = (item: Feedback, person: Person) => item.authorId
 export const takesComments = (event: PortalEvent) => event.source !== 'aisf';
 
 type Channelled = Pick<Project, 'id' | 'name' | 'status' | 'facts' | 'inSlack'>;
+/** The channel feedback on a project goes to: that of the area it is about, or the project's own. */
+export const feedbackChannel = (team: Pick<Project, 'facts' | 'parts'> | undefined, item: Pick<Feedback, 'part'>) => team && channelFor(team, item.part);
 /** The project whose Slack channel hears about an event: its own, or for one without a project (from a MAIA calendar, or
  * for all members) the one that runs events of its kind, or one the title names. */
 export function teamFor<P extends Channelled>(projects: P[], event: PortalEvent): P | undefined {
@@ -45,8 +47,8 @@ export function heardBy<P extends Channelled>(projects: P[], about: { projectId?
 const escaped = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 /** The Slack message for one. The words go in as plain text, so nothing in them can mention people or draw a link.
  * `hearts` adds the heart button, for where Slack can tell the portal it was pressed. */
-export function feedbackMessage(item: Feedback, about: { name: string; start?: string }, author: string | undefined, origin: string, hearts = false) {
-	const what = `*${escaped(about.name)}*${about.start ? ` (${shortDay(about.start)})` : ''}`;
+export function feedbackMessage(item: Feedback, about: { name: string; start?: string; area?: string }, author: string | undefined, origin: string, hearts = false) {
+	const what = `*${escaped(about.name)}*${about.area ? ` ${escaped(about.area.toLowerCase())}` : ''}${about.start ? ` (${shortDay(about.start)})` : ''}`;
 	const who = author && `*${escaped(author)}*`;
 	const head = who ? `${who} left feedback on ${what}` : `Anonymous feedback on ${what}`;
 	const url = item.projectId ? `${origin}/portal/projects/${encodeURIComponent(item.projectId)}/#feedback` : `${origin}/portal/events/?comments=${encodeURIComponent(item.eventId!)}`;
