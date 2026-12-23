@@ -93,13 +93,22 @@ test('answers past the end of a scale count as the end, and scales read back', (
 	for (const q of QUESTIONS) for (const [words, url] of LINKS[q.id]) assert.ok(`${q.detail}\n${q.today}`.includes(words) && url.startsWith('https://'), `${q.id}: ${words}`);
 });
 
-test('the board ranks only people who answered everything, and remembers where they stood', () => {
-	const f = (personId, questionId, p, low = p, high = p) => ({ personId, questionId, p, low, high });
+test('the board ranks only people who answered everything, once every answer is in, and nobody is sent what others said', () => {
+	const f = (personId, questionId, p, low = p, high = p) => ({ personId, questionId, p, low, high, at: '2026-12-23' });
 	const forecasts = [f('a', 'y', 0.9), f('a', 'n', 0), f('b', 'y', 0.6), f('b', 'n', 50), f('easy', 'y', 0.99)];
-	assert.deepEqual(entrants('2027', [yes, number], forecasts), ['a', 'b']);
-	const board = roundBoard('2027', [yes, number], forecasts);
-	assert.deepEqual(board.map(row => [row.personId, row.rank, row.before.rank]), [['b', 1, 2], ['a', 2, 1]]);
-	assert.deepEqual(roundBoard('2027', [yes, { ...number, answer: undefined, resolvedAt: undefined }], forecasts)[0].each[1], undefined);
+	const questions = [yes, number], part = [yes, { ...number, answer: undefined, resolvedAt: undefined }];
+	assert.deepEqual(entrants('2027', questions, forecasts), ['a', 'b']);
+	const board = roundBoard('2027', questions, forecasts);
+	assert.deepEqual(board.map(row => [row.personId, row.rank]), [['b', 1], ['a', 2]]);
+	assert.deepEqual(roundBoard('2027', part, forecasts), [], 'no totals to work an answer out from');
+	for (const me of ['a', 'b', 'easy', 'reader', '']) {
+		const sent = sealed(questions, forecasts, me);
+		assert.deepEqual(roundBoard('2027', questions, sent), board, `the same board for ${me}`);
+		assert.deepEqual(sent.filter(one => one.personId === me), forecasts.filter(one => one.personId === me));
+		for (const list of [sent, sealed(part, forecasts, me), sealed([{ ...yes, round: undefined }], forecasts, me)])
+			for (const one of list.filter(one => one.personId !== me)) assert.deepEqual([one.p, one.low, one.high, one.at, one.sealed], [0, undefined, undefined, '', true]);
+		assert.ok(sealed(part, forecasts, me).every(one => one.total === undefined));
+	}
 });
 
 test('answering, hiding others until the answer is known, and settling', () => {
@@ -121,7 +130,10 @@ test('answering, hiding others until the answer is known, and settling', () => {
 	assert.equal(ACTIONS.resolveQuestion(late(exec), q.id, true), undefined);
 	const done = ACTIONS.resolveQuestion(late(exec), q.id, 380);
 	assert.equal(done.questions.find(one => one.id === q.id).answer, 380);
-	assert.ok(sealed(done.questions, d.forecasts, member.id).filter(f => f.questionId === q.id).every(f => !f.sealed), 'shown once it has its answer');
+	assert.ok(sealed(done.questions, d.forecasts, member.id).every(f => f.personId === member.id || f.sealed), 'hidden after it has its answer too');
+	assert.ok(view(d, exec).forecasts.every(f => f.personId === exec.id || f.sealed), 'hidden from exec');
+	const real = { ...member, id: 'someone' }, own = { questionId: q.id, personId: 'someone', p: 60, low: 40, high: 90, at: '2026-12-23' };
+	assert.ok(view({ ...d, people: [...d.people, real], forecasts: [...d.forecasts, own] }, real, true).forecasts.every(f => f.sealed), 'hidden from someone looking through their account');
 	assert.equal(ACTIONS.placeForecast(open(member, done), q.id, 400, 300, 500), undefined);
 	const back = ACTIONS.resolveQuestion(late(exec, done), q.id, null).questions.find(one => one.id === q.id);
 	assert.equal(back.answer, undefined);

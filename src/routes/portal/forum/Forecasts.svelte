@@ -10,7 +10,7 @@
 	import { askQuestion, db, me, removeQuestion, resolveQuestion } from '$lib/portal/store';
 	import Select from '$lib/portal/components/Select.svelte';
 	import { can, type Question } from '$lib/portal/model';
-	import { MINIMUM_RESOLVED, brier, mean, median, scored, standings } from '$lib/portal/brier';
+	import { MINIMUM_RESOLVED, brier, mean, scored, standings } from '$lib/portal/brier';
 	import { percent, shortDay } from '$lib/portal/format';
 	import BrierChart from '$lib/portal/components/BrierChart.svelte';
 
@@ -31,8 +31,7 @@
 	$: open = questions.filter(q => q.outcome === undefined).sort((a, b) => a.closes.localeCompare(b.closes));
 	$: resolved = questions.filter(q => q.outcome !== undefined).sort((a, b) => (b.resolvedAt ?? '').localeCompare(a.resolvedAt ?? ''));
 	$: crowd = (question: Question) => {
-		const values = $db.forecasts.filter(f => f.questionId === question.id).map(f => f.p);
-		return { median: median(values), count: values.length };
+		return { count: $db.forecasts.filter(f => f.questionId === question.id).length };
 	};
 
 	$: record = scored(person.id, questions, $db.forecasts);
@@ -135,20 +134,18 @@
 						<header><h2>Resolved questions</h2></header>
 						<div class="p-table-wrap">
 							<table class="p-table">
-								<thead><tr><th>Question</th><th>Outcome</th><th>You</th><th>Median</th><th>Your Brier</th></tr></thead>
+								<thead><tr><th>Question</th><th>Outcome</th><th>You</th><th>Your Brier</th></tr></thead>
 								<tbody>
 									{#each resolved as question (question.id)}
 										{@const p = mine.get(question.id)}
-										{@const stats = crowd(question)}
 										<tr>
 											<td class="fill"><span class="p-clamp">{question.title}</span><span class="p-cut p-small p-muted">Resolved {shortDay(question.resolvedAt ?? '')}</span></td>
 											<td class:p-ok={question.outcome} class:p-bad={!question.outcome}>{question.outcome ? 'Yes' : 'No'}</td>
 											<td class="p-num">{p === undefined ? '–' : percent(p)}</td>
-											<td class="p-num">{stats.median === undefined ? '–' : percent(stats.median)}</td>
 											<td class="p-num">{p === undefined ? '–' : brier(p, !!question.outcome).toFixed(3)}</td>
 										</tr>
 									{:else}
-										<tr><td colspan="5" class="p-muted">No question has resolved yet.</td></tr>
+										<tr><td colspan="4" class="p-muted">No question has resolved yet.</td></tr>
 									{/each}
 								</tbody>
 							</table>

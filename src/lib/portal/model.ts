@@ -299,7 +299,7 @@ export type Question = {
 export type Ask = { kind: 'number' | 'date'; min: number; max: number; /** Even ratios, not even steps. */ log?: boolean; step?: number; before?: string; after?: string; /** What the top of the scale is called. */ over?: string };
 
 /** `p` is the probability of yes or, for a number or date, the best guess, with the low and high end of their range. */
-export type Forecast = { questionId: string; personId: string; p: number; at: string; low?: number; high?: number; /** Someone else's, in a round still open: that they answered, not what they said. */ sealed?: boolean };
+export type Forecast = { questionId: string; personId: string; p: number; at: string; low?: number; high?: number; /** Someone else's: that they answered, not what they said. */ sealed?: boolean; /** With `sealed`, their points on the whole round, once all of it has its answers. */ total?: number; };
 
 /** A question with a few answers to pick from and no right one. */
 export type Poll = {

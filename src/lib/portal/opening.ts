@@ -11,7 +11,8 @@ export const PROJECTS_OPEN: boolean = false;
 /** What stands in for the offer to help until then. */
 export const HELP_SOON = 'This will open soon. Be on the lookout for messages on Slack.';
 
-/** Set to true to bring back the forecasting questions members ask one at a time, beside the sets everyone answers. */
+/** Set to true to bring back the forecasting questions members ask one at a time, beside the sets everyone answers.
+ * Nobody is sent what others forecast (`sealed`, rounds.ts), so their leaderboard would first have to be worked out on the server. */
 export const MEMBER_QUESTIONS: boolean = false;
 /** What Home reads: the database without the questions that show nowhere. */
 export const withoutLoose = <T extends { questions: Question[] }>(d: T): T => (MEMBER_QUESTIONS ? d : { ...d, questions: d.questions.filter(q => q.round) });

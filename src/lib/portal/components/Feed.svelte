@@ -10,7 +10,6 @@
 	import Who from './Who.svelte';
 	import { canSee, db, live, peopleById } from '../store';
 	import { ago, shortDay } from '../format';
-	import { median } from '../brier';
 	import { answerOf, closing, settled, show } from '../rounds';
 	import ForecastControl from './ForecastControl.svelte';
 	import { withoutLoose } from '../opening';
@@ -98,11 +97,7 @@
 	/** How many attended, or for an event nobody counted, how many had said they were going. */
 	const came = ({ came, going }: PastEvent) =>
 		came ? `${came.about && typeof came.count === 'number' ? 'About ' : ''}${came.count} ${came.checked ? 'checked in' : 'attended'}` : going ? `${going} RSVPed` : '';
-	/** A question's median, and what this person said. */
-	const said = (id: string, all: typeof $db.forecasts) => {
-		const on = all.filter(f => f.questionId === id);
-		return { mine: on.find(f => f.personId === person.id)?.p, middle: median(on.map(f => f.p)) };
-	};
+	const said = (id: string, all: typeof $db.forecasts) => all.find(f => f.questionId === id && f.personId === person.id && !f.sealed)?.p;
 	const site = (url: string) => new URL(url).hostname.replace(/^www\./, '');
 </script>
 
@@ -163,7 +158,7 @@
 				</li>
 			{:else}
 				{@const question = entry.question}
-				{@const answers = said(question.id, $db.forecasts)}
+				{@const mine = said(question.id, $db.forecasts)}
 				<li class="p-card">
 					<div class="words">
 						<div class="kind"><i class="fa-solid fa-chart-line" aria-hidden="true"></i><span>{settled(question) ? 'Forecast resolved' : 'Forecast'}</span><time datetime={entry.at}>{ago(entry.at)}</time></div>
@@ -175,8 +170,7 @@
 						<div class="acts">
 							{#if settled(question)}
 								<span class="answer" class:yes={question.outcome || !!question.ask}>{answerOf(question)}</span>
-								{#if answers.middle !== undefined}<span class="said">Community said <strong class="p-num">{show(question.ask, answers.middle)}</strong></span>{/if}
-								{#if answers.mine !== undefined}<span class="said">You said <strong class="p-num">{show(question.ask, answers.mine)}</strong></span>{/if}
+								{#if mine !== undefined}<span class="said">You said <strong class="p-num">{show(question.ask, mine)}</strong></span>{/if}
 							{/if}
 							<Heart on="question:{question.id}" />
 						</div>

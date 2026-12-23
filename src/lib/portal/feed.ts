@@ -51,7 +51,7 @@ export function splitTitle(title: string): { label: string; title: string } {
 /** Where a question sits: the day it resolved, else when it was asked, or first forecast for one that does not say. */
 export function questionAt(question: Question, forecasts: Forecast[]): string {
 	if (settled(question) && question.resolvedAt) return question.resolvedAt;
-	return question.at ?? forecasts.filter(f => f.questionId === question.id).map(f => f.at).sort()[0] ?? question.closes;
+	return question.at ?? forecasts.filter(f => f.questionId === question.id && f.at).map(f => f.at).sort()[0] ?? question.closes;
 }
 
 /** `forum` is whether the whole forum is open to this person (opening.ts); until it is, its posts and members' questions are left out and the rounds stay.

@@ -67,7 +67,7 @@ const spread = (n: number) => T90[n] ?? (n <= 30 ? 1.72 : 1.66);
  */
 export function standings(personIds: string[], questions: Question[], forecasts: Forecast[], minimum = 5): Standing[] {
 	const resolved = questions.filter(q => q.outcome !== undefined);
-	const byQuestion = new Map(resolved.map(q => [q.id, forecasts.filter(f => f.questionId === q.id)]));
+	const byQuestion = new Map(resolved.map(q => [q.id, forecasts.filter(f => f.questionId === q.id && !f.sealed)]));
 	return personIds.flatMap(personId => {
 		const own: number[] = [], edges: number[] = [];
 		for (const question of resolved) {

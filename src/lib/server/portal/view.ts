@@ -46,8 +46,8 @@ export function view(all: Database, me: Person, looking = false): Database {
 			...p,
 			votes: Object.fromEntries(Object.entries(p.votes).map(([id, option], index) => [id === me.id ? id : `answer-${index}`, option]))
 		})),
-		// Until a forecasting round closes, others' answers are sent without what they said.
-		forecasts: sealed(d.questions, d.forecasts, me.id),
+		// Others' forecasts are sent without what they said, and so are the person's own to an exec looking through their account.
+		forecasts: sealed(d.questions, d.forecasts, looking && !isExample(me.id) ? '' : me.id),
 		// Thanks go to whoever they are for, without the sender's name unless the sender added it, and to whoever sent them.
 		thanks: thanks.map(t => (t.fromId === me.id || t.named ? t : { ...t, fromId: '' })),
 		// A cohort's Slack channels: its facilitators and whoever directs AISF get both, its fellows the cohort's own.

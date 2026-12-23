@@ -71,7 +71,7 @@ export function points(q: Question, f: Pick<Forecast, 'p' | 'low' | 'high'>): nu
 
 // --- The board -------------------------------------------------------------------
 
-export type Place = { personId: string; rank: number; points: number; /** Points on each of the round's questions, in order. */ each: (number | undefined)[]; /** Before the latest answers came in. */ before: { rank: number; points: number } };
+export type Place = { personId: string; rank: number; points: number };
 
 /** Everyone who has answered any of the round's questions. */
 export function forecasters(round: string, questions: Question[], forecasts: Forecast[]): string[] {
@@ -87,19 +87,24 @@ export function entrants(round: string, questions: Question[], forecasts: Foreca
 	return ids.size ? [...answered].filter(([, count]) => count === ids.size).map(([id]) => id) : [];
 }
 
-export function roundBoard(round: string, questions: Question[], forecasts: Forecast[]): Place[] {
+/** What each person who answered everything scored in all, once every question has its answer. Points on one question would give
+ * away what someone said on it, and so would a total that grew one question at a time. */
+function totals(round: string, questions: Question[], forecasts: Forecast[]): Map<string, number> {
 	const asked = inRound(questions, round);
-	const latest = asked.filter(settled).map(q => q.resolvedAt ?? '').sort().at(-1);
+	if (!asked.length || !asked.every(settled)) return new Map();
 	const given = new Map(forecasts.map(f => [`${f.questionId} ${f.personId}`, f]));
-	const sum = (list: (number | undefined)[]) => list.reduce<number>((total, value) => total + (value ?? 0), 0);
-	const rows = entrants(round, questions, forecasts).map(personId => {
-		const each = asked.map(q => (settled(q) ? points(q, given.get(`${q.id} ${personId}`)!) : undefined));
-		return { personId, each, points: sum(each), old: sum(each.filter((_, i) => asked[i].resolvedAt !== latest)) };
-	});
+	return new Map(entrants(round, questions, forecasts).map(id => {
+		const rows = asked.map(q => given.get(`${q.id} ${id}`)!);
+		const sum = rows[0].total ?? rows.reduce((all, f, i) => all + points(asked[i], f), 0);
+		return [id, Math.round(sum * 10) / 10];
+	}));
+}
+
+/** The leaderboard. Empty until every question has its answer. */
+export function roundBoard(round: string, questions: Question[], forecasts: Forecast[]): Place[] {
+	const all = [...totals(round, questions, forecasts)];
 	// People level to a tenth of a point share a place.
-	const rankOf = (value: number, all: number[]) => 1 + all.filter(other => Math.round(other * 10) > Math.round(value * 10)).length;
-	const now = rows.map(row => row.points), then = rows.map(row => row.old);
-	return rows.map(({ old, ...row }) => ({ ...row, rank: rankOf(row.points, now), before: { rank: rankOf(old, then), points: old } })).sort((a, b) => a.rank - b.rank || b.points - a.points);
+	return all.map(([personId, points]) => ({ personId, points, rank: 1 + all.filter(([, other]) => other > points).length })).sort((a, b) => a.rank - b.rank);
 }
 
 /** How far someone is with a round that is still open. Nothing once it has closed. */
@@ -119,8 +124,14 @@ export function roundsDue(d: Pick<Database, 'questions' | 'forecasts'>, person: 
 	});
 }
 
-/** Until a round's question has its answer nobody is told what others said, only who has answered. */
+/** Nobody is ever sent what someone else said, only that they answered and, once every question has its answer, their total.
+ * `me` is empty for someone looking through another person's account, who is not sent that person's answers either. */
 export function sealed(questions: Question[], forecasts: Forecast[], me: string): Forecast[] {
-	const waiting = new Set(questions.filter(q => q.round && !settled(q)).map(q => q.id));
-	return forecasts.map(f => (waiting.has(f.questionId) && f.personId !== me ? { questionId: f.questionId, personId: f.personId, p: 0, at: '', sealed: true } : f));
+	const roundOf = new Map(questions.map(q => [q.id, q.round]));
+	const scores = new Map([...new Set(questions.flatMap(q => q.round ?? []))].map(round => [round, totals(round, questions, forecasts)]));
+	return forecasts.map(f => {
+		if (f.personId === me) return f;
+		const total = scores.get(roundOf.get(f.questionId) ?? '')?.get(f.personId);
+		return { questionId: f.questionId, personId: f.personId, p: 0, at: '', sealed: true, ...(total === undefined ? {} : { total }) };
+	});
 }

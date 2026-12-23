@@ -10,6 +10,8 @@
 	/** Low, median and high, as places 0 to 1. Yes or no uses the middle one. */
 	export let at: number[];
 	export let quiet = false;
+	/** Where a number came out, 0 to 1, once it is known. */
+	export let answer: number | undefined = undefined;
 	const POINTS = 200;
 	const TALL = 2.6;
 	/** The room over a bell's peak for its points, and the lowest peak that fills the height. */
@@ -68,6 +70,8 @@
 		{:else if over !== undefined}
 			<span class="dot" style="left: {over * 100}%; top: {up(over)}px"></span>
 			<span class="tip p-num" style="{beside(over)}; top: {Math.min(height - 12, Math.max(12, up(over)))}px">{show(ask, valueAt(ask, over), false)} <b>{score(over)}</b></span>
+		{:else if answer !== undefined}
+			<span class="dot" style="left: {answer * 100}%; top: {up(answer)}px" title="The answer"></span>
 		{:else if !quiet}
 			<span class="peak p-num" style="left: {at[1] * 100}%; top: {up(at[1]) - 4}px">{score(at[1])}</span>
 		{/if}

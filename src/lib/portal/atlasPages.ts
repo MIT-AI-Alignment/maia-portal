@@ -4,16 +4,16 @@
 // never put beside an answer.
 import { feed } from './activity.ts';
 import { WEEKS, WEEK_TOPICS, attended, leadsAisf, movement, sessionOf } from './aisf.ts';
-import { MINIMUM_RESOLVED, median, standings } from './brier.ts';
+import { MINIMUM_RESOLVED, standings } from './brier.ts';
 import { checks, seesChecks } from './checks.ts';
 import { DIETARY, splitDietary } from './dietary.ts';
-import { clock, dayKey, longDay, percent, shortDay, when, WEEKDAYS } from './format.ts';
+import { clock, dayKey, longDay, shortDay, when, WEEKDAYS } from './format.ts';
 import { facilitated, fellowWeeks, involvement } from './history.ts';
 import { MEETINGS_PER_MONTH, isMeeting, lastMonths, monthRecord, seesMeetings } from './meetings.ts';
 import { CARD, PAIRINGS, audienceOf, can, currentWeek, directsAisf, isExample, pollOpen, roleLabel, runsOperations, standing, tally, type Cohort, type Database, type Person, type WeeklyForm } from './model.ts';
 import { signed } from './scoring.ts';
 import { MEMBER_QUESTIONS, notOpen, postsOpen } from './opening.ts';
-import { ROUNDS, answerOf, closing, forecasters, inRound, loose, roundBoard, settled, show } from './rounds.ts';
+import { ROUNDS, answerOf, closing, forecasters, inRound, loose, roundBoard, settled } from './rounds.ts';
 import type { Promptness } from './promptness.ts';
 import { byPerson, spent, totals, type Usage } from './atlasUsage.ts';
 import { TOPICS } from './topics.ts';
@@ -320,7 +320,7 @@ export function forum({ d, person, scope, origin, now, name }: Ask): string {
 	const polls = d.polls.filter(p => fits(p.title)).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 15);
 	const questions = loose(d.questions).filter(q => fits(q.title)).sort((a, b) => a.closes.localeCompare(b.closes));
 	const board = wanted ? [] : standings(d.people.map(p => p.id), loose(d.questions), d.forecasts, MINIMUM_RESOLVED).slice(0, 5);
-	// A round: nobody's answers before it closes, then the median and the board.
+	// A round: never what anyone forecast. The leaders once every question has its answer.
 	const rounds = ROUNDS.flatMap(round => {
 		const asked = inRound(d.questions, round.id), shown = asked.filter(q => fits(q.title));
 		if (!shown.length) return [];
@@ -328,7 +328,7 @@ export function forum({ d, person, scope, origin, now, name }: Ask): string {
 		const top = scored ? roundBoard(round.id, d.questions, d.forecasts).slice(0, 5) : [];
 		return [
 			`${round.name} round: ${asked.length} questions, everyone answers all of them. ${closed ? `Closed ${shortDay(round.closes)}` : `Closes ${closing(round)}, and answers can be changed until then`}. ${forecasters(round.id, d.questions, d.forecasts).length} people have started, ${scored} questions have their answer.`,
-			...shown.map(q => { const middle = settled(q) ? median(d.forecasts.filter(f => f.questionId === q.id).map(f => f.p)) : undefined; return `- ${q.title} ${settled(q) ? `Answer: ${answerOf(q)}` : `Known by ${shortDay(q.settles ?? q.closes)}`}${middle === undefined ? '' : `, median ${show(q.ask, middle)}`}`; }),
+			...shown.map(q => `- ${q.title} ${settled(q) ? `Answer: ${answerOf(q)}` : `Known by ${shortDay(q.settles ?? q.closes)}`}`),
 			...(top.length ? [`Leaders: ${top.map(row => `${row.rank}. ${who(row.personId)}, ${signed(row.points)} points`).join('; ')}.`] : [])
 		];
 	});
@@ -337,7 +337,7 @@ export function forum({ d, person, scope, origin, now, name }: Ask): string {
 	return [
 		`Posts: ${posts.length}`, ...posts.slice(0, 15).map(p => `- ${p.title}, by ${who(p.authorId)}, ${shortDay(p.createdAt)}, ${about(p.id).comments.length} comments. ${origin}/portal/forum/${p.id}/`),
 		`Polls: ${polls.length}. Answers are counted without names.`, ...polls.map(p => { const votes = tally(p); return `- ${p.title} (${pollOpen(p, at) ? 'open' : 'closed'}, for ${audienceOf(p).label.toLowerCase()}): ${p.options.map((option, i) => `${option} ${votes[i]}`).join(', ')}`; }),
-		...rounds, ...(MEMBER_QUESTIONS ? [`Forecasts members asked: ${questions.length}`] : []), ...(MEMBER_QUESTIONS ? questions : []).slice(-30).map(q => { const list = d.forecasts.filter(f => f.questionId === q.id).map(f => f.p); const middle = median(list); return `- ${q.title}: ${q.outcome === undefined ? `closes ${shortDay(q.closes)}` : `resolved ${q.outcome ? 'yes' : 'no'}`}, ${list.length} forecasts${middle === undefined ? '' : `, median ${percent(middle)}`}`; }),
+		...rounds, ...(MEMBER_QUESTIONS ? [`Forecasts members asked: ${questions.length}`] : []), ...(MEMBER_QUESTIONS ? questions : []).slice(-30).map(q => `- ${q.title}: ${q.outcome === undefined ? `closes ${shortDay(q.closes)}` : `resolved ${q.outcome ? 'yes' : 'no'}`}, ${d.forecasts.filter(f => f.questionId === q.id).length} forecasts`),
 		...(MEMBER_QUESTIONS && board.length ? [`Best forecasters: ${board.map((row, i) => `${i + 1}. ${who(row.personId)}`).join(', ')}.`] : []), `Page: ${origin}/portal/forum/`
 	].join('\n');
 }

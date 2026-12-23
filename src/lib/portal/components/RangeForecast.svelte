@@ -11,7 +11,7 @@
 
 	const STEPS = 1000;
 	$: ask = question.ask;
-	$: mine = $db.forecasts.find(f => f.questionId === question.id && f.personId === $me?.id);
+	$: mine = $db.forecasts.find(f => f.questionId === question.id && f.personId === $me?.id && !f.sealed);
 	/** Low, median and high, as places 0 to 1. A yes-or-no question uses the middle one alone. */
 	let at: number[] = [...DEFAULT];
 	/** The exact values behind them, so a typed 137 stays 137. */

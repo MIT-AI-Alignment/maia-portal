@@ -1,8 +1,7 @@
 <script lang="ts">
-	// One forecasting round. Until its first answer is known: every question to answer, how far you are and who the
-	// forecasters are, never what they said. After that: the board, then each question.
+	// One forecasting round. Until it closes: every question to answer, how far you are and who the forecasters are.
+	// After that each question with your own answer and, once they all have theirs, the leaderboard. Never what others said.
 	import { onMount } from 'svelte';
-	import { flip } from 'svelte/animate';
 	import { cubicOut } from 'svelte/easing';
 	import { tweened } from 'svelte/motion';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
@@ -16,8 +15,8 @@
 	import { shortDay } from '$lib/portal/format';
 	import Scoring from './Scoring.svelte';
 	import { can, type Question } from '$lib/portal/model';
-	import { answerOf, closing, dayKeyOf, dayNumberOf, entrants, forecasters, inRound, roundBoard, settled, type Round } from '$lib/portal/rounds';
-	import { LEAST_CHANCE, MOST, signed } from '$lib/portal/scoring';
+	import { closing, dayKeyOf, dayNumberOf, forecasters, inRound, roundBoard, settled, type Round } from '$lib/portal/rounds';
+	import { signed } from '$lib/portal/scoring';
 	import { db, me, peopleById, resolveQuestion } from '$lib/portal/store';
 
 	export let round: Round;
@@ -28,39 +27,32 @@
 	$: closed = Date.parse(round.closes) < Date.now();
 	$: done = new Set($db.forecasts.filter(f => f.personId === person.id).map(f => f.questionId));
 	$: answered = asked.filter(q => done.has(q.id)).length;
-	$: inAll = entrants(round.id, $db.questions, $db.forecasts);
 	$: started = forecasters(round.id, $db.questions, $db.forecasts);
 	$: known = asked.filter(settled);
 	$: ranked = closed && known.length > 0;
+	$: all = known.length === asked.length;
 	$: next = asked.filter(q => !settled(q) && q.settles).map(q => q.settles!).sort()[0];
 	$: board = roundBoard(round.id, $db.questions, $db.forecasts);
 	// Settled questions first, latest on top, then by the day each answer is due.
 	$: listed = closed ? [...asked].sort((a, b) => Number(settled(b)) - Number(settled(a)) || (settled(a) ? (b.resolvedAt ?? '').localeCompare(a.resolvedAt ?? '') : (a.settles ?? '').localeCompare(b.settles ?? ''))) : asked;
 
-	// The board opens as it stood before the latest answers, then the new points come in and people move to their new places.
+	// The points count up from 0 when the board opens.
 	const fill = tweened(0, { duration: 1100, easing: cubicOut });
-	let moved = false;
 	let still = false;
 	onMount(() => {
 		explain = !ranked && !matchMedia('(max-width: 900px)').matches;
 		still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		if (still) {
 			void fill.set(1, { duration: 0 });
-			moved = true;
 			return;
 		}
-		const start = setTimeout(() => void fill.set(1), 500);
-		const move = setTimeout(() => (moved = true), 1200);
-		return () => [start, move].forEach(clearTimeout);
+		const start = setTimeout(() => void fill.set(1), 300);
+		return () => clearTimeout(start);
 	});
-	$: latest = known.map(q => q.resolvedAt ?? '').sort().at(-1);
-	$: rows = moved ? board : [...board].sort((a, b) => a.before.rank - b.before.rank || b.before.points - a.before.points);
-	const shown = (row: (typeof board)[number], f: number) => signed(row.before.points + (row.points - row.before.points) * f);
-	// A question's bar grows up from the zero line for points earned and down for points lost, both on the one scale from -30 to 10.
-	const part = (points: number) => (points / (MOST - LEAST_CHANCE)) * 100;
-	const bar = (value: number) => (value >= 0 ? `bottom: ${100 - part(MOST)}%; height: ${Math.max(2, part(value))}%` : `top: ${part(MOST)}%; height: ${Math.max(2, part(-value))}%`);
-	/** How many places someone moved with the latest answers. */
-	const change = (row: (typeof board)[number]) => (known.length > 0 && known.some(q => q.resolvedAt !== latest) ? row.before.rank - row.rank : 0);
+	// Totals are drawn on one scale, from the lowest or 0 to the highest or 0.
+	$: least = Math.min(0, ...board.map(row => row.points));
+	$: span = Math.max(1, Math.max(0, ...board.map(row => row.points)) - least);
+	const bar = (points: number, least: number, span: number) => `left: ${((Math.min(0, points) - least) / span) * 100}%; width: ${(Math.abs(points) / span) * 100}%`;
 	const nameOf = (id: string) => $peopleById.get(id)?.name ?? 'Someone';
 
 	/** The scoring rules start open beside the questions, and closed on a phone, where they would push the questions down, and on the leaderboard. */
@@ -82,28 +74,22 @@
 			<button title="Show or hide how points are worked out" type="button" class="p-link p-small" aria-expanded={explain} on:click={() => (explain = !explain)}>{explain ? 'Hide scoring details' : 'Scoring details'}</button>
 		</header>
 		{#if explain}<div class="p-pad"><Scoring /></div>{/if}
-		<p class="p-small p-muted so">{known.length} of {asked.length} answers are in{#if next}, and the next is due by {shortDay(next)}{/if}.</p>
+		{#if !all}<p class="p-small p-muted so">{known.length} of {asked.length} answers are in{#if next}, and the next is due by {shortDay(next)}{/if}. The leaderboard opens when all of them are.</p>
+		{:else}
 		<ol>
-			{#each rows as row (row.personId)}
-				{@const place = moved ? row.rank : row.before.rank}
-				<li class:me={row.personId === person.id} class="rank-{known.length ? place : 0}" animate:flip={{ duration: still ? 0 : 700, easing: cubicOut }}>
-					<span class="place p-num">{known.length ? place : ''}</span>
+			{#each board as row (row.personId)}
+				<li class:me={row.personId === person.id} class="rank-{row.rank}">
+					<span class="place p-num">{row.rank}</span>
 					<Avatar peek id={row.personId} name={nameOf(row.personId)} />
-					<span class="name"><Who id={row.personId} />{#if moved && change(row)}<span class="p-small {change(row) > 0 ? 'p-ok' : 'p-muted'}">{change(row) > 0 ? 'up' : 'down'} {Math.abs(change(row))}</span>{/if}</span>
-					<span class="cells">
-						{#each row.each as value, index}
-							{@const fresh = asked[index].resolvedAt === latest}
-							<button type="button" class:open={value === undefined} title="{asked[index].title} {value === undefined ? 'No answer yet' : `${answerOf(asked[index])}, ${signed(value)} points`}" aria-label="{asked[index].title} {value === undefined ? 'No answer yet' : `${signed(value)} points`}" on:click={() => go(asked[index].id)}>
-								{#if value !== undefined}<i class:lost={value < 0} style={bar(value * (fresh ? $fill : 1))}></i>{/if}
-							</button>
-						{/each}
-					</span>
-					<strong class="p-num points">{known.length ? shown(row, $fill) : ''}</strong>
+					<span class="name"><Who id={row.personId} /></span>
+					<span class="total" aria-hidden="true"><i class:lost={row.points < 0} style={bar(row.points * $fill, least, span)}></i></span>
+					<strong class="p-num points">{signed(row.points * $fill)}</strong>
 				</li>
 			{:else}
 				<li class="none p-muted">Nobody answered every question in time.</li>
 			{/each}
 		</ol>
+		{/if}
 	</section>
 {/if}
 
@@ -113,7 +99,7 @@
 			<article class="p-card" id={question.id}>
 				<div class="p-pad">
 					<RoundQuestion {question} {closed} />
-					{#if closed || settled(question)}<RoundAnswers {question} people={inAll} />{:else}<RangeForecast {question} />{/if}
+					{#if closed || settled(question)}<RoundAnswers {question} />{:else}<RangeForecast {question} />{/if}
 				</div>
 				{#if canSettle && closed}
 					<footer class="p-small">
@@ -190,7 +176,7 @@
 	.who { display: flex; flex-wrap: wrap; gap: 6px; }
 
 	.board { margin-bottom: 20px; }
-	.so { margin: 0; padding: 12px 16px 4px; }
+	.so { margin: 0; padding: 12px 16px; }
 	ol { list-style: none; margin: 0; padding: 0 0 8px; }
 	li { display: grid; grid-template-columns: 26px auto minmax(110px, 1fr) minmax(0, 420px) 76px; align-items: center; gap: 12px; padding: 7px 16px; }
 	li.none { display: block; }
@@ -198,23 +184,17 @@
 	.place { text-align: right; color: var(--maia-muted); }
 	.name { display: flex; align-items: center; gap: 8px; min-width: 0; }
 	.name :global(.p-who) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.name .p-small { flex: none; }
 	.points { text-align: right; font-size: 17px; font-weight: 600; }
 	.rank-1 .points { font-size: 26px; letter-spacing: -0.02em; }
 	.rank-1 .place, .rank-2 .place, .rank-3 .place { color: var(--maia-ink); font-weight: 600; }
 	.rank-2 .points, .rank-3 .points { font-size: 21px; }
-	/* One column per question, filled to the points it earned. */
-	.cells { display: flex; gap: 3px; height: 40px; }
-	.cells button { position: relative; flex: 1; min-width: 0; padding: 0; border: 0; border-radius: 3px; overflow: hidden; cursor: pointer; background: color-mix(in srgb, var(--maia-accent) 16%, var(--maia-card)); }
-	.cells button.open { background: color-mix(in srgb, var(--maia-border) 60%, transparent); }
-	.cells button:hover { outline: 1px solid var(--maia-ink); }
-	.cells button:not(.open)::after { content: ''; position: absolute; left: 0; right: 0; top: 25%; height: 1px; background: color-mix(in srgb, var(--maia-ink) 35%, transparent); }
-	.cells i { position: absolute; left: 0; right: 0; background: var(--maia-accent); }
-	.cells i.lost { background: var(--p-bad); }
+	.total { position: relative; height: 8px; }
+	.total i { position: absolute; top: 0; height: 100%; min-width: 2px; border-radius: 2px; background: var(--maia-accent); }
+	.total i.lost { background: var(--p-bad); }
 	@media (min-width: 1100px) { .after .questions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; } }
 	@media (max-width: 900px) { .side { position: static; grid-row: 1; max-height: none; } }
 	@media (max-width: 640px) {
 		li { grid-template-columns: 20px auto minmax(0, 1fr) auto; gap: 6px 10px; padding: 9px 12px; }
-		.cells { grid-column: 1 / -1; grid-row: 2; }
+		.total { grid-column: 1 / -1; grid-row: 2; }
 	}
 </style>
