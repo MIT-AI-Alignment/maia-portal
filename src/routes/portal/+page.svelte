@@ -36,8 +36,8 @@
 	$: next = ahead.find(event => event.source !== 'updates');
 	$: planned = undated(schedule, now);
 	// With nothing on the calendar, the first event that is planned but has no date yet takes the ticket.
-	$: tba = next ? undefined : planned[0];
-	$: ticket = next ?? (tba && { id: tba.id, title: tba.title, start: tba.from, audience: 'everyone' as const, source: 'calendar' as const });
+	$: tba = next ? undefined : planned.find(item => item.from);
+	$: ticket = next ?? (tba && { id: tba.id, title: tba.title, start: tba.from!, audience: 'everyone' as const, source: 'calendar' as const });
 	$: rest = withUndated(ahead.filter(event => event !== next), planned.filter(item => item !== tba));
 	// What the bell lists, then forecasts and polls that close soon.
 	$: todos = [
