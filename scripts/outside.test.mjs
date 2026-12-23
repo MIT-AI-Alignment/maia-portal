@@ -48,6 +48,10 @@ test('they are sent no project, even one they lead, and a program they took part
 		assert.deepEqual(seen.projects.map(p => p.id), [program.id], who);
 		assert.deepEqual([seen.projects[0].name, seen.projects[0].contributorIds, seen.projects[0].leadIds], [program.name, [me.id], []], who);
 		assert.ok(!/SECRET/.test(JSON.stringify(seen)), who);
+		// Their own history still names the project, and nothing more of it.
+		const line = seen.people.find(p => p.id === me.id).wasOn.find(item => item.id === project.id);
+		assert.deepEqual([line.name, line.place, Object.keys(line).sort()], [project.name, 'Lead', ['icon', 'id', 'name', 'place', 'term']], who);
+		assert.ok(!seen.people.some(p => p.id !== me.id && p.wasOn), who);
 		assert.ok(!Object.keys(seen.hearts).some(on => on.startsWith('log:')), who);
 		const ctx = { d, me, uid: ids('n'), now: () => '2026-12-23T12:00:00Z' };
 		assert.equal(ACTIONS.logUpdate(ctx, project.id, { date: '2026-12-20', hours: 1, text: 'Hi' }), undefined, who);

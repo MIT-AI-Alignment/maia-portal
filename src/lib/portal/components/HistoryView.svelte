@@ -1,17 +1,19 @@
 <script lang="ts">
 	// One person's history as a timeline, newest term first: the programs they took part in or ran
-	// (AISF, member meetings, reading groups) and the events they were at. Projects and roles are not listed.
+	// (AISF, member meetings, reading groups), the projects they are or were on, and the events they were at. Roles are not listed.
 	// Each entry is a few lines; clicking one with more behind it opens it to show all of it.
 	// Shown as the History tab of the Account page.
 	import { slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { page } from '$app/stores';
+	import Spark from '$lib/portal/components/Spark.svelte';
+	import ActivityStream from '$lib/portal/components/ActivityStream.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import { db, me, peopleById } from '$lib/portal/store';
-	import { TERM, can, standing, type PortalEvent } from '$lib/portal/model';
-	import { SESSION_HOURS } from '$lib/portal/activity';
+	import { TERM, can, standing, type LogEntry, type PortalEvent, type Project } from '$lib/portal/model';
+	import { SESSION_HOURS, hours, lastWeeks, weekly } from '$lib/portal/activity';
 	import { WEEK_TOPICS } from '$lib/portal/aisf';
-	import { facilitated, fellowWeeks, pastAisf, rank, shortTerm, termOf } from '$lib/portal/history';
+	import { facilitated, fellowWeeks, ownProjects, pastAisf, rank, shortTerm, termOf } from '$lib/portal/history';
 	import { MEETINGS_PER_MONTH, isMeeting, lastMonths, monthRecord } from '$lib/portal/meetings';
 	import { insider } from '$lib/portal/opening';
 	import { onProject } from '$lib/portal/projects';
@@ -21,12 +23,13 @@
 	const MONTH = new Intl.DateTimeFormat('en-US', { month: 'long', timeZone: 'UTC' });
 	const monthName = (key: string) => MONTH.format(new Date(key + '-15T12:00:00Z'));
 	const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+	const weeksBack = lastWeeks(8, dayKey(new Date()));
 
 	type Entry = {
 		id: string; term: string; icon: string; title: string; meta?: string; lines: string[];
-		href?: string; go?: string;
+		href?: string; go?: string; bars?: number[];
 		weeks?: ReturnType<typeof fellowWeeks>; cohorts?: ReturnType<typeof facilitated>; months?: ReturnType<typeof monthRecord>[];
-		events?: PortalEvent[];
+		log?: (LogEntry & { project: Project })[]; events?: PortalEvent[];
 	};
 
 	$: reader = $me!;
@@ -105,6 +108,23 @@
 			}
 		}
 
+		// Fellows, members and affiliates cannot open a project, so theirs is a plain line.
+		if (insider(reader)) for (const item of ownProjects(d, p)) {
+			const project = d.projects.find(one => one.id === item.id)!;
+			const worked = item.log.filter(entry => !entry.status);
+			list.push({
+				id: `project:${item.id}`, term: item.term, icon: item.icon, title: item.name, meta: `${hours(item.log)} h`,
+				lines: [
+					item.place,
+					worked[0] ? `${shortDay(worked[0].date)}: ${worked[0].text}` : 'Nothing logged yet',
+					worked.length > 1 ? `${worked.length} entries, the first ${shortDay(worked.at(-1)?.date ?? '')}` : ''
+				].filter(Boolean),
+				href: `/portal/projects/${item.id}/`, go: 'Go to project page', bars: item.live ? weekly(item.log, weeksBack) : undefined,
+				log: item.log.map(entry => ({ ...entry, project }))
+			});
+		}
+		else for (const item of p.wasOn ?? ownProjects(d, p)) list.push({ id: `project:${item.id}`, term: item.term, icon: item.icon, title: item.name, lines: [item.place] });
+
 		for (const [index, item] of pastAisf(p).entries()) {
 			const count = item.sessions ?? item.weeks?.length;
 			list.push({
@@ -123,7 +143,7 @@
 
 	$: terms = [...new Set(entries.map(item => item.term))].sort((a, b) => rank(b) - rank(a));
 	// A card opens if there is more to show or somewhere to go from it.
-	const more = (item: Entry) => !!(item.href || item.weeks?.length || item.cohorts?.length || item.months?.length || (item.events?.length ?? 0) > 2);
+	const more = (item: Entry) => !!(item.href || item.weeks?.length || item.cohorts?.length || item.months?.length || (item.log?.length ?? 0) > 1 || (item.events?.length ?? 0) > 2);
 
 	let open: string[] = [];
 	const toggle = (id: string) => (open = open.includes(id) ? open.filter(item => item !== id) : [...open, id]);
@@ -147,6 +167,7 @@
 											<span class="head"><span class="name">{item.title}</span>{#if item.meta}<span class="p-num meta">{item.meta}</span>{/if}</span>
 											{#each item.lines as line}<span class="line-of">{line}</span>{/each}
 										</span>
+										{#if item.bars}<Spark values={item.bars} label="Hours on {item.title}" />{/if}
 									</button>
 								{:else}
 									<div class="top">
@@ -195,6 +216,8 @@
 													</li>
 												{/each}
 											</ul>
+										{:else if item.log?.length}
+											<ActivityStream entries={item.log} named={false} step={15} />
 										{:else if item.events?.length}
 											<ul class="rows">{#each item.events as event (event.id)}<li><span>{event.title}</span><span class="p-muted">{shortDay(event.start)}</span></li>{/each}</ul>
 										{/if}
@@ -253,5 +276,6 @@
 		.linked .line-of:last-child { padding-right: 0; }
 		/* The count drops under the name rather than squeezing it onto two lines. */
 		.head { flex-direction: column; gap: 0; }
+		.top :global(.spark) { display: none; }
 	}
 </style>

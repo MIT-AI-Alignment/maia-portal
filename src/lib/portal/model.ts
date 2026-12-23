@@ -65,6 +65,8 @@ const MIN_RANK: Record<Capability, number> = {
 export const can = (role: Role | undefined, capability: Capability) =>
 	!!role && ROLES[role].rank >= MIN_RANK[capability];
 
+/** A project in someone's own history: their part in it and the term it is listed under ("Fall 2026"). */
+export type ProjectLine = { id: string; name: string; icon: string; term: string; place: string };
 export type Person = {
 	id: string;
 	name: string;
@@ -96,6 +98,8 @@ export type Person = {
 	/** Involvement from earlier terms that the roster cannot show: what it was, and the term when known. */
 	/** Earlier terms. An AISF line can carry the cohort, how the records mark it (Attended, Completed) and the sessions counted. */
 	history?: { what: string; when?: string; cohort?: string; status?: string; sessions?: number; weeks?: number[] }[];
+	/** The projects they are or were on, by name, for the history of someone who is not sent projects (opening.ts). Worked out by view.ts, never stored. */
+	wasOn?: ProjectLine[];
 	/** The outcome of a membership application from a term before fall 2026, for a fellow who has none since. Those
 	 * applications are no longer kept as records (their history is in MAIA People). For the person and exec only. */
 	applied?: { at: string; status: 'pending' | 'approved' | 'declined' };
