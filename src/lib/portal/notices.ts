@@ -66,6 +66,12 @@ export function groupOf(d: Database, notice: Pick<Notice, 'href'>): string {
 	return 'Other';
 }
 
+/** Thank-yous this person sent in the last two months that whoever they thanked has hearted, until they have seen it. */
+export const newlyHearted = (d: Database, person: Person, now = new Date()) => {
+	const since = new Date(now.getTime() - 60 * 864e5).toISOString();
+	return d.thanks.filter(t => t.fromId === person.id && t.at > since && d.hearts?.[`thanks:${t.id}`]?.includes(t.toId) && !person.dismissed?.includes(`hearted:${t.id}`));
+};
+
 export function notices(d: Database, person: Person, now = new Date()): Notice[] {
 	const week = currentWeek(now);
 	const over = termOver(now);
@@ -134,7 +140,12 @@ export function notices(d: Database, person: Person, now = new Date()): Notice[]
 				: { kind: 'chat' as const, text: `${other} proposed a one-on-one`, note: m.at ? when(m.at) : '', href: '/portal/meet/', action: 'Reply', ask: `reply:${m.id}`,
 					say: `${other} proposed a one-on-one${m.at ? `: ${when(m.at)}` : ''}.`,
 					choices: [{ action: 'Accept', href: '/portal/meet/', do: { name: 'respondMeeting' as const, args: [m.id, true], done: `You accepted${m.at ? `: ${when(m.at)}` : ''}.` } }, { action: 'Suggest another time', href: '/portal/meet/' }] };
-		})
+		}),
+		// Last, since nobody is waiting. Seeing it on the page puts it away (ThanksView.svelte).
+		...newlyHearted(d, person, now).map(t => ({
+			kind: 'hearted' as const, text: `${name(t.toId)} hearted your appreciation`, note: t.text.length > 80 ? `${t.text.slice(0, 78).replace(/\s+\S*$/, '')}…` : t.text,
+			href: '/portal/account/?tab=appreciation&pane=given', action: 'See', dismiss: `hearted:${t.id}`
+		}))
 	];
 	return all.filter(notice => !(notice.dismiss && person.dismissed?.includes(notice.dismiss)));
 }

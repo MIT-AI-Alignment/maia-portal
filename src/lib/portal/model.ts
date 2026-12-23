@@ -677,6 +677,8 @@ export type NoticeKind =
 	| 'attendanceForm'
 	/** A new project is posted. */
 	| 'newProject'
+	/** Someone hearted a thank-you you sent them. Shown on the portal only. */
+	| 'hearted'
 	/** Someone asks you for a one-on-one, or you are paired. */
 	| 'chat'
 	/** Something is waiting for your decision. */

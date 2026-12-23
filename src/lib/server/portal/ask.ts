@@ -123,7 +123,7 @@ function portalFacts(all: Database, person: Person, now = new Date()): string {
 	const soon = new Date(now.getTime() + 30 * 24 * HOUR);
 	const events = d.events.filter(e => new Date(e.start) >= now && new Date(e.start) <= soon).sort((a, b) => a.start.localeCompare(b.start)).slice(0, 15);
 	for (const e of events) lines.push(`Event: ${e.title}, ${day(e.start)} Eastern${e.location ? `, ${e.location}` : ''}${e.url ? `, RSVP ${e.url}` : ''}.`);
-	for (const notice of notices(d, person, now).slice(0, 10)) lines.push(`Waiting on them: ${notice.text} (${notice.action}: ${origin()}${notice.href})`);
+	for (const notice of notices(d, person, now).filter(n => n.kind !== 'hearted').slice(0, 10)) lines.push(`Waiting on them: ${notice.text} (${notice.action}: ${origin()}${notice.href})`);
 	return lines.join('\n');
 }
 

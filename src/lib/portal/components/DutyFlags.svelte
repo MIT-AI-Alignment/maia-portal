@@ -40,6 +40,8 @@
 	] : [];
 	// The same notices the Home badge counts. Open forecasts and polls stay on Home and the Forum.
 	$: todos = $me ? notices($db, $me).filter(item => !notOpen($me!.role, item.href.split(/[?#]/)[0])) : [];
+	// A heart on a thank-you asks for nothing, so it is not under To do.
+	$: groups = [{ heading: 'To do', items: todos.filter(item => item.kind !== 'hearted') }, { heading: 'Appreciation', items: todos.filter(item => item.kind === 'hearted') }];
 	$: fresh = todos.filter(item => $me && unchecked($me, item)).length;
 	$: flags = [...samples, ...real].map(item => (takes(item) ? { ...item, href: item.href + '&scan=1' } : item));
 
@@ -83,10 +85,10 @@
 		</button>
 		{#if listing}
 			<div class="panel" role="region" aria-label="Notifications" transition:fade={{ duration: calm ? 0 : 120 }}>
-				{#if todos.length}
-					<h2>To do</h2>
+				{#each groups as { heading, items }}{#if items.length}
+					<h2>{heading}</h2>
 					<ul>
-						{#each todos as item (item.href + item.text)}
+						{#each items as item (checkedKey(item))}
 							<li>
 								<span class="text">{item.text}{#if item.note}<span class="when">{item.note}</span>{/if}</span>
 								<span class="acts">
@@ -96,7 +98,7 @@
 							</li>
 						{/each}
 					</ul>
-				{/if}
+				{/if}{/each}
 				{#if flags.length}
 					<h2>Soon</h2>
 					<ul>

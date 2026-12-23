@@ -5,6 +5,7 @@ import test from 'node:test';
 import { ACTIONS, ids } from '../src/lib/portal/actions.ts';
 import { reminders } from '../src/lib/portal/atlas.ts';
 import { feedbackMessage } from '../src/lib/portal/feedback.ts';
+import { checkedKey, notices } from '../src/lib/portal/notices.ts';
 import { hasHeart, withHearts } from '../src/lib/portal/hearts.ts';
 import { seed } from '../src/lib/portal/seed.ts';
 import { merge, world } from '../src/lib/server/portal/worlds.ts';
@@ -36,6 +37,22 @@ test('only the person thanked can heart a thank-you, and only they and the sende
 	for (const other of base.people.filter(p => ![to.id, from.id].includes(p.id))) assert.ok(!(key in view(d, other).hearts), other.id);
 	assert.equal(view(d, to).thanks.find(t => t.id === 't1').fromId, '', 'a nameless one stays nameless');
 	assert.deepEqual(merge(all, heart(world(all, false), to, key), false).hearts[key], [to.id]);
+});
+
+test('the sender has a notice when their thank-you is hearted, until they have seen it, and no message', () => {
+	const now = new Date('2026-12-22T18:00:00Z'), [from, to] = [lead, member];
+	const sent = ['one', 'two'].map(id => ({ id, toId: to.id, fromId: from.id, text: `Thanks, ${id}`, named: true, at: '2026-12-21T12:00:00Z' }));
+	const told = (d, who) => notices(view(d, d.people.find(p => p.id === who.id)), d.people.find(p => p.id === who.id), now).filter(n => n.kind === 'hearted');
+	let d = { ...all, thanks: sent };
+	assert.deepEqual(told(d, from), []);
+	for (const { id } of sent) d = heart(d, to, `thanks:${id}`);
+	assert.deepEqual(told(d, from).map(n => [n.text, n.note]), sent.map(t => [`${to.name} hearted your appreciation`, t.text]));
+	assert.equal(new Set(told(d, from).map(checkedKey)).size, 2);
+	for (const other of [to, exec]) assert.deepEqual(told(d, other), []);
+	assert.ok(!reminders(d, now).some(r => r.kind === 'hearted'));
+	assert.deepEqual(told(heart(d, to, 'thanks:one'), from).map(n => n.dismiss), ['hearted:two'], 'taken back, so nothing to tell');
+	assert.deepEqual(told(ACTIONS.dismissNotice({ d, me: from }, 'hearted:one'), from).map(n => n.dismiss), ['hearted:two']);
+	assert.deepEqual(told({ ...d, thanks: sent.map(t => ({ ...t, at: '2026-09-01T12:00:00Z' })) }, from), [], 'not for old ones');
 });
 
 test('the team and exec can heart a project’s feedback, not its writer or anyone who cannot read it', () => {
