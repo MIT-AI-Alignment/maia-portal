@@ -2,7 +2,7 @@
 	import { majorLabel } from '$lib/portal/courses';
 	import { yearLabel } from '$lib/portal/studies';
 	import Who from '$lib/portal/components/Who.svelte';
-	import { splitScreen } from '$lib/portal/split';
+	import { inViewer, splitScreen } from '$lib/portal/split';
 	// Membership applications, synced from the application form. Exec sees all of them: each
 	// saves one decision with a comment and sees what the other reviewers said. A fellow's
 	// facilitators see the application and its status and say what they know of the fellow
@@ -391,7 +391,7 @@
 									<button type="button" class="p-link p-small" title="Stop showing résumés beside the answers" on:click={() => setBeside(false)}>Hide</button>
 								</div>
 								{#if viewing.shows}
-									<iframe src={viewing.src} title="{viewing.name}, from {application.name}"></iframe>
+									<iframe src={inViewer(viewing.src, viewing.name)} title="{viewing.name}, from {application.name}"></iframe>
 								{:else}
 									<p class="p-small p-muted unshown">This file cannot be shown here. <a class="p-link" href={viewing.src} target="_blank" rel="noreferrer">Download {viewing.name}</a></p>
 								{/if}

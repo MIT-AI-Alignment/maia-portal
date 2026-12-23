@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { splitScreen } from '$lib/portal/split';
+	import { inViewer, splitScreen } from '$lib/portal/split';
 	// Reviewing AISF applications, for whoever directs AISF: the AISF tab of Applications. Each application opens to everything the form and its reviewers recorded:
 	// the answers, each director's stance, the AI reviews and scores, whether they applied
 	// before, and the résumé. A director gives their own stance and sets the final decision.
@@ -117,7 +117,7 @@
 											<button type="button" class="p-link p-small" title="Stop showing résumés beside the answers" on:click={() => setBeside(false)}>Hide</button>
 										</div>
 										{#if viewing.shows}
-											<iframe src={viewing.src} title="{viewing.name}, from {a.name}"></iframe>
+											<iframe src={inViewer(viewing.src, viewing.name)} title="{viewing.name}, from {a.name}"></iframe>
 										{:else}
 											<p class="p-small p-muted unshown">This file cannot be shown here. <a class="p-link" href={viewing.src} target="_blank" rel="noreferrer">Download {viewing.name}</a></p>
 										{/if}
