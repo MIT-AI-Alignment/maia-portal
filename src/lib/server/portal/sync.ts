@@ -14,7 +14,7 @@
 // With PORTAL_PEOPLE_TOKEN, the decision emails MAIA People records also mark who has already heard.
 import { env } from '$env/dynamic/private';
 import { withTableFeedback } from '$lib/portal/aisfReview';
-import { didAisf, settleDecision } from '$lib/portal/decisionRule';
+import { didAisf, fewSessions, settleDecision } from '$lib/portal/decisionRule';
 import { absorb, finalCells, hasPangram, knownFor, mergeApplication, mergedFrom, pangramCells, reviewCells, tableApplication, withDecisionEmail } from '$lib/portal/memberApps';
 import { drift, type Drift } from '$lib/portal/memberAppsDrift';
 import { isExample, type Database, type MembershipApplication } from '$lib/portal/model';
@@ -165,7 +165,7 @@ export async function syncApplications(dry = false): Promise<ApplicationSync | n
 			if (!read) return [];
 			const known = knownFor(read, d.membership.filter(m => !claimed.has(m.id)));
 			const joined = withTableFeedback(mergeApplication(withDecisionEmail(read, emails), known, owners), row.fields, d, today);
-			const merged = settleDecision(joined, didAisf(d, joined));
+			const merged = settleDecision(joined, didAisf(d, joined), !!fewSessions(d, joined));
 			// Two rows copied from the same application: the first is the application, the second is skipped.
 			if (claimed.has(merged.id)) return (console.error(`Membership Applications row ${row.id} repeats another row's application and was skipped`), []);
 			claimed.add(merged.id);

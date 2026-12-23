@@ -9,7 +9,7 @@ import { SCORE_FLOOR, scoreOf } from './karma.ts';
 import { readsFeedback } from './feedback.ts';
 import { AUDIENCES, FEEDBACK_LENGTH, UPDATE_LENGTH, NUDGE_DAYS, inAudience, mayAnswer, pollOpen, driveFolder, googleDoc, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, REVIEW_STAGES, MEASURES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, MAX_POST, can, directsAisf, editsPost, isExample } from './model.ts';
 import { notOpenFor } from './opening.ts';
-import { didAisf, ownDecision, settleDecision } from './decisionRule.ts';
+import { didAisf, fewSessions, ownDecision, settleDecision } from './decisionRule.ts';
 import { pickStage, settleStage } from './reviewStage.ts';
 import { editsUpdate, newsKey, postsUpdates } from './updates.ts';
 import { GRACE_DAYS, areaOf, areasOf, automatic, countedFor, placesOf, withoutParts, canSeeProject, daysQuiet, editsEntry, iconFor, leadsProject, listsProject, onProject, PROJECT_ICONS } from './projects.ts';
@@ -653,7 +653,7 @@ export const ACTIONS = {
 		if (!can(me.role, 'approvals')) return;
 		const others = application.reviews.filter(r => r.by !== me.id);
 		const withdrawn = (application.airtable?.withdrawn ?? []).filter(w => w.by !== me.id);
-		const settled = (m: typeof application) => ({ ...d, membership: d.membership.map(item => (item.id === id ? settleDecision(settleStage(m), didAisf(d, m)) : item)) });
+		const settled = (m: typeof application) => ({ ...d, membership: d.membership.map(item => (item.id === id ? settleDecision(settleStage(m), didAisf(d, m), !!fewSessions(d, m)) : item)) });
 		if (!stance) {
 			if (others.length === application.reviews.length) return;
 			return settled({ ...application, reviews: others, airtable: { ...application.airtable, withdrawn: [...withdrawn, { by: me.id, note: text(note, 2000) || undefined, pending: true }] } });
@@ -670,7 +670,7 @@ export const ACTIONS = {
 		const application = d.membership.find(m => m.id === id);
 		const value = decision ? String(decision) : '';
 		if (!application || (value && !(FINAL_DECISIONS as readonly string[]).includes(value))) return;
-		const airtable = { ...application.airtable, final: value || undefined, finalAuto: (value || undefined) === ownDecision(application, didAisf(d, application)), finalPending: true as const };
+		const airtable = { ...application.airtable, final: value || undefined, finalAuto: (value || undefined) === ownDecision(application, didAisf(d, application), !!fewSessions(d, application)), finalPending: true as const };
 		return { ...d, membership: d.membership.map(m => (m.id === id ? { ...m, airtable } : m)) };
 	},
 
@@ -680,7 +680,7 @@ export const ACTIONS = {
 		if (!can(me.role, 'approvals')) return;
 		const application = d.membership.find(m => m.id === id);
 		if (!application || !(REVIEW_STAGES as readonly string[]).includes(stage)) return;
-		return { ...d, membership: d.membership.map(m => (m.id === id ? settleDecision(pickStage(m, stage), didAisf(d, m)) : m)) };
+		return { ...d, membership: d.membership.map(m => (m.id === id ? settleDecision(pickStage(m, stage), didAisf(d, m), !!fewSessions(d, m)) : m)) };
 	},
 
 	/** A facilitator's read of one of their own fellows who has applied: a percentile among their own fellows who came to at least one session on each axis, and a note. It is context for exec, not a decision. */

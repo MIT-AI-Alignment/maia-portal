@@ -317,6 +317,19 @@ test('having done AISF is coming to it, not applying to it', async () => {
 	assert.equal(didAisf({ ...d, register: [{ personId: 'p', week: 1, status: 'present' }] }, { personId: 'p', email: 'p@x.edu' }), true);
 });
 
+test('a fellow who came to 3 AISF sessions or fewer gets AISF accept in place of being turned down', async () => {
+	const { fewSessions, ruledDecision } = await import('../src/lib/portal/decisionRule.ts');
+	const rule = (few, ...stances) => ruledDecision({ reviews: stances.map((stance, i) => ({ by: `r${i}`, stance, at: '2026-12-01' })) }, true, few);
+	assert.deepEqual([rule(true, 'Reject', 'Reject'), rule(false, 'Reject', 'Reject'), rule(true, 'Accept', 'Accept'), rule(true, 'Reject')], ['AISF accept', 'Reject', 'Accept', undefined]);
+	const d = { people: [{ id: 'p', email: 'p@x.edu', cohortId: 'U01' }], cohorts: [], register: [], forms: [] };
+	const past = (...notes) => ({ email: 'q@x.edu', airtable: { past: notes.map((note, i) => ({ what: 'AISF', when: `SP2${i}`, note })) } });
+	assert.deepEqual([['Fellow, 3 sessions'], ['Fellow, 1 session'], ['Fellow, 4 sessions'], ['Fellow, 2 sessions', 'Fellow, 2 sessions'], ['Fellow'], ['Fellow, 2 sessions', 'Facilitator'], ['Not accepted'], []].map(notes => fewSessions(d, past(...notes))),
+		[3, 1, undefined, undefined, undefined, undefined, undefined, undefined]);
+	const came = n => ({ ...d, register: Array.from({ length: n }, (_, i) => ({ personId: 'p', week: i + 1, status: 'present' })) });
+	const m = { personId: 'p', email: 'p@x.edu', airtable: { past: [{ what: 'AISF', when: "FA'26", note: 'Fellow, 2 sessions' }] } };
+	assert.deepEqual([fewSessions(d, m), fewSessions(came(2), m), fewSessions(came(4), m)], [2, 2, undefined], 'one term on record twice counts once');
+});
+
 test('a decision from the ratings follows them, and one picked by hand stays', async () => {
 	const { settleDecision } = await import('../src/lib/portal/decisionRule.ts');
 	const merged = (fields, known) => settleDecision(mergeApplication(read(fields), known, new Set()), false);
