@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ACTIONS, ids } from '../src/lib/portal/actions.ts';
 import { addsEvents } from '../src/lib/portal/events.ts';
+import { FORMS, formsFor } from '../src/lib/portal/forms.ts';
 import { notices } from '../src/lib/portal/notices.ts';
 import { PROJECTS_OPEN, formClosed, insider, notOpen } from '../src/lib/portal/opening.ts';
+import { PORTAL_FORMS } from '../src/lib/portal/portalForms.ts';
 import { helpForm, listsProject } from '../src/lib/portal/projects.ts';
 import { seed } from '../src/lib/portal/seed.ts';
 import { view } from '../src/lib/server/portal/view.ts';
@@ -57,9 +59,14 @@ test('they are sent no project, even one they lead, and a program they took part
 	assert.ok(view(world(plain), plain).projects.length > 1);
 });
 
-test('the Help with MAIA form is closed to them, and to nobody else', () => {
-	for (const me of Object.values(outside)) assert.ok(formClosed(me, 'organizing') && !formClosed(me, 'support'));
-	assert.ok(!formClosed(of('organizer'), 'organizing') && !formClosed(null, 'support'));
+test('they have only Portal support and Feedback; organizers and exec keep every form', () => {
+	for (const [who, me] of Object.entries(outside)) {
+		assert.deepEqual(formsFor(me).map(form => form.id), ['support', 'feedback'], who);
+		for (const id of Object.keys(PORTAL_FORMS)) assert.equal(formClosed(me, id), !['support', 'feedback'].includes(id), `${who} ${id}`);
+	}
+	for (const role of ['organizer', 'exec']) assert.equal(formsFor(of(role)).length, FORMS.length);
+	assert.ok(FORMS.every(form => PORTAL_FORMS[form.id] && (!form.url.startsWith('/') || form.url === `/portal/forms/${form.id}/`)));
+	assert.ok(!formClosed(null, 'support'), 'signed out');
 });
 
 test('once projects open, they are listed the live ones, and Ask to join carries the project to the form', () => {

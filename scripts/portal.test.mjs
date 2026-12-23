@@ -1757,7 +1757,11 @@ test('questions follow the answers before them, and dates and ticks are checked'
 	assert.ok(!ids(compute, { access: 'Claude API', cost: '1,000' }).some(id => ['key', 'credit'].includes(id)));
 	assert.ok(['key', 'credit'].every(id => ids(compute, { access: 'Claude API\nRunPod GPUs', cost: '1,000.50' }).includes(id)));
 	assert.ok(!ids(support, {}).includes('email') && ids(support, {}, true).includes('email'));
-	assert.ok(ids(support, { request: "I should have an account but don't" }).includes('involvement') && !ids(support, { request: 'Something is broken' }).includes('involvement'));
+	const requests = guest => asked(support, {}, guest).find(field => field.id === 'request').options;
+	assert.ok(requests(true).includes("I can't sign in") && !requests(false).some(one => /account|sign in/.test(one)));
+	for (const request of ["I can't sign in", 'Something is missing from my history']) assert.ok(ids(support, { request }).includes('involvement'));
+	assert.ok(problems(support, { request: "I can't sign in" }, '2026-12-16').request && !problems(support, { request: "I can't sign in" }, '2026-12-16', true).request);
+	assert.ok(!ids(support, { request: 'Something is broken' }).includes('involvement'));
 	const wrong = (form, answers, ...rest) => problems(form, answers, '2026-12-16', ...rest);
 	assert.ok(wrong(travel, { start: '2026-12-15' }).start && !wrong(travel, { start: '2026-12-15' }, false, '2026-12-15').start);
 	assert.ok(wrong(travel, { start: '2027-01-05', end: '2027-01-04' }).end);

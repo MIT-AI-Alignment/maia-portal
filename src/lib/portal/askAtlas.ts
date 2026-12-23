@@ -17,9 +17,9 @@ import { rank, shortTerm } from './history.ts';
 import { decided } from './memberApps.ts';
 import { ROLES, can, currentWeek, directsAisf, isExample, slackUrl, roleLabel, standing, type Database, type Feedback, type Person, type PortalEvent, type Project } from './model.ts';
 import { PORTAL_FORMS } from './portalForms.ts';
-import { areaOf, automatic, canSeeProject, channelsOf, helpForm, leadsProject, onProject } from './projects.ts';
+import { areaOf, automatic, canSeeProject, channelsOf, leadsProject, onProject } from './projects.ts';
 import { hasPulse, pulseName, pulseNow, pulses } from './pulse.ts';
-import { PROJECTS_OPEN, notOpen } from './opening.ts';
+import { formOpenOutside, notOpen } from './opening.ts';
 import { stageOf } from './reviewStage.ts';
 import { overTime, semesterName, type Asked } from './atlasHistory.ts';
 import { admin, aisfApplications, aisfFellows, aisfRatings, eventPeople, forum, hours, meetups, memberMeetings, profile, recentActivity, type Ask, type Extra } from './atlasPages.ts';
@@ -79,11 +79,11 @@ export function narrow(d: Database, person: Person, scope: Scope): Database {
 /** The portal's forms and what each asks for, for anyone. Read from the forms themselves, so it is always current. */
 export const formLines = (origin: string) => FORMS.map(form => {
 	const url = form.url.startsWith('/') ? `${origin}${form.url}` : form.url;
-	const asks = PORTAL_FORMS[form.url.match(/^\/portal\/forms\/([\w-]+)\/$/)?.[1] ?? '']?.fields.filter(field => !field.guest).map(field => {
+	const asks = PORTAL_FORMS[form.id]?.fields.filter(field => !field.guest).map(field => {
 		const options = field.options && field.options.length <= 6 ? ` (${field.options.join(' / ')})` : '';
 		return `${field.label}${options}${field.optional ? ' [optional]' : ''}`;
 	});
-	return `- ${form.label}: ${form.about}. ${form.url === helpForm() && !PROJECTS_OPEN ? 'For organizers and exec for now. It opens to everyone else soon, which will be announced on Slack.' : form.members ? 'For members, organizers and exec.' : 'For anyone in the portal.'} ${url}${asks?.length ? `\n  It asks for: ${asks.join('; ')}` : ''}`;
+	return `- ${form.label}: ${form.about}. ${!formOpenOutside(form.id) ? 'For organizers and exec for now. It is not open to anyone else yet.' : form.members ? 'For members, organizers and exec.' : 'For anyone in the portal.'} ${url}${asks?.length ? `\n  It asks for: ${asks.join('; ')}` : ''}`;
 }).join('\n');
 
 const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
