@@ -6,7 +6,7 @@
 	import Select from '$lib/portal/components/Select.svelte';
 	import { COURSES, COURSE_OPTIONS, majorCodes } from '$lib/portal/courses';
 	import { oneLine } from '$lib/portal/format';
-	import { BIO, PHONE, phoneFormat, written } from '$lib/portal/profileFields';
+	import { BIO, PHONE, WHY_PHONE, phoneFormat, written } from '$lib/portal/profileFields';
 	import TopicPill from '$lib/portal/components/TopicPill.svelte';
 	import { TOPIC_LIST, type Topic } from '$lib/portal/topics';
 	import { seesMeetings } from '$lib/portal/meetings';
@@ -32,11 +32,9 @@
 	let phone = phoneFormat($me?.phone ?? '');
 	let interests: Topic[] = [...($me?.interests ?? [])];
 	const pick = (topic: Topic) => (interests = interests.includes(topic) ? interests.filter(id => id !== topic) : [...interests, topic]);
-	let invite = $me?.inviteEmail || $me?.email || '';
-	$: inviteOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(invite.trim());
 	$: phoneOk = new RegExp(`^${PHONE}$`).test(phone);
 
-	const save = (patch: { course?: string; bio?: string; phone?: string; inviteEmail?: string; interests?: string[] }) =>
+	const save = (patch: { course?: string; bio?: string; phone?: string; interests?: string[] }) =>
 		updateProfile({ name: person.name, year: person.year, course: person.course, ...patch });
 	function saveBio() {
 		if (!bio.trim()) return;
@@ -46,11 +44,6 @@
 	function saveTopics() {
 		save({ interests });
 		dismissNotice(TOPICS_PICKED);
-	}
-	function confirmInvite() {
-		if (!inviteOk) return;
-		save({ inviteEmail: invite.trim() });
-		dismissNotice('calendar:invites');
 	}
 
 	function enter() {
@@ -83,7 +76,7 @@
 
 <main class="setup">
 	<div class="box">
-		<img class="brand" src={$theme === 'dark' ? '/images/brand/maia-horizontal-size-5-dark-transparent.svg' : '/images/brand/maia-horizontal-size-5-light-transparent.svg'} alt="MAIA" />
+		<img class="brand" src={$theme === 'dark' ? '/images/brand/maia-horizontal-size-5-dark-transparent.svg' : '/images/brand/maia-horizontal-size-5-light-transparent.svg'} alt="MIT AI Alignment" />
 		<h1>Welcome, {first}</h1>
 		<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax={required} aria-valuenow={done} aria-label="Steps done">
 			<span class="bar"><i style:width="{(done / required) * 100}%"></i></span>
@@ -91,10 +84,10 @@
 		</div>
 		<ul class="steps">
 			{#each steps as step (step.key)}
-				<li class:done={step.done} class:tall={(step.key === 'bio' || step.key === 'topics') && !step.done}>
+				<li class:done={step.done} class:tall={['bio', 'phone', 'topics'].includes(step.key) && !step.done}>
 					<span class="tick" aria-hidden="true">{#if step.done}<i class="fa-solid fa-check"></i>{/if}</span>
-					<span class="title">{step.title}{#if step.key === 'invites' && step.done} <span class="p-muted">{person.inviteEmail || person.email}</span>{/if}<span class="sr-only">{step.done ? ', done' : ''}</span>
-						{#if step.key === 'phone' && !step.done}<span class="p-small p-muted note">Optional but recommended. Only organizers can see it.</span>{/if}
+					<span class="title">{step.title}<span class="sr-only">{step.done ? ', done' : ''}</span>
+						{#if step.key === 'phone' && !step.done}<span class="p-small p-muted note">{WHY_PHONE}</span>{/if}
 						{#if step.key === 'topics' && !step.done}<span class="p-small p-muted note">{seesMeetings(person) ? 'We’ll message you the day before a member meeting on one of these.' : 'Members get a message the day before a meeting on one of these.'}</span>{/if}
 						{#if step.key === 'photo' && photoNote && !step.done}<span class="p-error note" role="status">{photoNote}</span>{/if}</span>
 					{#if step.done}
@@ -119,13 +112,8 @@
 						</form>
 					{:else if step.key === 'phone'}
 						<form class="acts field" on:submit|preventDefault={() => phoneOk && save({ phone })}>
-							<input class="p-input" type="tel" inputmode="tel" autocomplete="tel" aria-label="Phone number" title="It is only used if MAIA needs to reach you quickly." value={phone} on:input={event => (phone = event.currentTarget.value = phoneFormat(event.currentTarget.value))} />
+							<input class="p-input" type="tel" inputmode="tel" autocomplete="tel" aria-label="Phone number" value={phone} on:input={event => (phone = event.currentTarget.value = phoneFormat(event.currentTarget.value))} />
 							<button type="submit" class="p-btn small primary" disabled={!phoneOk}>{step.action}</button>
-						</form>
-					{:else if step.key === 'invites'}
-						<form class="acts field" on:submit|preventDefault={confirmInvite}>
-							<input class="p-input" type="email" aria-label="Email for calendar invites" bind:value={invite} />
-							<button type="submit" class="p-btn small primary" disabled={!inviteOk}>{step.action}</button>
 						</form>
 					{:else}
 						<span class="acts">
@@ -151,7 +139,7 @@
 	.setup { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: max(32px, env(safe-area-inset-top)) 20px max(32px, env(safe-area-inset-bottom));
 		background: radial-gradient(ellipse 90% 60% at 50% -10%, color-mix(in srgb, var(--maia-accent) 22%, var(--maia-canvas)), var(--maia-canvas) 70%); color: var(--maia-ink); }
 	.box { width: min(560px, 100%); }
-	.brand { display: block; height: 30px; width: auto; margin-bottom: 28px; }
+	.brand { display: block; height: 60px; width: auto; max-width: 100%; margin: 0 0 32px -7px; /* the file has a blank edge */ }
 	h1 { margin: 0; font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: clamp(30px, 6vw, 40px); line-height: 1.05; }
 	.progress { display: flex; align-items: center; gap: 12px; margin: 16px 0 20px; }
 	.bar { flex: 1; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--maia-ink) 10%, transparent); overflow: hidden; }
@@ -163,12 +151,14 @@
 	.done .tick { border-color: var(--maia-accent); background: var(--maia-accent); color: #fff; }
 	.title { flex: 1; min-width: 0; font-size: 15px; }
 	.done .title { color: var(--maia-muted); }
+	.tall .acts { margin-left: auto; }
 	.acts { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 	.note { display: block; }
 	.field { align-items: center; flex-wrap: nowrap; }
 	.field .p-input, .pick { width: 220px; }
 	.field .p-input { height: 30px; }
 	.steps li.tall { flex-wrap: wrap; }
+	.steps li.tall .title { flex-basis: calc(100% - 34px); }
 	.write { flex: 1 0 100%; display: grid; gap: 10px; justify-items: end; }
 	.topics { width: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
 	.write textarea { width: 100%; resize: vertical; }

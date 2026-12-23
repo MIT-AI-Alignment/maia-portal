@@ -283,7 +283,7 @@
 								{/if}
 								<label class="p-field"><span>Google Drive folder</span><input class="p-input" type="url" bind:value={about.drive} maxlength="300" placeholder="Paste the folder’s address" title="The address of the project’s Drive folder, linked from the Overview." /></label>
 								<label class="p-field"><span>Google Doc for updates</span><input class="p-input" type="url" bind:value={about.doc} maxlength="300" placeholder="Paste the doc’s address" title="Where people comment on the project’s updates. Linked from each update for everyone who gets the Drive folder." /></label>
-								{#if project.status === 'closed'}<label class="p-field"><span>Semester it ran in</span><input class="p-input" bind:value={about.ran} maxlength="60" placeholder={ranIn(project, activity($db, project)) || 'FA’25, SP’26'} title="Shown beside the project under Archived. Left empty, it is worked out from the activity logged." /></label>{/if}
+								{#if project.status === 'closed'}<label class="p-field"><span>Semester it ran in</span><input class="p-input" bind:value={about.ran} maxlength="60" placeholder={ranIn(project, activity($db, project)) || 'FA25, SP26'} title="Shown beside the project under Archived. Left empty, it is worked out from the activity logged." /></label>{/if}
 								<div class="auto" title="When someone is added to the project they are added to the Slack channel. Leaving the project does not take them out of it.">
 									<span class="p-small p-muted">Added automatically</span>
 									<span class="p-tag" class:on={links.slack}>Slack {links.slack ? 'connected' : 'not connected'}</span>

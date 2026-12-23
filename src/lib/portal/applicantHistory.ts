@@ -6,9 +6,6 @@ import { TERM, type Database, type RegisterStatus } from './model.ts';
 import { shortTerm } from './history.ts';
 import { termCode, type PastLine } from './applicantPast.ts';
 
-/** A term without its apostrophe: "FA'26" as "FA26". */
-export const plainTerm = (when: string) => shortTerm(when).replace(/['’]/g, '');
-
 const SEASONS = ['IAP', 'SP', 'SU', 'FA'];
 const rank = (when: string) => {
 	const [, season, year] = when.match(/^(IAP|SP|SU|FA)(\d\d)$/) ?? [];
@@ -31,10 +28,10 @@ const same = (a: PastLine, b: PastLine) => a.what.toLowerCase() === b.what.toLow
 
 /** The terms, newest first, each with what they did in it. */
 export function applicantHistory(d: Pick<Database, 'people' | 'register' | 'forms' | 'projects' | 'events' | 'checkins'>, personId: string | undefined, past: PastLine[], now = new Date()): { when: string; lines: PastLine[] }[] {
-	const lines = past.map(line => ({ ...line, when: plainTerm(line.when) }));
+	const lines = past.map(line => ({ ...line, when: shortTerm(line.when) }));
 	const person = d.people.find(p => p.id === personId);
 	if (person) {
-		const term = plainTerm(TERM.label);
+		const term = shortTerm(TERM.label);
 		if (person.cohortId) {
 			const came = [...aisfMarks(d, person.id, person.cohortId).values()].filter(mark => mark === 'present' || mark === 'makeup').length;
 			const line = { what: 'AISF', when: term, note: `Fellow${came ? `, ${came} ${came === 1 ? 'session' : 'sessions'}` : ''}` };

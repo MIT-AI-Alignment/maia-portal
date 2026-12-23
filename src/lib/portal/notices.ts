@@ -37,7 +37,7 @@ export type Notice = {
 	dismiss?: string;
 };
 
-/** Where someone chooses the address their calendar invites go to. */
+/** Where someone chooses the address their one-time calendar invites go to. */
 const INVITES = '/portal/account/#invites';
 
 /** What is kept (`person.dismissed`) once someone has checked a notice: opened it, or pressed its bubble. It goes by the words,
@@ -145,7 +145,7 @@ export function calendarPrompts(d: Database, person: Person, calendars: { key: s
 	const invited = d.projects.some(p => p.status === 'active' && onProject(p, person.id));
 	return [
 		...calendars.map(c => ({ text: `Add ${c.name} to your Google Calendar`, href: c.addUrl, action: 'Add', dismiss: `calendar:${c.key}` })),
-		...(invited && !person.inviteEmail ? [{ text: 'Choose which email gets your calendar invites', note: `now ${person.email}`, href: INVITES, action: 'Choose', dismiss: 'calendar:invites' }] : [])
+		...(invited && !person.inviteEmail ? [{ text: 'Choose which email gets your one-time calendar invites', note: `now ${person.email}`, href: INVITES, action: 'Choose', dismiss: 'calendar:invites' }] : [])
 	].filter(item => !person.dismissed?.includes(item.dismiss));
 }
 

@@ -3,9 +3,10 @@
 // The server's side, with the key, is server/portal/airtable.ts; `Get` stands for it here.
 /** `tables` has each table's id, so Atlas can link to the table itself when the key may not read the layout. */
 export const BASES = {
-	people: { id: 'appsXTn00J4MHSPWb', name: 'MAIA People', tables: { People: 'tblNp7yj8b90SOEXk', Involvement: 'tblJ6u9Y7XQgLeXni', Prospects: 'tblxNhGmooRhl4Bkg', History: 'tblJkAJFjLUfOyBLt' } },
+	people: { id: 'appsXTn00J4MHSPWb', name: 'MAIA People', tables: { People: 'tblNp7yj8b90SOEXk', Involvement: 'tblJ6u9Y7XQgLeXni', Prospects: 'tblxNhGmooRhl4Bkg', History: 'tblJkAJFjLUfOyBLt', 'Match review': 'tblvIDGuN4T9sM8s5', Papers: 'tblgCIPsSDJKFDXb1' } },
 	operations: { id: 'app1M6JuPzwIFSo00', name: 'MAIA Operations 2026-27', tables: {
-		'Membership Applications': 'tblwEYXTh6rv378Ga', 'Member Check-ins': 'tblfa5mouDg0ujCqn', Reimbursements: 'tblS6qESExhgA4G0R', 'AISF Referrals': 'tblXb1EOPIgBc4sQd', 'Membership Referrals': 'tblRMRjTyw8IwFF3C', 'Conference Travel Requests': 'tblTc4KXdZDKwzJIz'
+		'Membership Applications': 'tblwEYXTh6rv378Ga', 'Member Check-ins': 'tblfa5mouDg0ujCqn', Reimbursements: 'tblS6qESExhgA4G0R', 'AISF Referrals': 'tblXb1EOPIgBc4sQd', 'Membership Referrals': 'tblRMRjTyw8IwFF3C', 'Conference Travel Requests': 'tblTc4KXdZDKwzJIz',
+		'AISF Fellow Referrals': 'tblNtZYNyU0WOytqR', 'Organizing Interest': 'tblvxmv3CfqofmBeh', 'Portal Support': 'tblLe6zTPDwPW3oS1'
 	} }
 } as const;
 export type Base = keyof typeof BASES;

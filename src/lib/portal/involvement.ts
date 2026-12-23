@@ -9,6 +9,3 @@ export function involvementTerm(date: string): { term: string; start: string; ye
 	const first = season === 'FA' ? year : year - 1;
 	return { term: `${season}${String(year).slice(-2)}`, start: `${year}-${from}-01`, year: `${first}–${String(first + 1).slice(-2)}` };
 }
-
-/** "FA26" as "FA'26". */
-export const termLabel = (term: string) => term.replace(/^([A-Z]+)(\d\d)$/, "$1'$2");

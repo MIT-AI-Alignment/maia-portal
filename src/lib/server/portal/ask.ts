@@ -224,7 +224,7 @@ const TOOLS: Anthropic.Tool[] = [
 				title: { type: 'string', description: 'What is counted and how often, up to 60 characters.' },
 				kind: { type: 'string', enum: ['line', 'bars', 'stacked'], description: 'line: many points over time. bars: up to about ten, or things side by side. stacked: parts that add up to a total for each label.' },
 				...PERIOD,
-				labels: { type: 'array', items: { type: 'string' }, description: 'With series: 2 to 62 labels along the bottom, in order, up to 14 characters, terms as SP\'25.' },
+				labels: { type: 'array', items: { type: 'string' }, description: 'With series: 2 to 62 labels along the bottom, in order, up to 14 characters, terms as SP25.' },
 				series: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['name', 'values'], properties: { name: { type: 'string', description: 'Up to 24 characters.' }, values: { type: 'array', items: { type: ['number', 'null'] }, description: 'One for each label, null where it is not known.' } } } },
 				unit: { type: 'string', enum: ['%'], description: 'With series, when they are percentages.' },
 				outOf7: { type: 'boolean', description: 'With series, when they are ratings out of 7.' }

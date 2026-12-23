@@ -13,8 +13,6 @@ export type PastLine = { what: string; when: string; note?: string };
 export type FlaggedLine = PastLine & { why: string };
 
 const clean = (value: unknown) => String(value ?? '').replace(/\s+/g, ' ').trim();
-// "SU26" as "SU'26", like the portal writes terms.
-const term = (value: unknown) => clean(value).replace(/^([A-Z]+)(\d\d)$/, "$1'$2");
 
 /** The term a day falls in, as MAIA People writes terms: January IAP, to May SP, to August SU, else FA ("FA26"). */
 export function termCode(day: string): string {
@@ -98,7 +96,7 @@ export function pastLines(rows: HistoryFields[], appliedTerm: string): PastLine[
 	const items = [...best.values()].filter((item, _, all) => !(item.name === 'Workshops' && all.some(other => other !== item && other.when === item.when && /workshop/i.test(other.name)))
 		&& !(item.name === 'AIST Fellowship' && all.some(other => other !== item && other.when === item.when && other.kind === 'Attended' && /^AIST .+ Fellowship$/.test(other.name))));
 	return items.sort((a, b) => termOrder(b.when).localeCompare(termOrder(a.when)) || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || (b.date || termOrder(b.when)).localeCompare(a.date || termOrder(a.when)))
-		.map(item => ({ what: item.name, when: term(item.when), note: item.status }));
+		.map(item => ({ what: item.name, when: item.when, note: item.status }));
 }
 
 const SEASONS = ['IAP', 'SP', 'SU', 'FA'];

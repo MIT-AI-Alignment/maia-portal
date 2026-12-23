@@ -144,7 +144,7 @@
 						</ul>
 					</details>
 				{/if}
-				<p class="p-small p-muted invites" class:alone={!added.length}>Calendar invites go to {person.inviteEmail || person.email}. <a class="p-link" href="/portal/account/#invites">Change</a></p>
+				<p class="p-small p-muted invites" class:alone={!added.length}>One-time calendar invites go to {person.inviteEmail || person.email}. <a class="p-link" href="/portal/account/#invites">Change</a></p>
 			</section>
 		</div>
 	{:else if tab === 'past'}

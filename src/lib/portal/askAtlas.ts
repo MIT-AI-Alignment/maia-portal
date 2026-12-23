@@ -12,7 +12,7 @@ import { activity } from './activity.ts';
 import { WEEKS, attended, undecidedApplications } from './aisf.ts';
 import { clock, day, dayKey, longDay, shortDay, when, WEEKDAYS } from './format.ts';
 import { FORMS } from './forms.ts';
-import { rank } from './history.ts';
+import { rank, shortTerm } from './history.ts';
 import { decided } from './memberApps.ts';
 import { ROLES, can, currentWeek, directsAisf, isExample, slackUrl, roleLabel, standing, type Database, type Feedback, type Person, type PortalEvent, type Project } from './model.ts';
 import { PORTAL_FORMS } from './portalForms.ts';
@@ -117,7 +117,7 @@ function membership(d: Database, person: Person, scope: Scope, origin: string, w
 		const held = m.airtable;
 		if (held?.year || held?.major || held?.school) lines.push(`Studies: ${[held.school, held.year, held.major].filter(Boolean).join(', ')}.`);
 		if (held?.interests?.length) lines.push(`Said: ${held.interests.map(([asked, said]) => `${asked}: ${said}`).join('; ')}.`);
-		if (held?.past?.length) lines.push(`Before: ${held.past.map(p => `${p.what} ${p.when}${p.note ? ` (${p.note})` : ''}`).join('; ')}.`);
+		if (held?.past?.length) lines.push(`Before: ${held.past.map(p => `${p.what} ${shortTerm(p.when)}${p.note ? ` (${p.note})` : ''}`).join('; ')}.`);
 		if (held?.notes) lines.push(`Shared notes: ${cut(held.notes, 800)}`);
 		if (held?.interview) lines.push(`Interview notes: ${cut(held.interview, 1200)}`);
 		if (m.ai) lines.push(`AI-writing check (Pangram): ${m.ai.label}, ${Math.round(m.ai.ai * 100)}% AI-written, ${Math.round(m.ai.assisted * 100)}% AI-assisted. The check can be wrong.`);

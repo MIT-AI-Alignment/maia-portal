@@ -34,8 +34,6 @@ export function setupSteps(_d: Database, person: Person, calendars: { key: strin
 		{ key: 'topics', title: 'Topics you’re interested in', done: dismissed.has(TOPICS_PICKED), action: 'Save', confirm: TOPICS_PICKED },
 		// The portal takes photos from Slack, so the step says where to put one.
 		{ key: 'photo', title: 'Add a profile photo on Slack', done: !!person.photo || dismissed.has(NO_PHOTO), action: 'Open Slack', href: 'https://app.slack.com/client' },
-		// Where session invites go, confirmed on purpose before the calendars, even when it is the sign-in address.
-		{ key: 'invites', title: 'Calendar invites go to', done: dismissed.has('calendar:invites'), action: 'Confirm', confirm: 'calendar:invites' },
 		...calendars.map((c): Step => ({ key: `calendar-${c.key}`, title: `${c.name} on your Google Calendar`, done: dismissed.has(`calendar:${c.key}`), action: 'Add', href: c.addUrl, confirm: `calendar:${c.key}` }))
 	];
 }
