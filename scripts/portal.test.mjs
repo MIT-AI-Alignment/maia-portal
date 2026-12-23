@@ -905,6 +905,11 @@ test('member meetings: any active member can add one with topics, and only a mee
 	assert.equal(typeof ACTIONS.saveEvent(ctx(member, d), none), 'string');
 	assert.equal(typeof ACTIONS.saveEvent(ctx(member, { ...d, events: [added] }), { ...none, id: added.id }), 'string');
 	assert.equal(ACTIONS.saveEvent(ctx(member, { ...d, events: [{ ...added, readings: undefined }] }), { ...none, id: added.id, title: 'Older' }).events[0].title, 'Older');
+	// The Luma page the portal made stays, whatever link the form held; nobody can set one that was not made.
+	const onLuma = { ...added, lumaId: 'evt-1', url: 'https://luma.com/abc' };
+	const kept = ACTIONS.saveEvent(ctx(member, { ...d, events: [onLuma] }), { ...draft, id: added.id, url: '', lumaId: 'evt-2' }).events[0];
+	assert.deepEqual([kept.lumaId, kept.url], ['evt-1', 'https://luma.com/abc']);
+	assert.equal(ACTIONS.saveEvent(ctx(member, d), { ...draft, lumaId: 'evt-2' }).events.at(-1).lumaId, undefined);
 	// Changing it cannot turn it into something for everyone.
 	const mine = { ...d, events: [added] };
 	const changed = ACTIONS.saveEvent(ctx(member, mine), { ...draft, id: added.id, title: 'Chips', kind: 'social', audience: 'everyone', topics: [] }).events[0];
@@ -1267,6 +1272,34 @@ test('Atlas follows a cover request through, confirms make-ups, and tells an abs
 	const lastOther = Math.max(...world.cohorts.filter(c => c.id !== cohort.id).map(c => new Date(sessionOf(world, c.id, 3).start).getTime()));
 	assert.ok(reminders(d, new Date(lastOther - 3600 * 1000)).some(r => r.key === `absent:3:${mine.id}`));
 	assert.ok(!reminders(d, new Date(lastOther + 3600 * 1000)).some(r => r.key === `absent:3:${mine.id}`));
+});
+
+test('Atlas tells members who picked a topic about a meeting on it, the day before', () => {
+	const active = world.people.filter(p => p.role === 'member' && !p.id.startsWith('example-') && p.active !== false);
+	const [keen, bored, host] = active;
+	const fellow = world.people.find(p => p.role === 'fellow' && !p.id.startsWith('example-'));
+	const people = world.people.map(p => (p === keen || p === fellow ? { ...p, interests: ['geopolitics', 'control'] } : p === bored ? { ...p, interests: ['misuse'] } : p));
+	const meeting = extra => ({ id: 'meet-1', title: 'Do chip export controls work?', start: '2030-01-06T00:00:00Z', audience: 'members', source: 'portal', kind: 'meeting', createdBy: host.id,
+		sections: [{ id: 's', name: 'Office', place: 'office' }], topics: ['governance', 'geopolitics'], readings: [{ title: 'Chip rules' }, { title: 'Distillation' }], ...extra });
+	const due = (extra, now = '2030-01-05T01:00:00Z') => reminders({ ...world, people, events: [meeting(extra)] }, new Date(now)).filter(r => r.key.startsWith('meeting:meet-1:'));
+
+	const told = due({ url: 'https://luma.com/abc' });
+	assert.deepEqual(told.map(r => r.personId).sort(), [keen.id, host.id].sort());
+	const message = told.find(r => r.personId === keen.id);
+	assert.equal(message.text, 'There’s a member meeting about governance and geopolitics tomorrow, Saturday 7:00 PM! Join us at the MAIA office (CIC) to talk about Chip rules and Distillation.');
+	assert.deepEqual([message.action, message.href], ['Register here', 'https://luma.com/abc']);
+	assert.match(message.note, /^“Do chip export controls work\?”\. You picked geopolitics /);
+	assert.equal(due({}).find(r => r.personId === keen.id).href, '/portal/meetings/', 'with no link, they register in the portal');
+	assert.match(due({}, '2030-01-05T14:00:00Z').find(r => r.personId === keen.id).text, / today, Saturday/);
+	// Someone signed up already is reminded, not asked to register; and with no topics everyone is told, as before.
+	const signed = due({ signups: [{ personId: keen.id, sectionId: 's', at: '1' }] });
+	assert.deepEqual(signed.map(r => [r.personId, r.action]), [[keen.id, 'Open meeting']]);
+	assert.ok(due({ topics: undefined }).some(r => r.personId === bored.id));
+
+	// Picked in the profile: only topics that exist, and nobody else is sent them.
+	const d = ACTIONS.updateProfile(ctx(keen), { name: keen.name, year: keen.year, course: keen.course, interests: ['control', 'made-up'] });
+	assert.deepEqual(d.people.find(p => p.id === keen.id).interests, ['control']);
+	assert.equal(view(d, bored).people.find(p => p.id === keen.id).interests, undefined);
 });
 
 test('Atlas marks news and seats so the sender can tell old from new, and offers two answers where there are two', () => {

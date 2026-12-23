@@ -11,6 +11,7 @@ import { opening } from '$lib/server/portal/reply';
 import type { Tags } from '$lib/portal/parts';
 import { calendarsFor } from '$lib/server/portal/calendars';
 import { slackChannels } from '$lib/server/portal/slack';
+import { lumaConnected } from '$lib/server/portal/luma';
 import { connected } from '$lib/server/portal/access';
 import { seesChecks } from '$lib/portal/checks';
 import { isExample } from '$lib/portal/model';
@@ -36,6 +37,8 @@ export type PortalServer = {
 	slack: string[] | null;
 	/** Whether the portal can add people to a project's Slack channel. */
 	connected: { slack: boolean };
+	/** Whether the portal makes a Luma event for each member meeting (server/portal/luma.ts). */
+	luma: boolean;
 	/** This person's check-in key, for drawing their QR code (qr.ts); null when QR check-in is not set up. */
 	qrKey: string | null;
 	/** Set while an exec looks through another account (Admin > View as): that account's id. */
@@ -99,6 +102,7 @@ async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): P
 		codeBy: [env.RESEND_API_KEY && env.PORTAL_MAIL_FROM ? 'email' : '', canMessage() ? 'Slack' : ''].filter(Boolean).join(' and '),
 		slack,
 		connected: connected(),
+		luma: lumaConnected() && !isExample(person?.id),
 		qrKey,
 		viewingAs: as,
 		readOnly: !!as && !isExample(as),

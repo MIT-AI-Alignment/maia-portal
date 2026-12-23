@@ -126,6 +126,8 @@ export type Person = {
 	inviteEmail?: string;
 	/** What they cannot eat, for whoever orders food. Sent to them, Operations and exec. */
 	dietary?: string;
+	/** Member meeting topics they want to hear about (topics.ts). Sent to them and to exec. */
+	interests?: Topic[];
 	/** Ways of being notified they unchecked on their Profile. Unset is both on. */
 	channelsOff?: Contact[];
 };
@@ -160,6 +162,8 @@ export type PortalEvent = {
 	audience: Audience;
 	/** Where people RSVP when it is not here: the event's Luma or Partiful page. */
 	url?: string;
+	/** The Luma event the portal made for a member meeting, whose page is `url` (luma.ts). */
+	lumaId?: string;
 	/** `updates` is a date project updates are due (pulse.ts), which nobody attends. */
 	source: 'portal' | 'calendar' | 'aisf' | 'updates';
 	kind?: EventKind;

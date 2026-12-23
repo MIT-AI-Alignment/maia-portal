@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { seed } from '../src/lib/portal/seed.ts';
 import { dues, posterOf, timeline } from '../src/lib/portal/home.ts';
-import { BIO_READ, NO_PHOTO, afterSetup, setupSteps, stepsLeft } from '../src/lib/portal/setup.ts';
+import { BIO_READ, NO_PHOTO, TOPICS_PICKED, afterSetup, setupSteps, stepsLeft } from '../src/lib/portal/setup.ts';
 
 const d = seed();
 const someone = d.people.find(p => p.role === 'member');
@@ -59,8 +59,14 @@ test('someone whose photo cannot come from Slack is not held at the photo step',
 	assert.equal(photo([NO_PHOTO]), true);
 });
 
+test('everyone is asked for their topics once, and may pick none', () => {
+	const topics = person => setupSteps(d, { ...someone, ...person }, []).find(s => s.key === 'topics').done;
+	assert.equal(topics({ interests: ['control'], dismissed: [] }), false);
+	assert.equal(topics({ interests: [], dismissed: [TOPICS_PICKED] }), true);
+});
+
 test('the phone number is asked for but holds nobody on the setup page', () => {
-	const ready = { ...someone, bio: 'I work on evals.', course: '6-3', phone: undefined, dismissed: [BIO_READ, NO_PHOTO, 'calendar:invites'] };
+	const ready = { ...someone, bio: 'I work on evals.', course: '6-3', phone: undefined, dismissed: [BIO_READ, NO_PHOTO, TOPICS_PICKED, 'calendar:invites'] };
 	const steps = setupSteps(d, ready, []);
 	assert.equal(steps.find(s => s.key === 'phone').done, false);
 	assert.deepEqual(stepsLeft(steps), []);

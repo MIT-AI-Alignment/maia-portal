@@ -22,12 +22,16 @@ export const NO_PHOTO = 'photo:unavailable';
 /** Recorded when someone saves their bio here. Many were filled in from old forms, so even a written one is read over once. */
 export const BIO_READ = 'bio:confirmed';
 
+/** Recorded when someone saves the topics they want to hear about, even none. Asked of everyone once. */
+export const TOPICS_PICKED = 'topics:picked';
+
 export function setupSteps(_d: Database, person: Person, calendars: { key: string; name: string; addUrl: string }[]): Step[] {
 	const dismissed = new Set(person.dismissed ?? []);
 	return [
 		{ key: 'bio', title: 'Your bio', done: !!person.bio?.trim() && dismissed.has(BIO_READ), action: 'Save', confirm: BIO_READ },
 		{ key: 'major', title: 'Your major', done: person.course.split(', ').some(code => Object.hasOwn(COURSES, code)), action: 'Save' },
 		{ key: 'phone', title: 'Phone number', done: !!person.phone, action: 'Save', optional: true },
+		{ key: 'topics', title: 'Topics you’re interested in', done: dismissed.has(TOPICS_PICKED), action: 'Save', confirm: TOPICS_PICKED },
 		// The portal takes photos from Slack, so the step says where to put one.
 		{ key: 'photo', title: 'Add a profile photo on Slack', done: !!person.photo || dismissed.has(NO_PHOTO), action: 'Open Slack', href: 'https://app.slack.com/client' },
 		// Where session invites go, confirmed on purpose before the calendars, even when it is the sign-in address.

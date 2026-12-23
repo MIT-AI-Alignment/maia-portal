@@ -7,7 +7,10 @@
 	import { COURSES, COURSE_OPTIONS, majorCodes } from '$lib/portal/courses';
 	import { oneLine } from '$lib/portal/format';
 	import { BIO, PHONE, phoneFormat, written } from '$lib/portal/profileFields';
-	import { BIO_READ, NO_PHOTO, afterSetup, setupSteps, stepsLeft } from '$lib/portal/setup';
+	import TopicPill from '$lib/portal/components/TopicPill.svelte';
+	import { TOPIC_LIST, type Topic } from '$lib/portal/topics';
+	import { seesMeetings } from '$lib/portal/meetings';
+	import { BIO_READ, NO_PHOTO, TOPICS_PICKED, afterSetup, setupSteps, stepsLeft } from '$lib/portal/setup';
 	import { db, dismissNotice, me, refresh, signOut, updateProfile } from '$lib/portal/store';
 	import { theme } from '$lib/stores/theme';
 
@@ -27,16 +30,22 @@
 	let bio = oneLine(written($me?.bio ?? ''));
 	let courses = majorCodes($me?.course ?? '').filter(code => Object.hasOwn(COURSES, code));
 	let phone = phoneFormat($me?.phone ?? '');
+	let interests: Topic[] = [...($me?.interests ?? [])];
+	const pick = (topic: Topic) => (interests = interests.includes(topic) ? interests.filter(id => id !== topic) : [...interests, topic]);
 	let invite = $me?.inviteEmail || $me?.email || '';
 	$: inviteOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(invite.trim());
 	$: phoneOk = new RegExp(`^${PHONE}$`).test(phone);
 
-	const save = (patch: { course?: string; bio?: string; phone?: string; inviteEmail?: string }) =>
+	const save = (patch: { course?: string; bio?: string; phone?: string; inviteEmail?: string; interests?: string[] }) =>
 		updateProfile({ name: person.name, year: person.year, course: person.course, ...patch });
 	function saveBio() {
 		if (!bio.trim()) return;
 		save({ bio: oneLine(written(bio)) });
 		dismissNotice(BIO_READ);
+	}
+	function saveTopics() {
+		save({ interests });
+		dismissNotice(TOPICS_PICKED);
 	}
 	function confirmInvite() {
 		if (!inviteOk) return;
@@ -82,10 +91,11 @@
 		</div>
 		<ul class="steps">
 			{#each steps as step (step.key)}
-				<li class:done={step.done} class:tall={step.key === 'bio' && !step.done}>
+				<li class:done={step.done} class:tall={(step.key === 'bio' || step.key === 'topics') && !step.done}>
 					<span class="tick" aria-hidden="true">{#if step.done}<i class="fa-solid fa-check"></i>{/if}</span>
 					<span class="title">{step.title}{#if step.key === 'invites' && step.done} <span class="p-muted">{person.inviteEmail || person.email}</span>{/if}<span class="sr-only">{step.done ? ', done' : ''}</span>
 						{#if step.key === 'phone' && !step.done}<span class="p-small p-muted note">Optional but recommended. Only organizers can see it.</span>{/if}
+						{#if step.key === 'topics' && !step.done}<span class="p-small p-muted note">{seesMeetings(person) ? 'We’ll message you the day before a member meeting on one of these.' : 'Members get a message the day before a meeting on one of these.'}</span>{/if}
 						{#if step.key === 'photo' && photoNote && !step.done}<span class="p-error note" role="status">{photoNote}</span>{/if}</span>
 					{#if step.done}
 						<!-- Nothing left to do on this one. -->
@@ -94,6 +104,13 @@
 							<textarea class="p-input" rows="4" maxlength="500" aria-label="Your bio" placeholder={BIO.join(' ')} bind:value={bio}
 								on:keydown={event => event.key === 'Enter' && event.preventDefault()} on:input={() => (bio = bio.replace(/\s*\n\s*/g, ' '))}></textarea>
 							<button type="submit" class="p-btn small primary" disabled={!bio.trim()}>{step.action}</button>
+						</form>
+					{:else if step.key === 'topics'}
+						<form class="write" on:submit|preventDefault={saveTopics}>
+							<div class="topics" role="group" aria-label="Topics">
+								{#each TOPIC_LIST as topic (topic)}<TopicPill {topic} on={interests.includes(topic)} on:click={() => pick(topic)} />{/each}
+							</div>
+							<button type="submit" class="p-btn small primary">{interests.length ? step.action : 'None of these'}</button>
 						</form>
 					{:else if step.key === 'major'}
 						<form class="acts field" on:submit|preventDefault={() => courses.length && save({ course: courses.join(', ') })}>
@@ -153,6 +170,7 @@
 	.field .p-input { height: 30px; }
 	.steps li.tall { flex-wrap: wrap; }
 	.write { flex: 1 0 100%; display: grid; gap: 10px; justify-items: end; }
+	.topics { width: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
 	.write textarea { width: 100%; resize: vertical; }
 	.go { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; }
 	.go .p-btn { height: 44px; padding: 0 22px; font-size: 15px; }

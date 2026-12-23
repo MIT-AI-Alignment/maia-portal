@@ -13,6 +13,8 @@
 	import { FOLDER_URL, bookUrl } from '$lib/portal/handbook';
 	import Select from '$lib/portal/components/Select.svelte';
 	import { oneLine, shortDay } from '$lib/portal/format';
+	import TopicPill from '$lib/portal/components/TopicPill.svelte';
+	import { TOPIC_LIST, type Topic } from '$lib/portal/topics';
 	import { DIETARY, joinDietary, splitDietary } from '$lib/portal/dietary';
 	import HistoryView from '$lib/portal/components/HistoryView.svelte';
 	import { roleTerms } from '$lib/portal/history';
@@ -35,6 +37,11 @@
 	const WHY_PHONE = 'It is only used if MAIA needs to reach you quickly.';
 	const listed = (course: string) => course.split(', ').filter(code => Object.hasOwn(COURSES, code));
 	let courses: string[] = [];
+	let interests: Topic[] = [];
+	function pick(topic: Topic) {
+		interests = interests.includes(topic) ? interests.filter(id => id !== topic) : [...interests, topic];
+		saved = false;
+	}
 	let loaded = '';
 	$: if (loaded !== person.id) {
 		loaded = person.id;
@@ -44,6 +51,7 @@
 		reachAt = { contactEmail: person.contactEmail ?? '', inviteEmail: person.inviteEmail ?? '', phone: phoneFormat(person.phone ?? '') };
 		notify = { email: notifiedBy(person, 'email'), slack: notifiedBy(person, 'slack') };
 		courses = listed(person.course);
+		interests = [...(person.interests ?? [])];
 	}
 	let saved = false;
 	let timer: ReturnType<typeof setTimeout>;
@@ -73,7 +81,7 @@
 		// A course written in before there was a list stays on file until one from the list replaces it.
 		const course = courses.join() === listed(person.course).join() ? person.course : courses.join(', ');
 		profile.bio = oneLine(written(profile.bio));
-		updateProfile({ name: profile.name.trim() || person.name, year, ...studies, course, bio: profile.bio, dietary: joinDietary(profile.diet, profile.dietOther) });
+		updateProfile({ name: profile.name.trim() || person.name, year, ...studies, course, bio: profile.bio, interests, dietary: joinDietary(profile.diet, profile.dietOther) });
 		// The button itself confirms: it settles into "Saved" for two seconds, then comes back.
 		saved = true;
 		clearTimeout(timer);
@@ -231,6 +239,10 @@
 						<Select multiple searchable bind:value={courses} label="Course" placeholder={person.course || 'Choose your course'} options={COURSE_OPTIONS} on:change={() => (saved = false)} />
 					</div>
 				</div>
+				<div class="p-field" role="group" aria-labelledby="topics">
+					<span id="topics">Topics you’re interested in {#if seesMeetings(person)}<span class="p-muted">(we’ll message you the day before a member meeting on one)</span>{/if}</span>
+					<div class="topics">{#each TOPIC_LIST as topic (topic)}<TopicPill {topic} on={interests.includes(topic)} on:click={() => pick(topic)} />{/each}</div>
+				</div>
 				<div class="p-field diet" role="group" aria-labelledby="diet">
 					<span id="diet">Dietary restrictions</span>
 					<div class="diets">
@@ -283,6 +295,7 @@
 </div>
 
 <style>
+	.topics { display: flex; flex-wrap: wrap; gap: 6px; }
 	.out { display: flex; justify-content: flex-end; margin-top: 24px; }
 	.handbook { display: flex; align-items: baseline; gap: 12px; padding: 8px 16px; margin-bottom: 16px; color: inherit; text-decoration: none; }
 	.handbook strong { font-size: 14px; }

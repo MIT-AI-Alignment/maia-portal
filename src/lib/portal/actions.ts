@@ -210,7 +210,7 @@ export const ACTIONS = {
 		return { ...d, people: d.people.map(p => (p.id === personId && can(p.role, 'card') ? { ...p, card } : p)) };
 	},
 
-	updateProfile({ d, me }: Ctx, patch: Pick<Person, 'name' | 'year' | 'course'> & { gradYear?: number | null; gradTerm?: 'December' | null; phone?: string; channelsOff?: Contact[]; bio?: string; dietary?: string; contactEmail?: string; inviteEmail?: string }): Out {
+	updateProfile({ d, me }: Ctx, patch: Pick<Person, 'name' | 'year' | 'course'> & { gradYear?: number | null; gradTerm?: 'December' | null; phone?: string; interests?: string[]; channelsOff?: Contact[]; bio?: string; dietary?: string; contactEmail?: string; inviteEmail?: string }): Out {
 		const name = text(patch?.name, 80);
 		if (!name) return;
 		// Year and course come from fixed lists; anything else is ignored and the old value kept.
@@ -226,6 +226,7 @@ export const ACTIONS = {
 			phone: patch.phone === undefined ? me.phone : text(patch.phone, 24).replace(/[^0-9+() -]/g, '') || undefined,
 			channelsOff: channelsOff(patch.channelsOff, me.channelsOff),
 			bio: patch.bio === undefined ? me.bio : text(typeof patch.bio === 'string' ? oneLine(patch.bio) : '', 500) || undefined,
+			interests: patch.interests === undefined ? me.interests : topicsIn(patch.interests),
 			dietary: patch.dietary === undefined ? me.dietary : text(patch.dietary, 200) || undefined,
 			contactEmail: patch.contactEmail === undefined ? me.contactEmail : address(patch.contactEmail),
 			inviteEmail: patch.inviteEmail === undefined ? me.inviteEmail : address(patch.inviteEmail)
@@ -287,7 +288,8 @@ export const ACTIONS = {
 			location: text(draft.location, 120) || undefined, description: text(draft.description, 2000) || undefined,
 			// Member meetings are for members only, whatever the draft says.
 			audience: kind === 'meeting' ? 'members' : (['everyone', 'fellows', 'members', 'organizers', 'exec'] as const).find(value => value === draft.audience) ?? old?.audience ?? 'members',
-			url: url || undefined, kind,
+			// The page the portal made on Luma stays the meeting's own, even when the form was opened before it was there.
+			url: (old?.lumaId ? old.url : url) || undefined, lumaId: old?.lumaId, kind,
 			// An event stays with a project its editor is on; otherwise it keeps the one it had.
 			projectId: allowed(draft.projectId) ? draft.projectId : old ? old.projectId : meetingProject(d, me)?.id,
 			createdBy: old?.createdBy ?? me.id,
