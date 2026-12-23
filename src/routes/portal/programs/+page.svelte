@@ -21,7 +21,7 @@
 			go: cohort ? 'Open your cohort' : runs ? 'Open attendance' : 'Read about AISF'
 		},
 		{
-			id: 'meetings', label: 'Member meetings', icon: 'fa-solid fa-calendar-check',
+			id: 'meetings', label: 'Member Meetings', icon: 'fa-solid fa-calendar-check',
 			about: `Meetings for active members, ${MEETINGS_PER_MONTH} a month, in the office or a room on campus.`,
 			yours: seesMeetings(person) ? 'You are an active member.' : '',
 			href: seesMeetings(person) || runsOperations(person) ? '/portal/meetings/' : '',

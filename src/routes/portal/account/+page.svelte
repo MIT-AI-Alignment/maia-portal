@@ -110,7 +110,7 @@
 	// Every activity they take part in: their AISF cohort and, for active members, member meetings.
 	$: participating = [
 		...(person.cohortId ? [{ label: `AISF, cohort ${person.cohortId}`, href: '/portal/aisf/' }] : []),
-		...(seesMeetings(person) ? [{ label: `Member meetings (${month.attended} of ${MEETINGS_PER_MONTH} this month)`, href: '/portal/meetings/' }] : [])
+		...(seesMeetings(person) ? [{ label: `Member Meetings (${month.attended} of ${MEETINGS_PER_MONTH} this month)`, href: '/portal/meetings/' }] : [])
 	];
 	// Their role and the terms they held it, then what they lead, contribute to and take part in.
 	$: status = [

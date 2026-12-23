@@ -44,12 +44,12 @@
 	$: short = roster.filter(row => row.now.behind).length;
 </script>
 
-<svelte:head><title>Member meetings | MAIA portal</title></svelte:head>
+<svelte:head><title>Member Meetings | MAIA portal</title></svelte:head>
 
 <div class="p-page">
 	<div class="p-head">
 		<div>
-			<h1>Member meetings<PageHelp /></h1>
+			<h1>Member Meetings<PageHelp /></h1>
 			<p class="p-muted">Active members come to {MEETINGS_PER_MONTH} a month</p>
 		</div>
 		{#if seesMeetings(person)}<button type="button" class="p-btn primary" title="Put a member meeting on the schedule" on:click={() => editing.set('new-meeting')}>Add member meeting</button>{/if}

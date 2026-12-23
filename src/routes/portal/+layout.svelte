@@ -221,7 +221,7 @@
 			id: 'aisf', href: '/portal/aisf/', label: 'AISF', icon: 'fa-solid fa-graduation-cap', phone: !jobs,
 			views: aisfPages, home: '', base: '', param: ''
 		} as Entry] : []),
-		...(seesMeetings($me) || runsOperations($me ?? undefined) ? [{ id: 'meetings', href: '/portal/meetings/', label: 'Member meetings', short: 'Meetings', icon: 'fa-solid fa-calendar-check', phone: false, views: [], home: '', base: '', param: '' } as Entry] : []),
+		...(seesMeetings($me) || runsOperations($me ?? undefined) ? [{ id: 'meetings', href: '/portal/meetings/', label: 'Member Meetings', short: 'Meetings', icon: 'fa-solid fa-calendar-check', phone: false, views: [], home: '', base: '', param: '' } as Entry] : []),
 		...joined.filter(p => p.tool === 'activity').map((project): Entry => ({
 			id: project.id, href: `/portal/projects/${project.id}/`, label: project.name, icon: project.icon, phone: false,
 			views: otherPages(project, person!).map(item => ({ id: item.id, label: item.title })), home: '', base: `/portal/projects/${project.id}/`, param: 'page'

@@ -80,9 +80,9 @@
 			const [current] = months;
 			const last = months.flatMap(month => month.events).filter(event => (d.checkins[event.id] ?? []).includes(p.id)).sort((a, b) => b.start.localeCompare(a.start))[0];
 			list.push({
-				id: 'meetings', term: now, icon: 'fa-solid fa-people-group', title: 'Member meetings', meta: `${current.attended} of ${MEETINGS_PER_MONTH} this month`,
+				id: 'meetings', term: now, icon: 'fa-solid fa-people-group', title: 'Member Meetings', meta: `${current.attended} of ${MEETINGS_PER_MONTH} this month`,
 				lines: [`${plural(current.held, 'meeting')} held in ${monthName(current.month)} so far`, last ? `Last one attended ${shortDay(last.start)}` : 'None attended on record'],
-				href: p.id === reader.id && standing(p) === 'active' ? '/portal/meetings/' : undefined, go: 'Go to Member meetings page', months
+				href: p.id === reader.id && standing(p) === 'active' ? '/portal/meetings/' : undefined, go: 'Go to Member Meetings page', months
 			});
 		}
 

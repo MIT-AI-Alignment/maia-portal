@@ -80,7 +80,7 @@ function aisf(d: Database, person: Person): Space {
 }
 
 const meetings = (): Space => ({
-	id: 'meetings', icon: 'fa-solid fa-calendar-check', name: 'Member meetings',
+	id: 'meetings', icon: 'fa-solid fa-calendar-check', name: 'Member Meetings',
 	about: `Discussion meetings for active members, ${['', 'one', 'two', 'three', 'four'][MEETINGS_PER_MONTH] ?? MEETINGS_PER_MONTH} a month, in the office or a room on campus.`,
 	role: '', notes: '', people: [], places: [{ icon: 'fa-regular fa-calendar', title: 'Events', detail: 'Register for a section', href: '/portal/events/' }, handbook('programs', 'Programs and events')]
 });
