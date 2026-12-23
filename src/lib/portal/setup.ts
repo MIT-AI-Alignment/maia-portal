@@ -62,9 +62,11 @@ export const stepsLeft = (steps: Step[]) => steps.filter(step => !step.done && !
 
 /** What an active member is told once they finish: that they are confirmed as one and, until February 2027, to look out for January's
  * announcements (`soon`). Null for everyone else, who goes straight to the portal, and for anyone whose own application still
- * reads as pending: its decision email has not gone out, so the portal does not say it first. */
+ * reads as pending (its decision email has not gone out, so the portal does not say it first) or was only ever declined, whatever the roster says. */
 export function confirmation(d: Pick<Database, 'membership'>, person: Person, now = new Date()): { soon: boolean } | null {
-	if (person.role !== 'member' || standing(person) !== 'active' || d.membership.some(m => m.personId === person.id && m.status === 'pending')) return null;
+	if (person.role !== 'member' || standing(person) !== 'active') return null;
+	const own = d.membership.filter(m => m.personId === person.id);
+	if (own.some(m => m.status === 'pending') || (own.length && !own.some(m => m.status === 'approved'))) return null;
 	return { soon: dayKey(now) < '2027-02-01' };
 }
 

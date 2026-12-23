@@ -125,6 +125,9 @@ test('only an active member is told they are confirmed, and until February about
 	// Not before their decision email: until it goes out their application reads as pending.
 	assert.equal(told({}, [{ personId: someone.id, status: 'pending' }]), null);
 	assert.ok(told({}, [{ personId: someone.id, status: 'approved' }, { personId: 'another', status: 'pending' }]));
+	// Nor when the roster has them as a member but the only decision on their application was no.
+	assert.equal(told({}, [{ personId: someone.id, status: 'declined' }]), null);
+	assert.ok(told({}, [{ personId: someone.id, status: 'declined' }, { personId: someone.id, status: 'approved' }]));
 });
 
 test('setup goes on to the portal page someone was after, and nowhere else', () => {
