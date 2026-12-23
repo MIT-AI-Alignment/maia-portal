@@ -55,6 +55,12 @@ test('someone whose photo cannot come from Slack is not held at the photo step',
 	assert.equal(photo([NO_PHOTO]), true);
 });
 
+test('whoever has a photo is not asked for one, unless they have just added it', () => {
+	const step = keep => setupSteps(d, { ...someone, photo: 'https://example.org/me.jpg', dismissed: [] }, [], undefined, keep).find(s => s.key === 'photo');
+	assert.equal(step(false), undefined);
+	assert.equal(step(true).done, true);
+});
+
 test('topics are not asked for while they are off', () => {
 	assert.ok(!setupSteps(d, { ...someone, dismissed: [] }, []).some(s => s.key === 'topics'));
 });

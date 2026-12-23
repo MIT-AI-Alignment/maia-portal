@@ -1,4 +1,4 @@
-// The setup page's photo step: looks at the person's own Slack picture now, not at the next six-hourly sync.
+// The setup page's photo step, which asks on opening, on coming back to the tab and every 15 seconds: looks at the person's own Slack picture now, not at the next six-hourly sync.
 import { error, json } from '@sveltejs/kit';
 import { configured } from '$lib/server/portal/db';
 import { sessionPerson } from '$lib/server/portal/session';

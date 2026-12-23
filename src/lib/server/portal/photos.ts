@@ -10,7 +10,7 @@ import { env } from '$env/dynamic/private';
 import { isExample } from '$lib/portal/model';
 import { slackMatch, type SlackMember } from '$lib/portal/slackMatch';
 import { sql } from './db';
-import { slackIdOf } from './slackPeople';
+import { photoAccount } from './slackPeople';
 
 const EVERY = 6 * 60 * 60 * 1000;
 const FROM_SLACK = /^https:\/\/avatars\.slack-edge\.com\//;
@@ -56,7 +56,7 @@ export async function checkPhoto(personId: string): Promise<'added' | 'none' | '
 	const who = allowed();
 	if (!person || isExample(personId) || !env.ATLAS_SLACK_TOKEN || !(who.includes('all') || who.includes(personId))) return 'off';
 	try {
-		const slackId = await slackIdOf(personId);
+		const slackId = await photoAccount(personId);
 		if (!slackId) return 'missing';
 		const response = await fetch(`https://slack.com/api/users.info?user=${encodeURIComponent(slackId)}`, {
 			headers: { authorization: `Bearer ${env.ATLAS_SLACK_TOKEN}` }, signal: AbortSignal.timeout(15000)

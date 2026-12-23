@@ -46,6 +46,16 @@ export async function slackIdOf(personId: string): Promise<string | undefined> {
 	return match.id;
 }
 
+/** The Slack account to take someone's photo from: theirs by address, else the only one with their full name (slackMatch.ts).
+ * Never for messages or sign-in. Throws when Slack does not answer, so that is not taken for having no account. */
+export async function photoAccount(personId: string): Promise<string | undefined> {
+	const [kept] = await sql()<{ slack_id: string }[]>`select slack_id from portal.slack_people where person_id = ${personId}`;
+	if (kept) return kept.slack_id;
+	const roster = await sql()<{ id: string; name: string; email: string }[]>`select id, name, email from portal.people`;
+	const person = roster.find(one => one.id === personId);
+	return person && slackMatch(person, roster, await members())?.id;
+}
+
 /** The person on the roster a Slack account belongs to: the one it was matched to, or the one with its address. */
 export async function personOfSlack(slackId: string, email?: string): Promise<string | undefined> {
 	const [kept] = await sql()<{ person_id: string }[]>`select person_id from portal.slack_people where slack_id = ${slackId}`;

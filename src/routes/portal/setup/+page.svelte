@@ -1,9 +1,10 @@
 <script lang="ts">
 	// Setting up an account, on a page of its own after sign-in (setup.ts). Every step is done here, and all
 	// but the phone number before the rest of the portal opens; then it goes on to the page someone was after (`next`).
-	import { tick } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
+	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import Select from '$lib/portal/components/Select.svelte';
 	import { COURSES, COURSE_OPTIONS, majorCodes } from '$lib/portal/courses';
 	import { oneLine } from '$lib/portal/format';
@@ -18,7 +19,7 @@
 	export let data;
 
 	$: person = $me!;
-	$: steps = setupSteps($db, person, data.calendars);
+	$: steps = setupSteps($db, person, data.calendars, undefined, asked);
 	$: required = steps.filter(step => !step.optional).length;
 	$: left = stepsLeft(steps).length;
 	$: done = required - left;
@@ -68,26 +69,43 @@
 		location.assign('/portal/operations/?tab=view');
 	}
 
-	let checking = false;
-	let photoNote = '';
-	async function checkPhoto() {
-		checking = true;
-		photoNote = '';
+	// The photo step has no button to say it is done: the portal looks on Slack when the page opens, when someone comes
+	// back to this tab, and every 15 seconds while it is in view. One found on the first look was there already, so the step goes.
+	const LOOK_EVERY = 15_000;
+	let looking = false;
+	let asked = false;
+	let failures = 0;
+	let photo: 'added' | 'none' | 'missing' | 'off' | 'error' | '' = '';
+	$: needsPhoto = steps.some(step => step.key === 'photo' && !step.done);
+	// Only where no photo of theirs can be found, so nobody is stuck here.
+	$: mayGoWithout = photo === 'missing' || photo === 'off' || failures >= 3;
+	$: photoNote = photo === 'missing' ? `We couldn’t find your Slack account. Join MAIA’s Slack with ${person.email}, or continue without a photo.`
+		: photo === 'off' ? 'The portal can’t check Slack for this account.'
+		: photo === 'error' ? 'Slack didn’t answer. Trying again.'
+		: 'It shows up here once it’s on your Slack profile.';
+	async function look() {
+		if (looking || !needsPhoto || document.hidden) return;
+		looking = true;
 		try {
-			const response = await fetch('/portal/api/photo-check/', { method: 'POST' });
-			const { photo } = response.ok ? await response.json() : { photo: 'error' };
-			if (photo === 'added') await refresh();
-			else if (photo === 'none') photoNote = 'Your Slack profile has no photo yet.';
-			else if (photo === 'error') photoNote = 'Slack didn’t answer. Try again.';
-			// Nothing they could do would finish it, so it does not hold them here.
-			else dismissNotice(NO_PHOTO);
+			const response = await fetch('/portal/api/photo-check/', { method: 'POST', signal: AbortSignal.timeout(40_000) });
+			photo = response.ok ? (await response.json()).photo : 'error';
 		} catch {
-			photoNote = 'Slack didn’t answer. Try again.';
+			photo = 'error';
 		}
-		checking = false;
+		failures = photo === 'error' ? failures + 1 : 0;
+		if (photo !== 'added') asked = true;
+		else await refresh();
+		looking = false;
 	}
+	onMount(() => {
+		look();
+		const every = setInterval(look, LOOK_EVERY);
+		return () => clearInterval(every);
+	});
 </script>
 
+<svelte:window on:focus={look} />
+<svelte:document on:visibilitychange={look} />
 <svelte:head><title>Set up | MAIA portal</title></svelte:head>
 
 <main class="setup">
@@ -99,7 +117,10 @@
 			{#if member.firstTerm}<p class="term">Your first term as a member is {member.firstTerm}.</p>{/if}
 			<div class="go on"><button type="button" class="p-btn primary" on:click={onward}>Go to the portal</button></div>
 		{:else}
-			<h1>Welcome, {first}</h1>
+			<div class="hello">
+				{#if person.photo}<Avatar id={person.id} name={person.name} />{/if}
+				<h1>Welcome, {first}</h1>
+			</div>
 			<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax={required} aria-valuenow={done} aria-label="Steps done">
 				<span class="bar"><i style:width="{(done / required) * 100}%"></i></span>
 				<span class="p-small p-muted">{done} of {required} done</span>
@@ -111,7 +132,7 @@
 						<span class="title">{step.title}<span class="sr-only">{step.done ? ', done' : ''}</span>
 							{#if step.key === 'phone' && !step.done}<span class="p-small p-muted note">{WHY_PHONE}</span>{/if}
 							{#if step.key === 'topics' && !step.done}<span class="p-small p-muted note">{seesMeetings(person) ? 'We’ll message you the day before a member meeting on one of these.' : 'Members get a message the day before a meeting on one of these.'}</span>{/if}
-							{#if step.key === 'photo' && photoNote && !step.done}<span class="p-error note" role="status">{photoNote}</span>{/if}</span>
+							{#if step.key === 'photo' && !step.done}<span class="p-small p-muted note" role="status">{photoNote}</span>{/if}</span>
 						{#if step.done}
 							<!-- Nothing left to do on this one. -->
 						{:else if step.key === 'bio'}
@@ -139,9 +160,9 @@
 							</form>
 						{:else}
 							<span class="acts">
-								<a class="p-btn small" class:primary={!opened.has(step.key)} href={step.href} target="_blank" rel="noreferrer" title={step.key === 'photo' ? 'Opens Slack. Set the photo in your Slack profile.' : 'Opens Google Calendar and asks to add this calendar to your own'} on:click={() => open(step.key)}>{step.action}</a>
+								<a class="p-btn small" class:primary={step.key === 'photo' || !opened.has(step.key)} href={step.href} target="_blank" rel="noreferrer" title={step.key === 'photo' ? 'Opens Slack. Set the photo in your Slack profile.' : 'Opens Google Calendar and asks to add this calendar to your own'} on:click={() => open(step.key)}>{step.action}</a>
 								{#if step.key === 'photo'}
-									<button type="button" class="p-btn small" class:primary={opened.has(step.key)} disabled={checking} title="Looks for the photo on your Slack profile" on:click={checkPhoto}>{checking ? 'Checking' : 'I’ve added it'}</button>
+									{#if mayGoWithout}<button type="button" class="p-btn small" on:click={() => dismissNotice(NO_PHOTO)}>Continue without it</button>{/if}
 								{:else}
 									<button type="button" class="p-btn small" class:primary={opened.has(step.key)} title="Google doesn’t tell the portal, so this step stays open until you say so" on:click={() => dismissNotice(step.confirm ?? '')}>I’ve added it</button>
 								{/if}
@@ -164,6 +185,8 @@
 	.box { width: min(560px, 100%); }
 	.brand { display: block; height: 60px; width: auto; max-width: 100%; margin: 0 0 32px -7px; /* the file has a blank edge */ }
 	h1 { margin: 0; font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: clamp(30px, 6vw, 40px); line-height: 1.05; }
+	.hello { display: flex; align-items: center; gap: 16px; }
+	.hello :global(.p-avatar) { flex: none; width: 72px; height: 72px; font-size: 24px; }
 	.progress { display: flex; align-items: center; gap: 12px; margin: 16px 0 20px; }
 	.bar { flex: 1; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--maia-ink) 10%, transparent); overflow: hidden; }
 	.bar i { display: block; height: 100%; background: var(--maia-accent); border-radius: 3px; transition: width 300ms ease; }
