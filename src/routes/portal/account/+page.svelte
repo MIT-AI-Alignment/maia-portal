@@ -7,7 +7,7 @@
 	import { applyForMembership, db, me, signOut, updateProfile } from '$lib/portal/store';
 	import { CONTACT, ROLES, isAffiliate, notifiedBy, standing, type Contact, type PortalEvent } from '$lib/portal/model';
 	import { COURSES, COURSE_OPTIONS, YEARS } from '$lib/portal/courses';
-	import { BIO, PHONE, phoneFormat, written } from '$lib/portal/profileFields';
+	import { BIO, PHONE, WHY_PHONE, phoneFormat, written } from '$lib/portal/profileFields';
 	import { classOf, plainYear } from '$lib/portal/studies';
 	import { formsFor } from '$lib/portal/forms';
 	import { FOLDER_URL, bookUrl } from '$lib/portal/handbook';
@@ -34,7 +34,6 @@
 		reachAt.phone = phoneFormat((event.currentTarget as HTMLInputElement).value);
 		contactSaved = false;
 	}
-	const WHY_PHONE = 'It is only used if MAIA needs to reach you quickly.';
 	const listed = (course: string) => course.split(', ').filter(code => Object.hasOwn(COURSES, code));
 	let courses: string[] = [];
 	let interests: Topic[] = [];
@@ -268,8 +267,8 @@
 				<p class="p-small p-muted signin">You sign in with <strong>{person.email}</strong>.</p>
 				<div class="pair">
 					<label class="p-field"><span>Preferred contact email</span><input class="p-input" type="email" bind:value={reachAt.contactEmail} on:input={() => (contactSaved = false)} placeholder={person.email} autocomplete="email" /></label>
-					<label class="p-field" id="invites" title="Sessions added in the portal send their Google Calendar invitation here."><span>Calendar invites go to</span><input class="p-input" type="email" bind:value={reachAt.inviteEmail} on:input={() => (contactSaved = false)} placeholder={person.email} /></label>
-					<label class="p-field" title={WHY_PHONE}><span>Phone number</span><input class="p-input" type="tel" inputmode="tel" value={reachAt.phone} on:input={typePhone} autocomplete="tel" pattern={PHONE} /><small class="p-small p-muted">Optional but recommended. Only organizers can see it.</small></label>
+					<label class="p-field" id="invites" title="Sessions added in the portal send their Google Calendar invitation here."><span>One-time calendar invites go to</span><input class="p-input" type="email" bind:value={reachAt.inviteEmail} on:input={() => (contactSaved = false)} placeholder={person.email} /></label>
+					<label class="p-field"><span>Phone number</span><input class="p-input" type="tel" inputmode="tel" value={reachAt.phone} on:input={typePhone} autocomplete="tel" pattern={PHONE} /><small class="p-small p-muted">{WHY_PHONE}</small></label>
 					<div class="p-field" role="group" aria-labelledby="notify">
 						<span id="notify">Notifications</span>
 						<div class="checks">

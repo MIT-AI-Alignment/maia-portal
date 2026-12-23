@@ -38,12 +38,8 @@ test('a calendar is done only once confirmed', () => {
 	assert.equal(setupSteps(d, { ...someone, dismissed: ['calendar:public'] }, cal).find(s => s.key === 'calendar-public').done, true);
 });
 
-test('the invite address comes before the calendars and stays open until confirmed, even when already set', () => {
-	const cal = [{ key: 'public', name: '[MAIA] Events', addUrl: 'https://calendar.google.com/' }];
-	const keys = setupSteps(d, { ...someone, dismissed: [] }, cal).map(s => s.key);
-	assert.ok(keys.indexOf('invites') < keys.indexOf('calendar-public'));
-	assert.equal(setupSteps(d, { ...someone, inviteEmail: 'me@example.com', dismissed: [] }, cal).find(s => s.key === 'invites').done, false);
-	assert.equal(setupSteps(d, { ...someone, dismissed: ['calendar:invites'] }, cal).find(s => s.key === 'invites').done, true);
+test('setup does not ask where invites go: they go to the sign-in address until changed in Account', () => {
+	assert.ok(!setupSteps(d, { ...someone, dismissed: [] }, []).some(s => s.key === 'invites'));
 });
 
 test('a bio is done once written and read over on the setup page', () => {
@@ -66,7 +62,7 @@ test('everyone is asked for their topics once, and may pick none', () => {
 });
 
 test('the phone number is asked for but holds nobody on the setup page', () => {
-	const ready = { ...someone, bio: 'I work on evals.', course: '6-3', phone: undefined, dismissed: [BIO_READ, NO_PHOTO, TOPICS_PICKED, 'calendar:invites'] };
+	const ready = { ...someone, bio: 'I work on evals.', course: '6-3', phone: undefined, dismissed: [BIO_READ, NO_PHOTO, TOPICS_PICKED] };
 	const steps = setupSteps(d, ready, []);
 	assert.equal(steps.find(s => s.key === 'phone').done, false);
 	assert.deepEqual(stepsLeft(steps), []);
