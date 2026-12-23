@@ -1,21 +1,22 @@
 <script lang="ts">
 	// An event with no date yet (undated.ts), laid out as EventRow lays out the rest.
-	import { monthShort } from '../format';
+	import { dayKey, monthShort } from '../format';
 	import { addsForAll } from '../events';
 	import { editing } from '../eventEdit';
 	import { me } from '../store';
 	import type { Undated } from '../undated';
 
 	export let item: Undated;
+	$: details = [item.when && `${item.when} (TBA)`, ...item.notes].filter(Boolean);
 </script>
 
 <div class="fit"><div class="event">
-	<div class="date" aria-hidden="true"><span>{monthShort(item.from)}</span><strong>TBA</strong></div>
+	<div class="date" aria-hidden="true">{#if item.from}<span>{monthShort(item.from)}</span>{/if}<strong>TBA</strong></div>
 	<div class="body">
 		<div class="title">{item.title}</div>
-		<div class="p-small p-muted">{[`${item.when} (TBA)`, ...item.notes].join(', ')}</div>
+		{#if details.length}<div class="p-small p-muted">{details.join(', ')}</div>{/if}
 	</div>
-	{#if $me && addsForAll($me)}<button type="button" class="pen" aria-label="Set the date of {item.title}" title="Set the date. It opens Add event with the name filled in." on:click={() => editing.set({ title: item.title, day: item.from, audience: item.audience })}><i class="fa-solid fa-pen" aria-hidden="true"></i></button>{/if}
+	{#if $me && addsForAll($me)}<button type="button" class="pen" aria-label="Set the date of {item.title}" title="Set the date. It opens Add event with the name filled in." on:click={() => editing.set({ title: item.title, day: item.from ?? dayKey(new Date()), audience: item.audience })}><i class="fa-solid fa-pen" aria-hidden="true"></i></button>{/if}
 </div></div>
 
 <style>

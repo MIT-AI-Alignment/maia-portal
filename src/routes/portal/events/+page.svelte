@@ -88,9 +88,9 @@
 	$: oneDay = !!range && range.from === range.to;
 	$: groupName = (key: string) => (!range ? monthName(key) : oneDay ? (/^To/.test(relativeDay(key)) ? `${relativeDay(key)}, ${shortDay(key)}` : longDay(key)) : weekName(key));
 	// Events with no date yet are in the full list, and in a month they could fall in.
-	$: planned = isPast ? [] : undated(schedule).filter(item => !range || (range.from <= item.from && range.to >= item.to));
+	$: planned = isPast ? [] : undated(schedule).filter(item => !range || (!!item.from && range.from <= item.from && range.to >= item.to));
 	$: groups = withUndated(listed, planned).reduce((all, row) => {
-		const label = row.event ? groupName(dayKey(row.event.start)) : range ? 'TBA' : monthName(row.tba.from);
+		const label = row.event ? groupName(dayKey(row.event.start)) : range || !row.tba.from ? 'TBA' : monthName(row.tba.from);
 		const last = all[all.length - 1];
 		if (last?.label === label) last.rows.push(row);
 		else all.push({ label, rows: [row] });
