@@ -136,6 +136,10 @@
 	let looking: Promise<void> | null = null;
 	let asked = false;
 	let failures = 0;
+	/** The photo came in while the page was open, so it makes an entrance. */
+	let landed = false;
+	/** It took the place of an earlier one. */
+	let swapped = false;
 	let photo: 'added' | 'none' | 'missing' | 'off' | 'error' | '' = '';
 	$: needsPhoto = steps.some(step => step.key === 'photo' && !step.done);
 	// Only where no photo of theirs can be found, so nobody is stuck here.
@@ -169,6 +173,8 @@
 		failures = photo === 'error' ? failures + 1 : 0;
 		if (photo !== 'added') asked = asked || needsPhoto;
 		else {
+			landed = asked || swapping;
+			swapped = swapping;
 			await refresh();
 			was = undefined;
 		}
@@ -213,10 +219,15 @@
 			<div class="go on"><button type="button" class="p-btn primary" on:click={onward}>Go to the portal</button></div>
 		{:else}
 			<div class="hello">
-				{#if person.photo}<Avatar id={person.id} name={person.name} />{/if}
+				{#if person.photo}<span class="face big" class:arrived={landed}><Avatar id={person.id} name={person.name} /></span>{/if}
 				<div>
 					<h1>Welcome, {first}</h1>
-					{#if person.photo}<a class="p-link p-small swap" href="https://app.slack.com/client" target="_blank" rel="noreferrer" title="Opens Slack. The photo here changes once it changes on your Slack profile." on:click={swap}>Change photo on Slack</a>{/if}
+					{#if person.photo}
+						<p class="p-small swap" role="status">
+							{#if swapping}<span class="p-muted">Looking for your new photo on Slack…</span>{' '}<button type="button" class="p-link p-small" title="Keep the photo you have" on:click={() => (was = undefined)}>Cancel</button>
+							{:else}{#if swapped}<span class="p-muted">Updated.</span>{' '}{/if}<a class="p-link" href="https://app.slack.com/client" target="_blank" rel="noreferrer" title="Opens Slack. The photo here changes once it changes on your Slack profile." on:click={swap}>Change photo on Slack</a>{/if}
+						</p>
+					{/if}
 				</div>
 			</div>
 			<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax={required} aria-valuenow={done} aria-label="Steps done">
@@ -226,12 +237,11 @@
 			<ul class="steps" bind:this={list}>
 				{#each steps as step (step.key)}
 					{@const asks = !step.done || editing.has(step.key)}
-					<li data-step={step.key} class:done={!asks} class:ticked={step.done} class:asks class:tall={(['bio', 'phone', 'topics'].includes(step.key) && asks) || (step.key === 'photo' && asks && mayGoWithout) || (step.key === 'forecasts' && forecasting)}>
+					<li data-step={step.key} class:done={!asks} class:ticked={step.done} class:asks class:tall={(['bio', 'phone', 'topics'].includes(step.key) && asks) || (step.key === 'photo' && asks) || (step.key === 'forecasts' && forecasting)}>
 						<span class="tick" aria-hidden="true">{#if step.done}<i class="fa-solid fa-check"></i>{/if}</span>
 						<span class="title">{step.title}{#if step.key === 'phone' && asks}{' '}<span class="p-muted">(optional but recommended)</span>{/if}<span class="sr-only">{step.done ? ', done' : ''}</span>
 							{#if step.key === 'phone' && asks}<span class="p-small p-muted note">{WHY_PHONE}</span>{/if}
 							{#if step.key === 'topics' && asks}<span class="p-small p-muted note">{seesMeetings(person) ? 'We’ll message you the day before a member meeting on one of these.' : 'Members get a message the day before a meeting on one of these.'}</span>{/if}
-							{#if step.key === 'photo' && !step.done}<span class="p-small p-muted note" role="status">{#if syncing}<i class="fa-solid fa-rotate turning" aria-hidden="true"></i>{' '}{/if}{photoNote}</span>{/if}
 							{#if !asks && step.key !== 'forecasts'}<span class="p-small answer" class:p-clamp={step.key === 'bio'}>{answer(step, person)}</span>{/if}
 							{#if step.key === 'forecasts' && round && far}<span class="p-small p-muted note">{far.done} of {far.total} answered. You can change your answers later in the Forum. The card closes {closing(round)}.</span>{/if}</span>
 						{#if step.key === 'forecasts' && round}
@@ -239,7 +249,8 @@
 						{:else if !asks}
 							<span class="acts">
 								{#if ['bio', 'major', 'phone', 'topics'].includes(step.key)}<button type="button" class="p-btn small" data-change aria-label="Change {step.title}" on:click={() => change(step.key)}>Change</button>
-								{:else if step.key !== 'photo' || !person.photo}<button type="button" class="p-btn small" aria-label="Undo {step.title}" on:click={() => undo(step)}>Undo</button>{/if}
+								{:else if step.key === 'photo' && person.photo}<span class="face" class:arrived={landed}><Avatar id={person.id} name={person.name} /></span>
+								{:else}<button type="button" class="p-btn small" aria-label="Undo {step.title}" on:click={() => undo(step)}>Undo</button>{/if}
 							</span>
 						{:else if step.key === 'bio'}
 							<form class="write" on:submit|preventDefault={saveBio}>
@@ -272,15 +283,20 @@
 								{#if step.done}<button type="button" class="p-btn small" on:click={() => shut(step.key)}>Cancel</button>{/if}
 								<button type="submit" class="p-btn small primary" disabled={!phoneReady}>{step.action}</button>
 							</form>
+						{:else if step.key === 'photo'}
+							<div class="photo">
+								<span class="face" class:empty={!syncing} class:syncing><Avatar id={person.id} name={person.name} /></span>
+								<p class="p-small p-muted says" role="status">{photoNote}</p>
+								<span class="acts">
+									<a class="p-btn small" class:primary={!opened.has('photo') && !syncing} href={step.href} target="_blank" rel="noreferrer" title="Opens Slack. Set the photo in your Slack profile." on:click={() => open('photo')}>{step.action}</a>
+									<button type="button" class="p-btn small" class:primary={opened.has('photo') && !syncing} disabled={syncing} title="Looks for your photo on Slack now" on:click={sync}>I’ve added it</button>
+									{#if mayGoWithout}<button type="button" class="p-btn small" on:click={() => dismissNotice(NO_PHOTO)}>Continue without it</button>{/if}
+								</span>
+							</div>
 						{:else}
 							<span class="acts">
-								<a class="p-btn small" class:primary={!opened.has(step.key)} href={step.href} target="_blank" rel="noreferrer" title={step.key === 'photo' ? 'Opens Slack. Set the photo in your Slack profile.' : 'Opens Google Calendar and asks to add this calendar to your own'} on:click={() => open(step.key)}>{step.action}</a>
-								{#if step.key === 'photo'}
-									<button type="button" class="p-btn small" class:primary={opened.has('photo')} disabled={syncing} title="Looks for your photo on Slack now" on:click={sync}>I’ve added it</button>
-									{#if mayGoWithout}<button type="button" class="p-btn small" on:click={() => dismissNotice(NO_PHOTO)}>Continue without it</button>{/if}
-								{:else}
-									<button type="button" class="p-btn small" class:primary={opened.has(step.key)} title="Google doesn’t tell the portal, so this step stays open until you say so" on:click={() => dismissNotice(step.confirm ?? '')}>I’ve added it</button>
-								{/if}
+								<a class="p-btn small" class:primary={!opened.has(step.key)} href={step.href} target="_blank" rel="noreferrer" title="Opens Google Calendar and asks to add this calendar to your own" on:click={() => open(step.key)}>{step.action}</a>
+								<button type="button" class="p-btn small" class:primary={opened.has(step.key)} title="Google doesn’t tell the portal, so this step stays open until you say so" on:click={() => dismissNotice(step.confirm ?? '')}>I’ve added it</button>
 							</span>
 						{/if}
 					</li>
@@ -301,7 +317,6 @@
 	.brand { display: block; height: 60px; width: auto; max-width: 100%; margin: 0 0 32px -7px; /* the file has a blank edge */ }
 	h1 { margin: 0; font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: clamp(30px, 6vw, 40px); line-height: 1.05; }
 	.hello { display: flex; align-items: center; gap: 16px; }
-	.hello :global(.p-avatar) { flex: none; width: 72px; height: 72px; font-size: 24px; }
 	.progress { display: flex; align-items: center; gap: 12px; margin: 16px 0 20px; }
 	.bar { flex: 1; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--maia-ink) 10%, transparent); overflow: hidden; }
 	.bar i { display: block; height: 100%; background: var(--maia-accent); border-radius: 3px; transition: width 300ms ease; }
@@ -317,7 +332,7 @@
 	.note { display: block; }
 	.answer { display: block; margin-top: 2px; color: var(--maia-ink); overflow-wrap: anywhere; }
 	.answer.p-clamp { display: -webkit-box; }
-	.swap { display: inline-block; margin-top: 6px; }
+	.swap { margin: 6px 0 0; }
 	.field { align-items: center; flex-wrap: nowrap; }
 	.field .p-input, .pick { width: 220px; }
 	.field .p-input { height: 30px; }
@@ -332,10 +347,25 @@
 	h1:focus { outline: none; }
 	.term { margin: 14px 0 0; font-size: 18px; }
 	.go.on { margin-top: 32px; }
-	.turning { animation: turning 1.2s linear infinite; }
+	.photo { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; min-width: 0; }
+	.says { flex: 1 1 190px; margin: 0; }
+	/* The photo's place: a dashed outline until there is one, a turning arc while it syncs, a full ring as it lands. */
+	.face { position: relative; flex: none; display: grid; padding: 4px; border-radius: 50%; }
+	.face::before { content: ''; position: absolute; inset: 0; border: 1.5px solid transparent; border-radius: 50%; }
+	.face :global(.p-avatar) { width: 48px; height: 48px; font-size: 16px; }
+	.face.empty::before { border-color: color-mix(in srgb, var(--maia-ink) 32%, transparent); border-style: dashed; }
+	.face.syncing::before { border: 2px solid color-mix(in srgb, var(--maia-accent) 25%, transparent); border-top-color: var(--maia-accent); animation: turning 900ms linear infinite; }
+	.face.arrived::before { border: 2px solid var(--maia-accent); animation: land 600ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+	.face.arrived :global(.p-avatar) { animation: seal 420ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+	.done .face { padding: 3px; }
+	.done .face :global(.p-avatar) { width: 34px; height: 34px; font-size: 13px; }
+	.big { padding: 0; }
+	.big::before { display: none; }
+	.big :global(.p-avatar) { width: 72px; height: 72px; font-size: 24px; }
 	@keyframes turning { to { transform: rotate(360deg); } }
+	@keyframes land { from { transform: scale(1.5); opacity: 0; } }
 	@keyframes seal { from { transform: scale(0.4); opacity: 0; } }
-	@media (prefers-reduced-motion: reduce) { .seal, .turning { animation: none; } }
+	@media (prefers-reduced-motion: reduce) { .seal, .face::before, .face :global(.p-avatar) { animation: none !important; } }
 	.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 	@media (max-width: 520px) {
 		.steps li { flex-wrap: wrap; }
