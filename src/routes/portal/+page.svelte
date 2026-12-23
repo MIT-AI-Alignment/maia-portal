@@ -3,10 +3,10 @@
 	// with who is going, its readings and the check-in code; anything due follows, then a card for each event after it.
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import EventRow from '$lib/portal/components/EventRow.svelte';
-	import Avatar from '$lib/portal/components/Avatar.svelte';
+	import Faces from '$lib/portal/components/Faces.svelte';
 	import MyCode from '$lib/portal/components/MyCode.svelte';
 	import { notices } from '$lib/portal/notices';
-	import { db, me, peopleById } from '$lib/portal/store';
+	import { db, me } from '$lib/portal/store';
 	import { TERM, currentWeek, termOver } from '$lib/portal/model';
 	import type { PortalEvent } from '$lib/portal/model';
 	import { AUDIENCE_LABEL, scheduleFor } from '$lib/portal/schedule';
@@ -127,7 +127,7 @@
 								<div>
 									<h4>Going</h4>
 									<span class="going">
-										<span class="faces">{#each going.slice(0, 6) as id (id)}<Avatar small {id} name={$peopleById.get(id)?.name ?? ''} />{/each}</span>
+										<Faces small ids={going.slice(0, 6)} />
 										<span class="p-small p-muted">{going.length} going</span>
 									</span>
 								</div>
@@ -205,7 +205,6 @@
 	.mid ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
 	.going { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 	.going .p-small { white-space: nowrap; }
-	.faces { display: inline-flex; gap: 3px; }
 	.foot { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 20px; border-top: 1px solid var(--maia-border); }
 	.foot .row { flex: 1 1 200px; min-width: 0; }
 	.foot .row:empty { display: none; }

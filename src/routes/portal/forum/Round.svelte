@@ -6,6 +6,7 @@
 	import { cubicOut } from 'svelte/easing';
 	import { tweened } from 'svelte/motion';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
+	import Faces from '$lib/portal/components/Faces.svelte';
 	import DateField from '$lib/portal/components/DateField.svelte';
 	import RangeForecast from '$lib/portal/components/RangeForecast.svelte';
 	import RoundAnswers from '$lib/portal/components/RoundAnswers.svelte';
@@ -90,7 +91,7 @@
 					<strong class="p-num points">{known.length ? shown(row, $fill).toLocaleString('en-US') : ''}</strong>
 				</li>
 			{:else}
-				<li class="p-muted">Nobody answered every question in time.</li>
+				<li class="none p-muted">Nobody answered every question in time.</li>
 			{/each}
 		</ol>
 	</section>
@@ -147,7 +148,7 @@
 			<section class="p-card">
 				<header><h2>Who’s in</h2><span class="p-num p-muted">{inAll.length}</span></header>
 				<div class="p-pad who">
-					{#each inAll as id (id)}<span title={nameOf(id)}><Avatar {id} name={nameOf(id)} /></span>{/each}
+					<Faces ids={inAll} />
 					{#if !inAll.length}<span class="p-muted">Nobody has answered every question yet.</span>{/if}
 					{#if started > 0}<span class="p-small p-muted more">{started} more {started === 1 ? 'has' : 'have'} started.</span>{/if}
 				</div>
@@ -184,6 +185,7 @@
 	.so { margin: 0; padding: 12px 16px 4px; }
 	ol { list-style: none; margin: 0; padding: 0 0 8px; }
 	li { display: grid; grid-template-columns: 26px auto minmax(110px, 1fr) minmax(0, 420px) 76px; align-items: center; gap: 12px; padding: 7px 16px; }
+	li.none { display: block; }
 	li.me { background: var(--p-mark); }
 	.place { text-align: right; color: var(--maia-muted); }
 	.name { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
