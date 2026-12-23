@@ -76,6 +76,10 @@ export function world(d: Database, examples: boolean): Database {
 	return view;
 }
 
+/** The real member meetings, for an exec looking through an example account: what is on, with nobody's name. */
+export const realMeetings = (d: Database) =>
+	d.events.filter(event => event.kind === 'meeting' && !ex(event.createdBy)).map(event => ({ ...event, createdBy: undefined, signups: event.signups && [] }));
+
 /** The whole database after one side's change: that side's records from `after`, the other side's from `before`. */
 export function merge(before: Database, after: Database, examples: boolean): Database {
 	const out = { ...before } as Record<string, unknown>;

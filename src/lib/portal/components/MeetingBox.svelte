@@ -5,17 +5,18 @@
 	import { fade, scale } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import DateField from './DateField.svelte';
+	import MeetingAdded from './MeetingAdded.svelte';
 	import MeetingSections, { newSection, type SectionDraft } from './MeetingSections.svelte';
 	import Select from './Select.svelte';
 	import TopicPill from './TopicPill.svelte';
 	import { page } from '$app/stores';
-	import { confirm } from '../confirm';
+	import { deleteMeeting } from '../deleteMeeting';
 	import { editing } from '../eventEdit';
 	import { meetingProject, rsvpHost } from '../events';
 	import { clock24, dayKey, easternIso, time } from '../format';
 	import { overPage } from '../overPage';
-	import { PLACES, type PortalEvent } from '../model';
-	import { db, me, removeEvent, saveEvent } from '../store';
+	import { PLACES, ROOM_BOOKING, type PortalEvent } from '../model';
+	import { db, me, saveEvent } from '../store';
 	import { TOPIC_LIST, type Topic } from '../topics';
 
 	/** The meeting to change. Left out, the box adds one. */
@@ -54,6 +55,10 @@
 	$: clock = (value: string) => time(easternIso(day, value));
 	$: hours = clock(from) + (to ? ` – ${clock(to)}` : '');
 	$: whereText = sections.map(item => (item.place === 'campus' ? item.room.trim() || PLACES.campus : PLACES.office) + (item.capacity ? ` (${item.capacity} seats)` : '')).join(', ');
+
+	$: atOffice = sections.some(item => item.place === 'office');
+	/** The new meeting, once it is saved: the box then gives its sign-up link and the way to book a room. */
+	let added: PortalEvent | undefined;
 
 	const close = () => editing.set(null);
 	/** Once something is typed or picked, a click beside the box leaves it open. */
@@ -96,28 +101,29 @@
 	}
 
 	function save() {
-		problem = saveEvent({
+		const saved = saveEvent({
 			id: old?.id, title, projectId: old ? old.projectId ?? '' : meetingProject($db, $me ?? undefined)?.id ?? '', kind: 'meeting', audience: 'members', topics,
 			start: easternIso(day, from), end: to ? easternIso(day, to) : undefined, description: about, url, sections,
 			// A pasted link with no title is listed by its address.
 			readings: readings.map(item => ({ title: item.title.trim() || item.url.trim(), url: item.url })).filter(item => item.title)
-		}).error ?? '';
-		if (!problem) close();
+		});
+		problem = saved.error ?? '';
+		if (problem) return;
+		if (!old && (atOffice || made || url || $page.data.portal?.viewingAs)) added = $db.events.find(event => saved.ids.includes(event.id));
+		if (!added) close();
 	}
 	async function remove() {
-		if (!old) return;
-		const count = (old.signups ?? []).length;
-		if (await confirm({ title: `Delete “${old.title}”?`, text: `It comes off everyone’s schedule${count ? `, and the ${count} ${count === 1 ? 'person' : 'people'} registered are removed` : ''}${old.lumaId ? ', and its Luma event is cancelled, which Luma emails to everyone signed up' : ''}. This cannot be undone.`, yes: 'Delete meeting', danger: true })) {
-			removeEvent(old.id);
-			close();
-		}
+		if (old && (await deleteMeeting(old))) close();
 	}
 </script>
 
 <svelte:window on:keydown={event => event.key === 'Escape' && close()} />
 
-<div class="veil" transition:fade={{ duration: 140 }} on:click={() => typed || close()} aria-hidden="true"></div>
-<form bind:this={box} use:overPage class="box" class:wide={split} role="dialog" aria-modal="true" aria-label={old ? 'Edit member meeting' : 'Add member meeting'} transition:scale={{ start: 0.97, duration: 200, easing: cubicOut }} on:input={() => (typed = true)} on:submit|preventDefault={save}>
+<div class="veil" transition:fade={{ duration: 140 }} on:click={() => (typed && !added) || close()} aria-hidden="true"></div>
+<form bind:this={box} use:overPage class="box" class:wide={split && !added} role="dialog" aria-modal="true" class:added aria-label={added ? 'Member meeting added' : old ? 'Edit member meeting' : 'Add member meeting'} transition:scale={{ start: 0.97, duration: 200, easing: cubicOut }} on:input={() => (typed = true)} on:submit|preventDefault={save}>
+{#if added}
+	<MeetingAdded meeting={added} luma={made} {close} />
+{:else}
 	<button type="button" class="x" aria-label="Close" title="Close without saving" on:click={close}><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
 	<input class="title" bind:value={title} use:focus aria-label="Title" placeholder="Add title" required maxlength="120" />
 
@@ -158,6 +164,12 @@
 			<button type="button" class="word" title="Change where it meets" on:click={() => edit('where', '.where button')}>{whereText}</button>
 		{/if}
 	</div>
+	{#if old && atOffice}
+		<div class="line">
+			<i class="fa-solid fa-door-open" aria-hidden="true"></i>
+			<a class="word" href={ROOM_BOOKING} target="_blank" rel="noopener" title="Opens the CIC’s room booking page">Book a room at the CIC</a>
+		</div>
+	{/if}
 
 	<div class="line">
 		<i class="fa-solid fa-ticket" aria-hidden="true"></i>
@@ -204,6 +216,7 @@
 		{#if !split}<button type="button" class="p-btn quiet" title="More than one place, and a limit on seats" on:click={more}>More options</button>{/if}
 		<button type="submit" class="p-btn primary" title={old ? 'Save the changes for everyone' : 'Put the meeting on every member’s schedule'}>Save</button>
 	</div>
+{/if}
 </form>
 
 <style>
@@ -215,6 +228,7 @@
 		box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 18%, transparent), 0 8px 28px rgba(0, 0, 0, 0.28);
 	}
 	.box.wide { width: min(660px, calc(100vw - 24px)); }
+	.box.added { width: min(420px, calc(100vw - 24px)); }
 	.x { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; border-radius: 6px; color: var(--maia-muted); }
 	.x:hover { background: var(--p-hover); color: var(--maia-ink); }
 	.title {

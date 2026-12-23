@@ -15,3 +15,6 @@ export const BOOKS: { id: string; title: string; about: string; doc: string }[] 
 
 /** The link to one of the four documents, by its id. */
 export const bookUrl = (id: string) => docUrl(BOOKS.find(book => book.id === id)!.doc);
+
+/** How to book a room at the CIC on Roomzilla: "Booking a CIC room", under Office policy in Logistics and operations. */
+export const ROOM_HELP = `${bookUrl('logistics')}?tab=t.qqqbo93rijpv#heading=h.mth7ruqrbpzx`;

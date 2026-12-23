@@ -93,7 +93,7 @@ async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): P
 	waitUntil(pullDietary() ?? Promise.resolve());
 	waitUntil(syncPhotos() ?? Promise.resolve());
 	waitUntil(runDueRounds());
-	const { state, tags } = person ? await opening(view(d, person), person.id) : { state: EMPTY, tags: {} };
+	const { state, tags } = person ? await opening(view(d, person, !!as), person.id) : { state: EMPTY, tags: {} };
 	return {
 		state,
 		tags,

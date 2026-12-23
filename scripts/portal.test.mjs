@@ -1099,6 +1099,7 @@ test('facilitator reflections reach that cohort’s facilitators, AISF directors
 
 // --- Example accounts and real accounts never meet ---------------------------------
 
+const { canEditEvent } = await import('../src/lib/portal/events.ts');
 const { world: side, merge } = await import('../src/lib/server/portal/worlds.ts');
 
 test('real accounts are sent no example record, and example accounts nothing real', () => {
@@ -1125,6 +1126,16 @@ test('real accounts are sent no example record, and example accounts nothing rea
 	for (const person of world.people) assert.ok(!text.includes(person.email), `${person.name} is not sent to an example account`);
 	assert.deepEqual(sandbox.cohorts.map(c => c.id), ['Example']);
 	assert.deepEqual(sandbox.projects.map(p => [p.id, p.contributorIds, p.links, p.log.length]), [[project.id, ['example-fellow'], [], 1]]);
+
+	// An exec using View as keeps the real member meetings, with nobody's name, and can change none of them.
+	const chips = { id: 'mm', title: 'Chips', start: '2027-02-10T00:00:00.000Z', source: 'portal', kind: 'meeting', audience: 'members', createdBy: exec.id, sections: [{ id: 's', name: 'Office', place: 'office' }], signups: [{ personId: exec.id, sectionId: 's', at: '2027-01-01T00:00:00.000Z' }] };
+	const met = { ...d, events: [...d.events, chips] };
+	assert.ok(!view(met, examples[0]).events.some(event => event.id === 'mm'), 'not with the example password');
+	const [shown] = view(met, examples[0], true).events.filter(event => event.id === 'mm');
+	assert.deepEqual([shown.title, shown.createdBy, shown.signups], ['Chips', undefined, []]);
+	assert.ok(!view(met, examples[1], true).events.some(event => event.id === 'mm'), 'a fellow does not see member meetings');
+	assert.equal(canEditEvent(met, examples[0], shown), false);
+	assert.equal(canEditEvent(met, examples[0], { ...shown, createdBy: 'example-exec' }), true);
 
 	// An example account's change reaches example records only.
 	const changed = side(d, true);

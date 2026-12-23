@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { coverSvg, pagePicture } from '../src/lib/portal/readingCover.ts';
 import { lumaBody, lumaChanges, runLuma } from '../src/lib/portal/luma.ts';
 
 const NOW = '2027-02-01T00:00:00.000Z';
@@ -8,8 +9,8 @@ const meeting = (extra = {}) => ({ id: 'm1', title: 'Export controls', start: '2
 const types = (before, after) => lumaChanges({ events: before }, { events: after }, NOW).map(change => change.type);
 
 /** A stand-in for Luma and the database. */
-function standIn(event, { fail, during } = {}) {
-	const seen = { calls: [], event, claimed: false };
+function standIn(event, { fail, during, noCover } = {}) {
+	const seen = { calls: [], covers: [], event, claimed: false };
 	return [seen, {
 		async call(method, path, body) {
 			seen.calls.push([path.split('?')[0], body]);
@@ -18,6 +19,7 @@ function standIn(event, { fail, during } = {}) {
 			if (path.startsWith('/v1/events/get')) return { url: 'https://luma.com/abc' };
 			return path.endsWith('/request') ? { cancellation_token: 'token' } : {};
 		},
+		cover: async event => { seen.covers.push(event.readings[0].title); return noCover ? undefined : 'https://images.lumacdn.com/c.png'; },
 		claim: async () => !seen.claimed && (seen.claimed = true),
 		release: async () => { seen.claimed = false; },
 		current: async () => seen.event,
@@ -41,7 +43,7 @@ test('luma: which changes to the schedule reach it', () => {
 
 test('luma: a meeting is private there, with its reading and its seats', () => {
 	const body = lumaBody(meeting());
-	assert.deepEqual([body.visibility, body.location_visibility, body.max_capacity, body.geo_address_json.address], ['private', 'guests-only', null, 'MAIA office (CIC)']);
+	assert.deepEqual([body.visibility, body.location_visibility, body.max_capacity, body.geo_address_json.address], ['private', 'public', null, 'MAIA office (CIC), 245 Main St, Cambridge, MA 02142']);
 	assert.match(body.description_md, /\[Chip rules\]\(https:\/\/example\.com\/chips\)/);
 	assert.equal(lumaBody(meeting({ sections: [{ id: 'a', name: 'A', place: 'office', capacity: 10 }, { id: 'b', name: 'B', place: 'campus', room: '4-149', capacity: 5 }] })).max_capacity, 15);
 	assert.equal(lumaBody(meeting({ sections: [{ id: 'a', name: 'A', place: 'office', capacity: 10 }, { id: 'b', name: 'B', place: 'campus' }] })).max_capacity, null);
@@ -66,4 +68,36 @@ test('luma: a change, a deletion or a failure while the event is being made', as
 	const [refused, c] = standIn(meeting(), { fail: '/v1/events/create' });
 	await assert.rejects(runLuma({ type: 'create', event: meeting() }, c));
 	assert.equal(refused.claimed, false, 'the next change tries again');
+});
+
+test('luma: the place is the one on the portal', () => {
+	const at = sections => lumaBody(meeting({ sections })).geo_address_json.address;
+	assert.equal(at([{ id: 'a', name: 'A', place: 'campus', room: '4-149' }]), '4-149');
+	assert.equal(at([{ id: 'a', name: 'A', place: 'office' }, { id: 'b', name: 'B', place: 'campus', room: '4-149' }]), 'MAIA office (CIC), 245 Main St, Cambridge, MA 02142 or 4-149');
+});
+
+test('luma: the cover is the first reading, drawn again only when that changes', async () => {
+	const [seen, tools] = standIn(meeting());
+	await runLuma({ type: 'create', event: meeting() }, tools);
+	assert.equal(seen.calls[0][1].cover_url, 'https://images.lumacdn.com/c.png');
+	const linked = seen.event;
+	const save = async event => {
+		seen.event = event;
+		for (const change of lumaChanges({ events: [linked] }, { events: [event] }, NOW)) await runLuma(change, tools);
+		return seen.calls.at(-1)[1];
+	};
+	assert.ok(!('cover_url' in (await save({ ...linked, title: 'Chips' }))));
+	assert.ok('cover_url' in (await save({ ...linked, readings: [{ title: 'Distillation' }] })));
+	assert.deepEqual(seen.covers, ['Chip rules', 'Distillation']);
+	const [bare, without] = standIn(meeting(), { noCover: true });
+	await runLuma({ type: 'create', event: meeting() }, without);
+	assert.ok(!('cover_url' in bare.calls[0][1]) && bare.event.lumaId, 'made without one');
+});
+
+test('luma: finding a page’s picture and drawing the cover', () => {
+	const page = new URL('https://example.com/a/b');
+	assert.equal(pagePicture('<meta content="/c.png?a=1&amp;b=2" property="og:image">', page)?.href, 'https://example.com/c.png?a=1&b=2');
+	assert.equal(pagePicture('<p>None</p>', page), undefined);
+	assert.equal(pagePicture('<meta property="og:image" content="https://arxiv.org/logo.png">', new URL('https://arxiv.org/abs/1')), undefined);
+	assert.match(coverSvg('Labs & <compute>'), /Labs &amp; &lt;compute&gt;/);
 });
