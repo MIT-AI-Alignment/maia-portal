@@ -69,6 +69,13 @@ export function involvement(d: Database, person: Person): { what: string; when: 
 	return [...merged].filter(([what, when]) => when.length || !/^AISF fellow$/.test(what)).map(([what, when]) => ({ what, when: when.join(', ') }));
 }
 
+/** Someone's roles and programs for the one line on their profile. AISF fellows are called fellows there, facilitating is
+ * left out, since facilitators are organizers, and titles stand under the name. */
+export const roleLine = (d: Database, person: Person): { what: string; when: string }[] =>
+	involvement(d, { ...person, titles: undefined })
+		.filter(item => !/facilitator/i.test(item.what))
+		.map(item => (item.what === 'AISF fellow' ? { ...item, what: 'Fellow' } : item));
+
 /** Earlier terms of AISF and the intro fellowships someone took or ran, newest first. */
 export const pastAisf = (person: Person) =>
 	(person.history ?? []).filter(item => /AISF|fellowship/i.test(item.what) && item.when).sort((a, b) => rank(b.when) - rank(a.when));

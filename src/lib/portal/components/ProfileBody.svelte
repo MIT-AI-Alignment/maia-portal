@@ -6,7 +6,7 @@
 	import { page } from '$app/stores';
 	import { db, me } from '../store';
 	import { ago, day, oneLine, time } from '../format';
-	import { involvement } from '../history';
+	import { roleLine } from '../history';
 	import { can, standing, type Person } from '../model';
 	import { MEETINGS_PER_MONTH, lastMonths, monthRecord } from '../meetings';
 	import Avatar from './Avatar.svelte';
@@ -47,7 +47,7 @@
 {/if}
 {#if counted}<p class="p-small"><span class="p-muted">Member meetings</span> <span class="p-{month.met ? 'ok' : month.behind ? 'warn' : 'muted'}">{month.attended} of {MEETINGS_PER_MONTH} this month</span></p>{/if}
 <ul class="p-small past">
-	{#each involvement($db, person) as item}<li>{item.what}{#if item.when}<span class="p-muted">, {item.when}</span>{/if}</li>{/each}
+	{#each roleLine($db, person) as item}<li>{item.what}{#if item.when}{' '}<span class="p-muted">{item.when}</span>{/if}</li>{/each}
 </ul>
 {#if seen}<p class="p-small"><span class="p-muted">Last login</span> {#if seen[person.id]}<span title="{day(seen[person.id])}, {time(seen[person.id])}">{ago(seen[person.id])}</span>{:else}<span class="p-muted">never</span>{/if}</p>{/if}
 {#if can($me?.role, 'approvals') && !hover}<FullHistory {person} />{/if}
@@ -72,7 +72,11 @@
 	.head > div { flex: 1; min-width: 0; }
 	.bio { margin: 10px 0 0; font-size: 14px; }
 	p.p-small { margin: 10px 0 0; }
-	.past { list-style: none; margin: 10px 0 0; padding: 0; }
+	/* Roles run on in one line with a thin rule between them, and wrap only where the card is too narrow. The rule before
+	   the first on a line falls outside the list, which hides it. */
+	.past { display: flex; flex-wrap: wrap; gap: 4px 0; list-style: none; margin: 10px 0 0; padding: 0; overflow: hidden; font-size: 12.5px; line-height: 1.3; }
+	.past:empty { display: none; }
+	.past li { position: relative; left: -7px; margin-right: 6px; padding-left: 6px; border-left: 1px solid color-mix(in srgb, var(--maia-muted) 55%, transparent); }
 	.foot { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 	.reach { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 	.mail { font-size: 12.5px; color: var(--maia-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
