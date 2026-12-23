@@ -57,7 +57,7 @@
 </div>
 
 <style>
-	.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
+	.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 	.list li { display: flex; align-items: center; gap: 14px; padding: 16px; }
 	.icon { width: 20px; text-align: center; color: var(--maia-muted); }
 	.body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }

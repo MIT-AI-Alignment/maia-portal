@@ -117,8 +117,6 @@
 .portal .p-page { max-width: 1040px; margin: 0 auto; padding: 28px 32px 64px; }
 .portal .p-page.narrow { max-width: 824px; }
 .portal .p-page.wide { max-width: none; }
-/* Beside the menu every page starts at the same left edge, however wide the screen. */
-@media (min-width: 861px) { .portal .p-main .p-page { margin-left: 0; padding-left: 40px; } }
 
 /* Type */
 .portal h1 { font-size: 22px; font-weight: 650; letter-spacing: -0.02em; margin: 0; }
