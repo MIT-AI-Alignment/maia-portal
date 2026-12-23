@@ -7,11 +7,21 @@
 	import Who from '$lib/portal/components/Who.svelte';
 	import { shortDay } from '$lib/portal/format';
 	import type { Project, Pulse } from '$lib/portal/model';
+	import { profile } from '$lib/portal/profile';
 	import { listsProject } from '$lib/portal/projects';
 	import { PULSE_FROM, halfFor, hasPulse, pulseName, pulseNow } from '$lib/portal/pulse';
 	import { db, me, peopleById } from '$lib/portal/store';
 
 	const STEP = 4;
+	/** The faces on a card: the project's leads, or the others on it when it has no lead. */
+	const FACES = 4;
+	const faces = (project: Project) => (project.leadIds.length ? project.leadIds : project.contributorIds).slice(0, FACES).map(id => ({
+		id, name: $peopleById.get(id)?.name ?? 'Someone', role: project.leadIds.length ? 'Lead' : 'Contributor'
+	}));
+	function peek(event: MouseEvent, id: string) {
+		const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+		profile.set({ id, x: box.left, y: box.bottom });
+	}
 	let shown = STEP;
 	/** Updates longer than their card, cut with a button that opens them, and the ones opened. */
 	let long = new Set<string>();
@@ -60,10 +70,13 @@
 					{#each cards as { project, item } (project.id + item.due)}
 						{@const key = project.id + item.due}
 						<li class="p-card">
-							<h3><i class={project.icon} aria-hidden="true"></i><a class="p-cut" href="/portal/projects/{project.id}/#status" title="Open the updates of {project.name}">{project.name}</a></h3>
+							<div class="top">
+								<h3><i class={project.icon} aria-hidden="true"></i><a class="p-cut" href="/portal/projects/{project.id}/#status" title="Open the updates of {project.name}">{project.name}</a></h3>
+								<span class="faces">{#each faces(project) as { id, name, role } (id)}<button type="button" class="face" data-peek-person={id} aria-haspopup="dialog" aria-label="{name}, {role.toLowerCase()}" title="{name}, {role.toLowerCase()}" on:click|stopPropagation={event => peek(event, id)}><Avatar {id} {name} /></button>{/each}</span>
+							</div>
 							<p class="words" class:cut={!open.has(key)} use:measure={key}>{open.has(key) ? item.text : item.text.replace(/\n\s*\n/g, '\n')}</p>
 							{#if long.has(key) && !open.has(key)}<button type="button" class="p-link p-small whole" title="Show the whole update" on:click={() => (open = new Set([...open, key]))}>Read more</button>{/if}
-							<div class="foot">{#if item.by}<Avatar small id={item.by} name={$peopleById.get(item.by)?.name ?? ''} /><span class="who p-small"><Who id={item.by} /></span>{/if}{#if project.facts?.doc}<UpdatesDoc href={project.facts.doc} name={project.name} />{/if}<Heart {project} {item} /></div>
+							<div class="foot">{#if item.by}{#if !faces(project).some(one => one.id === item.by)}<Avatar small id={item.by} name={$peopleById.get(item.by)?.name ?? ''} />{/if}<span class="who p-small"><Who id={item.by} /></span>{/if}{#if project.facts?.doc}<UpdatesDoc href={project.facts.doc} name={project.name} />{/if}<Heart {project} {item} /></div>
 						</li>
 					{/each}
 				</ul>
@@ -86,6 +99,9 @@
 	li { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px; }
 	/* Set like a project's name on its card. */
 	h3 { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0; font-family: inherit; font-size: 15px; font-weight: 600; letter-spacing: normal; text-transform: none; }
+	.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; }
+	.faces { flex: none; display: inline-flex; gap: 4px; }
+	.face { display: inline-flex; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
 	h3 i { flex: none; width: 16px; font-size: 14px; text-align: center; color: var(--maia-accent); }
 	h3 a { color: inherit; transition: color 140ms ease; }
 	h3 a:hover { color: var(--maia-accent); }
