@@ -107,7 +107,7 @@ test('answering, hiding others until the answer is known, and settling', () => {
 
 	const round = ROUNDS[0];
 	assert.equal(progress(d, exec, round, new Date('2027-01-17')), undefined);
-	assert.deepEqual(roundsDue(d, exec, new Date('2027-01-14')).map(due => [due.at, due.note]), [['', 'Closes sometime in January']]);
+	assert.deepEqual(roundsDue(d, exec, new Date('2027-01-14')).map(due => [due.at, due.note]), [['', 'Closes sometime in January (TBA)']]);
 	assert.equal(roundsDue({ ...d, forecasts: [] }, exec, new Date('2027-01-17')).length, 0);
 });
 

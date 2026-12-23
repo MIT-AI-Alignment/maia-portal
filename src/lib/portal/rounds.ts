@@ -9,7 +9,7 @@ import type { Ask, Database, Forecast, Person, Question } from './model.ts';
  * `until` is what people are told in place of the day it closes. */
 export type Round = { id: string; name: string; closes: string; until?: string; by?: { id: string; name: string } };
 /** Newest first. Rows of a round that is not listed here (the first draft, '2027') stay in the database and show nowhere. */
-export const ROUNDS: Round[] = [{ id: 'welcome-2027', name: 'Welcome to 2027', closes: '2027-01-15T23:59:00-05:00', until: 'sometime in January', by: { id: 'djzhang', name: 'David Zhang' } }];
+export const ROUNDS: Round[] = [{ id: 'welcome-2027', name: 'Welcome to 2027', closes: '2027-01-15T23:59:00-05:00', until: 'sometime in January (TBA)', by: { id: 'djzhang', name: 'David Zhang' } }];
 
 /** When a round that is still open closes, in words that follow "closes". */
 export const closing = (round: Round) => round.until ?? shortDay(round.closes);
