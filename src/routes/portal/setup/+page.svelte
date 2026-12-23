@@ -148,19 +148,30 @@
 		: 'Once it’s on your Slack profile, it syncs here within about 15 seconds.';
 	// Someone who went to Slack to change the photo they have: it is read again when they come back.
 	$: fromSlack = /^https:\/\/avatars\.slack-edge\.com\//.test(person.photo ?? '');
-	let swapping = false;
+	/** The photo Slack showed when they set out to change it. */
+	let was: string | undefined;
+	$: swapping = was !== undefined;
+	async function swap() {
+		const response = await fetch('/portal/api/photo-check/?look', { method: 'POST' }).catch(() => null);
+		const now = response?.ok ? await response.json() : { photo: 'error' };
+		// Slack did not say: go by the photo here if it came from Slack, else leave it as it is.
+		was = now.slack ?? (fromSlack ? person.photo : undefined);
+	}
 	const look = () => (looking ??= check().finally(() => (looking = null)));
 	async function check() {
 		if (!(needsPhoto || swapping) || document.hidden) return;
 		try {
-			const response = await fetch(`/portal/api/photo-check/${swapping ? '?again' : ''}`, { method: 'POST', signal: AbortSignal.timeout(40_000) });
+			const response = await fetch(`/portal/api/photo-check/${was === undefined ? '' : `?was=${encodeURIComponent(was)}`}`, { method: 'POST', signal: AbortSignal.timeout(40_000) });
 			photo = response.ok ? (await response.json()).photo : 'error';
 		} catch {
 			photo = 'error';
 		}
 		failures = photo === 'error' ? failures + 1 : 0;
 		if (photo !== 'added') asked = asked || needsPhoto;
-		else await refresh();
+		else {
+			await refresh();
+			was = undefined;
+		}
 	}
 	// "I've added it": looks right away, then every 4 seconds for about half a minute, in case Slack is slow to show it.
 	let syncing = false;
@@ -205,7 +216,7 @@
 				{#if person.photo}<Avatar id={person.id} name={person.name} />{/if}
 				<div>
 					<h1>Welcome, {first}</h1>
-					{#if fromSlack}<a class="p-link p-small swap" href="https://app.slack.com/client" target="_blank" rel="noreferrer" title="Opens Slack. The photo here changes once it changes on your Slack profile." on:click={() => (swapping = true)}>Change photo on Slack</a>{/if}
+					{#if person.photo}<a class="p-link p-small swap" href="https://app.slack.com/client" target="_blank" rel="noreferrer" title="Opens Slack. The photo here changes once it changes on your Slack profile." on:click={swap}>Change photo on Slack</a>{/if}
 				</div>
 			</div>
 			<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax={required} aria-valuenow={done} aria-label="Steps done">

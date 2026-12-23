@@ -8,5 +8,5 @@ export async function POST({ cookies, url }) {
 	if (!configured()) return json({ photo: 'off' });
 	const personId = await sessionPerson(cookies);
 	if (!personId) error(401, 'Sign in again');
-	return json({ photo: await checkPhoto(personId, url.searchParams.has('again')) });
+	return json(await checkPhoto(personId, { look: url.searchParams.has('look'), was: url.searchParams.get('was') ?? undefined }));
 }

@@ -50,27 +50,30 @@ const allowed = () => (env.PORTAL_SLACK_PHOTOS || '').split(',').map(id => id.tr
 
 /** One person's picture, taken from Slack now. `none`: their Slack account has no picture. `missing`: no Slack account
  * is certainly theirs. `off`: the portal does not take this person's photo from Slack. `error`: Slack did not answer. */
-/** `again`: read it from Slack even when there is one, for someone who has just changed it there. */
-export async function checkPhoto(personId: string, again = false): Promise<'added' | 'none' | 'missing' | 'off' | 'error'> {
+type Found = { photo: 'added' | 'none' | 'missing' | 'off' | 'error'; /** The picture on their Slack profile now, for someone changing the one they have. */ slack?: string };
+/** `look`: what their Slack profile shows now, saving nothing. `was`: they are changing their photo, and Slack showed this one before,
+ * so whatever differs from it is theirs to use here too, even over a photo that did not come from Slack. */
+export async function checkPhoto(personId: string, { look = false, was }: { look?: boolean; was?: string } = {}): Promise<Found> {
 	const [person] = await sql()<{ photo: string | null }[]>`select photo from portal.people where id = ${personId}`;
-	if (person?.photo && !(again && FROM_SLACK.test(person.photo))) return 'added';
+	if (person?.photo && !look && was === undefined) return { photo: 'added' };
 	const who = allowed();
-	if (!person || isExample(personId) || !env.ATLAS_SLACK_TOKEN || !(who.includes('all') || who.includes(personId))) return 'off';
+	if (!person || isExample(personId) || !env.ATLAS_SLACK_TOKEN || !(who.includes('all') || who.includes(personId))) return { photo: 'off' };
 	try {
 		const slackId = await photoAccount(personId);
-		if (!slackId) return 'missing';
+		if (!slackId) return { photo: 'missing' };
 		const response = await fetch(`https://slack.com/api/users.info?user=${encodeURIComponent(slackId)}`, {
 			headers: { authorization: `Bearer ${env.ATLAS_SLACK_TOKEN}` }, signal: AbortSignal.timeout(15000)
 		});
 		const body = (await response.json()) as { ok: boolean; error?: string; user?: Listed };
 		if (!body.ok) throw new Error(`Slack responded ${body.error}`);
 		const { image_192, is_custom_image } = body.user?.profile ?? {};
-		if (!image_192 || !is_custom_image) return 'none';
-		await sql()`update portal.people set photo = ${image_192} where id = ${personId}`;
-		return 'added';
+		const slack = image_192 && is_custom_image ? image_192 : '';
+		if (look || !slack || slack === was) return { photo: 'none', slack };
+		await sql()`update portal.people set photo = ${slack} where id = ${personId}`;
+		return { photo: 'added', slack };
 	} catch (error) {
 		console.error('Slack photo check failed', error instanceof Error ? error.message : error);
-		return 'error';
+		return { photo: 'error' };
 	}
 }
 
