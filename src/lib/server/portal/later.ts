@@ -3,7 +3,11 @@
 // Anywhere else there is nothing to tell, and the work simply carries on.
 type Context = { waitUntil?: (work: Promise<unknown>) => void };
 
+const vercel = () => (globalThis as unknown as Record<symbol, { get?: () => Context | undefined } | undefined>)[Symbol.for('@vercel/request-context')];
+
+/** Whether this is running on Vercel, as opposed to someone's own computer. */
+export const onVercel = () => !!vercel();
+
 export function waitUntil(work: Promise<unknown>): void {
-	const held = (globalThis as unknown as Record<symbol, { get?: () => Context | undefined } | undefined>)[Symbol.for('@vercel/request-context')];
-	held?.get?.()?.waitUntil?.(work);
+	vercel()?.get?.()?.waitUntil?.(work);
 }

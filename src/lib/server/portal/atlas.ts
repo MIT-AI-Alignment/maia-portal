@@ -20,7 +20,7 @@
 // for someone else (PROMPT in act.ts), so asking for cover reaches people in seconds. Runs can overlap: each
 // reminder is claimed in portal.atlas_sent before it is sent, so it goes once.
 import { env } from '$env/dynamic/private';
-import { load, save, sql, transact } from './db.ts';
+import { load, save, sentKeys, sql, transact } from './db.ts';
 import { calendarsFor } from './calendars.ts';
 import { view } from './view.ts';
 import { perform, Refused } from './act.ts';
@@ -245,7 +245,7 @@ async function redraw(personId: string, user: string, said: Block[] = []): Promi
 	const person = d.people.find(p => p.id === personId);
 	if (!person) return false;
 	const now = new Date();
-	const already = new Set((await sql()<{ key: string }[]>`select key from portal.atlas_sent`).map(row => row.key));
+	const already = await sentKeys();
 	const { calendar } = await calendarsFor(fetch, null);
 	return home(person, reminders(d, now, one => view(d, one), already, calendar), now, directory(new Map(d.people.map(p => [p.id, p]))), undefined, user, said);
 }
@@ -495,7 +495,7 @@ export async function runAtlas({ send, drawn }: { send: boolean; drawn?: string 
 	const started = Date.now();
 	const sending = send && env.ATLAS_SEND === 'true' && !!token();
 	const d = await load(sql());
-	const already = new Set((await sql()<{ key: string }[]>`select key from portal.atlas_sent`).map(row => row.key));
+	const already = await sentKeys();
 	const now = new Date();
 	const { calendar } = await calendarsFor(fetch, null);
 	const everything = reminders(d, now, person => view(d, person), already, calendar);
