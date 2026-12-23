@@ -491,11 +491,6 @@
 									<h4>Interview notes</h4>
 									<div class="p-small p-rich">{@html richHtml(application.airtable.interview)}</div>
 								{/if}
-								{#if application.airtable?.initial}
-									<p class="p-small decisions">
-										<span>Initial decision <span class="chip" style:background={color(application.airtable.initial)}>{application.airtable.initial}</span></span>
-									</p>
-								{/if}
 							</div>
 
 							{#if aisf || (application.context ?? []).length}
@@ -659,7 +654,6 @@
 	.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 	.pair :global(.p-select) { width: 100%; }
 	.box h3.then { margin-top: 16px; }
-	.decisions { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px !important; color: var(--maia-muted); }
 	/* One box per week, sharing the full width. */
 	.weeks { list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin: 8px 0; padding: 0; }
 	.weeks li { display: flex; flex-direction: column; align-items: center; padding: 3px 0 !important; border: 1px solid var(--maia-border); border-radius: 6px; font-size: 13px; color: var(--maia-muted); }
