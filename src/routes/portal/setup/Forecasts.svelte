@@ -42,11 +42,10 @@
 	<div class="turn">
 		<button type="button" class="p-btn small" disabled={index === 0} on:click={() => show(index - 1)}>Back</button>
 		<span class="p-small p-muted" aria-live="polite">{index + 1} of {asked.length}{answered.has(question.id) ? '' : ', not answered'}</span>
-		{#if all && last}
-			<button type="button" class="p-btn small primary" on:click={() => dispatch('close')}>Done</button>
-		{:else}
-			<button type="button" class="p-btn small primary" disabled={!answered.has(question.id)} title={answered.has(question.id) ? undefined : 'Answer this question first'} on:click={next}>Next</button>
-		{/if}
+		<span class="on">
+			{#if !(all && last)}<button type="button" class="p-btn small" class:primary={!all} disabled={!answered.has(question.id)} title={answered.has(question.id) ? undefined : 'Answer this question first'} on:click={next}>Next</button>{/if}
+			{#if all}<button type="button" class="p-btn small primary" on:click={() => dispatch('close')}>Done</button>{/if}
+		</span>
 	</div>
 </div>
 
@@ -58,5 +57,6 @@
 	.marks button.now:not(.on) { background-image: linear-gradient(var(--maia-muted), var(--maia-muted)); }
 	.marks button.now, .marks button:hover { background-size: 100% 16px; }
 	.how { margin: 14px 0 8px; }
+	.on { display: inline-flex; gap: 6px; }
 	.turn { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 </style>

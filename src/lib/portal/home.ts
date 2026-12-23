@@ -1,6 +1,7 @@
 // Home's list of what is coming up: the next events, and forecasts and polls that close soon on the day they close.
 import { loose, roundsDue } from './rounds.ts';
 import { dayKey } from './format.ts';
+import { firstOfEach } from './series.ts';
 import { pollOpen } from './model.ts';
 import type { Database, Person, PortalEvent } from './model.ts';
 import type { Notice } from './notices.ts';
@@ -33,10 +34,10 @@ export function dues(d: Database, person: Person, waiting: Notice[], forum: bool
 
 export type Stop = { kind: 'event'; at: string; event: PortalEvent } | { kind: 'due'; at: string; due: Due };
 
-/** The next `most` events, one that is on now included, and what is due, in time order. */
+/** The next `most` events, one that is on now included and a repeating one once, and what is due, in time order. */
 export function coming(schedule: PortalEvent[], dated: Due[], now = new Date(), most = 6): Stop[] {
 	const nowIso = now.toISOString();
-	const ahead = schedule.filter(e => (e.end ?? e.start) >= (e.start.length === 10 ? dayKey(now) : nowIso)).slice(0, most);
+	const ahead = firstOfEach(schedule.filter(e => (e.end ?? e.start) >= (e.start.length === 10 ? dayKey(now) : nowIso))).slice(0, most);
 	return [
 		...ahead.map((event): Stop => ({ kind: 'event', at: event.start, event })),
 		...dated.map((due): Stop => ({ kind: 'due', at: due.at, due }))

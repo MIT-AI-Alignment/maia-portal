@@ -184,6 +184,8 @@ export type PortalEvent = {
 	invite?: boolean;
 	/** Counts the changes to an event with invitations, so calendars take the latest. */
 	sequence?: number;
+	/** Shown once in a list, for a calendar event that is on every week (series.ts). */
+	weekly?: boolean;
 	/** An uploaded poster image. Only an event with one opens as the big ticket on home. */
 	poster?: string;
 };

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { COURSES, COURSE_OPTIONS, majorLabel } from '../src/lib/portal/courses.ts';
+import { COURSES, COURSE_OPTIONS, majorLabel, settleMajors } from '../src/lib/portal/courses.ts';
 import { graduates, yearLabel } from '../src/lib/portal/studies.ts';
 
 test('a major is shown as its course numbers', () => {
@@ -25,6 +25,9 @@ test('Undecided can be picked, and the older Undeclared reads the same', () => {
 	assert.ok(!COURSE_OPTIONS.some(option => option.value === 'Undeclared'));
 	assert.equal(majorLabel('Undeclared'), 'Undecided');
 	assert.equal(majorLabel('Undecided'), 'Undecided');
+	assert.deepEqual(settleMajors(['6-3', '18', 'Undecided']), ['Undecided']);
+	assert.deepEqual(settleMajors(['Undecided', '6-3']), ['6-3']);
+	assert.deepEqual(settleMajors(['6-3', '18']), ['6-3', '18']);
 	for (const code of ['Undecided', 'Undeclared']) assert.ok(Object.hasOwn(COURSES, code));
 });
 

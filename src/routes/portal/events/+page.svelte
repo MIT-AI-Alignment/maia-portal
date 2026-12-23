@@ -15,6 +15,7 @@
 	import { eventsOpen, insider } from '$lib/portal/opening';
 	import { addsEvents } from '$lib/portal/events';
 	import { pulseEvents } from '$lib/portal/pulse';
+	import { firstOfEach } from '$lib/portal/series';
 	import { editing } from '$lib/portal/eventEdit';
 
 	export let data;
@@ -74,7 +75,8 @@
 	let opened = new Set<string>();
 
 	$: isPast = tab === 'past';
-	$: listed = range ? (isPast ? past : schedule).filter(event => dayKey(event.start) >= range!.from && dayKey(event.start) <= range!.to) : isPast ? past : upcoming;
+	// With no week or month chosen, something that repeats is listed once.
+	$: listed = range ? (isPast ? past : schedule).filter(event => dayKey(event.start) >= range!.from && dayKey(event.start) <= range!.to) : isPast ? past : firstOfEach(upcoming);
 	// Everything goes by month, a month by week. A week or a day is one group.
 	const monthName = (key: string) => new Intl.DateTimeFormat('en-US', { month: 'long', year: key.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric', timeZone: 'UTC' }).format(new Date(key + 'T12:00:00Z'));
 	const weekName = (key: string) => {
