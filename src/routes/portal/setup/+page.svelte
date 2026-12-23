@@ -49,7 +49,7 @@
 
 	const onward = () => goto(afterSetup($page.url.searchParams.get('next')));
 	// A member sees that they are confirmed before going on.
-	$: member = confirmation(person);
+	$: member = confirmation($db, person);
 	let confirmed = false;
 	let heading: HTMLElement;
 	async function enter() {

@@ -75,13 +75,16 @@ test('the phone number is asked for but holds nobody on the setup page', () => {
 
 test('only an active member is told they are confirmed, with the term when it is their first', () => {
 	const now = new Date('2026-12-23T17:00:00Z');
-	const told = person => confirmation({ ...someone, role: 'member', active: true, alum: undefined, terms: undefined, ...person }, now);
+	const told = (person, membership = []) => confirmation({ membership }, { ...someone, role: 'member', active: true, alum: undefined, terms: undefined, ...person }, now);
 	assert.deepEqual(told({ terms: { member: ['Spring 2027'] } }), { firstTerm: 'Spring 2027' });
 	assert.deepEqual(told({ terms: { member: ['Spring 2027', 'Fall 2026'] } }), { firstTerm: undefined });
 	assert.deepEqual(told({}), { firstTerm: undefined });
 	for (const role of ['fellow', 'organizer', 'exec']) assert.equal(told({ role }), null);
 	assert.equal(told({ active: false }), null);
 	assert.equal(told({ alum: true }), null);
+	// Not before their decision email: until it goes out their application reads as pending.
+	assert.equal(told({}, [{ personId: someone.id, status: 'pending' }]), null);
+	assert.ok(told({}, [{ personId: someone.id, status: 'approved' }, { personId: 'another', status: 'pending' }]));
 });
 
 test('setup goes on to the portal page someone was after, and nowhere else', () => {

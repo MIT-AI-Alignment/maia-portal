@@ -46,9 +46,10 @@ export function setupSteps(_d: Database, person: Person, calendars: { key: strin
 export const stepsLeft = (steps: Step[]) => steps.filter(step => !step.done && !step.optional);
 
 /** What an active member is told once they finish: that they are confirmed as one and, when it is their first, the term they
- * start in ("Spring 2027"). Null for everyone else, who goes straight to the portal. */
-export function confirmation(person: Person, now = new Date()): { firstTerm?: string } | null {
-	if (person.role !== 'member' || standing(person) !== 'active') return null;
+ * start in ("Spring 2027"). Null for everyone else, who goes straight to the portal, and for anyone whose own application still
+ * reads as pending: its decision email has not gone out, so the portal does not say it first. */
+export function confirmation(d: Pick<Database, 'membership'>, person: Person, now = new Date()): { firstTerm?: string } | null {
+	if (person.role !== 'member' || standing(person) !== 'active' || d.membership.some(m => m.personId === person.id && m.status === 'pending')) return null;
 	const term = termName(memberTerm(dayKey(now)).term);
 	const held = person.terms?.member ?? [];
 	return { firstTerm: held.length && held.every(one => one === term) ? term : undefined };
