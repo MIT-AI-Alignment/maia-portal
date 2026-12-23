@@ -1,10 +1,12 @@
 // Forecasting rounds: a set of questions everyone answers in full by one day, scored in points on one board.
 // Questions are yes or no, a number or a date. Those members ask themselves (no `round`) keep their own
 // board in brier.ts. A round's questions are rows of portal.questions, put there by scripts/portal-round.mjs.
+import { scoreChance, scoreRange } from './scoring.ts';
 import type { Ask, Database, Forecast, Person, Question } from './model.ts';
 
 export type Round = { id: string; name: string; closes: string };
-export const ROUNDS: Round[] = [{ id: '2027', name: '2027', closes: '2027-01-07T23:59:00-05:00' }];
+/** Newest first. Rows of a round that is not listed here (the first draft, '2027') stay in the database and show nowhere. */
+export const ROUNDS: Round[] = [{ id: 'welcome-2027', name: 'Welcome to 2027', closes: '2027-01-07T23:59:00-05:00' }];
 
 export const settled = (q: Question) => q.outcome !== undefined || q.answer !== undefined;
 /** The questions members ask one at a time, outside any round. */
@@ -51,24 +53,22 @@ export const answerOf = (q: Question) => (q.ask ? (q.answer === undefined ? '' :
 
 // --- Points ----------------------------------------------------------------------
 
-// A yes-or-no answer earns 100 × (1 − Brier). A number or date is given as a low, a best guess and a high, meant
-// as the 10th, 50th and 90th percentiles, and earns 100 less its quantile loss, a proper score: nobody
-// does better by stating a range wider or narrower than they believe. SHARE sets the size of that loss so that
-// knowing nothing about an answer (a range spread over the whole scale) averages what a 50% earns, about 75.
-const LEVELS = [0.1, 0.5, 0.9];
-const SHARE = 1.75;
-
+// The rules are in scoring.ts: 0 for the default, at most 10 a question, and below 0 for being surer than it turned out.
 export function points(q: Question, f: Pick<Forecast, 'p' | 'low' | 'high'>): number {
-	if (!q.ask) return 100 * (1 - (f.p - (q.outcome ? 1 : 0)) ** 2);
-	const answer = placeOf(q.ask, q.answer!);
-	const given = [f.low ?? f.p, f.p, f.high ?? f.p].map(value => placeOf(q.ask, value));
-	const loss = given.reduce((sum, guess, i) => sum + (answer >= guess ? LEVELS[i] * (answer - guess) : (1 - LEVELS[i]) * (guess - answer)), 0) * (2 / 3);
-	return 100 * Math.max(0, 1 - SHARE * loss);
+	if (!q.ask) return scoreChance(f.p, !!q.outcome);
+	const [low, best, high] = [f.low ?? f.p, f.p, f.high ?? f.p].map(value => placeOf(q.ask, value));
+	return scoreRange(low, best, high, placeOf(q.ask, q.answer!));
 }
 
 // --- The board -------------------------------------------------------------------
 
 export type Place = { personId: string; rank: number; points: number; /** Points on each of the round's questions, in order. */ each: (number | undefined)[]; /** Before the latest answers came in. */ before: { rank: number; points: number } };
+
+/** Everyone who has answered any of the round's questions. */
+export function forecasters(round: string, questions: Question[], forecasts: Forecast[]): string[] {
+	const ids = new Set(inRound(questions, round).map(q => q.id));
+	return [...new Set(forecasts.filter(f => ids.has(f.questionId)).map(f => f.personId))];
+}
 
 /** Who answered every question of the round. Only they are ranked, so everyone on the board faced the same questions. */
 export function entrants(round: string, questions: Question[], forecasts: Forecast[]): string[] {
@@ -105,12 +105,12 @@ export function roundsDue(d: Pick<Database, 'questions' | 'forecasts'>, person: 
 	return ROUNDS.flatMap(round => {
 		const far = progress(d, person, round, now);
 		if (!far || far.done >= far.total) return [];
-		return [{ at: round.closes, text: `${round.name} forecasts: ${far.done} of ${far.total} answered`, href: '/portal/forum/?tab=forecasts', action: 'Forecast' }];
+		return [{ at: round.closes, text: `${round.name}: ${far.done} of ${far.total} answered`, href: '/portal/forum/?tab=forecasts', action: 'Forecast' }];
 	});
 }
 
-/** Until a round closes nobody is told what others said, only who has answered what. */
-export function sealed(questions: Question[], forecasts: Forecast[], me: string, now = Date.now()): Forecast[] {
-	const open = new Set(questions.filter(q => q.round && Date.parse(q.closes) >= now).map(q => q.id));
-	return forecasts.map(f => (open.has(f.questionId) && f.personId !== me ? { questionId: f.questionId, personId: f.personId, p: 0, at: '', sealed: true } : f));
+/** Until a round's question has its answer nobody is told what others said, only who has answered. */
+export function sealed(questions: Question[], forecasts: Forecast[], me: string): Forecast[] {
+	const waiting = new Set(questions.filter(q => q.round && !settled(q)).map(q => q.id));
+	return forecasts.map(f => (waiting.has(f.questionId) && f.personId !== me ? { questionId: f.questionId, personId: f.personId, p: 0, at: '', sealed: true } : f));
 }

@@ -8,7 +8,7 @@
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import PostForm from './PostForm.svelte';
 	import Polls from './Polls.svelte';
-	import { notOpenFor } from '$lib/portal/opening';
+	import { wholeForum } from '$lib/portal/opening';
 	import { settled } from '$lib/portal/rounds';
 	import Forecasts from './Forecasts.svelte';
 
@@ -17,8 +17,9 @@
 	type Tab = 'posts' | 'polls' | 'forecasts';
 	const asked = $page.url.searchParams.get('tab');
 	let tab: Tab = asked === 'polls' || asked === 'forecasts' ? asked : 'posts';
-	// Fellows and members have the forecasting rounds only, until the rest opens to them.
-	$: roundsOnly = notOpenFor($me?.role);
+	// Posts, polls and members' questions are closed for now (opening.ts), which leaves the forecasting rounds.
+	$: whole = wholeForum($me?.role);
+	$: if (!whole) tab = 'forecasts';
 	let askingPoll = false;
 	let askingQuestion = false;
 	const nowIso = new Date().toISOString();
@@ -59,33 +60,30 @@
 	}
 </script>
 
-<svelte:head><title>{roundsOnly ? 'Forecasts' : 'Forum'} | MAIA portal</title></svelte:head>
+<svelte:head><title>Forum | MAIA portal</title></svelte:head>
 
 <div class="p-page">
 	<div class="p-head">
 		<div>
-			<h1>{roundsOnly ? 'Forecasts' : 'Forum'}<PageHelp route={roundsOnly ? 'forecasts' : undefined} /></h1>
+			<h1>Forum<PageHelp /></h1>
 		</div>
 	</div>
 
-	{#if roundsOnly}
-		<Forecasts roundsOnly />
-	{:else}
 	<div class="bar">
 		<div class="p-tabs" role="tablist">
-			<button role="tab" title="Articles members shared, to read and discuss" aria-selected={tab === 'posts'} on:click={() => pick('posts')}>Posts ({posts.length})</button>
-			<button role="tab" title="Polls: pick one answer" aria-selected={tab === 'polls'} on:click={() => pick('polls')}>Polls ({openPolls})</button>
-			<button role="tab" title="Questions about what will happen, scored on a leaderboard" aria-selected={tab === 'forecasts'} on:click={() => pick('forecasts')}>Forecasts ({openQuestions})</button>
+			<button role="tab" title={whole ? 'Articles members shared, to read and discuss' : 'Posts aren’t open yet'} disabled={!whole} aria-selected={tab === 'posts'} on:click={() => pick('posts')}>Posts{whole ? ` (${posts.length})` : ''}</button>
+			<button role="tab" title={whole ? 'Polls: pick one answer' : 'Polls aren’t open yet'} disabled={!whole} aria-selected={tab === 'polls'} on:click={() => pick('polls')}>Polls{whole ? ` (${openPolls})` : ''}</button>
+			<button role="tab" title="Questions about what will happen, scored on a leaderboard" aria-selected={tab === 'forecasts'} on:click={() => pick('forecasts')}>Forecasts{whole ? ` (${openQuestions})` : ''}</button>
 		</div>
 		{#if tab === 'posts' && canPost && !writing}<button title="Write a post for the forum" type="button" class="p-btn primary small" on:click={() => (writing = true)}>New post</button>{/if}
 		{#if tab === 'polls' && !askingPoll}<button title="Ask a poll" type="button" class="p-btn primary small" on:click={() => (askingPoll = true)}>New poll</button>{/if}
-		{#if tab === 'forecasts' && canAskQuestion && !askingQuestion}<button title="Ask a yes-or-no question for people to forecast" type="button" class="p-btn primary small" on:click={() => (askingQuestion = true)}>Ask a question</button>{/if}
+		{#if whole && tab === 'forecasts' && canAskQuestion && !askingQuestion}<button title="Ask a yes-or-no question for people to forecast" type="button" class="p-btn primary small" on:click={() => (askingQuestion = true)}>Ask a question</button>{/if}
 	</div>
 
 	{#if tab === 'polls'}
 		<Polls bind:asking={askingPoll} />
 	{:else if tab === 'forecasts'}
-		<Forecasts bind:asking={askingQuestion} />
+		<Forecasts bind:asking={askingQuestion} roundsOnly={!whole} />
 	{:else}
 	{#if writing}
 		<PostForm on:save={publish} on:cancel={() => (writing = false)} />
@@ -109,7 +107,6 @@
 		{/each}
 	</ul>
 	{/if}
-	{/if}
 </div>
 
 <style>
@@ -122,6 +119,7 @@
 	.bar { display: flex; align-items: center; gap: 16px; border-bottom: 1px solid var(--maia-border); margin-bottom: 20px; }
 	.bar .p-tabs { flex: 1; min-width: 0; border-bottom: 0; margin-bottom: 0; }
 	.bar > .p-btn { flex: none; }
+	.bar button:disabled { opacity: 0.4; cursor: not-allowed; }
 	/* On a phone the three tabs need the whole row, so the action sits on its own line above them. */
 	@media (max-width: 560px) {
 		.bar { flex-wrap: wrap-reverse; justify-content: flex-end; row-gap: 8px; }

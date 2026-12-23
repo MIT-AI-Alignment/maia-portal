@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ROUNDS, answerOf, dayNumberOf, entrants, placeOf, points, progress, roundBoard, roundsDue, sealed, show, valueAt } from '../src/lib/portal/rounds.ts';
-import { QUESTIONS_2027 } from '../src/lib/portal/rounds/2027.ts';
+import { QUESTIONS } from '../src/lib/portal/rounds/welcome-2027.ts';
+import { density, scoreChance, scoreRange, signed } from '../src/lib/portal/scoring.ts';
 import { ACTIONS } from '../src/lib/portal/actions.ts';
 import { dues } from '../src/lib/portal/home.ts';
 import { notOpen } from '../src/lib/portal/opening.ts';
@@ -12,38 +13,60 @@ const linear = { kind: 'number', min: 0, max: 100 };
 const yes = { id: 'y', round: '2027', outcome: true, resolvedAt: '2027-03-01' };
 const number = { id: 'n', round: '2027', ask: linear, answer: 50, resolvedAt: '2027-06-01' };
 
-test('a question is worth 0 to 100 whatever its kind, and knowing nothing averages 75', () => {
-	assert.equal(points(yes, { p: 0.5 }), 75);
-	assert.equal(Math.round(points(yes, { p: 0.9 })), 99);
-	assert.equal(Math.round(points({ ...yes, outcome: false }, { p: 0.9 })), 19);
-	assert.equal(points(number, { p: 50, low: 50, high: 50 }), 100);
-	let total = 0;
-	for (let answer = 0; answer <= 100; answer++) total += points({ ...number, answer }, { p: 50, low: 10, high: 90 });
-	assert.ok(Math.abs(total / 101 - 75) < 1, String(total / 101));
-	assert.equal(points({ ...number, answer: 100 }, { p: 0, low: 0, high: 0 }), 0);
+const places = [[0.1, 0.5, 0.9], [0.3, 0.5, 0.7], [0.2, 0.25, 0.6], [0.4, 0.4, 0.8], [0.02, 0.3, 0.6], [0.6, 0.6, 0.75], [0.3, 0.8, 0.95]];
+const every = Array.from({ length: 2001 }, (_, i) => i / 2000);
+
+test('the default earns exactly 0, and a question earns 10 at most', () => {
+	assert.equal(points(yes, { p: 0.5 }), 0);
+	assert.equal(points(yes, { p: 1 }), 10);
+	assert.equal(points({ ...yes, outcome: false }, { p: 1 }), -30);
+	for (const x of every) assert.ok(Math.abs(scoreRange(0.1, 0.5, 0.9, x)) < 1e-6, String(x));
+	for (const set of [...places, [0.5, 0.5, 0.5], [0, 0, 0], [1, 1, 1], [0, 0.05, 0.05]]) for (const x of every) {
+		const s = scoreRange(...set, x);
+		assert.ok(s <= 10 && s >= -20 - 1e-9, `${set} at ${x}: ${s}`);
+	}
+	assert.ok(points(number, { p: 50, low: 40, high: 60 }) > 5);
+	assert.ok(points({ ...number, answer: 95 }, { p: 50, low: 40, high: 60 }) < -15);
+	assert.deepEqual([3.44, -12, 0, -0.01].map(signed), ['+3.4', '−12.0', '0.0', '0.0']);
 });
 
-test('stating the range you believe scores best', () => {
-	// The truth is even over 20 to 80, so the honest range is 26 to 74.
-	const average = (low, p, high) => { let sum = 0; for (let i = 0; i <= 600; i++) sum += points({ ...number, answer: 20 + i / 10 }, { p, low, high }); return sum / 601; };
-	const honest = average(26, 50, 74);
-	for (const [low, p, high] of [[45, 50, 55], [0, 50, 100], [26, 40, 74], [26, 50, 60]]) assert.ok(average(low, p, high) < honest);
+test('a density sums to 1 with 10% on each side of the interval, and nothing jumps', () => {
+	for (const [low, best, high] of places) {
+		const sum = test => every.slice(1).reduce((total, x) => (test(x - 1 / 4000) ? total + density(low, best, high, x - 1 / 4000) / 2000 : total), 0);
+		assert.ok(Math.abs(sum(() => true) - 1) < 0.002, `${[low, best, high]}`);
+		if (low >= 0.1) assert.ok(Math.abs(sum(x => x < low) - 0.1) < 0.008, `${[low, best, high]} low`);
+		if (high <= 0.9) assert.ok(Math.abs(sum(x => x > high) - 0.1) < 0.008, `${[low, best, high]} high`);
+		for (let i = 1; i < every.length; i++) assert.ok(Math.abs(scoreRange(low, best, high, every[i]) - scoreRange(low, best, high, every[i - 1])) < 0.5);
+	}
+	for (let low = 0; low < 0.5; low += 0.001) assert.ok(Math.abs(scoreRange(low, 0.5, 0.8, 0.45) - scoreRange(low + 0.001, 0.5, 0.8, 0.45)) < 0.5, String(low));
+});
+
+test('stating what you believe scores best on average', () => {
+	const belief = [0.3, 0.45, 0.7];
+	const average = said => every.reduce((sum, x) => sum + density(...belief, x) * scoreRange(...said, x), 0) / every.length;
+	const honest = average(belief);
+	assert.ok(honest > 0);
+	for (const said of [[0.4, 0.45, 0.5], [0.1, 0.45, 0.9], [0.3, 0.6, 0.7], [0.2, 0.35, 0.6], [0.1, 0.5, 0.9]]) assert.ok(average(said) < honest, String(said));
+	const chance = p => 0.7 * scoreChance(p, true) + 0.3 * scoreChance(p, false);
+	for (const p of [0.5, 0.6, 0.8, 0.99]) assert.ok(chance(p) < chance(0.7));
 });
 
 test('answers past the end of a scale count as the end, and scales read back', () => {
-	assert.equal(points({ ...number, answer: 400 }, { p: 100, low: 100, high: 100 }), 100);
-	for (const q of QUESTIONS_2027.filter(q => q.ask)) {
+	assert.equal(points({ ...number, answer: 400 }, { p: 100, low: 100, high: 100 }), 10);
+	for (const q of QUESTIONS.filter(q => q.ask)) {
 		assert.ok(q.ask.min < q.ask.max && (!q.ask.log || q.ask.min > 0), q.id);
 		assert.equal(valueAt(q.ask, 0), q.ask.min);
 		assert.equal(valueAt(q.ask, 1), q.ask.max);
 		const middle = valueAt(q.ask, 0.5);
 		assert.ok(Math.abs(placeOf(q.ask, middle) - 0.5) < 0.13, q.id);
 	}
-	const ipo = QUESTIONS_2027.find(q => q.id === '2027-openai-ipo');
+	const ipo = { ask: { kind: 'date', min: dayNumberOf('2027-01-08'), max: dayNumberOf('2028-01-01'), over: 'Not in 2027' } };
 	assert.equal(show(ipo.ask, dayNumberOf('2027-04-12')), 'Apr 12');
 	assert.equal(show(ipo.ask, ipo.ask.max), 'Not in 2027');
 	assert.equal(answerOf({ ...ipo, answer: dayNumberOf('2027-04-12') }), 'Apr 12');
-	assert.equal(new Set(QUESTIONS_2027.map(q => q.id)).size, QUESTIONS_2027.length);
+	assert.equal(QUESTIONS.length, 10);
+	assert.ok(QUESTIONS.every(q => q.settles === '2027-03-31' && q.closes === ROUNDS[0].closes && q.round === ROUNDS[0].id));
+	assert.equal(new Set(QUESTIONS.map(q => q.id)).size, QUESTIONS.length);
 });
 
 test('the board ranks only people who answered everything, and remembers where they stood', () => {
@@ -55,42 +78,42 @@ test('the board ranks only people who answered everything, and remembers where t
 	assert.deepEqual(roundBoard('2027', [yes, { ...number, answer: undefined, resolvedAt: undefined }], forecasts)[0].each[1], undefined);
 });
 
-test('answering, hiding others until it closes, and settling', () => {
+test('answering, hiding others until the answer is known, and settling', () => {
 	const d = seed(), member = d.people.find(p => p.role === 'member'), exec = d.people.find(p => p.role === 'exec');
 	const at = now => (me, data = d) => ({ d: data, me, uid: () => 'x', now: () => now });
 	const open = at('2026-12-23T12:00:00.000Z'), late = at('2027-01-09T12:00:00.000Z');
-	const q = d.questions.find(one => one.id === '2027-aisf');
+	const q = d.questions.find(one => one.id === 'w27-metr');
 	assert.equal(ACTIONS.placeForecast(open(member), q.id, 400), undefined);
 	const placed = ACTIONS.placeForecast(open(member), q.id, 5000, 300, 200).forecasts.at(-1);
-	assert.deepEqual([placed.low, placed.p, placed.high], [300, 1200, 1200]);
+	assert.deepEqual([placed.low, placed.p, placed.high], [300, 640, 640]);
 	assert.equal(typeof ACTIONS.placeForecast(late(member), q.id, 400, 300, 500), 'string');
 
-	const hidden = sealed(d.questions, d.forecasts, member.id, Date.parse('2026-12-23')).filter(f => f.questionId === q.id);
+	const hidden = sealed(d.questions, d.forecasts, member.id).filter(f => f.questionId === q.id);
 	assert.ok(hidden.some(f => f.sealed) && hidden.every(f => f.personId === member.id || (f.p === 0 && f.low === undefined && f.high === undefined)));
-	assert.ok(sealed(d.questions, d.forecasts, member.id, Date.parse('2027-01-09')).every(f => !f.sealed));
 	assert.equal(view(d, member).forecasts.length, d.forecasts.length);
 
 	assert.equal(ACTIONS.resolveQuestion(late(member), q.id, 380), undefined);
 	assert.equal(ACTIONS.resolveQuestion(late(exec), q.id, true), undefined);
 	const done = ACTIONS.resolveQuestion(late(exec), q.id, 380);
 	assert.equal(done.questions.find(one => one.id === q.id).answer, 380);
+	assert.ok(sealed(done.questions, d.forecasts, member.id).filter(f => f.questionId === q.id).every(f => !f.sealed), 'shown once it has its answer');
 	assert.equal(ACTIONS.placeForecast(open(member, done), q.id, 400, 300, 500), undefined);
 	const back = ACTIONS.resolveQuestion(late(exec, done), q.id, null).questions.find(one => one.id === q.id);
 	assert.equal(back.answer, undefined);
 	assert.equal(back.resolvedAt, undefined);
 
-	const round = { id: '2027', name: '2027', closes: q.closes };
+	const round = ROUNDS[0];
 	assert.equal(progress(d, exec, round, new Date('2027-01-09')), undefined);
 	assert.equal(roundsDue(d, exec, new Date('2026-12-23')).length, 1);
 	assert.equal(roundsDue({ ...d, forecasts: [] }, exec, new Date('2027-01-09')).length, 0);
 });
 
-test('fellows and members have the rounds, and the rest of the forum stays closed to them', () => {
+test('everyone has the rounds, and posts are closed to all', () => {
 	for (const role of ['fellow', 'member']) {
 		assert.ok(!notOpen(role, '/portal/forum/') && !notOpen(role, '/portal/forum'));
 		for (const path of ['/portal/forum/some-post/', '/portal/people/', '/portal/meet/']) assert.ok(notOpen(role, path), `${role} ${path}`);
 	}
-	for (const path of ['/portal/forum/some-post/', '/portal/people/']) assert.ok(!notOpen('organizer', path));
+	for (const role of ['organizer', 'exec']) assert.ok(notOpen(role, '/portal/forum/some-post/') && !notOpen(role, '/portal/forum/') && !notOpen(role, '/portal/people/'));
 	const d = { ...seed(), forecasts: [] };
 	const now = new Date(Date.parse(ROUNDS[0].closes) - 864e5);
 	const person = d.people.find(p => p.role === 'fellow');

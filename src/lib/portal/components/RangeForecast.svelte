@@ -1,8 +1,10 @@
 <script lang="ts">
-	// Answers one question of a round. Yes or no: one slider. A number or a date: a best guess with a low and a high
-	// around it, on one track, or typed. Letting go saves it.
+	// Answers one question of a round. Yes or no: one slider. A number or a date: a best guess and an 80% confidence interval
+	// around it, on one track, or typed, with the density they stand for drawn above. Letting go saves it.
 	import { db, me, placeForecast } from '../store';
 	import { placeOf, show, valueAt } from '../rounds';
+	import { DEFAULT, scoreChance, signed } from '../scoring';
+	import DensityCurve from './DensityCurve.svelte';
 	import type { Question } from '../model';
 
 	export let question: Question;
@@ -11,7 +13,7 @@
 	$: ask = question.ask;
 	$: mine = $db.forecasts.find(f => f.questionId === question.id && f.personId === $me?.id);
 	/** Low, best guess and high, as places 0 to 1. A yes-or-no question uses the middle one alone. */
-	let at = [0.25, 0.5, 0.75];
+	let at = [...DEFAULT];
 	/** The exact values behind them, so a typed 137 stays 137. */
 	let values: number[] = [];
 	let held = false;
@@ -21,8 +23,8 @@
 			at = [0, saved?.p ?? 0.5, 0];
 			return;
 		}
-		values = saved ? [saved.low ?? saved.p, saved.p, saved.high ?? saved.p] : [0.25, 0.5, 0.75].map(place => valueAt(q.ask!, place));
-		at = values.map(value => placeOf(q.ask, value));
+		values = saved ? [saved.low ?? saved.p, saved.p, saved.high ?? saved.p] : DEFAULT.map(place => valueAt(q.ask!, place));
+		at = saved ? values.map(value => placeOf(q.ask, value)) : [...DEFAULT];
 	}
 
 	let problem = '';
@@ -60,8 +62,8 @@
 		}
 		box.value = String(values[index]);
 	}
-	const NAMES = ['Low', 'Best guess', 'High'];
-	const TIPS = ['You give it a 1 in 10 chance of coming in under this', 'As likely to come in above this as below it', 'You give it a 1 in 10 chance of coming in over this'];
+	const NAMES = ['80% CI, low', 'Best guess', '80% CI, high'];
+	const TIPS = ['The low end of your 80% confidence interval: a 10% chance the value is below this', 'The single most likely value', 'The high end of your 80% confidence interval: a 10% chance the value is above this'];
 	$: handles = ask ? [0, 2, 1] : [1];
 	$: spoken = (index: number) => (ask ? show(ask, values[index]) : `${Math.round(at[1] * 100)}%`);
 </script>
@@ -83,19 +85,20 @@
 	{:else}
 		<output class="p-num">{Math.round(at[1] * 100)}<span>%</span></output>
 	{/if}
-	<div class="track">
+	{#if ask}<DensityCurve {ask} {at} quiet={!mine && !held} />{/if}
+	<div class="track" class:under={ask}>
 		<span class="rail"></span>
 		<span class="band" style={ask ? `left: ${at[0] * 100}%; right: ${(1 - at[2]) * 100}%` : `left: -9px; right: ${(1 - at[1]) * 100}%`}></span>
 		{#each handles as index (index)}
 			<input
 				type="range" min="0" max={STEPS} step="1" value={Math.round(at[index] * STEPS)} class:best={index === 1}
 				aria-label="{ask ? NAMES[index] : 'Your probability'}: {question.title}" aria-valuetext={spoken(index)}
-				on:input={event => drag(index, event)} on:change={save}
+				on:input={event => drag(index, event)} on:change={save} on:click={() => { if (!mine) save(); }}
 			/>
 		{/each}
 	</div>
 	<div class="ends p-small p-muted">
-		{#if ask}<span>{show(ask, ask.min, false)}</span><span>{ask.over ?? show(ask, ask.max, false)}</span>{:else}<span>No</span><span>Yes</span>{/if}
+		{#if ask}<span>{show(ask, ask.min, false)}</span><span>{ask.over ?? show(ask, ask.max, false)}</span>{:else}<span title="What you score if the answer is no">No <b class="p-num">{signed(scoreChance(at[1], false))}</b></span><span title="What you score if the answer is yes">Yes <b class="p-num">{signed(scoreChance(at[1], true))}</b></span>{/if}
 	</div>
 	{#if problem}<p class="p-error" role="alert">{problem}</p>{/if}
 </div>
@@ -119,6 +122,9 @@
 	.unset :is(output, .box, strong) { color: var(--maia-muted); }
 
 	.track { position: relative; height: 28px; margin: 8px 9px 0; }
+	/* The curve's scale and the track's are the same, from the first pixel to the last. */
+	.track.under { margin-top: -7px; }
+	.answer :global(.curve) { margin-left: 9px; margin-right: 9px; }
 	.rail, .band { position: absolute; top: 11px; height: 6px; border-radius: 3px; pointer-events: none; }
 	.rail { left: -9px; right: -9px; background: var(--maia-border); }
 	.band { background: color-mix(in srgb, var(--maia-accent) 60%, var(--maia-border)); }
@@ -142,4 +148,5 @@
 	input[type='range']::-webkit-slider-thumb:active { cursor: grabbing; }
 	input[type='range']:focus-visible { outline: 2px solid var(--maia-accent); outline-offset: 1px; border-radius: 6px; }
 	.ends { display: flex; justify-content: space-between; }
+	.ends b { margin-left: 4px; font-weight: 600; color: var(--maia-ink); }
 </style>

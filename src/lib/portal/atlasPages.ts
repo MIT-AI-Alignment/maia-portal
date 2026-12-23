@@ -11,8 +11,9 @@ import { clock, dayKey, longDay, percent, shortDay, when, WEEKDAYS } from './for
 import { facilitated, fellowWeeks, involvement } from './history.ts';
 import { MEETINGS_PER_MONTH, isMeeting, lastMonths, monthRecord, seesMeetings } from './meetings.ts';
 import { CARD, PAIRINGS, audienceOf, can, currentWeek, directsAisf, isExample, pollOpen, roleLabel, runsOperations, standing, tally, type Cohort, type Database, type Person, type WeeklyForm } from './model.ts';
-import { notOpen, notOpenFor } from './opening.ts';
-import { ROUNDS, answerOf, entrants, inRound, loose, roundBoard, settled, show } from './rounds.ts';
+import { signed } from './scoring.ts';
+import { notOpen, wholeForum } from './opening.ts';
+import { ROUNDS, answerOf, forecasters, inRound, loose, roundBoard, settled, show } from './rounds.ts';
 import type { Promptness } from './promptness.ts';
 import { byPerson, spent, totals, type Usage } from './atlasUsage.ts';
 import { TOPICS } from './topics.ts';
@@ -299,8 +300,7 @@ export function recentActivity(ask: Ask): string {
  * own probability is given. */
 export function forum({ d, person, scope, origin, now, name }: Ask): string {
 	if (!inside(scope)) return ELSEWHERE;
-	// Fellows and members have the forecasting rounds only (opening.ts).
-	const all = !notOpenFor(person.role);
+	const all = wholeForum(person.role);
 	const who = nameIn(d);
 	const wanted = name?.trim().toLowerCase();
 	const about = (id: string) => ({ comments: d.comments.filter(c => c.postId === id), notes: d.annotations.filter(a => a.postId === id && a.note) });
@@ -327,12 +327,12 @@ export function forum({ d, person, scope, origin, now, name }: Ask): string {
 		const closed = Date.parse(round.closes) < now.getTime(), scored = asked.filter(settled).length;
 		const top = scored ? roundBoard(round.id, d.questions, d.forecasts).slice(0, 5) : [];
 		return [
-			`${round.name} round: ${asked.length} questions, everyone answers all of them. ${closed ? 'Closed' : 'Closes'} ${shortDay(round.closes)}. ${entrants(round.id, d.questions, d.forecasts).length} people have answered every one, ${scored} questions have their answer.`,
-			...shown.map(q => { const middle = closed ? median(d.forecasts.filter(f => f.questionId === q.id).map(f => f.p)) : undefined; return `- ${q.title} ${settled(q) ? `Answer: ${answerOf(q)}` : `Known by ${shortDay(q.settles ?? q.closes)}`}${middle === undefined ? '' : `, median ${show(q.ask, middle)}`}`; }),
-			...(top.length ? [`Leaders: ${top.map(row => `${row.rank}. ${who(row.personId)}, ${Math.round(row.points)} points`).join('; ')}.`] : [])
+			`${round.name} round: ${asked.length} questions, everyone answers all of them. ${closed ? 'Closed' : 'Closes'} ${shortDay(round.closes)}. ${forecasters(round.id, d.questions, d.forecasts).length} people have started, ${scored} questions have their answer.`,
+			...shown.map(q => { const middle = settled(q) ? median(d.forecasts.filter(f => f.questionId === q.id).map(f => f.p)) : undefined; return `- ${q.title} ${settled(q) ? `Answer: ${answerOf(q)}` : `Known by ${shortDay(q.settles ?? q.closes)}`}${middle === undefined ? '' : `, median ${show(q.ask, middle)}`}`; }),
+			...(top.length ? [`Leaders: ${top.map(row => `${row.rank}. ${who(row.personId)}, ${signed(row.points)} points`).join('; ')}.`] : [])
 		];
 	});
-	if (!all) return ['Posts, polls and members’ own questions are not open to them yet. Forecasting rounds are.', ...rounds, `Page: ${origin}/portal/forum/?tab=forecasts`].join('\n');
+	if (!all) return ['Posts, polls and members’ own questions are not open yet. Forecasting rounds are.', ...rounds, `Page: ${origin}/portal/forum/?tab=forecasts`].join('\n');
 	const posts = d.posts.filter(p => fits(p.title)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 	return [
 		`Posts: ${posts.length}`, ...posts.slice(0, 15).map(p => `- ${p.title}, by ${who(p.authorId)}, ${shortDay(p.createdAt)}, ${about(p.id).comments.length} comments. ${origin}/portal/forum/${p.id}/`),

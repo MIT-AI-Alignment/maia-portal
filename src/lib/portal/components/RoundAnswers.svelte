@@ -1,11 +1,12 @@
 <script lang="ts">
-	// What everyone said on one question of a closed round: each person's photo at their best guess, your own
-	// range under it, and the answer once it is known.
+	// One question of a closed round. Until it has its answer: what you said. After that, everyone's photo at their best
+	// guess, your own 80% interval under it, and the answer.
 	import Avatar from './Avatar.svelte';
 	import { db, me, peopleById } from '../store';
 	import { profile } from '../profile';
 	import { median } from '../brier';
 	import { answerOf, placeOf, points, settled, show } from '../rounds';
+	import { signed } from '../scoring';
 	import type { Question } from '../model';
 
 	export let question: Question;
@@ -16,7 +17,7 @@
 	$: ask = question.ask;
 	$: known = settled(question);
 	$: answer = known ? (ask ? placeOf(ask, question.answer!) : question.outcome ? 1 : 0) : 0;
-	$: given = $db.forecasts.filter(f => f.questionId === question.id && people.includes(f.personId));
+	$: given = $db.forecasts.filter(f => f.questionId === question.id && (known ? people.includes(f.personId) && !f.sealed : f.personId === $me?.id));
 	$: mine = given.find(f => f.personId === $me?.id);
 	$: middle = median(given.map(f => f.p));
 	const SIZE = 24;
@@ -43,14 +44,14 @@
 	<div class="faces">
 		{#each faces as face (face.id)}
 			{@const name = $peopleById.get(face.id)?.name ?? 'Someone'}
-			<button type="button" class:me={face.id === $me?.id} style="left: {face.x}px; bottom: {face.level * 21}px" title="{name}: {said(face.f)}{known ? `, ${Math.round(points(question, face.f))} points` : ''}" aria-label="{name}: {said(face.f)}" on:click|stopPropagation={event => open(event, face.id)}>
+			<button type="button" class:me={face.id === $me?.id} style="left: {face.x}px; bottom: {face.level * 21}px" title="{name}: {said(face.f)}{known ? `, ${signed(points(question, face.f))} points` : ''}" aria-label="{name}: {said(face.f)}" on:click|stopPropagation={event => open(event, face.id)}>
 				<Avatar small id={face.id} {name} />
 			</button>
 		{/each}
 		{#if known}<span class="mark" style="left: {answer * (width - SIZE) + SIZE / 2}px"></span>{/if}
 	</div>
 	<div class="line">
-		{#if mine && ask}<span class="mine" style="left: {placeOf(ask, mine.low ?? mine.p) * (width - SIZE) + SIZE / 2}px; width: {Math.max(4, (placeOf(ask, mine.high ?? mine.p) - placeOf(ask, mine.low ?? mine.p)) * (width - SIZE))}px" title="Your range"></span>{/if}
+		{#if mine && ask}<span class="mine" style="left: {placeOf(ask, mine.low ?? mine.p) * (width - SIZE) + SIZE / 2}px; width: {Math.max(4, (placeOf(ask, mine.high ?? mine.p) - placeOf(ask, mine.low ?? mine.p)) * (width - SIZE))}px" title="Your 80% confidence interval"></span>{/if}
 	</div>
 	<div class="ends p-small p-muted">
 		{#if ask}<span>{show(ask, ask.min, false)}</span><span>{ask.over ?? show(ask, ask.max, false)}</span>{:else}<span>No</span><span>Yes</span>{/if}
@@ -58,9 +59,9 @@
 </div>
 <dl class="p-small">
 	{#if known}<div class="is"><dt>Answer</dt><dd class="p-num">{answerOf(question)}</dd></div>{/if}
-	{#if middle !== undefined}<div><dt>Median</dt><dd class="p-num">{show(ask, middle)}</dd></div>{/if}
+	{#if known && middle !== undefined}<div><dt>Median</dt><dd class="p-num">{show(ask, middle)}</dd></div>{/if}
 	{#if mine}<div><dt>You</dt><dd class="p-num">{said(mine)}</dd></div>{/if}
-	{#if mine && known}<div><dt>Points</dt><dd class="p-num">{Math.round(points(question, mine))}</dd></div>{/if}
+	{#if mine && known}<div><dt>Points</dt><dd class="p-num">{signed(points(question, mine))}</dd></div>{/if}
 </dl>
 
 <style>

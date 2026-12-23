@@ -1,6 +1,6 @@
 <script lang="ts">
-	// One forecasting round. While it is open: every question to answer, how far you are and who is in. Once it has
-	// closed: the board, then each question with what everyone said.
+	// One forecasting round. Until its first answer is known: every question to answer, how far you are and who the
+	// forecasters are, never what they said. After that: the board, then each question.
 	import { onMount } from 'svelte';
 	import { flip } from 'svelte/animate';
 	import { cubicOut } from 'svelte/easing';
@@ -14,7 +14,8 @@
 	import { shortDay } from '$lib/portal/format';
 	import RoundRules from './RoundRules.svelte';
 	import { can, type Question } from '$lib/portal/model';
-	import { answerOf, dayKeyOf, dayNumberOf, entrants, inRound, roundBoard, settled, type Round } from '$lib/portal/rounds';
+	import { answerOf, dayKeyOf, dayNumberOf, entrants, forecasters, inRound, roundBoard, settled, type Round } from '$lib/portal/rounds';
+	import { signed } from '$lib/portal/scoring';
 	import { db, me, peopleById, resolveQuestion } from '$lib/portal/store';
 
 	export let round: Round;
@@ -26,8 +27,9 @@
 	$: done = new Set($db.forecasts.filter(f => f.personId === person.id).map(f => f.questionId));
 	$: answered = asked.filter(q => done.has(q.id)).length;
 	$: inAll = entrants(round.id, $db.questions, $db.forecasts);
-	$: started = new Set($db.forecasts.filter(f => asked.some(q => q.id === f.questionId)).map(f => f.personId)).size - inAll.length;
+	$: started = forecasters(round.id, $db.questions, $db.forecasts);
 	$: known = asked.filter(settled);
+	$: ranked = closed && known.length > 0;
 	$: next = asked.filter(q => !settled(q) && q.settles).map(q => q.settles!).sort()[0];
 	$: board = roundBoard(round.id, $db.questions, $db.forecasts);
 	// Settled questions first, latest on top, then by the day each answer is due.
@@ -50,7 +52,9 @@
 	});
 	$: latest = known.map(q => q.resolvedAt ?? '').sort().at(-1);
 	$: rows = moved ? board : [...board].sort((a, b) => a.before.rank - b.before.rank || b.before.points - a.before.points);
-	const shown = (row: (typeof board)[number], f: number) => Math.round(row.before.points + (row.points - row.before.points) * f);
+	const shown = (row: (typeof board)[number], f: number) => signed(row.before.points + (row.points - row.before.points) * f);
+	// A question's bar grows up from the zero line for points earned and down for points lost, each side on its own scale.
+	const bar = (value: number) => (value >= 0 ? `bottom: 40%; height: ${Math.max(3, value * 6)}%` : `top: 60%; height: ${Math.min(40, Math.max(3, (-value / 30) * 40))}%`);
 	/** How many places someone moved with the latest answers. */
 	const change = (row: (typeof board)[number]) => (known.length > 0 && known.some(q => q.resolvedAt !== latest) ? row.before.rank - row.rank : 0);
 	const nameOf = (id: string) => $peopleById.get(id)?.name ?? 'Someone';
@@ -65,11 +69,12 @@
 	const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' });
 </script>
 
-{#if closed}
+<h2 class="name-of">{round.name}</h2>
+{#if ranked}
 	<section class="p-card board">
 		<header>
 			<h2>Leaderboard</h2>
-			<button title="Show or hide how points are worked out" type="button" class="p-link p-small" aria-expanded={explain} on:click={() => (explain = !explain)}>{explain ? 'Hide scoring' : 'How it is scored'}</button>
+			<button title="Show or hide how points are worked out" type="button" class="p-link p-small" aria-expanded={explain} on:click={() => (explain = !explain)}>{explain ? 'Hide scoring details' : 'Scoring details'}</button>
 		</header>
 		{#if explain}<div class="p-pad"><RoundRules /></div>{/if}
 		<p class="p-small p-muted so">{known.length} of {asked.length} answers are in{#if next}, and the next is due by {shortDay(next)}{/if}.</p>
@@ -83,12 +88,12 @@
 					<span class="cells">
 						{#each row.each as value, index}
 							{@const fresh = asked[index].resolvedAt === latest}
-							<button type="button" class:open={value === undefined} title="{asked[index].title} {value === undefined ? 'No answer yet' : `${answerOf(asked[index])}, ${Math.round(value)} points`}" aria-label="{asked[index].title} {value === undefined ? 'No answer yet' : `${Math.round(value)} points`}" on:click={() => go(asked[index].id)}>
-								{#if value !== undefined}<i style="height: {Math.max(4, value * (fresh ? $fill : 1))}%"></i>{/if}
+							<button type="button" class:open={value === undefined} title="{asked[index].title} {value === undefined ? 'No answer yet' : `${answerOf(asked[index])}, ${signed(value)} points`}" aria-label="{asked[index].title} {value === undefined ? 'No answer yet' : `${signed(value)} points`}" on:click={() => go(asked[index].id)}>
+								{#if value !== undefined}<i class:lost={value < 0} style={bar(value * (fresh ? $fill : 1))}></i>{/if}
 							</button>
 						{/each}
 					</span>
-					<strong class="p-num points">{known.length ? shown(row, $fill).toLocaleString('en-US') : ''}</strong>
+					<strong class="p-num points">{known.length ? shown(row, $fill) : ''}</strong>
 				</li>
 			{:else}
 				<li class="none p-muted">Nobody answered every question in time.</li>
@@ -97,7 +102,7 @@
 	</section>
 {/if}
 
-<div class={closed ? 'after' : 'p-grid two'}>
+<div class={ranked ? 'after' : 'p-grid two'}>
 	<div class="p-stack questions">
 		{#each listed as question (question.id)}
 			<article class="p-card" id={question.id}>
@@ -132,7 +137,7 @@
 		{/each}
 	</div>
 
-	{#if !closed}
+	{#if !ranked}
 		<div class="p-stack side">
 			<section class="p-card">
 				<div class="p-pad">
@@ -140,17 +145,16 @@
 					<div class="steps">
 						{#each asked as question}<button type="button" class:on={done.has(question.id)} title={question.title} aria-label="{question.title} {done.has(question.id) ? 'Answered' : 'Not answered'}" on:click={() => go(question.id)}></button>{/each}
 					</div>
-					<p class="p-small p-muted">{answered === asked.length ? `You are in. Change any answer until ${shortDay(round.closes)}.` : `Answer every question by ${shortDay(round.closes)} to be on the leaderboard.`}</p>
-					<button title="Show or hide how points are worked out" type="button" class="p-link p-small rules" aria-expanded={explain} on:click={() => (explain = !explain)}>{explain ? 'Hide scoring' : 'How it is scored'}</button>
+					<p class="p-small p-muted">{closed ? `Answers closed ${shortDay(round.closes)}. ${next ? `Scores come in on ${shortDay(next)}.` : ''}` : answered === asked.length ? `Change any answer until ${shortDay(round.closes)}.` : `Answer all ${asked.length} by ${shortDay(round.closes)} to be ranked. They are scored on ${next ? shortDay(next) : 'the day they settle'}.`}</p>
+					<button title="Show or hide how points are worked out" type="button" class="p-link p-small rules" aria-expanded={explain} on:click={() => (explain = !explain)}>{explain ? 'Hide scoring details' : 'Scoring details'}</button>
 					{#if explain}<RoundRules />{/if}
 				</div>
 			</section>
 			<section class="p-card">
-				<header><h2>Who’s in</h2><span class="p-num p-muted">{inAll.length}</span></header>
+				<header><h2>Forecasters</h2><span class="p-num p-muted">{started.length}</span></header>
 				<div class="p-pad who">
-					<Faces ids={inAll} />
-					{#if !inAll.length}<span class="p-muted">Nobody has answered every question yet.</span>{/if}
-					{#if started > 0}<span class="p-small p-muted more">{started} more {started === 1 ? 'has' : 'have'} started.</span>{/if}
+					<Faces ids={started} />
+					{#if !started.length}<span class="p-muted">Nobody has started yet.</span>{/if}
 				</div>
 			</section>
 		</div>
@@ -158,6 +162,7 @@
 </div>
 
 <style>
+	.name-of { margin: 4px 0 16px; font-size: 24px; font-weight: 600; text-transform: none; letter-spacing: -0.01em; }
 	h3 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.35; text-transform: none; letter-spacing: 0; }
 	article { scroll-margin-top: 72px; }
 	.detail { margin: 6px 0 0; max-width: 70ch; }
@@ -179,7 +184,6 @@
 	.steps + p { margin: 0; }
 	.rules { margin: 8px 0; }
 	.who { display: flex; flex-wrap: wrap; gap: 6px; }
-	.more { flex-basis: 100%; }
 
 	.board { margin-bottom: 20px; }
 	.so { margin: 0; padding: 12px 16px 4px; }
@@ -200,7 +204,9 @@
 	.cells button { position: relative; flex: 1; min-width: 0; padding: 0; border: 0; border-radius: 3px; overflow: hidden; cursor: pointer; background: color-mix(in srgb, var(--maia-accent) 16%, var(--maia-card)); }
 	.cells button.open { background: color-mix(in srgb, var(--maia-border) 60%, transparent); }
 	.cells button:hover { outline: 1px solid var(--maia-ink); }
-	.cells i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--maia-accent); }
+	.cells button:not(.open)::after { content: ''; position: absolute; left: 0; right: 0; top: 60%; height: 1px; background: color-mix(in srgb, var(--maia-ink) 35%, transparent); }
+	.cells i { position: absolute; left: 0; right: 0; background: var(--maia-accent); }
+	.cells i.lost { background: var(--p-bad); }
 	@media (min-width: 1100px) { .after .questions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; } }
 	@media (max-width: 900px) { .side { position: static; grid-row: 1; } }
 	@media (max-width: 640px) {

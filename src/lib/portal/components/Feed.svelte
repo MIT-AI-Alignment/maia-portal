@@ -154,8 +154,8 @@
 				<li class="p-card">
 					<div class="words">
 						<div class="kind"><i class="fa-solid fa-chart-line" aria-hidden="true"></i><span>Forecasts</span><time datetime={entry.at}>{ago(entry.at)}</time></div>
-						<h3><a href="/portal/forum/?tab=forecasts&set={entry.round.id}" title="Open the questions">{entry.round.name} forecasts</a></h3>
-						<p>{entry.total} questions about the year, from OpenAI’s IPO to the Millennium Prize Problems. Answer all of them by {shortDay(entry.round.closes)} to be on the leaderboard.</p>
+						<h3><a href="/portal/forum/?tab=forecasts&set={entry.round.id}" title="Open the questions">{entry.round.name}</a></h3>
+						<p>{entry.total} forecasts for the end of March, from OpenAI’s IPO to the Millennium Prize Problems. Answer all of them by {shortDay(entry.round.closes)} to be ranked.</p>
 						<div class="acts"><a class="p-btn {entry.done < entry.total ? 'primary' : ''}" href="/portal/forum/?tab=forecasts&set={entry.round.id}" title="Open the questions">{entry.done === entry.total ? 'Change answers' : 'Forecast'}</a><span class="said">{entry.done} of {entry.total} answered</span></div>
 					</div>
 				</li>

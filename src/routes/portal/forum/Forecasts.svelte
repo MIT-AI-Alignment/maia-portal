@@ -80,7 +80,7 @@
 
 	{#if roundsOnly ? rounds.length > 1 : rounds.length}
 		<div class="sets" role="tablist">
-			{#each rounds as one (one.id)}<button role="tab" type="button" title="The set everyone answers in full" aria-selected={round?.id === one.id} on:click={() => pick(one.id)}>{one.name}{left(one.id, $db)}</button>{/each}
+			{#each rounds as one (one.id)}<button role="tab" type="button" title="A set everyone answers in full" aria-selected={round?.id === one.id} on:click={() => pick(one.id)}>{one.name}{left(one.id, $db)}</button>{/each}
 			{#if !roundsOnly}<button role="tab" type="button" title="Yes-or-no questions members ask" aria-selected={!round} on:click={() => pick('open')}>Members’ questions ({open.length})</button>{/if}
 		</div>
 	{/if}

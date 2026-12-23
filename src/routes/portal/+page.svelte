@@ -11,7 +11,7 @@
 	import type { PortalEvent } from '$lib/portal/model';
 	import { AUDIENCE_LABEL, scheduleFor } from '$lib/portal/schedule';
 	import { day, dayKey, dayNumber, longDay, relativeDay, placeName, shortDay, time } from '$lib/portal/format';
-	import { notOpen, notOpenFor } from '$lib/portal/opening';
+	import { notOpen, wholeForum } from '$lib/portal/opening';
 	import { isMeeting } from '$lib/portal/meetings';
 	import { rsvpHost } from '$lib/portal/events';
 	import Feed from '$lib/portal/components/Feed.svelte';
@@ -33,7 +33,7 @@
 
 	$: person = $me!;
 	$: schedule = scheduleFor($db, person, data.calendar);
-	$: forum = !notOpenFor(person.role);
+	$: forum = wholeForum(person.role);
 
 	// Waiting on you has its own list at the top, so only forecasts and polls that close soon are on the line.
 	$: waiting = notices($db, person).filter(item => !notOpen(person.role, item.href.split(/[?#]/)[0]));
