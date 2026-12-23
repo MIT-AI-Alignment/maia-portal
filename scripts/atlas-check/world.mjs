@@ -35,7 +35,8 @@ function slack(method, body) {
 		case 'conversations.info': return { ok: true, channel: { id: body.channel, name: channel.name, is_private: channel.private } };
 		case 'conversations.list': return { ok: true, channels: [...channels.values()].filter(c => c.name).map(c => ({ name: c.name })) };
 		case 'conversations.history': return { ok: true, messages: channel.messages.filter(m => (!m.thread_ts || m.thread_ts === m.ts) && (!body.latest || m.ts < body.latest) && (!body.oldest || m.ts > body.oldest)).slice(-Number(body.limit ?? 100)).reverse() };
-		case 'conversations.replies': return { ok: true, messages: channel.messages.filter(m => m.ts === body.ts || m.thread_ts === body.ts) };
+		// Oldest first and in pages, as Slack gives a thread.
+		case 'conversations.replies': { const all = channel.messages.filter(m => m.ts === body.ts || m.thread_ts === body.ts), from = Number(body.cursor ?? 0), to = from + Number(body.limit ?? 100); return { ok: true, messages: all.slice(from, to), ...(to < all.length ? { response_metadata: { next_cursor: String(to) } } : {}) }; }
 		case 'chat.postMessage': { const message = { type: 'message', user: ATLAS, bot_id: 'BATLAS', text: body.text, ts: stamp(), ...(body.thread_ts ? { thread_ts: body.thread_ts } : {}), ...(body.blocks ? { blocks: JSON.parse(body.blocks) } : {}) }; channel.messages.push(message); return { ok: true, ts: message.ts }; }
 		case 'chat.update': { const message = find(); Object.assign(message, { text: body.text, blocks: JSON.parse(body.blocks) }); return { ok: true }; }
 		case 'chat.getPermalink': return { ok: true, permalink: `https://maia.slack.com/archives/${body.channel}/p${body.message_ts.replace('.', '')}` };
