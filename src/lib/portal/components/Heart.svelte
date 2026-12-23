@@ -27,10 +27,10 @@
 	const FACES = 3;
 	const SHAPE = 'M12 20.4C5.6 15.9 3 12.7 3 9.1 3 6.3 5.1 4.2 7.7 4.2c1.8 0 3.3 1 4.3 2.6 1-1.6 2.5-2.6 4.3-2.6 2.6 0 4.7 2.1 4.7 4.9 0 3.6-2.6 6.8-9 11.3z';
 
-	// The sparks fly only when this person has just pressed it, never as a page opens.
-	let popped = 0;
+	// It swells only when this person has just pressed it, never as a page opens.
+	let popped = false;
 	function press() {
-		popped = mine ? 0 : popped + 1;
+		popped = !mine;
 		if (project && item) heartPulse(project.id, item.due);
 		else heart(on);
 	}
@@ -65,7 +65,6 @@
 	{:else}
 		<button type="button" class="heart" class:on={mine} class:pop={mine && popped} aria-pressed={mine} aria-label="Heart this {what}" title={mine ? 'Take back your heart' : `Heart this ${what}`} on:click|stopPropagation={press}>
 			<span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={SHAPE} /></svg><span class="fill"></span></span>
-			{#if mine && popped}{#key popped}<span class="sparks" aria-hidden="true">{#each { length: 8 } as _, i}<i style:--i={i}></i>{/each}</span>{/key}{/if}
 		</button>
 	{/if}
 	{#if hearts.length && kind !== 'thanks'}
@@ -102,14 +101,9 @@
 	button.heart:active .glyph { scale: 0.84; }
 	@media (hover: hover) { button.heart:not(.on):hover { color: var(--via); } }
 
-	/* Pressed: it dips, swells past its size and settles, while a ring of sparks leaves it. */
-	.pop .glyph { animation: beat 460ms cubic-bezier(0.3, 0.7, 0.3, 1); }
-	@keyframes beat { 0% { scale: 0.7; } 38% { scale: 1.32; } 66% { scale: 0.93; } 100% { scale: 1; } }
-	.sparks { position: absolute; left: 50%; top: 50%; pointer-events: none; }
-	.sparks i { position: absolute; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: var(--via); opacity: 0; rotate: calc(var(--i) * 45deg + 22deg); animation: fly 520ms 70ms cubic-bezier(0.1, 0.7, 0.3, 1) both; }
-	.sparks i:nth-child(3n) { background: var(--from); }
-	.sparks i:nth-child(3n + 1) { background: var(--to); }
-	@keyframes fly { 0% { transform: translateY(-9px) scale(0.5); opacity: 0; } 15% { opacity: 1; } 55% { transform: translateY(-19px) scale(1); opacity: 1; } 100% { transform: translateY(-22px) scale(0); opacity: 0; } }
+	/* Pressed: it swells a little and settles. */
+	.pop .glyph { animation: beat 300ms ease-out; }
+	@keyframes beat { 0% { scale: 0.84; } 45% { scale: 1.16; } 100% { scale: 1; } }
 
 	.faces { position: relative; display: inline-flex; align-items: center; font-size: 13px; line-height: 1; color: var(--maia-muted); }
 	.faces::after { content: ''; position: absolute; inset: -10px -8px -10px -2px; }
@@ -125,5 +119,5 @@
 	}
 	.who ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 	.who li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; }
-	@media (prefers-reduced-motion: reduce) { .glyph, .fill { transition: none; } .pop .glyph { animation: none; } .sparks { display: none; } }
+	@media (prefers-reduced-motion: reduce) { .glyph, .fill { transition: none; } .pop .glyph { animation: none; } }
 </style>
