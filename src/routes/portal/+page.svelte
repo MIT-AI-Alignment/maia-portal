@@ -9,7 +9,7 @@
 	import type { PortalEvent } from '$lib/portal/model';
 	import { scheduleFor } from '$lib/portal/schedule';
 	import { dayNumber, longDay, monthShort, shortDay, time } from '$lib/portal/format';
-	import { insider, postsOpen, withoutLoose } from '$lib/portal/opening';
+	import { eventsOpen, insider, postsOpen, withoutLoose } from '$lib/portal/opening';
 	import { pulseEvents } from '$lib/portal/pulse';
 	import { isMeeting } from '$lib/portal/meetings';
 	import Feed from '$lib/portal/components/Feed.svelte';
@@ -27,7 +27,8 @@
 
 	// The next day Biweekly Briefs are due is on the list too, for everyone who sees projects, as on Events.
 	$: briefs = insider(person) ? pulseEvents($db.projects, person, now).slice(0, 1) : [];
-	$: stops = coming([...schedule, ...briefs].sort((a, b) => a.start.localeCompare(b.start)), dues(withoutLoose($db), person, [], forum, now).dated, now);
+	// Home is where people without the Events page see what is coming, so it lists more for them.
+	$: stops = coming([...schedule, ...briefs].sort((a, b) => a.start.localeCompare(b.start)), dues(withoutLoose($db), person, [], forum, now).dated, now, eventsOpen(person) ? 6 : 20);
 	// Checking in by code is for AISF sessions and member meetings, from an hour before until the end.
 	const codeOpen = (event: PortalEvent) => (event.source === 'aisf' || isMeeting(event)) && Date.parse(event.start) - 3600e3 <= now.getTime() && now.getTime() <= Date.parse(event.end ?? event.start);
 
@@ -63,7 +64,7 @@
 
 	<div class="home">
 		<section class="upcoming" aria-labelledby="upcoming-title">
-			<div class="top-line"><h2 id="upcoming-title">Upcoming</h2><a class="p-link p-small" href="/portal/events/">All events</a></div>
+			<div class="top-line"><h2 id="upcoming-title">Upcoming</h2>{#if eventsOpen(person)}<a class="p-link p-small" href="/portal/events/">All events</a>{/if}</div>
 			{#if stops.length}
 				<ul class="p-card p-list">
 					{#each stops as stop (stop.kind === 'event' ? stop.event.id : stop.due.href + stop.due.text)}
