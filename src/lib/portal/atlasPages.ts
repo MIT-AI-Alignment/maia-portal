@@ -327,12 +327,12 @@ export function forum({ d, person, scope, origin, now, name }: Ask): string {
 		const closed = Date.parse(round.closes) < now.getTime(), scored = asked.filter(settled).length;
 		const top = scored ? roundBoard(round.id, d.questions, d.forecasts).slice(0, 5) : [];
 		return [
-			`${round.name}, a set of forecasts: ${asked.length} questions, everyone answers all of them. ${closed ? `Closed ${shortDay(round.closes)}` : `Closes ${closing(round)}, and answers can be changed until then`}. ${forecasters(round.id, d.questions, d.forecasts).length} people have started, ${scored} questions have their answer.`,
+			`${round.name}, a forecast set: ${asked.length} questions, everyone answers all of them. ${closed ? `Closed ${shortDay(round.closes)}` : `Closes ${closing(round)}, and answers can be changed until this forecast set closes`}. ${forecasters(round.id, d.questions, d.forecasts).length} people have started, ${scored} questions have their answer.`,
 			...shown.map(q => `- ${q.title} ${settled(q) ? `Answer: ${answerOf(q)}` : `Known by ${shortDay(q.settles ?? q.closes)}`}`),
 			...(top.length ? [`Leaders: ${top.map(row => `${row.rank}. ${who(row.personId)}, ${signed(row.points)} points`).join('; ')}.`] : [])
 		];
 	});
-	if (!all) return ['Posts and polls are not open yet. Sets of forecasts are.', ...rounds, `Page: ${origin}/portal/forum/?tab=forecasts`].join('\n');
+	if (!all) return ['Posts and polls are not open yet. Forecast sets are.', ...rounds, `Page: ${origin}/portal/forum/?tab=forecasts`].join('\n');
 	const posts = d.posts.filter(p => fits(p.title)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 	return [
 		`Posts: ${posts.length}`, ...posts.slice(0, 15).map(p => `- ${p.title}, by ${who(p.authorId)}, ${shortDay(p.createdAt)}, ${about(p.id).comments.length} comments. ${origin}/portal/forum/${p.id}/`),

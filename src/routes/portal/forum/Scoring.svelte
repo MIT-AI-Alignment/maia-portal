@@ -13,24 +13,31 @@
 	{#if only !== 'number'}
 		<section>
 			<h3>Yes or no</h3>
+			<p>If {@html F.q} is the probability you gave to the outcome that happened, your score is</p>
 			{@html F.chance}
-			<p>{@html F.q} is the probability you gave to what happened. {@html F.chances}.</p>
+			<p>This is a rescaled Brier score. A forecast of 50% scores 0, full confidence in the right outcome scores {@html F.most}, and full confidence in the wrong one scores {@html F.worst}.</p>
 		</section>
 	{/if}
 	{#if only !== 'chance'}
 		<section>
 			<h3>Numbers</h3>
+			<p>Your median {@html F.m} and 80% confidence interval {@html F.interval} define a probability density {@html F.f} on the question’s scale, which is mapped to run from 0 to 1:</p>
+			{@html F.curve}
+			<p>The curve is two halves of normal curves, joined at {@html F.m}, where it peaks. The width of each half is proportional to its side of the interval, so if {@html F.b} is further from {@html F.m} than {@html F.a} is, the curve falls more slowly on the right. The constant {@html F.k} is set so that 80% of the area lies between {@html F.a} and {@html F.b}. The total area is 1, so a narrower interval gives a taller peak.</p>
+			<p>If the outcome is {@html F.x}, your score depends on the height of the curve there:</p>
 			{@html F.number}
-			<p>{@html F.x} is the answer’s place on the question’s scale, from 0 to 1. {@html F.f} is a bell curve on that scale, peaking at your median {@html F.m}, with 80% of its area in your interval. {@html F.sigma} is larger on the longer side of the interval. {@html F.numbers}.</p>
+			<p>The dashed line marks {@html F.level}, which scores 0. A curve ten times as high scores {@html F.most}, the maximum, and the minimum is {@html F.least}. The default interval covers 80% of the scale, so its curve is flat and scores 0 for every outcome.</p>
 		</section>
 	{/if}
-	<p>The default scores 0. Your expected score is highest when you report what you believe.</p>
+	<p>{only ? 'This rule is' : 'Both rules are'} proper: your expected score is highest when you report what you believe.</p>
 </div>
 
 <style>
-	.rules { display: grid; gap: 16px; max-width: 60ch; }
+	.rules { display: grid; gap: 18px; max-width: 60ch; }
 	section { min-width: 0; }
 	p { margin: 0; }
+	h3 + p { margin-top: 6px; }
+	section p + p { margin-top: 10px; }
 	.rules h3 { margin: 0; font-family: inherit; font-size: 14px; font-weight: 600; text-transform: none; letter-spacing: 0; }
 	.rules :global(.katex-display) { margin: 12px 0; }
 	.rules :global(.katex) { font-size: 1.1em; white-space: nowrap; }

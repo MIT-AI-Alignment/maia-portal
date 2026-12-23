@@ -4,7 +4,8 @@
 // application, form or logbook entry. Changes are split the same way, so an example account can
 // only ever write example records.
 import { isExample } from '../../portal/model.ts';
-import type { Database, Project } from '../../portal/model.ts';
+import { ROUNDS } from '../../portal/rounds.ts';
+import type { Database, Person, Project } from '../../portal/model.ts';
 
 type Row = Record<string, unknown>;
 const ex = (...ids: unknown[]) => ids.some(id => typeof id === 'string' && isExample(id));
@@ -87,6 +88,13 @@ export function world(d: Database, examples: boolean): Database {
 /** The real member meetings, for an exec looking through an example account: what is on, with nobody's name. */
 export const realMeetings = (d: Database) =>
 	d.events.filter(event => event.kind === 'meeting' && !ex(event.createdBy)).map(event => ({ ...event, createdBy: undefined, signups: event.signups && [] }));
+
+/** Whoever curated a forecast set, for an exec looking through an example account, so their name there opens their profile as it does
+ * for a real member. `unlisted` keeps them off that account's Community page. */
+export const curators = (d: Database): Person[] => {
+	const ids = new Set(ROUNDS.flatMap(round => round.by?.id ?? []));
+	return d.people.filter(p => ids.has(p.id)).map(p => ({ ...p, unlisted: true }));
+};
 
 /** The whole database after one side's change: that side's records from `after`, the other side's from `before`. */
 export function merge(before: Database, after: Database, examples: boolean): Database {
