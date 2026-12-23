@@ -278,6 +278,8 @@ export const ACTIONS = {
 			return name ? [{ title: name, url: /^https?:\/\/\S+$/.test(link) ? link : undefined }] : [];
 		});
 		const kind = !runs ? old?.kind ?? 'meeting' : isKind(draft.kind) ? draft.kind : old?.kind ?? 'other';
+		// One already on the schedule without a reading can still be changed.
+		if (kind === 'meeting' && !readings.length && !(old?.kind === 'meeting' && !old.readings?.length)) return 'A member meeting needs a reading.';
 		const invite = runs ? draft.invite === true : !!old?.invite;
 		const topics = kind === 'meeting' ? topicsIn(draft.topics) : [];
 		const event: PortalEvent = {

@@ -853,7 +853,7 @@ test('events: people on a project add events for it, and a meeting fills its sec
 	const lead = world.people.find(p => p.id === project.leadIds[0]);
 	const outsider = world.people.find(p => p.role === 'member' && !project.leadIds.includes(p.id) && !project.contributorIds.includes(p.id));
 	const draft = {
-		title: 'Member meeting', projectId: project.id, kind: 'meeting', start: '2026-12-01T23:00:00.000Z', audience: 'members',
+		title: 'Member meeting', projectId: project.id, kind: 'meeting', start: '2026-12-01T23:00:00.000Z', audience: 'members', readings: [{ title: 'A paper' }],
 		sections: [{ name: 'Office', place: 'office', capacity: 1 }, { name: 'Campus', place: 'campus', room: '4-149' }]
 	};
 	assert.equal(ACTIONS.saveEvent(ctx(outsider), { ...draft, kind: 'social' }), undefined);
@@ -892,7 +892,7 @@ test('member meetings: any active member can add one with topics, and only a mee
 	assert.equal(meetingProject(d, member).id, 'mm-new');
 	assert.equal(meetingProject({ projects: [project('mm-old', '2026-09-01', { contributorIds: [member.id] }), d.projects[1]] }, member).id, 'mm-old', 'the one they are on comes first');
 
-	const draft = { title: 'Export controls', projectId: '', kind: 'meeting', start: '2027-02-10T00:00:00.000Z', topics: ['geopolitics', 'made-up', 'control', 'control'], invite: true, sections: [{ name: 'Office', place: 'office' }] };
+	const draft = { title: 'Export controls', projectId: '', kind: 'meeting', start: '2027-02-10T00:00:00.000Z', readings: [{ title: 'Chip rules', url: 'https://example.com/chips' }], topics: ['geopolitics', 'made-up', 'control', 'control'], invite: true, sections: [{ name: 'Office', place: 'office' }] };
 	const added = ACTIONS.saveEvent(ctx(member, d), draft).events.at(-1);
 	assert.deepEqual([added.kind, added.audience, added.projectId, added.topics, added.invite, added.createdBy], ['meeting', 'members', 'mm-new', ['control', 'geopolitics'], undefined, member.id]);
 	// Not a social, not for a project they are not on, and not from someone who is no longer active.
@@ -900,6 +900,11 @@ test('member meetings: any active member can add one with topics, and only a mee
 	assert.equal(ACTIONS.saveEvent(ctx(member, d), { ...draft, projectId: 'mm-old' }).events.at(-1).projectId, 'mm-new');
 	assert.equal(ACTIONS.saveEvent(ctx({ ...member, active: false }, d), draft), undefined);
 	assert.equal(ACTIONS.saveEvent(ctx(as('fellow'), d), draft), undefined);
+	// It needs a reading, and keeps one. A meeting from before that rule can still be changed.
+	const none = { ...draft, readings: [] };
+	assert.equal(typeof ACTIONS.saveEvent(ctx(member, d), none), 'string');
+	assert.equal(typeof ACTIONS.saveEvent(ctx(member, { ...d, events: [added] }), { ...none, id: added.id }), 'string');
+	assert.equal(ACTIONS.saveEvent(ctx(member, { ...d, events: [{ ...added, readings: undefined }] }), { ...none, id: added.id, title: 'Older' }).events[0].title, 'Older');
 	// Changing it cannot turn it into something for everyone.
 	const mine = { ...d, events: [added] };
 	const changed = ACTIONS.saveEvent(ctx(member, mine), { ...draft, id: added.id, title: 'Chips', kind: 'social', audience: 'everyone', topics: [] }).events[0];

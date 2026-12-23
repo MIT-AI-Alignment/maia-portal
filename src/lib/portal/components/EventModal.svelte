@@ -34,7 +34,7 @@
 	let kindChosen = false;
 	let shown: typeof $editing = null;
 	function blank() {
-		return { title: '', projectId: '', kind: 'other' as EventKind, day: dayKey(new Date()), from: '18:00', to: '19:30', location: '', description: '', audience: 'members', url: '', sections: [] as SectionDraft[], invite: false };
+		return { title: '', projectId: '', kind: 'other' as EventKind, day: dayKey(new Date()), from: '18:00', to: '19:30', location: '', description: '', audience: 'members', url: '', reading: '', sections: [] as SectionDraft[], invite: false };
 	}
 	// Fill the form each time the dialog opens.
 	$: if ($editing !== shown) {
@@ -45,7 +45,7 @@
 		if (old) {
 			draft = {
 				title: old.title, projectId: old.projectId ?? '', kind: old.kind ?? 'other', day: dayKey(old.start), from: clock24(old.start), to: old.end ? clock24(old.end) : '',
-				location: old.location ?? '', description: old.description ?? '', audience: old.audience, url: old.url ?? '',
+				location: old.location ?? '', description: old.description ?? '', audience: old.audience, url: old.url ?? '', reading: '',
 				sections: (old.sections ?? []).map(item => ({ id: item.id, name: item.name, place: item.place, room: item.room ?? '', capacity: item.capacity ?? null })),
 				invite: !!old.invite
 			};
@@ -84,6 +84,7 @@
 			id: old?.id, title: draft.title, projectId: draft.projectId, kind: draft.kind, start, end: draft.to ? easternIso(draft.day, draft.to) : undefined,
 			location: draft.kind === 'meeting' ? '' : draft.location, description: draft.description, audience: draft.audience,
 			url: draft.kind === 'meeting' ? '' : draft.url, sections: draft.kind === 'meeting' ? draft.sections : [],
+			readings: draft.kind === 'meeting' ? [{ title: draft.reading, url: draft.reading }] : old?.readings,
 			invite: draft.kind !== 'meeting' && draft.invite
 		}).error ?? '';
 		if (!problem) close();
@@ -130,6 +131,7 @@
 					<span>Where it meets (people sign up for one)</span>
 					<MeetingSections bind:sections={draft.sections} />
 				</div>
+				<label class="p-field wide"><span>Reading link</span><input class="p-input" type="url" bind:value={draft.reading} maxlength="500" required /></label>
 			{/if}
 			<label class="p-field wide"><span>Description</span><textarea class="p-input" bind:value={draft.description} maxlength="2000"></textarea></label>
 			<label class="invite wide" title="Each person gets an email invitation they can accept into their own calendar, and an update or cancellation if this changes.">

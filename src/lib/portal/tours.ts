@@ -140,7 +140,7 @@ export const TOURS: Tour[] = [
 			{ at: 'card:Upcoming', title: 'Upcoming', text: 'Member meetings on the schedule. Register for a section where one is offered.' },
 			{ at: 'card:Yours', title: 'Yours', text: 'Meetings you were checked in at this month, out of the two expected of an active member, and the three months before.' },
 			{ at: 'card:Active members', title: 'Active members', text: 'Organizers only. Every active member’s count for this month and last, lowest first.' },
-			{ at: '.p-head .p-btn.primary', title: 'Add member meeting', text: 'Any active member can put one on the schedule. Give it a title and pick its topics; press the date, time or place to change it.' }
+			{ at: '.p-head .p-btn.primary', title: 'Add member meeting', text: 'Any active member can put one on the schedule. Give it a title, a reading and topics; press the date, time or place to change it.' }
 		]
 	},
 	{

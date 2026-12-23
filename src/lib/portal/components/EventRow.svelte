@@ -39,7 +39,7 @@
 	$: going = !!$me && ($db.rsvps[event.id] ?? []).includes($me.id);
 	$: attended = !!$me && ($db.checkins[event.id] ?? []).includes($me.id);
 	$: count = ($db.rsvps[event.id] ?? []).length;
-	// A meeting with a Luma link is signed up for there, so its places are only listed under the title.
+	// A meeting with a sign-up link is signed up for there, so its places are only listed under the title.
 	$: sections = event.source === 'portal' && !event.url ? event.sections ?? [] : [];
 	$: places = event.sections?.length ? event.sections.map(sectionPlace).join(', ') : '';
 	$: mine = $me ? signupOf(event, $me.id) : undefined;

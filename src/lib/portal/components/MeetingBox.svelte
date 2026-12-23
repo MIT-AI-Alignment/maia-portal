@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Adding a member meeting, or changing one: a small box like Google Calendar's. Everything but the
-	// title is filled in and shown as a line of words; pressing a line turns it into its fields.
+	// title and the reading is filled in and shown as a line of words; pressing a line turns it into its fields.
 	import { tick } from 'svelte';
 	import { fade, scale } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
@@ -34,11 +34,13 @@
 	let sections: SectionDraft[] = old?.sections?.length
 		? old.sections.map(item => ({ id: item.id, name: item.name, place: item.place, room: item.room ?? '', capacity: item.capacity ?? null }))
 		: [{ ...newSection(), name: 'Office' }];
-	let readings = (old?.readings ?? []).map(item => ({ title: item.title, url: item.url ?? '' }));
+	/** A meeting needs a reading. One already on the schedule without any can still be changed. */
+	const needsReading = !old || !!old.readings?.length;
+	let readings = old ? (old.readings ?? []).map(item => ({ title: item.title, url: item.url ?? '' })) : [{ title: '', url: '' }];
 	let about = old?.description ?? '';
-	/** A Luma page, when people sign up there. Left empty, they sign up in the portal. */
+	/** A Partiful page (or Luma), when people sign up there. Left empty, they sign up in the portal. */
 	let url = old?.url ?? '';
-	let open: Record<Line, boolean> = { when: false, where: false, signup: false, reading: false, about: false };
+	let open: Record<Line, boolean> = { when: false, where: false, signup: false, reading: !old, about: false };
 	/** Shows every section with its seats, in place of the one place. */
 	let split = false;
 	let problem = '';
@@ -157,9 +159,9 @@
 	<div class="line">
 		<i class="fa-solid fa-ticket" aria-hidden="true"></i>
 		{#if open.signup}
-			<input class="p-input luma" type="url" bind:value={url} aria-label="Luma link" placeholder="https://luma.com/…" maxlength="500" />
+			<input class="p-input signup" type="url" bind:value={url} aria-label="Partiful link" placeholder="https://partiful.com/e/…" maxlength="500" />
 		{:else}
-			<button type="button" class="word" class:empty={!url} title="Where people sign up. Without a link, it is here in the portal." on:click={() => edit('signup', '.luma')}>{url ? `Sign up on ${rsvpHost(url) || url}` : 'Add Luma link'}</button>
+			<button type="button" class="word" class:empty={!url} title="Where people sign up. Without a link, it is here in the portal." on:click={() => edit('signup', '.signup')}>{url ? `Sign up on ${rsvpHost(url) || url}` : 'Add Partiful link'}</button>
 		{/if}
 	</div>
 
@@ -169,7 +171,7 @@
 			<div class="stack">
 				{#each readings as item, index}
 					<div class="reading">
-						<input class="p-input" type="url" bind:value={item.url} aria-label="Reading link" placeholder="https://…" maxlength="500" />
+						<input class="p-input" type="url" bind:value={item.url} aria-label="Reading link" placeholder={needsReading && !index ? 'Reading link' : 'https://…'} required={needsReading && !index && !item.title.trim()} maxlength="500" />
 						<input class="p-input" bind:value={item.title} aria-label="Reading title" placeholder="Title (optional)" maxlength="200" />
 					</div>
 				{/each}
