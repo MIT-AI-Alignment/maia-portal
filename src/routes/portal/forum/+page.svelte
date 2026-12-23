@@ -6,6 +6,7 @@
 	import { can, pollOpen } from '$lib/portal/model';
 	import { ago } from '$lib/portal/format';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
+	import Who from '$lib/portal/components/Who.svelte';
 	import PostForm from './PostForm.svelte';
 	import Polls from './Polls.svelte';
 	import { MEMBER_QUESTIONS, postsOpen } from '$lib/portal/opening';
@@ -89,7 +90,7 @@
 					<span class="excerpt p-muted">{item.post.paragraphs[0]}</span>
 				</a>
 				<div class="meta p-small p-muted">
-					{#if item.post.byline}{item.post.byline},{:else}<Avatar name={author?.name ?? '?'} small /> {author?.name},{/if}
+					{#if item.post.byline}{item.post.byline},{:else}<Avatar peek id={author?.id} name={author?.name ?? '?'} small /> <Who id={author?.id} />,{/if}
 					{item.comments} {item.comments === 1 ? 'comment' : 'comments'}, {item.marks} {item.marks === 1 ? 'highlight' : 'highlights'}, active {ago(item.latest)}
 				</div>
 			</li>

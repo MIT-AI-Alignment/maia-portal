@@ -372,7 +372,7 @@
 					<ul class="p-list plain">
 						{#each members as member (member.id)}
 							<li class="member" class:off={member.inactive} class:roles={parts.length > 0}>
-								<Avatar id={member.id} name={name(member.id)} />
+								<Avatar peek id={member.id} name={name(member.id)} />
 								<span class="grow">{#if member.id === contact}<span class="contact" title="Point of contact"><Who id={member.id} /></span>{:else}<Who id={member.id} />{/if}</span>
 								<span class="state p-muted">{member.inactive ? 'Inactive' : ''}</span>
 								<span class="p-num sum">{byPerson.get(member.id) ?? 0} h</span>
@@ -387,7 +387,7 @@
 						{/each}
 						{#each lead ? project.requestIds : [] as id (id)}
 							<li class="member">
-								<Avatar {id} name={name(id)} />
+								<Avatar peek {id} name={name(id)} />
 								<span class="grow"><Who {id} /><span class="p-muted">, asked to join</span></span>
 								<button title="Add them to the project as a contributor" type="button" class="p-btn small primary" on:click={() => reviewJoin(project.id, id, true)}>Accept</button>
 								<button title="Turn the request down. They are not added." type="button" class="p-btn small" on:click={() => reviewJoin(project.id, id, false)}>Decline</button>

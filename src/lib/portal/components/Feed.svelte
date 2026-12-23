@@ -115,7 +115,7 @@
 					<div class="words">
 						<div class="kind"><i class={entry.project.icon} aria-hidden="true"></i><span>Biweekly Brief</span><time datetime={entry.at}>{ago(entry.at)}</time></div>
 						<h3>{#if insider(person)}<a href="/portal/projects/{entry.project.id}/#status" title="Open the briefs of {entry.project.name}">{entry.project.name}</a>{:else}{entry.project.name}{/if}</h3>
-						<div class="by"><Avatar small id={entry.item.by} name={$peopleById.get(entry.item.by)?.name ?? ''} /><Who id={entry.item.by} /></div>
+						<div class="by"><Avatar peek small id={entry.item.by} name={$peopleById.get(entry.item.by)?.name ?? ''} /><Who id={entry.item.by} /></div>
 						<UpdateText text={entry.item.text} />
 						<div class="acts"><Heart project={entry.project} item={entry.item} /></div>
 					</div>
@@ -141,7 +141,7 @@
 					<div class="words">
 						<div class="kind"><i class="fa-solid fa-comments" aria-hidden="true"></i><span>Forum post</span><time datetime={entry.at}>{entry.post.source ? 'Shared ' : ''}{ago(entry.at)}</time></div>
 						<h3><a href="/portal/forum/{entry.post.id}/" title="Read and discuss it on the forum">{entry.post.title.replace(/^Linkpost:\s*/i, '')}</a></h3>
-						<div class="by"><Avatar small id={entry.post.authorId} name={$peopleById.get(entry.post.authorId)?.name ?? ''} /><Who id={entry.post.authorId} /></div>
+						<div class="by"><Avatar peek small id={entry.post.authorId} name={$peopleById.get(entry.post.authorId)?.name ?? ''} /><Who id={entry.post.authorId} /></div>
 						{#if entry.post.source}
 							{@const day = entry.post.source.date ?? dates[entry.post.source.url]}
 							<a class="article" href="/portal/forum/{entry.post.id}/" title="Read and discuss it on the forum">
@@ -169,7 +169,7 @@
 						<div class="kind"><i class="fa-solid fa-chart-line" aria-hidden="true"></i><span>{settled(question) ? 'Forecast resolved' : 'Forecast'}</span><time datetime={entry.at}>{ago(entry.at)}</time></div>
 						<h3><a href="/portal/forum/?tab=forecasts#{question.id}" title="Open this question on the forum">{question.title}</a></h3>
 						{#if !settled(question)}
-							<div class="by">{#if question.authorId}<Avatar small id={question.authorId} name={$peopleById.get(question.authorId)?.name ?? ''} /><Who id={question.authorId} fallback="A member" />{/if}<span>Closes {shortDay(question.closes)}</span></div>
+							<div class="by">{#if question.authorId}<Avatar peek small id={question.authorId} name={$peopleById.get(question.authorId)?.name ?? ''} /><Who id={question.authorId} fallback="A member" />{/if}<span>Closes {shortDay(question.closes)}</span></div>
 							<ForecastControl {question} />
 						{/if}
 						<div class="acts">

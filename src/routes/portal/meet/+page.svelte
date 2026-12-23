@@ -218,7 +218,7 @@
 					<li class="bl">
 						<span class="p-small p-muted">Your Big</span>
 						{#if big}
-							<span class="half"><Avatar name={big.name} small /><span><Who id={big.id} /></span></span>
+							<span class="half"><Avatar peek id={big.id} name={big.name} small /><span><Who id={big.id} /></span></span>
 							<a title="Open the one-on-one form with this person chosen" class="p-btn small" href="/portal/meet/?with={big.id}">Book time</a>
 						{:else}
 							<span class="p-muted">{person.wantsBig ? 'Asked for. Exec will match you.' : 'None yet'}</span>
@@ -230,7 +230,7 @@
 					{#each littles as little (little.id)}
 						<li class="bl">
 							<span class="p-small p-muted">Your Little</span>
-							<span class="half"><Avatar name={little.name} small /><span><Who id={little.id} /></span></span>
+							<span class="half"><Avatar peek id={little.id} name={little.name} small /><span><Who id={little.id} /></span></span>
 							<a title="Open the one-on-one form with this person chosen" class="p-btn small" href="/portal/meet/?with={little.id}">Book time</a>
 						</li>
 					{/each}
@@ -291,9 +291,9 @@
 					<ul class="p-list pairs">
 						{#each pairs as pair (pair.id)}
 							<li class:mine={pair.a === person.id || pair.b === person.id}>
-								<span class="half"><Avatar name={name(pair.a)} small /><span><Who id={pair.a} /></span></span>
+								<span class="half"><Avatar peek id={pair.a} name={name(pair.a)} small /><span><Who id={pair.a} /></span></span>
 								<span class="p-muted">and</span>
-								<span class="half"><Avatar name={name(pair.b)} small /><span><Who id={pair.b} /></span></span>
+								<span class="half"><Avatar peek id={pair.b} name={name(pair.b)} small /><span><Who id={pair.b} /></span></span>
 							</li>
 						{/each}
 						{#if weekly.unpaired.length}<li class="p-small p-muted">Sitting out this round: {weekly.unpaired.map(name).join(', ')}</li>{/if}

@@ -91,7 +91,7 @@
 				{@const place = moved ? row.rank : row.before.rank}
 				<li class:me={row.personId === person.id} class="rank-{known.length ? place : 0}" animate:flip={{ duration: still ? 0 : 700, easing: cubicOut }}>
 					<span class="place p-num">{known.length ? place : ''}</span>
-					<Avatar id={row.personId} name={nameOf(row.personId)} />
+					<Avatar peek id={row.personId} name={nameOf(row.personId)} />
 					<span class="name"><Who id={row.personId} />{#if moved && change(row)}<span class="p-small {change(row) > 0 ? 'p-ok' : 'p-muted'}">{change(row) > 0 ? 'up' : 'down'} {Math.abs(change(row))}</span>{/if}</span>
 					<span class="cells">
 						{#each row.each as value, index}

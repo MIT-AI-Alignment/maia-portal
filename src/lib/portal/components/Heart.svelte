@@ -52,6 +52,8 @@
 		open = (event as ToggleEvent).newState === 'open';
 		place();
 	}
+	/** The list makes way for the profile that a name in it opens. */
+	const chosen = (event: Event) => (event.target as HTMLElement).closest('button') && setTimeout(() => list?.hidePopover());
 	/** Scrolling the page closes the list; scrolling the list itself does not. */
 	const scrolled = (event: Event) => open && !list.contains(event.target as Node) && list.hidePopover();
 </script>
@@ -71,9 +73,9 @@
 		<button type="button" class="faces" bind:this={faces} aria-expanded={open} aria-label="See who hearted this {what} ({hearts.length})" title={names} on:click|stopPropagation={() => list.togglePopover()}>
 			{#each people.slice(0, FACES) as id (id)}<span class="face" in:grow><Avatar small {id} name={name(id)} /></span>{/each}{#if hearts.length > FACES}<span class="p-num">+{hearts.length - FACES}</span>{/if}
 		</button>
-		<div class="who" popover="auto" role="group" aria-label="Hearted by" bind:this={list} on:toggle={toggled}>
+		<div class="who" popover="auto" role="group" aria-label="Hearted by" bind:this={list} on:toggle={toggled} on:click|capture={chosen}>
 			<ul>
-				{#each people as id (id)}<li><Avatar small {id} name={name(id)} /><Who {id} /></li>{/each}
+				{#each people as id (id)}<li><Avatar peek small {id} name={name(id)} /><Who {id} /></li>{/each}
 			</ul>
 		</div>
 	{/if}

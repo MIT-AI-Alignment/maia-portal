@@ -245,7 +245,11 @@
 		...(runsOperations($me ?? undefined) ? [{ href: '/portal/operations/', label: 'Admin', icon: 'fa-solid fa-clipboard-check', phone: true }] : [])
 	].map(item => ({ ...item, closed: notOpen($me, item.href) })) as Item[];
 	// A page that isn't open to this person yet (opening.ts) goes to home.
-	$: if ($me && notOpen($me, $page.url.pathname)) goto('/portal/', { replaceState: true });
+	// A link to someone's profile (?person=) still opens it there.
+	$: if ($me && notOpen($me, $page.url.pathname)) {
+		const person = $page.url.pathname.startsWith('/portal/people') ? $page.url.searchParams.get('person') : null;
+		goto(person ? `/portal/?person=${encodeURIComponent(person)}` : '/portal/', { replaceState: true });
+	}
 	// On a phone the menu under More shows every project's pages as buttons, whatever the sidebar remembers.
 	let phone = false;
 	const toggleProject = (id: string) =>

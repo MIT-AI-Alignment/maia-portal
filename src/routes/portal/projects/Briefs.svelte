@@ -72,10 +72,10 @@
 						{@const rest = crew(project).filter(id => !shownFaces.includes(id))}
 						<li class="p-card">
 							<h3><i class={project.icon} aria-hidden="true"></i>{#if insider($me)}<a class="p-cut" href="/portal/projects/{project.id}/#status" title="Open the briefs of {project.name}">{project.name}</a>{:else}<span class="p-cut">{project.name}</span>{/if}</h3>
-							{#if crew(project).length}<div class="people"><Faces ids={shownFaces} peek label={(id, name) => `${name}, ${placeLine(project, id).toLowerCase()}`} />{#if rest.length}<span class="p-small p-muted" title={rest.map(id => $peopleById.get(id)?.name ?? 'Someone').join('\n')}>+{rest.length}</span>{/if}</div>{/if}
+							{#if crew(project).length}<div class="people"><Faces ids={shownFaces} label={(id, name) => `${name}, ${placeLine(project, id).toLowerCase()}`} />{#if rest.length}<span class="p-small p-muted" title={rest.map(id => $peopleById.get(id)?.name ?? 'Someone').join('\n')}>+{rest.length}</span>{/if}</div>{/if}
 							<div class="words" class:cut={!open.has(key)} class:over={long.has(key)} use:measure={key}><UpdateText text={item.text} /></div>
 							{#if long.has(key) && !open.has(key)}<button type="button" class="p-link p-small whole" title="Show the whole brief" on:click={() => (open = new Set([...open, key]))}>Read more</button>{/if}
-							<div class="foot">{#if item.by}{#if !shownFaces.includes(item.by)}<Avatar small id={item.by} name={$peopleById.get(item.by)?.name ?? ''} />{/if}<span class="who p-small"><Who id={item.by} /></span>{/if}{#if project.facts?.doc}<DocLink href={project.facts.doc} name={project.name} />{/if}<Heart {project} {item} /></div>
+							<div class="foot">{#if item.by}{#if !shownFaces.includes(item.by)}<Avatar peek small id={item.by} name={$peopleById.get(item.by)?.name ?? ''} />{/if}<span class="who p-small"><Who id={item.by} /></span>{/if}{#if project.facts?.doc}<DocLink href={project.facts.doc} name={project.name} />{/if}<Heart {project} {item} /></div>
 						</li>
 					{/each}
 				</ul>

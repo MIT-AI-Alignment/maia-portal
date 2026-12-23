@@ -32,7 +32,7 @@
 </script>
 
 <li>
-	<Avatar small id={item.by} {name} />
+	<Avatar peek small id={item.by} {name} />
 	<div class="what">
 		<div class="head">
 			<Who id={item.by} />

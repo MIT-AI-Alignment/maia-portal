@@ -43,7 +43,7 @@
 			<ul class="people">
 				{#each invited as id (id)}
 					<li class:on={present.has(id)}>
-						<div class="top"><span class="face"><Avatar {id} name={name(id)} /></span><div class="who"><strong><Who {id} /></strong>{#if sectionOf.get(id)}<span class="p-small p-muted">{sectionOf.get(id)}</span>{/if}</div></div>
+						<div class="top"><span class="face"><Avatar peek {id} name={name(id)} /></span><div class="who"><strong><Who {id} /></strong>{#if sectionOf.get(id)}<span class="p-small p-muted">{sectionOf.get(id)}</span>{/if}</div></div>
 						<div class="marks" role="group" aria-label="Attendance for {name(id)}">
 							<button type="button" class="present" class:on={present.has(id)} aria-pressed={present.has(id)} title="Mark present. Click again to clear." on:click={() => mark(id, 'present')}>Present</button>
 							<button type="button" class="absent" class:on={absent.has(id)} aria-pressed={absent.has(id)} title="Mark not there. Click again to clear." on:click={() => mark(id, 'absent')}>Absent</button>
@@ -52,7 +52,7 @@
 				{/each}
 				{#each joined as id (id)}
 					<li class="on">
-						<div class="top"><span class="face"><Avatar {id} name={name(id)} /></span><div class="who"><strong><Who {id} /></strong><span class="p-small p-muted">Not invited, joined</span></div></div>
+						<div class="top"><span class="face"><Avatar peek {id} name={name(id)} /></span><div class="who"><strong><Who {id} /></strong><span class="p-small p-muted">Not invited, joined</span></div></div>
 						<div class="marks"><button type="button" class="present on" aria-pressed="true" title="Checked in. Click to undo." on:click={() => markEvent(event.id, id, null)}>Present</button></div>
 					</li>
 				{/each}

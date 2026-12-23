@@ -149,7 +149,7 @@
 				{#if post.byline}
 					<strong>{post.byline}</strong>
 				{:else}
-					<Avatar name={author?.name ?? '?'} small />
+					<Avatar peek id={author?.id} name={author?.name ?? '?'} small />
 					<strong><Who id={author?.id} /></strong>
 					{#if author}<RoleTag role={author.role} />{/if}
 				{/if}

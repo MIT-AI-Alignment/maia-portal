@@ -34,7 +34,7 @@
 
 <article class="comment" id="c-{comment.id}" class:nested={depth > 0}>
 	<div class="meta">
-		<Avatar name={author?.name ?? '?'} small />
+		<Avatar peek id={author?.id} name={author?.name ?? '?'} small />
 		<strong><Who id={author?.id} fallback="Former member" /></strong>
 		{#if author}<span class="p-small p-muted" title="Karma: the votes on everything {author.name.split(' ')[0]} has written here">{$karmaOf.get(author.id) ?? 0} karma</span>{/if}
 		{#if author}<RoleTag role={author.role} />{/if}

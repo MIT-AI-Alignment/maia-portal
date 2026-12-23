@@ -87,7 +87,7 @@
 				{@const value = status(row.id)}
 				<li class:away={!!row.to} class:starred={!row.to && stoodOut(row.id)}>
 					<div class="top">
-					<span class="face"><Avatar id={row.id} name={name(row.id)} /></span>
+					<span class="face"><Avatar peek id={row.id} name={name(row.id)} /></span>
 					<div class="who">
 						<strong><Who id={row.id} /></strong>
 						{#if row.to}<span class="p-small">At {row.to} this week{value === 'makeup' ? ', marked there as a make-up' : ''}</span>

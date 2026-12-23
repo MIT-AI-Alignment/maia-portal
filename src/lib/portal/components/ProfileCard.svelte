@@ -25,6 +25,11 @@
 	let panel: HTMLElement;
 	// A new person starts at the top of the panel.
 	$: if (panel && $profile) panel.scrollTop = 0;
+	/** Moved to the portal's root, so that it can also be used over a page that covers the others (overPage). */
+	function lift(node: HTMLElement) {
+		(node.closest('.portal') ?? document.body).appendChild(node);
+		return { destroy: () => node.remove() };
+	}
 	const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 	const phone = () => typeof innerWidth === 'number' && innerWidth <= 640;
 </script>
@@ -32,7 +37,7 @@
 <svelte:window on:keydown={event => event.key === 'Escape' && $profile && close()} />
 
 {#if $profile && (applicant || person)}
-	<aside class="p-card p-panel" role="dialog" aria-label={name} bind:this={panel} transition:fly={{ x: phone() ? 0 : 24, y: phone() ? 24 : 0, duration: calm ? 0 : 200, easing: cubicOut }}>
+	<aside class="p-card p-panel" role="dialog" aria-label={name} bind:this={panel} use:lift transition:fly={{ x: phone() ? 0 : 24, y: phone() ? 24 : 0, duration: calm ? 0 : 200, easing: cubicOut }}>
 		<button type="button" class="shut" title="Close {name.split(' ')[0]}’s profile" aria-label="Close" on:click={close}><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
 		{#if applicant}<ApplicantCard {applicant} />{:else if person}<ProfileBody {person} />{/if}
 	</aside>
@@ -48,6 +53,8 @@
 	aside.p-card.p-panel { background: color-mix(in srgb, var(--maia-card) 45%, var(--maia-canvas)) !important; }
 	/* Above a résumé held to the right half of the window (split.ts). */
 	:global(body:has(.split-screen)) .p-panel { z-index: 1001; }
+	/* Above the page a project or program opens with (Welcome). */
+	:global(.portal:has(> .welcome)) .p-panel { z-index: 121; }
 	.shut {
 		position: sticky; top: 0; float: right; margin: -6px -8px 0 8px; z-index: 1;
 		width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 6px;
