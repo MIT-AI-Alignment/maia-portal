@@ -45,7 +45,7 @@
 							<div class="p-small p-muted">{shortDay(row.session.start)}, {time(row.session.start)}</div>
 						</td>
 						<td class="l">{#each row.cohort.facilitatorIds as id}<div><Who {id} /></div>{/each}</td>
-						<td>{row.cohort.room}</td>
+						<td>{row.session.location}</td>
 						<td class="n p-num">{row.regular}</td>
 						<td class="n p-num" class:p-ok={row.joining}>{row.joining ? `+${row.joining}` : 0}</td>
 						<td class="n p-num" class:p-bad={row.elsewhere}>{row.elsewhere ? `−${row.elsewhere}` : 0}</td>

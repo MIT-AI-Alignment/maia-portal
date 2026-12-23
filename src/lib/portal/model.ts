@@ -325,7 +325,9 @@ export type Cohort = {
 	id: string;
 	day: number; // 0 = Sunday
 	time: string; // 24h, Eastern
-	room: string;
+	room: string; // the one it is usually in
+	/** Its room by week number, for a term whose rooms changed from week to week. */
+	rooms?: Record<string, string>;
 	track: 'Undergraduate' | 'Graduate';
 	facilitatorIds: string[];
 	capacity: number;

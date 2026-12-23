@@ -62,7 +62,7 @@
 					<button type="button" class="name" title="Open this session’s attendance" on:click={() => open(card.cohort.id, week)}>{card.cohort.id}</button>
 					<span class="p-small p-muted">{shortDay(card.session.start)}, {time(card.session.start)}</span>
 				</div>
-				<p class="p-small p-muted room">{card.cohort.room}{#if card.mine}, yours{/if}</p>
+				<p class="p-small p-muted room">{card.session.location}{#if card.mine}, yours{/if}</p>
 
 				<ul class="facs">
 					{#each card.facilitators as fac (fac.id)}

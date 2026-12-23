@@ -110,7 +110,7 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 		for (const week of WEEKS) {
 			const session = sessionOf(d, cohort.id, week);
 			if (!session || !soon(session.start)) continue;
-			const where = cohort.room ? ` in ${cohort.room}` : '';
+			const where = session.location ? ` in ${session.location}` : '';
 			const moves = movement(d, cohort.id, week);
 			const away = new Set(moves.elsewhere.map(s => s.personId));
 			const fellows = [...d.people.filter(p => p.cohortId === cohort.id && !away.has(p.id)).map(p => p.id), ...moves.joining.map(s => s.personId)];
@@ -149,7 +149,7 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 			const covering = (cohort.covers ?? []).filter(item => item.week === week).map(item => item.personId);
 			if (ahead <= 0 || ahead > 7 * DAY || covering.length >= asked) continue;
 			const runners = running(cohort, week);
-			const place = `${topic(week)}, ${at(session.start)}${cohort.room ? ` in ${cohort.room}` : ''}`;
+			const place = `${topic(week)}, ${at(session.start)}${session.location ? ` in ${session.location}` : ''}`;
 			// The day before and still nobody: the directors hear.
 			if (ahead <= DAY) {
 				for (const person of people.values()) {
@@ -166,7 +166,7 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 				add(people.get(id), {
 					key: `cover:${cohort.id}:${week}:${id}`, kind: 'requests', href: board(week), action: 'I’ll cover it',
 					do: { name: 'coverSession', args: [cohort.id, week, true], done: 'You are covering this session.', then: { action: 'Open the board', href: board(week) } },
-					text: `AISF cohort ${cohort.id} needs cover: ${topic(week)}, ${at(session.start)}${cohort.room ? ` in ${cohort.room}` : ''}. ${listed(asking)} can’t make it.`
+					text: `AISF cohort ${cohort.id} needs cover: ${topic(week)}, ${at(session.start)}${session.location ? ` in ${session.location}` : ''}. ${listed(asking)} can’t make it.`
 				});
 			}
 		}
@@ -196,7 +196,7 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 		const runners = running(cohort, move.week);
 		add(people.get(move.personId), {
 			key: `makeup:${move.id}`, kind: 'sessions', href: '/portal/aisf/', action: 'Change make-up',
-			text: `You are making up week ${move.week} with cohort ${cohort.id}: ${at(session.start)}${cohort.room ? ` in ${cohort.room}` : ''}${runners.length ? `, with ${listed(runners)}` : ''}.`,
+			text: `You are making up week ${move.week} with cohort ${cohort.id}: ${at(session.start)}${session.location ? ` in ${session.location}` : ''}${runners.length ? `, with ${listed(runners)}` : ''}.`,
 			note: 'Your own cohort will not expect you that week.'
 		});
 	}
@@ -353,7 +353,7 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 		if (week === undefined || !session) continue;
 		add(person, {
 			key: `welcome:${cohort.id}:${person.id}`, news: true, kind: 'sessions', href: '/portal/', action: 'Open the portal',
-			text: `Welcome to AISF. You are in cohort ${cohort.id}${cohort.facilitatorIds.length ? ` with ${listed(cohort.facilitatorIds)}` : ''}. Your ${week === WEEKS[0] ? 'first' : 'next'} session is ${on(session.start)}${cohort.room ? ` in ${cohort.room}` : ''}: ${topic(week)}.`
+			text: `Welcome to AISF. You are in cohort ${cohort.id}${cohort.facilitatorIds.length ? ` with ${listed(cohort.facilitatorIds)}` : ''}. Your ${week === WEEKS[0] ? 'first' : 'next'} session is ${on(session.start)}${session.location ? ` in ${session.location}` : ''}: ${topic(week)}.`
 		});
 	}
 

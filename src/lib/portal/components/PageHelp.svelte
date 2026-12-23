@@ -13,7 +13,7 @@
 		'/portal': { title: 'Home', intro: 'Your next event, the two weeks after it, and what happened at MAIA lately. Things waiting on you are under the bell in the top right.', book: 'logistics' },
 		'/portal/events': {
 			title: 'Events', intro: 'Everything on the MAIA calendars you can see: talks, socials, member meetings and AISF sessions.',
-			notes: ['Pick a day on the calendar to see only that day.', 'Speaker events and socials link to their Luma or Partiful page to RSVP.', 'Member meetings take registration here: pick a section, in the office or on campus. Past the seats, you join the waiting list in order.', 'Check in when you arrive. Your attendance and your member meeting count come from check-ins.'],
+			notes: ['The calendar shows a week or a month. Go back or forward to list the events of another one, or pick a day to see only that day.', 'Speaker events and socials link to their Luma or Partiful page to RSVP.', 'Member meetings take registration here: pick a section, in the office or on campus. Past the seats, you join the waiting list in order.', 'Check in when you arrive. Your attendance and your member meeting count come from check-ins.'],
 			book: 'programs'
 		},
 		'/portal/attendance': { title: 'Your attendance', intro: 'The events and AISF sessions you were checked in to.', book: 'programs' },

@@ -12,7 +12,7 @@
 	import { editing } from '../eventEdit';
 	import FeedbackBox from './FeedbackBox.svelte';
 	import { takesComments } from '../feedback';
-	import { day, dayNumber, monthShort, time } from '../format';
+	import { day, dayNumber, monthShort, placeName, time } from '../format';
 	import { AUDIENCE_LABEL } from '../schedule';
 
 	export let event: PortalEvent;
@@ -56,7 +56,7 @@
 	$: hours = event.source === 'updates' ? 'by midnight' : start ? start + (event.end ? '–' + time(event.end) : '') : 'All day';
 	$: details = [
 		lead === 'date' ? `${day(event.start).split(',')[0]} ${hours}` : chips ? hours : event.end && start ? `until ${time(event.end)}` : '',
-		event.location,
+		placeName(event.location),
 		!chips && event.audience !== 'everyone' && event.source !== 'aisf' ? AUDIENCE_LABEL[event.audience] : ''
 	].filter(Boolean);
 	$: comers = faces && !past ? goingTo($db, event) : [];
@@ -71,9 +71,9 @@
 	{/if}
 	<div class="body">
 		{#if titled}<div class="title">
-			{#if event.url && !chips}<a class="p-link" href={event.url} target={event.url.startsWith('/') ? null : '_blank'} rel="noopener">{event.title}</a>{:else}{event.title}{/if}
+			{#if event.url && !chips}<a class="lit" href={event.url} target={event.url.startsWith('/') ? null : '_blank'} rel="noopener">{event.title}</a>{:else}{event.title}{/if}
 		</div>{/if}
-		{#if detailed}<div class="p-small p-muted">{details.join(', ')}{#each tags as tag}<span class="chip">{tag}</span>{/each}</div>{/if}
+		{#if detailed}<div class="p-small p-muted" title={placeName(event.location) === (event.location ?? '') ? undefined : event.location}>{details.join(', ')}{#each tags as tag}<span class="chip">{tag}</span>{/each}</div>{/if}
 		{#if comers.length}
 			<div class="faces" title={comers.map(id => $peopleById.get(id)?.name ?? '').filter(Boolean).join('\n')}>
 				{#each comers.slice(0, 8) as id (id)}<Avatar small {id} name={$peopleById.get(id)?.name ?? ''} />{/each}
@@ -83,12 +83,12 @@
 		{#if event.description && !compact}<div class="p-small description p-clamp">{event.description}</div>{/if}
 		{#if event.readings?.length && !compact}
 			<ol class="p-small readings" aria-label="Reading list">
-				{#each event.readings as item}<li class="p-cut">{#if item.url}<a class="p-link out" href={item.url} target="_blank" rel="noopener">{item.title}</a>{:else}{item.title}{/if}</li>{/each}
+				{#each event.readings as item}<li class="p-cut">{#if item.url}<a class="lit" href={item.url} target="_blank" rel="noopener">{item.title}</a>{:else}{item.title}{/if}</li>{/each}
 			</ol>
 		{/if}
 		{#if photos || talks}<div class="p-small under">
-			{#if talks}<button type="button" class="p-link said" aria-expanded={talking} title="{said ? 'Read the feedback or add yours' : 'Leave feedback on this event'}" on:click={() => (talking = !talking)}><i class="fa-regular fa-comment" aria-hidden="true"></i>{said ? `Feedback (${said})` : 'Feedback'}</button>{/if}
-			{#if photos}<a class="p-link" href={photos} target="_blank" rel="noopener" title="Opens the photo folder in MAIA’s drive. Make a folder with the event’s name and date, and put the photos in it.">Add photos</a>{/if}
+			{#if talks}<button type="button" class="lit said" aria-expanded={talking} title="{said ? 'Read the feedback or add yours' : 'Leave feedback on this event'}" on:click={() => (talking = !talking)}><i class="fa-regular fa-comment" aria-hidden="true"></i>{said ? `Feedback (${said})` : 'Feedback'}</button>{/if}
+			{#if photos}<a class="lit" href={photos} target="_blank" rel="noopener" title="Opens the photo folder in MAIA’s drive. Make a folder with the event’s name and date, and put the photos in it.">Add photos</a>{/if}
 		</div>{/if}
 	</div>
 	{#if event.source === 'portal'}
@@ -151,9 +151,14 @@
 	.date span { font-size: 12px; }
 	.date strong { font-size: 18px; font-weight: 600; color: var(--maia-ink); }
 	.title { font-weight: 600; }
-	.title a:hover { color: var(--maia-accent); }
+	/* Links in a row are plain accent words, with no underline or link mark, that light up under the pointer. */
+	.lit { color: var(--maia-accent); text-decoration: none; transition: color 180ms ease, text-shadow 180ms ease; }
+	.lit:is(:hover, :focus-visible) {
+		color: color-mix(in srgb, var(--maia-accent) 70%, var(--maia-ink));
+		text-shadow: 0 0 14px color-mix(in srgb, var(--maia-accent) 85%, transparent), 0 0 4px color-mix(in srgb, var(--maia-accent) 45%, transparent);
+	}
 	.under { display: flex; gap: 14px; margin-top: 4px; }
-	.said { display: inline-flex; align-items: center; gap: 5px; color: var(--maia-accent); }
+	.said { display: inline-flex; align-items: center; gap: 5px; }
 	.said i { font-size: 11px; }
 	.talk { max-width: 640px; grid-column: 2 / -1; padding: 6px 0 4px; }
 	.bare .talk { grid-column: 1 / -1; }

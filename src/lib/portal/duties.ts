@@ -42,7 +42,7 @@ export function duties(d: Database, person: Person, calendar: PortalEvent[] = []
 			list.push({
 				id: session.id, role, icon: role === 'Fellow' ? 'fa-solid fa-graduation-cap' : 'fa-solid fa-chalkboard-user',
 				title: `AISF week ${week}, cohort ${cohort.id}`,
-				start: session.start, end: session.end, place: cohort.room,
+				start: session.start, end: session.end, place: session.location,
 				// Facilitators land on that session's attendance, ready to scan.
 				href: role === 'Fellow' ? '/portal/aisf/' : `/portal/aisf/?view=attendance&tab=fellows&cohort=${cohort.id}&week=${week}`
 			});

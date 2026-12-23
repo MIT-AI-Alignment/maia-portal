@@ -12,7 +12,7 @@
 	import { eventProjects, invitedTo } from '$lib/portal/events';
 	import { editing } from '$lib/portal/eventEdit';
 	import FoodList from '$lib/portal/components/FoodList.svelte';
-	import { shortDay, time } from '$lib/portal/format';
+	import { placeName, shortDay, time } from '$lib/portal/format';
 
 	const MONTH = new Intl.DateTimeFormat('en-US', { month: 'long', timeZone: 'UTC' });
 	const monthName = (key: string) => MONTH.format(new Date(key + '-15T12:00:00Z'));
@@ -30,7 +30,7 @@
 	// Whoever signed up for a meeting eats; before anyone has, or when it takes no sign-ups, every active member.
 	$: sittings = coming.map(event => {
 		const signed = new Set(invitedTo($db, event));
-		return { id: event.id, name: event.title, when: `${shortDay(event.start)}, ${time(event.start)}${event.location ? `, ${event.location}` : ''}`, people: $db.people.filter(p => (signed.size ? signed.has(p.id) : seesMeetings(p))) };
+		return { id: event.id, name: event.title, when: `${shortDay(event.start)}, ${time(event.start)}${event.location ? `, ${placeName(event.location)}` : ''}`, people: $db.people.filter(p => (signed.size ? signed.has(p.id) : seesMeetings(p))) };
 	});
 	$: held = meetings.filter(event => (event.end ?? event.start) < now).reverse();
 	$: months = lastMonths(4).map(month => monthRecord($db, person.id, month, meetings));

@@ -10,7 +10,7 @@
 	import { TERM, currentWeek, termOver } from '$lib/portal/model';
 	import type { PortalEvent } from '$lib/portal/model';
 	import { AUDIENCE_LABEL, scheduleFor } from '$lib/portal/schedule';
-	import { day, dayKey, dayNumber, longDay, relativeDay, shortDay, time } from '$lib/portal/format';
+	import { day, dayKey, dayNumber, longDay, relativeDay, placeName, shortDay, time } from '$lib/portal/format';
 	import { notOpen, notOpenFor } from '$lib/portal/opening';
 	import { isMeeting } from '$lib/portal/meetings';
 	import { rsvpHost } from '$lib/portal/events';
@@ -111,7 +111,7 @@
 						</div>
 						{#if poster.label}<span class="label">{poster.label}</span>{/if}
 						<h3>{#if next.url}<a href={next.url} target="_blank" rel="noopener">{poster.title}</a>{:else}{poster.title}{/if}</h3>
-						<span class="place">{[next.location, next.end && time(next.end) ? `until ${time(next.end)}` : ''].filter(Boolean).join(', ')}</span>
+						<span class="place">{[placeName(next.location), next.end && time(next.end) ? `until ${time(next.end)}` : ''].filter(Boolean).join(', ')}</span>
 					</div>
 					{#if going.length || next.readings?.length}
 						<div class="mid">
