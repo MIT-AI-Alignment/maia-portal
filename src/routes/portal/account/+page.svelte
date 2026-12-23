@@ -6,7 +6,7 @@
 	import { MEETINGS_PER_MONTH, lastMonths, monthRecord, seesMeetings } from '$lib/portal/meetings';
 	import { applyForMembership, db, me, signOut, updateProfile } from '$lib/portal/store';
 	import { CONTACT, ROLES, isAffiliate, notifiedBy, standing, type Contact, type PortalEvent } from '$lib/portal/model';
-	import { COURSES, COURSE_OPTIONS, YEARS } from '$lib/portal/courses';
+	import { COURSES, COURSE_OPTIONS, YEARS, settleMajors } from '$lib/portal/courses';
 	import { BIO, PHONE, WHY_PHONE, phoneFormat, written } from '$lib/portal/profileFields';
 	import { classOf, plainYear } from '$lib/portal/studies';
 	import { INTERESTS_OPEN, handbookOpen, insider } from '$lib/portal/opening';
@@ -239,7 +239,7 @@
 						</div>
 					{/if}
 					<div class="p-field" class:wide={klass}><span>Course <span class="p-muted">(pick two for a double major)</span></span>
-						<Select multiple searchable bind:value={courses} label="Course" placeholder={person.course || 'Choose your course'} options={COURSE_OPTIONS} on:change={() => (saved = false)} />
+						<Select multiple searchable bind:value={courses} label="Course" placeholder={person.course || 'Choose your course'} options={COURSE_OPTIONS} on:change={() => { courses = settleMajors(courses); saved = false; }} />
 					</div>
 				</div>
 				{#if INTERESTS_OPEN}

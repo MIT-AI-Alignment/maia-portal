@@ -6,16 +6,17 @@
 	import { page } from '$app/stores';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import Select from '$lib/portal/components/Select.svelte';
-	import { COURSES, COURSE_OPTIONS, majorCodes } from '$lib/portal/courses';
+	import { COURSES, COURSE_OPTIONS, majorCodes, settleMajors } from '$lib/portal/courses';
 	import { oneLine } from '$lib/portal/format';
 	import { BIO, PHONE, WHY_PHONE, phoneFormat, written } from '$lib/portal/profileFields';
 	import TopicPill from '$lib/portal/components/TopicPill.svelte';
-	import { TOPIC_LIST, type Topic } from '$lib/portal/topics';
+	import type { Person } from '$lib/portal/model';
+	import { TOPICS, TOPIC_LIST, type Topic } from '$lib/portal/topics';
 	import { seesMeetings } from '$lib/portal/meetings';
-	import { BIO_READ, NO_PHOTO, TOPICS_PICKED, afterSetup, confirmation, roundAsked, setupRound, setupSteps, stepsLeft } from '$lib/portal/setup';
+	import { BIO_READ, NO_PHOTO, TOPICS_PICKED, afterSetup, confirmation, roundAsked, setupRound, setupSteps, stepsLeft, type Step } from '$lib/portal/setup';
 	import { closing, progress } from '$lib/portal/rounds';
 	import Forecasts from './Forecasts.svelte';
-	import { db, dismissNotice, me, refresh, signOut, updateProfile } from '$lib/portal/store';
+	import { db, dismissNotice, me, refresh, signOut, undoNotice, updateProfile } from '$lib/portal/store';
 	import { theme } from '$lib/stores/theme';
 
 	export let data;
@@ -32,12 +33,50 @@
 	// A link opened here: its row then asks whether it worked.
 	let opened = new Set<string>();
 	const open = (key: string) => (opened = new Set([...opened, key]));
+	// Every saved answer stays in its row, with a button that opens it again.
+	let editing = new Set<string>();
+	let list: HTMLElement;
+	const into = async (key: string, what: string) => {
+		await tick();
+		list?.querySelector<HTMLElement>(`[data-step="${key}"] :is(${what})`)?.focus();
+	};
+	function change(key: string) {
+		load(key);
+		editing = new Set([...editing, key]);
+		into(key, 'textarea, input, .pick button, .topics button');
+	}
+	function shut(key: string) {
+		editing = new Set([...editing].filter(one => one !== key));
+		into(key, '[data-change]');
+	}
+	function undo(step: Step) {
+		undoNotice(step.key === 'photo' ? NO_PHOTO : step.confirm ?? '');
+		opened = new Set([...opened].filter(one => one !== step.key));
+		into(step.key, 'a');
+		if (step.key === 'photo') tick().then(look);
+	}
+	/** What a finished row shows. */
+	const answer = (step: Step, person: Person): string =>
+		step.key === 'bio' ? person.bio ?? ''
+		: step.key === 'major' ? held(person).map(code => (COURSES[code] === code ? code : `${code} ${COURSES[code]}`)).join(', ')
+		: step.key === 'phone' ? phoneFormat(person.phone ?? '')
+		: step.key === 'topics' ? TOPIC_LIST.filter(topic => person.interests?.includes(topic)).map(topic => TOPICS[topic].label).join(', ') || 'None'
+		: step.key === 'photo' ? (person.photo ? 'Added' : 'Continuing without one')
+		: 'Added';
 
 	// What is typed starts from what the portal already holds.
-	let bio = oneLine(written($me?.bio ?? ''));
-	let courses = majorCodes($me?.course ?? '').filter(code => Object.hasOwn(COURSES, code));
-	let phone = phoneFormat($me?.phone ?? '');
-	let interests: Topic[] = [...($me?.interests ?? [])];
+	const held = (person: Person) => majorCodes(person.course).filter(code => Object.hasOwn(COURSES, code));
+	let bio = '';
+	let courses: string[] = [];
+	let phone = '';
+	let interests: Topic[] = [];
+	function load(key: string) {
+		if (key === 'bio') bio = oneLine(written($me?.bio ?? ''));
+		if (key === 'major') courses = held($me!);
+		if (key === 'phone') phone = phoneFormat($me?.phone ?? '');
+		if (key === 'topics') interests = [...($me?.interests ?? [])];
+	}
+	['bio', 'major', 'phone', 'topics'].forEach(load);
 	const pick = (topic: Topic) => (interests = interests.includes(topic) ? interests.filter(id => id !== topic) : [...interests, topic]);
 	$: phoneOk = new RegExp(`^${PHONE}$`).test(phone);
 
@@ -47,10 +86,24 @@
 		if (!bio.trim()) return;
 		save({ bio: oneLine(written(bio)) });
 		dismissNotice(BIO_READ);
+		shut('bio');
+	}
+	function saveMajor() {
+		if (!courses.length) return;
+		save({ course: courses.join(', ') });
+		shut('major');
+	}
+	// Emptied while changing it, the number is taken off.
+	$: phoneReady = phoneOk || (editing.has('phone') && !phone);
+	function savePhone() {
+		if (!phoneReady) return;
+		save({ phone });
+		shut('phone');
 	}
 	function saveTopics() {
 		save({ interests });
 		dismissNotice(TOPICS_PICKED);
+		shut('topics');
 	}
 
 	const onward = () => goto(afterSetup($page.url.searchParams.get('next')));
@@ -59,8 +112,11 @@
 	let confirmed = false;
 	let heading: HTMLElement;
 	async function enter() {
-		// A whole number typed but not saved is kept.
-		if (phoneOk && !person.phone) save({ phone });
+		// What is typed but not saved is kept.
+		if (editing.has('bio')) saveBio();
+		if (editing.has('major')) saveMajor();
+		if (editing.has('topics')) saveTopics();
+		if (editing.has('phone') || (phoneOk && !person.phone)) savePhone();
 		if (!member) return onward();
 		confirmed = true;
 		await tick();
@@ -88,17 +144,20 @@
 		: photo === 'off' ? 'The portal can’t check Slack for this account.'
 		: photo === 'error' ? 'Slack didn’t answer. Trying again.'
 		: 'It shows up here once it’s on your Slack profile.';
+	// Someone who went to Slack to change the photo they have: it is read again when they come back.
+	$: fromSlack = /^https:\/\/avatars\.slack-edge\.com\//.test(person.photo ?? '');
+	let swapping = false;
 	async function look() {
-		if (looking || !needsPhoto || document.hidden) return;
+		if (looking || !(needsPhoto || swapping) || document.hidden) return;
 		looking = true;
 		try {
-			const response = await fetch('/portal/api/photo-check/', { method: 'POST', signal: AbortSignal.timeout(40_000) });
+			const response = await fetch(`/portal/api/photo-check/${swapping ? '?again' : ''}`, { method: 'POST', signal: AbortSignal.timeout(40_000) });
 			photo = response.ok ? (await response.json()).photo : 'error';
 		} catch {
 			photo = 'error';
 		}
 		failures = photo === 'error' ? failures + 1 : 0;
-		if (photo !== 'added') asked = true;
+		if (photo !== 'added') asked = asked || needsPhoto;
 		else await refresh();
 		looking = false;
 	}
@@ -127,47 +186,63 @@
 		{:else}
 			<div class="hello">
 				{#if person.photo}<Avatar id={person.id} name={person.name} />{/if}
-				<h1>Welcome, {first}</h1>
+				<div>
+					<h1>Welcome, {first}</h1>
+					{#if fromSlack}<a class="p-link p-small swap" href="https://app.slack.com/client" target="_blank" rel="noreferrer" title="Opens Slack. The photo here changes once it changes on your Slack profile." on:click={() => (swapping = true)}>Change photo on Slack</a>{/if}
+				</div>
 			</div>
 			<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax={required} aria-valuenow={done} aria-label="Steps done">
 				<span class="bar"><i style:width="{(done / required) * 100}%"></i></span>
 				<span class="p-small p-muted">{done} of {required} done</span>
 			</div>
-			<ul class="steps">
+			<ul class="steps" bind:this={list}>
 				{#each steps as step (step.key)}
-					<li class:done={step.done} class:tall={(['bio', 'phone', 'topics'].includes(step.key) && !step.done) || (step.key === 'forecasts' && forecasting)}>
+					{@const asks = !step.done || editing.has(step.key)}
+					<li data-step={step.key} class:done={!asks} class:ticked={step.done} class:asks class:tall={(['bio', 'phone', 'topics'].includes(step.key) && asks) || (step.key === 'forecasts' && forecasting)}>
 						<span class="tick" aria-hidden="true">{#if step.done}<i class="fa-solid fa-check"></i>{/if}</span>
-						<span class="title">{step.title}{#if step.key === 'phone' && !step.done}{' '}<span class="p-muted">(optional but recommended)</span>{/if}<span class="sr-only">{step.done ? ', done' : ''}</span>
-							{#if step.key === 'phone' && !step.done}<span class="p-small p-muted note">{WHY_PHONE}</span>{/if}
-							{#if step.key === 'topics' && !step.done}<span class="p-small p-muted note">{seesMeetings(person) ? 'We’ll message you the day before a member meeting on one of these.' : 'Members get a message the day before a meeting on one of these.'}</span>{/if}
+						<span class="title">{step.title}{#if step.key === 'phone' && asks}{' '}<span class="p-muted">(optional but recommended)</span>{/if}<span class="sr-only">{step.done ? ', done' : ''}</span>
+							{#if step.key === 'phone' && asks}<span class="p-small p-muted note">{WHY_PHONE}</span>{/if}
+							{#if step.key === 'topics' && asks}<span class="p-small p-muted note">{seesMeetings(person) ? 'We’ll message you the day before a member meeting on one of these.' : 'Members get a message the day before a meeting on one of these.'}</span>{/if}
 							{#if step.key === 'photo' && !step.done}<span class="p-small p-muted note" role="status">{photoNote}</span>{/if}
+							{#if !asks && step.key !== 'forecasts'}<span class="p-small answer" class:p-clamp={step.key === 'bio'}>{answer(step, person)}</span>{/if}
 							{#if step.key === 'forecasts' && round && far}<span class="p-small p-muted note">{far.done} of {far.total} answered. You can change your answers later in the Forum. The card closes {closing(round)}.</span>{/if}</span>
 						{#if step.key === 'forecasts' && round}
 							{#if forecasting}<Forecasts {round} on:close={() => (forecasting = false)} />{:else}<span class="acts"><button type="button" class="p-btn small" class:primary={!step.done} on:click={() => (forecasting = true)}>{step.done ? 'Change' : step.action}</button></span>{/if}
-						{:else if step.done}
-							<!-- Nothing left to do on this one. -->
+						{:else if !asks}
+							<span class="acts">
+								{#if ['bio', 'major', 'phone', 'topics'].includes(step.key)}<button type="button" class="p-btn small" data-change aria-label="Change {step.title}" on:click={() => change(step.key)}>Change</button>
+								{:else if step.key !== 'photo' || !person.photo}<button type="button" class="p-btn small" aria-label="Undo {step.title}" on:click={() => undo(step)}>Undo</button>{/if}
+							</span>
 						{:else if step.key === 'bio'}
 							<form class="write" on:submit|preventDefault={saveBio}>
 								<textarea class="p-input" rows="4" maxlength="500" aria-label="Your bio" placeholder={BIO.join(' ')} bind:value={bio}
 									on:keydown={event => event.key === 'Enter' && event.preventDefault()} on:input={() => (bio = bio.replace(/\s*\n\s*/g, ' '))}></textarea>
-								<button type="submit" class="p-btn small primary" disabled={!bio.trim()}>{step.action}</button>
+								<span class="acts">
+									{#if step.done}<button type="button" class="p-btn small" on:click={() => shut(step.key)}>Cancel</button>{/if}
+									<button type="submit" class="p-btn small primary" disabled={!bio.trim()}>{step.action}</button>
+								</span>
 							</form>
 						{:else if step.key === 'topics'}
 							<form class="write" on:submit|preventDefault={saveTopics}>
 								<div class="topics" role="group" aria-label="Topics">
 									{#each TOPIC_LIST as topic (topic)}<TopicPill {topic} on={interests.includes(topic)} on:click={() => pick(topic)} />{/each}
 								</div>
-								<button type="submit" class="p-btn small primary">{interests.length ? step.action : 'None of these'}</button>
+								<span class="acts">
+									{#if step.done}<button type="button" class="p-btn small" on:click={() => shut(step.key)}>Cancel</button>{/if}
+									<button type="submit" class="p-btn small primary">{interests.length ? step.action : 'None of these'}</button>
+								</span>
 							</form>
 						{:else if step.key === 'major'}
-							<form class="acts field" on:submit|preventDefault={() => courses.length && save({ course: courses.join(', ') })}>
-								<div class="pick"><Select multiple searchable bind:value={courses} label="Your major" placeholder="Choose" options={COURSE_OPTIONS} /></div>
+							<form class="acts field" on:submit|preventDefault={saveMajor}>
+								<div class="pick"><Select multiple searchable bind:value={courses} label="Your major" placeholder="Choose" options={COURSE_OPTIONS} on:change={() => (courses = settleMajors(courses))} /></div>
+								{#if step.done}<button type="button" class="p-btn small" on:click={() => shut(step.key)}>Cancel</button>{/if}
 								<button type="submit" class="p-btn small primary" disabled={!courses.length}>{step.action}</button>
 							</form>
 						{:else if step.key === 'phone'}
-							<form class="acts field" on:submit|preventDefault={() => phoneOk && save({ phone })}>
+							<form class="acts field" on:submit|preventDefault={savePhone}>
 								<input class="p-input" type="tel" inputmode="tel" autocomplete="tel" aria-label="Phone number" value={phone} on:input={event => (phone = event.currentTarget.value = phoneFormat(event.currentTarget.value))} />
-								<button type="submit" class="p-btn small primary" disabled={!phoneOk}>{step.action}</button>
+								{#if step.done}<button type="button" class="p-btn small" on:click={() => shut(step.key)}>Cancel</button>{/if}
+								<button type="submit" class="p-btn small primary" disabled={!phoneReady}>{step.action}</button>
 							</form>
 						{:else}
 							<span class="acts">
@@ -191,7 +266,7 @@
 </main>
 
 <style>
-	.setup { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: max(32px, env(safe-area-inset-top)) 20px max(32px, env(safe-area-inset-bottom));
+	.setup { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: max(32px, env(safe-area-inset-top)) 20px max(32px, env(safe-area-inset-bottom));
 		background: radial-gradient(ellipse 90% 60% at 50% -10%, color-mix(in srgb, var(--maia-accent) 22%, var(--maia-canvas)), var(--maia-canvas) 70%); color: var(--maia-ink); }
 	.box { width: min(560px, 100%); }
 	.brand { display: block; height: 60px; width: auto; max-width: 100%; margin: 0 0 32px -7px; /* the file has a blank edge */ }
@@ -205,12 +280,15 @@
 	.steps li { display: flex; align-items: center; gap: 12px; padding: 13px 16px; min-height: 58px; }
 	.steps li + li { border-top: 1px solid var(--maia-border); }
 	.tick { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--maia-border); display: grid; place-items: center; font-size: 11px; }
-	.done .tick { border-color: var(--maia-accent); background: var(--maia-accent); color: #fff; }
+	.ticked .tick { border-color: var(--maia-accent); background: var(--maia-accent); color: #fff; }
 	.title { flex: 1; min-width: 0; font-size: 15px; }
 	.done .title { color: var(--maia-muted); }
 	.tall .acts { margin-left: auto; }
 	.acts { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 	.note { display: block; }
+	.answer { display: block; margin-top: 2px; color: var(--maia-ink); overflow-wrap: anywhere; }
+	.answer.p-clamp { display: -webkit-box; }
+	.swap { display: inline-block; margin-top: 6px; }
 	.field { align-items: center; flex-wrap: nowrap; }
 	.field .p-input, .pick { width: 220px; }
 	.field .p-input { height: 30px; }
@@ -230,7 +308,7 @@
 	.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 	@media (max-width: 520px) {
 		.steps li { flex-wrap: wrap; }
-		.steps li:not(.done) .title { flex-basis: calc(100% - 34px); }
+		.steps li.asks .title { flex-basis: calc(100% - 34px); }
 		.acts { margin-left: auto; }
 		.field { width: 100%; }
 		.field .p-input, .pick { flex: 1; width: auto; min-width: 0; }

@@ -317,6 +317,7 @@ export const removeUpdate = (id: string, updateId: string) => run('removeUpdate'
 export const leaveFeedback = (about: Parameters<typeof ACTIONS.leaveFeedback>[1], words: string, named: boolean) => run('leaveFeedback', about, words, named).error;
 export const removeFeedback = (id: string) => void run('removeFeedback', id);
 export const dismissNotice = (key: string) => void run('dismissNotice', key);
+export const undoNotice = (key: string) => void run('undoNotice', key);
 export const checkNotice = (key: string) => void run('checkNotice', key);
 
 export const bookMeeting = (withId: string, at: string, place: string, note: string) => void run('bookMeeting', withId, at, place, note);

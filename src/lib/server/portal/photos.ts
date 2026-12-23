@@ -50,9 +50,10 @@ const allowed = () => (env.PORTAL_SLACK_PHOTOS || '').split(',').map(id => id.tr
 
 /** One person's picture, taken from Slack now. `none`: their Slack account has no picture. `missing`: no Slack account
  * is certainly theirs. `off`: the portal does not take this person's photo from Slack. `error`: Slack did not answer. */
-export async function checkPhoto(personId: string): Promise<'added' | 'none' | 'missing' | 'off' | 'error'> {
+/** `again`: read it from Slack even when there is one, for someone who has just changed it there. */
+export async function checkPhoto(personId: string, again = false): Promise<'added' | 'none' | 'missing' | 'off' | 'error'> {
 	const [person] = await sql()<{ photo: string | null }[]>`select photo from portal.people where id = ${personId}`;
-	if (person?.photo) return 'added';
+	if (person?.photo && !(again && FROM_SLACK.test(person.photo))) return 'added';
 	const who = allowed();
 	if (!person || isExample(personId) || !env.ATLAS_SLACK_TOKEN || !(who.includes('all') || who.includes(personId))) return 'off';
 	try {
