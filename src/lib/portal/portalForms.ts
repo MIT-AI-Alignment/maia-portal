@@ -165,8 +165,6 @@ export const PORTAL_FORMS: Record<string, PortalForm> = {
 			{ id: 'ways', label: 'What do you want to help with?', type: 'checks', options: WAYS, or: ['projects', 'idea'] },
 			{ id: 'projects', label: 'Current projects', type: 'checks', projects: true, optional: true },
 			{ id: 'idea', label: 'Suggest your own project', type: 'text', optional: true },
-			{ id: 'organizer', label: 'Are you interested in becoming an organizer for MAIA?', type: 'switch', options: ['Yes', 'Maybe', 'No'] },
-			{ id: 'call', label: 'Would you be interested in a call about organizing?', type: 'switch', options: ['Yes', 'No'], when: answers => answers.organizer !== 'No' },
 			{ id: 'note', label: 'Anything you want exec to know?', type: 'text', optional: true }
 		]
 	},
