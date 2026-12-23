@@ -160,6 +160,8 @@ export type PortalEvent = {
 	audience: Audience;
 	/** Where people RSVP when it is not here: the event's Luma or Partiful page. */
 	url?: string;
+	/** The Luma event the portal made for a member meeting, whose page is `url` (luma.ts). */
+	lumaId?: string;
 	/** `updates` is a date project updates are due (pulse.ts), which nobody attends. */
 	source: 'portal' | 'calendar' | 'aisf' | 'updates';
 	kind?: EventKind;

@@ -905,6 +905,11 @@ test('member meetings: any active member can add one with topics, and only a mee
 	assert.equal(typeof ACTIONS.saveEvent(ctx(member, d), none), 'string');
 	assert.equal(typeof ACTIONS.saveEvent(ctx(member, { ...d, events: [added] }), { ...none, id: added.id }), 'string');
 	assert.equal(ACTIONS.saveEvent(ctx(member, { ...d, events: [{ ...added, readings: undefined }] }), { ...none, id: added.id, title: 'Older' }).events[0].title, 'Older');
+	// The Luma page the portal made stays, whatever link the form held; nobody can set one that was not made.
+	const onLuma = { ...added, lumaId: 'evt-1', url: 'https://luma.com/abc' };
+	const kept = ACTIONS.saveEvent(ctx(member, { ...d, events: [onLuma] }), { ...draft, id: added.id, url: '', lumaId: 'evt-2' }).events[0];
+	assert.deepEqual([kept.lumaId, kept.url], ['evt-1', 'https://luma.com/abc']);
+	assert.equal(ACTIONS.saveEvent(ctx(member, d), { ...draft, lumaId: 'evt-2' }).events.at(-1).lumaId, undefined);
 	// Changing it cannot turn it into something for everyone.
 	const mine = { ...d, events: [added] };
 	const changed = ACTIONS.saveEvent(ctx(member, mine), { ...draft, id: added.id, title: 'Chips', kind: 'social', audience: 'everyone', topics: [] }).events[0];

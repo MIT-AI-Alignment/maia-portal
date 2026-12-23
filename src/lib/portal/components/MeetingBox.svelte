@@ -8,6 +8,7 @@
 	import MeetingSections, { newSection, type SectionDraft } from './MeetingSections.svelte';
 	import Select from './Select.svelte';
 	import TopicPill from './TopicPill.svelte';
+	import { page } from '$app/stores';
 	import { confirm } from '../confirm';
 	import { editing } from '../eventEdit';
 	import { meetingProject, rsvpHost } from '../events';
@@ -40,6 +41,8 @@
 	let about = old?.description ?? '';
 	/** A Partiful page (or Luma), when people sign up there. Left empty, they sign up in the portal. */
 	let url = old?.url ?? '';
+	/** The portal makes the Luma page itself, once the meeting is saved (luma.ts). */
+	$: made = !!old?.lumaId || (!!$page.data.portal?.luma && !old?.url);
 	let open: Record<Line, boolean> = { when: false, where: false, signup: false, reading: !old, about: false };
 	/** Shows every section with its seats, in place of the one place. */
 	let split = false;
@@ -104,7 +107,7 @@
 	async function remove() {
 		if (!old) return;
 		const count = (old.signups ?? []).length;
-		if (await confirm({ title: `Delete “${old.title}”?`, text: `It comes off everyone’s schedule${count ? `, and the ${count} ${count === 1 ? 'person' : 'people'} registered are removed` : ''}. This cannot be undone.`, yes: 'Delete meeting', danger: true })) {
+		if (await confirm({ title: `Delete “${old.title}”?`, text: `It comes off everyone’s schedule${count ? `, and the ${count} ${count === 1 ? 'person' : 'people'} registered are removed` : ''}${old.lumaId ? ', and its Luma event is cancelled, which Luma emails to everyone signed up' : ''}. This cannot be undone.`, yes: 'Delete meeting', danger: true })) {
 			removeEvent(old.id);
 			close();
 		}
@@ -158,7 +161,10 @@
 
 	<div class="line">
 		<i class="fa-solid fa-ticket" aria-hidden="true"></i>
-		{#if open.signup}
+		{#if made}
+			{#if old?.lumaId}<a class="word" href={url} target="_blank" rel="noopener" title="Opens the sign-up page. It changes with the meeting.">Sign up on Luma</a>
+			{:else}<p class="note">A Luma sign-up page is made when you save</p>{/if}
+		{:else if open.signup}
 			<input class="p-input signup" type="url" bind:value={url} aria-label="Partiful link" placeholder="https://partiful.com/e/…" maxlength="500" />
 		{:else}
 			<button type="button" class="word" class:empty={!url} title="Where people sign up. Without a link, it is here in the portal." on:click={() => edit('signup', '.signup')}>{url ? `Sign up on ${rsvpHost(url) || url}` : 'Add Partiful link'}</button>
@@ -226,6 +232,7 @@
 	.said .word { margin-left: 0; }
 	.word:is(:hover, :focus-visible) { background: var(--p-hover); }
 	.word.empty { color: var(--maia-muted); }
+	.note { margin: 0; padding: 6px 0; color: var(--maia-muted); }
 	.when { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 	.date { flex: 1 1 170px; }
 	.when input { width: 118px; }

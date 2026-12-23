@@ -287,7 +287,8 @@ export const ACTIONS = {
 			location: text(draft.location, 120) || undefined, description: text(draft.description, 2000) || undefined,
 			// Member meetings are for members only, whatever the draft says.
 			audience: kind === 'meeting' ? 'members' : (['everyone', 'fellows', 'members', 'organizers', 'exec'] as const).find(value => value === draft.audience) ?? old?.audience ?? 'members',
-			url: url || undefined, kind,
+			// The page the portal made on Luma stays the meeting's own, even when the form was opened before it was there.
+			url: (old?.lumaId ? old.url : url) || undefined, lumaId: old?.lumaId, kind,
 			// An event stays with a project its editor is on; otherwise it keeps the one it had.
 			projectId: allowed(draft.projectId) ? draft.projectId : old ? old.projectId : meetingProject(d, me)?.id,
 			createdBy: old?.createdBy ?? me.id,
