@@ -42,7 +42,7 @@ test('sessions still to come are not shared, and with no attendance a shared coh
 	assert.deepEqual(of(base({ forms: [] }), 'cho', 'ben'), []);
 });
 
-test('events count only when both were checked in, and projects both are on are there', () => {
+test('events count only when both were checked in, and projects both are on are there, without member meetings', () => {
 	const event = (id, start, more = {}) => ({ id, title: `Talk ${id}`, start, source: 'portal', audience: 'everyone', ...more });
 	const both = ['example-dee', 'example-cho'];
 	const d = base({
@@ -58,7 +58,7 @@ test('events count only when both were checked in, and projects both are on are 
 	});
 	const found = of(d, 'dee', 'cho', [event('cal', '2026-09-20', { source: 'calendar' })], [], now);
 	assert.deepEqual(found.map(line => [line.what, line.note, line.items.map(item => item.text)]), [
-		['Reading group', 'Cho led', ['Talk r1']], ['Events', undefined, ['Talk p1', 'Talk e1', 'Talk cal']], ['Member meetings', undefined, ['Talk m1']], ['Website', 'Cho led', []]
+		['Reading group', 'Cho led', ['Talk r1']], ['Events', undefined, ['Talk p1', 'Talk e1', 'Talk cal']], ['Website', 'Cho led', []]
 	]);
 });
 

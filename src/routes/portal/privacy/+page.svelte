@@ -5,7 +5,7 @@
 	<h1>MAIA portal privacy</h1>
 	<p>The MAIA portal is run by MIT AI Alignment (MAIA), a student group at MIT, for its members, fellows and organizers.</p>
 	<h2>What the portal keeps</h2>
-	<p>Your name and the email address MAIA has for you, your role in MAIA, and what you add yourself, such as your phone number, dietary needs, profile, RSVPs, check-ins, posts, comments, forecasts and hours on projects. Feedback you send without your name is kept without it.</p>
+	<p>Your name and the email address MAIA has for you, your role in MAIA, and what you add yourself, such as your phone number, dietary needs, profile, RSVPs, check-ins, posts, comments, forecasts and hours on projects. Feedback you send without your name is kept without it. The portal also keeps when you last opened it and how many times you opened it each day, which only MAIA's exec board sees.</p>
 	<h2>Signing in with Google</h2>
 	<p>When you sign in with Google, the portal asks Google only for your email address, and uses it once to find you on the MAIA roster. It does not read your mail, files, contacts or calendar, and it keeps nothing from Google after you are signed in.</p>
 	<h2>Who sees it</h2>

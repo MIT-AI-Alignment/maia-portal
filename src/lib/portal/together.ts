@@ -1,5 +1,5 @@
 // What two people have done together at MAIA, for the foot of a profile: the AISF sessions both were at, the events both
-// were checked in at, and the programs and projects both are or were on. Worked out on the server (api/together), since most people are not
+// were checked in at, and the programs and projects both are or were on. Member meetings are left out. Worked out on the server (api/together), since most people are not
 // sent who else was at a session. Only what both were at is given, so nobody learns where someone went without them.
 import { WEEKS, WEEK_TOPICS, attended, sessionOf } from './aisf.ts';
 import { running } from './activity.ts';
@@ -7,7 +7,7 @@ import { rank } from './applicantHistory.ts';
 import { termCode, type PastLine } from './applicantPast.ts';
 import { dayKey } from './format.ts';
 import { ownProjects, shortTerm } from './history.ts';
-import { isMeeting } from './meetings.ts';
+import { MEMBER_MEETINGS, isMeeting } from './meetings.ts';
 import { TERM, type Database, type Person, type PortalEvent } from './model.ts';
 import { onProject } from './projects.ts';
 
@@ -132,11 +132,11 @@ export function together(d: Data, meId: string, otherId: string, calendar: Porta
 	};
 	// A program's sessions go under its name; everything else under what kind of event it was.
 	const events = [...new Map([...calendar, ...d.events].map(event => [event.id, event])).values()]
-		.filter(event => event.source !== 'aisf' && event.start <= now.toISOString() && both(d.checkins[event.id]))
+		.filter(event => event.source !== 'aisf' && !isMeeting(event) && event.start <= now.toISOString() && both(d.checkins[event.id]))
 		.sort((a, b) => b.start.localeCompare(a.start));
 	for (const event of events) {
-		const program = isMeeting(event) ? undefined : d.projects.find(p => p.id === event.projectId && p.tool === 'activity');
-		add(termCode(dayKey(event.start)), isMeeting(event) ? 'Member meetings' : program?.name ?? 'Events', undefined, { text: event.title, at: event.start });
+		const program = d.projects.find(p => p.id === event.projectId && p.tool === 'activity');
+		add(termCode(dayKey(event.start)), program?.name ?? 'Events', undefined, { text: event.title, at: event.start });
 	}
 	for (const program of d.projects) {
 		if (program.tool !== 'activity' || program.status !== 'active' || !onProject(program, me.id) || !onProject(program, other.id)) continue;
@@ -150,7 +150,7 @@ export function together(d: Data, meId: string, otherId: string, calendar: Porta
 		add(shortTerm(mine.term), mine.name, parts(leads.includes(me.id), leads.includes(other.id), other, 'Both contributed', 'led'));
 	}
 	for (const line of lines) line.items.sort((a, b) => (b.at ?? '').localeCompare(a.at ?? ''));
-	return lines.sort((a, b) => rank(b.when) - rank(a.when));
+	return lines.filter(line => !MEMBER_MEETINGS.test(line.what)).sort((a, b) => rank(b.when) - rank(a.when));
 }
 
 /** How many sessions and events a line stands for. */
