@@ -10,7 +10,20 @@ export const ATLAS = 'UATLAS';
 export const channels = new Map();
 /** Messages Slack is holding to post later. */
 export const scheduled = [];
-export const log = { calls: [], usage: [] };
+export const log = { calls: [], usage: [], reading: [] };
+/** What Claude answered, put back together from the stream it came as. */
+function streamed(text) {
+	const answer = { content: [], usage: {} }, inputs = [];
+	for (const line of text.split('\n').filter(line => line.startsWith('data: {'))) {
+		const event = JSON.parse(line.slice(6));
+		if (event.type === 'message_start') Object.assign(answer.usage, event.message.usage);
+		if (event.type === 'message_delta') Object.assign(answer.usage, event.usage);
+		if (event.type === 'content_block_start') { answer.content[event.index] = event.content_block; inputs[event.index] = ''; }
+		if (event.delta?.type === 'input_json_delta') inputs[event.index] += event.delta.partial_json;
+	}
+	for (const [i, block] of answer.content.entries()) if (block?.type === 'tool_use') block.input = JSON.parse(inputs[i] || '{}');
+	return answer;
+}
 let clock = Date.parse('2026-11-24T21:00:00Z');
 const started = Date.now.call(Date);
 const RealDate = Date;
@@ -37,8 +50,9 @@ function slack(method, body) {
 		case 'conversations.history': return { ok: true, messages: channel.messages.filter(m => (!m.thread_ts || m.thread_ts === m.ts) && (!body.latest || m.ts < body.latest) && (!body.oldest || m.ts > body.oldest)).slice(-Number(body.limit ?? 100)).reverse() };
 		// Oldest first and in pages, as Slack gives a thread.
 		case 'conversations.replies': { const all = channel.messages.filter(m => m.ts === body.ts || m.thread_ts === body.ts), from = Number(body.cursor ?? 0), to = from + Number(body.limit ?? 100); return { ok: true, messages: all.slice(from, to), ...(to < all.length ? { response_metadata: { next_cursor: String(to) } } : {}) }; }
-		case 'chat.postMessage': { const message = { type: 'message', user: ATLAS, bot_id: 'BATLAS', text: body.text, ts: stamp(), ...(body.thread_ts ? { thread_ts: body.thread_ts } : {}), ...(body.blocks ? { blocks: JSON.parse(body.blocks) } : {}) }; channel.messages.push(message); return { ok: true, ts: message.ts }; }
-		case 'chat.update': { const message = find(); Object.assign(message, { text: body.text, blocks: JSON.parse(body.blocks) }); return { ok: true }; }
+		case 'chat.postMessage': { const message = { type: 'message', user: ATLAS, bot_id: 'BATLAS', text: body.text, ts: stamp(), at: Date.now(), ...(body.thread_ts ? { thread_ts: body.thread_ts } : {}), ...(body.blocks ? { blocks: JSON.parse(body.blocks) } : {}) }; channel.messages.push(message); return { ok: true, ts: message.ts }; }
+		case 'chat.update': { const message = find(); if (!message) return { ok: false, error: 'message_not_found' }; (message.drafts ??= []).push(message.text); message.text = body.text; if (body.blocks) message.blocks = JSON.parse(body.blocks); else delete message.blocks; return { ok: true }; }
+		case 'chat.delete': { channel.messages.splice(channel.messages.indexOf(find()), 1); return { ok: true }; }
 		case 'chat.getPermalink': return { ok: true, permalink: `https://maia.slack.com/archives/${body.channel}/p${body.message_ts.replace('.', '')}` };
 		case 'chat.scheduleMessage': { const one = { id: `Q${++tick}`, channel_id: body.channel, post_at: Number(body.post_at), text: body.text }; scheduled.push(one); return { ok: true, scheduled_message_id: one.id }; }
 		case 'chat.scheduledMessages.list': return { ok: true, scheduled_messages: scheduled.filter(one => !body.channel || one.channel_id === body.channel) };
@@ -125,8 +139,13 @@ globalThis.fetch = async (input, init = {}) => {
 	const url = new URL(input instanceof Request ? input.url : input);
 	if (url.hostname === 'api.anthropic.com') {
 		const response = await real(input, init);
-		const copy = await response.clone().json().catch(() => undefined);
-		if (copy?.content) { log.calls.push(...copy.content.filter(block => block.type === 'tool_use').map(({ name, input }) => ({ name, input }))); log.usage.push(copy.usage); }
+		const live = response.headers.get('content-type')?.includes('event-stream');
+		const read = response.clone().text().then(text => {
+			const copy = live ? streamed(text) : JSON.parse(text);
+			if (copy?.content) { log.calls.push(...copy.content.filter(block => block.type === 'tool_use').map(({ name, input }) => ({ name, input }))); log.usage.push(copy.usage); }
+		}).catch(() => {});
+		log.reading.push(read);
+		if (!live) await read;
 		return response;
 	}
 	if (url.hostname === 'slack.com') return json(slack(url.pathname.split('/').at(-1), Object.fromEntries(new URLSearchParams(init.body ?? url.search))));
