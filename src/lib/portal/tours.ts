@@ -133,7 +133,7 @@ export const TOURS: Tour[] = [
 			{ at: '.answer[data-kind="chance"]', title: 'Yes or no', text: 'Drag the knob to the probability you give to yes. The curves show the points you would get for yes and for no.', answer: { kind: 'chance', at: [0, 0.72, 0] } },
 			{ at: '.answer[data-kind="number"] .track', title: 'Numbers', text: 'Drag the round knob to your median, then the two ends so that you are 80% sure the answer falls between them.', answer: SAMPLE },
 			{ at: '.answer[data-kind="number"] .three', title: 'Exact values', text: 'Or click an underlined number and type it.', answer: SAMPLE },
-			{ at: '.answer[data-kind="number"] .plot', title: 'Your curve', text: 'Point at the curve to see the points you would get for each answer. Above the dashed line you gain points, and below it you lose them.', answer: SAMPLE },
+			{ at: '.answer[data-kind="number"] .plot', title: 'Your points', text: 'The curve shows the points you would get for each possible answer. Point at it to read them off. Above the dashed line you gain points, and below it you lose them.', answer: SAMPLE },
 			{ at: '.p-main .beside .p-card', title: 'How far you are', text: 'Answers save when you let go. Answer all of them to be ranked. You can change them until this forecast set closes.' }
 		]
 	},
