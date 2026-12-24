@@ -1,4 +1,4 @@
-// Localhost only: pretending a project update is due, to try the reminder out between semesters (UpdateTrial.svelte).
+// Localhost only: pretending a brief is due, to try the reminder out between semesters (UpdateTrial.svelte).
 import { browser } from '$app/environment';
 import { writable } from 'svelte/store';
 

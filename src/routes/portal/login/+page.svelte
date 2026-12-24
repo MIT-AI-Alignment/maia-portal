@@ -5,6 +5,7 @@
 	import { page } from '$app/stores';
 	import { db, isMitEmail, me, signIn } from '$lib/portal/store';
 	import { ROLES, type Role } from '$lib/portal/model';
+	import { SITE } from '$lib/portal/site';
 	import { theme } from '$lib/stores/theme';
 	import RoleTag from '$lib/portal/components/RoleTag.svelte';
 	import CodeBoxes from '$lib/portal/components/CodeBoxes.svelte';
@@ -107,7 +108,7 @@
 <svelte:head><title>Sign in | MAIA portal</title></svelte:head>
 
 <div class="login">
-	<a href="/" class="logo">
+	<a href="{SITE}/" class="logo">
 		<img
 			src={$theme === 'dark' ? '/images/brand/maia-horizontal-size-5-dark-transparent.svg' : '/images/brand/maia-horizontal-size-5-light-transparent.svg'}
 			alt="MAIA home"
@@ -124,12 +125,12 @@
 			{#if sent}
 				<p role="status">If {email.trim()} is on the MAIA roster, a code is on its way{choice ? ` by ${by === 'slack' ? 'Slack' : 'email'}` : ''}. It works for 15 minutes.</p>
 				<form class="p-stack" on:submit|preventDefault={useCode}>
-					<div class="p-field">
+					<div class="p-field" data-must={code.length === 6 ? 'done' : 'empty'}>
 						<span>6-digit code</span>
 						<CodeBoxes bind:value={code} on:complete={useCode} />
 					</div>
 					{#if codeError}<p class="p-error" role="alert">{codeError}</p>{/if}
-					<button title="Sign in with the code we sent you" class="p-btn primary" type="submit" disabled={code.length !== 6 || checking}>Sign in</button>
+					<button title="Sign in with the code we sent you" class="p-btn primary" type="submit" disabled={checking}>Sign in</button>
 				</form>
 				<button title="Go back and type a different email address" type="button" class="p-btn" on:click={() => (sent = false)}>Use another address</button>
 				<p class="p-small p-muted">Nothing after a few minutes? Check your spam folder, or try the email you used for AISF.</p>
@@ -142,7 +143,7 @@
 					{#if choice}
 						<div class="p-field">
 							<span id="code-by">Send the code by</span>
-							<div class="choice" role="radiogroup" aria-labelledby="code-by">
+							<div class="p-seg" role="radiogroup" aria-labelledby="code-by">
 								{#each WAYS as [way, label]}
 									<button type="button" role="radio" aria-checked={by === way} on:click={() => choose(way)}>{label}</button>
 								{/each}
@@ -223,10 +224,6 @@
 </div>
 
 <style>
-	.choice { display: flex; border: 1px solid var(--maia-border); border-radius: 6px; overflow: hidden; }
-	.choice button { flex: 1; padding: 8px 12px; font: inherit; font-size: 14px; font-weight: 600; color: var(--maia-muted); background: none; border: 0; cursor: pointer; }
-	.choice button + button { border-left: 1px solid var(--maia-border); }
-	.choice button[aria-checked='true'] { color: var(--maia-ink); background: var(--p-mark); }
 	.login { max-width: 400px; margin: 0 auto; padding: 56px 16px; display: flex; flex-direction: column; gap: 24px; }
 	.logo img { height: 40px; width: auto; }
 	.examples { display: flex; flex-direction: column; gap: 8px; }

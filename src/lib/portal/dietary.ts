@@ -3,7 +3,9 @@
 
 import type { Person } from './model.ts';
 
-/** The choices MAIA People's "Dietary Restrictions" field offers, besides None. */
+/** Said by whoever has no restrictions. It is on file as an answer, and never beside another choice. */
+export const NO_DIET = 'None';
+/** The other choices MAIA People's "Dietary Restrictions" field offers. */
 export const DIETARY = ['Vegetarian', 'Pescatarian', 'Vegan', 'Halal', 'Kosher', 'Gluten-Free', 'Dairy-Free', 'Nut-Free', 'Jain'] as const;
 
 // Other ways people have written a choice, as past forms recorded it.
@@ -16,21 +18,28 @@ const KNOWN = new Map<string, (typeof DIETARY)[number]>([...DIETARY.map(choice =
 export function splitDietary(text: string | undefined): { choices: string[]; other: string } {
 	const found = new Set<string>();
 	const rest: string[] = [];
+	let none = false;
 	for (const part of (text ?? '').split(/[,;]/)) {
 		const choice = KNOWN.get(key(part));
 		if (choice) found.add(choice);
+		else if (key(part) === 'none') none = true;
 		else if (part.trim()) rest.push(part.trim());
 	}
-	return { choices: DIETARY.filter(choice => found.has(choice)), other: rest.join(', ') };
+	return { choices: none && !found.size ? [NO_DIET] : DIETARY.filter(choice => found.has(choice)), other: rest.join(', ') };
 }
 
 /** The choices and the rest as the portal keeps them. */
-export const joinDietary = (choices: readonly string[], other: string) =>
-	[...DIETARY.filter(choice => choices.includes(choice)), other.trim()].filter(Boolean).join(', ').slice(0, 200);
+export function joinDietary(choices: readonly string[], other: string) {
+	const real = DIETARY.filter(choice => choices.includes(choice));
+	return [...(!real.length && choices.includes(NO_DIET) ? [NO_DIET] : real), other.trim()].filter(Boolean).join(', ').slice(0, 200);
+}
+
+/** What the portal keeps once MAIA People's line is read: `None` there only answers for someone the portal has nothing for, so it never takes a restriction away. */
+export const fromPeople = (line: string, held: string | null | undefined) => (!line || (held && splitDietary(line).choices.includes(NO_DIET)) ? held || '' : line);
 
 /** MAIA People's "Dietary Restrictions" value as a list of choices: a list, or one choice from when it held one. */
 export const airtableChoices = (value: unknown): string[] =>
-	(Array.isArray(value) ? value : typeof value === 'string' ? [value] : []).filter(item => item && item !== 'None');
+	(Array.isArray(value) ? value : typeof value === 'string' ? [value] : []).filter(Boolean);
 
 /** What a group cannot eat: how many need each choice, most common first, and who wrote something else. */
 export function tallyDietary(people: Person[]) {

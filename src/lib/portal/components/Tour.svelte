@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Walks someone through the page they are on: one part of the screen lit at a time,
 	// with a line about what it is for. Started from the Guide button in the sidebar, and
-	// once on its own the first time someone opens home (`guided` in welcome.ts). That first time it runs to
+	// once on its own the first time someone opens home, and a forecast set (`guided` in welcome.ts). That first time it runs to
 	// the end: there is no Close until it has been done once.
 	import { onDestroy, tick } from 'svelte';
 	import { fade } from 'svelte/transition';
@@ -9,7 +9,7 @@
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { dismissNotice, me } from '../store';
-	import { toursFor, type Step } from '../tours';
+	import { example, toursFor, type Step } from '../tours';
 	import { guideKey, guided } from '../welcome';
 
 	const PAD = 6;
@@ -56,6 +56,7 @@
 	}
 	async function show(index: number) {
 		at = index;
+		example.set(steps[index].answer);
 		const element = part(steps[index]);
 		if (!element) return finish();
 		// Only scroll when the part is not already in view, and glide there; the light follows.
@@ -83,6 +84,7 @@
 	}
 	function stop() {
 		at = -1;
+		example.set(undefined);
 		box = null;
 		placed = false;
 		first = '';
@@ -94,15 +96,20 @@
 		if (event.key === 'ArrowLeft' && at > 0) show(at - 1);
 	};
 
+	const opens = (url: URL) => (url.pathname === '/portal/' ? 'home' : url.pathname === '/portal/forum/' && url.searchParams.has('set') ? 'forecasts' : '');
+
 	// Leaving for the setup page takes the guide off the screen: one about to start must not start there.
 	let soon: ReturnType<typeof setTimeout>;
-	onDestroy(() => clearTimeout(soon));
+	onDestroy(() => { clearTimeout(soon); example.set(undefined); });
 	afterNavigate(() => {
 		clearTimeout(soon);
 		if (at >= 0) stop();
-		// The first visit to home starts the guide by itself.
-		if ($page.url.pathname !== '/portal/' || $page.data.portal?.viewingAs || !$me || guided($me, 'home')) return;
-		soon = setTimeout(() => { if (at < 0 && $page.url.pathname === '/portal/') start('home'); }, 700);
+		// The first visit to home, and to a forecast set still open to answers, starts the guide by itself.
+		const guide = opens($page.url);
+		if (!guide || !$me || guided($me, guide)) return;
+		// Looking through someone's account it stays shut, but for the forecasts of an example account, which can be tried out.
+		if ($page.data.portal?.viewingAs && (guide === 'home' || $page.data.portal.readOnly)) return;
+		soon = setTimeout(() => { if (at < 0 && opens($page.url) === guide && (guide === 'home' || document.querySelector('.p-main .answer'))) start(guide); }, 700);
 	});
 </script>
 
@@ -136,12 +143,12 @@
 	.veil { position: fixed; inset: 0; z-index: 80; }
 	/* The part being described gets a thin outline, and everything outside it is dimmed by its shadow. */
 	.light {
-		position: fixed; left: 0; top: 0; z-index: 81; pointer-events: none; border-radius: 10px; will-change: transform, width, height;
+		position: fixed; left: 0; top: 0; z-index: 81; pointer-events: none; border-radius: var(--p-radius); will-change: transform, width, height;
 		box-shadow: 0 0 0 1.5px var(--maia-accent), 0 0 0 9999px rgba(10, 8, 16, 0.5);
 	}
 	/* A plain card, like every other card in the portal. */
 	.card {
-		position: fixed; left: 0; top: 0; z-index: 82; padding: 14px 16px 12px; border-radius: 10px; will-change: transform;
+		position: fixed; left: 0; top: 0; z-index: 82; padding: 14px 16px 12px; border-radius: var(--p-radius); will-change: transform;
 		border: 1px solid var(--maia-border); background: var(--maia-card);
 		box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
 	}

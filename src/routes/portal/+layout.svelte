@@ -16,16 +16,19 @@
 	import { seesMeetings } from '$lib/portal/meetings';
 	import { notices, unchecked } from '$lib/portal/notices';
 	import { aisfHome, aisfViews, runsAisf } from '$lib/portal/aisf';
-	import { ROLES, can, directsAisf, isExample, runsOperations } from '$lib/portal/model';
+	import { can, directsAisf, isExample, roleLabel, runsOperations, standing } from '$lib/portal/model';
+	import { SITE } from '$lib/portal/site';
+	import { pastAisf } from '$lib/portal/history';
 	import { SUPPORT_FORM } from '$lib/portal/forms';
-	import { notOpen, notOpenFor } from '$lib/portal/opening';
+	import { OPENS_SOON, notOpen, notOpenFor } from '$lib/portal/opening';
 	import { theme } from '$lib/stores/theme';
+	import { required } from '$lib/portal/required';
 	import { tips } from '$lib/portal/tips';
 	import { inApp, offerPush, platform, ready, startApp, tick } from '$lib/portal/native';
 	import PullRefresh from '$lib/portal/components/PullRefresh.svelte';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import ProfileCard from '$lib/portal/components/ProfileCard.svelte';
-	import { setupSteps, stepsLeft } from '$lib/portal/setup';
+	import { settingUp, setupSteps, stepsLeft } from '$lib/portal/setup';
 	import Tour from '$lib/portal/components/Tour.svelte';
 	import Welcome from '$lib/portal/components/Welcome.svelte';
 	import ConfirmModal from '$lib/portal/components/ConfirmModal.svelte';
@@ -181,10 +184,10 @@
 	// The sidebar has two parts: what everyone uses, then one entry per project the
 	// person is involved in, each opening to its pages. `phone` marks the entries that
 	// sit in the phone tab bar.
-	type Item = { href: string; label: string; short?: string; icon: string; phone?: boolean; closed?: boolean; about?: string };
+	type Item = { href: string; label: string; short?: string; icon: string; phone?: boolean; closed?: boolean };
 	// What each page holds, shown beside a sidebar entry on hover.
 	const ABOUT: Record<string, string> = {
-		'/portal/': 'Your next event, the two weeks after it, and what happened at MAIA lately.',
+		'/portal/': 'Your next events, and what happened at MAIA lately.',
 		'/portal/events/': 'Everything on MAIA’s calendars: talks, socials and member meetings. RSVP or register here.',
 		'/portal/forum/': 'Posts to read and discuss, polls, and forecasting questions scored on a leaderboard.',
 		'/portal/projects/': 'Your projects, where you log hours, and every other MAIA project.',
@@ -197,11 +200,13 @@
 		'/portal/aisf/': 'Your AISF cohort: sessions, readings and attendance.',
 		'/portal/membership/': 'Membership and AISF applications.'
 	};
+	/** The same for fellows, members and affiliates, where it differs. */
+	const ABOUT_OUTSIDE: Record<string, string> = { '/portal/projects/': 'What MAIA is working on.' };
 
 	$: jobs = can($me?.role, 'jobs');
 	$: person = $me;
-	// Below the shared pages, two labelled sections: Programs (AISF for fellows, Member
-	// meetings for active members) and Projects (the ones this person is on, each with its pages).
+	// Below the shared pages, organizers have a labelled section, Programs (AISF, member meetings and the activity programs they are
+	// on). Everyone else has AISF alone there, without the label, if they took part in it.
 	// A view is one of the entry's own (?param=id on its base) or, with `href`, a page elsewhere.
 	type Entry = Item & { id: string; views: { id: string; label: string; href?: string }[]; home: string; base: string; param: string };
 	// AISF sits under Programs for everyone in it, shown by role: fellows see their cohort, and
@@ -216,13 +221,14 @@
 	$: reviews = !!person && (can(person.role, 'approvals') || $db.cohorts.some(c => c.facilitatorIds.includes(person.id)) || directsAisf($db, person));
 	// Programs that are kept as projects (Doing Good in the Age of AGI) sit under Programs for the people on them.
 	$: joined = person ? $db.projects.filter(p => p.status === 'active' && onProject(p, person.id)).sort((a, b) => a.name.localeCompare(b.name)) : [];
+	$: outside = notOpenFor($me);
 	$: programs = [
-		...(fellow || runs || aisfPages.length ? [{
+		...(fellow || runs || aisfPages.length || (outside && !!person && pastAisf(person).length) ? [{
 			id: 'aisf', href: '/portal/aisf/', label: 'AISF', icon: 'fa-solid fa-graduation-cap', phone: !jobs,
 			views: aisfPages, home: '', base: '', param: ''
 		} as Entry] : []),
-		...(seesMeetings($me) || runsOperations($me ?? undefined) ? [{ id: 'meetings', href: '/portal/meetings/', label: 'Member meetings', short: 'Meetings', icon: 'fa-solid fa-calendar-check', phone: false, views: [], home: '', base: '', param: '' } as Entry] : []),
-		...joined.filter(p => p.tool === 'activity').map((project): Entry => ({
+		...(!outside && (seesMeetings($me) || runsOperations($me ?? undefined)) ? [{ id: 'meetings', href: '/portal/meetings/', label: 'Member Meetings', short: 'Meetings', icon: 'fa-solid fa-calendar-check', phone: false, views: [], home: '', base: '', param: '' } as Entry] : []),
+		...joined.filter(p => !outside && p.tool === 'activity').map((project): Entry => ({
 			id: project.id, href: `/portal/projects/${project.id}/`, label: project.name, icon: project.icon, phone: false,
 			views: otherPages(project, person!).map(item => ({ id: item.id, label: item.title })), home: '', base: `/portal/projects/${project.id}/`, param: 'page'
 		}))
@@ -230,38 +236,37 @@
 	$: general = [
 		{ href: '/portal/', label: 'Home', short: 'Home', icon: 'fa-solid fa-house', phone: true },
 		{ href: '/portal/events/', label: 'Events', icon: 'fa-solid fa-calendar-days', phone: true },
-		// Fellows and members have only the Forum's forecasting rounds so far (opening.ts), so it is named for them.
-		notOpenFor($me?.role)
-			? { href: '/portal/forum/', label: 'Forecasts', icon: 'fa-solid fa-chart-line', phone: true, about: 'Questions about the year ahead, scored on a leaderboard.' }
-			: { href: '/portal/forum/', label: 'Forum', icon: 'fa-solid fa-comments', phone: true },
-		// People and Meetups are one entry, Community, with tabs on the pages (PeopleTabs). Fellows have Meetups only.
-		can($me?.role, 'directory')
-			? { href: '/portal/people/', label: 'Community', icon: 'fa-solid fa-user-group', phone: true }
-			: { href: '/portal/meet/', label: 'Meetups', icon: 'fa-solid fa-mug-hot', phone: true },
+		{ href: '/portal/forum/', label: 'Forum', icon: 'fa-solid fa-comments', phone: true },
+		// People and Meetups are one entry, Community, with tabs on the pages (PeopleTabs).
+		{ href: '/portal/people/', label: 'Community', icon: 'fa-solid fa-user-group', phone: true },
 		// Projects: one entry, a page of cards with your own first and where you log hours.
 		{ href: '/portal/projects/', label: 'Projects', icon: 'fa-solid fa-shapes', phone: false },
 		// What only exec and Operations use: Applications, then Admin last.
 		...(reviews ? [{ href: '/portal/membership/', label: 'Applications', short: 'Apps', icon: 'fa-solid fa-user-check', phone: false }] : []),
 		// Admin, for exec and the Operations title.
 		...(runsOperations($me ?? undefined) ? [{ href: '/portal/operations/', label: 'Admin', icon: 'fa-solid fa-clipboard-check', phone: true }] : [])
-	].map(item => ({ ...item, closed: notOpen($me?.role, item.href) })) as Item[];
+	].map(item => ({ ...item, closed: notOpen($me, item.href) })) as Item[];
 	// A page that isn't open to this person yet (opening.ts) goes to home.
-	$: if ($me && notOpen($me.role, $page.url.pathname)) goto('/portal/', { replaceState: true });
+	// A link to someone's profile (?person=) still opens it there.
+	$: if ($me && notOpen($me, $page.url.pathname + $page.url.search)) {
+		const person = $page.url.pathname.startsWith('/portal/people') ? $page.url.searchParams.get('person') : null;
+		goto(person ? `/portal/?person=${encodeURIComponent(person)}` : '/portal/', { replaceState: true });
+	}
 	// On a phone the menu under More shows every project's pages as buttons, whatever the sidebar remembers.
 	let phone = false;
 	const toggleProject = (id: string) =>
 		setFold({ closed: fold.closed.includes(id) ? fold.closed.filter(item => item !== id) : [...fold.closed, id] });
 	// Each section's label opens a page listing all of them, so an empty section still leads somewhere.
-	$: sections = [
-		{ id: 'programs', href: '/portal/programs/', label: 'Programs', icon: 'fa-solid fa-person-chalkboard', phone: false, entries: programs },
+	$: sections = outside && !programs.length ? [] : [
+		{ id: 'programs', href: '/portal/programs/', label: 'Programs', icon: 'fa-solid fa-person-chalkboard', phone: false, bare: outside, entries: programs }
 	];
-	$: nav = [...general, ...sections, ...programs];
+	$: nav = [...general, ...sections.filter(section => !section.bare), ...programs];
 
 	// A count sits on an entry with something waiting.
 	$: waiting = person ? notices($db, person) : [];
 	$: counts = {
 		// The same number as the bubbles on home's list: what is waiting that they have not checked yet.
-		'/portal/': waiting.filter(n => person && unchecked(person, n) && !notOpen(person?.role, n.href.split(/[?#]/)[0])).length,
+		'/portal/': waiting.filter(n => person && unchecked(person, n) && !notOpen(person, n.href)).length,
 		'/portal/meet/': waiting.filter(n => n.href === '/portal/meet/').length,
 		'/portal/people/': waiting.filter(n => n.href === '/portal/meet/').length,
 		'/portal/projects/': waiting.filter(n => n.href.startsWith('/portal/projects/') && !programs.some(p => n.href === p.href)).length,
@@ -311,8 +316,8 @@
 	let welcomes = false;
 	afterNavigate(() => {
 		more = false;
-		// Setting up comes first: until every step is done, any page leads there and then back to itself.
-		if ($me && !onLogin && !bare && $page.route.id && !$page.url.pathname.startsWith(SUPPORT_FORM) && !data.portal?.viewingAs && stepsLeft(setupSteps($db, $me, data.calendars)).length)
+		// Setting up comes first: until every step is done, any page leads there and then back to itself. Under View as only the example accounts for it do (settingUp).
+		if ($me && !onLogin && !bare && $page.route.id && !$page.url.pathname.startsWith(SUPPORT_FORM) && (!data.portal?.viewingAs || settingUp(data.portal.viewingAs)) && stepsLeft(setupSteps($db, $me, data.calendars, undefined, false, undefined, !!data.portal)).length)
 			goto(`/portal/setup/?next=${encodeURIComponent($page.url.pathname + $page.url.search + $page.url.hash)}`, { replaceState: true });
 	});
 	// Inside a tab (a project's page under Projects) that tab is lit, not More.
@@ -333,12 +338,12 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="portal" use:tips>
+<div class="portal" use:tips use:required>
 	<DesignPanel />
 	{#if /^\/portal\/(projects\/.*|setup\/?)?$/.test($page.url.pathname)}<UpdateTrial />{/if}
-	{#if onLogin}
-		<slot />
-	{:else if $me && bare}
+	{#if onLogin || ($me && bare)}
+		<!-- These pages have no menu, so the light and dark switch sits in the corner. -->
+		<div class="p-corner"><ThemeSwitch /></div>
 		<slot />
 	{:else if $me}
 		<ProfileCard />
@@ -353,7 +358,7 @@
 			<aside class="p-side">
 				{#if !fold.rail}<div class="p-resize" role="separator" aria-orientation="vertical" aria-label="Resize the sidebar" title="Drag to resize the sidebar. Double-click to reset." on:pointerdown|preventDefault={resize} on:dblclick={() => setFold({ width: WIDTH.start })}></div>{/if}
 				<div class="p-top">
-					<a class="p-brand" href="/" title="Back to mitaialignment.org">
+					<a class="p-brand" href="{SITE}/" title="Go to mitaialignment.org">
 						<img
 							src={$theme === 'dark' ? '/images/brand/maia-horizontal-size-5-dark-transparent.svg' : '/images/brand/maia-horizontal-size-5-light-transparent.svg'}
 							alt="MAIA"
@@ -368,23 +373,23 @@
 					{#each general as item}
 						{#if item.closed}
 							<!-- No href: a grayed entry that can't be opened. -->
-							<a class="p-closed" class:extra={!item.phone} role="link" aria-disabled="true" title="{item.label} isn't open yet" data-tip-label="{item.label} isn't open yet" data-tip-side="right">
+							<a class="p-closed" class:extra={!item.phone} role="link" aria-disabled="true" title={OPENS_SOON} data-tip-label={item.label} data-tip-side="right">
 								<i class={item.icon} aria-hidden="true"></i><span class="long">{item.label}</span><span class="short">{item.short ?? item.label}</span>
 							</a>
 						{:else}
-						<a href={item.href} class:extra={!item.phone} aria-current={current(item.href, $page.url.pathname) ? 'page' : undefined} title={item.about ?? ABOUT[item.href] ?? item.label} data-tip-label={item.label} data-tip-side="right">
+						<a href={item.href} class:extra={!item.phone} aria-current={current(item.href, $page.url.pathname) ? 'page' : undefined} title={(outside && ABOUT_OUTSIDE[item.href]) || ABOUT[item.href] || item.label} data-tip-label={item.label} data-tip-side="right">
 							{#if current(item.href, $page.url.pathname)}<span class="p-pill" in:receive={{ key: 'nav' }} out:send={{ key: 'nav' }}></span>{/if}
 							<i class={item.icon} aria-hidden="true"></i><span class="long">{item.label}</span><span class="short">{item.short ?? item.label}</span>
 							{#if counts[item.href]}<span class="p-count" title="{counts[item.href]} waiting">{counts[item.href]}</span>{/if}
 						</a>
 						{/if}
 					{/each}
-					<!-- Programs, then Projects: each a label that opens the full list, then this person's own. -->
+					<!-- Programs: a label that opens the full list, then this person's own. Without the label for whoever isn't an organizer. -->
 					{#each sections as section (section.id)}
-						<a href={section.href} class="p-nav-head" class:solo={section.entries.every(entry => entry.phone)} class:extra={!section.phone} class:within={section.phone && $page.url.pathname.startsWith(section.href) && !current(section.href, $page.url.pathname)} aria-current={current(section.href, $page.url.pathname) ? 'page' : undefined} title={ABOUT[section.href] ?? section.label} data-tip-label={section.label} data-tip-side="right">
+						{#if !section.bare}<a href={section.href} class="p-nav-head" class:solo={section.entries.every(entry => entry.phone)} class:extra={!section.phone} class:within={section.phone && $page.url.pathname.startsWith(section.href) && !current(section.href, $page.url.pathname)} aria-current={current(section.href, $page.url.pathname) ? 'page' : undefined} title={ABOUT[section.href] ?? section.label} data-tip-label={section.label} data-tip-side="right">
 							<i class={section.icon} aria-hidden="true"></i><span class="long">{section.label}</span><span class="short">{section.label}</span>
 							{#if counts[section.href]}<span class="p-count" title="{counts[section.href]} waiting">{counts[section.href]}</span>{/if}
-						</a>
+						</a>{/if}
 						<div class="p-sub">
 							{#each section.entries as project (project.id)}
 								{@const here = current(project.href, $page.url.pathname) || (!!project.base && current(project.base, $page.url.pathname))}
@@ -435,8 +440,8 @@
 						</p>
 					{/if}
 					<a class="p-user" href="/portal/account/" title="Open your account">
-						<Avatar name={$me.name} />
-						<span class="who"><strong>{$me.name}</strong><span class="p-small p-muted">{ROLES[$me.role].label}, {$me.email}</span></span>
+						<Avatar id={$me.id} name={$me.name} />
+						<span class="who"><strong>{$me.name}</strong><span class="p-small p-muted">{roleLabel($me.role, standing($me))}, {$me.email}</span></span>
 						<i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
 					</a>
 					<div class="p-tools">
@@ -453,7 +458,7 @@
 			<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-noninteractive-element-interactions -->
 			<main class="p-main" class:dim={more} on:click|capture={event => { if (more) { event.preventDefault(); event.stopPropagation(); more = false; } }}>
 				{#if data.portal?.viewingAs}
-					<p class="p-viewas" role="status"><i class="fa-regular fa-eye" aria-hidden="true"></i><span>You're viewing the portal as <strong>{$me.name}</strong> ({ROLES[$me.role].label}). {data.portal.readOnly ? 'This is their real account, so nothing you change here is saved.' : 'Everything here is example data.'}</span> <button title="Stop viewing as this account and go back to your own" type="button" class="p-btn small" on:click={stopViewing}>Back to my account</button></p>
+					<p class="p-viewas" role="status"><i class="fa-regular fa-eye" aria-hidden="true"></i><span>You're viewing the portal as <strong>{$me.name}</strong> ({roleLabel($me.role, standing($me))}). {data.portal.readOnly ? 'This is their real account, so nothing you change here is saved.' : 'Everything here is example data, apart from the member meetings.'}</span> <button title="Stop viewing as this account and go back to your own" type="button" class="p-btn small" on:click={stopViewing}>Back to my account</button></p>
 				{/if}
 				<DutyFlags />
 				{#if $syncError}

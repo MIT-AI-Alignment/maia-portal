@@ -205,7 +205,7 @@
 	section > header { padding: 0; }
 	section.closed > header { border-bottom: 0; }
 	h2 { flex: 1; margin: 0; }
-	.fold { display: flex; align-items: center; gap: 8px; width: 100%; padding: 12px 16px; font: inherit; color: inherit; letter-spacing: inherit; text-align: left; }
+	.fold { display: flex; align-items: center; gap: 8px; width: 100%; padding: 12px 16px; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; text-align: left; }
 	.fold:hover { background: var(--p-hover); }
 	.fold:focus-visible { outline: 2px solid var(--maia-accent); outline-offset: -2px; }
 	.count { font-weight: 400; }

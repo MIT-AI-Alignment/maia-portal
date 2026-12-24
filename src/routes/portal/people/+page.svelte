@@ -114,7 +114,7 @@
 					<Select bind:value={status} label="Filter by whether they are active" options={STATUS} />
 					<Select bind:value={year} label="Filter by class" options={YEAR_OPTIONS} />
 					<span class="p-muted p-small found">{rows.length} {rows.length === 1 ? 'person' : 'people'}</span>
-					<div class="choice" role="radiogroup" aria-label="Show people as">
+					<div class="p-seg" role="radiogroup" aria-label="Show people as">
 						<button type="button" role="radio" aria-checked={view === 'list'} title="Show people as a list" on:click={() => showView('list')}><i class="fa-solid fa-list" aria-hidden="true"></i>List</button>
 						<button type="button" role="radio" aria-checked={view === 'cards'} title="Show people as cards" on:click={() => showView('cards')}><i class="fa-solid fa-grip" aria-hidden="true"></i>Cards</button>
 					</div>
@@ -159,7 +159,7 @@
 							<tr>
 								<td>
 									<span class="who">
-										<Avatar name={p.name} small /><span class="name"><Who id={p.id} />{p.id === person.id ? ' (you)' : ''}</span>
+										<Avatar peek id={p.id} name={p.name} small /><span class="name"><Who id={p.id} />{p.id === person.id ? ' (you)' : ''}</span>
 										{#if editing && canEdit && p.id !== person.id}
 											<span class="set"><Select small value={p.role} options={ROLE_OPTIONS} label="Role for {p.name}" on:change={event => change(p.id, event.detail)} />
 											<Select small value={standing(p)} options={standings(p.role)} label="Whether {p.name} is active, an affiliate or an alum" on:change={event => stand(p.id, event.detail)} /></span>
@@ -186,10 +186,6 @@
 <style>
 	.tools { flex: 1; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 	.found { margin-left: auto; white-space: nowrap; }
-	.choice { display: inline-flex; flex: none; border: 1px solid var(--maia-border); border-radius: 6px; overflow: hidden; }
-	.choice button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; font: inherit; font-size: 13px; font-weight: 600; color: var(--maia-muted); background: none; border: 0; cursor: pointer; }
-	.choice button + button { border-left: 1px solid var(--maia-border); }
-	.choice button[aria-checked='true'] { color: var(--maia-ink); background: var(--p-mark); }
 	.cards { list-style: none; margin: 0; padding: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
 	.card { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--maia-border); border-radius: var(--p-radius); min-width: 0; }
 	.card .top { display: flex; align-items: center; gap: 10px; min-width: 0; }

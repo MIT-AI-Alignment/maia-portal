@@ -4,17 +4,19 @@
 // never put beside an answer.
 import { feed } from './activity.ts';
 import { WEEKS, WEEK_TOPICS, attended, leadsAisf, movement, sessionOf } from './aisf.ts';
-import { MINIMUM_RESOLVED, median, standings } from './brier.ts';
+import { MINIMUM_RESOLVED, standings } from './brier.ts';
 import { checks, seesChecks } from './checks.ts';
 import { DIETARY, splitDietary } from './dietary.ts';
-import { clock, dayKey, longDay, percent, shortDay, when, WEEKDAYS } from './format.ts';
+import { clock, dayKey, longDay, shortDay, when, WEEKDAYS } from './format.ts';
 import { facilitated, fellowWeeks, involvement } from './history.ts';
 import { MEETINGS_PER_MONTH, isMeeting, lastMonths, monthRecord, seesMeetings } from './meetings.ts';
 import { CARD, PAIRINGS, audienceOf, can, currentWeek, directsAisf, isExample, pollOpen, roleLabel, runsOperations, standing, tally, type Cohort, type Database, type Person, type WeeklyForm } from './model.ts';
-import { notOpen, notOpenFor } from './opening.ts';
-import { ROUNDS, answerOf, entrants, inRound, loose, roundBoard, settled, show } from './rounds.ts';
+import { signed } from './scoring.ts';
+import { MEMBER_QUESTIONS, notOpen, postsOpen } from './opening.ts';
+import { ROUNDS, answerOf, closing, forecasters, inRound, loose, roundBoard, settled } from './rounds.ts';
 import type { Promptness } from './promptness.ts';
 import { byPerson, spent, totals, type Usage } from './atlasUsage.ts';
+import { TOPICS } from './topics.ts';
 import type { Scope } from './askAtlas.ts';
 
 /** What some pages show that is not part of the portal's data: read only when it is asked for (server/portal/ask.ts). */
@@ -245,6 +247,7 @@ export function eventPeople(d: Database, person: Person, id: string, now: Date):
 		...(d.rsvps[id]?.length ? [`Said they are going: ${names(d.rsvps[id])}.`] : []),
 		...(event.sections ?? []).map(section => `Signed up for ${section.name}: ${names((event.signups ?? []).filter(one => one.sectionId === section.id).map(one => one.personId))}.`),
 		...(event.start <= now.toISOString() ? [d.checkins[id]?.length ? `Checked in: ${names(d.checkins[id])}.` : 'No check-ins are recorded.'] : []),
+		...(event.topics?.length ? [`Topics: ${event.topics.map(one => TOPICS[one]?.label ?? one).join(', ')}`] : []),
 		...(event.readings?.length ? [`Readings: ${event.readings.map(one => `${one.title}${one.url ? ` ${one.url}` : ''}`).join('; ')}`] : [])
 	].join('\n');
 }
@@ -297,8 +300,7 @@ export function recentActivity(ask: Ask): string {
  * own probability is given. */
 export function forum({ d, person, scope, origin, now, name }: Ask): string {
 	if (!inside(scope)) return ELSEWHERE;
-	// Fellows and members have the forecasting rounds only (opening.ts).
-	const all = !notOpenFor(person.role);
+	const all = postsOpen(person);
 	const who = nameIn(d);
 	const wanted = name?.trim().toLowerCase();
 	const about = (id: string) => ({ comments: d.comments.filter(c => c.postId === id), notes: d.annotations.filter(a => a.postId === id && a.note) });
@@ -318,32 +320,37 @@ export function forum({ d, person, scope, origin, now, name }: Ask): string {
 	const polls = d.polls.filter(p => fits(p.title)).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 15);
 	const questions = loose(d.questions).filter(q => fits(q.title)).sort((a, b) => a.closes.localeCompare(b.closes));
 	const board = wanted ? [] : standings(d.people.map(p => p.id), loose(d.questions), d.forecasts, MINIMUM_RESOLVED).slice(0, 5);
-	// A round: nobody's answers before it closes, then the median and the board.
+	// A round: never what anyone forecast. The leaders once every question has its answer.
+	const feedbackOn = (set: string) => {
+		const list = d.feedback.filter(f => f.setId === set);
+		return list.length ? [`Feedback on this set, ${list.length} in all:`, ...list.slice(0, 15).map(f => `- ${f.at}, ${f.authorId ? who(f.authorId) : 'anonymous'}: ${cut(f.text, 500)}`)] : [];
+	};
 	const rounds = ROUNDS.flatMap(round => {
 		const asked = inRound(d.questions, round.id), shown = asked.filter(q => fits(q.title));
 		if (!shown.length) return [];
 		const closed = Date.parse(round.closes) < now.getTime(), scored = asked.filter(settled).length;
 		const top = scored ? roundBoard(round.id, d.questions, d.forecasts).slice(0, 5) : [];
 		return [
-			`${round.name} round: ${asked.length} questions, everyone answers all of them. ${closed ? 'Closed' : 'Closes'} ${shortDay(round.closes)}. ${entrants(round.id, d.questions, d.forecasts).length} people have answered every one, ${scored} questions have their answer.`,
-			...shown.map(q => { const middle = closed ? median(d.forecasts.filter(f => f.questionId === q.id).map(f => f.p)) : undefined; return `- ${q.title} ${settled(q) ? `Answer: ${answerOf(q)}` : `Known by ${shortDay(q.settles ?? q.closes)}`}${middle === undefined ? '' : `, median ${show(q.ask, middle)}`}`; }),
-			...(top.length ? [`Leaders: ${top.map(row => `${row.rank}. ${who(row.personId)}, ${Math.round(row.points)} points`).join('; ')}.`] : [])
+			`${round.name}, a forecast set: ${asked.length} questions, everyone answers all of them. ${closed ? `Closed ${shortDay(round.closes)}` : `Closes ${closing(round)}, and answers can be changed until this forecast set closes`}. ${forecasters(round.id, d.questions, d.forecasts).length} people have started, ${scored} questions have their answer.`,
+			...shown.map(q => `- ${q.title} ${settled(q) ? `Answer: ${answerOf(q)}` : `Known by ${shortDay(q.settles ?? q.closes)}`}`),
+			...feedbackOn(round.id),
+			...(top.length ? [`Leaders: ${top.map(row => `${row.rank}. ${who(row.personId)}, ${signed(row.points)} points`).join('; ')}.`] : [])
 		];
 	});
-	if (!all) return ['Posts, polls and members’ own questions are not open to them yet. Forecasting rounds are.', ...rounds, `Page: ${origin}/portal/forum/?tab=forecasts`].join('\n');
+	if (!all) return ['Posts and polls are not open yet. Forecast sets are.', ...rounds, `Page: ${origin}/portal/forum/?tab=forecasts`].join('\n');
 	const posts = d.posts.filter(p => fits(p.title)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 	return [
 		`Posts: ${posts.length}`, ...posts.slice(0, 15).map(p => `- ${p.title}, by ${who(p.authorId)}, ${shortDay(p.createdAt)}, ${about(p.id).comments.length} comments. ${origin}/portal/forum/${p.id}/`),
 		`Polls: ${polls.length}. Answers are counted without names.`, ...polls.map(p => { const votes = tally(p); return `- ${p.title} (${pollOpen(p, at) ? 'open' : 'closed'}, for ${audienceOf(p).label.toLowerCase()}): ${p.options.map((option, i) => `${option} ${votes[i]}`).join(', ')}`; }),
-		...rounds, `Forecasts members asked: ${questions.length}`, ...questions.slice(-30).map(q => { const list = d.forecasts.filter(f => f.questionId === q.id).map(f => f.p); const middle = median(list); return `- ${q.title}: ${q.outcome === undefined ? `closes ${shortDay(q.closes)}` : `resolved ${q.outcome ? 'yes' : 'no'}`}, ${list.length} forecasts${middle === undefined ? '' : `, median ${percent(middle)}`}`; }),
-		...(board.length ? [`Best forecasters: ${board.map((row, i) => `${i + 1}. ${who(row.personId)}`).join(', ')}.`] : []), `Page: ${origin}/portal/forum/`
+		...rounds, ...(MEMBER_QUESTIONS ? [`Forecasts members asked: ${questions.length}`] : []), ...(MEMBER_QUESTIONS ? questions : []).slice(-30).map(q => `- ${q.title}: ${q.outcome === undefined ? `closes ${shortDay(q.closes)}` : `resolved ${q.outcome ? 'yes' : 'no'}`}, ${d.forecasts.filter(f => f.questionId === q.id).length} forecasts`),
+		...(MEMBER_QUESTIONS && board.length ? [`Best forecasters: ${board.map((row, i) => `${i + 1}. ${who(row.personId)}`).join(', ')}.`] : []), `Page: ${origin}/portal/forum/`
 	].join('\n');
 }
 
 /** One-on-ones, pairing rounds and Big/Little. The asker's own one-on-ones and thanks only in a direct message. */
 export function meetups({ d, person, scope, origin, now }: Ask): string {
 	if (!inside(scope)) return ELSEWHERE;
-	if (notOpen(person.role, '/portal/meet/')) return 'Meetups are not open to them yet.';
+	if (notOpen(person, '/portal/meet/')) return 'Meetups are not open to them yet.';
 	const who = nameIn(d);
 	const live = d.people.filter(p => !isExample(p.id));
 	const families = live.filter(p => live.some(one => one.bigId === p.id));

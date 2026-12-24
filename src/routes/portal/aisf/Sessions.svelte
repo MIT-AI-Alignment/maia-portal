@@ -8,6 +8,7 @@
 	import { page } from '$app/stores';
 	import { db, me, peopleById, noteStandout, setRegister, toggleStandout } from '$lib/portal/store';
 	import { type RegisterStatus } from '$lib/portal/model';
+	import { SITE } from '$lib/portal/site';
 	import { WEEKS, movement, sessionOf, weekLabel } from '$lib/portal/aisf';
 	import { WEEKDAYS, clock, longDay, time } from '$lib/portal/format';
 	import { checkIns, lateLabel } from '$lib/portal/timeliness';
@@ -87,7 +88,7 @@
 				{@const value = status(row.id)}
 				<li class:away={!!row.to} class:starred={!row.to && stoodOut(row.id)}>
 					<div class="top">
-					<span class="face"><Avatar id={row.id} name={name(row.id)} /></span>
+					<span class="face"><Avatar peek id={row.id} name={name(row.id)} /></span>
 					<div class="who">
 						<strong><Who id={row.id} /></strong>
 						{#if row.to}<span class="p-small">At {row.to} this week{value === 'makeup' ? ', marked there as a make-up' : ''}</span>
@@ -152,7 +153,7 @@
 	<dl class="facts">
 		<div><dt>When</dt><dd>{longDay(session.start)}, {time(session.start)} – {time(session.end ?? session.start)}</dd></div>
 		<div><dt>Room</dt><dd>{session.location}</dd></div>
-		<div><dt>Materials</dt><dd><a class="p-link" href="/aisf/">Curriculum</a></dd></div>
+		<div><dt>Materials</dt><dd><a class="p-link" href="{SITE}/aisf/">Curriculum</a></dd></div>
 	</dl>
 {#if scanning}
 	<Scanner
@@ -172,7 +173,7 @@
 	.pick { display: flex; flex-wrap: wrap; gap: 8px; }
 	/* One small card per fellow, as many across as fit. */
 	.people { list-style: none; margin: 0; padding: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 10px; }
-	.people li { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 10px 12px; border: 1px solid var(--maia-border); border-radius: 8px; background: var(--maia-canvas); }
+	.people li { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 10px 12px; border: 1px solid var(--maia-border); border-radius: var(--p-radius); background: var(--maia-canvas); }
 	.who { display: flex; flex-direction: column; min-width: 0; padding-right: 20px; }
 	/* A photo (initials until it loads). */
 	.top { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -183,10 +184,10 @@
 	.notes { padding: 4px 12px 14px; }
 	.notes h3 { font-size: 14px; margin: 0 0 8px; }
 	.notes ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-	.notes li { display: grid; grid-template-columns: 180px minmax(0, 1fr); align-items: start; gap: 12px; }
-	.notes label { padding-top: 6px; font-size: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.notes li { display: grid; grid-template-columns: 180px minmax(0, 1fr); align-items: center; gap: 12px; }
+	.notes label { font-size: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.notes textarea { font-size: 13px; padding: 5px 8px; min-height: 32px; resize: vertical; field-sizing: content; }
-	@media (max-width: 640px) { .notes li { grid-template-columns: 1fr; gap: 2px; } .notes label { padding-top: 0; } }
+	@media (max-width: 640px) { .notes li { grid-template-columns: 1fr; gap: 2px; } }
 	/* Away at another session: shown so nobody wonders where they are, with nothing to press. */
 	.away { color: var(--maia-muted); opacity: 0.6; border-style: dashed; }
 	.away .who strong { font-weight: 400; }
@@ -199,8 +200,8 @@
 		height: 28px; padding: 0 10px; font-size: 13px; color: var(--maia-muted); border: 1px solid var(--maia-border); margin-left: -1px;
 		transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
 	}
-	.marks button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
-	.marks button:last-child { border-radius: 0 6px 6px 0; }
+	.marks button:first-child { border-radius: var(--p-radius) 0 0 var(--p-radius); margin-left: 0; }
+	.marks button:last-child { border-radius: 0 var(--p-radius) var(--p-radius) 0; }
 	.marks button:hover { background: var(--p-hover); color: var(--maia-ink); }
 	.marks button.on { position: relative; color: #fff; font-weight: 600; }
 	.marks .present.on { background: var(--p-ok); border-color: var(--p-ok); }
@@ -208,7 +209,7 @@
 	.marks .absent.on { background: var(--p-bad); border-color: var(--p-bad); }
 	:global(.dark) .marks button.on { color: #14121a; }
 	.fac { display: flex; align-items: center; gap: 12px; }
-	.fac .grow { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+	.fac .grow { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
 	.fac strong { font-weight: 600; }
 	.facts { display: flex; flex-wrap: wrap; gap: 10px 32px; margin: 0; font-size: 14px; }
 	.facts dt { font-size: 13px; color: var(--maia-muted); }

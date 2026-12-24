@@ -3,6 +3,7 @@
 	// part in it, its Overview notes, where it talks and keeps its files, and who is on it. Then the page
 	// guide. Projects share one guide: done on any of them, it no longer opens by itself on the others. The
 	// first time has no Skip. Guide in the sidebar shows it again.
+	import { overPage } from '../overPage';
 	import { cubicOut } from 'svelte/easing';
 	import { onDestroy } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
@@ -10,6 +11,7 @@
 	import { db, dismissNotice, me } from '../store';
 	import Avatar from './Avatar.svelte';
 	import { richHtml } from '../rich';
+	import { openProfile, profile } from '../profile';
 	import { guideKey, guideOf, guided, spaceFor, type Place, type Space } from '../welcome';
 
 	/** Whether the page has a guide to go on to, and starting it. */
@@ -37,6 +39,7 @@
 	}
 	function close(then?: () => void) {
 		shown = null;
+		profile.set(null);
 		if (then) setTimeout(then, calm ? 0 : 200);
 	}
 	// With a guide to go on to, it is done at the end of that; otherwise here.
@@ -52,7 +55,8 @@
 	const external = (place: Place) => !place.href.startsWith('/portal/');
 
 	function key(event: KeyboardEvent) {
-		if (!shown) return;
+		// Escape closes a profile opened from here first (ProfileCard).
+		if (!shown || $profile) return;
 		if (event.key === 'Escape') return first ? undefined : close();
 		if (event.metaKey || event.ctrlKey || event.altKey) return;
 		const typing = (event.target as HTMLElement | null)?.closest?.('a, button, input, textarea');
@@ -76,7 +80,7 @@
 <svelte:window on:keydown={key} />
 
 {#if shown}
-	<div class="welcome" role="dialog" aria-modal="true" aria-label={shown.name} tabindex="-1" bind:this={sheet} transition:fade>
+	<div class="welcome" use:overPage role="dialog" aria-modal="true" aria-label={shown.name} tabindex="-1" bind:this={sheet} transition:fade>
 		<header class="top">
 			{#if !first}<button type="button" class="p-btn quiet" title="Close. Guide in the sidebar shows this again." on:click={() => close()}>Close</button>{/if}
 		</header>
@@ -115,8 +119,10 @@
 						<ul class="people">
 							{#each shown.people as person (person.id)}
 								<li>
-									<Avatar name={person.name} id={person.id} />
-									<span class="words"><strong class="p-cut">{person.name}</strong><span class="p-cut">{person.part}</span>{#if person.detail}<span class="p-cut">{person.detail}</span>{/if}</span>
+									<button type="button" aria-haspopup="dialog" title="Open {person.name}’s profile" on:click={event => openProfile(event, person.id)}>
+										<Avatar name={person.name} id={person.id} />
+										<span class="words"><strong class="p-cut">{person.name}</strong><span class="p-cut">{person.part}</span>{#if person.detail}<span class="p-cut">{person.detail}</span>{/if}</span>
+									</button>
 								</li>
 							{/each}
 						</ul>
@@ -150,14 +156,15 @@
 	section { margin-top: 32px; }
 	h2 { margin: 0 0 10px; font-size: 13px; }
 	ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
-	.places a, .people li {
+	.people button { width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+	.places a, .people button {
 		display: flex; align-items: center; gap: 12px; padding: 10px 12px; min-width: 0;
 		border: 1px solid var(--maia-border); border-radius: var(--p-radius, 4px); background: var(--maia-card);
 	}
 	.places a { color: inherit; text-decoration: none; }
 	/* The same size as the photos on the project cards. */
 	.people :global(.p-avatar) { width: 32px; height: 32px; font-size: 12px; }
-	.places a:hover { background: var(--p-hover); }
+	:is(.places a, .people button):hover { background: var(--p-hover); }
 	.places i { flex: none; width: 18px; text-align: center; color: var(--maia-muted); font-size: 15px; }
 	.words { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35; }
 	.words strong { font-size: 14px; font-weight: 600; }
@@ -165,7 +172,7 @@
 	.go { margin-top: 36px; align-self: flex-start; min-width: 160px; }
 	@media (max-width: 640px) {
 		ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-		.places a, .people li { padding: 8px 10px; gap: 10px; }
+		.places a, .people button { padding: 8px 10px; gap: 10px; }
 		.go { width: 100%; }
 	}
 </style>

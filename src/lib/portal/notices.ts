@@ -6,9 +6,8 @@ import { undecidedApplications } from './aisf.ts';
 import { shortDay, when } from './format.ts';
 import { NUDGE_DAYS, can, currentWeek, termOver, weekRange } from './model.ts';
 import { activity } from './activity.ts';
-import { COURSES } from './courses.ts';
 import { WEEKS, sessionOf } from './aisf.ts';
-import { GRACE_DAYS, automatic, canSeeProject, daysQuiet, lastWrote, leadsProject, onProject } from './projects.ts';
+import { GRACE_DAYS, countedFor, canSeeProject, daysQuiet, lastWrote, leadsProject, onProject } from './projects.ts';
 import { marksAttendance, unmarked } from './events.ts';
 import type { Database, NoticeKind, Person } from './model.ts';
 
@@ -37,7 +36,7 @@ export type Notice = {
 	dismiss?: string;
 };
 
-/** Where someone chooses the address their calendar invites go to. */
+/** Where someone chooses the address their one-time calendar invites go to. */
 const INVITES = '/portal/account/#invites';
 
 /** What is kept (`person.dismissed`) once someone has checked a notice: opened it, or pressed its bubble. It goes by the words,
@@ -66,6 +65,12 @@ export function groupOf(d: Database, notice: Pick<Notice, 'href'>): string {
 	return 'Other';
 }
 
+/** Thank-yous this person sent in the last two months that whoever they thanked has hearted, until they have seen it. */
+export const newlyHearted = (d: Database, person: Person, now = new Date()) => {
+	const since = new Date(now.getTime() - 60 * 864e5).toISOString();
+	return d.thanks.filter(t => t.fromId === person.id && t.at > since && d.hearts?.[`thanks:${t.id}`]?.includes(t.toId) && !person.dismissed?.includes(`hearted:${t.id}`));
+};
+
 export function notices(d: Database, person: Person, now = new Date()): Notice[] {
 	const week = currentWeek(now);
 	const over = termOver(now);
@@ -74,7 +79,7 @@ export function notices(d: Database, person: Person, now = new Date()): Notice[]
 	const recent = new Date(now.getTime() - 7 * 864e5).toISOString();
 	const all: Notice[] = [
 		// Projects: your own update is due, people want to join, proposals want a decision, new ones appeared.
-		...d.projects.filter(p => p.status === 'active' && !automatic(p) && onProject(p, person.id) && !p.inactiveIds.includes(person.id)).flatMap(project => {
+		...d.projects.filter(p => p.status === 'active' && onProject(p, person.id) && canSeeProject(p, person) && !countedFor(p, person.id) && !p.inactiveIds.includes(person.id)).flatMap(project => {
 			const quiet = daysQuiet(project, person.id, now, activity(d, project, now));
 			return quiet >= NUDGE_DAYS
 				? [{ kind: 'projectUpdate' as const, text: `${project.name}: log your activity`, note: `Last entry ${quiet} days ago`, href: `/portal/projects/${project.id}/`, action: 'Log activity', ask: `log:${project.id}`, since: lastWrote(project, person.id, activity(d, project, now)),
@@ -82,7 +87,7 @@ export function notices(d: Database, person: Person, now = new Date()): Notice[]
 					choices: [{ action: 'Log activity', href: `/portal/projects/${project.id}/` },
 						{ action: 'Mark myself inactive', href: `/portal/projects/${project.id}/`, do: { name: 'setProjectActive' as const, args: [project.id, false], done: `You are marked inactive on ${project.name}.` } }] }] : [];
 		}),
-		...d.projects.filter(p => p.status === 'active' && p.requestIds.length && leadsProject(p, person)).map(project => ({
+		...d.projects.filter(p => p.status === 'active' && p.requestIds.length && canSeeProject(p, person) && leadsProject(p, person)).map(project => ({
 			kind: 'requests' as const, text: `${project.requestIds.length === 1 ? name(project.requestIds[0]) + ' asks' : project.requestIds.length + ' people ask'} to join ${project.name}`,
 			href: `/portal/projects/${project.id}/`, action: 'Review', ask: `join:${project.id}`
 		})),
@@ -134,7 +139,12 @@ export function notices(d: Database, person: Person, now = new Date()): Notice[]
 				: { kind: 'chat' as const, text: `${other} proposed a one-on-one`, note: m.at ? when(m.at) : '', href: '/portal/meet/', action: 'Reply', ask: `reply:${m.id}`,
 					say: `${other} proposed a one-on-one${m.at ? `: ${when(m.at)}` : ''}.`,
 					choices: [{ action: 'Accept', href: '/portal/meet/', do: { name: 'respondMeeting' as const, args: [m.id, true], done: `You accepted${m.at ? `: ${when(m.at)}` : ''}.` } }, { action: 'Suggest another time', href: '/portal/meet/' }] };
-		})
+		}),
+		// Last, since nobody is waiting. Seeing it on the page puts it away (ThanksView.svelte).
+		...newlyHearted(d, person, now).map(t => ({
+			kind: 'hearted' as const, text: `${name(t.toId)} hearted your appreciation`, note: t.text.length > 80 ? `${t.text.slice(0, 78).replace(/\s+\S*$/, '')}…` : t.text,
+			href: '/portal/account/?tab=appreciation&pane=given', action: 'See', dismiss: `hearted:${t.id}`
+		}))
 	];
 	return all.filter(notice => !(notice.dismiss && person.dismissed?.includes(notice.dismiss)));
 }
@@ -145,7 +155,7 @@ export function calendarPrompts(d: Database, person: Person, calendars: { key: s
 	const invited = d.projects.some(p => p.status === 'active' && onProject(p, person.id));
 	return [
 		...calendars.map(c => ({ text: `Add ${c.name} to your Google Calendar`, href: c.addUrl, action: 'Add', dismiss: `calendar:${c.key}` })),
-		...(invited && !person.inviteEmail ? [{ text: 'Choose which email gets your calendar invites', note: `now ${person.email}`, href: INVITES, action: 'Choose', dismiss: 'calendar:invites' }] : [])
+		...(invited && !person.inviteEmail ? [{ text: 'Choose which email gets your one-time calendar invites', note: `now ${person.email}`, href: INVITES, action: 'Choose', dismiss: 'calendar:invites' }] : [])
 	].filter(item => !person.dismissed?.includes(item.dismiss));
 }
 
@@ -154,10 +164,10 @@ export function prompts(d: Database, person: Person, now = new Date()): Omit<Not
 	const mine = new Set(d.forecasts.filter(f => f.personId === person.id).map(f => f.questionId));
 	return [
 		...(can(person.role, 'card') && !person.card ? [{ text: 'Request card access to the MAIA office', href: '/portal/account/', action: 'Request' }] : []),
-		...(!person.course.split(', ').some(code => Object.hasOwn(COURSES, code)) ? [{ text: 'Add your major to your profile', href: '/portal/account/', action: 'Add' }] : []),
+		...(!person.course.trim() ? [{ text: 'Add your major to your profile', href: '/portal/account/', action: 'Add' }] : []),
 		...(!person.phone ? [{ text: 'Add your phone number', href: '/portal/account/#contact', action: 'Add' }] : []),
 		...(!person.bio?.trim() ? [{ text: 'Write a short bio so people know who you are', href: '/portal/account/', action: 'Write' }] : []),
-		...roundsDue(d, person, now).map(({ at, ...line }) => ({ ...line, note: `Closes ${shortDay(at)}` })),
+		...roundsDue(d, person, now).map(({ at: _at, ...line }) => line),
 		...loose(d.questions).filter(q => q.outcome === undefined && q.closes > now.toISOString() && !mine.has(q.id))
 			.sort((a, b) => a.closes.localeCompare(b.closes)).slice(0, 2)
 			.map(q => ({ text: q.title, note: `Closes ${shortDay(q.closes)}`, href: `/portal/forum/?tab=forecasts#${q.id}`, action: 'Forecast' }))

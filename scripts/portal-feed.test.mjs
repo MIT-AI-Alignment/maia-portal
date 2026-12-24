@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ACTIONS } from '../src/lib/portal/actions.ts';
-import { comingUp, homeFeed, mixed, splitTitle } from '../src/lib/portal/feed.ts';
+import { homeFeed, mixed, splitTitle } from '../src/lib/portal/feed.ts';
 import { seed } from '../src/lib/portal/seed.ts';
 import { newer, opening } from '../src/lib/server/portal/reply.ts';
 import { merge, world } from '../src/lib/server/portal/worlds.ts';
@@ -25,6 +25,17 @@ test('updates, past events, posts and forecasts are one list, newest first', () 
 	assert.deepEqual(feed.filter(e => e.kind === 'event').map(e => e.event.title), ['Tony Wang'], 'nothing still to come, and no deadlines');
 });
 
+test('events are from this calendar year, in Eastern time, and the rest stays', () => {
+	const party = { id: 'eve', title: 'New year', start: '2027-01-01T03:00:00Z', end: '2027-01-01T04:00:00Z' };
+	const old = { id: 'old', title: 'Last year', start: '2025-12-10' };
+	const at = time => homeFeed(d, by('organizer'), [...past, party, old], true, new Date(time));
+	const titles = feed => feed.filter(e => e.kind === 'event').map(e => e.event.title);
+	assert.deepEqual(titles(at('2027-01-01T04:30:00Z')), ['New year', 'Tony Wang'], 'still December 31 in Boston');
+	assert.deepEqual(titles(at('2027-01-01T05:30:00Z')), []);
+	assert.ok(at('2027-01-01T05:30:00Z').some(e => e.kind === 'update'));
+	assert.deepEqual(titles(at('2027-01-06T12:00:00Z')), ['Later']);
+});
+
 test('posts are left out while the forum is closed to someone', () => {
 	const feed = homeFeed(d, by('member'), past, false, now);
 	assert.ok(!feed.some(e => e.kind === 'post'));
@@ -35,12 +46,6 @@ test('posts are left out while the forum is closed to someone', () => {
 test('a calendar title’s label is taken off it', () => {
 	assert.deepEqual(splitTitle('[Speaker] Brad Carson Talk'), { label: 'Speaker event', title: 'Brad Carson Talk' });
 	assert.deepEqual(splitTitle('Rock Climbing'), { label: 'Event', title: 'Rock Climbing' });
-});
-
-test('the next events come first, soonest first, without deadlines', () => {
-	const more = [{ id: 'd', title: 'Sooner', start: '2026-12-30T22:00:00Z' }, { id: 'e', title: 'Form deadline', start: '2026-12-29' }];
-	assert.deepEqual(comingUp([...past, ...more], now).map(e => e.event.title), ['Sooner', 'Later']);
-	assert.equal(comingUp([...past, ...more], now, 1).length, 1);
 });
 
 test('events and posts can be hearted and unhearted, only by people who can see them', () => {

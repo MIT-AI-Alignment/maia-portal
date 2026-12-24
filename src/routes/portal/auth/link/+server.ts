@@ -1,7 +1,7 @@
 // Sign-in by a 6-digit code and a link, sent together: by email (RESEND_API_KEY and
 // PORTAL_MAIL_FROM) or by a Slack DM from Atlas (ATLAS_SLACK_TOKEN). With both set up the person
 // chooses on the sign-in page (`by`); a Slack message that cannot be delivered goes by email instead.
-// Neither goes to anyone PORTAL_ONLY holds back (gate.ts). Either proves the person reads what MAIA has for them. Once per browser, since the
+// Everyone on the Community page may have one (gate.ts). Either proves the person reads what MAIA has for them. Once per browser, since the
 // session that follows lasts six months. On localhost with neither set up, the code and
 // link are printed to the server log instead. The code is typed in at auth/code.
 import { error, json, redirect } from '@sveltejs/kit';
@@ -21,12 +21,14 @@ export async function POST({ request, url }) {
 	if (!configured()) error(404);
 	const { email, by } = (await request.json()) as { email?: string; by?: string };
 	const address = String(email ?? '').trim().toLowerCase();
-	const [person] = await sql()<{ id: string; name: string }[]>`select id, name from portal.people where lower(email) = ${address}`;
+	const [person] = await sql()<{ id: string; name: string; unlisted: boolean | null }[]>`select id, name, unlisted from portal.people where lower(email) = ${address}`;
 	// The answer is the same whether or not the address is on the roster.
 	if (!person) {
 		await noAccount(address, url);
 		return json({ ok: true });
 	}
+	// Nobody else is sent a code by either route (gate.ts).
+	if (!maySignIn(person)) return json({ ok: true });
 	const [recent] = await sql()`select 1 from portal.login_links where person_id = ${person.id} and created_at > now() - interval '1 minute'`;
 	if (recent) return json({ ok: true });
 
@@ -41,8 +43,7 @@ export async function POST({ request, url }) {
 	const mail = !!env.RESEND_API_KEY && !!env.PORTAL_MAIL_FROM;
 	const slack = by !== 'email' || !mail;
 	const messaged = slack && canMessage() && (await directMessage({ id: person.id, email: address }, `${code} is your MAIA portal sign-in code. It works for ${MINUTES} minutes.`, codeBlocks(code, link, MINUTES), true));
-	// Nobody PORTAL_ONLY holds back is sent a code by either route (gate.ts).
-	if (mail && !messaged && maySignIn(person.id)) {
+	if (mail && !messaged) {
 		const sent = await fetch('https://api.resend.com/emails', {
 			method: 'POST',
 			headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },

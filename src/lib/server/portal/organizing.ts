@@ -2,8 +2,8 @@
 // of exec, starting with their answers, so they can talk there. A group DM (scope mpim:write), or a private channel
 // (groups:write) when exec are too many for one or Atlas lacks that scope. Someone with no Slack account is emailed
 // from exec@ with exec@ copied. The answers are in Airtable before any of this (forms.ts), and the row says how the
-// person was reached. PORTAL_ONLY does not hold this back: the person asked to be put in touch, and it goes only to
-// them and exec.
+// person was reached. PORTAL_ONLY alone does not hold this back: the person asked to be put in touch, and it goes only to
+// them and exec. But someone who can only sign in (gate.ts) is not written to, so exec are told to reach out themselves.
 import { env } from '$env/dynamic/private';
 import { roleLabel, standing, type Person, type Project } from '$lib/portal/model';
 import { helpable, type Answers } from '$lib/portal/portalForms';
@@ -13,6 +13,7 @@ import { alert } from './atlas';
 import { sql } from './db';
 import { noteReached } from './forms';
 import { slackIdOf } from './slackPeople';
+import { reachedEarly } from './gate';
 
 const EXEC_EMAIL = 'exec@mitaialignment.org';
 type Listed = Pick<Project, 'id' | 'name' | 'status' | 'tool' | 'visibility'>;
@@ -84,8 +85,9 @@ async function byEmail(person: Person, answers: Answers): Promise<boolean> {
 
 /** Puts them in touch with exec, and says how. Undefined when neither way worked: the row then still says Not Yet, and whoever ATLAS_ALERT names is told. */
 export async function introduce(person: Person, answers: Answers, projects: Listed[], record: string): Promise<'Slack' | 'Email' | undefined> {
-	const conversation = await onSlack(person, answers, projects, record).catch(problem => (console.error('A conversation with exec could not be opened', problem), undefined));
-	const how = conversation ? 'Slack' : (await byEmail(person, answers).catch(() => false)) ? 'Email' : undefined;
+	const may = reachedEarly(person.id);
+	const conversation = !may ? undefined : await onSlack(person, answers, projects, record).catch(problem => (console.error('A conversation with exec could not be opened', problem), undefined));
+	const how = conversation ? 'Slack' : may && (await byEmail(person, answers).catch(() => false)) ? 'Email' : undefined;
 	if (how) await noteReached(record, how, conversation).catch(problem => console.error('An organizing interest row was not updated', problem));
 	else await alert(`${person.name} sent the Help with MAIA form, and Atlas could not put them in touch with exec. Their answers are in Organizing Interest in MAIA Operations 2026-27.`).catch(() => {});
 	return how;

@@ -298,7 +298,7 @@ test('the decision the ratings give', async () => {
 	const [A, I, W, R] = ['Accept', 'Indifferent', 'Weak reject', 'Reject'];
 	assert.deepEqual([rule(false, A, A), rule(true, A, I)], ['Accept', 'Accept'], '0.5 and up');
 	for (const did of [false, true]) for (const pair of [[A, W], [I, I], [I, W], [A, R]]) assert.equal(rule(did, ...pair), undefined, `${pair.join()} is in between and needs a third`);
-	for (const pair of [[I, R], [W, W], [W, R], [R, R], [A, W, R], [R, R, R]]) assert.deepEqual([rule(false, ...pair), rule(true, ...pair)], ['AISF apply', 'Reject'], `${pair.join()} is under -0.5`);
+	for (const pair of [[I, R], [W, W], [W, R], [R, R], [A, W, R], [R, R, R]]) assert.deepEqual([rule(false, ...pair), rule(true, ...pair)], ['Reject', 'Reject'], `${pair.join()} is under -0.5`);
 	assert.deepEqual([rule(false, A, A, W), rule(true, A, I, I)], ['Accept', 'Accept'], 'just over 0, after a third');
 	assert.deepEqual([rule(false, A, W, I), rule(false, A, A, R), rule(false, A, W, W)], ['AISF accept', 'AISF accept', 'AISF accept'], '0 or just under, after a third');
 	assert.deepEqual([rule(true, A, W, I), rule(true, A, W, W)], ['Reject', 'Reject'], 'not AISF a second time');
@@ -311,10 +311,25 @@ test('the decision the ratings give', async () => {
 test('having done AISF is coming to it, not applying to it', async () => {
 	const { didAisf } = await import('../src/lib/portal/decisionRule.ts');
 	const d = { people: [{ id: 'p', email: 'p@x.edu', cohortId: 'U01' }], cohorts: [], register: [], forms: [] };
-	const past = note => ({ email: 'q@x.edu', airtable: { past: [{ what: 'AISF', when: "SP'26", note }] } });
+	const past = note => ({ email: 'q@x.edu', airtable: { past: [{ what: 'AISF', when: "SP26", note }] } });
 	assert.deepEqual(['Fellow, 6 sessions', 'Facilitator', 'Not accepted', 'Applied', 'Accepted, did not take part', undefined].map(note => didAisf(d, past(note))), [true, true, false, false, false, false]);
 	assert.equal(didAisf(d, { personId: 'p', email: 'p@x.edu' }), false, 'on a cohort list and never came');
 	assert.equal(didAisf({ ...d, register: [{ personId: 'p', week: 1, status: 'present' }] }, { personId: 'p', email: 'p@x.edu' }), true);
+});
+
+test('a fellow who came to 3 AISF sessions or fewer gets AISF accept in place of being turned down', async () => {
+	const { fewSessions, ruledDecision } = await import('../src/lib/portal/decisionRule.ts');
+	const rule = (few, ...stances) => ruledDecision({ reviews: stances.map((stance, i) => ({ by: `r${i}`, stance, at: '2026-12-01' })) }, true, few);
+	assert.deepEqual([rule(true, 'Reject', 'Reject'), rule(false, 'Reject', 'Reject'), rule(true, 'Accept', 'Accept'), rule(true, 'Reject')], ['AISF accept', 'Reject', 'Accept', undefined]);
+	const d = { people: [{ id: 'p', email: 'p@x.edu', cohortId: 'U01' }], cohorts: [], register: [], forms: [] };
+	const past = (...notes) => ({ email: 'q@x.edu', airtable: { past: notes.map((note, i) => ({ what: 'AISF', when: `SP2${i}`, note })) } });
+	assert.deepEqual([['Fellow, 3 sessions'], ['Fellow, 1 session'], ['Fellow, 4 sessions'], ['Fellow, 2 sessions', 'Fellow, 2 sessions'], ['Fellow'], ['Fellow, 2 sessions', 'Facilitator'], ['Not accepted'], []].map(notes => fewSessions(d, past(...notes))),
+		[3, 1, undefined, undefined, undefined, undefined, undefined, undefined]);
+	const none = when => ({ email: 'q@x.edu', airtable: { past: [{ what: 'AISF', when, note: 'Accepted, did not take part' }] } });
+	assert.deepEqual([fewSessions(d, none("FA'26")), fewSessions(d, none("SP'26"))], [0, undefined], 'accepted this term and never came counts as 0');
+	const came = n => ({ ...d, register: Array.from({ length: n }, (_, i) => ({ personId: 'p', week: i + 1, status: 'present' })) });
+	const m = { personId: 'p', email: 'p@x.edu', airtable: { past: [{ what: 'AISF', when: "FA'26", note: 'Fellow, 2 sessions' }] } };
+	assert.deepEqual([fewSessions(d, m), fewSessions(came(2), m), fewSessions(came(4), m)], [2, 2, undefined], 'one term on record twice counts once');
 });
 
 test('a decision from the ratings follows them, and one picked by hand stays', async () => {

@@ -1,13 +1,19 @@
 <script lang="ts">
 	// Whether everything the portal relies on is connected. Exec only; a tab of Operations.
+	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
 	import { db } from '$lib/portal/store';
-	import { checks } from '$lib/portal/checks';
+	import { attendanceChecks, checks } from '$lib/portal/checks';
 
 	const LABEL = { bad: 'Needs fixing', unknown: 'Not checked', ok: 'Fine' } as const;
 	const ORDER = ['bad', 'unknown', 'ok'] as const;
 	$: channels = ($page.data.portal as import('../+layout.server').PortalServer | null)?.slack ?? null;
-	$: all = checks($db, channels);
+	let attendance: Parameters<typeof attendanceChecks>[0];
+	onMount(async () => {
+		const answer = await fetch('/portal/api/attendance-sync').catch(() => null);
+		attendance = answer?.ok ? await answer.json() : null;
+	});
+	$: all = [...checks($db, channels), ...(attendance === undefined ? [] : attendanceChecks(attendance))];
 </script>
 
 <p class="p-muted sum">{all.filter(item => item.state === 'bad').length} to fix, {all.filter(item => item.state === 'unknown').length} not checked, {all.filter(item => item.state === 'ok').length} fine</p>
@@ -32,6 +38,6 @@
 
 <style>
 	.sum { margin: 0 0 12px; }
-	li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
+	li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
 	.what { font-weight: 550; }
 </style>

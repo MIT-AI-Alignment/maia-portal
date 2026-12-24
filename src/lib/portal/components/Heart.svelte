@@ -1,5 +1,5 @@
 <script lang="ts">
-	// The heart on a project update, an event, a forum post, logged work, a thank-you or feedback: outlined until
+	// The heart on a brief, a project update, an event, a forum post, logged work, a thank-you or feedback: outlined until
 	// you press it, then filled. Pressing again takes yours back. Beside it are the faces of whoever hearted it, which open the list of names.
 	import { scale } from 'svelte/transition';
 	import { backOut } from 'svelte/easing';
@@ -8,7 +8,7 @@
 	import Who from './Who.svelte';
 	import type { Project, Pulse } from '../model';
 
-	/** A project update, or `on`: `event:<id>`, `post:<id>`, `question:<id>`, `log:<project>/<entry>`, `thanks:<id>` or `feedback:<id>`. */
+	/** A brief, or `on`: `news:<project>/<id>` for an update, `event:<id>`, `post:<id>`, `question:<id>`, `round:<id>`, `log:<project>/<entry>`, `thanks:<id>` or `feedback:<id>`. */
 	export let project: Project | undefined = undefined;
 	export let item: Pulse | undefined = undefined;
 	export let on = '';
@@ -16,9 +16,9 @@
 	export let own = false;
 
 	$: hearts = (item ? item.hearts : $db.hearts?.[on]) ?? [];
-	const WHAT: Record<string, string> = { thanks: 'thank-you', log: 'work' };
+	const WHAT: Record<string, string> = { thanks: 'thank-you', log: 'work', news: 'update', round: 'set' };
 	$: kind = on.split(':')[0];
-	$: what = item ? 'update' : WHAT[kind] ?? kind;
+	$: what = item ? 'brief' : WHAT[kind] ?? kind;
 	$: mine = !!$me && hearts.includes($me.id);
 	$: name = (id: string) => $peopleById.get(id)?.name ?? 'Someone';
 	// You first, then by name.
@@ -52,6 +52,8 @@
 		open = (event as ToggleEvent).newState === 'open';
 		place();
 	}
+	/** The list makes way for the profile that a name in it opens. */
+	const chosen = (event: Event) => (event.target as HTMLElement).closest('button') && setTimeout(() => list?.hidePopover());
 	/** Scrolling the page closes the list; scrolling the list itself does not. */
 	const scrolled = (event: Event) => open && !list.contains(event.target as Node) && list.hidePopover();
 </script>
@@ -71,9 +73,9 @@
 		<button type="button" class="faces" bind:this={faces} aria-expanded={open} aria-label="See who hearted this {what} ({hearts.length})" title={names} on:click|stopPropagation={() => list.togglePopover()}>
 			{#each people.slice(0, FACES) as id (id)}<span class="face" in:grow><Avatar small {id} name={name(id)} /></span>{/each}{#if hearts.length > FACES}<span class="p-num">+{hearts.length - FACES}</span>{/if}
 		</button>
-		<div class="who" popover="auto" role="group" aria-label="Hearted by" bind:this={list} on:toggle={toggled}>
+		<div class="who" popover="auto" role="group" aria-label="Hearted by" bind:this={list} on:toggle={toggled} on:click|capture={chosen}>
 			<ul>
-				{#each people as id (id)}<li><Avatar small {id} name={name(id)} /><Who {id} /></li>{/each}
+				{#each people as id (id)}<li><Avatar peek small {id} name={name(id)} /><Who {id} /></li>{/each}
 			</ul>
 		</div>
 	{/if}
@@ -115,7 +117,7 @@
 
 	.who {
 		position: fixed; inset: auto; margin: 0; padding: 6px; min-width: 180px; max-width: min(300px, calc(100vw - 16px)); max-height: min(320px, calc(100vh - 16px)); overflow-y: auto;
-		border: 1px solid var(--maia-border); border-radius: 10px; background: var(--maia-card); color: var(--maia-ink); box-shadow: 0 10px 28px -12px rgb(0 0 0 / 0.45); font-size: 14px; line-height: 1.35;
+		border: 1px solid var(--maia-border); border-radius: var(--p-radius); background: var(--maia-card); color: var(--maia-ink); box-shadow: 0 10px 28px -12px rgb(0 0 0 / 0.45); font-size: 14px; line-height: 1.35;
 	}
 	.who ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 	.who li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; }

@@ -19,8 +19,8 @@ export async function GET({ cookies, url }) {
 
 	const email = await googleEmail(url, code!);
 	if (!email) fail('unverified');
-	const [person] = await sql()<{ id: string }[]>`select id from portal.people where lower(email) = ${email}`;
-	if (!person || !maySignIn(person.id)) fail('roster');
+	const [person] = await sql()<{ id: string; unlisted: boolean | null }[]>`select id, unlisted from portal.people where lower(email) = ${email}`;
+	if (!person || !maySignIn(person)) fail('roster');
 	if (app) {
 		const token = randomToken();
 		await sql()`insert into portal.login_links (token_hash, person_id, expires_at) values (${await hash(token)}, ${person.id}, now() + interval '2 minutes')`;

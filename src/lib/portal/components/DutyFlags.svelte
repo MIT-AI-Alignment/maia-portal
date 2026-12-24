@@ -10,10 +10,11 @@
 	import { db, me } from '$lib/portal/store';
 	import { duties, type Duty } from '$lib/portal/duties';
 	import { flagPreview } from '$lib/portal/design';
-	import { dayKey, relativeDay, time } from '$lib/portal/format';
-	import { checkedKey, notices, unchecked } from '$lib/portal/notices';
+	import { dayKey, relativeDay, shortDay, time } from '$lib/portal/format';
+	import Todos from './Todos.svelte';
+	import { notices, unchecked } from '$lib/portal/notices';
+	import { SIDE_BY_SIDE } from '$lib/portal/home';
 	import { notOpen } from '$lib/portal/opening';
-	import { checkNotice, dismissNotice } from '$lib/portal/store';
 
 	const KEY = 'maia-portal:flags-closed';
 	let ready = false;
@@ -29,6 +30,11 @@
 		const pretend = new URLSearchParams(location.search).get('flags');
 		if (pretend && /^\d{4}-\d{2}-\d{2}$/.test(pretend) && ['localhost', '127.0.0.1'].includes(location.hostname)) now = new Date(pretend + 'T09:00:00-05:00');
 		ready = true;
+		const query = matchMedia(SIDE_BY_SIDE);
+		const size = () => (wide = query.matches);
+		size();
+		query.addEventListener('change', size);
+		return () => query.removeEventListener('change', size);
 	});
 
 	$: real = $me ? duties($db, $me, ($page.data.calendar ?? []) as never[], now) : [];
@@ -38,9 +44,14 @@
 		{ id: 'sample-aisf', role: 'Facilitating', icon: 'fa-solid fa-chalkboard-user', title: 'AISF week 7, cohort U01', start: inHours(3), end: inHours(5), place: '26-142', href: '/portal/aisf/' },
 		{ id: 'sample-dinner', role: 'Going', icon: 'fa-solid fa-calendar-check', title: 'Member dinner', start: inHours(26), end: inHours(28), place: 'MAIA office', href: '/portal/events/' }
 	] : [];
-	// The same notices the Home badge counts. Open forecasts and polls stay on Home and the Forum.
-	$: todos = $me ? notices($db, $me).filter(item => !notOpen($me!.role, item.href.split(/[?#]/)[0])) : [];
-	$: fresh = todos.filter(item => $me && unchecked($me, item)).length;
+	// The same notices the Home badge counts.
+	$: todos = $me ? notices($db, $me).filter(item => !notOpen($me, item.href)) : [];
+	// Where Home has them in its side column, the bell leaves them out: they are already in sight.
+	let wide = false;
+	$: shown = wide && $page.url.pathname === '/portal/';
+	// A heart on a thank-you asks for nothing, so it is not under To do.
+	$: groups = [{ heading: 'To do', items: shown ? [] : todos.filter(item => item.kind !== 'hearted') }, { heading: 'Appreciation', items: todos.filter(item => item.kind === 'hearted') }];
+	$: fresh = groups.flatMap(group => group.items).filter(item => $me && unchecked($me, item)).length;
 	$: flags = [...samples, ...real].map(item => (takes(item) ? { ...item, href: item.href + '&scan=1' } : item));
 
 	function close(id: string) {
@@ -83,20 +94,10 @@
 		</button>
 		{#if listing}
 			<div class="panel" role="region" aria-label="Notifications" transition:fade={{ duration: calm ? 0 : 120 }}>
-				{#if todos.length}
-					<h2>To do</h2>
-					<ul>
-						{#each todos as item (item.href + item.text)}
-							<li>
-								<span class="text">{item.text}{#if item.note}<span class="when">{item.note}</span>{/if}</span>
-								<span class="acts">
-									<a class="p-btn small" href={item.href} on:click={() => { checkNotice(checkedKey(item)); open = false; }}>{item.action}</a>
-									{#if item.dismiss}<button type="button" class="x" title="Stop showing this. Nothing else changes." aria-label="Dismiss {item.text}" on:click|stopPropagation={() => dismissNotice(item.dismiss ?? '')}><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>{/if}
-								</span>
-							</li>
-						{/each}
-					</ul>
-				{/if}
+				{#each groups as { heading, items }}{#if items.length}
+					<h2>{heading}</h2>
+					<Todos {items} on:go={() => (open = false)} />
+				{/if}{/each}
 				{#if flags.length}
 					<h2>Soon</h2>
 					<ul>
@@ -104,7 +105,7 @@
 							<li><a class="text" href={item.href} on:click={() => (open = false)}>{item.title}<span class="when">{whenOf(item)}</span></a><span class="when">{item.role}</span></li>
 						{/each}
 					</ul>
-				{/if}
+				{:else if !groups.some(group => group.items.length)}<p>Nothing else right now.</p>{/if}
 			</div>
 		{:else if urgent}
 			<div class="panel urgent" role="region" aria-label="Your session" transition:fade={{ duration: calm ? 0 : 120 }}>
@@ -127,14 +128,15 @@
 		display: flex; flex-direction: var(--fl-stack, column); align-items: flex-end; gap: 4px; pointer-events: none;
 	}
 	.corner > * { pointer-events: auto; }
-	.bell { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 32px; height: 28px; padding: 0 8px; border-radius: 8px; color: var(--maia-muted); font-size: 15px; }
+	.bell { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 32px; height: 28px; padding: 0 8px; border-radius: var(--p-radius); color: var(--maia-muted); font-size: 15px; }
 	.bell .p-num { font-size: 12.5px; font-weight: 600; }
 	.bell:hover, .bell[aria-expanded='true'] { color: var(--maia-ink); background: color-mix(in srgb, var(--maia-ink) 8%, transparent); }
 	.panel {
 		width: 100%; max-height: min(70vh, 520px); overflow-y: auto; padding: 4px 14px 6px; color: var(--maia-ink);
-		background: var(--fl-bg, color-mix(in srgb, var(--maia-card) 82%, transparent)); border: 1px solid var(--maia-border); border-radius: var(--fl-radius, 6px);
+		background: var(--fl-bg, color-mix(in srgb, var(--maia-card) 82%, transparent)); border: 1px solid var(--maia-border); border-radius: var(--fl-radius, var(--p-radius));
 		-webkit-backdrop-filter: var(--fl-blur, blur(18px) saturate(1.4)); backdrop-filter: var(--fl-blur, blur(18px) saturate(1.4));
 	}
+	p { margin: 8px 0; font-size: 14px; color: var(--maia-muted); }
 	h2 { margin: 10px 0 2px; font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--maia-muted); }
 	ul { list-style: none; margin: 0; padding: 0; }
 	li, .urgent { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -145,7 +147,7 @@
 	a.text:hover { color: var(--maia-accent); }
 	.when { font-size: 12.5px; color: var(--maia-muted); }
 	.acts { flex: none; display: flex; align-items: center; gap: 4px; }
-	.x { width: 26px; height: 26px; border-radius: 6px; color: var(--maia-muted); font-size: 12px; }
+	.x { width: 26px; height: 26px; border-radius: var(--p-radius); color: var(--maia-muted); font-size: 12px; }
 	.x:hover { background: color-mix(in srgb, var(--maia-ink) 8%, transparent); color: var(--maia-ink); }
 	/* On a phone the page's title reaches the corner, so it leaves room for the bell. */
 	@media (max-width: 860px) { .bell { height: 36px; } :global(.portal .p-main:has(.anchor) .p-head) { padding-right: 44px; } }

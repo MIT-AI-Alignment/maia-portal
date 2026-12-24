@@ -19,7 +19,7 @@ const F = {
 /** Added once David agrees; written when the base has it. */
 const CHECKED_IN = 'Checked in at';
 // The cohort codes the portal uses, and their Airtable records (as in scripts/portal-import.mjs).
-const COHORTS: Record<string, string> = {
+export const COHORTS: Record<string, string> = {
 	U01: 'recK0JIk420SYYj9H', U02: 'recArNbDRduQg4uIR', U03: 'recOvAazfPHGwPL1J', U04: 'recUGAFMpUpm9UCqN',
 	U05: 'recB8xBXO7fHFX1Nk', U06: 'recHpqiz4w75svBOi', U07: 'rectscLwRNghqbBCg', U08: 'reccWieF9ecVkqlWy',
 	U09: 'recNUGNz1SiK70mu9', U10: 'recSmmyP0AdgIjJjN', U11: 'recFiCo03jlJbnGWD',

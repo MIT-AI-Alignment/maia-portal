@@ -1,7 +1,6 @@
 // #exec-atlas: exec tell Atlas about people they have met. This is the part that needs no server: which records a
 // name could mean, and how a person's past with MAIA is shown in Slack. The rest is in server/portal/execNotes.ts.
 import { majorLabel } from './courses.ts';
-import { termLabel } from './involvement.ts';
 
 /** Exec's channel for Atlas in Slack, where every message reaches it. Known by its id, so renaming another channel can't open it. */
 export const EXEC_ATLAS = 'C0CUHSP3Y13';
@@ -78,7 +77,7 @@ function outcome(rows: Past[], tookPart: boolean): string {
 }
 
 /** Someone's past with MAIA, newest term first and their roles before the rest of a term, one line for each program in
- * a term: "AISF FA'25: applied, accepted, attended 6". */
+ * a term: "AISF FA25: applied, accepted, attended 6". */
 export function pastLines(rows: Past[], roles: Held[], most = 6): string[] {
 	const groups = new Map<string, { program: string; term: string; rows: Past[] }>();
 	for (const row of rows) {
@@ -91,7 +90,7 @@ export function pastLines(rows: Past[], roles: Held[], most = 6): string[] {
 	}
 	const lines = [...groups.values()].map(({ program, term, rows: all }) => {
 		const at = { at: order(term), rank: ROLE_ORDER.length + 1, day: all.map(when).sort().at(-1) ?? '' };
-		const label = [program, termLabel(term)].filter(Boolean).join(' ');
+		const label = [program, term].filter(Boolean).join(' ');
 		const part = partIn(all);
 		if (part) return { ...at, line: `${label}: ${part}` };
 		const tookPart = all.some(row => row.kind === 'Attended' || row.kind === 'Facilitated') || (program === 'AISF' && roles.some(one => one.role === 'Fellow' && one.term === term));
@@ -113,7 +112,7 @@ export function pastLines(rows: Past[], roles: Held[], most = 6): string[] {
 	const held = new Map<string, string[]>();
 	for (const { role, term } of roles.filter(one => !(one.role === 'Fellow' && said.has(`${one.program}|${one.term}`))).sort((a, b) => order(b.term) - order(a.term))) if (!held.get(role)?.includes(term)) held.set(role, [...(held.get(role) ?? []), term]);
 	const rank = (role: string) => { const at = ROLE_ORDER.indexOf(role); return at < 0 ? ROLE_ORDER.length : at; };
-	const all = [...[...held].map(([role, terms]) => ({ at: order(terms[0]), rank: rank(role), day: '', line: `${role}, ${terms.map(termLabel).join(', ')}` })), ...lines]
+	const all = [...[...held].map(([role, terms]) => ({ at: order(terms[0]), rank: rank(role), day: '', line: `${role}, ${terms.join(', ')}` })), ...lines]
 		.sort((a, b) => b.at - a.at || a.rank - b.rank || b.day.localeCompare(a.day)).map(one => one.line);
 	return all.length > most ? [...all.slice(0, most), `${all.length - most} more`] : all;
 }
@@ -206,3 +205,13 @@ export const choose = (noteId: string, name: string, people: OnFile[], asker: st
 		button('Drop Note', 'note:drop', { value: JSON.stringify({ note: noteId, u: asker }) })
 	] }
 ];
+
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** A saved note as a profile shows it, before who wrote it and when: "Maya said Ada Okoro \"runs great aisf sessions\"" on
+ * Ada’s own profile is "Ada \"runs great AISF sessions\"". Who said it is left out only when it is the one who wrote the note. */
+export function noteLine(note: string, by: string, name: string): string {
+	const [first, about] = [by.split(' ')[0], name.split(' ')[0]];
+	const said = first ? note.trim().replace(new RegExp(`^(?:${escape(by)}|${escape(first)}) said (?:that )?`), '') : note.trim();
+	const own = said.replace(new RegExp(`^${escape(name)}(?=\\W|$)`), about).replace(/\baisf\b/gi, 'AISF').replace(/\bmaia\b/gi, 'MAIA').replace(/\.$/, '');
+	return own.charAt(0).toUpperCase() + own.slice(1);
+}

@@ -175,7 +175,7 @@
 					<input type="color" value={pal.accent} title="Pick any accent for the {mode} theme" aria-label="Accent color for the {mode} theme" on:input={e => setPal('accent', e.currentTarget.value)} />
 				</div>
 				<label class="check site"><input type="checkbox" bind:checked={site} /> Preview on the main site</label>
-				<a class="open" href="/" target="_blank" rel="noopener" title="Open the public MAIA site in a new tab">Open site <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+				<a class="open" href="/" target="_blank" rel="noopener" title="Open the public MAIA site in a new tab">Open site</a>
 			</div>
 			<nav>
 				{#each tabs as [id, label]}
@@ -470,6 +470,8 @@
 		-webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
 		box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 20px 50px -20px rgba(0, 0, 0, 0.7); font-size: 13px;
 	}
+	/* Held behind a pop-up (overPage.ts), it goes under the pop-up's veil too. */
+	.dp:global([inert]), .dp-fab:global([inert]) { z-index: 70; }
 	.dp-fab {
 		position: fixed; z-index: 90; right: 16px; bottom: 16px; width: 44px; height: 44px; border-radius: 50%;
 		background: rgba(18, 16, 26, 0.75); border: 1px solid rgba(255, 255, 255, 0.18); font-size: 17px;
@@ -491,7 +493,6 @@
 	.accent .site { grid-column: 1 / 2; grid-column: 1 / -1; font-size: 12px; }
 	.accent .open { grid-column: 1 / -1; justify-self: start; margin-top: -4px; font-size: 12px; color: #c9b6ff; text-decoration: none; }
 	.accent .open:hover { text-decoration: underline; }
-	.accent .open i { font-size: 10px; }
 	.x { width: 26px; height: 26px; border-radius: 8px; color: rgba(236, 234, 244, 0.7); }
 	.x:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
 	.switch { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; }

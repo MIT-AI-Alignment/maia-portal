@@ -8,8 +8,7 @@ const config = {
 	preprocess: vitePreprocess(),
 
 	kit: {
-		// Hosted at the domain root. ISR reconstructs slashless internal URLs;
-		// relative assets otherwise resolve incorrectly on external slash URLs.
+		// Hosted at the domain root.
 		paths: { relative: false },
 		// Slack posts button presses as a form with no Origin header, which SvelteKit's own check refuses for
 		// every address. The same check is made in src/hooks.server.ts, for everything but /portal/api/slack.
@@ -20,22 +19,12 @@ const config = {
 			runtime: 'nodejs22.x',
 			// Atlas can go on sending for minutes after a page or a Slack button is answered (server/portal/atlas.ts).
 			maxDuration: 300
-		}),
-		prerender: {
-			handleHttpError: ({ path, message }) => {
-				// Never publish a build that silently dropped the calendar page.
-				if (path.replace(/\/$/, '') === '/events') throw new Error(message);
-			}
-		}
+		})
 	},
 
 	// Add onwarn configuration to handle package warnings
 	onwarn: (warning, handler) => {
 		if (warning.code.startsWith('a11y-')) {
-			return;
-		}
-		if (warning.message.includes('@splidejs/svelte-splide') || 
-			warning.message.includes('@splidejs/splide')) {
 			return;
 		}
 		handler(warning);

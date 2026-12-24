@@ -1,9 +1,10 @@
 <script lang="ts">
 	// Appreciation, a tab of the Account page: what people thanked you for, what you thanked others for, and
 	// the form to thank someone. A thank-you always carries its sender's name; some from before 23 Dec 2026 do not.
-	// ?to=<id> opens the form on that person, ?new=1 opens it empty.
+	// ?to=<id> opens the form on that person, ?new=1 opens it empty, ?pane=given opens what they sent, with who hearted it.
 	import { page } from '$app/stores';
-	import { db, me, thank } from '../store';
+	import { db, dismissNotice, me, thank } from '../store';
+	import { newlyHearted } from '../notices';
 	import { ago } from '../format';
 	import { pickPeople } from '../pickPeople';
 	import Heart from './Heart.svelte';
@@ -14,8 +15,17 @@
 	$: received = $db.thanks.filter(t => t.toId === person.id);
 	$: given = $db.thanks.filter(t => t.fromId === person.id);
 	let pane: 'received' | 'given' = 'received';
+	$: if ($page.url.searchParams.get('pane') === 'given') pane = 'given';
+	// Their notice that someone hearted one goes once the list is in front of them.
+	const noted = new Set<string>();
+	$: if (pane === 'given') for (const { id } of newlyHearted($db, person)) if (!noted.has(id)) {
+		noted.add(id);
+		dismissNotice(`hearted:${id}`);
+	}
 	// Whoever a profile's Send thanks opened the form on is always listed, so the form never sends to someone it does not show.
 	$: options = pickPeople($db.people.filter(p => p.id !== person.id && (p.id === toId || !p.alum)).sort((a, b) => a.name.localeCompare(b.name)));
+
+	const nameOf = (id: string) => $db.people.find(p => p.id === id)?.name.split(' ')[0] ?? 'They';
 
 	let open = false;
 	let toId = '';
@@ -49,7 +59,7 @@
 	</div>
 {:else}
 	<form class="p-card p-pad p-stack write" on:submit|preventDefault={send}>
-		<div class="p-field">
+		<div class="p-field" data-must={toId ? 'done' : 'empty'}>
 			<span>Who</span>
 			<Select searchable bind:value={toId} label="Who" options={options} />
 		</div>
@@ -84,7 +94,7 @@
 			{#each given as item (item.id)}
 				<li class="item">
 					<p>{item.text}</p>
-					<div class="foot"><span class="p-small p-muted">To <Who id={item.toId} />, {item.named ? '' : 'without your name, '}{ago(item.at)}</span><Heart own on="thanks:{item.id}" /></div>
+					<div class="foot"><span class="p-small p-muted">To <Who id={item.toId} />, {item.named ? '' : 'without your name, '}{ago(item.at)}</span>{#if $db.hearts?.[`thanks:${item.id}`]?.includes(item.toId)}<span class="hearted p-small"><Heart own on="thanks:{item.id}" />{nameOf(item.toId)} hearted this</span>{/if}</div>
 				</li>
 			{:else}
 				<li class="p-muted">You have not thanked anyone here yet.</li>
@@ -102,5 +112,7 @@
 	.panes { margin: 0; padding: 0 16px; }
 	.item { display: flex; flex-direction: column; gap: 4px; }
 	.foot { display: flex; align-items: center; gap: 12px; }
+	.hearted { display: inline-flex; align-items: center; gap: 6px; }
+	.foot { flex-wrap: wrap; row-gap: 2px; }
 	.item p { margin: 0; white-space: pre-line; }
 </style>

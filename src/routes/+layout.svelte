@@ -1,13 +1,6 @@
 <script lang="ts">
 	import '../app.css';
 	import ThemeInitializer from '$lib/components/ThemeInitializer.svelte';
-	import SitePopup from '$lib/components/SitePopup.svelte';
-	import MotionOrchestrator from '../components/MotionOrchestrator.svelte';
-	import { page } from '$app/stores';
-	import '../site-glass.css';
-
-	// The portal keeps its own look; every other page gets the glass design (site-glass.css).
-	$: portal = $page.url.pathname.startsWith('/portal');
 </script>
 
 <svelte:head>
@@ -20,9 +13,4 @@
 </svelte:head>
 
 <ThemeInitializer />
-<SitePopup />
-<MotionOrchestrator />
-
-<div class:site-glass={!portal}>
-	<slot />
-</div>
+<slot />

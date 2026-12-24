@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { splitScreen } from '$lib/portal/split';
+	import { inViewer, splitScreen } from '$lib/portal/split';
 	// Reviewing AISF applications, for whoever directs AISF: the AISF tab of Applications. Each application opens to everything the form and its reviewers recorded:
 	// the answers, each director's stance, the AI reviews and scores, whether they applied
 	// before, and the résumé. A director gives their own stance and sets the final decision.
@@ -7,7 +7,9 @@
 	import Select from '$lib/portal/components/Select.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import { db, filling, me, peopleById, rateApplication, setDecision } from '$lib/portal/store';
-	import { DECISIONS, directsAisf, type Application, type Decision } from '$lib/portal/model';
+	import { DECISIONS, can, directsAisf, type Application, type Decision } from '$lib/portal/model';
+	import { profile } from '$lib/portal/profile';
+	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import { shortDay } from '$lib/portal/format';
 	import { answerHtml } from '$lib/portal/rich';
 
@@ -22,10 +24,20 @@
 
 	$: person = $me!;
 	$: allowed = directsAisf($db, person);
+	// What an applicant with no account did before holds membership decisions too, so only exec are given it.
+	$: exec = can(person.role, 'approvals');
 	let query = '';
 	let filter = 'all';
 	let before = 'any';
 	let open = '';
+	const toggle = (a: Application) => { open = open === a.id ? '' : a.id; sheet = 0; };
+	$: accounts = new Map($db.people.filter(p => p.email).map(p => [p.email.toLowerCase(), p.id]));
+	$: accountOf = (a: Application) => accounts.get(a.email.toLowerCase());
+	function showProfile(a: Application) {
+		const personId = accountOf(a);
+		if (personId) profile.set({ id: personId, x: 0, y: 0 });
+		else profile.set({ id: '', x: 0, y: 0, applicant: { application: a.id, name: a.name, email: a.email, about: [a.year, a.course, a.detail?.university !== 'MIT' ? a.detail?.university : ''].filter(Boolean).join(', '), past: [] } });
+	}
 	$: applied = (a: Application) => /^y/i.test(a.detail?.previous ?? '');
 	$: rows = $db.applications
 		.filter(a => filter === 'all' || (filter === 'undecided' ? !a.decision : filter === 'mine' ? !stance(a) : a.decision === filter))
@@ -75,18 +87,21 @@
 					{@const expanded = open === a.id}
 					{@const d = a.detail}
 					<li>
-						<button title="Show or hide this application" type="button" class="row" aria-expanded={expanded} on:click={() => { open = expanded ? '' : a.id; sheet = 0; }}>
+						<!-- The whole row opens the application for a pointer; the chevron does for a keyboard. -->
+						<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
+						<div class="row" on:click={() => toggle(a)}>
 							<span class="who">
-								<strong>{a.name}</strong>
+								<Avatar id={accountOf(a) ?? a.id} name={a.name} />
+								{#if exec || accountOf(a)}<button type="button" class="p-who name" aria-haspopup="dialog" title="Profile" on:click|stopPropagation={() => showProfile(a)}>{a.name}</button>{:else}<strong>{a.name}</strong>{/if}
 								<span class="p-small p-muted">{[a.year, a.course, d?.university !== 'MIT' ? d?.university : '', applied(a) ? 'applied before' : ''].filter(Boolean).join(', ')}</span>
 							</span>
 							<span class="chips side">
-								{#each d?.reviews ?? [] as review}<span class="chip dot" style:background={color(review.stance)} title="{$peopleById.get(review.by)?.name ?? review.by}: {review.stance}"></span>{/each}
+								{#each d?.reviews ?? [] as review}<span class="chip dot" style:--tone={color(review.stance)} title="{$peopleById.get(review.by)?.name ?? review.by}: {review.stance}"></span>{/each}
 								{#each d?.scores ?? [] as score}<span class="p-small p-muted" title={score.label}>{score.label.split(' ')[0]} <span class="p-num">{score.value}</span></span>{/each}
 							</span>
-							<span class="chip final" style:background={color(a.decision)}>{a.decision ?? 'Awaiting decision'}</span>
-							<i class="fa-solid fa-chevron-{expanded ? 'up' : 'down'}" aria-hidden="true"></i>
-						</button>
+							<span class="chip final" style:--tone={color(a.decision)}>{a.decision ?? 'Awaiting decision'}</span>
+							<button type="button" class="expand" title="{expanded ? 'Hide' : 'Show'} this application" aria-label="{expanded ? 'Hide' : 'Show'} {a.name}’s application" aria-expanded={expanded} on:click|stopPropagation={() => toggle(a)}><i class="fa-solid fa-chevron-{expanded ? 'up' : 'down'}" aria-hidden="true"></i></button>
+						</div>
 
 						{#if expanded}
 							{@const files = ordered(a)}
@@ -102,7 +117,7 @@
 											<button type="button" class="p-link p-small" title="Stop showing résumés beside the answers" on:click={() => setBeside(false)}>Hide</button>
 										</div>
 										{#if viewing.shows}
-											<iframe src={viewing.src} title="{viewing.name}, from {a.name}"></iframe>
+											<iframe src={inViewer(viewing.src, viewing.name)} title="{viewing.name}, from {a.name}"></iframe>
 										{:else}
 											<p class="p-small p-muted unshown">This file cannot be shown here. <a class="p-link" href={viewing.src} target="_blank" rel="noreferrer">Download {viewing.name}</a></p>
 										{/if}
@@ -124,11 +139,11 @@
 										<p class="p-small p-muted yours">Your stance</p>
 										<div class="options" role="radiogroup" aria-label="Your stance on {a.name}">
 											{#each STANCES as option}
-												<button type="button" role="radio" class="chip" class:on={stance(a) === option} aria-checked={stance(a) === option} style:background={color(option)} title={stance(a) === option ? 'Take your stance back' : `Set your stance to ${option}`} on:click={() => rateApplication(a.id, stance(a) === option ? '' : option)}>{option}</button>
+												<button type="button" role="radio" class="chip" class:on={stance(a) === option} aria-checked={stance(a) === option} style:--tone={color(option)} title={stance(a) === option ? 'Take your stance back' : `Set your stance to ${option}`} on:click={() => rateApplication(a.id, stance(a) === option ? '' : option)}>{option}</button>
 											{/each}
 										</div>
 										{#each (d?.reviews ?? []).filter(review => review.by !== person.id) as review}
-											<p class="p-small said"><Who id={review.by} fallback={review.by} /><span class="chip" style:background={color(review.stance)}>{review.stance}</span></p>
+											<p class="p-small said"><Who id={review.by} fallback={review.by} /><span class="chip" style:--tone={color(review.stance)}>{review.stance}</span></p>
 										{/each}
 									</div>
 
@@ -157,7 +172,7 @@
 											<h3>AI reviews</h3>
 											{#each d.ai as item}
 												<div class="ai">
-													<p class="p-small"><strong>{item.by}</strong>{#if item.verdict}<span class="chip" style:background={color(item.verdict)}>{item.verdict}</span>{/if}</p>
+													<p class="p-small"><strong>{item.by}</strong>{#if item.verdict}<span class="chip" style:--tone={color(item.verdict)}>{item.verdict}</span>{/if}</p>
 													{#if item.note}<div class="p-small p-answer">{@html answerHtml(item.note)}</div>{/if}
 												</div>
 											{/each}
@@ -183,15 +198,22 @@
 	.none { padding: 14px 16px !important; }
 	.row { display: grid; grid-template-columns: minmax(0, 1fr) auto 120px 16px; align-items: center; gap: 16px; width: 100%; padding: 11px 16px; text-align: left; }
 	.row:hover { background: var(--p-hover); }
-	.row > i { font-size: 11px; color: var(--maia-muted); }
-	.who { display: flex; flex-direction: column; min-width: 0; }
+	.row { cursor: pointer; }
+	.expand { display: grid; place-items: center; width: 28px; height: 28px; margin: 0 -6px; border-radius: var(--p-radius); font-size: 11px; color: var(--maia-muted); }
+	/* Only as wide as the name, so the rest of the row still opens the application. */
+	.name { justify-self: start; max-width: 100%; font-weight: 600; }
+	.who { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; min-width: 0; }
+	.who > :global(.p-avatar) { grid-row: span 2; width: 30px; height: 30px; font-size: 11.5px; }
 	.who .p-small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	strong { font-weight: 600; }
 	.chips { display: flex; align-items: center; gap: 4px; }
 	.chips .p-small { margin-left: 8px; }
 	/* Airtable-style option pills: a light fill with dark text, the same in both themes. */
-	.chip { display: inline-block; padding: 1px 8px; border-radius: 9px; font-size: 13px; line-height: 20px; color: #1d1f25; white-space: nowrap; }
-	.chip.dot { width: 10px; height: 10px; padding: 0; border-radius: 50%; }
+	/* The rating's own colour, mixed with the page so it reads in both themes. */
+	.chip { display: inline-block; padding: 1px 8px; border-radius: var(--p-radius); font-size: 13px; line-height: 20px; white-space: nowrap; color: var(--maia-ink); background: color-mix(in srgb, var(--tone) 60%, transparent); }
+	:global(.dark) .chip { color: color-mix(in srgb, var(--tone) 80%, var(--maia-ink)); background: color-mix(in srgb, var(--tone) 24%, transparent); }
+	.chip.dot { width: 10px; height: 10px; padding: 0; border-radius: 50%; background: color-mix(in srgb, var(--tone) 82%, var(--maia-ink)); }
+	:global(.dark) .chip.dot { background: var(--tone); }
 	.final { justify-self: end; }
 	.detail { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); gap: 28px; padding: 6px 16px 20px; align-items: start; }
 	dl { margin: 0; }
@@ -200,7 +222,7 @@
 	.answer :global(p) { margin: 0 0 10px; }
 	.answer :global(p:last-child) { margin-bottom: 0; }
 	.aside { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
-	.box { border: 1px solid var(--maia-border); border-radius: 8px; padding: 12px 14px; }
+	.box { border: 1px solid var(--maia-border); border-radius: var(--p-radius); padding: 12px 14px; }
 	h3 { margin: 0 0 10px; font-size: 14px; }
 	.box p { margin: 0 0 6px; overflow-wrap: anywhere; }
 	.box p:last-child { margin-bottom: 0; }
@@ -218,14 +240,14 @@
 	/* With the résumé beside them, the answers and the boxes share the left column and the résumé keeps to
 	   the right, held in view while the left side scrolls. */
 	.detail.split { grid-template-columns: minmax(0, 1fr); }
-	.viewer { display: flex; flex-direction: column; height: 75vh; margin-top: 12px; border: 1px solid var(--maia-border); border-radius: 8px; overflow: hidden; }
+	.viewer { display: flex; flex-direction: column; height: 75vh; margin-top: 12px; border: 1px solid var(--maia-border); border-radius: var(--p-radius); overflow: hidden; }
 	/* Moved by splitScreen to the right half of the window, full height. */
 	.viewer:global(.split-screen) { position: fixed; top: 0; right: 0; bottom: 0; width: 50vw; height: auto; margin: 0; z-index: 1000; border: 0; border-left: 1px solid var(--maia-border); border-radius: 0; background: var(--maia-canvas); }
 	/* Open and Hide at the left of its bar there, clear of anything floating at the window's top right. */
 	:global(.split-screen) .viewer-bar > :is(a, button) { order: -1; }
 	.viewer-bar { display: flex; align-items: center; gap: 12px; padding: 6px 10px; border-bottom: 1px solid var(--maia-border); }
 	.sheets { flex: 1; display: flex; gap: 4px; min-width: 0; overflow-x: auto; }
-	.sheet { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 8px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--maia-muted); cursor: pointer; }
+	.sheet { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 8px; border: 1px solid transparent; border-radius: var(--p-radius); background: none; color: var(--maia-muted); cursor: pointer; }
 	.sheet.on { border-color: var(--maia-border); color: var(--maia-ink); font-weight: 600; }
 	.viewer-bar a { white-space: nowrap; }
 	.viewer iframe { flex: 1; width: 100%; border: 0; background: #fff; }

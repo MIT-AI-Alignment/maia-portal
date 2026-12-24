@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Your personal check-in QR code (qr.ts). Small in the corner of your account page; tap it to
 	// show it large for whoever is checking people in. It changes every two minutes.
+	import { overPage } from '$lib/portal/overPage';
 	import { onDestroy, onMount } from 'svelte';
 	import { page } from '$app/stores';
 	import { live, me } from '$lib/portal/store';
@@ -40,7 +41,7 @@
 	{/if}
 	{#if big}
 		<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
-		<div class="sheet" on:click={() => (big = false)}>
+		<div class="sheet" use:overPage on:click={() => (big = false)}>
 			<div class="card" role="dialog" aria-modal="true" aria-label="Your check-in code">
 				<div class="code">{@html svg}</div>
 				<strong>{$me?.name}</strong>
@@ -52,10 +53,10 @@
 {/if}
 
 <style>
-	.small { width: 64px; height: 64px; padding: 4px; border: 1px solid var(--maia-border); border-radius: 8px; background: #fff; cursor: pointer; flex: none; }
+	.small { width: 64px; height: 64px; padding: 4px; border: 1px solid var(--maia-border); border-radius: var(--p-radius); background: #fff; cursor: pointer; flex: none; }
 	.small :global(svg), .code :global(svg) { display: block; width: 100%; height: 100%; }
 	.sheet { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; background: rgba(10, 8, 16, 0.5); }
-	.card { display: flex; flex-direction: column; align-items: center; gap: 10px; width: min(360px, 100%); padding: 20px; border-radius: 12px; background: var(--maia-card); border: 1px solid var(--maia-border); text-align: center; }
-	.code { width: 100%; aspect-ratio: 1; padding: 10px; border-radius: 8px; background: #fff; }
+	.card { display: flex; flex-direction: column; align-items: center; gap: 10px; width: min(360px, 100%); padding: 20px; border-radius: var(--p-radius); background: var(--maia-card); border: 1px solid var(--maia-border); text-align: center; }
+	.code { width: 100%; aspect-ratio: 1; padding: 10px; border-radius: var(--p-radius); background: #fff; }
 	strong { font-weight: 600; font-size: 1.05rem; }
 </style>

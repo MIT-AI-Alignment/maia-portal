@@ -3,27 +3,34 @@
 // result; the server runs the same function against the real database and is the
 // one that counts, so each action checks the actor's permissions itself and
 // treats its arguments as untrusted.
-import { settled } from './rounds.ts';
+import { originalPost } from './sameArticle.ts';
+import { ROUNDS, settled } from './rounds.ts';
 import { SCORE_FLOOR, scoreOf } from './karma.ts';
 import { readsFeedback } from './feedback.ts';
-import { AUDIENCES, FEEDBACK_LENGTH, NUDGE_DAYS, inAudience, mayAnswer, pollOpen, driveFolder, googleDoc, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, REVIEW_STAGES, MEASURES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, MAX_POST, can, directsAisf, editsPost, isExample } from './model.ts';
+import { AUDIENCES, FEEDBACK_LENGTH, UPDATE_LENGTH, NUDGE_DAYS, inAudience, mayAnswer, pollOpen, driveFolder, googleDoc, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, REVIEW_STAGES, MEASURES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, MAX_POST, can, directsAisf, editsPost, isExample } from './model.ts';
 import { notOpenFor } from './opening.ts';
-import { didAisf, ownDecision, settleDecision } from './decisionRule.ts';
+import { didAisf, fewSessions, ownDecision, settleDecision } from './decisionRule.ts';
 import { pickStage, settleStage } from './reviewStage.ts';
-import { GRACE_DAYS, automatic, canSeeProject, daysQuiet, editsEntry, iconFor, leadsProject, listsProject, onProject, PROJECT_ICONS } from './projects.ts';
+import { editsUpdate, newsKey, postsUpdates } from './updates.ts';
+import { GRACE_DAYS, areaOf, areasOf, automatic, countedFor, placesOf, withoutParts, canSeeProject, daysQuiet, editsEntry, iconFor, leadsProject, listsProject, onProject, PROJECT_ICONS } from './projects.ts';
 import { activity } from './activity.ts';
 import { publishedDay } from './articleDate.ts';
 import { PULSE_LENGTH, pulseNow, pulses, writesPulse } from './pulse.ts';
-import { ALL_MEMBERS, absentKey, addsForAll, canEditEvent, eventProjects, isKind } from './events.ts';
+import { ALL_MEMBERS, absentKey, addsForAll, canEditEvent, eventProjects, isKind, meetingProject } from './events.ts';
+import { seesMeetings } from './meetings.ts';
+import { topicsIn } from './topics.ts';
+import { FEATURES, featureOn } from './features.ts';
 import { COURSES, YEARS } from './courses.ts';
 import { classOf } from './studies.ts';
 import { dayKey, oneLine } from './format.ts';
+import { involvementTerm, termName, withRole } from './involvement.ts';
+import { memberTerm } from './reviewCycle.ts';
 import { dinnerGroups, encode, matchByAvailability, pairFellows, pairUp, sharedSlots, stretches, week } from './pairing.ts';
 import type {
 	PollAudience,
 	Standing,
-	Annotation, Audience, CardStatus, Cell, ChartSpec, Column, ColumnType, Comment, Contact, Database, Decision, Feedback, LogEntry, Meeting, PageKind, PairingKind, Person,
-	PortalEvent, Post, Project, ProjectFacts, ProjectPage, Question, ReactionKey, RegisterStatus, Role, Row, Stance, WeeklyForm
+	Annotation, Audience, CardStatus, Cell, ChartSpec, Column, ColumnType, Comment, Contact, Database, Decision, FeatureId, Feedback, LogEntry, Meeting, PageKind, PairingKind, Person,
+	PortalEvent, Post, Project, ProjectFacts, ProjectPage, ProjectUpdate, Question, ReactionKey, RegisterStatus, Role, Row, Stance, WeeklyForm
 } from './model.ts';
 
 /** The notification channels someone turned off. At least one stays on: a choice that turns all of them off keeps the old one. */
@@ -179,9 +186,11 @@ export const ACTIONS = {
 			return 'Facilitators are organizers. Remove them from their cohort first.';
 		}
 		// Organizers get card access: promotion opens a request, demotion ends it.
+		const today = dayKey(now());
+		const termFor = (from: Role) => termName((from === 'fellow' && role === 'member' ? memberTerm(today) : involvementTerm(today)).term);
 		return {
 			...d,
-			people: d.people.map(p => (p.id === personId ? { ...p, role, roleSince: p.role === role ? p.roleSince : now().slice(0, 10), card: organizer ? (p.card ?? 'requested') : undefined, titles: organizer ? p.titles : undefined } : p))
+			people: d.people.map(p => (p.id === personId ? { ...p, role, roleSince: p.role === role ? p.roleSince : now().slice(0, 10), terms: p.role === role ? p.terms : withRole(p.terms, role, termFor(p.role)), card: organizer ? (p.card ?? 'requested') : undefined, titles: organizer ? p.titles : undefined } : p))
 		};
 	},
 
@@ -208,7 +217,7 @@ export const ACTIONS = {
 		return { ...d, people: d.people.map(p => (p.id === personId && can(p.role, 'card') ? { ...p, card } : p)) };
 	},
 
-	updateProfile({ d, me }: Ctx, patch: Pick<Person, 'name' | 'year' | 'course'> & { gradYear?: number | null; gradTerm?: 'December' | null; phone?: string; channelsOff?: Contact[]; bio?: string; dietary?: string; contactEmail?: string; inviteEmail?: string }): Out {
+	updateProfile({ d, me }: Ctx, patch: Pick<Person, 'name' | 'year' | 'course'> & { gradYear?: number | null; gradTerm?: 'December' | null; phone?: string; interests?: string[]; channelsOff?: Contact[]; bio?: string; dietary?: string; contactEmail?: string; inviteEmail?: string }): Out {
 		const name = text(patch?.name, 80);
 		if (!name) return;
 		// Year and course come from fixed lists; anything else is ignored and the old value kept.
@@ -217,14 +226,18 @@ export const ACTIONS = {
 		// Only an undergraduate has a graduation year beside their class; within a few years of it, or it is the class year.
 		const klass = Number(classOf(year));
 		const grad = Number(patch.gradYear === undefined ? me.gradYear : patch.gradYear);
+		// A bio, a course and an answer on dietary restrictions are mandatory: one sent empty leaves what is on file.
+		const bio = patch.bio === undefined ? me.bio : text(typeof patch.bio === 'string' ? oneLine(patch.bio) : '', 500) || me.bio;
 		const next = {
 			name, year, gradYear: !klass ? undefined : Number.isInteger(grad) && Math.abs(grad - klass) <= 2 ? grad : klass,
 			gradTerm: !klass ? undefined : (patch.gradTerm === undefined ? me.gradTerm : patch.gradTerm) === 'December' ? 'December' as const : null,
-			course: patch.course === me.course ? me.course : courses.join(', '),
+			course: patch.course === me.course ? me.course : courses.join(', ') || me.course,
 			phone: patch.phone === undefined ? me.phone : text(patch.phone, 24).replace(/[^0-9+() -]/g, '') || undefined,
 			channelsOff: channelsOff(patch.channelsOff, me.channelsOff),
-			bio: patch.bio === undefined ? me.bio : text(typeof patch.bio === 'string' ? oneLine(patch.bio) : '', 500) || undefined,
-			dietary: patch.dietary === undefined ? me.dietary : text(patch.dietary, 200) || undefined,
+			// Saving the rest of the profile leaves the bio's day as it was.
+			bio, bioAt: bio === me.bio || bio === oneLine(me.bio ?? '') ? me.bioAt : dayKey(new Date()),
+			interests: patch.interests === undefined ? me.interests : topicsIn(patch.interests),
+			dietary: patch.dietary === undefined ? me.dietary : text(patch.dietary, 200) || me.dietary,
 			contactEmail: patch.contactEmail === undefined ? me.contactEmail : address(patch.contactEmail),
 			inviteEmail: patch.inviteEmail === undefined ? me.inviteEmail : address(patch.inviteEmail)
 		};
@@ -237,19 +250,22 @@ export const ACTIONS = {
 	},
 
 	/**
-	 * Add an event, or with `draft.id` change one. Anyone on a project adds events for it;
+	 * Add an event, or with `draft.id` change one. Anyone on a project adds events for it, and
+	 * any active member adds a member meeting;
 	 * whoever added it, people on its project and exec change it. Sections that survive an
 	 * edit keep their sign-ups.
 	 */
 	saveEvent({ d, me, uid }: Ctx, draft: {
 		id?: string; title: string; projectId: string; kind?: string; start: string; end?: string; location?: string; description?: string;
 		audience?: string; url?: string; sections?: { id?: string; name: string; place?: string; room?: string; capacity?: number | null }[];
-		readings?: { title: string; url?: string }[]; invite?: boolean;
+		readings?: { title: string; url?: string }[]; invite?: boolean; topics?: string[];
 	}): Out {
 		const old = draft?.id ? d.events.find(event => event.id === draft.id) : undefined;
 		// Organizers and exec can also add an event for all members, in place of one project.
 		const allowed = (id?: string) => (id === ALL_MEMBERS ? addsForAll(me) : eventProjects(d, me).some(p => p.id === id));
-		if (draft?.id ? !old || !canEditEvent(d, me, old) : !allowed(draft?.projectId)) return;
+		// Someone with no project to add for may still add a member meeting. Theirs stays one: no other kind, no invitations.
+		const runs = allowed(draft?.projectId) || (!!old && allowed(old.projectId));
+		if (draft?.id ? !old || !canEditEvent(d, me, old) : !runs && !(draft?.kind === 'meeting' && seesMeetings(me))) return;
 		const title = text(draft.title, 120);
 		const start = Number.isNaN(Date.parse(draft.start)) ? '' : new Date(draft.start).toISOString();
 		const end = draft.end && !Number.isNaN(Date.parse(draft.end)) ? new Date(draft.end).toISOString() : undefined;
@@ -272,21 +288,27 @@ export const ACTIONS = {
 			const link = text(item?.url, 500);
 			return name ? [{ title: name, url: /^https?:\/\/\S+$/.test(link) ? link : undefined }] : [];
 		});
-		const kind = isKind(draft.kind) ? draft.kind : old?.kind ?? 'other';
+		const kind = !runs ? old?.kind ?? 'meeting' : isKind(draft.kind) ? draft.kind : old?.kind ?? 'other';
+		// One already on the schedule without a reading can still be changed.
+		if (kind === 'meeting' && !readings.length && !(old?.kind === 'meeting' && !old.readings?.length)) return 'A member meeting needs a reading.';
+		const invite = runs ? draft.invite === true : !!old?.invite;
+		const topics = kind === 'meeting' ? topicsIn(draft.topics) : [];
 		const event: PortalEvent = {
 			id: old?.id ?? uid(), title, start, end, source: 'portal',
 			location: text(draft.location, 120) || undefined, description: text(draft.description, 2000) || undefined,
 			// Member meetings are for members only, whatever the draft says.
 			audience: kind === 'meeting' ? 'members' : (['everyone', 'fellows', 'members', 'organizers', 'exec'] as const).find(value => value === draft.audience) ?? old?.audience ?? 'members',
-			url: url || undefined, kind,
+			// The page the portal made on Luma stays the meeting's own, even when the form was opened before it was there.
+			url: (old?.lumaId ? old.url : url) || undefined, lumaId: old?.lumaId, kind,
 			// An event stays with a project its editor is on; otherwise it keeps the one it had.
-			projectId: allowed(draft.projectId) ? draft.projectId : old?.projectId,
+			projectId: allowed(draft.projectId) ? draft.projectId : old ? old.projectId : meetingProject(d, me)?.id,
 			createdBy: old?.createdBy ?? me.id,
 			sections: sections.length ? sections : undefined,
 			signups: sections.length ? (old?.signups ?? []).filter(item => sections.some(section => section.id === item.sectionId)) : undefined,
+			topics: topics.length ? topics : undefined,
 			readings: readings.length ? readings : undefined,
-			invite: draft.invite === true || undefined,
-			sequence: old?.invite || draft.invite === true ? (old?.sequence ?? -1) + 1 : undefined
+			invite: invite || undefined,
+			sequence: old?.invite || invite ? (old?.sequence ?? -1) + 1 : undefined
 		};
 		return { ...d, events: old ? d.events.map(item => (item.id === old.id ? event : item)) : [...d.events, event] };
 	},
@@ -393,6 +415,8 @@ export const ACTIONS = {
 		const paragraphs = postParagraphs(body);
 		if (!paragraphs.length) return;
 		const source = postSource(url, published, now());
+		// An article already on the forum keeps its one discussion: the form leads to that post instead.
+		if (originalPost(d.posts, source?.url)) return;
 		// A post that passes on a link is credited to where it came from, not to whoever shared it.
 		return { ...d, posts: [{ id: uid(), title: text(title, 200), authorId: me.id, createdAt: now(), source, byline: source?.label, paragraphs }, ...d.posts] };
 	},
@@ -601,27 +625,12 @@ export const ACTIONS = {
 		return { ...d, applications: d.applications.map(a => (a.id === applicationId ? { ...a, decision: decision ?? undefined } : a)) };
 	},
 
-	applyForMembership({ d, me, uid, now }: Ctx, why: string): Out {
-		if (me.role !== 'fellow' || !text(why) || d.membership.some(m => m.personId === me.id && m.status === 'pending')) return;
-		return {
-			...d,
-			membership: [{
-				id: uid(), personId: me.id, name: me.name, email: me.email, status: 'pending', at: now().slice(0, 10), reviews: [],
-				answers: [{ label: 'What do you want to work on or learn as a member?', text: text(why) }]
-			}, ...d.membership]
-		};
-	},
-
-	reviewMembership({ d, me }: Ctx, id: string, approve: boolean): Out {
+	reviewMembership({ d, me, now }: Ctx, id: string, approve: boolean): Out {
 		if (!can(me.role, 'approvals')) return;
 		const application = d.membership.find(m => m.id === id);
 		if (!application) return;
-		return {
-			...d,
-			membership: d.membership.map(m => (m.id === id ? { ...m, status: approve ? 'approved' : 'declined' } : m)),
-			// Approval promotes a fellow to member; their cohort assignment is kept.
-			people: approve ? d.people.map(p => (p.id === application.personId && p.role === 'fellow' ? { ...p, role: 'member' } : p)) : d.people
-		};
+		// Accepting someone doesn't make them a member: an exec changes their role in Community once that is signed off (roleSignOff.ts).
+		return { ...d, membership: d.membership.map(m => (m.id === id ? { ...m, status: approve ? 'approved' : 'declined' } : m)) };
 	},
 
 	/** An exec member's stance on a membership application. Facilitators give context instead (giveContext).
@@ -632,7 +641,7 @@ export const ACTIONS = {
 		if (!can(me.role, 'approvals')) return;
 		const others = application.reviews.filter(r => r.by !== me.id);
 		const withdrawn = (application.airtable?.withdrawn ?? []).filter(w => w.by !== me.id);
-		const settled = (m: typeof application) => ({ ...d, membership: d.membership.map(item => (item.id === id ? settleDecision(settleStage(m), didAisf(d, m)) : item)) });
+		const settled = (m: typeof application) => ({ ...d, membership: d.membership.map(item => (item.id === id ? settleDecision(settleStage(m), didAisf(d, m), fewSessions(d, m) !== undefined) : item)) });
 		if (!stance) {
 			if (others.length === application.reviews.length) return;
 			return settled({ ...application, reviews: others, airtable: { ...application.airtable, withdrawn: [...withdrawn, { by: me.id, note: text(note, 2000) || undefined, pending: true }] } });
@@ -649,7 +658,7 @@ export const ACTIONS = {
 		const application = d.membership.find(m => m.id === id);
 		const value = decision ? String(decision) : '';
 		if (!application || (value && !(FINAL_DECISIONS as readonly string[]).includes(value))) return;
-		const airtable = { ...application.airtable, final: value || undefined, finalAuto: (value || undefined) === ownDecision(application, didAisf(d, application)), finalPending: true as const };
+		const airtable = { ...application.airtable, final: value || undefined, finalAuto: (value || undefined) === ownDecision(application, didAisf(d, application), fewSessions(d, application) !== undefined), finalPending: true as const };
 		return { ...d, membership: d.membership.map(m => (m.id === id ? { ...m, airtable } : m)) };
 	},
 
@@ -659,7 +668,7 @@ export const ACTIONS = {
 		if (!can(me.role, 'approvals')) return;
 		const application = d.membership.find(m => m.id === id);
 		if (!application || !(REVIEW_STAGES as readonly string[]).includes(stage)) return;
-		return { ...d, membership: d.membership.map(m => (m.id === id ? settleDecision(pickStage(m, stage), didAisf(d, m)) : m)) };
+		return { ...d, membership: d.membership.map(m => (m.id === id ? settleDecision(pickStage(m, stage), didAisf(d, m), fewSessions(d, m) !== undefined) : m)) };
 	},
 
 	/** A facilitator's read of one of their own fellows who has applied: a percentile among their own fellows who came to at least one session on each axis, and a note. It is context for exec, not a decision. */
@@ -843,9 +852,11 @@ export const ACTIONS = {
 		if (folder && !driveFolder(folder)) return 'Paste the address of a Google Drive folder, the one that starts with https://drive.google.com/drive/folders/';
 		const doc = text(facts?.doc, 300);
 		if (doc && !googleDoc(doc)) return 'Paste the address of a Google Doc, the one that starts with https://docs.google.com/document/';
+		const plan = text(facts?.plan, 300);
+		if (plan && !googleDoc(plan)) return 'Paste the address of the Planning Doc, the one that starts with https://docs.google.com/document/';
 		return editProject(ctx, id, true, project => {
 			// The channel's link gives its id, which is what lets the name open the channel.
-			const kept = { slack: slackName(channel), slackId: slackName(channel) ? slackId(text(facts?.slackId, 300)) : '', drive: folder, doc: googleDoc(doc), ran: facts?.ran === undefined ? project.facts?.ran ?? '' : text(facts.ran, 60) };
+			const kept = { slack: slackName(channel), slackId: slackName(channel) ? slackId(text(facts?.slackId, 300)) : '', drive: folder, doc: googleDoc(doc), plan: googleDoc(plan), ran: facts?.ran === undefined ? project.facts?.ran ?? '' : text(facts.ran, 60) };
 			const filled = Object.fromEntries(Object.entries(kept).filter(([, value]) => value));
 			return { ...project, facts: Object.keys(filled).length ? filled : undefined };
 		});
@@ -901,7 +912,7 @@ export const ACTIONS = {
 				: !was ? placed(ctx, personId, 'joined', `joined as a ${role}`)
 				: placed(ctx, personId, role, `became a ${role}`);
 			return {
-			...p, requestIds: p.requestIds.filter(item => item !== personId), log: note ? [note, ...p.log] : p.log,
+			...p, ...(role ? {} : withoutParts(p, personId)), requestIds: p.requestIds.filter(item => item !== personId), log: note ? [note, ...p.log] : p.log,
 			inactiveIds: role ? p.inactiveIds : p.inactiveIds.filter(item => item !== personId),
 			leadIds: role === 'lead' ? [...new Set([...p.leadIds, personId])] : p.leadIds.filter(item => item !== personId),
 			contributorIds: role === 'contributor' ? [...new Set([...p.contributorIds, personId])] : p.contributorIds.filter(item => item !== personId)
@@ -909,11 +920,49 @@ export const ACTIONS = {
 		});
 	},
 
+	/** A lead sets every role someone holds on a project that has roles: `lead`, and the ids of its other roles. With none of
+	 * them they are a contributor. Someone not on the project yet is added. */
+	setProjectParts(ctx: Ctx, id: string, personId: string, held: string[]): Out {
+		if (!ctx.d.people.some(p => p.id === personId) || !Array.isArray(held)) return;
+		return editProject(ctx, id, true, p => {
+			if (!p.parts?.length) return p;
+			const was = placesOf(p, personId);
+			const lead = held.includes('lead');
+			const others = (ids: string[]) => ids.filter(item => item !== personId);
+			const next: Project = {
+				...p, requestIds: others(p.requestIds),
+				leadIds: !lead ? others(p.leadIds) : p.leadIds.includes(personId) ? p.leadIds : [...p.leadIds, personId],
+				contributorIds: lead ? others(p.contributorIds) : p.contributorIds.includes(personId) ? p.contributorIds : [...p.contributorIds, personId],
+				parts: p.parts.map(part => ({ ...part, personIds: !held.includes(part.id) ? others(part.personIds) : part.personIds.includes(personId) ? part.personIds : [...part.personIds, personId] }))
+			};
+			const now = placesOf(next, personId);
+			if (now.join() === was.join()) return p;
+			// Roles are ticked one at a time, so the day's changes to one person are one note.
+			const words = lead ? 'became a lead' : next.parts!.some(part => held.includes(part.id)) ? `now has the role${now.length > 1 ? 's' : ''} ${now.join(' & ').toLowerCase()}` : 'is now a contributor';
+			const today = ctx.now().slice(0, 10);
+			const log = p.log.filter(entry => !(entry.authorId === personId && entry.date === today && entry.status && /^(now has the role|is now a contributor|became a lead)/.test(entry.text)));
+			return { ...next, log: [placed(ctx, personId, was.length ? (lead ? 'lead' : 'contributor') : 'joined', words), ...log] };
+		});
+	},
+
+	/** The Slack channel and Drive folder of one of a project's roles. Left blank, they are dropped. */
+	setPartChannel(ctx: Ctx, id: string, partId: string, channel: { name: string; link: string; drive?: string }): Out {
+		const link = text(channel?.link, 300);
+		const name = slackName(text(channel?.name, 90));
+		if (link && !slackId(link)) return 'Paste the channel’s link from Slack: open the channel, then Copy link.';
+		if (link && !name) return 'Type the channel’s name as Slack shows it: lower-case letters, numbers, hyphens and underscores.';
+		const drive = text(channel?.drive, 300);
+		if (drive && !driveFolder(drive)) return 'Paste the address of a Google Drive folder, the one that starts with https://drive.google.com/drive/folders/';
+		return editProject(ctx, id, true, project => ({
+			...project, parts: project.parts?.map(part => (part.id !== partId ? part : { id: part.id, name: part.name, personIds: part.personIds, ...(link ? { slack: { name, id: slackId(link) } } : {}), ...(drive ? { drive } : {}) }))
+		}));
+	},
+
 	leaveProject(ctx: Ctx, id: string): Out {
 		const { d, me } = ctx;
 		const project = d.projects.find(p => p.id === id);
 		if (!project || !onProject(project, me.id)) return;
-		return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, leadIds: p.leadIds.filter(i => i !== me.id), contributorIds: p.contributorIds.filter(i => i !== me.id), inactiveIds: p.inactiveIds.filter(i => i !== me.id), log: [placed(ctx, me.id, 'left', 'left the project'), ...p.log] } : p)) };
+		return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, ...withoutParts(p, me.id), leadIds: p.leadIds.filter(i => i !== me.id), contributorIds: p.contributorIds.filter(i => i !== me.id), inactiveIds: p.inactiveIds.filter(i => i !== me.id), log: [placed(ctx, me.id, 'left', 'left the project'), ...p.log] } : p)) };
 	},
 
 	/** The logbook: what you did, when, and how many hours it took. Anyone on the project writes in it, unless
@@ -951,7 +1000,7 @@ export const ACTIONS = {
 		});
 	},
 
-	/** Write the project update (pulse.ts) that is due, or change one already written. Anyone on the project and exec. `was` is the text the
+	/** Write the brief (pulse.ts) that is due, or change one already written. Anyone on the project and exec. `was` is the text the
 	 * writer started from: if someone else saved another in the meantime, theirs is not written over. */
 	savePulse(ctx: Ctx, id: string, due: string, words: string, was = ''): Out {
 		const project = ctx.d.projects.find(p => p.id === id);
@@ -959,13 +1008,42 @@ export const ACTIONS = {
 		if (!project || !due || !said || !canSeeProject(project, ctx.me) || !writesPulse(project, ctx.me)) return;
 		const old = project.pulse?.find(item => item.due === due);
 		if (!old && pulseNow(project, new Date(ctx.now())).due !== due) return;
-		if ((old?.text ?? '') !== was) return 'Someone else saved this update while you were writing. Copy your text, reload the page and add to theirs.';
+		if ((old?.text ?? '') !== was) return 'Someone else saved this brief while you were writing. Copy your text, reload the page and add to theirs.';
 		if (said === old?.text) return;
-		const next = { ...old, due, text: said, by: ctx.me.id, at: ctx.now() };
+		// A term's brief is the team's, whoever last corrected it.
+		const next = { ...old, due, text: said, by: old?.term ? old.by : ctx.me.id, at: ctx.now() };
 		return { ...ctx.d, projects: ctx.d.projects.map(p => (p.id === id ? { ...p, pulse: pulses({ ...p, pulse: [next, ...(p.pulse ?? []).filter(item => item.due !== due)] }) } : p)) };
 	},
 
-	/** Heart a project's status, or take the heart back. Anyone who can see the project. `to` sets it one way, for a reaction in Slack. */
+	/** Post an update on a project (updates.ts). On a project with areas, `part` says which one it is about. */
+	postUpdate(ctx: Ctx, id: string, words: string, part?: string): Out {
+		const project = ctx.d.projects.find(p => p.id === id);
+		const said = text(words, UPDATE_LENGTH);
+		if (!project || !said || !postsUpdates(project, ctx.me)) return;
+		const area = areaOf(project, part);
+		if (project.parts?.length && !area) return `Choose what it is about: ${areasOf(project).map(one => one.name.toLowerCase()).join(', ')}.`;
+		const item: ProjectUpdate = { id: ctx.uid(), by: ctx.me.id, at: ctx.now(), text: said, ...(area ? { part: area.id } : {}) };
+		return { ...ctx.d, projects: ctx.d.projects.map(p => (p.id === id ? { ...p, updates: [item, ...(p.updates ?? [])] } : p)) };
+	},
+
+	/** Change the words of an update: your own, or any on a project you lead (exec, any). It stays in its area, whose channel it was posted in. */
+	editUpdate({ d, me }: Ctx, id: string, updateId: string, words: string): Out {
+		const project = d.projects.find(p => p.id === id);
+		const item = project?.updates?.find(one => one.id === updateId);
+		const said = text(words, UPDATE_LENGTH);
+		if (!project || !item || !said || said === item.text || !canSeeProject(project, me) || !editsUpdate(project, me, item)) return;
+		return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, updates: p.updates!.map(one => (one.id === updateId ? { ...one, text: said } : one)) } : p)) };
+	},
+
+	removeUpdate({ d, me }: Ctx, id: string, updateId: string): Out {
+		const project = d.projects.find(p => p.id === id);
+		const item = project?.updates?.find(one => one.id === updateId);
+		if (!project || !item || !canSeeProject(project, me) || !editsUpdate(project, me, item)) return;
+		const { [newsKey(project, item)]: _gone, ...hearts } = d.hearts ?? {};
+		return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, updates: p.updates!.filter(one => one.id !== updateId) } : p)), ...(d.hearts ? { hearts } : {}) };
+	},
+
+	/** Heart a project's brief, or take the heart back. Anyone who can see the project. `to` sets it one way, for a reaction in Slack. */
 	heartPulse({ d, me }: Ctx, id: string, due: string, to?: boolean): Out {
 		const project = d.projects.find(p => p.id === id);
 		if (!project || !listsProject(project, me) || !project.pulse?.some(item => item.due === due)) return;
@@ -973,12 +1051,12 @@ export const ACTIONS = {
 		return { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, pulse: p.pulse!.map(item => (item.due === due ? { ...item, hearts: toggle(item.hearts, me.id) } : item)) } : p)) };
 	},
 
-	/** Heart an event, a forum post or a forecasting question in Home's feed, logged work on a project, a thank-you you were sent, or
-	 * feedback you can read, or take the heart back. `on` is `event:<id>`, `post:<id>`, `question:<id>`, `log:<project>/<entry>`
-	 * (`heartOf` in projects.ts), `thanks:<id>` or `feedback:<id>`. `to` sets it one way, for a reaction in Slack. */
+	/** Heart an event, a forum post, a forecasting question or a set of them, logged work on a project, a thank-you you were sent, or
+	 * feedback you can read, or take the heart back. `on` is `event:<id>`, `post:<id>`, `question:<id>`, `round:<id>`, `log:<project>/<entry>`
+	 * (`heartOf` in projects.ts), `news:<project>/<id>` (an update), `thanks:<id>` or `feedback:<id>`. `to` sets it one way, for a reaction in Slack. */
 	heart(ctx: Ctx, on: string, to?: boolean): Out {
 		const { d, me } = ctx;
-		const [, kind, id] = (typeof on === 'string' && on.length <= 300 && on.match(/^(event|post|question|log|thanks|feedback):(.+)$/)) || [];
+		const [, kind, id] = (typeof on === 'string' && on.length <= 300 && on.match(/^(event|post|question|round|log|news|thanks|feedback):(.+)$/)) || [];
 		if (!kind || !d.hearts) return;
 		if (kind === 'log') {
 			// Whoever can read a project's logbook. Notes in it (joined, went inactive) are not work, and take none.
@@ -986,15 +1064,22 @@ export const ACTIONS = {
 			const entry = project && canSeeProject(project, me) ? entryOf(ctx, project, id.slice(project.id.length + 1)) : undefined;
 			if (!entry || entry.status) return;
 		}
-		if (kind === 'post' && (notOpenFor(me.role) || !d.posts.some(p => p.id === id))) return;
-		if (kind === 'question' && !d.questions.some(q => q.id === id && (q.round || !notOpenFor(me.role)))) return;
+		if (kind === 'news') {
+			// Said in words, since anyone in the team's Slack channel can press the button there.
+			const project = d.projects.find(p => id.startsWith(p.id + '/'));
+			if (!project?.updates?.some(item => newsKey(project, item) === on)) return 'This was deleted from the portal.';
+			if (!canSeeProject(project, me)) return 'You can’t see this project in the portal.';
+		}
+		if (kind === 'post' && (notOpenFor(me) || !d.posts.some(p => p.id === id))) return;
+		if (kind === 'question' && !d.questions.some(q => q.id === id && (q.round || !notOpenFor(me)))) return;
+		if (kind === 'round' && !ROUNDS.some(round => round.id === id)) return;
 		if (kind === 'thanks' && !d.thanks.some(t => t.id === id && t.toId === me.id)) return;
 		if (kind === 'feedback') {
 			// Said in words, since anyone in the team's Slack channel can press the button there.
 			const item = d.feedback.find(f => f.id === id);
 			if (!item) return 'This was deleted from the portal.';
 			if (item.authorId === me.id) return 'You wrote this one.';
-			if (!readsFeedback(d, item, me)) return item.projectId ? 'Only people on this project in the portal, and exec, can heart its feedback.' : 'You can’t see this event in the portal.';
+			if (!readsFeedback(d, item, me)) return item.setId ? 'Only exec can heart feedback on forecasts.' : item.projectId ? 'Only people on this project in the portal, and exec, can heart its feedback.' : 'You can’t see this event in the portal.';
 		}
 		if (kind === 'event') {
 			// Calendar events are not in the database: theirs is the calendar's id and the day, "abc@google.com/2026-11-23".
@@ -1006,18 +1091,23 @@ export const ACTIONS = {
 		return { ...d, hearts: { ...d.hearts, [on]: toggle(d.hearts?.[on], me.id) } };
 	},
 
-	// --- Feedback on projects and events (feedback.ts) --------------------
+	// --- Feedback on projects, events and sets of forecasts (feedback.ts) --
 
-	/** Anyone who can see a project or an event can leave feedback on it. Unless `named` is true, nothing about who wrote it is
+	/** Anyone who can see a project, an event or a set of forecasts can leave feedback on it. Unless `named` is true, nothing about who wrote it is
 	 * kept. An event that is not the portal's own comes with its details, which the server fills in from the calendar itself. */
-	leaveFeedback({ d, me, uid, now }: Ctx, about: { projectId?: string; event?: Pick<PortalEvent, 'id'> & Partial<PortalEvent> }, words: string, named: boolean): Out {
+	leaveFeedback({ d, me, uid, now }: Ctx, about: { projectId?: string; part?: string; setId?: string; event?: Pick<PortalEvent, 'id'> & Partial<PortalEvent> }, words: string, named: boolean): Out {
 		const said = text(words, FEEDBACK_LENGTH);
 		if (!said) return;
 		let on: Partial<Feedback>;
 		if (about?.projectId) {
 			const project = d.projects.find(p => p.id === about.projectId);
 			if (!project || !listsProject(project, me)) return;
-			on = { projectId: project.id };
+			const area = areaOf(project, about.part);
+			if (project.parts?.length && !area) return `Choose what it is about: ${areasOf(project).map(one => one.name.toLowerCase()).join(', ')}.`;
+			on = { projectId: project.id, ...(area ? { part: area.id } : {}) };
+		} else if (about?.setId) {
+			if (!ROUNDS.some(round => round.id === about.setId)) return;
+			on = { setId: about.setId };
 		} else {
 			const own = d.events.find(event => event.id === about?.event?.id);
 			const event = own ?? about?.event;
@@ -1035,6 +1125,15 @@ export const ACTIONS = {
 		if (!item || (item.authorId !== me.id && !can(me.role, 'approvals'))) return;
 		const { [`feedback:${id}`]: _gone, ...hearts } = d.hearts ?? {};
 		return { ...d, feedback: d.feedback.filter(one => one !== item), ...(d.hearts ? { hearts } : {}) };
+	},
+
+	// --- Features (Admin > Features, features.ts) --------------------------
+
+	/** Exec turn part of the portal on or off for everyone. The example accounts show it as it stands. */
+	setFeature({ d, me }: Ctx, id: FeatureId, on: boolean): Out {
+		if (!can(me.role, 'approvals') || !has(FEATURES, id) || typeof on !== 'boolean' || featureOn(d, id) === on) return;
+		if (isExample(me.id)) return 'Example accounts can’t change features. Go back to your own account first.';
+		return { ...d, features: [...(d.features ?? []).filter(one => one.id !== id), { id, on }] };
 	},
 
 	// --- Project pages: notes, tables and forms ------------------------------------
@@ -1157,6 +1256,12 @@ export const ACTIONS = {
 		return { ...d, people: d.people.map(p => (p.id === me.id ? { ...p, dismissed: [...(p.dismissed ?? []).slice(-280), key] } : p)) };
 	},
 
+	/** Take back what was said in setting up: a calendar added. */
+	undoNotice({ d, me }: Ctx, key: string): Out {
+		if (!/^calendar:[\w-]{1,80}$/i.test(key ?? '') || !me.dismissed?.includes(key)) return;
+		return { ...d, people: d.people.map(p => (p.id === me.id ? { ...p, dismissed: (p.dismissed ?? []).filter(one => one !== key) } : p)) };
+	},
+
 	/** Mark a notice as checked (checkedKey in notices.ts). Only the latest are kept, apart from everything else put away. */
 	checkNotice({ d, me }: Ctx, key: string): Out {
 		if (!/^seen:[a-z0-9]{1,8}-[a-z0-9]{1,8}$/.test(key ?? '') || me.dismissed?.includes(key)) return;
@@ -1244,7 +1349,7 @@ export function autoInactive(d: Database, uid: () => string, reminded: ReadonlyS
 	const projects = d.projects.map(project => {
 		if (project.status !== 'active' || automatic(project)) return project;
 		const entries = activity(d, project, now);
-		const quiet = [...project.leadIds, ...project.contributorIds].filter(id => !project.inactiveIds.includes(id) && reminded.has(`${id} ${project.id}`) && daysQuiet(project, id, now, entries) >= NUDGE_DAYS + GRACE_DAYS);
+		const quiet = [...project.leadIds, ...project.contributorIds].filter(id => !project.inactiveIds.includes(id) && !countedFor(project, id) && reminded.has(`${id} ${project.id}`) && daysQuiet(project, id, now, entries) >= NUDGE_DAYS + GRACE_DAYS);
 		if (!quiet.length) return project;
 		changed = true;
 		const notes: LogEntry[] = quiet.map(id => ({ id: `quiet-${uid()}`, authorId: id, date: now.toISOString().slice(0, 10), hours: 0, text: `was marked inactive after ${daysQuiet(project, id, now, entries)} days without activity`, at: now.toISOString(), status: 'inactive' }));

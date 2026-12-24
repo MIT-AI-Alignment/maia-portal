@@ -6,6 +6,7 @@
 // cancelled (who is sent what: ../../portal/invites.ts).
 // Each goes to the person's `inviteEmail`, else their sign-in address. Needs RESEND_API_KEY and
 // PORTAL_MAIL_FROM, and nobody PORTAL_ONLY holds back is sent one (gate.ts).
+import { eventsOpen } from '$lib/portal/opening';
 import { env } from '$env/dynamic/private';
 import { mailings } from '../../portal/invites.ts';
 import type { Database, Person, PortalEvent } from '../../portal/model.ts';
@@ -36,7 +37,7 @@ function fold(line: string) {
 /** The invitation (or cancellation) for one person. */
 export function ics(event: PortalEvent, person: Person, to: string, method: 'REQUEST' | 'CANCEL', sequence: number) {
 	const end = event.end ?? new Date(Date.parse(event.start) + 3600e3).toISOString();
-	const link = `${origin()}/portal/events/`;
+	const link = `${origin()}${eventsOpen(person) ? '/portal/events/' : '/portal/'}`;
 	const description = [event.description, `In the MAIA portal: ${link}`].filter(Boolean).join('\n\n');
 	return [
 		'BEGIN:VCALENDAR', 'PRODID:-//MAIA//Portal//EN', 'VERSION:2.0', 'CALSCALE:GREGORIAN', `METHOD:${method}`,

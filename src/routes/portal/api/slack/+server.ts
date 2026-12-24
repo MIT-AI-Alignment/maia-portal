@@ -1,6 +1,6 @@
 // Where Slack tells the portal that someone pressed a button in a message from Atlas, or on its Home tab (the
 // Request URL under Interactivity in the Slack app's settings; no final slash on the hosted portal), and where its
-// Events API brings messages Atlas should answer: a direct message, a mention in a channel, or any message in #exec-atlas (the Request URL
+// Events API brings messages Atlas should answer: a direct message, a mention in a channel, a reply in a thread it has written in, or any message in #exec-atlas (the Request URL
 // under Event Subscriptions, the same address; server/portal/ask.ts). The same way it hears of heart reactions to Atlas's messages
 // (server/portal/hearts.ts). Every call is checked against the app's signing
 // secret, ATLAS_SIGNING_SECRET; without the secret this address does not exist. Slack wants an answer within
@@ -52,8 +52,9 @@ export async function POST({ request }) {
 			if (body.type === 'event_callback' && !retry && (!atlas || event.item_user === atlas)) waitUntil(reacted(event).catch(problem => console.error('Atlas could not count a heart reaction', problem)));
 			return new Response(null, { status: 200 });
 		}
-		// Slack sends every message from the private channels Atlas is in (message.groups). Only #exec-atlas's are read.
-		if (body.type === 'event_callback' && event && !retry && (event.type === 'app_mention' || (event.type === 'message' && (event.channel_type === 'im' || event.channel === EXEC_ATLAS))))
+		// Slack sends every message from the channels Atlas is in (message.groups, message.channels). Only #exec-atlas's
+		// are read, and replies in a thread, which `answer` drops unless Atlas has written in it.
+		if (body.type === 'event_callback' && event && !retry && (event.type === 'app_mention' || (event.type === 'message' && (event.channel_type === 'im' || event.channel === EXEC_ATLAS || !!event.thread_ts))))
 			waitUntil(answer(event).catch(problem => console.error('Atlas could not answer a message', problem)));
 		return new Response(null, { status: 200 });
 	}

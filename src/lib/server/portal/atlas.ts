@@ -12,6 +12,7 @@
 // With ATLAS_SIGNING_SECRET set, and Slack's interactivity pointed at /portal/api/slack, a button that one press
 // can settle (I can run it, I'll cover it) does it in Slack: `pressed` makes the change as that person, through the
 // same rules as the portal, and puts what happened in the buttons' place. Without it every button opens the portal.
+// REMINDERS (gate.ts) turns all of them off at once.
 // ATLAS_ALERT, people's ids, are told (once a day) when a run fails.
 // PORTAL_ONLY (gate.ts), a comma-separated list of people's ids, limits sending to them for testing. Everyone else's
 // reminders are recorded as held, not kept: someone let in later is sent what comes due from then on, not a backlog.
@@ -24,7 +25,7 @@ import { load, save, sentKeys, sql, transact } from './db.ts';
 import { calendarsFor } from './calendars.ts';
 import { view } from './view.ts';
 import { perform, Refused } from './act.ts';
-import { maySignIn, postsInChannels, reached } from './gate.ts';
+import { REMINDERS, postsInChannels, reached, reachedEarly } from './gate.ts';
 import { personOfSlack, slackIdOf } from './slackPeople.ts';
 import { autoInactive, ids } from '../../portal/actions.ts';
 import { GRACE_DAYS, OLD_GRACE_DAYS, SHORTER_GRACE_FROM } from '../../portal/projects.ts';
@@ -47,7 +48,7 @@ export type AtlasRun = {
 	sending: boolean;
 	/** Reminders due and not sent before, by kind. Each person gets them in one message. */
 	due: Record<string, number>;
-	/** Messages sent: one per person, and one per late project update. */
+	/** Messages sent: one per person, and one per late brief. */
 	sent: number;
 	/** Email and Slack both unchecked, or no way to reach them on the ones that are checked. */
 	skipped: { off: number; noWay: number; failed: number; held: number; later: number; night: number };
@@ -125,10 +126,9 @@ async function email(person: Person, list: Reminder[], name: (id: string) => str
 export const canMessage = () => !!token();
 
 /** One Slack DM from Atlas to this person, found in MAIA's Slack (slackPeople.ts). False when it was not sent, which includes anyone
- * PORTAL_ONLY holds back; a sign-in code (`code`) also goes to the people in PORTAL_SIGNIN (gate.ts). */
+ * PORTAL_ONLY holds back (gate.ts). `code` is for a sign-in code alone, which auth/link sends once it knows the person may sign in. */
 export async function directMessage(person: { id: string; email: string }, text: string, blocks?: object[], code = false): Promise<boolean> {
-	const allowed = code ? maySignIn(person.id) : reached(person.id);
-	if (!token() || !allowed) return false;
+	if (!token() || !(code || reached(person.id))) return false;
 	const found = await slackIdOf(person.id).catch(() => undefined);
 	if (!found) return false;
 	const posted = await slack('chat.postMessage', { channel: found, text, ...(blocks ? { blocks: JSON.stringify(blocks) } : {}) }).catch(() => ({ ok: false }));
@@ -299,7 +299,7 @@ async function notePressed(press: Press, user: string, what: 'is' | 'new' | 'dro
 /** Whose Slack account this is. Slack is asked for its address only when the account is not known yet. */
 export const whose = async (user: string) => (await personOfSlack(user)) ?? (await personOfSlack(user, (await slack('users.info', { user }).catch(() => ({ ok: false }) as Awaited<ReturnType<typeof slack>>)).user?.profile?.email));
 
-/** The heart under a thank-you, feedback, a project update or a session (hearts.ts): adds this person's, or takes it back. PORTAL_ONLY does not hold it
+/** The heart under a thank-you, feedback, a brief, a project update or a session (hearts.ts): adds this person's, or takes it back. PORTAL_ONLY does not hold it
  * back, as it does not hold back the feedback itself. */
 async function heartPressed(press: Press, user: string, on: string) {
 	const say = async (text: string) => {
@@ -417,6 +417,8 @@ export async function pressed(press: Press) {
  * on that project (autoInactive); the next run tells them. What was asked of them is closed as out of time.
  * A reminder sent before SHORTER_GRACE_FROM said ten more days, so it gets OLD_GRACE_DAYS. */
 export async function markQuiet() {
+	// They could not be told.
+	if (!REMINDERS) return;
 	const rows = await sql()<{ person_id: string; ask: string }[]>`
 		select person_id, ask from portal.atlas_asks
 		where ask like 'log:%' and answered_at is null and lapsed_at is null and asked_at < now() - make_interval(days => case when asked_at < ${SHORTER_GRACE_FROM}::timestamptz then ${OLD_GRACE_DAYS}::int else ${GRACE_DAYS}::int end)`;
@@ -455,7 +457,7 @@ async function pulseReminders(d: Database, now: Date, already: ReadonlySet<strin
 			run.preview.push({ to: `#${project.facts?.slack ?? channel}`, text: named(reminder.text, book.plain), notes: [], buttons: [reminder.action] });
 			continue;
 		}
-		if (!postsInChannels()) {
+		if (!REMINDERS || !postsInChannels()) {
 			await sql()`insert into portal.atlas_sent (key, person_id, channel) values (${reminder.key}, '', 'held') on conflict (key) do nothing`;
 			run.skipped.held++;
 			continue;
@@ -477,7 +479,7 @@ async function pulseReminders(d: Database, now: Date, already: ReadonlySet<strin
 			await sql()`delete from portal.atlas_sent where key = ${reminder.key} and slack_ts is null`;
 			run.skipped.failed++;
 			console.error('Atlas could not post a late status', project.id, posted.error);
-			await alert(`Atlas could not post in #${project.facts?.slack ?? channel} that the update for ${project.name} is late (${posted.error ?? 'no answer'}).`);
+			await alert(`Atlas could not post in #${project.facts?.slack ?? channel} that the brief for ${project.name} is late (${posted.error ?? 'no answer'}).`);
 			continue;
 		}
 		const place = posted.channel ?? channel;
@@ -561,9 +563,9 @@ export async function runAtlas({ send, drawn }: { send: boolean; drawn?: string 
 			run.preview.push({ to: person.name, text: message(person, list, plain), notes: list.flatMap(item => (item.note ? [named(item.note, plain)] : [])), buttons: list.flatMap(item => [item.action, ...(item.also ? [item.also.action] : [])]) });
 			continue;
 		}
-		if (!reached(person.id)) {
-			// Held back while the portal is tried out, except what is marked for anyone who may sign in (`open`).
-			const open = maySignIn(person.id) ? list.filter(reminder => reminder.open) : [];
+		if (!REMINDERS || !reached(person.id)) {
+			// Held back while reminders are off, and while the portal is tried out, except what is marked `open`, for the people in PORTAL_SIGNIN.
+			const open = REMINDERS && reachedEarly(person.id) ? list.filter(reminder => reminder.open) : [];
 			for (const reminder of list.filter(item => !open.includes(item))) await sql()`insert into portal.atlas_sent (key, person_id, channel) values (${reminder.key}, ${person.id}, 'held') on conflict (key) do nothing`;
 			if (!open.length) {
 				run.skipped.held++;
@@ -621,7 +623,7 @@ export async function runAtlas({ send, drawn }: { send: boolean; drawn?: string 
 		run.sent++;
 		// The same news on their phone, where they have the MAIA app (push.ts); nothing happens without it.
 		const first = named(list[0].text, plain).replace(/[*_~`]/g, '');
-		await pushTo(person.id, { title: list.length === 1 ? 'MAIA' : `MAIA: ${list.length} things for you`, body: first, href: list[0].href.startsWith('/') ? list[0].href : '/portal/events/' }).catch(() => 0);
+		await pushTo(person.id, { title: list.length === 1 ? 'MAIA' : `MAIA: ${list.length} things for you`, body: first, href: list[0].href.startsWith('/') ? list[0].href : '/portal/' }).catch(() => 0);
 		// Slack allows about one message a second.
 		await new Promise(resolve => setTimeout(resolve, 1100));
 	}

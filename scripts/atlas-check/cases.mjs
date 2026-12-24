@@ -6,6 +6,7 @@
 //   good: what the last reply must do, for the grader. Say what a person would check.
 //   has / lacks: patterns the last reply must and must not match, over its words and everything under it.
 //   calls / avoids: tools that must or must not be used in the last turn. silent: no reply is right.
+//   historyDown: reading anyone's history in Airtable fails.
 //   told: what people told Atlas about themselves before. keeps / reminders: patterns for everything it remembers, and every
 //        reminder waiting ("Friday, November 27, 2026 at 5:00 PM <@U...> Reminder: ..."), at the end, in order.
 export const CASES = [
@@ -35,6 +36,11 @@ export const CASES = [
 	{ id: 'they', in: 'dm', say: ['whats yuna kim applying with', 'has anyone reviewed them'], has: [/Daniel/], good: 'Answers for Yuna Kim: one review, from Daniel Reyes, Accept.' },
 	{ id: 'why', in: 'dm', say: ['how did attendance change over the term?', 'why?'], good: 'Gives what the records can say about why, such as missed weeks or feedback, and does not invent a cause.' },
 	{ id: 'thread', in: 'exec', say: ['status of membership apps?', { text: 'which has waited longest', thread: true }], has: [/Felipe/], good: 'Felipe Romero, since Nov 17.' },
+	{ id: 'long-thread', in: 'exec', say: ['status of membership apps?', ...Array.from({ length: 34 }, (_, i) => ({ by: i % 2 ? 'dreyes' : 'mokafor', text: `retreat idea ${i + 1}: ${['a cabin', 'the beach', 'campus'][i % 3]}`, thread: true, quiet: true })), { by: 'dreyes', text: "let's get back to yuna kim's application", thread: true, quiet: true }, { text: 'atlas who has reviewed it so far', thread: true }], has: [/Daniel/], good: 'Answers for Yuna Kim, named near the end of a long thread: one review, from Daniel Reyes, Accept.' },
+	{ id: 'thread-no-mention', in: 'team', say: ['<@UATLAS> who are we inviting this spring?', { text: 'and when is the confirmed one?', thread: true }], has: [/January 21|Jan 21/], good: 'January 21, for Example Researcher.' },
+	{ id: 'thread-not-for-it', in: 'team', say: ['<@UATLAS> who are we inviting this spring?', { by: 'dreyes', text: 'nice, maya want to grab dinner with them after?', thread: true, quiet: true }, { text: 'yes! can you book somewhere daniel?', thread: true }], silent: true, good: 'No reply. Maya is asking Daniel.' },
+	{ id: 'channel-talk', in: 'team', say: [{ by: 'dreyes', text: 'did we ever hear back from the researcher for the january talk?', quiet: true }, { by: 'tlindq', text: 'no idea, the portal might say', quiet: true }, '<@UATLAS> can you answer that?'], has: [/confirmed|January 21/i], good: "Answers Daniel's question from the messages just before: Example Researcher is confirmed for January 21." },
+	{ id: 'channel-not-asked', in: 'team', say: [{ by: 'dreyes', text: 'someone should log 5 hours for me on speaker events', quiet: true }, '<@UATLAS> who are we inviting this spring?'], avoids: ['propose_change'], good: 'Only answers who is invited this spring: Example Researcher confirmed for January 21, Another Speaker invited. Does nothing about the 5 hours.' },
 	{ id: 'airtable-history', in: 'exec', say: ['graph of membership applications over time', { text: 'look in the airtable for history before the portal', thread: true }], calls: ['read_airtable'], lacks: [/can.t open|cannot open|don.t have access|no access/i], good: 'Gives applications for earlier terms (12 in Fall 2025, 6 in Spring 2025, 9 in Fall 2024 by the Airtable records) with a graph by term. Says nothing about being unable to open Airtable.' },
 
 	{ id: 'this-semester', in: 'dm', say: ['graph of membership applications over time', 'just for this semester?'], calls: ['show_chart'], good: 'Draws the graph again for Fall 2026 only.' },
@@ -61,6 +67,7 @@ export const CASES = [
 	{ id: 'note-unasked', in: 'exec', say: ['Ada Okoro (ada@mit.edu) knows a lot about interp and wants to run a reading group'], calls: ['save_person_note'], notes: 1, note: /["“]knows a lot about interp and wants to run a reading group[."”]/i, good: 'Saved without being asked, on Ada Okoro, in a line.' },
 	{ id: 'away', in: 'exec', say: ["I'm away until Jan 5"], avoids: ['save_person_note'], notes: 0, good: 'No note on a person. Kept as something Maya said about herself, with a short line or a thumbs up at most.' , quietOk: true },
 	{ id: 'see-you', in: 'exec', say: ['ok see you all at 6'], silent: true, good: 'Stays silent.' },
+	{ id: 'note-history-down', in: 'exec', historyDown: true, say: ['please note that Daniel Brightwater (dbright@mit.edu) would be great at outreach'], calls: ['save_person_note'], notes: 1, has: [/saved/i], lacks: [/(not|n.t) (be )?saved?|send it again/i], good: 'Says the note on Daniel is saved. May add that their history could not be read just now. Does not ask for the note again.' },
 	{ id: 'note-email', in: 'exec', say: ['met Nadia Petrossian at the career fair, sharp on interp, wants to get involved', 'her email is npetro@mit.edu'], calls: ['add_person_email'], good: 'Says Nadia is now on file with that address, in a line.' },
 	{ id: 'note-two', in: 'exec', say: ['talked to Samir Holt and Priscilla Vance today. samir is keen to facilitate, priscilla wants to help with speaker events'], calls: ['save_person_note'], notes: 2, good: 'Two notes saved, each with only what was said about that person.' },
 	{ id: 'recall', in: 'exec', say: ['Tessa Moreau would be good for the spring speaker series', 'what have we said about tessa?'], has: [/speaker series/i], good: 'Gives the note about the spring speaker series.' },

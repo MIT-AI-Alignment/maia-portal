@@ -12,7 +12,7 @@
 	const DUES: [number | null, string][] = [[3, 'In 3 days'], [0, 'Tonight'], [-2, 'Late'], [null, 'Real date']];
 	const PEOPLE = [['tlindq', 'Lead'], ['praman', 'Member'], ['swhit', 'Fellow']];
 	// Setup and the guides are marked done first, so switching opens the page and not the setup steps.
-	const DONE = ['bio:confirmed', 'photo:unavailable', 'calendar:invites', 'calendar:public', 'calendar:organizers', 'guide:home', 'guide:project'];
+	const DONE = ['bio:confirmed', 'calendar:invites', 'calendar:public', 'calendar:organizers', 'guide:home', 'guide:project'];
 	function view(id: string) {
 		db.update(d => ({ ...d, people: d.people.map(p => (p.id === id ? { ...p, bio: p.bio || 'Example bio.', phone: p.phone || '6175550123', dismissed: [...new Set([...(p.dismissed ?? []), ...DONE])] } : p)) }));
 		sessionId.set(id);

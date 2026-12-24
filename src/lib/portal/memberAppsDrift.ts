@@ -53,7 +53,7 @@ export function drift(records: AirtableRecord[], membership: MembershipApplicati
 	for (const fellow of fellows(membership, people)) {
 		for (const record of rows) {
 			const f = record.fields;
-			const row = { id: record.id, maiaId: text(f['MAIA ID']).trim(), email: text(f.Email).trim(), term: text(f.Term), source: text(f['Record Link']).replace(/\/+$/, '').split('/').pop() ?? '', blocks: [blockOf(f, 1), blockOf(f, 2)] as [Block, Block] };
+			const row = { id: record.id, maiaId: text(f.Person || f['MAIA ID']).trim(), email: text(f.Email).trim(), term: text(f.Term), source: text(f['Record Link']).replace(/\/+$/, '').split('/').pop() ?? '', blocks: [blockOf(f, 1), blockOf(f, 2)] as [Block, Block] };
 			if (!isTheirs(row, fellow)) continue;
 			const { writes, skipped } = assign(row.blocks, fellow.feedback);
 			out.feedbackBlocks += writes.length;

@@ -125,12 +125,6 @@ test('a fellow is not sent what only organizers and execs may see', () => {
 	const fellow = as('fellow');
 	const seen = view(world, fellow);
 	assert.equal(seen.applications.length, 0);
-	// Projects they are not on: what each is, who is on it and its Status, and none of the rest.
-	assert.ok(seen.projects.length > 0);
-	for (const p of seen.projects.filter(p => !p.leadIds.includes(fellow.id) && !p.contributorIds.includes(fellow.id))) {
-		assert.deepEqual([p.log, p.links, p.pages, p.requestIds, p.inactiveIds, p.facts], [[], [], [], [], [], undefined], p.name);
-		assert.ok(p.status === 'active' && p.tool !== 'aisf' && p.tool !== 'activity', p.name);
-	}
 	assert.ok(seen.forms.every(f => f.personId === fellow.id));
 	assert.ok(seen.register.every(r => r.personId === fellow.id));
 	assert.ok(seen.switches.every(s => s.personId === fellow.id));
@@ -204,8 +198,7 @@ test('membership applications: exec review, facilitators give context on their o
 	assert.equal(seen[0].status, application.status);
 	assert.equal(seen[0].context.length, 1);
 	assert.equal(view(after, other).membership.length, 0);
-	assert.deepEqual(view(after, applicant).membership[0].reviews, []);
-	assert.equal(view(after, applicant).membership[0].context, undefined);
+	assert.deepEqual(view(after, applicant).membership, [], 'the applicant is not sent their own');
 	assert.equal(view(after, exec).membership[0].context.length, 1);
 });
 
@@ -232,7 +225,7 @@ test('membership applications: a review that conflicts sets the status to Discus
 	assert.equal(ACTIONS.stageMembership(ctx(exec, base), id, 'Interview'), undefined, 'an old name');
 	const picked = ACTIONS.stageMembership(ctx(exec, base), id, 'Interviewing');
 	assert.equal(ACTIONS.weighIn(ctx(exec, picked), id, 'Reject').membership[0].airtable.stage, 'Interviewing', 'picked by hand, so it stays');
-	assert.equal(view(picked, picked.people.find(p => p.id === picked.membership[0].personId)).membership[0].airtable, undefined, 'the applicant is not shown it');
+	assert.deepEqual(view(picked, picked.people.find(p => p.id === picked.membership[0].personId)).membership, [], 'the applicant is not shown it');
 });
 
 test('standouts are marked by organizers and hidden from fellows; weekly pairs are public', () => {
@@ -301,10 +294,11 @@ test('projects: proposals need an exec, access follows the project, and the logb
 	d = ACTIONS.reviewProject(ctx(exec, d), id, true);
 	assert.equal(d.projects[0].status, 'active');
 
-	// Members see all of a live project; fellows are shown it with less. An exec-only project left from before is out of reach of other organizers; the proposer leads it.
-	assert.equal(canSeeProject(d.projects[0], as('member')), true);
-	assert.equal(canSeeProject(d.projects[0], as('fellow')), false);
-	assert.ok(view(d, as('fellow')).projects.some(p => p.id === id));
+	// Members and fellows are not sent it (outside.test.mjs). An exec-only project left from before is out of reach of other organizers; the proposer leads it.
+	for (const role of ['member', 'fellow']) {
+		assert.equal(canSeeProject(d.projects[0], as(role)), false);
+		assert.ok(!view(d, as(role)).projects.some(p => p.id === id));
+	}
 	d = { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, visibility: 'exec' } : p)) };
 	const other = world.people.find(p => p.role === 'organizer' && p.id !== member.id);
 	assert.equal(canSeeProject(d.projects[0], other), false);
@@ -408,8 +402,8 @@ test('projects: proposals need an exec, access follows the project, and the logb
 	assert.equal(ACTIONS.updatePage(ctx(other, d), id, budget.id, { body: 'Mine now' }).projects[0].pages[2].body, undefined);
 	assert.equal(ACTIONS.updatePage(ctx(other, d), id, table.id, { leadsOnly: true }).projects[0].pages[0].leadsOnly, undefined);
 	assert.equal(ACTIONS.removePage(ctx(other, d), id, table.id), undefined);
-	// A fellow on a project is sent all of it and logs work like anyone else on it.
-	const onIt = as('fellow');
+	// A contributor is sent all but the pages for leads, and logs work.
+	const onIt = world.people.find(p => p.role === 'organizer' && ![member.id, other.id].includes(p.id));
 	const withMember = { ...d, projects: d.projects.map(p => (p.id === id ? { ...p, contributorIds: [...p.contributorIds, onIt.id] } : p)) };
 	assert.deepEqual(view(withMember, onIt).projects.find(p => p.id === id).pages.map(page => page.title), ['Overview', 'Papers', 'Suggest a paper']);
 	assert.equal(ACTIONS.logUpdate(ctx(onIt, withMember), id, { date: '2026-11-24', hours: 1, text: 'Hello' }).projects[0].log[0].authorId, onIt.id);
@@ -605,6 +599,14 @@ test('home asks people to add MAIA calendars until they do, and to choose where 
 	assert.ok(!keys({ ...world, projects: [] }, person).includes('calendar:invites'));
 });
 
+test('a calendar said to be added can be taken back, and nothing else can', () => {
+	const person = { ...world.people[0], dismissed: ['calendar:public', 'bio:confirmed'] };
+	const d = { ...world, people: [person, ...world.people.slice(1)] };
+	const left = key => ACTIONS.undoNotice(ctx(person, d), key)?.people[0].dismissed;
+	assert.deepEqual(left('calendar:public'), ['bio:confirmed']);
+	for (const key of ['bio:confirmed', 'calendar:organizers', undefined]) assert.equal(left(key), undefined);
+});
+
 test('AISF facilitation counts three hours a session, and a covered session goes to whoever covered', async () => {
 	const { activity, hours, isAuto } = await import('../src/lib/portal/activity.ts');
 	const { notices } = await import('../src/lib/portal/notices.ts');
@@ -677,8 +679,9 @@ test('application essays keep track of where each answer sits, and terms are wri
 	const parts = essayParts(application);
 	assert.deepEqual(parts.map(part => part.index), [0, 2]);
 	assert.equal(essay(application).slice(parts[1].start, parts[1].start + 9), 'Research.');
-	assert.equal(shortTerm('Fall 2026'), "FA'26");
-	assert.equal(shortTerm('Summer 2026'), "SU'26");
+	assert.equal(shortTerm('Fall 2026'), "FA26");
+	assert.equal(shortTerm('Summer 2026'), "SU26");
+	assert.equal(shortTerm("FA'25, SP’26"), 'FA25, SP26', 'as older records have it');
 
 	// The newer table: lookups arrive as lists, fellowship applications are left out, and a reason in brackets becomes the note.
 	const record = fields => ({ id: 'rec1', createdTime: '2026-11-01T00:00:00.000Z', fields });
@@ -853,10 +856,10 @@ test('events: people on a project add events for it, and a meeting fills its sec
 	const lead = world.people.find(p => p.id === project.leadIds[0]);
 	const outsider = world.people.find(p => p.role === 'member' && !project.leadIds.includes(p.id) && !project.contributorIds.includes(p.id));
 	const draft = {
-		title: 'Member meeting', projectId: project.id, kind: 'meeting', start: '2026-12-01T23:00:00.000Z', audience: 'members',
+		title: 'Member meeting', projectId: project.id, kind: 'meeting', start: '2026-12-01T23:00:00.000Z', audience: 'members', readings: [{ title: 'A paper' }],
 		sections: [{ name: 'Office', place: 'office', capacity: 1 }, { name: 'Campus', place: 'campus', room: '4-149' }]
 	};
-	assert.equal(ACTIONS.saveEvent(ctx(outsider), draft), undefined);
+	assert.equal(ACTIONS.saveEvent(ctx(outsider), { ...draft, kind: 'social' }), undefined);
 	assert.equal(typeof ACTIONS.saveEvent(ctx(lead), { ...draft, url: 'http://insecure.example' }), 'string');
 	let d = ACTIONS.saveEvent(ctx(lead), draft);
 	const event = db => db.events.find(item => item.title === 'Member meeting');
@@ -883,20 +886,53 @@ test('events: people on a project add events for it, and a meeting fills its sec
 	assert.equal(event(ACTIONS.removeEvent(ctx(lead, d), event(d).id)), undefined);
 });
 
+test('member meetings: any active member can add one with topics, and only a meeting', async () => {
+	const { meetingProject } = await import('../src/lib/portal/events.ts');
+	const base = world.projects.find(p => p.status === 'active');
+	const project = (id, createdAt, extra = {}) => ({ ...base, id, name: 'Member meetings', leadIds: [], contributorIds: [], createdAt, ...extra });
+	const d = { ...world, projects: [project('mm-old', '2026-09-01'), project('mm-new', '2027-01-10'), project('mm-shut', '2027-02-01', { status: 'closed' })] };
+	const member = as('member');
+	assert.equal(meetingProject(d, member).id, 'mm-new');
+	assert.equal(meetingProject({ projects: [project('mm-old', '2026-09-01', { contributorIds: [member.id] }), d.projects[1]] }, member).id, 'mm-old', 'the one they are on comes first');
+
+	const draft = { title: 'Export controls', projectId: '', kind: 'meeting', start: '2027-02-10T00:00:00.000Z', readings: [{ title: 'Chip rules', url: 'https://example.com/chips' }], topics: ['geopolitics', 'made-up', 'control', 'control'], invite: true, sections: [{ name: 'Office', place: 'office' }] };
+	const added = ACTIONS.saveEvent(ctx(member, d), draft).events.at(-1);
+	assert.deepEqual([added.kind, added.audience, added.projectId, added.topics, added.invite, added.createdBy], ['meeting', 'members', 'mm-new', ['control', 'geopolitics'], undefined, member.id]);
+	// Not a social, not for a project they are not on, and not from someone who is no longer active.
+	assert.equal(ACTIONS.saveEvent(ctx(member, d), { ...draft, kind: 'social' }), undefined);
+	assert.equal(ACTIONS.saveEvent(ctx(member, d), { ...draft, projectId: 'mm-old' }).events.at(-1).projectId, 'mm-new');
+	assert.equal(ACTIONS.saveEvent(ctx({ ...member, active: false }, d), draft), undefined);
+	assert.equal(ACTIONS.saveEvent(ctx(as('fellow'), d), draft), undefined);
+	// It needs a reading, and keeps one. A meeting from before that rule can still be changed.
+	const none = { ...draft, readings: [] };
+	assert.equal(typeof ACTIONS.saveEvent(ctx(member, d), none), 'string');
+	assert.equal(typeof ACTIONS.saveEvent(ctx(member, { ...d, events: [added] }), { ...none, id: added.id }), 'string');
+	assert.equal(ACTIONS.saveEvent(ctx(member, { ...d, events: [{ ...added, readings: undefined }] }), { ...none, id: added.id, title: 'Older' }).events[0].title, 'Older');
+	// The Luma page the portal made stays, whatever link the form held; nobody can set one that was not made.
+	const onLuma = { ...added, lumaId: 'evt-1', url: 'https://luma.com/abc' };
+	const kept = ACTIONS.saveEvent(ctx(member, { ...d, events: [onLuma] }), { ...draft, id: added.id, url: '', lumaId: 'evt-2' }).events[0];
+	assert.deepEqual([kept.lumaId, kept.url], ['evt-1', 'https://luma.com/abc']);
+	assert.equal(ACTIONS.saveEvent(ctx(member, d), { ...draft, lumaId: 'evt-2' }).events.at(-1).lumaId, undefined);
+	// Changing it cannot turn it into something for everyone.
+	const mine = { ...d, events: [added] };
+	const changed = ACTIONS.saveEvent(ctx(member, mine), { ...draft, id: added.id, title: 'Chips', kind: 'social', audience: 'everyone', topics: [] }).events[0];
+	assert.deepEqual([changed.title, changed.kind, changed.audience, changed.projectId, changed.topics], ['Chips', 'meeting', 'members', 'mm-new', undefined]);
+});
+
 test('history: the same involvement in several terms is one line', async () => {
 	const { involvement } = await import('../src/lib/portal/history.ts');
 	const person = { id: 'x', name: 'X', email: '', role: 'organizer', year: '', course: '', joined: '2025-09-01', history: [{ what: 'AISF facilitator', when: 'Spring 2026' }, { what: 'AISF fellow', when: 'Fall 2025' }, { what: 'AISF facilitator', when: 'Fall 2025' }] };
 	const d = { ...world, cohorts: [{ ...world.cohorts[0], facilitatorIds: ['x'] }] };
 	const lines = involvement(d, person);
-	assert.deepEqual(lines.find(line => line.what === 'AISF facilitator'), { what: 'AISF facilitator', when: "FA'26, SP'26, FA'25" });
+	assert.deepEqual(lines.find(line => line.what === 'AISF facilitator'), { what: 'AISF facilitator', when: "FA26, SP26, FA25" });
 	assert.equal(lines.filter(line => line.what === 'AISF facilitator').length, 1);
 });
 
-test('an earlier membership outcome kept on a person goes to them and to exec, nobody else', () => {
+test('an earlier membership outcome kept on a person goes to exec, nobody else', () => {
 	const fellow = { ...as('fellow'), applied: { at: '2025-12-31', status: 'declined' } };
 	const d = { ...world, people: world.people.map(p => (p.id === fellow.id ? fellow : p)) };
 	const of = viewer => view(d, viewer).people.find(p => p.id === fellow.id).applied;
-	assert.deepEqual(of(fellow), fellow.applied);
+	assert.equal(of(fellow), undefined);
 	assert.deepEqual(of(as('exec')), fellow.applied);
 	for (const role of ['member', 'organizer']) assert.equal(of(as(role)), undefined);
 	assert.equal(of(d.people.find(p => p.role === 'fellow' && p.id !== fellow.id)), undefined);
@@ -1065,6 +1101,7 @@ test('facilitator reflections reach that cohort’s facilitators, AISF directors
 
 // --- Example accounts and real accounts never meet ---------------------------------
 
+const { canEditEvent } = await import('../src/lib/portal/events.ts');
 const { world: side, merge } = await import('../src/lib/server/portal/worlds.ts');
 
 test('real accounts are sent no example record, and example accounts nothing real', () => {
@@ -1091,6 +1128,16 @@ test('real accounts are sent no example record, and example accounts nothing rea
 	for (const person of world.people) assert.ok(!text.includes(person.email), `${person.name} is not sent to an example account`);
 	assert.deepEqual(sandbox.cohorts.map(c => c.id), ['Example']);
 	assert.deepEqual(sandbox.projects.map(p => [p.id, p.contributorIds, p.links, p.log.length]), [[project.id, ['example-fellow'], [], 1]]);
+
+	// An exec using View as keeps the real member meetings, with nobody's name, and can change none of them.
+	const chips = { id: 'mm', title: 'Chips', start: '2027-02-10T00:00:00.000Z', source: 'portal', kind: 'meeting', audience: 'members', createdBy: exec.id, sections: [{ id: 's', name: 'Office', place: 'office' }], signups: [{ personId: exec.id, sectionId: 's', at: '2027-01-01T00:00:00.000Z' }] };
+	const met = { ...d, events: [...d.events, chips] };
+	assert.ok(!view(met, examples[0]).events.some(event => event.id === 'mm'), 'not with the example password');
+	const [shown] = view(met, examples[0], true).events.filter(event => event.id === 'mm');
+	assert.deepEqual([shown.title, shown.createdBy, shown.signups], ['Chips', undefined, []]);
+	assert.ok(!view(met, examples[1], true).events.some(event => event.id === 'mm'), 'a fellow does not see member meetings');
+	assert.equal(canEditEvent(met, examples[0], shown), false);
+	assert.equal(canEditEvent(met, examples[0], { ...shown, createdBy: 'example-exec' }), true);
 
 	// An example account's change reaches example records only.
 	const changed = side(d, true);
@@ -1241,13 +1288,40 @@ test('Atlas follows a cover request through, confirms make-ups, and tells an abs
 	assert.ok(!reminders(d, new Date(lastOther + 3600 * 1000)).some(r => r.key === `absent:3:${mine.id}`));
 });
 
+test('once topics are on, Atlas tells members who picked one about a meeting on it, the day before', () => {
+	const active = world.people.filter(p => p.role === 'member' && !p.id.startsWith('example-') && p.active !== false);
+	const [keen, bored, host] = active;
+	const fellow = world.people.find(p => p.role === 'fellow' && !p.id.startsWith('example-'));
+	const people = world.people.map(p => (p === keen || p === fellow ? { ...p, interests: ['geopolitics', 'control'] } : p === bored ? { ...p, interests: ['misuse'] } : p));
+	const meeting = extra => ({ id: 'meet-1', title: 'Do chip export controls work?', start: '2030-01-06T00:00:00Z', audience: 'members', source: 'portal', kind: 'meeting', createdBy: host.id,
+		sections: [{ id: 's', name: 'Office', place: 'office' }], topics: ['governance', 'geopolitics'], readings: [{ title: 'Chip rules' }, { title: 'Distillation' }], ...extra });
+	const due = (extra, now = '2030-01-05T01:00:00Z', on = true) => reminders({ ...world, people, events: [meeting(extra)] }, new Date(now), undefined, undefined, undefined, on).filter(r => r.key.startsWith('meeting:meet-1:'));
+
+	const told = due({ url: 'https://luma.com/abc' });
+	assert.deepEqual(told.map(r => r.personId).sort(), [keen.id, host.id].sort());
+	const message = told.find(r => r.personId === keen.id);
+	assert.equal(message.text, 'There’s a member meeting about governance and geopolitics tomorrow, Saturday 7:00 PM! Join us at the MAIA office (CIC) to talk about Chip rules and Distillation.');
+	assert.deepEqual([message.action, message.href], ['Register here', 'https://luma.com/abc']);
+	assert.match(message.note, /^“Do chip export controls work\?”\. You picked geopolitics /);
+	assert.equal(due({}).find(r => r.personId === keen.id).href, '/portal/meetings/', 'with no link, they register in the portal');
+	assert.match(due({}, '2030-01-05T14:00:00Z').find(r => r.personId === keen.id).text, / today, Saturday/);
+	// Someone signed up already is reminded, not asked to register; and with no topics everyone is told, as before.
+	const signed = due({ signups: [{ personId: keen.id, sectionId: 's', at: '1' }] });
+	assert.deepEqual(signed.map(r => [r.personId, r.action]), [[keen.id, 'Open meeting']]);
+	assert.ok(due({ topics: undefined }).some(r => r.personId === bored.id));
+	// While topics are off, a meeting with them is announced like any other, with nothing said about picking.
+	const off = due({}, undefined, false);
+	assert.deepEqual(off, due({ topics: undefined }, undefined, false));
+	assert.ok(off.some(r => r.personId === bored.id) && off.every(r => !/You picked/.test(r.note ?? '')));
+
+	// Picked in the profile: only topics that exist, and nobody else is sent them.
+	const d = ACTIONS.updateProfile(ctx(keen), { name: keen.name, year: keen.year, course: keen.course, interests: ['control', 'made-up'] });
+	assert.deepEqual(d.people.find(p => p.id === keen.id).interests, ['control']);
+	assert.equal(view(d, bored).people.find(p => p.id === keen.id).interests, undefined);
+});
+
 test('Atlas marks news and seats so the sender can tell old from new, and offers two answers where there are two', () => {
 	// News carries its flag; the sender records what is already true on its first run.
-	const member = world.people.find(p => p.cohortId);
-	const d = { ...world, membership: [...world.membership, { id: 'app-1', personId: member.id, name: member.name, email: member.email, answers: [], status: 'approved', at: '2026-01-01', reviews: [] }] };
-	const news = reminders(d).find(r => r.key === 'member:app-1');
-	assert.equal(news.news, true);
-	assert.equal(news.text, 'Your membership application is approved. Congratulations!');
 	assert.ok(reminders(world).filter(r => r.key.startsWith('joined:')).every(r => r.news));
 
 	// A seat: waiting is only recorded; once that record exists and they have a seat, they are told.
@@ -1439,12 +1513,12 @@ test('dietary restrictions go to the person, Operations and exec, and Operations
 	const withExec = { ...d, events: [...d.events, exec] };
 	assert.ok(view(withExec, who('kmensah')).events.some(e => e.id === 'exec-only'));
 	assert.ok(!view(withExec, who('tlindq')).events.some(e => e.id === 'exec-only'));
-	// Anyone sets their own, and clears it.
+	// Anyone sets their own. An answer is mandatory, so an empty one changes nothing and None is how to have no restrictions.
 	const act = me => ({ d, me: who(me), uid: () => 'x', now: () => '2026-12-03T12:00:00.000Z' });
 	const set = ACTIONS.updateProfile(act('emarch'), { name: 'Elena Marchetti', year: 'Sophomore', course: '6-3', dietary: '  Vegan  ' });
 	assert.equal(set.people.find(p => p.id === 'emarch').dietary, 'Vegan');
 	const cleared = ACTIONS.updateProfile({ ...act('emarch'), d: set, me: set.people.find(p => p.id === 'emarch') }, { name: 'Elena Marchetti', year: 'Sophomore', course: '6-3', dietary: '' });
-	assert.equal(cleared.people.find(p => p.id === 'emarch').dietary, undefined);
+	assert.equal(cleared.people.find(p => p.id === 'emarch').dietary, 'Vegan');
 });
 
 test('thanks always carry the sender\'s name, older ones sent without stay so, and Atlas passes them on', async () => {
@@ -1644,7 +1718,7 @@ test('promptness: the mean of answering and arriving on time, out of 100', async
 	assert.equal(promptness(asks.slice(0, 2), undefined).score, null);
 });
 
-const { PORTAL_FORMS, asked, fileType, mayFill, money, problems } = await import('../src/lib/portal/portalForms.ts');
+const { EMAIL_CHANGE, PORTAL_FORMS, SUPPORT_TOPICS, asked, fileType, mayFill, money, problems } = await import('../src/lib/portal/portalForms.ts');
 test('an amount of money is read as people type it', () => {
 	assert.deepEqual(['42.50', '$1,234.5', '.75', ' 12 '].map(money), [42.5, 1234.5, 0.75, 12]);
 	assert.deepEqual(['', '0', '-4', '1,23', '4.999', 'ten', '$', '€20', '100000'].map(money), Array(9).fill(null));
@@ -1685,7 +1759,14 @@ test('questions follow the answers before them, and dates and ticks are checked'
 	assert.ok(!ids(compute, { access: 'Claude API', cost: '1,000' }).some(id => ['key', 'credit'].includes(id)));
 	assert.ok(['key', 'credit'].every(id => ids(compute, { access: 'Claude API\nRunPod GPUs', cost: '1,000.50' }).includes(id)));
 	assert.ok(!ids(support, {}).includes('email') && ids(support, {}, true).includes('email'));
-	assert.ok(ids(support, { request: "I should have an account but don't" }).includes('involvement') && !ids(support, { request: 'Something is broken' }).includes('involvement'));
+	// A new sign-in address is asked for with that topic only, and is then enough without details.
+	for (const request of SUPPORT_TOPICS) assert.equal(ids(support, { request }).includes('newEmail'), request === EMAIL_CHANGE);
+	const left = answers => Object.keys(problems(support, answers, '2026-12-16'));
+	assert.deepEqual(left({ request: EMAIL_CHANGE }), ['newEmail']);
+	assert.deepEqual(left({ request: EMAIL_CHANGE, newEmail: 'nope' }), ['newEmail']);
+	assert.deepEqual(left({ request: EMAIL_CHANGE, newEmail: 'a@example.com' }), []);
+	assert.deepEqual(left({ request: `Portal bug report\n${EMAIL_CHANGE}`, newEmail: 'a@example.com' }), ['details']);
+	assert.ok(problems(support, { request: 'Something is broken' }, '2026-12-16').request);
 	const wrong = (form, answers, ...rest) => problems(form, answers, '2026-12-16', ...rest);
 	assert.ok(wrong(travel, { start: '2026-12-15' }).start && !wrong(travel, { start: '2026-12-15' }, false, '2026-12-15').start);
 	assert.ok(wrong(travel, { start: '2027-01-05', end: '2027-01-04' }).end);
@@ -1721,7 +1802,7 @@ test('calendar invitations follow the session and who is on its project', () => 
 });
 
 test('dietary restrictions: any number of choices from the list, and anything else as written', async () => {
-	const { splitDietary, joinDietary, airtableChoices } = await import('../src/lib/portal/dietary.ts');
+	const { splitDietary, joinDietary, airtableChoices, fromPeople, tallyDietary } = await import('../src/lib/portal/dietary.ts');
 	// What people wrote on past forms fills the boxes where a part is exactly a choice.
 	assert.deepEqual(splitDietary('vegetarian, no eggs'), { choices: ['Vegetarian'], other: 'no eggs' });
 	assert.deepEqual(splitDietary('Halal; pescetarian; gluten free'), { choices: ['Pescatarian', 'Halal', 'Gluten-Free'], other: '' });
@@ -1733,7 +1814,18 @@ test('dietary restrictions: any number of choices from the list, and anything el
 	assert.equal(joinDietary(splitDietary(line).choices, splitDietary(line).other), line);
 	// MAIA People's field held one choice before it held several.
 	assert.deepEqual(airtableChoices('Vegan'), ['Vegan']);
-	assert.deepEqual(airtableChoices('None'), []);
+	assert.deepEqual(airtableChoices('None'), ['None']);
+	// None is an answer of its own, never beside a choice; an allergy can still be written with it.
+	assert.equal(joinDietary(['None'], ''), 'None');
+	assert.equal(joinDietary(['None', 'Vegan'], ''), 'Vegan');
+	assert.deepEqual(splitDietary('None, peanut allergy'), { choices: ['None'], other: 'peanut allergy' });
+	assert.deepEqual(splitDietary('None, Vegan').choices, ['Vegan']);
+	assert.deepEqual(tallyDietary([{ name: 'A', dietary: 'None' }]), { counts: [], notes: [] });
+	// None in MAIA People never takes away a restriction the portal holds.
+	assert.equal(fromPeople('None', 'Halal'), 'Halal');
+	assert.equal(fromPeople('None', null), 'None');
+	assert.equal(fromPeople('Vegan', 'None'), 'Vegan');
+	assert.equal(fromPeople('', 'Halal'), 'Halal');
 	assert.deepEqual(airtableChoices(['Halal', 'Kosher']), ['Halal', 'Kosher']);
 });
 
@@ -1782,4 +1874,74 @@ test('event attendance: marked present or absent by hand, and the host is asked 
 	assert.ok(!d.checkins[event.id].includes(guests[1].id));
 	// Someone who doesn't run the event can't mark it.
 	assert.equal(ACTIONS.markEvent(ctx(as('fellow'), d), event.id, guests[0].id, 'absent'), undefined);
+});
+
+test('A project with roles: several at once, a channel for each, and links from the projects folded into it', async () => {
+	const { MOVED, automatic, channelRosters, channelsOf, countedFor, overdue, placeLine, placesOf } = await import('../src/lib/portal/projects.ts');
+	const { hasPulse } = await import('../src/lib/portal/pulse.ts');
+	const [lead, a, b] = world.people.filter(p => p.role === 'organizer');
+	const base = world.projects.find(p => p.tool === 'aisf');
+	const project = {
+		...base, id: 'aisf', leadIds: [lead.id], contributorIds: [a.id], inactiveIds: [], log: [], createdAt: '2026-08-01T12:00:00.000Z',
+		facts: { slack: 'team-main', slackId: 'C000000001' },
+		parts: [{ id: 'facilitator', name: 'Facilitator', personIds: [a.id], slack: { name: 'facilitators', id: 'C000000002' } }, { id: 'curriculum', name: 'Curriculum', personIds: [] }]
+	};
+	const d = { ...world, projects: [project] };
+	const of = db => db.projects[0];
+	assert.deepEqual([placesOf(project, lead.id), placesOf(project, a.id), placesOf(project, b.id)], [['Lead'], ['Facilitator'], []]);
+	assert.deepEqual([automatic(project), hasPulse(project), countedFor(project, a.id), countedFor(project, lead.id)], [false, true, true, false]);
+	assert.deepEqual(overdue(project, new Date('2026-11-24T12:00:00Z')).map(row => row.personId), [lead.id], 'someone who only facilitates is not reminded');
+
+	// Two roles for someone new, ticked one after the other: on the project, one note.
+	let next = ACTIONS.setProjectParts(ctx(lead, d), 'aisf', b.id, ['curriculum']);
+	next = ACTIONS.setProjectParts(ctx(lead, next), 'aisf', b.id, ['curriculum', 'facilitator']);
+	assert.deepEqual(placesOf(of(next), b.id), ['Facilitator', 'Curriculum']);
+	assert.deepEqual(of(next).contributorIds, [a.id, b.id]);
+	assert.deepEqual(of(next).log.map(entry => entry.text), ['now has the roles facilitator & curriculum']);
+	next = ACTIONS.setProjectParts(ctx(lead, next), 'aisf', b.id, ['lead', 'curriculum']);
+	assert.deepEqual([of(next).leadIds, of(next).contributorIds, placesOf(of(next), b.id), of(next).parts[1].personIds], [[lead.id, b.id], [a.id], ['Lead'], [b.id]], 'a lead is only called Lead');
+	assert.equal(placeLine({ ...of(next), leadIds: [], parts: of(next).parts.map(part => ({ ...part, personIds: [b.id] })) }, b.id), 'Facilitator & Curriculum');
+	assert.equal(ACTIONS.setProjectParts(ctx(a, d), 'aisf', b.id, ['lead']), undefined, 'only leads give roles');
+	assert.deepEqual(of(ACTIONS.setProjectRole(ctx(lead, next), 'aisf', b.id, null)).parts[1].personIds, []);
+	assert.deepEqual(of(ACTIONS.leaveProject(ctx(a, d), 'aisf')).parts[0].personIds, []);
+
+	// Leads are in every channel, the others in the channels of their roles, and a plain contributor in none.
+	assert.deepEqual(channelsOf(project).map(channel => channel.name), ['team-main', 'facilitators']);
+	assert.deepEqual(channelRosters(project).map(row => row.personIds), [[lead.id], [lead.id, a.id]]);
+	assert.deepEqual(channelRosters({ ...project, parts: undefined }).map(row => row.personIds), [[lead.id, a.id]]);
+	assert.equal(typeof ACTIONS.setPartChannel(ctx(lead, d), 'aisf', 'curriculum', { name: 'x', link: 'nonsense' }), 'string');
+	assert.deepEqual(of(ACTIONS.setPartChannel(ctx(lead, d), 'aisf', 'curriculum', { name: 'readings', link: 'https://x.slack.com/archives/C000000003' })).parts[1].slack, { name: 'readings', id: 'C000000003' });
+	assert.ok(Object.entries(MOVED).every(([from, to]) => from !== to && !(to in MOVED)));
+
+	// A real account's change keeps the example people in their roles, and neither side is sent the other's.
+	const mixed = { ...d, projects: [{ ...project, contributorIds: [a.id, 'example-x'], parts: [{ ...project.parts[0], personIds: [a.id, 'example-x'] }, project.parts[1]] }] };
+	const real = side(mixed, false);
+	assert.deepEqual(of(real).parts[0].personIds, [a.id]);
+	assert.deepEqual([of(side(mixed, true)).parts[0].personIds, of(side(mixed, true)).parts[0].slack], [['example-x'], undefined]);
+	const merged = merge(mixed, ACTIONS.setProjectParts(ctx(lead, real), 'aisf', b.id, ['facilitator']), false);
+	assert.deepEqual(of(merged).parts[0].personIds.sort(), [a.id, b.id, 'example-x'].sort());
+});
+
+test('an applicant is sent neither their application nor how it stands, and their facilitator sees who is already a member', () => {
+	const base = world.membership.find(m => m.personId && m.status === 'pending');
+	const world2 = (role, final, status = 'pending') => ({ ...world, people: world.people.map(p => (p.id === base.personId ? { ...p, role, applied: { at: '2025-12-31', status: 'declined' } } : p)), membership: [{ ...base, status, airtable: { ...base.airtable, final, emailedAt: undefined } }] });
+	const own = d => view(d, d.people.find(p => p.id === base.personId));
+	const me = d => own(d).people.find(p => p.id === base.personId);
+	for (const role of ['fellow', 'member', 'organizer']) for (const status of ['pending', 'approved', 'declined']) {
+		const d = world2(role, 'Accept', status);
+		assert.deepEqual(own(d).membership.filter(m => m.personId === base.personId), []);
+		assert.equal(me(d).applied, undefined);
+		if (role !== 'member') assert.equal(me(d).confirmed, undefined);
+	}
+	// Only a member with nothing still open is told they are confirmed when they finish setting up.
+	assert.equal(me(world2('member', 'Accept')).confirmed, true);
+	assert.equal(me(world2('member', 'Reject')).confirmed, undefined);
+	assert.equal(me(world2('member', undefined)).confirmed, undefined);
+	assert.equal(me(world2('member', undefined, 'declined')).confirmed, undefined);
+	assert.equal(me({ ...world2('member'), membership: [] }).confirmed, true);
+	const cohort = world.cohorts.find(c => c.id === world.people.find(p => p.id === base.personId).cohortId);
+	const seen = (role, final) => { const d = world2(role, final); return view(d, d.people.find(p => p.id === cohort.facilitatorIds[0])).membership[0].status; };
+	assert.equal(seen('member', 'Accept'), 'approved');
+	assert.equal(seen('fellow', 'Accept'), 'pending');
+	assert.equal(seen('member', 'Reject'), 'pending');
 });

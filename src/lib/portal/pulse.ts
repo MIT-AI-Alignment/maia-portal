@@ -1,10 +1,10 @@
-// Project updates: a short summary of each project, called `pulse` in the code and the database because a project's `status` is
-// already whether it is active or archived. One is due twice a month. Leads are asked for it, and anyone on the project can write
+// Biweekly Briefs: a short summary of each project, called `pulse` in the code and the database because a project's `status` is
+// already whether it is active or archived. What people post on any other day is an update (updates.ts). One is due twice a month. Leads are asked for it, and anyone on the project can write
 // it. Everyone who can see the project reads it, on the project and in the feed on home. One that is late is asked for by Atlas
 // in the project's Slack channel, the morning after it was due.
 // Dates are Eastern calendar days (YYYY-MM-DD), so they compare as text.
 import { dayKey, easternIso, shortDay } from './format.ts';
-import { leadsProject, listsProject, onProject } from './projects.ts';
+import { isTeam, leadsProject, listsProject, onProject } from './projects.ts';
 import type { Person, PortalEvent, Project, Pulse } from './model.ts';
 
 /** The days of the month one is due. */
@@ -32,22 +32,15 @@ const before = (day: string) => step(shift(day, -1), -1);
 
 /** The half of a month a day falls in, by its first day: the 1st to the 15th, then the 16th to the end. */
 export const halfOf = (day: string) => `${day.slice(0, 8)}${Number(day.slice(8, 10)) > 15 ? '16' : '01'}`;
-/** The half an update is about, the last one over by the time it is due: due on the 21st, the 1st to the 15th; due on the 7th,
+/** The half a brief is about, the last one over by the time it is due: due on the 21st, the 1st to the 15th; due on the 7th,
  * the 16th to the end of the month before. */
 export const halfFor = (due: string) => (Number(due.slice(8)) > 15 ? `${due.slice(0, 8)}01` : halfOf(shift(`${due.slice(0, 8)}01`, -1)));
-/** "Nov 1–15", with the year added when it is not this year. */
-export function halfName(half: string): string {
-	const [year, month] = half.split('-').map(Number);
-	const last = half.endsWith('01') ? 15 : new Date(Date.UTC(year, month, 0)).getUTCDate();
-	return shortDay(half).replace(/\b(1|16)\b/, `$1–${last}`);
-}
+/** What a brief is called: the day it was due, "Jan 21", with the year added when it is not this year. One on a whole term is the "Fall 2026 Brief". */
+export const pulseName = (item: Pick<Pulse, 'due' | 'term'>) => (item.term ? `${item.term} Brief` : shortDay(item.due));
 
-/** What an update is called: the half of the month it is about, or the term a recap covers. */
-export const pulseName = (item: Pick<Pulse, 'due' | 'term'>) => item.term ?? halfName(halfFor(item.due));
-
-/** Whether a project writes one: every live project with someone on it, except programs people take part in and AISF facilitation, whose
- * activity the portal counts itself. */
-export const hasPulse = (project: Project) => project.status === 'active' && (!project.tool || project.tool === 'applications') && project.leadIds.length + project.contributorIds.length > 0;
+/** Whether a project writes one: every live project with someone on it, except programs people take part in and one that only counts
+ * AISF sessions. */
+export const hasPulse = (project: Project) => project.status === 'active' && isTeam(project) && project.leadIds.length + project.contributorIds.length > 0;
 /** Leads, contributors and exec write it. */
 export const writesPulse = (project: Project, person: Person) => hasPulse(project) && (leadsProject(project, person) || onProject(project, person.id));
 
@@ -86,21 +79,21 @@ export function pulseDates(now = new Date()): string[] {
 }
 
 /** The due dates as all-day events for the Events page, naming the projects this person leads. Everyone who sees projects gets
- * them, since everyone reads the updates. `end` keeps one in the upcoming list until its day is over. */
+ * them, since everyone reads the briefs. `end` keeps one in the upcoming list until its day is over. */
 export function pulseEvents(projects: Project[], person: Person, now = new Date()): PortalEvent[] {
 	const mine = projects.filter(p => hasPulse(p) && p.leadIds.includes(person.id));
 	return pulseDates(now).map(due => {
 		const owed = mine.filter(p => due >= shift(dayKey(p.createdAt), 7));
 		return {
-			id: `updates-${due}`, title: 'Project updates due', start: due, end: easternIso(due, '23:59'), audience: 'everyone', source: 'updates',
-			description: owed.length ? `You write one for ${owed.map(p => p.name).join(', ')}.` : 'Each project’s leads write what got done and what’s next.',
-			url: owed.length === 1 ? `/portal/projects/${owed[0].id}/#status` : '/portal/projects/?view=activity'
+			id: `updates-${due}`, title: 'Biweekly Briefs Due', start: due, end: easternIso(due, '23:59'), audience: 'everyone', source: 'updates',
+			description: owed.length ? `You write one for ${owed.map(p => p.name).join(', ')}.` : undefined,
+			url: owed.length === 1 ? `/portal/projects/${owed[0].id}/#status` : '/portal/projects/?view=briefs'
 		};
 	});
 }
 
 export type FeedItem = { project: Project; item: Pulse };
-/** Every update this person can read, newest first. A term's recaps are on the Updates tab, not here. */
+/** Every brief this person can read, newest first. A term's briefs are on the Briefs tab, not here. */
 export const pulseFeed = (projects: Project[], person: Person): FeedItem[] =>
 	projects.filter(p => p.status === 'active' && listsProject(p, person)).flatMap(project => (project.pulse ?? []).filter(item => !item.term).map(item => ({ project, item })))
 		.sort((a, b) => b.item.at.localeCompare(a.item.at));
@@ -113,7 +106,7 @@ export function latePulse(project: Project, now = new Date()): { key: string; te
 	if (!late) return;
 	const leads = project.leadIds.filter(id => !project.inactiveIds.includes(id)).map(id => `@[${id}]`).join(' ');
 	return {
-		key: `pulse:${project.id}:${due}`, href: `/portal/projects/${project.id}/#status`, action: 'Write update',
-		text: `${leads ? `${leads} ` : ''}The ${shortDay(due)} update for *${project.name}* is late. Anyone on the project can write it.`
+		key: `pulse:${project.id}:${due}`, href: `/portal/projects/${project.id}/#status`, action: 'Write brief',
+		text: `${leads ? `${leads} ` : ''}The ${shortDay(due)} Biweekly Brief for *${project.name}* is late. Anyone on the project can write it.`
 	};
 }

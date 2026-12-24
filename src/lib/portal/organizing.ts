@@ -12,9 +12,6 @@ const first = (name: string) => name.trim().split(/\s+/)[0];
 /** What they ticked, or that they are not sure yet when that is all they said. */
 const waysOf = (answers: Answers) => ticked(answers.ways).filter(way => way !== NOT_SURE).join(', ') || (answers.projects || answers.idea?.trim() ? '' : 'Not sure yet');
 
-/** Whether they want a call. Not asked of someone who does not want to organize. */
-const callOf = (answers: Answers) => (answers.organizer === 'No' ? '' : answers.call ?? '');
-
 /** As a quote. Slack takes 3,000 characters in one block, so a longer answer is cut; the whole of it is in Airtable. */
 function quoted(note: string): string {
 	const shown = (words: string) => words.split('\n').map(line => `> ${escaped(line)}`).join('\n');
@@ -31,16 +28,15 @@ export function opening(person: { name: string; slack: string; about: string }, 
 	const ways = waysOf(answers);
 	const lines = [
 		...(ways ? [`*Wants to help with:* ${escaped(ways)}`] : []),
-		...(projects.length ? [`*Current projects:* ${projects.join(', ')}`] : []),
-		`*Interested in becoming an organizer:* ${escaped(answers.organizer)}`,
-		...(callOf(answers) ? [`*Interested in a call about organizing:* ${escaped(callOf(answers))}`] : [])
+		...(projects.length ? [`*Current projects:* ${projects.join(', ')}`] : [])
 	];
 	const section = (words: string): Block => ({ type: 'section', text: { type: 'mrkdwn', text: words } });
 	return {
 		text: `${escaped(person.name)} wants to help with MAIA.`,
 		blocks: [
 			section(`Hi <@${person.slack}>, thanks for offering to help with MAIA! Everyone on exec is in this conversation, so you can talk to them here.`),
-			section(lines.join('\n')),
+			// Slack refuses an empty block, which this would be for someone who only wrote an idea.
+			...(lines.length ? [section(lines.join('\n'))] : []),
 			...(idea ? [section('*Their own project idea:*'), section(quoted(idea))] : []),
 			...(note ? [section('*For exec to know:*'), section(quoted(note))] : []),
 			...(person.about ? [{ type: 'context', elements: [{ type: 'mrkdwn', text: `${escaped(person.name)}: ${escaped(person.about)}` }] }] : [])
@@ -51,8 +47,7 @@ export function opening(person: { name: string; slack: string; about: string }, 
 /** The email that starts the conversation instead, to them with exec@ copied. */
 export function openingEmail(name: string, answers: Answers): { subject: string; text: string } {
 	const said = [
-		['Wants to help with', waysOf(answers)], ['Current projects', ticked(answers.projects).join(', ')], ['Interested in becoming an organizer', answers.organizer],
-		['Interested in a call about organizing', callOf(answers)],
+		['Wants to help with', waysOf(answers)], ['Current projects', ticked(answers.projects).join(', ')],
 		['Your own project idea', (answers.idea ?? '').trim()], ['For exec to know', (answers.note ?? '').trim()]
 	];
 	return {

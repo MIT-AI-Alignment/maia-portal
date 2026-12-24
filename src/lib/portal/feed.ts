@@ -1,7 +1,8 @@
-// Home's feed: project updates, events that have happened, forum posts and forecasting questions in one list,
+// Home's feed: briefs, events that have happened, forum posts and forecasting questions in one list,
 // roughly newest first.
 import { pulseFeed } from './pulse.ts';
 import type { FeedItem } from './pulse.ts';
+import { dayKey } from './format.ts';
 import { EVENT_KINDS } from './model.ts';
 import { ROUNDS, inRound, progress, settled, type Round } from './rounds.ts';
 import type { Database, Forecast, Person, PortalEvent, Post, Question } from './model.ts';
@@ -41,6 +42,9 @@ export function withCover(event: PastEvent, page: { image?: string; going?: numb
 /** A deadline on the calendar is not something that happened. */
 export const isDeadline = (title: string) => /\bdeadline\b/i.test(title);
 
+/** The feed goes back to January 1 for events, in Eastern time. The rest of it goes back as far as there is. */
+export const thisYear = (event: Pick<PastEvent, 'start'>, now = new Date()) => dayKey(event.start).slice(0, 4) === dayKey(now).slice(0, 4);
+
 /** Calendar titles start with what sort of event it is: "[Speaker Event] Tony Wang". The feed shows that as a label. */
 export function splitTitle(title: string): { label: string; title: string } {
 	const found = title.match(/^\s*\[([^\]]+)\]\s*(.+)$/);
@@ -51,7 +55,7 @@ export function splitTitle(title: string): { label: string; title: string } {
 /** Where a question sits: the day it resolved, else when it was asked, or first forecast for one that does not say. */
 export function questionAt(question: Question, forecasts: Forecast[]): string {
 	if (settled(question) && question.resolvedAt) return question.resolvedAt;
-	return question.at ?? forecasts.filter(f => f.questionId === question.id).map(f => f.at).sort()[0] ?? question.closes;
+	return question.at ?? forecasts.filter(f => f.questionId === question.id && f.at).map(f => f.at).sort()[0] ?? question.closes;
 }
 
 /** `forum` is whether the whole forum is open to this person (opening.ts); until it is, its posts and members' questions are left out and the rounds stay.
@@ -61,7 +65,7 @@ export function homeFeed(d: Pick<Database, 'projects' | 'posts' | 'comments' | '
 	const nowIso = now.toISOString();
 	return [
 		...pulseFeed(d.projects, person).map((one): FeedEntry => ({ kind: 'update', id: `update-${one.project.id}-${one.item.due}`, at: one.item.at, ...one })),
-		...past.filter(event => (event.end ?? event.start) < nowIso && !isDeadline(event.title)).map((event): FeedEntry => {
+		...past.filter(event => (event.end ?? event.start) < nowIso && thisYear(event, now) && !isDeadline(event.title)).map((event): FeedEntry => {
 			const { label, title } = splitTitle(event.title);
 			return { kind: 'event', id: `event-${event.id}`, at: event.start, label: event.sort ?? label, event: { ...event, title } };
 		}),
@@ -97,13 +101,4 @@ export function mixed(entries: FeedEntry[], more = false): FeedEntry[] {
 		out.push(...left.splice(take, 1));
 	}
 	return out;
-}
-
-/** The next events, soonest first, for the top of Home. */
-export function comingUp(events: PastEvent[], now = new Date(), most = 6): Extract<FeedEntry, { kind: 'event' }>[] {
-	const nowIso = now.toISOString();
-	return events.filter(event => (event.end ?? event.start) >= nowIso && !isDeadline(event.title)).sort((a, b) => a.start.localeCompare(b.start)).slice(0, most).map(event => {
-		const { label, title } = splitTitle(event.title);
-		return { kind: 'event' as const, id: `event-${event.id}`, at: event.start, label: event.sort ?? label, event: { ...event, title } };
-	});
 }

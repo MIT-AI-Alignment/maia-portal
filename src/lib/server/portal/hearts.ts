@@ -4,7 +4,7 @@
 // posted is not kept, since that would record the minute it was written (feedback.ts), so its message is looked up in the
 // team's channel by the button it carries.
 import { hasHeart, heartEmoji, heartedBy, updateOf, withHearts } from '$lib/portal/hearts';
-import { teamFor } from '$lib/portal/feedback';
+import { postedIn } from '$lib/portal/feedback';
 import { isExample, type Feedback, type Pulse } from '$lib/portal/model';
 import { load, sql } from './db';
 import { calendarEvent } from './feedback';
@@ -20,8 +20,7 @@ const DAY = 24 * 60 * 60 * 1000;
 async function postOf(item: Feedback): Promise<Post | undefined> {
 	const d = await load(sql());
 	const event = item.eventId ? d.events.find(e => e.id === item.eventId) ?? (await calendarEvent('exec', item.eventId)) : undefined;
-	const team = item.projectId ? d.projects.find(p => p.id === item.projectId) : event && teamFor(d.projects, event);
-	const channel = team?.facts?.slackId;
+	const channel = postedIn(d.projects, item, event)?.channel.id;
 	if (!channel) return;
 	// The day it was written, in Boston, which starts and ends a few hours into the UTC one.
 	const from = Date.parse(`${item.at}T00:00:00Z`);
@@ -88,7 +87,7 @@ export async function showHearts(on: string, pressed?: Post) {
 			select m.slack_channel as channel, m.slack_ts as ts, m.text, m.blocks from portal.atlas_sent s
 			join portal.atlas_messages m on m.slack_channel = s.slack_channel and m.slack_ts = s.slack_ts where s.key = ${on}`;
 	} else {
-		const [item] = await sql()<Feedback[]>`select id, "projectId", "eventId", text, at from portal.feedback where id = ${id}`;
+		const [item] = await sql()<Feedback[]>`select * from portal.feedback where id = ${id}`;
 		post = item && (pressed ?? (await postOf(item)));
 		// Slack gives plain text back with & and < written out, so the words go in again as they were written.
 		if (post) post = { ...post, blocks: post.blocks.map(block => ((block.text as { type?: string } | undefined)?.type === 'plain_text' ? { ...block, text: { type: 'plain_text', text: item.text, emoji: true } } : block)) };

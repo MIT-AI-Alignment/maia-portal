@@ -14,8 +14,10 @@ const all = { ...example, projects: example.projects.map(({ pulse, ...p }) => p)
 const project = all.projects.find(p => p.status === 'active' && !p.tool && p.leadIds.length && p.contributorIds.length);
 const person = id => all.people.find(p => p.id === id);
 const lead = person(project.leadIds[0]), helper = person(project.contributorIds[0]);
-const outsider = all.people.find(p => p.role === 'member' && !project.leadIds.includes(p.id) && !project.contributorIds.includes(p.id));
+/** An organizer who is not on it, and a fellow and a member, who are sent no projects. */
+const outsider = all.people.find(p => p.role === 'organizer' && !project.leadIds.includes(p.id) && !project.contributorIds.includes(p.id));
 const exec = all.people.find(p => p.role === 'exec');
+const fellow = all.people.find(p => p.role === 'fellow'), member = all.people.find(p => p.role === 'member');
 const save = (d, me, day, ...args) => ACTIONS.savePulse({ d, me, uid: ids('n'), now: () => at(day).toISOString() }, project.id, ...args);
 const of = d => d.projects.find(p => p.id === project.id);
 
@@ -45,7 +47,8 @@ test('the feed is newest first and leaves out projects the reader cannot see', (
 	const feed = pulseFeed(example.projects, outsider);
 	assert.ok(feed.length > 1);
 	assert.deepEqual(feed.map(f => f.item.at), feed.map(f => f.item.at).sort().reverse());
-	assert.equal(pulseFeed(example.projects.map(p => ({ ...p, visibility: 'exec' })), outsider).length, 0);
+	assert.equal(pulseFeed(example.projects.map(p => ({ ...p, visibility: 'exec', leadIds: [], contributorIds: [] })), outsider).length, 0);
+	for (const me of [fellow, member]) assert.equal(pulseFeed(example.projects, me).length, 0);
 });
 
 test('a project less than a week old starts with the next date', () => {
@@ -66,7 +69,7 @@ test('leads, contributors and exec write it; nobody else, and only the one that 
 	assert.equal(typeof save(twice, helper, '2027-01-23', '2027-01-21', 'Mine', ''), 'string', 'what someone else saved is not written over');
 });
 
-test('members read it', () => {
+test('organizers who are not on it read it', () => {
 	const d = save(all, lead, '2027-01-20', '2027-01-21', 'Booked the room', '');
 	assert.equal(of(view(d, outsider)).pulse[0].text, 'Booked the room');
 });
@@ -97,45 +100,34 @@ test('real people and the example accounts keep their own', () => {
 	assert.deepEqual(of(merge(d, world(d, false), false)), of(d), 'an untouched project is stored as it was');
 });
 
-test('everyone who sees a project can heart its status, fellows included, and an edit keeps the hearts', () => {
+test('everyone who sees a project can heart its status, and an edit keeps the hearts', () => {
 	const due = '2027-01-21';
-	const fellow = all.people.find(p => p.role === 'fellow' && !project.leadIds.includes(p.id) && !project.contributorIds.includes(p.id));
 	const heart = (d, me, id = project.id, when = due) => ACTIONS.heartPulse({ d, me, uid: ids('n'), now: () => at(due).toISOString() }, id, when);
 	const hearts = d => of(d).pulse[0].hearts;
 	const d = save(all, lead, '2027-01-20', due, 'Booked the room', '');
 	let next = d;
-	for (const me of [fellow, outsider, helper, exec]) next = heart(next, me);
-	assert.deepEqual(hearts(next), [fellow.id, outsider.id, helper.id, exec.id]);
-	assert.deepEqual(hearts(view(next, fellow)), hearts(next));
-	assert.deepEqual(hearts(heart(next, outsider)), [fellow.id, helper.id, exec.id], 'pressing again takes it back');
+	for (const me of [outsider, helper, exec]) next = heart(next, me);
+	assert.deepEqual(hearts(next), [outsider.id, helper.id, exec.id]);
+	assert.deepEqual(hearts(view(next, outsider)), hearts(next));
+	for (const me of [fellow, member]) assert.equal(heart(next, me), undefined);
+	assert.deepEqual(hearts(heart(next, outsider)), [helper.id, exec.id], 'pressing again takes it back');
 	assert.deepEqual(hearts(save(next, helper, '2027-01-22', due, 'Booked the big room', 'Booked the room')), hearts(next));
-	assert.equal(heart(d, fellow, project.id, '2027-02-07'), undefined, 'nothing written for that date');
+	assert.equal(heart(d, outsider, project.id, '2027-02-07'), undefined, 'nothing written for that date');
 	const shut = { ...d, projects: d.projects.map(p => (p.id === project.id ? { ...p, visibility: 'exec' } : p)) };
-	assert.equal(heart(shut, fellow), undefined);
-	assert.deepEqual(hearts(merge(d, heart(world(d, false), fellow), false)), [fellow.id]);
-});
-
-test('a fellow put on a project sees all of it', () => {
-	const fellow = all.people.find(p => p.role === 'fellow');
-	const d = { ...all, projects: all.projects.map(p => (p.id === project.id ? { ...p, contributorIds: [...p.contributorIds, fellow.id] } : p)) };
-	assert.equal(of(view(d, fellow)).log.length, project.log.length);
-	assert.equal(of(view(all, fellow)).log.length, 0);
+	assert.equal(heart(shut, outsider), undefined);
+	assert.deepEqual(hearts(merge(d, heart(world(d, false), outsider), false)), [outsider.id]);
 });
 
 test('an update is about the last half of the month that is over when it is due', async () => {
-	const { halfFor, halfName, halfOf } = await import('../src/lib/portal/pulse.ts');
+	const { halfFor, halfOf } = await import('../src/lib/portal/pulse.ts');
 	assert.deepEqual(['2027-01-21', '2027-02-07', '2027-03-07', '2027-01-07'].map(halfFor), ['2027-01-01', '2027-01-16', '2027-02-16', '2026-12-16']);
 	assert.deepEqual(['2026-11-15', '2026-11-16', '2026-11-30'].map(halfOf), ['2026-11-01', '2026-11-16', '2026-11-16']);
-	const year = new Date().getFullYear(), leap = new Date(Date.UTC(year, 2, 0)).getUTCDate();
-	assert.deepEqual([halfName(`${year}-11-01`), halfName(`${year}-11-16`), halfName(`${year}-02-16`)], ['Nov 1–15', 'Nov 16–30', `Feb 16–${leap}`]);
-	assert.equal(halfName('2016-12-16'), 'Dec 16–31, 2016');
 });
 
 test('logged work can be hearted by whoever reads the logbook, and notes in it cannot', () => {
 	const entry = { id: 'work-1', authorId: helper.id, date: '2026-11-20', hours: 1, text: 'Booked a room', at: '2026-11-20T17:00:00.000Z' };
 	const note = { ...entry, id: 'note-1', hours: 0, text: 'joined as a contributor', status: 'joined' };
 	const d = { ...all, projects: all.projects.map(p => (p.id === project.id ? { ...p, log: [note, entry] } : p)) };
-	const fellow = all.people.find(p => p.role === 'fellow');
 	const key = id => `log:${project.id}/${id}`;
 	const heart = (me, on, from = d) => ACTIONS.heart({ d: from, me, uid: ids('n'), now: () => at('2027-01-21').toISOString() }, on);
 	const once = heart(outsider, key('work-1'));
@@ -154,13 +146,11 @@ test('a term’s recap is hearted like an update, and leaves the dates and the f
 	const doc = 'https://docs.google.com/document/d/abcdefghijklmnop/edit';
 	const d = { ...all, projects: all.projects.map(p => (p.id === project.id ? { ...p, pulse: [recap], facts: { ...p.facts, doc } } : p)) };
 	const ctx = me => ({ d, me, uid: ids('n'), now: () => at('2027-01-20').toISOString() });
-	const fellow = all.people.find(p => p.role === 'fellow');
-	assert.equal(pulseName(recap), 'Fall 2026');
+	assert.equal(pulseName(recap), 'Fall 2026 Brief');
 	assert.equal(pulseNow(of(d), at('2027-01-20')).due, '2027-01-21');
 	assert.equal(pulseFeed(d.projects, outsider).length, 0);
-	assert.deepEqual(of(ACTIONS.heartPulse(ctx(fellow), project.id, recap.due)).pulse[0].hearts, [fellow.id]);
+	assert.deepEqual(of(ACTIONS.heartPulse(ctx(outsider), project.id, recap.due)).pulse[0].hearts, [outsider.id]);
 	assert.equal(of(view(d, outsider)).facts.doc, doc);
-	assert.equal(of(view(d, fellow)).facts, undefined, 'the doc goes with the Drive folder');
 	assert.equal(of(ACTIONS.setProjectFacts(ctx(lead), project.id, { doc })).facts.doc, doc);
 	assert.equal(typeof ACTIONS.setProjectFacts(ctx(lead), project.id, { doc: 'https://example.com/document/d/abcdefghijklmnop' }), 'string');
 });

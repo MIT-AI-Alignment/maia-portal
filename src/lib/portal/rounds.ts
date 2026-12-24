@@ -1,15 +1,26 @@
 // Forecasting rounds: a set of questions everyone answers in full by one day, scored in points on one board.
 // Questions are yes or no, a number or a date. Those members ask themselves (no `round`) keep their own
 // board in brier.ts. A round's questions are rows of portal.questions, put there by scripts/portal-round.mjs.
+import { shortDay } from './format.ts';
+import { QUESTIONS } from './rounds/welcome-2027.ts';
+import { scoreChance, scoreRange } from './scoring.ts';
 import type { Ask, Database, Forecast, Person, Question } from './model.ts';
 
-export type Round = { id: string; name: string; closes: string };
-export const ROUNDS: Round[] = [{ id: '2027', name: '2027', closes: '2027-01-07T23:59:00-05:00' }];
+/** `by` is who picked the questions: their id in the portal, and their name for where that id is not on the roster.
+ * `until` is what people are told in place of the day it closes. */
+export type Round = { id: string; name: string; closes: string; until?: string; by?: { id: string; name: string } };
+/** Newest first. Rows of a round that is not listed here (the first draft, '2027') stay in the database and show nowhere. */
+export const ROUNDS: Round[] = [{ id: 'welcome-2027', name: 'Welcome to 2027', closes: '2027-01-15T23:59:00-05:00', until: 'sometime in January (TBA)', by: { id: 'djzhang', name: 'David Zhang' } }];
+
+/** When a round that is still open closes, in words that follow "closes". */
+export const closing = (round: Round) => round.until ?? shortDay(round.closes);
 
 export const settled = (q: Question) => q.outcome !== undefined || q.answer !== undefined;
 /** The questions members ask one at a time, outside any round. */
 export const loose = (questions: Question[]) => questions.filter(q => !q.round);
-export const inRound = (questions: Question[], round: string) => questions.filter(q => q.round === round);
+const ORDER = new Map(QUESTIONS.map((q, i) => [q.id, i]));
+/** A round's questions in the order its file has them. The database keeps the order they were added in. */
+export const inRound = (questions: Question[], round: string) => questions.filter(q => q.round === round).sort((a, b) => (ORDER.get(a.id) ?? 0) - (ORDER.get(b.id) ?? 0));
 
 // --- Values ----------------------------------------------------------------------
 
@@ -51,24 +62,22 @@ export const answerOf = (q: Question) => (q.ask ? (q.answer === undefined ? '' :
 
 // --- Points ----------------------------------------------------------------------
 
-// A yes-or-no answer earns 100 × (1 − Brier). A number or date is given as a low, a best guess and a high, meant
-// as the 10th, 50th and 90th percentiles, and earns 100 less its quantile loss, a proper score: nobody
-// does better by stating a range wider or narrower than they believe. SHARE sets the size of that loss so that
-// knowing nothing about an answer (a range spread over the whole scale) averages what a 50% earns, about 75.
-const LEVELS = [0.1, 0.5, 0.9];
-const SHARE = 1.75;
-
+// The rules are in scoring.ts: 0 for the default, at most 10 a question, and below 0 for being surer than it turned out.
 export function points(q: Question, f: Pick<Forecast, 'p' | 'low' | 'high'>): number {
-	if (!q.ask) return 100 * (1 - (f.p - (q.outcome ? 1 : 0)) ** 2);
-	const answer = placeOf(q.ask, q.answer!);
-	const given = [f.low ?? f.p, f.p, f.high ?? f.p].map(value => placeOf(q.ask, value));
-	const loss = given.reduce((sum, guess, i) => sum + (answer >= guess ? LEVELS[i] * (answer - guess) : (1 - LEVELS[i]) * (guess - answer)), 0) * (2 / 3);
-	return 100 * Math.max(0, 1 - SHARE * loss);
+	if (!q.ask) return scoreChance(f.p, !!q.outcome);
+	const [low, best, high] = [f.low ?? f.p, f.p, f.high ?? f.p].map(value => placeOf(q.ask, value));
+	return scoreRange(low, best, high, placeOf(q.ask, q.answer!));
 }
 
 // --- The board -------------------------------------------------------------------
 
-export type Place = { personId: string; rank: number; points: number; /** Points on each of the round's questions, in order. */ each: (number | undefined)[]; /** Before the latest answers came in. */ before: { rank: number; points: number } };
+export type Place = { personId: string; rank: number; points: number };
+
+/** Everyone who has answered any of the round's questions. */
+export function forecasters(round: string, questions: Question[], forecasts: Forecast[]): string[] {
+	const ids = new Set(inRound(questions, round).map(q => q.id));
+	return [...new Set(forecasts.filter(f => ids.has(f.questionId)).map(f => f.personId))];
+}
 
 /** Who answered every question of the round. Only they are ranked, so everyone on the board faced the same questions. */
 export function entrants(round: string, questions: Question[], forecasts: Forecast[]): string[] {
@@ -78,19 +87,24 @@ export function entrants(round: string, questions: Question[], forecasts: Foreca
 	return ids.size ? [...answered].filter(([, count]) => count === ids.size).map(([id]) => id) : [];
 }
 
-export function roundBoard(round: string, questions: Question[], forecasts: Forecast[]): Place[] {
+/** What each person who answered everything scored in all, once every question has its answer. Points on one question would give
+ * away what someone said on it, and so would a total that grew one question at a time. */
+function totals(round: string, questions: Question[], forecasts: Forecast[]): Map<string, number> {
 	const asked = inRound(questions, round);
-	const latest = asked.filter(settled).map(q => q.resolvedAt ?? '').sort().at(-1);
+	if (!asked.length || !asked.every(settled)) return new Map();
 	const given = new Map(forecasts.map(f => [`${f.questionId} ${f.personId}`, f]));
-	const sum = (list: (number | undefined)[]) => list.reduce<number>((total, value) => total + (value ?? 0), 0);
-	const rows = entrants(round, questions, forecasts).map(personId => {
-		const each = asked.map(q => (settled(q) ? points(q, given.get(`${q.id} ${personId}`)!) : undefined));
-		return { personId, each, points: sum(each), old: sum(each.filter((_, i) => asked[i].resolvedAt !== latest)) };
-	});
+	return new Map(entrants(round, questions, forecasts).map(id => {
+		const rows = asked.map(q => given.get(`${q.id} ${id}`)!);
+		const sum = rows[0].total ?? rows.reduce((all, f, i) => all + points(asked[i], f), 0);
+		return [id, Math.round(sum * 10) / 10];
+	}));
+}
+
+/** The leaderboard. Empty until every question has its answer. */
+export function roundBoard(round: string, questions: Question[], forecasts: Forecast[]): Place[] {
+	const all = [...totals(round, questions, forecasts)];
 	// People level to a tenth of a point share a place.
-	const rankOf = (value: number, all: number[]) => 1 + all.filter(other => Math.round(other * 10) > Math.round(value * 10)).length;
-	const now = rows.map(row => row.points), then = rows.map(row => row.old);
-	return rows.map(({ old, ...row }) => ({ ...row, rank: rankOf(row.points, now), before: { rank: rankOf(old, then), points: old } })).sort((a, b) => a.rank - b.rank || b.points - a.points);
+	return all.map(([personId, points]) => ({ personId, points, rank: 1 + all.filter(([, other]) => other > points).length })).sort((a, b) => a.rank - b.rank);
 }
 
 /** How far someone is with a round that is still open. Nothing once it has closed. */
@@ -101,16 +115,23 @@ export function progress(d: Pick<Database, 'questions' | 'forecasts'>, person: P
 }
 
 /** The one line a round takes on Home until every question is answered, in place of one for each. */
-export function roundsDue(d: Pick<Database, 'questions' | 'forecasts'>, person: Pick<Person, 'id'>, now = new Date()): { at: string; text: string; href: string; action: string }[] {
+export function roundsDue(d: Pick<Database, 'questions' | 'forecasts'>, person: Pick<Person, 'id'>, now = new Date()): { at: string; text: string; note: string; href: string; action: string }[] {
 	return ROUNDS.flatMap(round => {
 		const far = progress(d, person, round, now);
 		if (!far || far.done >= far.total) return [];
-		return [{ at: round.closes, text: `${round.name} forecasts: ${far.done} of ${far.total} answered`, href: '/portal/forum/?tab=forecasts', action: 'Forecast' }];
+		// With no day given out it has none on Home either, and waits at Now.
+		return [{ at: round.until ? '' : round.closes, text: `${round.name}: ${far.done} of ${far.total} answered`, note: `Closes ${closing(round)}`, href: `/portal/forum/?tab=forecasts&set=${round.id}`, action: 'Forecast' }];
 	});
 }
 
-/** Until a round closes nobody is told what others said, only who has answered what. */
-export function sealed(questions: Question[], forecasts: Forecast[], me: string, now = Date.now()): Forecast[] {
-	const open = new Set(questions.filter(q => q.round && Date.parse(q.closes) >= now).map(q => q.id));
-	return forecasts.map(f => (open.has(f.questionId) && f.personId !== me ? { questionId: f.questionId, personId: f.personId, p: 0, at: '', sealed: true } : f));
+/** Nobody is ever sent what someone else said, only that they answered and, once every question has its answer, their total.
+ * `me` is empty for someone looking through another person's account, who is not sent that person's answers either. */
+export function sealed(questions: Question[], forecasts: Forecast[], me: string): Forecast[] {
+	const roundOf = new Map(questions.map(q => [q.id, q.round]));
+	const scores = new Map([...new Set(questions.flatMap(q => q.round ?? []))].map(round => [round, totals(round, questions, forecasts)]));
+	return forecasts.map(f => {
+		if (f.personId === me) return f;
+		const total = scores.get(roundOf.get(f.questionId) ?? '')?.get(f.personId);
+		return { questionId: f.questionId, personId: f.personId, p: 0, at: '', sealed: true, ...(total === undefined ? {} : { total }) };
+	});
 }

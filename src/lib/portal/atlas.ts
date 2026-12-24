@@ -4,7 +4,8 @@
 //
 // Two kinds of reminder:
 //  - the day before: an AISF session you facilitate, cover or attend, and a member meeting you
-//    signed up for (or, with no sign-ups, every active member);
+//    signed up for (or, with no sign-ups and no topics, every active member). A meeting with topics is
+//    announced to the active members who picked one of them (Person.interests), with where to register, while Topics is on in Admin > Features;
 //  - what the portal is waiting on you for (notices.ts): the weekly form, logging project hours,
 //    requests to review, one-on-ones. New projects are left for a channel post;
 //  - a session that needs cover, to the other facilitators who could take it; that someone took it, to whoever
@@ -16,7 +17,7 @@
 //  - to add their photos to MAIA's drive, to the people who ran an event, once it is over;
 //  - a facilitator's fellows who applied for membership and are waiting on their feedback: one list, at most once a day,
 //    when an application has come in since the last one;
-//  - news: a membership application approved, being added to a project, a fellow placed in a cohort;
+//  - news: being added to a project, a fellow placed in a cohort;
 //  - the week's note for exec, on Monday: applications and proposals waiting, sessions without cover, new members.
 // Where one press can settle a reminder (I can run it, I'll cover it, Mark myself inactive, Accept), its button
 // carries what to do (`do`), and Slack does it without opening the portal.
@@ -26,7 +27,10 @@
 import { WEEKS, WEEK_TOPICS, attended, movement, sessionOf } from './aisf.ts';
 import { running } from './activity.ts';
 import { isMeeting, seesMeetings } from './meetings.ts';
+import { featureOn } from './features.ts';
+import { TOPICS } from './topics.ts';
 import { organizersOf, photoFolder, seats, sectionPlace, signupOf, takesPhotos } from './events.ts';
+import { insider } from './opening.ts';
 import { notices, type Deed } from './notices.ts';
 import { can, directsAisf, isExample, type Database, type NoticeKind, type Person, type PortalEvent } from './model.ts';
 
@@ -72,6 +76,8 @@ const listed = (ids: string[]) => {
 	const all = rest ? [...shown, `${rest} ${rest === 1 ? 'other' : 'others'}`] : shown;
 	return all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}` : all[0] ?? '';
 };
+/** "a", "a and b", "a, b and c". */
+const list = (words: string[]) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}` : words[0] ?? '');
 /** A reminder's words with each person written out by `name`. */
 export const named = (words: string, name: (id: string) => string) => words.replace(/@\[([^\]]+)\]/g, (_, id) => name(id));
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -93,7 +99,7 @@ const weekOf = (now: Date) => Math.floor(now.getTime() / (7 * DAY));
 
 /** `seen` gives what one person may see (the server's view.ts), so their to-do list is worked out, and worded,
  * from only that. `calendar` is the events on MAIA's public calendar, which are not in the database. */
-export function reminders(d: Database, now = new Date(), seen: (person: Person) => Database = () => d, sent: ReadonlySet<string> = new Set(), calendar: PortalEvent[] = []): Reminder[] {
+export function reminders(d: Database, now = new Date(), seen: (person: Person) => Database = () => d, sent: ReadonlySet<string> = new Set(), calendar: PortalEvent[] = [], byInterest = featureOn(d, 'topics')): Reminder[] {
 	const people = new Map(d.people.filter(p => !isExample(p.id)).map(p => [p.id, p]));
 	const out: Reminder[] = [];
 	const add = (person: Person | undefined, reminder: Omit<Reminder, 'personId'>) => {
@@ -300,20 +306,14 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 		});
 	}
 
-	// News. A membership application approved, to the applicant.
-	for (const application of d.membership) {
-		const person = application.personId ? people.get(application.personId) : undefined;
-		if (application.status !== 'approved' || !person) continue;
-		add(person, {
-			key: `member:${application.id}`, news: true, kind: 'requests', href: '/portal/', action: 'Open the portal',
-			text: 'Your membership application is approved. Congratulations!'
-		});
-	}
+	// News.
 	// Added to a project by its leads.
 	for (const project of d.projects) {
 		if (project.status !== 'active' || project.tool || isExample(project.id)) continue;
 		for (const id of project.contributorIds) {
 			if (id === project.proposedBy) continue;
+			// The page it opens is for organizers and exec (opening.ts).
+			if (!insider(people.get(id))) continue;
 			add(people.get(id), {
 				key: `joined:${project.id}:${id}`, news: true, kind: 'requests', href: `/portal/projects/${project.id}/`, action: 'Open project',
 				text: `You are now on ${project.name}${project.leadIds.length ? `, led by ${listed(project.leadIds)}` : ''}.`
@@ -325,7 +325,7 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 	for (const project of d.projects) {
 		if (project.status !== 'active' || isExample(project.id)) continue;
 		for (const entry of project.log) {
-			if (!entry.id.startsWith('quiet-') || !project.inactiveIds.includes(entry.authorId)) continue;
+			if (!entry.id.startsWith('quiet-') || !project.inactiveIds.includes(entry.authorId) || !insider(people.get(entry.authorId))) continue;
 			add(people.get(entry.authorId), {
 				key: `quiet:${entry.id}`, news: true, kind: 'projectUpdate', href: `/portal/projects/${project.id}/`, action: 'Mark myself active',
 				do: { name: 'setProjectActive', args: [project.id, true], done: `You are active on ${project.name} again.` },
@@ -386,12 +386,29 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 	for (const event of d.events) {
 		if (!isMeeting(event) || !soon(event.start)) continue;
 		const signedUp = [...new Set([...(event.signups ?? []).map(s => s.personId), ...(d.rsvps[event.id] ?? [])])];
-		const invited = signedUp.length ? signedUp : d.people.filter(p => seesMeetings(p)).map(p => p.id);
+		const topics = byInterest ? event.topics ?? [] : [];
+		const when = day(new Date(event.start)) === day(now) ? 'today' : 'tomorrow';
+		const place = event.location || [...new Set((event.sections ?? []).map(sectionPlace))].join(' or ');
+		const where = place.startsWith('MAIA office') ? `the ${place}` : place;
+		// With topics, those who picked one hear about it, and whoever added it is reminded; otherwise everyone is.
+		const host = d.people.find(p => p.id === event.createdBy && seesMeetings(p));
+		const invited = signedUp.length ? signedUp : topics.length ? (host ? [host.id] : []) : d.people.filter(p => seesMeetings(p)).map(p => p.id);
+		if (topics.length) for (const person of d.people) {
+			const picked = topics.filter(id => person.interests?.includes(id));
+			if (!picked.length || !seesMeetings(person) || invited.includes(person.id)) continue;
+			const said = (ids: typeof topics) => list(ids.map(id => TOPICS[id].label.toLowerCase()));
+			const readings = (event.readings ?? []).map(item => item.title);
+			add(person, {
+				key: `meeting:${event.id}:${person.id}`, kind: 'sessions', href: event.url ?? '/portal/meetings/', action: 'Register here',
+				text: `There’s a member meeting about ${said(topics)} ${when}, ${at(event.start)}! Join us${where ? ` at ${where}` : ''}${readings.length ? ` to talk about ${list(readings)}` : ''}.`,
+				note: `“${event.title}”. You picked ${said(picked)} on your Account page, where you can change your topics.`
+			});
+		}
 		for (const id of invited) {
 			const others = signedUp.filter(other => other !== id);
 			add(people.get(id), {
 				key: `meeting:${event.id}:${id}`, kind: 'sessions', href: '/portal/meetings/', action: 'Open meeting',
-				text: `Member meeting tomorrow: ${event.title}, ${at(event.start)}${event.location ? ` at ${event.location}` : ''}.`,
+				text: `Member meeting ${when}: ${event.title}, ${at(event.start)}${where ? ` at ${where}` : ''}.`,
 				note: !signedUp.length ? undefined
 					: signedUp.includes(id) ? (others.length ? `You are signed up with ${listed(others)}.` : 'You are the only one signed up so far.')
 					: `${count(signedUp.length, 'person').replace('persons', 'people')} signed up: ${listed(signedUp)}.`
@@ -400,10 +417,11 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 	}
 
 	// What the portal is waiting on each person for. A new project is news for everyone at once, so it belongs
-	// in one post in a channel rather than a message to each person; Atlas leaves it out.
+	// in one post in a channel rather than a message to each person; Atlas leaves it out. A heart on a thank-you
+	// is not worth a message either: it waits on the portal.
 	for (const person of people.values()) {
 		for (const notice of notices(seen(person), person, now)) {
-			if (notice.kind === 'newProject') continue;
+			if (notice.kind === 'newProject' || notice.kind === 'hearted') continue;
 			// The week's form and marking attendance are asked for once the session is over (the form an hour
 			// after), not from the start of the week.
 			const [what, ...rest] = (notice.ask ?? '').split(':');

@@ -16,6 +16,8 @@
 	export let placeholder = 'Choose';
 	export let multiple = false;
 	export let searchable = false;
+	/** What goes between several choices on the closed button. */
+	export let joiner = ', ';
 	export let small = false;
 	/** Extra class on the button, for colouring by the chosen value. */
 	export let tone = '';
@@ -31,7 +33,7 @@
 	$: chosen = Array.isArray(value) ? value : [value];
 	$: shown = query.trim() ? options.filter(o => o.label.toLowerCase().includes(query.trim().toLowerCase())) : options;
 	$: picked = options.filter(o => chosen.includes(o.value));
-	$: text = picked.length ? picked.map(o => o.label).join(', ') : placeholder;
+	$: text = picked.length ? picked.map(o => o.label).join(joiner) : placeholder;
 	$: face = !multiple && picked[0]?.personId ? picked[0] : undefined;
 
 	function position() {

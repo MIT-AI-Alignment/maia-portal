@@ -1,21 +1,29 @@
 // What Atlas may read in Airtable: MAIA People and MAIA Operations 2026-27, for exec, in a direct message or exec's
 // own channels (ask.ts). It only ever reads, and only these two bases, whatever else the portal's key can open.
 // The server's side, with the key, is server/portal/airtable.ts; `Get` stands for it here.
+import { CURRENT } from './roleRows.ts';
+
+/** `tables` has each table's id, so Atlas can link to the table itself when the key may not read the layout. */
 export const BASES = {
-	people: { id: 'appsXTn00J4MHSPWb', name: 'MAIA People', tables: ['People', 'Involvement', 'Prospects', 'History'] },
-	operations: { id: 'app1M6JuPzwIFSo00', name: 'MAIA Operations 2026-27', tables: ['Membership Applications', 'Member Check-ins', 'Reimbursements', 'AISF Referrals', 'Membership Referrals', 'Conference Travel Requests'] }
+	people: { id: 'appsXTn00J4MHSPWb', name: 'MAIA People', tables: { People: 'tblNp7yj8b90SOEXk', Prospects: 'tblxNhGmooRhl4Bkg', History: 'tblJkAJFjLUfOyBLt', 'Match review': 'tblvIDGuN4T9sM8s5', Papers: 'tblgCIPsSDJKFDXb1' } },
+	operations: { id: 'app1M6JuPzwIFSo00', name: 'MAIA Operations 2026-27', tables: {
+		'Membership Applications': 'tblwEYXTh6rv378Ga', 'Member Check-ins': 'tblfa5mouDg0ujCqn', Reimbursements: 'tblS6qESExhgA4G0R', 'AISF Referrals': 'tblXb1EOPIgBc4sQd', 'Membership Referrals': 'tblRMRjTyw8IwFF3C', 'Conference Travel Requests': 'tblTc4KXdZDKwzJIz',
+		'AISF Fellow Referrals': 'tblNtZYNyU0WOytqR', 'Organizing Interest': 'tblvxmv3CfqofmBeh', 'Portal Support': 'tblLe6zTPDwPW3oS1'
+	} }
 } as const;
 export type Base = keyof typeof BASES;
 /** Asks Airtable for an address under /v0/. Throws when it refuses. */
 export type Get = (base: Base, path: string, params: [string, string][]) => Promise<unknown>;
 
 type Field = { name: string; type?: string };
-type Table = { name: string; id?: string; fields: Field[] };
+type Table = { name: string; id: string; fields: Field[] };
 export const WAYS = ['contains', 'is', 'before', 'after', 'empty', 'filled'] as const;
 export type Asked = { base: Base; table?: string; where?: { field: string; how: (typeof WAYS)[number]; value?: string }[]; fields?: string[]; count_by?: string };
 
 /** Kept from everyone, exec included: how someone is paid, and feedback that may be anonymous (David decides on that). */
 const TABLES_HELD = /feedback|payroll/i;
+/** MAIA People's old role table, which nothing writes to since History took it over (roleRows.ts): its answers would be out of date. */
+const OLD = 'tblJ6u9Y7XQgLeXni';
 const HELD = /payroll|salary|\bpay rate|bank|routing|account number|pay ?pal|venmo|zelle|password|\bssn\b|social security|passport/i;
 /** Said in a direct message only. */
 const PERSONAL = /phone|dietary|allerg|home address/i;
@@ -31,14 +39,14 @@ type Page = { records: { fields: Record<string, unknown> }[]; offset?: string };
 async function tablesOf(get: Get, base: Base): Promise<Table[]> {
 	try {
 		const { tables } = (await get(base, `meta/bases/${BASES[base].id}/tables`, [])) as { tables: Table[] };
-		return tables.filter(table => !TABLES_HELD.test(table.name));
+		return tables.filter(table => !TABLES_HELD.test(table.name) && table.id !== OLD);
 	} catch {
-		return BASES[base].tables.map(name => ({ name, fields: [] }));
+		return Object.entries(BASES[base].tables).map(([name, id]) => ({ name, id, fields: [] }));
 	}
 }
 async function fieldsOf(get: Get, base: Base, table: Table): Promise<Field[]> {
 	if (table.fields.length) return table.fields;
-	const { records } = (await get(base, `${BASES[base].id}/${encodeURIComponent(table.name)}`, SHOWN)) as Page;
+	const { records } = (await get(base, `${BASES[base].id}/${encodeURIComponent(table.id)}`, SHOWN)) as Page;
 	return [...new Set(records.flatMap(row => Object.keys(row.fields)))].map(name => ({ name }));
 }
 
@@ -67,6 +75,8 @@ export async function readAirtable(get: Get, asked: Asked, dm: boolean, now = ()
 		if (how === 'before' || how === 'after') return `IS_${how.toUpperCase()}(${cell}, ${quoted(value)})`;
 		return how === 'is' ? `LOWER(${cell} & '') = ${quoted(value.toLowerCase())}` : `FIND(${quoted(value.toLowerCase())}, LOWER(${cell} & ''))`;
 	});
+	// A row that a later one replaced is no longer true, so it is only given when asked for.
+	if (table.id === BASES.people.tables.History && !used.some(name => plain(name) === 'replaced by')) tests.push(CURRENT);
 	// A list shows the fields asked for. Without any, everything of a few rows, and the first fields of many.
 	const wanted = (asked.fields ?? []).map(name => known(name)!);
 	const by = asked.count_by && known(asked.count_by);
@@ -76,13 +86,13 @@ export async function readAirtable(get: Get, asked: Asked, dm: boolean, now = ()
 	let offset: string | undefined, whole = true;
 	const until = now() + 25_000;
 	for (let page = 0; ; page++) {
-		const got = (await get(asked.base, `${base.id}/${encodeURIComponent(table.id ?? table.name)}`, [...params, ...(offset ? [['offset', offset] as [string, string]] : [])])) as Page;
+		const got = (await get(asked.base, `${base.id}/${encodeURIComponent(table.id)}`, [...params, ...(offset ? [['offset', offset] as [string, string]] : [])])) as Page;
 		rows.push(...got.records);
 		offset = got.offset;
 		if (!offset) break;
 		if (page + 1 >= PAGES || now() > until) { whole = false; break; }
 	}
-	const lines = [`${table.name} in ${base.name}: ${whole ? '' : 'more than '}${rows.length} ${rows.length === 1 ? 'row' : 'rows'}${tests.length ? ' match' : ''}.`];
+	const lines = [`${table.name} in ${base.name}: ${whole ? '' : 'more than '}${rows.length} ${rows.length === 1 ? 'row' : 'rows'}${asked.where?.length ? ' match' : ''}.`];
 	if (!rows.length) return `${lines[0]} Say what you looked for and where.`;
 	if (by) {
 		const counts = new Map<string, number>();
@@ -96,6 +106,6 @@ export async function readAirtable(get: Get, asked: Asked, dm: boolean, now = ()
 		if (rows.length > ROWS) lines.push(`${rows.length - ROWS} more are not listed. Narrow it with where, or use count_by.`);
 	}
 	if (!asked.fields?.length) lines.push(`Fields: ${open.map(field => field.name).join(', ')}.`);
-	lines.push(`Table: https://airtable.com/${base.id}${table.id ? `/${table.id}` : ''}`);
+	lines.push(`Table: https://airtable.com/${base.id}/${table.id}`);
 	return cut(lines.join('\n'), 20_000);
 }

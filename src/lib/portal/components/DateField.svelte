@@ -120,12 +120,12 @@
 	.picker { width: 260px; padding: 10px; gap: 6px; }
 	.bar { display: flex; align-items: center; justify-content: space-between; padding: 0 2px 4px; }
 	.bar strong { font-size: 14px; font-weight: 600; }
-	.step { width: 28px; height: 28px; border-radius: 6px; color: var(--maia-muted); font-size: 11px; }
+	.step { width: 28px; height: 28px; border-radius: var(--p-radius); color: var(--maia-muted); font-size: 11px; }
 	.step:hover:not(:disabled) { background: var(--p-hover); color: var(--maia-ink); }
 	.step:disabled { opacity: 0.35; cursor: default; }
 	.grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
 	.head span { text-align: center; font-size: 11px; color: var(--maia-muted); padding-bottom: 2px; }
-	.day { height: 32px; border-radius: 6px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--maia-ink); transition: background-color 120ms ease, color 120ms ease; }
+	.day { height: 32px; border-radius: var(--p-radius); font-size: 13px; font-variant-numeric: tabular-nums; color: var(--maia-ink); transition: background-color 120ms ease, color 120ms ease; }
 	.day:hover:not(:disabled) { background: var(--p-hover); }
 	.day.out { color: var(--maia-muted); }
 	.day.today { box-shadow: inset 0 0 0 1px var(--maia-accent); }

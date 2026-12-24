@@ -11,14 +11,15 @@ import { ACTIONS, type Ctx } from './actions.ts';
 import { activity } from './activity.ts';
 import { WEEKS, attended, undecidedApplications } from './aisf.ts';
 import { clock, day, dayKey, longDay, shortDay, when, WEEKDAYS } from './format.ts';
+import { EXEC_ATLAS } from './execNotes.ts';
 import { FORMS } from './forms.ts';
-import { rank } from './history.ts';
+import { rank, shortTerm } from './history.ts';
 import { decided } from './memberApps.ts';
 import { ROLES, can, currentWeek, directsAisf, isExample, slackUrl, roleLabel, standing, type Database, type Feedback, type Person, type PortalEvent, type Project } from './model.ts';
 import { PORTAL_FORMS } from './portalForms.ts';
-import { canSeeProject, leadsProject, onProject } from './projects.ts';
+import { areaOf, automatic, canSeeProject, channelsOf, leadsProject, onProject } from './projects.ts';
 import { hasPulse, pulseName, pulseNow, pulses } from './pulse.ts';
-import { notOpen } from './opening.ts';
+import { eventsOpen, formOpenOutside, notOpen } from './opening.ts';
 import { stageOf } from './reviewStage.ts';
 import { overTime, semesterName, type Asked } from './atlasHistory.ts';
 import { admin, aisfApplications, aisfFellows, aisfRatings, eventPeople, forum, hours, meetups, memberMeetings, profile, recentActivity, type Ask, type Extra } from './atlasPages.ts';
@@ -30,12 +31,15 @@ export type Channel = { id: string; name?: string; private?: boolean; dm?: boole
 /** Who Atlas answers for now: exec. Anyone else's message gets no reply. */
 export const answered = (person: Person | undefined) => !!person && can(person.role, 'approvals');
 
-/** Where a question was asked, as what may be said there. Exec's channel is a private one named exec or exec-…;
+/** Exec's own channels in Slack, by id: #exec-atlas, #exec-fall-26 and #exec-sp27. A new one is added here. */
+export const EXEC_CHANNELS: readonly string[] = [EXEC_ATLAS, 'C0BSKQU248H', 'C0CUR5ZB3FT'];
+
+/** Where a question was asked, as what may be said there. Exec's channel is a private one in EXEC_CHANNELS;
  * asked by anyone who is not exec, it counts as any other channel. */
 export function scopeOf(all: Database, person: Person | undefined, channel: Channel): Scope {
 	if (channel.dm) return { kind: 'own' };
-	if (person && channel.private && /^exec(-|$)/.test(channel.name ?? '') && can(person.role, 'approvals')) return { kind: 'exec' };
-	const linked = all.projects.filter(p => p.status === 'active' && !isExample(p.id) && (p.facts?.slackId ? p.facts.slackId === channel.id : !!channel.name && p.facts?.slack === channel.name));
+	if (person && channel.private && EXEC_CHANNELS.includes(channel.id) && can(person.role, 'approvals')) return { kind: 'exec' };
+	const linked = all.projects.filter(p => p.status === 'active' && !isExample(p.id) && channelsOf(p).some(one => (one.id ? one.id === channel.id : !!channel.name && one.name === channel.name)));
 	return person && linked.length ? { kind: 'project', ids: linked.map(p => p.id), open: !channel.private } : { kind: 'public' };
 }
 
@@ -61,7 +65,9 @@ export function narrow(d: Database, person: Person, scope: Scope): Database {
 		// Pages for the leads alone stay out of the channel, and so do links for organizers. A public channel gets neither pages nor links.
 		pages: scope.open ? [] : p.pages.filter(page => !page.leadsOnly),
 		links: scope.open ? [] : p.links.filter(link => !link.organizersOnly),
-		requestIds: [], facts: p.facts && { slack: p.facts.slack, slackId: p.facts.slackId, ...(scope.open ? {} : { drive: p.facts.drive }) }
+		requestIds: [], facts: p.facts && { slack: p.facts.slack, slackId: p.facts.slackId, ...(scope.open ? {} : { drive: p.facts.drive }) },
+		// Updates are for organizers, so a public channel gets none of them.
+		...(scope.open ? { updates: undefined, parts: p.parts?.map(({ drive: _drive, ...part }) => part) } : {})
 	}));
 	const on = new Set(projects.flatMap(p => [...p.leadIds, ...p.contributorIds, ...p.log.map(entry => entry.authorId)]));
 	const events = scope.open ? none.events : d.events.filter(e => e.audience === 'everyone' || (scope.ids.includes(e.projectId ?? '') && e.audience !== 'exec'));
@@ -73,11 +79,11 @@ export function narrow(d: Database, person: Person, scope: Scope): Database {
 /** The portal's forms and what each asks for, for anyone. Read from the forms themselves, so it is always current. */
 export const formLines = (origin: string) => FORMS.map(form => {
 	const url = form.url.startsWith('/') ? `${origin}${form.url}` : form.url;
-	const asks = PORTAL_FORMS[form.url.match(/^\/portal\/forms\/([\w-]+)\/$/)?.[1] ?? '']?.fields.filter(field => !field.guest).map(field => {
+	const asks = PORTAL_FORMS[form.id]?.fields.filter(field => !field.guest).map(field => {
 		const options = field.options && field.options.length <= 6 ? ` (${field.options.join(' / ')})` : '';
 		return `${field.label}${options}${field.optional ? ' [optional]' : ''}`;
 	});
-	return `- ${form.label}: ${form.about}. ${form.members ? 'For members, organizers and exec.' : 'For anyone in the portal.'} ${url}${asks?.length ? `\n  It asks for: ${asks.join('; ')}` : ''}`;
+	return `- ${form.label}: ${form.about}. ${!formOpenOutside(form.id) ? 'For organizers and exec for now. It is not open to anyone else yet.' : form.members ? 'For members, organizers and exec.' : 'For anyone in the portal.'} ${url}${asks?.length ? `\n  It asks for: ${asks.join('; ')}` : ''}`;
 }).join('\n');
 
 const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
@@ -105,7 +111,7 @@ function membership(d: Database, person: Person, scope: Scope, origin: string, w
 	const cohort = (id?: string) => d.people.find(p => p.id === id)?.cohortId;
 	if (wanted?.trim()) {
 		const m = pick(list, wanted, 'applicant');
-		if (typeof m === 'string') return m;
+		if (typeof m === 'string') return exec ? m : `${m} Nobody is shown their own application or how it stands: exec email every decision.`;
 		const lines = [`${m.name}: applied ${shortDay(m.at)}, ${m.status === 'pending' ? 'awaiting a decision' : m.status === 'approved' ? 'accepted' : 'not accepted'}.`];
 		if (exec) {
 			lines.push(`Review status: ${stageOf(m)}. Decision: ${m.airtable?.final ?? 'none'}. Decision email: ${m.airtable?.emailedAt ? `sent ${shortDay(m.airtable.emailedAt)}` : 'not sent'}.`);
@@ -117,7 +123,7 @@ function membership(d: Database, person: Person, scope: Scope, origin: string, w
 		const held = m.airtable;
 		if (held?.year || held?.major || held?.school) lines.push(`Studies: ${[held.school, held.year, held.major].filter(Boolean).join(', ')}.`);
 		if (held?.interests?.length) lines.push(`Said: ${held.interests.map(([asked, said]) => `${asked}: ${said}`).join('; ')}.`);
-		if (held?.past?.length) lines.push(`Before: ${held.past.map(p => `${p.what} ${p.when}${p.note ? ` (${p.note})` : ''}`).join('; ')}.`);
+		if (held?.past?.length) lines.push(`Before: ${held.past.map(p => `${p.what} ${shortTerm(p.when)}${p.note ? ` (${p.note})` : ''}`).join('; ')}.`);
 		if (held?.notes) lines.push(`Shared notes: ${cut(held.notes, 800)}`);
 		if (held?.interview) lines.push(`Interview notes: ${cut(held.interview, 1200)}`);
 		if (m.ai) lines.push(`AI-writing check (Pangram): ${m.ai.label}, ${Math.round(m.ai.ai * 100)}% AI-written, ${Math.round(m.ai.assisted * 100)}% AI-assisted. The check can be wrong.`);
@@ -126,12 +132,10 @@ function membership(d: Database, person: Person, scope: Scope, origin: string, w
 		return lines.join('\n');
 	}
 	if (!exec) {
-		const own = list.find(m => m.personId === person.id);
-		const fellows = list.filter(m => m.personId !== person.id);
 		return [
-			'The asker is not exec, so they can only see their own application and those of fellows in a cohort they facilitate.',
-			own ? `Their own application: ${own.status === 'pending' ? 'awaiting a decision' : own.status === 'approved' ? 'accepted' : 'not accepted'}.` : 'They have no application of their own on record.',
-			...(fellows.length ? [`Their fellows' applications: ${fellows.map(m => `${m.name} (${m.status === 'pending' ? (m.context?.length ? 'feedback given, awaiting exec' : 'waiting on their feedback') : m.status === 'approved' ? 'accepted' : 'not accepted'})`).join('; ')}. ${origin}/portal/membership/?tab=fellows`] : [])
+			'The asker is not exec, so they can only see the applications of fellows in a cohort they facilitate.',
+			'If they ask about their own membership application: the portal and Atlas do not show anyone their own application or how it stands. Exec email every decision, and questions go to exec@mitaialignment.org.',
+			...(list.length ? [`Their fellows' applications: ${list.map(m => `${m.name} (${m.status === 'pending' ? (m.context?.length ? 'feedback given, awaiting exec' : 'waiting on their feedback') : m.status === 'approved' ? 'accepted' : 'not accepted'})`).join('; ')}. ${origin}/portal/membership/?tab=fellows`] : [])
 		].join('\n');
 	}
 	const pending = list.filter(m => m.status === 'pending');
@@ -189,7 +193,7 @@ function projects(d: Database, person: Person, scope: Scope, origin: string, wan
 	const live = d.projects.filter(p => p.status === 'active' || (p.status === 'proposed' && canSeeProject(p, person)));
 	const url = (p: Project) => `${origin}/portal/projects/${p.id}/`;
 	if (!wanted?.trim() && live.length !== 1) return live.length ? live.map(p =>
-		`${p.name}${p.status === 'proposed' ? ' (proposed, waiting for exec)' : ''}: ${cut(p.summary, 160)} Leads: ${p.leadIds.map(name).join(', ') || 'none'}. ${p.contributorIds.length} others on it.${hasPulse(p) && pulseNow(p, now).late ? ` Its ${pulseNow(p, now).due} update is late.` : ''} ${url(p)}`).join('\n') : 'No projects can be seen from here.';
+		`${p.name}${p.status === 'proposed' ? ' (proposed, waiting for exec)' : ''}: ${cut(p.summary, 160)} Leads: ${p.leadIds.map(name).join(', ') || 'none'}. ${p.contributorIds.length} others on it.${hasPulse(p) && pulseNow(p, now).late ? ` Its ${pulseNow(p, now).due} Biweekly Brief is late.` : ''} ${url(p)}`).join('\n') : 'No projects can be seen from here.';
 	const p = wanted?.trim() ? pick(live, wanted, 'project') : live[0];
 	if (typeof p === 'string') return p;
 	const entries = activity(d, p, now);
@@ -200,16 +204,20 @@ function projects(d: Database, person: Person, scope: Scope, origin: string, wan
 	const each = (some: Map<string, number>) => [...some].filter(([, n]) => n).sort((a, b) => b[1] - a[1]).map(([id, n]) => `${name(id)} ${n}`).join(', ');
 	const lines = [
 		`${p.name}: ${p.summary}`, `Page: ${url(p)}`,
-		`Leads: ${p.leadIds.map(name).join(', ') || 'none'}. Contributors: ${p.contributorIds.map(name).join(', ') || 'none'}.${p.inactiveIds.length ? ` Marked inactive: ${p.inactiveIds.map(name).join(', ')}.` : ''}`,
-		...(p.facts?.slack ? [`Slack: #${p.facts.slack}${p.facts.slackId ? ` ${slackUrl(p.facts.slackId)}` : ''}`] : []),
+		`Leads: ${p.leadIds.map(name).join(', ') || 'none'}. Contributors: ${p.contributorIds.map(name).join(', ') || 'none'}.${(p.parts ?? []).map(part => ` ${part.name}: ${part.personIds.map(name).join(', ') || 'nobody'}.`).join('')}${p.inactiveIds.length ? ` Marked inactive: ${p.inactiveIds.map(name).join(', ')}.` : ''}`,
+		...channelsOf(p).map(channel => { const part = p.parts?.find(one => one.slack === channel); return `Slack${part ? `, for ${part.name.toLowerCase()}` : ''}: #${channel.name}${channel.id ? ` ${slackUrl(channel.id)}` : ''}`; }),
+		...(p.tool === 'aisf' ? ['Every AISF session run is counted on its own, three hours each. Nobody logs those.'] : []),
 		...(p.facts?.drive ? [`Drive folder: ${p.facts.drive}`] : []),
-		...(p.facts?.doc ? [`Google Doc with its updates, open to comments: ${p.facts.doc}`] : []),
+		...(p.facts?.doc ? [`Briefs and Updates, the Google Doc: ${p.facts.doc}`] : []),
+		...(p.facts?.plan ? [`Planning Doc: ${p.facts.plan}`] : []),
+		...(p.parts ?? []).flatMap(part => (part.drive ? [`Drive folder for ${part.name.toLowerCase()}: ${part.drive}`] : [])),
 		...(p.links.length ? [`Links: ${p.links.map(link => `${link.label} ${link.url}`).join('; ')}`] : []),
 		...(scope.kind !== 'project' && leadsProject(p, person) && p.requestIds.length ? [`Asked to join: ${p.requestIds.map(name).join(', ')}`] : []),
 		`Hours logged since the project started: ${each(total) || 'none'}.`,
 		...(byTerm.size > 1 ? [`Hours by term: ${[...byTerm].map(([term, some]) => `${term}: ${each(some)}`).join('; ')}.`] : []),
-		...(hasPulse(p) ? [`Project update, the summary due on the 7th and 21st: ${pulseNow(p, now).late ? `the one due ${pulseNow(p, now).due} is late` : `the next is due ${pulseNow(p, now).due}${pulseNow(p, now).written ? ', already written' : ''}`}.`] : []),
-		...pulses(p).slice(0, 6).map(one => `- ${one.term ? `${one.term} recap` : `Update for ${pulseName(one)}, ${name(one.by)}`}: ${cut(one.text, 600)}`),
+		...(hasPulse(p) ? [`Biweekly Brief, the summary due on the 7th and 21st: ${pulseNow(p, now).late ? `the one due ${pulseNow(p, now).due} is late` : `the next is due ${pulseNow(p, now).due}${pulseNow(p, now).written ? ', already written' : ''}`}.`] : []),
+		...pulses(p).slice(0, 6).map(one => `- ${one.term ? pulseName(one) : `Brief due ${pulseName(one)}`}${one.by ? `, ${name(one.by)}` : ''}: ${cut(one.text, 600)}`),
+		...(p.updates?.length ? ['Updates, newest first:', ...p.updates.slice(0, 10).map(one => `- ${dayKey(one.at)}, ${name(one.by)}${one.part ? `, ${areaOf(p, one.part)?.name.toLowerCase() ?? ''}` : ''}: ${cut(one.text, 400)}`)] : []),
 		...remarks(d, d.feedback.filter(f => f.projectId === p.id), 'Feedback'),
 		'Latest activity:', ...entries.slice(0, 15).map(entry => `- [entry ${entry.id}] ${entry.date}, ${name(entry.authorId)}${entry.hours ? `, ${entry.hours} h` : ''}: ${cut(entry.text, 200)}`)
 	];
@@ -223,7 +231,7 @@ function projects(d: Database, person: Person, scope: Scope, origin: string, wan
 /** People by name, role or title, and in full when a name fits only a few. */
 function people(ask: Ask): string {
 	const { d, person, origin, name: wanted = '' } = ask;
-	if (notOpen(person.role, '/portal/people/')) return 'The directory is not open to them yet.';
+	if (notOpen(person, '/portal/people/')) return 'The directory is not open to them yet.';
 	if (!d.people.length) return 'The directory is not looked up in this channel. Ask in a direct message.';
 	const roster = d.people.filter(p => !isExample(p.id) && !p.unlisted && !p.name.includes('@'));
 	const query = wanted.trim().toLowerCase();
@@ -257,7 +265,7 @@ function events(d: Database, person: Person, origin: string, past: boolean, aske
 	return [
 		...(list.length > 30 ? [`${list.length} in all, 30 listed.`] : []),
 		list.slice(0, 30).map(e => eventLine(d, e) + came(e)).join('\n') || 'None.', ...only, ...said,
-		...(oldest ? [`Events on record go back to ${longDay(oldest)}.`] : []), `All events: ${origin}/portal/events/`
+		...(oldest ? [`Events on record go back to ${longDay(oldest)}.`] : []), ...(eventsOpen(person) ? [`All events: ${origin}/portal/events/`] : [])
 	].join('\n');
 }
 
@@ -383,7 +391,7 @@ function work(full: Database, d: Database, person: Person, asked: Change, now: D
 	switch (asked.change) {
 		case 'log_hours': {
 			if (!onProject(p, person.id) && !leadsProject(p, person)) return `They are not on ${p.name}, so they can't log hours there. They can ask to join it.`;
-			if (p.tool === 'aisf') return 'AISF facilitation hours are counted by the portal: three hours to whoever ran each session, a cover included. Preparing and debriefing are not logged on top. Say so in a sentence. If they say they covered a session, look up aisf_fellows to see whether the cover is marked, and if it is not, link Attendance to mark it.';
+			if (automatic(p)) return 'AISF facilitation hours are counted by the portal: three hours to whoever ran each session, a cover included. Preparing and debriefing are not logged on top. Say so in a sentence. If they say they covered a session, look up aisf_fellows to see whether the cover is marked, and if it is not, link Attendance to mark it.';
 			const kept = entry(asked.hours, asked.date ?? today, asked.text);
 			if (typeof kept === 'string') return kept;
 			return { name: 'logUpdate', args: [p.id, kept], summary: `Log ${span(kept.hours)} on ${p.name} for ${day(kept.date)}: ${kept.text}`, done: `Logged ${span(kept.hours)} on ${p.name}.`, then: page(p) };

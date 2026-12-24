@@ -6,21 +6,23 @@
 //
 // [MAIA] Events needs nothing. For [MAIA] Organizers (ORGANIZERS):
 //   PORTAL_CALENDAR_<NAME>_ID   the calendar's id, for the "add to my calendar" link
-//   PORTAL_CALENDAR_<NAME>_ICS  its "secret address in iCal format", so the portal can
-//                               read the events; without it only the link is shown
+//   PORTAL_CALENDAR_<NAME>_ICS  its "secret address in iCal format", needed only if the calendar
+//                               is private: a public one is read at its public address
 import { env } from '$env/dynamic/private';
 import { CONFIG } from '$lib/config';
 import { eventLink } from '$lib/eventSources';
 import { can, type Audience, type Capability, type PortalEvent, type Role } from '$lib/portal/model';
+import { besidePublic } from '$lib/portal/series';
 import { readCalendarEvents } from '$lib/server/calendar';
 import { waitUntil } from './later';
 
 export type CalendarLink = { key: string; name: string; who: string; addUrl: string; shown: boolean };
 
 const PUBLIC_ID = decodeURIComponent(CONFIG.events.calendarIcalLink.split('/ical/')[1].split('/')[0]);
+const publicAddress = (id?: string) => (id ? `https://calendar.google.com/calendar/ical/${encodeURIComponent(id)}/public/basic.ics` : undefined);
 const list = (): { key: string; name: string; who: string; audience: Audience; needs?: Capability; id?: string; ics?: string }[] => [
 	{ key: 'public', name: '[MAIA] Events', who: 'Open to everyone', audience: 'everyone', id: PUBLIC_ID, ics: CONFIG.events.calendarIcalLink },
-	{ key: 'organizers', name: '[MAIA] Organizers', who: 'Organizers', audience: 'organizers', needs: 'organizerEvents', id: env.PORTAL_CALENDAR_ORGANIZERS_ID, ics: env.PORTAL_CALENDAR_ORGANIZERS_ICS }
+	{ key: 'organizers', name: '[MAIA] Organizers', who: 'Organizers', audience: 'organizers', needs: 'organizerEvents', id: env.PORTAL_CALENDAR_ORGANIZERS_ID, ics: env.PORTAL_CALENDAR_ORGANIZERS_ICS || publicAddress(env.PORTAL_CALENDAR_ORGANIZERS_ID) }
 ];
 
 const MEMBERS_ONLY = /^\s*members[ -]only\s*[:\-–]\s*/i;
@@ -70,13 +72,14 @@ async function events(fetch: typeof globalThis.fetch, key: string, ics: string, 
 }
 
 /** The calendars and events for someone with this role; signed out, the public one only. Events go back 45 days, or
- * with `past` as far as the calendars do. */
+ * with `past` as far as the calendars do. [MAIA] Organizers gives only what is ahead. */
 export async function calendarsFor(fetch: typeof globalThis.fetch, role: Role | null, past = false) {
 	const since = past ? '' : new Date(Date.now() - 45 * 864e5).toISOString();
 	const mine = list().filter(calendar => !calendar.needs || (role && can(role, calendar.needs)));
 	const read = await Promise.all(mine.map(calendar => (calendar.ics ? events(fetch, calendar.key, calendar.ics, calendar.audience) : { events: [], failed: false })));
+	const open = read.flatMap((result, i) => (mine[i].key === 'public' ? result.events : []));
 	return {
-		calendar: read.flatMap(result => result.events).filter(event => event.start >= since.slice(0, event.start.length)).filter(event => event.audience !== 'members' || (role && can(role, 'memberEvents'))),
+		calendar: read.flatMap((result, i) => (mine[i].key === 'public' ? result.events : besidePublic(result.events, open))).filter(event => event.start >= since.slice(0, event.start.length)).filter(event => event.audience !== 'members' || (role && can(role, 'memberEvents'))),
 		calendarFailed: read.some(result => result.failed),
 		calendars: mine.filter(calendar => calendar.id).map((calendar): CalendarLink => ({
 			key: calendar.key, name: calendar.name, who: calendar.who, shown: !!calendar.ics,

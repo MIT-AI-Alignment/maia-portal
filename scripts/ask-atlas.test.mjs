@@ -22,7 +22,7 @@ project.pages = [...project.pages, { id: 'pl', title: 'Leads only', kind: 'notes
 const on = all.people.find(p => p.id === project.contributorIds[0]);
 
 const DM = { id: 'D1', dm: true };
-const EXEC = { id: 'G1', name: 'exec-fall-26', private: true };
+const EXEC = { id: 'C0BSKQU248H', name: 'exec-fall-26', private: true };
 const TEAM = { id: 'C0000TEAM', name: 'team-one', private: true };
 const GENERAL = { id: 'C2', name: 'general', private: false };
 const ask = (person, channel, what, name) => {
@@ -46,7 +46,7 @@ test('where a question is asked decides what may be said', () => {
 	assert.equal(scopeOf(all, exec, EXEC).kind, 'exec');
 	assert.equal(scopeOf(all, fellow, EXEC).kind, 'public', 'only exec get exec answers in the exec channel');
 	assert.equal(scopeOf(all, exec, { ...EXEC, private: false }).kind, 'public', 'a public channel is never exec');
-	assert.equal(scopeOf(all, exec, { ...EXEC, name: 'executive-fans' }).kind, 'public');
+	assert.equal(scopeOf(all, exec, { ...EXEC, id: 'G1' }).kind, 'public', 'a channel is known by its id, not its name');
 	assert.deepEqual(scopeOf(all, exec, TEAM), { kind: 'project', ids: [project.id], open: false });
 	assert.equal(scopeOf(all, exec, GENERAL).kind, 'public');
 	assert.equal(scopeOf(all, undefined, TEAM).kind, 'public');
@@ -167,8 +167,8 @@ test('days, weeks, months and terms each hold what fell in them', () => {
 	assert.deepEqual([weeks.labels[0], weeks.labels[1], weeks.labels.at(-1)], ['Aug 24', 'Aug 31', 'Nov 23']);
 	assert.deepEqual([weeks.series[0].values[0], weeks.series[0].values[1], weeks.series[0].values.at(-1), weeks.open], [1, 2, 2, true]);
 	assert.deepEqual(count({ by: 'month' }).series[0].values, [2, 1, 0, 2]);
-	assert.deepEqual(count({ by: 'term' }), { by: 'term', labels: ["FA'26"], series: [{ name: 'Applications', values: [5] }], first: '2026-08-24', open: true });
-	assert.deepEqual(count({ by: 'term' }, new Date('2027-09-10T17:00:00Z')).labels, ["FA'26", "IAP'27", "SP'27", "SU'27", "FA'27"]);
+	assert.deepEqual(count({ by: 'term' }), { by: 'term', labels: ["FA26"], series: [{ name: 'Applications', values: [5] }], first: '2026-08-24', open: true });
+	assert.deepEqual(count({ by: 'term' }, new Date('2027-09-10T17:00:00Z')).labels, ["FA26", "IAP27", "SP27", "SU27", "FA27"]);
 	assert.deepEqual(count({ from: '2026-11-22', to: '2026-11-24' }).series[0].values, [0, 1, 1]);
 	assert.equal(count({ by: 'day' }).by, 'week', 'more days than fit are made weeks');
 });
@@ -289,7 +289,7 @@ test('what is personal stays in a direct message, and what is for exec stays wit
 	assert.doesNotMatch(look(exec, EXEC, 'admin'), /Halal/);
 	assert.match(look(facilitator, DM, 'admin'), /for exec and Operations/);
 	assert.match(look(facilitator, DM, 'aisf_applications'), /for its directors/);
-	assert.match(look(fellow, DM, 'forum'), /not open to them yet[\s\S]*2027 round/);
+	assert.match(look(fellow, DM, 'forum'), /not open yet[\s\S]*Welcome to 2027, a forecast set/);
 	assert.doesNotMatch(look(fellow, DM, 'forum'), /Posts:|Polls:|Forecasts members asked/);
 	assert.match(look(fellow, DM, 'people'), /not open/);
 });

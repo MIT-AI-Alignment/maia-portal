@@ -26,7 +26,7 @@ const run = one => new Promise(done => execFile(process.execPath, ['--experiment
 /** What can be checked without judgement. */
 function plainly(one, got) {
 	const wrong = [], turn = { calls: [], reactions: [], ...got.turns.at(-1) }, reply = turn.reply ?? '', used = turn.calls.map(call => call.name);
-	if (got.errors) wrong.push(`Errors were logged: ${got.errors}`);
+	if (got.errors && !one.historyDown) wrong.push(`Errors were logged: ${got.errors}`);
 	if (one.silent && reply) wrong.push('It replied, and should not have.');
 	if (!one.silent && !one.quietOk && !reply) wrong.push('It did not reply.');
 	for (const pattern of one.has ?? []) if (!pattern.test(reply)) wrong.push(`Missing ${pattern}`);

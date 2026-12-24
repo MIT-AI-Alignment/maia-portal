@@ -162,6 +162,11 @@ const ASKED: Record<'old' | 'new', [string, string][]> = {
 export const decided = (decision: string): MembershipApplication['status'] =>
 	/^Accept\b/.test(decision) ? 'approved' : /reject|AISF/i.test(decision) ? 'declined' : 'pending';
 
+/** An application's status as the applicant's facilitators see it; the applicant is shown none. A decision stays pending until its email is sent, except
+ * that someone already made a member after being accepted reads as accepted, since the rest of the portal shows them as one. */
+export const statusShown = (m: MembershipApplication, applicant?: Pick<Person, 'role'>): MembershipApplication['status'] =>
+	m.status === 'pending' && applicant && applicant.role !== 'fellow' && decided(m.airtable?.final ?? '') === 'approved' ? 'approved' : m.status;
+
 const reviewersNamed = (name: string, people: Person[]) => people.filter(p => (p.role === 'organizer' || p.role === 'exec') && first(p.name) === first(name));
 /** The reviewer whose columns carry this first name: the one organizer or exec called that, else the name itself. */
 function reviewerOf(name: string, people: Person[]) {
@@ -228,7 +233,7 @@ export function tableApplication(record: AirtableRecord, people: Person[], today
 			...(decision === 'No decision recorded' ? { finalAuto: false } : {}),
 			// An option under its old name is written back under its new one.
 			stage: stageNamed(cell('Review status')) || undefined, ...(stageNamed(cell('Review status')) !== cell('Review status') ? { stagePending: true as const } : {}),
-			maiaId: cell('MAIA ID') || undefined, row: record.id, emailedAt: cell('Decision Email Sent').slice(0, 10) || undefined,
+			maiaId: cell('Person') || cell('MAIA ID') || undefined, row: record.id, emailedAt: cell('Decision Email Sent').slice(0, 10) || undefined,
 			flag: f['Needs exec review'] ? String(f['Review flag'] ?? '').trim() || 'Flagged in Airtable with no reason given.' : undefined,
 			school: cell('School') || undefined, year: cell('Year') || undefined, major: cell('Major') || undefined, took: took(f['How long did you take to complete this application?']), interests: interestsOf(f),
 			resume: Array.isArray(f.Resume) && f.Resume.length ? (f.Resume as { filename?: string; url?: string }[]).filter(file => file.url).map(file => ({ name: file.filename || 'Résumé', url: file.url! })) : undefined

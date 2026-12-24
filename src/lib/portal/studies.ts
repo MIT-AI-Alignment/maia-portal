@@ -38,6 +38,9 @@ export function studyFields(year: string, gradYear?: number | null, gradTerm?: '
 /** A `year` as the profile lists write it: "Bachelors 2029", from before, is "Bachelor's 2029". */
 export const plainYear = (year: string) => year.replace(/^(Bachelor|Master)s\b/, "$1's");
 
+/** A `year` that answers degree and class year: a bachelor's, master's or MEng with no year does not. */
+export const yearGiven = (year: string) => !!year.trim() && !/^(bachelor\S*|master\S*|meng)$/i.test(year.trim());
+
 /** The class in a portal `year`, for undergraduates: "2029" from "Bachelor's 2029". */
 export const classOf = (year: string) => year.match(/^bachelor\S* (20\d\d)$/i)?.[1] ?? '';
 

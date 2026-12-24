@@ -2,7 +2,7 @@
 // and send back their view of the result.
 import { error, json } from '@sveltejs/kit';
 import { configured, sql } from '$lib/server/portal/db';
-import { sessionPerson } from '$lib/server/portal/session';
+import { signedIn, viewingAs } from '$lib/server/portal/session';
 import { Refused, perform } from '$lib/server/portal/act';
 import { runAtlas } from '$lib/server/portal/atlas';
 import { waitUntil } from '$lib/server/portal/later';
@@ -18,12 +18,14 @@ import { heldTags, newer } from '$lib/server/portal/reply';
 // or a seat that opened reaches people in seconds, not at the next scheduled run. So do changes that settle what
 // Atlas asked of the person themselves (the last line): their Slack messages and Home tab show it done at once.
 const PROMPT = new Set(['requestCover', 'coverSession', 'answerSession', 'setAway', 'registerSection', 'requestMakeup', 'cancelMakeup', 'reviewSwitch', 'setRegister',
-	'reviewMembership', 'askToJoin', 'reviewJoin', 'setProjectRole', 'proposeProject', 'reviewProject', 'thank', 'bookMeeting', 'proposeTime', 'respondMeeting', 'runPairing',
+	'reviewMembership', 'askToJoin', 'reviewJoin', 'setProjectRole', 'setProjectParts', 'proposeProject', 'reviewProject', 'thank', 'bookMeeting', 'proposeTime', 'respondMeeting', 'runPairing',
 	'logUpdate', 'savePulse', 'setProjectActive', 'leaveProject', 'submitWeeklyForm', 'giveContext', 'weighIn', 'decideMembership', 'markEvent', 'checkIn', 'toggleCheckin']);
 
 export async function POST({ request, cookies }) {
 	if (!configured()) error(404);
-	const personId = await sessionPerson(cookies);
+	const own = await signedIn(cookies);
+	const as = await viewingAs(cookies, own);
+	const personId = as ?? own;
 	if (!personId) error(401, 'Sign in again');
 
 	const raw = await request.text();
@@ -42,7 +44,7 @@ export async function POST({ request, cookies }) {
 		const [person] = await sql()<{ role: Role }[]>`select role from portal.people where id = ${personId}`;
 		args[0] = { event: (await calendarEvent(isExample(personId) ? null : person?.role ?? null, id)) ?? { id } };
 	}
-	const { state, changed } = await perform(personId, name, args, nonce).catch(refused);
+	const { state, changed } = await perform(personId, name, args, nonce, !!as).catch(refused);
 	if (changed && PROMPT.has(name) && !isExample(personId)) waitUntil(runAtlas({ send: true }).catch(problem => console.error('Atlas run after a change failed', problem)));
 	// A heart on something Atlas posted about also shows on its message.
 	const on = name === 'heart' ? args[0] : name === 'heartPulse' ? updateKey(String(args[0]), String(args[1])) : undefined;

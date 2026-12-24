@@ -11,7 +11,7 @@
 	import { asking } from '../confirm';
 	import { can, TERM } from '../model';
 	import { activity, hours, lastWeeks, weekly } from '../activity';
-	import { contactOf } from '../projects';
+	import { channelsOf, contactOf } from '../projects';
 	import { shortTerm } from '../history';
 	import { WEEKDAYS, ago, clock, dayKey } from '../format';
 	import ProfileBody from './ProfileBody.svelte';
@@ -118,7 +118,7 @@
 				<dl>
 					{#if project.leadIds.length}<div><dt>{project.leadIds.length === 1 ? 'Lead' : 'Leads'}</dt><dd>{[contactOf(project), ...project.leadIds.filter(id => id !== contactOf(project))].map(id => name(id ?? '')).join(', ')}</dd></div>{/if}
 					<div><dt>People</dt><dd>{project.leadIds.length + project.contributorIds.length}</dd></div>
-					{#if project.facts?.slack}<div><dt>Slack</dt><dd><SlackLink name={project.facts.slack} id={project.facts.slackId} /></dd></div>{/if}
+					{#if channelsOf(project).length}<div><dt>Slack</dt><dd>{#each channelsOf(project) as channel, i}{i ? ', ' : ''}<SlackLink name={channel.name} id={channel.id} />{/each}</dd></div>{/if}
 					{#if entries.length}<div><dt>Last logged</dt><dd>{name(entries[0].authorId).split(' ')[0]}: {entries[0].text} <span class="p-muted">{ago(entries[0].at)}</span></dd></div>{/if}
 				</dl>
 				<div class="foot"><Spark values={weekly(entries, weeks)} label="Hours logged" /><span class="p-num">{hours(entries)} h</span></div>
@@ -140,16 +140,16 @@
 <style>
 	/* Glass over the page. It ignores the pointer, so it can never get in the way of a click. */
 	.p-peek {
-		position: fixed; z-index: 70; padding: 14px 16px; border-radius: 12px; pointer-events: none; font-size: 14px;
+		position: fixed; z-index: 70; padding: 14px 16px; border-radius: var(--p-radius); pointer-events: none; font-size: 14px;
 		border: 1px solid var(--maia-border);
 		background: color-mix(in srgb, var(--maia-card) 80%, transparent); backdrop-filter: blur(20px) saturate(1.7); -webkit-backdrop-filter: blur(20px) saturate(1.7);
 		box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 20%, transparent), 0 10px 30px rgba(0, 0, 0, 0.2);
 		transform-origin: 24px 0;
 	}
 	.p-peek.above { transform-origin: 24px 100%; }
-	.head { display: flex; align-items: flex-start; gap: 10px; }
+	.head { display: flex; align-items: center; gap: 10px; }
 	.grow { flex: 1; min-width: 0; line-height: 1.35; }
-	.mark { color: var(--maia-accent); font-size: 15px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 7px; background: color-mix(in srgb, var(--maia-accent) 12%, transparent); flex: none; }
+	.mark { color: var(--maia-accent); font-size: 15px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--p-radius); background: color-mix(in srgb, var(--maia-accent) 12%, transparent); flex: none; }
 	.text { margin: 10px 0 0; line-height: 1.5; color: color-mix(in srgb, var(--maia-ink) 82%, transparent); }
 	.clamp { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 	dl { margin: 10px 0 0; display: flex; flex-direction: column; gap: 5px; }

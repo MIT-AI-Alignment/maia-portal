@@ -11,37 +11,44 @@
 	// One project. Opening it shows its Overview (description, Slack channel, Drive folder, links and notes)
 	// at the top, where leads edit the name, description and links, then its people, a place to log activity and the
 	// stream of it. Its other pages are listed under the project in the sidebar; ?page=<id> opens one.
+	import { browser } from '$app/environment';
 	import { goto } from '$app/navigation';
-	import { ranIn } from '$lib/portal/history';
+	import { ranIn, semesters } from '$lib/portal/history';
 	import PageView from './PageView.svelte';
 	import { page } from '$app/stores';
 	import Select from '$lib/portal/components/Select.svelte';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
+	import SlackLink from '$lib/portal/components/SlackLink.svelte';
 	import {
 		askToJoin, db, editLogEntry, leaveProject, logUpdate, me, peopleById, removeLogEntry,
-		reviewJoin, setProjectActive, setProjectContact, setProjectFacts, setProjectRole, updatePage, updateProject
+		reviewJoin, setProjectActive, setProjectContact, setPartChannel, setProjectFacts, setProjectParts, setProjectRole, updatePage, updateProject
 	} from '$lib/portal/store';
 	import { pickPeople } from '$lib/portal/pickPeople';
 	import { confirm } from '$lib/portal/confirm';
 	import { runsAisf } from '$lib/portal/aisf';
 	import { PROJECT_FACTS, can, runsOperations, slackId, slackUrl, type LogEntry } from '$lib/portal/model';
 	import { SESSION_HOURS, activity } from '$lib/portal/activity';
-	import { HELP_OPEN, ICON_COLUMNS, PROJECT_ICONS, asksLeads, automatic, canSeeProject, contactOf, editsEntry, heartOf, helpForm, leadsProject, listsProject, mayHelp, onProject, otherPages, overviewOf, pagesFor } from '$lib/portal/projects';
+	import { ICON_COLUMNS, MAIN_AREA, PROJECT_ICONS, MOVED, areasOf, automatic, canSeeProject, channelsOf, contactOf, editsEntry, heartOf, leadsProject, onProject, otherPages, overviewOf, pagesFor, placeLine } from '$lib/portal/projects';
 	import { dayKey, shortDay } from '$lib/portal/format';
 	import Heart from '$lib/portal/components/Heart.svelte';
+	import ProjectUpdates from '$lib/portal/components/ProjectUpdates.svelte';
 	import ProjectStatus from '$lib/portal/components/ProjectStatus.svelte';
 	import { hasPulse } from '$lib/portal/pulse';
+	import { postsUpdates } from '$lib/portal/updates';
 	import FeedbackBox from '$lib/portal/components/FeedbackBox.svelte';
+	import { feedbackCount } from '$lib/portal/feedback';
 	import FoodList from '$lib/portal/components/FoodList.svelte';
 	import { fromHtml } from '$lib/portal/rich';
 
 	const today = dayKey(new Date());
 
 	$: person = $me!;
+	$: said = feedbackCount($db, person, { projectId: project?.id ?? '' });
 	$: project = $db.projects.find(p => p.id === $page.params.id);
-	// Everyone sees what a live project is, who is on it and its updates; `inside` is the rest (hours, activity, pages, links).
-	$: visible = !!project && listsProject(project, person);
-	$: inside = !!project && canSeeProject(project, person);
+	// A project folded into another opens there, on the same page of it.
+	$: if (browser && !project && MOVED[$page.params.id ?? '']) goto(`/portal/projects/${MOVED[$page.params.id ?? '']}/${$page.url.search}${$page.url.hash}`, { replaceState: true });
+	// Organizers and exec only (opening.ts).
+	$: visible = !!project && canSeeProject(project, person);
 	$: stepped = !!project?.inactiveIds.includes(person.id);
 	// Under the name: only what is out of the ordinary, an archived or undecided project, or that you are inactive on it.
 	$: headNote = project ? [project.status === 'closed' ? 'Archived' : project.status === 'active' ? '' : project.status === 'proposed' ? 'Proposed' : 'Declined', stepped ? (project.status === 'active' ? 'You are inactive' : 'you are inactive') : ''].filter(Boolean).join(', ') : '';
@@ -61,7 +68,6 @@
 	].map(member => ({ ...member, inactive: project!.inactiveIds.includes(member.id) }))
 		.sort((a, b) => Number(a.inactive) - Number(b.inactive) || PLACES.indexOf(a.place) - PLACES.indexOf(b.place) || name(a.id).localeCompare(name(b.id))) : [];
 	const PLACES = ['lead', 'contributor'];
-	const PLACE: Record<string, string> = { lead: 'Lead', contributor: 'Contributor' };
 	let all = false;
 	$: stream = all ? entries : entries.slice(0, 30);
 	// A date from another year carries the year, and the date column widens to hold it.
@@ -69,9 +75,9 @@
 
 	// Every page this person may see, Overview included (the leads' settings list them all);
 	// the Overview is shown at the top of the project, the others open on their own.
-	$: pages = project && inside ? pagesFor(project, person) : [];
+	$: pages = project && visible ? pagesFor(project, person) : [];
 	$: overview = project ? pages.find(item => item === overviewOf(project!)) : undefined;
-	$: others = project && inside ? otherPages(project, person) : [];
+	$: others = project && visible ? otherPages(project, person) : [];
 	$: current = others.find(item => item.id === $page.url.searchParams.get('page'));
 	// A program kept as a project (Doing Good in the Age of AGI) has an Operations tab with its food, for the Operations title and exec.
 	$: operates = !!project && project.tool === 'activity' && runsOperations(person);
@@ -104,9 +110,10 @@
 	// The point of contact, marked among the people.
 	$: contact = project ? contactOf(project) : undefined;
 	// The Slack channel (a link once its id is known) and the Drive folder, each shown only when a lead has filled it in.
-	$: shownFacts = (Object.keys(PROJECT_FACTS) as (keyof typeof PROJECT_FACTS)[])
-		.map(key => ({ label: PROJECT_FACTS[key], value: project?.facts?.[key] ? (key === 'slack' ? '#' + project.facts[key] : 'Open folder') : '', href: key === 'drive' ? project?.facts?.drive : project?.facts?.slackId ? slackUrl(project.facts.slackId) : undefined }))
-		.filter(fact => inside && fact.value);
+	// A project with roles can have a channel for each as well.
+	$: channels = project && visible ? channelsOf(project) : [];
+	$: areas = project && visible ? areasOf(project) : [];
+	$: folder = visible ? project?.facts?.drive : undefined;
 	// Bumped when a change is cancelled, so the dropdown goes back to what is stored.
 	let redo = 0;
 	async function archive() {
@@ -137,10 +144,11 @@
 	// The Overview's one Edit button: leads edit the name, description, notes, Slack channel, Drive folder and
 	// symbol together and save them with one button; contributors edit the notes alone.
 	let editingAbout = false;
-	let about = { name: '', summary: '', notes: '', slack: '', slackId: '', drive: '', doc: '', ran: '' };
+	type Channels = Record<string, { name: string; link: string; drive: string }>;
+	let about = { name: '', summary: '', notes: '', slack: '', slackId: '', drive: '', doc: '', plan: '', ran: '', parts: {} as Channels };
 	let factsProblem = '';
 	let aboutFor = '';
-	$: stored = project ? { name: project.name, summary: project.summary, notes: overview?.body ?? '', slack: project.facts?.slack ?? '', slackId: project.facts?.slackId ? slackUrl(project.facts.slackId) : '', drive: project.facts?.drive ?? '', doc: project.facts?.doc ?? '', ran: project.facts?.ran ?? '' } : { name: '', summary: '', notes: '', slack: '', slackId: '', drive: '', doc: '', ran: '' };
+	$: stored = project ? { name: project.name, summary: project.summary, notes: overview?.body ?? '', slack: project.facts?.slack ?? '', slackId: project.facts?.slackId ? slackUrl(project.facts.slackId) : '', drive: project.facts?.drive ?? '', doc: project.facts?.doc ?? '', plan: project.facts?.plan ?? '', ran: project.facts?.ran ?? '', parts: Object.fromEntries((project.parts ?? []).map(part => [part.id, { name: part.slack?.name ?? '', link: part.slack?.id ? slackUrl(part.slack.id) : '', drive: part.drive ?? '' }])) as Channels } : { name: '', summary: '', notes: '', slack: '', slackId: '', drive: '', doc: '', plan: '', ran: '', parts: {} as Channels };
 	// Pasting a channel's link fills in its name: from a channel the portal already knows
 	// (a cohort's, another project's), otherwise from Slack. Only if neither knows it is the name asked for.
 	$: channel = slackId(about.slackId);
@@ -148,15 +156,21 @@
 	let looking = false;
 	$: known = [
 		...$db.cohorts.flatMap(c => [c.channels?.cohort, c.channels?.facilitators]),
-		...$db.projects.map(p => (p.facts?.slackId && p.facts.slack ? { id: p.facts.slackId, name: p.facts.slack } : undefined))
+		...$db.projects.flatMap(channelsOf)
 	].filter(item => !!item?.id && !!item.name) as { id: string; name: string }[];
+	const nameOf = async (id: string): Promise<string> => known.find(item => item.id === id)?.name
+		?? (await fetch(`/portal/api/slack-channel/?id=${id}`).then(r => (r.ok ? r.json() : { name: '' })).catch(() => ({ name: '' }))).name ?? '';
+	async function lookUpPart(part: string) {
+		const id = slackId(about.parts[part].link);
+		const found = id ? await nameOf(id) : '';
+		if (about.parts[part] && slackId(about.parts[part].link) === id) about.parts[part].name = found;
+	}
 	async function lookUp() {
 		const id = slackId(about.slackId);
 		if (!id) return void (named = '');
 		if (id === slackId(stored.slackId) && stored.slack) return void ((about.slack = stored.slack), (named = id));
-		const local = known.find(item => item.id === id)?.name;
-		looking = !local;
-		const found = local ?? (await fetch(`/portal/api/slack-channel/?id=${id}`).then(r => (r.ok ? r.json() : { name: '' })).catch(() => ({ name: '' }))).name;
+		looking = !known.some(item => item.id === id);
+		const found = await nameOf(id);
 		looking = false;
 		if (slackId(about.slackId) !== id) return;
 		about.slack = found ?? '';
@@ -165,11 +179,15 @@
 	$: if (project && channel && !named && stored.slack && channel === slackId(stored.slackId)) named = channel;
 	$: if (project && aboutFor !== project.id + JSON.stringify(stored)) {
 		aboutFor = project.id + JSON.stringify(stored);
-		about = { ...stored };
+		about = structuredClone(stored);
 	}
 	$: dirty = JSON.stringify(about) !== JSON.stringify(stored);
 	function saveAbout() {
-		factsProblem = setProjectFacts(project!.id, { slack: channel || !about.slackId ? about.slack : '', slackId: about.slackId, drive: about.drive, doc: about.doc, ran: about.ran }) ?? '';
+		factsProblem = setProjectFacts(project!.id, { slack: channel || !about.slackId ? about.slack : '', slackId: about.slackId, drive: about.drive, doc: about.doc, plan: about.plan, ran: about.ran }) ?? '';
+		for (const part of parts) {
+			const { name, link, drive } = about.parts[part.id];
+			if (!factsProblem && (name !== stored.parts[part.id].name || link !== stored.parts[part.id].link || drive !== stored.parts[part.id].drive)) factsProblem = setPartChannel(project!.id, part.id, { name, link, drive }) ?? '';
+		}
 		if (factsProblem) return;
 		updateProject(project!.id, { name: about.name, summary: about.summary });
 		if (overview && about.notes !== (overview.body ?? '')) updatePage(project!.id, overview.id, { body: about.notes });
@@ -191,7 +209,7 @@
 		about.notes = box.value;
 	}
 	function cancelAbout() {
-		about = { ...stored };
+		about = structuredClone(stored);
 		factsProblem = '';
 		picking = false;
 		editingAbout = false;
@@ -204,6 +222,15 @@
 			setProjectContact(project!.id, id);
 			redo += 1; // the dropdown goes back to showing Lead
 		} else problem = setProjectRole(project!.id, id, value === 'remove' ? null : (value as 'lead' | 'contributor')) ?? '';
+	}
+	// On a project with roles, the dropdown ticks as many as someone holds. A lead does what every role does, so theirs says only Lead;
+	// the roles they held before are kept for when they stop leading. The last entries act on the person instead.
+	$: parts = project?.parts ?? [];
+	$: inParts = (id: string) => parts.filter(part => part.personIds.includes(id)).map(part => part.id);
+	$: held = (id: string) => (project!.leadIds.includes(id) ? ['lead'] : inParts(id));
+	function setHeld(id: string, value: string[]) {
+		if (value.includes('contact') || value.includes('remove')) role(id, value.includes('remove') ? 'remove' : 'contact');
+		else setProjectParts(project!.id, id, project!.leadIds.includes(id) ? inParts(id) : value);
 	}
 	const ROLES = [{ value: 'lead', label: 'Lead' }, { value: 'contributor', label: 'Contributor' }, { value: 'remove', label: 'Remove from project' }];
 	const CONTACT = { value: 'contact', label: 'Make point of contact' };
@@ -218,7 +245,7 @@
 		<div class="p-head">
 			<div>
 				<h1><i class="{project.icon} mark" aria-hidden="true"></i>{#if current}<a href="/portal/projects/{project.id}/" title="Open the project’s people and activity">{project.name}</a>{:else}{project.name}{/if}<PageHelp /></h1>
-				{#if headNote}<p class="p-muted">{headNote}</p>{/if}
+				{#if headNote || semesters(project)}<p class="p-muted">{[semesters(project), headNote].filter(Boolean).join('. ')}</p>{/if}
 			</div>
 			<div class="buttons">
 				{#if lead && project.status === 'active'}<button type="button" class="p-btn" title="Add a session to the calendar and send everyone on {project.name} an invite" on:click={() => eventForm.set({ session: project.id })}><i class="fa-solid fa-calendar-plus" aria-hidden="true"></i>Add session</button>{/if}
@@ -233,9 +260,7 @@
 				{:else if lead && project.status === 'active'}
 					<button title="Archive the project for everyone. Its activity is kept. You are asked to confirm." type="button" class="p-btn danger" on:click={archive}><i class="fa-solid fa-box-archive" aria-hidden="true"></i>Archive project</button>
 				{/if}
-				{#if !mine && mayHelp(person) && !asksLeads(person) && HELP_OPEN && project.status === 'active'}
-					<a class="p-btn primary" href={helpForm(project)} title="Tell exec you want to help with {project.name}">Help with this project</a>
-				{:else if !mine && inside && (asksLeads(person) || !mayHelp(person)) && project.status === 'active'}
+				{#if !mine && project.status === 'active'}
 					{#if asked}
 						<button title="Take back your request to join" type="button" class="p-btn" aria-pressed="true" on:click={() => askToJoin(project.id)}>Withdraw request</button>
 					{:else}
@@ -274,17 +299,29 @@
 								<label class="p-field"><span>Description</span><textarea class="p-input" bind:value={about.summary} required></textarea></label>
 								{#if overview}<label class="p-field"><span>Notes</span><textarea class="p-input notes" bind:value={about.notes} on:paste={pasteNotes} title="Shown under the description. Formatting pasted from a document is kept."></textarea></label>{/if}
 								<label class="p-field"><span>Slack channel</span>
-									<input class="p-input" bind:value={about.slackId} maxlength="300" placeholder="Paste the channel’s link" title="In Slack, open the channel and choose Copy link, then paste it here. People added to the project are added to the channel." on:input={lookUp} />
+									<input class="p-input" bind:value={about.slackId} maxlength="300" placeholder="Paste the channel’s link" title="In Slack, open the channel and choose Copy link, then paste it here. {parts.length ? 'The project’s leads' : 'People added to the project'} are added to the channel." on:input={lookUp} />
 								</label>
 								{#if channel && named === channel && about.slack}
 									<p class="p-small p-muted found">#{about.slack}</p>
 								{:else if (channel && !looking) || (!channel && about.slack)}
 									<label class="p-field"><span>Channel name</span><input class="p-input" bind:value={about.slack} maxlength="90" title="The channel’s name as Slack shows it, for example aisf-facilitators" /></label>
 								{/if}
+								{#each parts as part (part.id)}
+									<label class="p-field"><span>{part.name} Slack channel</span>
+										<input class="p-input" bind:value={about.parts[part.id].link} maxlength="300" placeholder="Paste the channel’s link" title="People given the {part.name} role, and the project’s leads, are added to this channel." on:input={() => lookUpPart(part.id)} />
+									</label>
+									{#if known.some(item => item.id === slackId(about.parts[part.id].link) && item.name === about.parts[part.id].name)}
+										<p class="p-small p-muted found">#{about.parts[part.id].name}</p>
+									{:else if slackId(about.parts[part.id].link)}
+										<label class="p-field"><span>{part.name} channel name</span><input class="p-input" bind:value={about.parts[part.id].name} maxlength="90" title="The channel’s name as Slack shows it. Filled in from the link when the portal can read the channel." /></label>
+									{/if}
+								{/each}
 								<label class="p-field"><span>Google Drive folder</span><input class="p-input" type="url" bind:value={about.drive} maxlength="300" placeholder="Paste the folder’s address" title="The address of the project’s Drive folder, linked from the Overview." /></label>
-								<label class="p-field"><span>Google Doc for updates</span><input class="p-input" type="url" bind:value={about.doc} maxlength="300" placeholder="Paste the doc’s address" title="Where people comment on the project’s updates. Linked from each update for everyone who gets the Drive folder." /></label>
-								{#if project.status === 'closed'}<label class="p-field"><span>Semester it ran in</span><input class="p-input" bind:value={about.ran} maxlength="60" placeholder={ranIn(project, activity($db, project)) || 'FA’25, SP’26'} title="Shown beside the project under Archived. Left empty, it is worked out from the activity logged." /></label>{/if}
-								<div class="auto" title="When someone is added to the project they are added to the Slack channel. Leaving the project does not take them out of it.">
+								{#each parts as part (part.id)}<label class="p-field"><span>{part.name} Drive folder</span><input class="p-input" type="url" bind:value={about.parts[part.id].drive} maxlength="300" placeholder="Paste the folder’s address" title="The subfolder for this role, linked from the Overview." /></label>{/each}
+								<label class="p-field"><span>Briefs and Updates doc</span><input class="p-input" type="url" bind:value={about.doc} maxlength="300" placeholder="Paste the doc’s address" title="The Google Doc Atlas copies this project’s briefs and updates into. Share it with Atlas as an Editor." /></label>
+								<label class="p-field"><span>Planning Doc</span><input class="p-input" type="url" bind:value={about.plan} maxlength="300" placeholder="Paste the doc’s address" title="The Google Doc the team plans in, linked from the Overview." /></label>
+								<label class="p-field"><span>{project.status === 'closed' ? 'Semester it ran in' : 'Semesters'}</span><input class="p-input" bind:value={about.ran} maxlength="60" placeholder={(project.status === 'closed' && ranIn(project, activity($db, project))) || 'FA25, SP26'} title={project.status === 'closed' ? 'Shown beside the project under Archived. Left empty, it is worked out from the activity logged.' : 'Shown beside the project’s name. Leave it empty for a project that runs all year.'} /></label>
+								<div class="auto" title="When someone is added to the project{parts.length ? ' or given a role' : ''} they are added to {parts.length ? 'the channels of their roles, and leads to all of them' : 'the Slack channel'}. Leaving the project does not take them out.">
 									<span class="p-small p-muted">Added automatically</span>
 									<span class="p-tag" class:on={links.slack}>Slack {links.slack ? 'connected' : 'not connected'}</span>
 								</div>
@@ -313,10 +350,14 @@
 							{#key overview.id}<PageView bare bind:writing={writingOverview} {project} page={overview} edit={mine || lead} {lead} onRemoved={() => undefined} />{/key}
 						{/if}
 						<!-- Where the project talks and keeps its files, and its own links, under the text. -->
-						{#if !editingAbout && (shownFacts.length || (inside && project.links.length))}
+						{#if !editingAbout && (channels.length || folder || project.facts?.doc || project.facts?.plan || project.links.length)}
 							<dl class="facts">
-								{#each shownFacts as fact}<div><dt>{fact.label}</dt><dd>{#if fact.href}<a class="p-link" href={fact.href} target="_blank" rel="noopener">{fact.value}</a>{:else}{fact.value}{/if}</dd></div>{/each}
-								{#each inside ? project.links : [] as link}<div><dt>{rsvpHost(link.url) || 'Link'}</dt><dd><a class="p-link" href={link.url} target="_blank" rel="noopener" title="Open {link.label} on {rsvpHost(link.url) || 'its site'}">{link.label}</a></dd></div>{/each}
+								{#each [{ name: 'Briefs and Updates', url: project.facts?.doc }, { name: 'Planning Doc', url: project.facts?.plan }] as { name, url }}{#if url}<div><dt>{name}</dt><dd><a class="p-link" href={url} target="_blank" rel="noopener" title="Open the {name} of {project.name} in Google Docs">Open doc</a></dd></div>{/if}{/each}
+								<!-- On a project with areas, each has its channel and folder together. -->
+								{#each areas as area (area.id)}{#if area.slack || area.drive}<div><dt>{area.name}</dt>{#if area.slack}<dd><SlackLink name={area.slack.name} id={area.slack.id} /></dd>{/if}{#if area.drive}<dd><a class="p-link" href={area.drive} target="_blank" rel="noopener">{area.id === MAIN_AREA ? 'Drive folder' : `${area.name} folder`}</a></dd>{/if}</div>{/if}{/each}
+								{#if !areas.length && channels.length}<div><dt>{channels.length > 1 ? 'Slack channels' : PROJECT_FACTS.slack}</dt>{#each channels as channel (channel.name)}<dd><SlackLink name={channel.name} id={channel.id} /></dd>{/each}</div>{/if}
+								{#if !areas.length && folder}<div><dt>{PROJECT_FACTS.drive}</dt><dd><a class="p-link" href={folder} target="_blank" rel="noopener">Open folder</a></dd></div>{/if}
+								{#each project.links as link}<div><dt>{rsvpHost(link.url) || 'Link'}</dt><dd><a class="p-link" href={link.url} target="_blank" rel="noopener" title="Open {link.label} on {rsvpHost(link.url) || 'its site'}">{link.label}</a></dd></div>{/each}
 							</dl>
 						{/if}
 					</div>
@@ -324,28 +365,31 @@
 			</section>
 
 			{#if project.status !== 'proposed' && project.status !== 'declined' && (hasPulse(project) || project.pulse?.length)}{#key project.id}<ProjectStatus {project} {person} />{/key}{/if}
+			{#if postsUpdates(project, person) || project.updates?.length}{#key project.id}<ProjectUpdates {project} {person} />{/key}{/if}
 
-			<div class="activity" class:one={!inside && !sessions.length}>
+			<div class="activity">
 				<div class="p-stack">
 				<section class="p-card">
 					<header><h2>People</h2><span class="p-muted">{members.length}</span></header>
 					<ul class="p-list plain">
 						{#each members as member (member.id)}
-							<li class="member" class:off={member.inactive}>
-								<Avatar id={member.id} name={name(member.id)} />
+							<li class="member" class:off={member.inactive} class:roles={parts.length > 0}>
+								<Avatar peek id={member.id} name={name(member.id)} />
 								<span class="grow">{#if member.id === contact}<span class="contact" title="Point of contact"><Who id={member.id} /></span>{:else}<Who id={member.id} />{/if}</span>
 								<span class="state p-muted">{member.inactive ? 'Inactive' : ''}</span>
-								{#if inside}<span class="p-num sum">{byPerson.get(member.id) ?? 0} h</span>{/if}
-								{#if lead}
+								<span class="p-num sum">{byPerson.get(member.id) ?? 0} h</span>
+								{#if lead && parts.length}
+									{#key redo}<Select small multiple joiner=" & " value={held(member.id)} placeholder="Contributor" options={[ROLES[0], ...(member.place === 'lead' ? [] : parts.map(part => ({ value: part.id, label: part.name }))), ...(member.place === 'lead' && member.id !== contact ? [CONTACT] : []), ROLES[2]]} label="Roles of {name(member.id)} on the project" on:change={event => setHeld(member.id, [event.detail].flat().map(String))} />{/key}
+								{:else if lead}
 									{#key redo}<Select small value={member.place} options={member.place === 'lead' && member.id !== contact ? [ROLES[0], CONTACT, ...ROLES.slice(1)] : ROLES} label="Place of {name(member.id)} on the project" on:change={event => role(member.id, event.detail)} />{/key}
 								{:else}
-									<span class="p-muted place">{PLACE[member.place]}</span>
+									<span class="p-muted place">{placeLine(project, member.id)}</span>
 								{/if}
 							</li>
 						{/each}
 						{#each lead ? project.requestIds : [] as id (id)}
 							<li class="member">
-								<Avatar {id} name={name(id)} />
+								<Avatar peek {id} name={name(id)} />
 								<span class="grow"><Who {id} /><span class="p-muted">, asked to join</span></span>
 								<button title="Add them to the project as a contributor" type="button" class="p-btn small primary" on:click={() => reviewJoin(project.id, id, true)}>Accept</button>
 								<button title="Turn the request down. They are not added." type="button" class="p-btn small" on:click={() => reviewJoin(project.id, id, false)}>Decline</button>
@@ -374,7 +418,7 @@
 				{/if}
 
 				{#if project.status === 'active'}{#key project.id}<section class="p-card" id="feedback">
-					<header><h2>Feedback and suggestions</h2></header>
+					<header><h2>Feedback and suggestions</h2>{#if said}<span class="p-muted">{said}</span>{/if}</header>
 					<div class="p-pad"><FeedbackBox about={{ projectId: project.id }} {person} /></div>
 				</section>{/key}{/if}
 				</div>
@@ -394,16 +438,17 @@
 								<label class="p-field"><span>Short description</span><input class="p-input" bind:value={entry.text} required maxlength="2000" /></label>
 								<div class="logrow">
 									<label class="p-field"><span>Hours</span><input class="p-input" type="number" min="0" max="100" step="0.25" bind:value={entry.hours} required /></label>
-									<div class="p-field"><span>Date</span><DateField max={today} bind:value={entry.date} label="Date" /></div>
+									<div class="p-field" data-must="done"><span>Date</span><DateField max={today} bind:value={entry.date} label="Date" /></div>
 								</div>
-								<button title="Add this to the project’s activity with the hours it took" type="submit" class="p-btn primary save" class:done={logged} disabled={logged || !entry.text.trim()}>
+								{#if project.tool === 'aisf'}<p class="p-small p-muted counted">Sessions you facilitate are counted for you, {SESSION_HOURS} hours each.</p>{/if}
+								<button title="Add this to the project’s activity with the hours it took" type="submit" class="p-btn primary save" class:done={logged} disabled={logged}>
 									{#if logged}<i class="fa-solid fa-check" aria-hidden="true"></i>Logged{:else}Log activity{/if}
 								</button>
 							</div>
 						</form>
 					{/if}
 
-					{#if inside}<section class="p-card stream">
+					<section class="p-card stream">
 						<header><h2>Activity</h2></header>
 						<ul style:--dates={dates}>
 							{#each stream as item (item.id)}
@@ -414,11 +459,11 @@
 											<label class="p-field"><span>Short description</span><input class="p-input" bind:value={editing.text} required maxlength="2000" /></label>
 											<div class="logrow">
 												<label class="p-field"><span>Hours</span><input class="p-input" type="number" min="0" max="100" step="0.25" bind:value={editing.hours} required /></label>
-												<div class="p-field"><span>Date</span><DateField max={today} bind:value={editing.date} label="Date" /></div>
+												<div class="p-field" data-must="done"><span>Date</span><DateField max={today} bind:value={editing.date} label="Date" /></div>
 											</div>
 											<div class="buttons">
 												<button title="Keep the entry as it was" type="button" class="p-btn small" on:click={() => (editing = null)}>Cancel</button>
-												<button title="Save the changes to this entry" type="submit" class="p-btn small primary" disabled={!editing.text.trim()}>Save</button>
+												<button title="Save the changes to this entry" type="submit" class="p-btn small primary">Save</button>
 											</div>
 										</form>
 									{:else}
@@ -432,7 +477,7 @@
 							{/each}
 						</ul>
 						{#if entries.length > stream.length}<div class="p-pad more"><button title="Show every entry. Only the latest 30 are listed now." type="button" class="p-btn small" on:click={() => (all = true)}>Show all {entries.length}</button></div>{/if}
-					</section>{/if}
+					</section>
 				</div>
 			</div>
 		{/if}
@@ -440,15 +485,16 @@
 </div>
 
 <style>
+	.counted { margin: 0; }
 	.buttons { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+	@media (max-width: 860px) { .buttons { justify-content: flex-start; } }
 	h1 a { color: inherit; }
-	.mark { color: var(--maia-accent); font-size: 0.8em; margin-right: 10px; }
+	.mark { color: var(--maia-accent); font-size: 0.8em; margin-right: 10px; vertical-align: 0.06em; }
 	.icons { display: grid; gap: 4px; }
-	.icons button { width: 34px; height: 34px; border: 1px solid var(--maia-border); border-radius: 6px; color: var(--maia-muted); transition: color 120ms ease, border-color 120ms ease, background-color 120ms ease; }
+	.icons button { width: 34px; height: 34px; border: 1px solid var(--maia-border); border-radius: var(--p-radius); color: var(--maia-muted); transition: color 120ms ease, border-color 120ms ease, background-color 120ms ease; }
 	.icons button:hover { background: var(--p-hover); color: var(--maia-ink); }
 	.icons button.on { border-color: var(--maia-accent); color: var(--maia-accent); }
 	.activity { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
-	.activity.one { grid-template-columns: minmax(0, 1fr); }
 	.member { display: flex; align-items: center; gap: 10px; }
 	.grow { flex: 1; min-width: 0; }
 	.place { width: 110px; }
@@ -465,7 +511,7 @@
 	/* A logbook set like a ledger: the date on the left in the sidebar's small label type,
 	   what was done in the middle, and the hours in their own column down the right. */
 	.stream ul { list-style: none; margin: 0; padding: 12px 16px 14px; font-size: 15px; line-height: 1.5; color: color-mix(in srgb, var(--maia-ink) 72%, transparent); display: flex; flex-direction: column; gap: 9px; }
-	.stream li { display: flex; align-items: baseline; gap: 12px; }
+	.stream li { display: flex; align-items: center; gap: 12px; }
 	.stream .when { flex: none; width: var(--dates); font-size: 13px; font-weight: 600; color: var(--maia-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 	.stream .what { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 	.stream .hours { flex: none; min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; color: var(--maia-ink); white-space: nowrap; }
@@ -482,21 +528,25 @@
 	@media (max-width: 560px) {
 		.member { flex-wrap: wrap; row-gap: 6px; }
 		.sum { width: auto; }
+		/* Several roles need the room, so the name keeps the first line. */
+		.member.roles .grow { flex-basis: 50%; }
 		.member :global(.p-select) { margin-left: 36px; }
 	}
 	.facts { display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 8px 0 0; font-size: 14px; }
 	.facts dt { font-size: 12px; color: var(--maia-muted); }
 	.facts dd { margin: 0; }
+	.facts dd + dd { margin-left: 12px; }
+	.facts dd { display: inline-block; }
 	/* The symbols open in place under the button, so nothing floats over the page. */
 	.pick { gap: 10px; align-self: flex-start; }
 	.pick .small { font-size: 10px; color: var(--maia-muted); }
 	/* Six rows show at once; the rest scroll, with a scrollbar always shown so it is plain there are more. */
 	/* The portal hides scrollbars everywhere (portal.css); this one is put back. Styling the bar itself makes Chrome
 	   and Safari draw it even where scrollbars normally hide until scrolled. */
-	.icons { max-height: 230px; overflow-y: scroll; padding: 6px; border: 1px solid var(--maia-border); border-radius: 8px; align-self: flex-start; scrollbar-width: auto; }
+	.icons { max-height: 230px; overflow-y: scroll; padding: 6px; border: 1px solid var(--maia-border); border-radius: var(--p-radius); align-self: flex-start; scrollbar-width: auto; }
 	.icons::-webkit-scrollbar { display: block; width: 10px; }
-	.icons::-webkit-scrollbar-track { background: var(--p-hover); border-radius: 5px; margin: 4px 0; }
-	.icons::-webkit-scrollbar-thumb { background: var(--maia-muted); border-radius: 5px; border: 2px solid transparent; background-clip: padding-box; }
+	.icons::-webkit-scrollbar-track { background: var(--p-hover); border-radius: var(--p-radius); margin: 4px 0; }
+	.icons::-webkit-scrollbar-thumb { background: var(--maia-muted); border-radius: var(--p-radius); border: 2px solid transparent; background-clip: padding-box; }
 	@supports not selector(::-webkit-scrollbar) { .icons { scrollbar-width: thin; scrollbar-color: var(--maia-muted) var(--p-hover); } }
 	.about .notes { min-height: 180px; line-height: 1.6; }
 	.overview { margin-bottom: 20px; }
@@ -515,7 +565,7 @@
 	ul.plain { padding: 6px 0; }
 	ul.plain > li { border-bottom: 0; padding-top: 6px; padding-bottom: 6px; }
 	/* Just an arrow: no box, no words. */
-	.fold { width: 28px; height: 28px; display: inline-grid; place-items: center; border-radius: 6px; }
+	.fold { width: 28px; height: 28px; display: inline-grid; place-items: center; border-radius: var(--p-radius); }
 	.fold:hover { background: var(--p-hover); }
 	.fold:hover .turn { color: var(--maia-ink); }
 	.turn { font-size: 12px; color: var(--maia-muted); transition: transform 220ms ease, color 120ms ease; }

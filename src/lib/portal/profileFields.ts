@@ -11,8 +11,11 @@ export function phoneFormat(value: string): string {
 /** A whole number, as `phoneFormat` writes it: for an input's `pattern`. */
 export const PHONE = '(\\(\\d{3}\\) \\d{3}-\\d{4}|\\+[0-9 ]{8,19})';
 
-/** Shown in gray in an empty bio. */
-export const BIO = ["I'm working on…", 'I want to learn more about…', 'Ask me about…', 'Outside of MAIA, I…'];
+/** Said under the phone number wherever it is asked for, which is labelled "optional; recommended": who sees it and what for. */
+export const WHY_PHONE = 'Only MAIA’s organizers can see it, and they’ll only use it to reach you quickly.';
+
+/** What a bio is asked for with: above the box in setup, and in gray in an empty one on the Account page. */
+export const BIO = 'Share what you’re working on, which parts of AI safety interest you, and a little about yourself outside of that.';
 const STARTS = ["I'm working on", 'I want to learn more about', 'Ask me about', 'Outside of MAIA, I'];
 /** A bio without the template lines older ones may still hold: one left as it is says nothing. */
 export const written = (bio: string) => bio.split('\n').filter(line => !line.trim() || !STARTS.includes(line.trim())).join('\n').trim();

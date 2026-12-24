@@ -1,5 +1,5 @@
 // Runs one conversation and prints what happened as JSON. Started by run.mjs, one process for each.
-import { airtable, ATLAS, channels, log, scheduled, stamp } from './world.mjs';
+import { airtable, ATLAS, channels, failing, log, scheduled, stamp } from './world.mjs';
 import { told } from './db.mjs';
 import { CASES } from './cases.mjs';
 import { answer } from '../../src/lib/server/portal/ask.ts';
@@ -10,6 +10,7 @@ const PLACES = {
 	team: { id: 'C0SPEAKERS', name: 'team-speakers', private: true }, general: { id: 'C0GENERAL', name: 'general', private: false }
 };
 const one = CASES.find(c => c.id === process.argv[2]);
+failing.history = !!one.historyDown;
 const channel = { ...PLACES[one.in], messages: [] };
 channels.set(channel.id, channel);
 const last = () => channel.messages.filter(m => m.bot_id).at(-1);
@@ -44,7 +45,7 @@ for (const step of one.say.map(s => (typeof s === 'string' ? { text: s } : s))) 
 	channel.messages.push(message);
 	if (step.quiet) { turns.push({ by: user, text: step.text }); continue; }
 	const from = Date.now();
-	await answer({ type: ['dm', 'exec'].includes(one.in) ? 'message' : 'app_mention', user, text: step.text, ts: message.ts, channel: channel.id, channel_type: channel.dm ? 'im' : 'group', ...(message.thread_ts ? { thread_ts: message.thread_ts } : {}) });
+	await answer({ type: ['dm', 'exec'].includes(one.in) || !step.text.includes(`<@${ATLAS}>`) ? 'message' : 'app_mention', user, text: step.text, ts: message.ts, channel: channel.id, channel_type: channel.dm ? 'im' : 'group', ...(message.thread_ts ? { thread_ts: message.thread_ts } : {}) });
 	const replies = channel.messages.slice(before + 1).filter(m => m.user === ATLAS);
 	turns.push({ by: user, text: step.text, reply: replies.map(seen).join('\n=====\n'), graphs: replies.flatMap(m => m.blocks ?? []).filter(b => b.type === 'image').length, reactions: message.reactions ?? [], calls: [...log.calls], seconds: Math.round((Date.now() - from) / 100) / 10 });
 }

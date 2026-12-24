@@ -35,7 +35,8 @@ function slack(method, body) {
 		case 'conversations.info': return { ok: true, channel: { id: body.channel, name: channel.name, is_private: channel.private } };
 		case 'conversations.list': return { ok: true, channels: [...channels.values()].filter(c => c.name).map(c => ({ name: c.name })) };
 		case 'conversations.history': return { ok: true, messages: channel.messages.filter(m => (!m.thread_ts || m.thread_ts === m.ts) && (!body.latest || m.ts < body.latest) && (!body.oldest || m.ts > body.oldest)).slice(-Number(body.limit ?? 100)).reverse() };
-		case 'conversations.replies': return { ok: true, messages: channel.messages.filter(m => m.ts === body.ts || m.thread_ts === body.ts) };
+		// Oldest first and in pages, as Slack gives a thread.
+		case 'conversations.replies': { const all = channel.messages.filter(m => m.ts === body.ts || m.thread_ts === body.ts), from = Number(body.cursor ?? 0), to = from + Number(body.limit ?? 100); return { ok: true, messages: all.slice(from, to), ...(to < all.length ? { response_metadata: { next_cursor: String(to) } } : {}) }; }
 		case 'chat.postMessage': { const message = { type: 'message', user: ATLAS, bot_id: 'BATLAS', text: body.text, ts: stamp(), ...(body.thread_ts ? { thread_ts: body.thread_ts } : {}), ...(body.blocks ? { blocks: JSON.parse(body.blocks) } : {}) }; channel.messages.push(message); return { ok: true, ts: message.ts }; }
 		case 'chat.update': { const message = find(); Object.assign(message, { text: body.text, blocks: JSON.parse(body.blocks) }); return { ok: true }; }
 		case 'chat.getPermalink': return { ok: true, permalink: `https://maia.slack.com/archives/${body.channel}/p${body.message_ts.replace('.', '')}` };
@@ -51,22 +52,24 @@ function slack(method, body) {
 
 // MAIA People: everyone in the portal's example data, and some who are only on file there.
 const OPERATIONS = 'app1M6JuPzwIFSo00';
-const TABLES = { tblNp7yj8b90SOEXk: 'People', tblJkAJFjLUfOyBLt: 'History', tblJ6u9Y7XQgLeXni: 'Involvement', tblxNhGmooRhl4Bkg: 'Prospects', History: 'History', People: 'People' };
-const base = { People: [], History: [], Involvement: [], Prospects: [] };
+const TABLES = { tblNp7yj8b90SOEXk: 'People', tblJkAJFjLUfOyBLt: 'History', tblxNhGmooRhl4Bkg: 'Prospects', History: 'History', People: 'People' };
+const base = { People: [], History: [], Prospects: [] };
 export const airtable = base;
+/** Set to make reading a person's history fail, as when Airtable is down for a moment. */
+export const failing = { history: false };
 let made = 0;
-const insert = (table, fields) => { const row = { id: `rec${String(++made).padStart(14, '0')}`, createdTime: new Date().toISOString(), fields }; base[table].push(row); return row; };
+const insert = (table, fields) => { const row = { id: `rec${String(++made).padStart(14, '0')}`, createdTime: new Date().toISOString(), fields }; for (const old of fields.Replaces ?? []) base[table].find(one => one.id === old).fields['Replaced By'] = [row.id]; base[table].push(row); return row; };
 for (const [i, p] of [...people().map(p => ({ name: p.name, email: p.email, year: Number(p.year.match(/\d{4}/)?.[0]) || undefined, major: p.course, roles: [[p.role[0].toUpperCase() + p.role.slice(1), 'FA26']], history: p.role === 'fellow' ? [['Applied', 'AISF', 'FA26', '2026-09-15'], ['Accepted', 'AISF', 'FA26', '2026-09-24']] : [] })), ...extra].entries()) {
 	const [first, ...rest] = p.name.split(' ');
 	const id = `M${String(4001 + i).padStart(5, '0')}`;
 	const row = insert('People', { 'MAIA ID': id, 'Full Name': p.name, 'First Name': first, 'Last Name': rest.join(' '), 'MIT Email': p.email, Kerberos: p.email.split('@')[0], ...(p.year ? { 'Class Year': p.year } : {}), 'Field of Study': p.major });
-	for (const [Role, Term] of p.roles) insert('Involvement', { Person: [row.id], Role, Term, 'MAIA ID': id });
-	for (const [Kind, Program, Term, Date] of p.history) insert('History', { 'MAIA ID': id, Kind, Program, Term, Date });
+	for (const [Role, Term] of p.roles) insert('History', { Person: [row.id], Kind: 'Role', Program: { Fellow: 'AISF', Member: 'Membership' }[Role] ?? 'Organizing', Term, Role, Detail: Role });
+	for (const [Kind, Program, Term, Date] of p.history) insert('History', { Person: [row.id], Kind, Program, Term, Date });
 }
 /** Airtable's formulas, as far as the portal writes them. A record link reads as its MAIA ID. */
 function fits(row, formula) {
 	const script = formula.split(/('(?:\\.|[^'\\])*')/).map((part, i) => (i % 2 ? part : part.replace(/\{([^}]+)\}/g, (_, name) => `f(${JSON.stringify(name)})`).replace(/!=/g, '\u0001').replace(/(?<![<>])=/g, '===').replace(/\u0001/g, '!==').replace(/&/g, '+'))).join('');
-	const f = name => { const value = row.fields[name]; return Array.isArray(value) ? value.map(id => base.People.find(p => p.id === id)?.fields['MAIA ID'] ?? id) : (value ?? ''); };
+	const f = name => { const value = row.fields[name]; return Array.isArray(value) ? value.map(id => base.People.find(p => p.id === id)?.fields['MAIA ID'] ?? id).join(', ') : (value ?? ''); };
 	return new Function('f', 'AND', 'OR', 'NOT', 'FIND', 'LOWER', 'ARRAYJOIN', 'BLANK', 'IS_AFTER', 'IS_BEFORE', 'TRUE', `return ${script}`)(f, (...all) => all.every(Boolean), (...all) => all.some(Boolean), one => !one, (word, text) => String(text).indexOf(word) + 1, text => String(text).toLowerCase(), list => [].concat(list).join(', '), () => '', (a, b) => !!a && a > b, (a, b) => !!a && a < b, () => true);
 }
 function airtableCall(url, init) {
@@ -79,6 +82,11 @@ function airtableCall(url, init) {
 	if (at === OPERATIONS && init.method && init.method !== 'GET') throw new Error('Nothing writes to MAIA Operations here');
 	if (!rows) throw new Error(`No made-up table ${table}`);
 	const body = init.body && JSON.parse(init.body);
+	// Reading with a formula too long for an address.
+	if (init.method === 'POST' && id === 'listRecords') {
+		if (failing.history && name === 'History') throw new Error('Airtable is not answering');
+		return { records: rows.filter(one => !body.filterByFormula || fits(one, body.filterByFormula)) };
+	}
 	if (init.method === 'POST') return { records: body.records.map(({ fields }) => insert(name, fields)) };
 	const row = id && rows.find(one => one.id === id);
 	if (init.method === 'PATCH') { Object.assign(row.fields, body.fields); return row; }

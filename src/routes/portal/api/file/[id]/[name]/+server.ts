@@ -1,7 +1,7 @@
 // A file copied over from an application form (a résumé, usually). Files are kept outside
 // the site, in PORTAL_FILES_DIR or the database's portal.files, and handed only to people allowed to read that application:
-// AISF applications to whoever directs AISF; membership applications to exec, to the
-// applicant's own facilitators and to the applicant.
+// AISF applications to whoever directs AISF; membership applications to exec and to the
+// applicant's own facilitators.
 import { error } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
 import { configured, load, sql } from '$lib/server/portal/db';
@@ -25,7 +25,7 @@ export async function GET({ params, cookies }) {
 	const member = d.membership.find(m => m.id === params.id);
 	const cohortId = d.people.find(p => p.id === member?.personId)?.cohortId;
 	const allowed = aisf ? directsAisf(d, me)
-		: !!member && (can(me.role, 'approvals') || member.personId === me.id || (!!cohortId && !!d.cohorts.find(c => c.id === cohortId)?.facilitatorIds.includes(me.id)));
+		: !!member && (can(me.role, 'approvals') || (member.personId !== me.id && !!cohortId && !!d.cohorts.find(c => c.id === cohortId)?.facilitatorIds.includes(me.id)));
 	// The name has to be one the record lists, so nothing else in the folder can be asked for.
 	const file = (aisf?.detail?.files ?? member?.files ?? []).find(item => item.name === params.name);
 	if (!allowed || !file) error(404);

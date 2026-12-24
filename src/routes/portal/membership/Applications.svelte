@@ -2,7 +2,7 @@
 	import { majorLabel } from '$lib/portal/courses';
 	import { yearLabel } from '$lib/portal/studies';
 	import Who from '$lib/portal/components/Who.svelte';
-	import { splitScreen } from '$lib/portal/split';
+	import { inViewer, splitScreen } from '$lib/portal/split';
 	// Membership applications, synced from the application form. Exec sees all of them: each
 	// saves one decision with a comment and sees what the other reviewers said. A fellow's
 	// facilitators see the application and its status and say what they know of the fellow
@@ -10,15 +10,18 @@
 	// Two modes, never mixed: "exec" (Member apps page, exec only) and "facilitator" (AISF's
 	// Membership view, only applicants from your own cohorts, even for exec who facilitate).
 	import Select from '$lib/portal/components/Select.svelte';
+	import MaiaHistory from '$lib/portal/components/MaiaHistory.svelte';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import { db, decideMembership, filling, giveContext, me, peopleById, stageMembership, weighIn } from '$lib/portal/store';
 	import { CONTEXT_AXES, FINAL_DECISIONS, PERCENTILES, REVIEW_STAGES, STANCES, TERM, can, currentWeek, type ContextAxis, type MembershipApplication, type RegisterStatus } from '$lib/portal/model';
 	import { WEEKS, runsAisf } from '$lib/portal/aisf';
 	import { shortTerm } from '$lib/portal/history';
+	import { aisfMarks } from '$lib/portal/applicantHistory';
+	import { profile } from '$lib/portal/profile';
 	import { decided, essayParts } from '$lib/portal/memberApps';
 	import { stageOf } from '$lib/portal/reviewStage';
 	import { CYCLE, isEarlier } from '$lib/portal/reviewCycle';
-	import { needsThird } from '$lib/portal/decisionRule';
+	import { fewSessions, needsThird } from '$lib/portal/decisionRule';
 	import { shortDay } from '$lib/portal/format';
 	import { answerHtml, richHtml } from '$lib/portal/rich';
 	import { onMount, tick } from 'svelte';
@@ -112,15 +115,6 @@
 		const applied = $db.applications.find(a => a.email === m.email);
 		return [p?.year ? yearLabel(p.year) : applied?.year, p?.course ? majorLabel(p.course) : applied?.course].filter(Boolean).join(', ');
 	};
-	// Earlier involvement grouped by term, in the order given (newest first). "FA'26" reads as "Fall 2026".
-	const SEASONS: Record<string, string> = { IAP: 'IAP', SP: 'Spring', SU: 'Summer', FA: 'Fall' };
-	const termName = (when: string) => { const [, season, year] = when.match(/^([A-Z]+)'(\d\d)$/) ?? []; return season ? `${SEASONS[season] ?? season} 20${year}` : when || 'Undated'; };
-	const byTerm = (lines: { what: string; when: string; note?: string }[]) =>
-		lines.reduce<{ when: string; lines: typeof lines }[]>((groups, line) => {
-			const last = groups[groups.length - 1];
-			if (last?.when === line.when) last.lines.push(line); else groups.push({ when: line.when, lines: [line] });
-			return groups;
-		}, []);
 	const fileUrl = (m: MembershipApplication, name: string) => `/portal/api/file/${m.id}/${encodeURIComponent(name)}`;
 	// Every file that could be the résumé, in the order to show them: the Airtable row's first (passed through the
 	// portal, which shows it in place; a demo file under the site is shown as is), then any copied from the form.
@@ -136,6 +130,10 @@
 		(f.review === 'any' || (f.review === 'done') === !!own(m)) &&
 		(f.decision === 'any' || (f.decision === 'none' ? !settled(m) : f.decision === 'made' ? settled(m) : finalOf(m) === f.decision)) &&
 		(!f.waiting || awaited(m)) && (!f.split || needsThird(m)) && (!f.flaggedOnly || !!m.airtable?.flag);
+	// Exec only: how many AISF sessions someone came to when it was 3 or fewer, so AISF accept takes the place of
+	// turning them down. Not once they are accepted or their email has gone out.
+	$: few = (m: MembershipApplication) => (exec && m.status === 'pending' && !m.airtable?.emailedAt && finalOf(m) !== 'Accept' ? fewSessions($db, m) : undefined);
+	const fewMeans = (m: MembershipApplication) => (finalOf(m) !== 'AISF accept' ? 'AISF accept if turned down' : few(m) ? 'extra line in their email' : 'accepted to AISF and never came');
 	// Some older rows went out as accepted or not with no Decision recorded.
 	const settled = (m: MembershipApplication) => !!finalOf(m) || m.status !== 'pending';
 	$: named = (m: MembershipApplication) => !query.trim() || m.name.toLowerCase().includes(query.trim().toLowerCase());
@@ -209,6 +207,13 @@
 	// Checks made up to December 8, 2026 could lose highlights; five points of slack covers rounding.
 	const partial = (m: MembershipApplication) => !!m.ai && m.ai.ai + m.ai.assisted - highlighted(m) > 0.05;
 
+	// Their name opens their profile, as everywhere else. Someone with no account has none, so exec get what the application says.
+	const outline = (m: MembershipApplication) => [m.airtable?.school !== 'MIT' && m.airtable?.school, background(m) || [m.airtable?.year, m.airtable?.major].filter(Boolean).join(', ')].filter(Boolean).join(', ');
+	function showProfile(m: MembershipApplication) {
+		if (m.personId && $peopleById.has(m.personId)) profile.set({ id: m.personId, x: 0, y: 0 });
+		else if (exec) profile.set({ id: '', x: 0, y: 0, applicant: { application: m.id, name: m.name, email: m.email, about: outline(m), past: m.airtable?.past ?? [] } });
+	}
+
 	// The review being written. Nothing is kept until Save.
 	let draft: { stance: string; note: string } = { stance: '', note: '' };
 	function toggle(m: MembershipApplication) {
@@ -259,13 +264,7 @@
 		const id = m.personId;
 		const cohortId = id && $peopleById.get(id)?.cohortId;
 		if (!id || !cohortId) return null;
-		const marks = new Map<number, RegisterStatus>($db.register.filter(r => r.personId === id).map(r => [r.week, r.status]));
-		// A weekly form names the session they came to, so it counts as attending (at another cohort's, a make-up).
-		for (const f of $db.forms) {
-			if (f.personId !== id) continue;
-			const mark = marks.get(f.week);
-			if (mark !== 'present' && mark !== 'makeup') marks.set(f.week, f.cohortId === cohortId ? 'present' : 'makeup');
-		}
+		const marks = aisfMarks($db, id, cohortId);
 		return {
 			cohortId, marks,
 			came: weeks.filter(n => marks.get(n) === 'present' || marks.get(n) === 'makeup').length,
@@ -318,9 +317,9 @@
 					<Select bind:value={order} label="Order" options={[
 						{ value: 'newest', label: 'Newest first' }, { value: 'oldest', label: 'Oldest first' }, { value: 'fewest', label: 'Fewest reviews first' }
 					]} />
-					<label class="tick p-small" title="Show only fellows whose facilitator has not given feedback yet"><input type="checkbox" bind:checked={filters.waiting} on:change={refilter} /> Waiting on facilitator feedback ({counted({ waiting: true })})</label>
-					<label class="tick p-small" title="Show only applications that need a third rating before anything is decided"><input type="checkbox" bind:checked={filters.split} on:change={refilter} /> Third rating needed ({counted({ split: true })})</label>
-					{#if flags}<label class="tick p-small" title="Show only applications flagged for exec review"><input type="checkbox" bind:checked={filters.flaggedOnly} on:change={refilter} /> Flagged ({counted({ flaggedOnly: true })})</label>{/if}
+					<label class="tick p-small" title="Show only fellows whose facilitator has not given feedback yet"><input class="p-check" type="checkbox" bind:checked={filters.waiting} on:change={refilter} /> Waiting on facilitator feedback ({counted({ waiting: true })})</label>
+					<label class="tick p-small" title="Show only applications that need a third rating before anything is decided"><input class="p-check" type="checkbox" bind:checked={filters.split} on:change={refilter} /> Third rating needed ({counted({ split: true })})</label>
+					{#if flags}<label class="tick p-small" title="Show only applications flagged for exec review"><input class="p-check" type="checkbox" bind:checked={filters.flaggedOnly} on:change={refilter} /> Flagged ({counted({ flaggedOnly: true })})</label>{/if}
 				{/if}
 			{/if}
 		</div>
@@ -328,8 +327,8 @@
 			<div class="filters second">
 				<span class="p-small p-muted">Showing {list.length} of {pool.length} {#if filtered}<button type="button" class="p-link clear" on:click={reset}>Clear filters</button>{/if}</span>
 				<span class="ticks">
-					<label class="tick p-small" title="Hide other reviewers' ratings and comments, so they do not sway yours"><input type="checkbox" checked={hideOthers} on:change={event => setHideOthers(event.currentTarget.checked)} /> Hide others' reviews</label>
-					<label class="tick p-small" title="Show the résumé next to the answers when you open an application"><input type="checkbox" checked={beside} on:change={event => setBeside(event.currentTarget.checked)} /> Résumé side by side</label>
+					<label class="tick p-small" title="Hide other reviewers' ratings and comments, so they do not sway yours"><input class="p-check" type="checkbox" checked={hideOthers} on:change={event => setHideOthers(event.currentTarget.checked)} /> Hide others' reviews</label>
+					<label class="tick p-small" title="Show the résumé next to the answers when you open an application"><input class="p-check" type="checkbox" checked={beside} on:change={event => setBeside(event.currentTarget.checked)} /> Résumé side by side</label>
 				</span>
 			</div>
 		{:else}
@@ -337,29 +336,32 @@
 		{/if}
 	</header>
 	{#each groups as group (group.label)}
-	{#if group.label}<h3 class="stage">{group.label}<span class="p-muted">{group.items.length}</span></h3>{/if}
+	{#if group.label}<h2 class="stage">{group.label}<span class="p-muted">{group.items.length}</span></h2>{/if}
 	<ul class="p-list">
 		{#each group.items as application (application.id)}
 			{@const expanded = open === application.id}
 			{@const yours = mineOn(application)}
 			<li id="app-{application.id}">
-				<button title="Show or hide this application" type="button" class="row" class:exec aria-expanded={expanded} on:click={() => toggle(application)}>
+				<!-- The whole row opens the application for a pointer; the chevron does for a keyboard. -->
+				<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
+				<div class="row" class:exec on:click={() => toggle(application)}>
 					<span class="who">
-						<strong class="cut">{application.name}</strong>
+						<Avatar id={application.personId ?? application.id} name={application.name} />
+						<button type="button" class="p-who name cut" aria-haspopup="dialog" title="Profile" on:click|stopPropagation={() => showProfile(application)}>{application.name}</button>
 						<span class="p-small p-muted cut">
 							{[application.email, cohort(application) && `Fellow in ${cohort(application)}`, background(application)].filter(Boolean).join(', ')}<span class="narrow">, Applied {shortDay(application.at)}</span>
 						</span>
 					</span>
 					<span class="p-small p-muted notes cut">
-						{#if exec}{#if application.airtable?.flag}<span class="flag" title={application.airtable.flag}>Flagged</span>{/if}{#if (application.context ?? []).length}<span title="{(application.context ?? []).map(entry => reviewer(entry.by)).join(', ')} wrote about them as their facilitator">Facilitator feedback</span>{/if}
+						{#if exec}{#if few(application) !== undefined}<span class="few" title={fewMeans(application)}>{few(application)} AISF {few(application) === 1 ? 'session' : 'sessions'}</span>{/if}{#if application.airtable?.flag}<span class="flag" title={application.airtable.flag}>Flagged</span>{/if}{#if (application.context ?? []).length}<span title="{(application.context ?? []).map(entry => reviewer(entry.by)).join(', ')} wrote about them as their facilitator">Facilitator feedback</span>{/if}
 						{:else}{said(application) ? 'Feedback given' : ''}{/if}
 					</span>
-					{#if exec && hideOthers}<span class="p-small p-muted votes cut">{#if yours}<span class="chip dot" style:background={color(yours.stance)} title="You: {yours.stance}"></span>Reviewed{:else}Not reviewed by you{/if}</span>
-					{:else if exec}<span class="p-small p-muted votes cut">{#each application.reviews as review}<span class="chip dot" style:background={color(review.stance)} title="{reviewer(review.by)}: {review.stance}"></span>{/each}{#if application.reviews.length}{application.reviews.length} {application.reviews.length === 1 ? 'review' : 'reviews'}{:else}No reviews{/if}</span>{/if}
+					{#if exec && hideOthers}<span class="p-small p-muted votes cut">{#if yours}<span class="chip dot" style:--tone={color(yours.stance)} title="You: {yours.stance}"></span>Reviewed{:else}Not reviewed by you{/if}</span>
+					{:else if exec}<span class="p-small p-muted votes cut">{#each application.reviews as review}<span class="chip dot" style:--tone={color(review.stance)} title="{reviewer(review.by)}: {review.stance}"></span>{/each}{#if application.reviews.length}{application.reviews.length} {application.reviews.length === 1 ? 'review' : 'reviews'}{:else}No reviews{/if}</span>{/if}
 					<span class="p-small p-muted applied cut" title="Date they applied">Applied {shortDay(application.at)}</span>
 					<span class="p-small status cut" class:p-ok={application.status === 'approved'} class:p-bad={application.status === 'declined'} title={application.airtable?.emailedAt ? `Decision email sent ${shortDay(application.airtable.emailedAt)}` : application.status === 'pending' ? 'No decision email sent yet' : 'No decision email found'}>{held(application) ? 'Decision set, email not sent' : exec && application.status === 'pending' && !finalOf(application) ? (needsThird(application) ? 'Third rating needed' : stageOf(application)) : STATUS[application.status]}{#if application.airtable?.emailedAt}<span class="p-muted emailed">, emailed {shortDay(application.airtable.emailedAt)}</span>{/if}</span>
-					<i class="fa-solid fa-chevron-{expanded ? 'up' : 'down'}" aria-hidden="true"></i>
-				</button>
+					<button type="button" class="expand" title="{expanded ? 'Hide' : 'Show'} this application" aria-label="{expanded ? 'Hide' : 'Show'} {application.name}’s application" aria-expanded={expanded} on:click|stopPropagation={() => toggle(application)}><i class="fa-solid fa-chevron-{expanded ? 'up' : 'down'}" aria-hidden="true"></i></button>
+				</div>
 
 				{#if expanded}
 					{@const aisf = record(application)}
@@ -377,7 +379,7 @@
 									<button type="button" class="p-link p-small" title="Stop showing résumés beside the answers" on:click={() => setBeside(false)}>Hide</button>
 								</div>
 								{#if viewing.shows}
-									<iframe src={viewing.src} title="{viewing.name}, from {application.name}"></iframe>
+									<iframe src={inViewer(viewing.src, viewing.name)} title="{viewing.name}, from {application.name}"></iframe>
 								{:else}
 									<p class="p-small p-muted unshown">This file cannot be shown here. <a class="p-link" href={viewing.src} target="_blank" rel="noreferrer">Download {viewing.name}</a></p>
 								{/if}
@@ -413,18 +415,9 @@
 								{#each application.airtable?.resume ?? [] as file}<p class="p-small"><a class="p-link" href={file.url} target="_blank" rel="noreferrer" title="Open the résumé they uploaded">{file.name}</a></p>{/each}
 								{#each application.files ?? [] as file}<p class="p-small"><a class="p-link" href={fileUrl(application, file.name)} target="_blank" rel="noreferrer" title="Open this file">{file.name}</a></p>{/each}
 								{#if !beside && files.some(file => file.shows)}<p class="p-small"><button type="button" class="p-link" on:click={() => setBeside(true)}><i class="fa-solid fa-table-columns" aria-hidden="true"></i> Show the résumé side by side</button></p>{/if}
-								{#if application.airtable?.past?.length}
+								{#if exec}
 									<h4>With MAIA before</h4>
-									<div class="past">
-										{#each byTerm(application.airtable.past) as group (group.when)}
-											<span class="p-small p-muted term">{termName(group.when)}</span>
-											<ul>
-												{#each group.lines as line}<li class="p-small"><span>{line.what}</span>{#if line.note} <span class="p-muted">{line.note}</span>{/if}</li>{/each}
-											</ul>
-										{/each}
-									</div>
-								{:else if exec}
-									<p class="p-small p-muted">No earlier involvement on record in MAIA People.</p>
+									<MaiaHistory application={application.id} personId={application.personId} past={application.airtable?.past ?? []} />
 								{/if}
 							</div>
 							{#if !exec}
@@ -451,10 +444,10 @@
 								<h3>Your exec review</h3>
 								<div class="options" role="radiogroup" aria-label="Your stance on {application.name}">
 									{#each STANCES as option}
-										<button type="button" role="radio" class="chip" class:on={draft.stance === option} aria-checked={draft.stance === option} style:background={color(option)} title={draft.stance === option ? 'Click again to clear your rating' : undefined} on:click={() => (draft.stance = draft.stance === option ? '' : option)}>{option}</button>
+										<button type="button" role="radio" class="chip" class:on={draft.stance === option} aria-checked={draft.stance === option} style:--tone={color(option)} title={draft.stance === option ? 'Click again to clear your rating' : undefined} on:click={() => (draft.stance = draft.stance === option ? '' : option)}>{option}</button>
 									{/each}
 								</div>
-								{#if yours && !onOffer(yours.stance)}<p class="p-small earlier">You rated this <span class="chip" style:background={color(yours.stance)}>{yours.stance}</span> before. Pick one above to change it{#if draft.stance}, or <button type="button" class="p-link" on:click={() => (draft.stance = '')}>clear it</button>{/if}.</p>{/if}
+								{#if yours && !onOffer(yours.stance)}<p class="p-small earlier">You rated this <span class="chip" style:--tone={color(yours.stance)}>{yours.stance}</span> before. Pick one above to change it{#if draft.stance}, or <button type="button" class="p-link" on:click={() => (draft.stance = '')}>clear it</button>{/if}.</p>{/if}
 								<textarea class="p-input" bind:value={draft.note} maxlength="2000" aria-label="Your comment on {application.name}"></textarea>
 								<div class="save">
 									<button title={yours && !draft.stance ? 'Take back your rating. Your comment is kept for you.' : 'Save your stance and comment. Other reviewers see them.'} type="submit" class="p-btn primary" disabled={!draft.stance ? !yours : !onOffer(draft.stance) || unchanged(application)}>{yours && !draft.stance ? 'Remove rating' : yours ? 'Save changes' : 'Save review'}</button>
@@ -473,6 +466,7 @@
 										<Select label="Decision on {application.name}" placeholder="Not set" value={finalOf(application)} options={decisionOptions(application)} on:change={event => decide(application, String(event.detail))} />
 									</div>
 								</div>
+								{#if few(application) !== undefined}<p class="p-small few">Came to {few(application)} AISF {few(application) === 1 ? 'session' : 'sessions'}: {fewMeans(application)}</p>{/if}
 								<h3 class="then">Decision email</h3>
 								<p class="email-state" class:p-ok={!!application.airtable?.emailedAt} class:p-muted={!application.airtable?.emailedAt}>{#if application.airtable?.emailedAt}<i class="fa-solid fa-check" aria-hidden="true"></i> Sent {shortDay(application.airtable.emailedAt)}{:else}Not sent{/if}</p>
 							</div>
@@ -486,7 +480,7 @@
 									<div class="review">
 										<Avatar id={review.by} name={reviewer(review.by)} small />
 										<div>
-											<p><strong><Who id={review.by} fallback={review.by} /></strong>{#if aisf?.facilitators.has(review.by)}<span class="p-small p-muted">their facilitator</span>{/if}<span class="chip" style:background={color(review.stance)}>{review.stance}</span></p>
+											<p><strong><Who id={review.by} fallback={review.by} /></strong>{#if aisf?.facilitators.has(review.by)}<span class="p-small p-muted">their facilitator</span>{/if}<span class="chip" style:--tone={color(review.stance)}>{review.stance}</span></p>
 											{#if review.note}<div class="p-small p-answer">{@html answerHtml(review.note)}</div>{/if}
 										</div>
 									</div>
@@ -501,11 +495,6 @@
 								{#if application.airtable?.interview}
 									<h4>Interview notes</h4>
 									<div class="p-small p-rich">{@html richHtml(application.airtable.interview)}</div>
-								{/if}
-								{#if application.airtable?.initial}
-									<p class="p-small decisions">
-										<span>Initial decision <span class="chip" style:background={color(application.airtable.initial)}>{application.airtable.initial}</span></span>
-									</p>
 								{/if}
 							</div>
 
@@ -572,7 +561,7 @@
 <style>
 	/* The exec tally spans the card: every exec gets an equal share of the width, centred in it. */
 	.tally { display: flex; flex-wrap: wrap; gap: 10px 0; padding: 12px 6px; margin-bottom: 12px; }
-	.tally > div { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 6px; padding: 0 8px; border-left: 1px solid var(--maia-border); overflow-wrap: anywhere; }
+	.tally > div { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 6px; padding: 0 8px; border-left: 1px solid var(--maia-border); overflow-wrap: anywhere; }
 	.tally > div:first-child { border-left: 0; }
 	.tally strong { font-variant-numeric: tabular-nums; }
 	.tally .characters { flex-basis: 100%; text-align: center; font-variant-numeric: tabular-nums; }
@@ -595,8 +584,12 @@
 	.row { display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.2fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.5fr) 16px; align-items: center; gap: 16px; width: 100%; padding: 12px 16px; text-align: left; }
 	.row:not(.exec) { grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.5fr) 16px; }
 	.row:hover { background: var(--p-hover); }
-	.row > i { font-size: 11px; color: var(--maia-muted); }
-	.who { display: flex; flex-direction: column; min-width: 0; }
+	.row { cursor: pointer; }
+	.expand { display: grid; place-items: center; width: 28px; height: 28px; margin: 0 -6px; border-radius: var(--p-radius); font-size: 11px; color: var(--maia-muted); }
+	/* Only as wide as the name, so the rest of the row still opens the application. */
+	.name { justify-self: start; max-width: 100%; font-weight: 600; }
+	.who { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; min-width: 0; }
+	.who > :global(.p-avatar) { grid-row: span 2; width: 30px; height: 30px; font-size: 11.5px; }
 	.cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	strong { font-weight: 600; }
 	.narrow { display: none; }
@@ -604,8 +597,11 @@
 	.votes .dot { margin-right: 4px; vertical-align: -1px; }
 	.votes .dot:last-of-type { margin-right: 8px; }
 	/* Airtable-style option pills: a light fill with dark text, the same in both themes. */
-	.chip { display: inline-block; padding: 1px 8px; border-radius: 9px; font-size: 13px; line-height: 20px; color: #1d1f25; white-space: nowrap; }
-	.chip.dot { width: 10px; height: 10px; padding: 0; border-radius: 50%; }
+	/* The rating's own colour, mixed with the page so it reads in both themes. */
+	.chip { display: inline-block; padding: 1px 8px; border-radius: var(--p-radius); font-size: 13px; line-height: 20px; white-space: nowrap; color: var(--maia-ink); background: color-mix(in srgb, var(--tone) 60%, transparent); }
+	:global(.dark) .chip { color: color-mix(in srgb, var(--tone) 80%, var(--maia-ink)); background: color-mix(in srgb, var(--tone) 24%, transparent); }
+	.chip.dot { width: 10px; height: 10px; padding: 0; border-radius: 50%; background: color-mix(in srgb, var(--tone) 82%, var(--maia-ink)); }
+	:global(.dark) .chip.dot { background: var(--tone); }
 	.detail { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 28px; padding: 6px 16px 20px; align-items: start; }
 	dl { margin: 0; }
 	dt { font-size: 13px; font-weight: 600; color: var(--maia-muted); margin-top: 12px; }
@@ -623,20 +619,20 @@
 	mark.assisted, .answer :global(mark.assisted) { background: color-mix(in srgb, #f59e0b 22%, transparent); text-decoration: underline dashed color-mix(in srgb, #f59e0b 80%, transparent); text-underline-offset: 3px; }
 	.box mark { padding: 1px 6px; }
 	.aside { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
-	.box { border: 1px solid var(--maia-border); border-radius: 8px; padding: 12px 14px; }
+	.box { border: 1px solid var(--maia-border); border-radius: var(--p-radius); padding: 12px 14px; }
 	h3 { margin: 0 0 10px; font-size: 14px; }
 	h3 span { font-weight: 400; margin-left: 4px; }
 	h4 { margin: 14px 0 4px; font-size: 13px; color: var(--maia-muted); font-weight: 600; }
 	.box p { margin: 0 0 6px; }
 	.box p:last-child { margin-bottom: 0; }
-	.stage { display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 14px 16px 6px; font-size: 13.5px; font-weight: 600; }
+	.stage { display: flex; align-items: center; gap: 8px; margin: 0; padding: 14px 16px 6px; }
 	.stage:first-of-type { border-top: 0; }
 	.stage span { font-weight: 400; margin: 0; }
 	.among { color: var(--maia-muted); margin-bottom: 10px !important; }
 	.axis { margin-bottom: 10px; }
 	.axis > .p-small { display: block; margin-bottom: 4px; }
 	.five { display: flex; flex-wrap: wrap; gap: 4px; }
-	.five button { padding: 0 8px; height: 26px; border: 1px solid var(--maia-border); border-radius: 6px; font-size: 13px; color: var(--maia-muted); transition: background 120ms ease, color 120ms ease, border-color 120ms ease; }
+	.five button { padding: 0 8px; height: 26px; border: 1px solid var(--maia-border); border-radius: var(--p-radius); font-size: 13px; color: var(--maia-muted); transition: background 120ms ease, color 120ms ease, border-color 120ms ease; }
 	.five button:hover { border-color: var(--maia-accent); color: var(--maia-ink); }
 	.five button.on { background: var(--maia-accent); border-color: var(--maia-accent); color: #fff; }
 	.options { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
@@ -655,29 +651,22 @@
 	.review p:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 	.said { white-space: pre-wrap; overflow-wrap: anywhere; }
 	.flag { color: var(--p-bad); font-weight: 600; }
+	.few { font-weight: 600; color: var(--maia-ink); }
+	p.few { margin-top: 8px; }
 	.flagged { border-color: var(--p-bad); }
 	.flagged h3 { color: var(--p-bad); }
 	/* A facilitator's ratings, one per line: the axis on the left, where the fellow stands on the right. */
 	.box p.rating { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 2px; }
 	.rating strong { white-space: nowrap; }
-	/* Earlier involvement: each term, then its programs with what they did on the right. */
 	.contact { display: flex; flex-wrap: wrap; gap: 2px 10px; }
-	.past .term { display: block; margin-top: 8px; }
-	.past .term:first-child { margin-top: 0; }
-	.past ul { list-style: none; margin: 2px 0 0; padding: 0; }
-	/* The program keeps at least half the line; a long status wraps on its side instead of squeezing it. */
-	.past li { display: flex; gap: 0 12px; padding: 1px 0 !important; }
-	.past li > span:first-child { flex: 1 1 50%; min-width: 50%; overflow-wrap: anywhere; }
-	.past li > span:last-child:not(:first-child) { flex: 0 1 auto; max-width: 50%; text-align: right; overflow-wrap: anywhere; }
 	.box p.email-state { margin: 0; }
 	/* Status and decision, half the width each. */
 	.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 	.pair :global(.p-select) { width: 100%; }
 	.box h3.then { margin-top: 16px; }
-	.decisions { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px !important; color: var(--maia-muted); }
 	/* One box per week, sharing the full width. */
 	.weeks { list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin: 8px 0; padding: 0; }
-	.weeks li { display: flex; flex-direction: column; align-items: center; padding: 3px 0 !important; border: 1px solid var(--maia-border); border-radius: 6px; font-size: 13px; color: var(--maia-muted); }
+	.weeks li { display: flex; flex-direction: column; align-items: center; padding: 3px 0 !important; border: 1px solid var(--maia-border); border-radius: var(--p-radius); font-size: 13px; color: var(--maia-muted); }
 	.weeks span { font-size: 11px; }
 	.star { color: var(--p-warn); font-size: 11px; margin-right: 6px; }
 	.weeks .present { color: var(--p-ok); }
@@ -705,14 +694,14 @@
 	/* With the résumé beside them, the answers and the review boxes share the left column and the résumé
 	   keeps to the right, held in view while the left side scrolls. */
 	.detail.split { grid-template-columns: minmax(0, 1fr); }
-	.viewer { display: flex; flex-direction: column; height: 75vh; margin-top: 12px; border: 1px solid var(--maia-border); border-radius: 8px; overflow: hidden; }
+	.viewer { display: flex; flex-direction: column; height: 75vh; margin-top: 12px; border: 1px solid var(--maia-border); border-radius: var(--p-radius); overflow: hidden; }
 	/* Moved by splitScreen to the right half of the window, full height. */
 	.viewer:global(.split-screen) { position: fixed; top: 0; right: 0; bottom: 0; width: 50vw; height: auto; margin: 0; z-index: 1000; border: 0; border-left: 1px solid var(--maia-border); border-radius: 0; background: var(--maia-canvas); }
 	/* Open and Hide at the left of its bar there, clear of anything floating at the window's top right. */
 	:global(.split-screen) .viewer-bar > :is(a, button) { order: -1; }
 	.viewer-bar { display: flex; align-items: center; gap: 12px; padding: 6px 10px; border-bottom: 1px solid var(--maia-border); }
 	.sheets { flex: 1; display: flex; gap: 4px; min-width: 0; overflow-x: auto; }
-	.sheet { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 8px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--maia-muted); cursor: pointer; }
+	.sheet { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 8px; border: 1px solid transparent; border-radius: var(--p-radius); background: none; color: var(--maia-muted); cursor: pointer; }
 	.sheet.on { border-color: var(--maia-border); color: var(--maia-ink); font-weight: 600; }
 	.viewer-bar a { white-space: nowrap; }
 	.viewer iframe { flex: 1; width: 100%; border: 0; background: #fff; }

@@ -4,6 +4,7 @@
 	// register and the weekly forms.
 	import { onMount } from 'svelte';
 	import { db, peopleById } from '$lib/portal/store';
+	import Who from '$lib/portal/components/Who.svelte';
 	import { TERM } from '$lib/portal/model';
 	import Select from '$lib/portal/components/Select.svelte';
 	import LineChart from '$lib/portal/components/LineChart.svelte';
@@ -107,7 +108,7 @@
 		return {
 			closed,
 			id: cohort.id, when: `${WEEKDAYS[cohort.day]} ${clock(cohort.time)}`, size: own.length,
-			facilitators: cohort.facilitatorIds.map(id => $peopleById.get(id)?.name ?? '').filter(Boolean),
+			facilitators: cohort.facilitatorIds.filter(id => $peopleById.has(id)),
 			// Who came to this cohort's sessions: by the forms naming them this term (visitors making up here included, and fellows recorded by hand),
 			// by the register otherwise (the cohort's own fellows).
 			came: TERM.attendance === 'forms'
@@ -134,8 +135,8 @@
 	// look different. Δ runs red through nothing to blue, the same distance either side of zero.
 	$: shade = (figure: number | null) => {
 		if (figure === null) return '';
-		if (measure === 'delta') return `background: color-mix(in srgb, ${figure >= 0 ? 'var(--p-s1)' : 'var(--p-bad)'} ${Math.round(clamp(Math.abs(figure) / reach) * 64)}%, transparent)`;
-		return `background: color-mix(in srgb, var(--p-s1) ${Math.round(clamp((figure - low) / (high - low || 1)) ** 1.3 * 68 + 2)}%, transparent)`;
+		if (measure === 'delta') return `background: color-mix(in srgb, ${figure >= 0 ? 'var(--maia-accent)' : 'var(--p-bad)'} ${Math.round(clamp(Math.abs(figure) / reach) * 64)}%, transparent)`;
+		return `background: color-mix(in srgb, var(--maia-accent) ${Math.round(clamp((figure - low) / (high - low || 1)) ** 1.3 * 68 + 2)}%, transparent)`;
 	};
 	const signed = (figure: number) => (Math.abs(figure) < 0.05 ? '0.0' : `${figure > 0 ? '+' : '−'}${Math.abs(figure).toFixed(1)}`);
 	$: show = (figure: number | null) => (figure === null ? '' : measure === 'delta' ? signed(figure) : figure.toFixed(1));
@@ -198,7 +199,7 @@
 						<tr>
 							<td><a class="p-link" href="?view=feedback&tab=summary&cohort={row.id}" title="This cohort’s ratings and standouts across the term">{row.id}</a></td>
 							<td class="l nowrap">{row.when}</td>
-							<td class="l">{row.facilitators.join(', ')}</td>
+							<td class="l">{#each row.facilitators as id, i (id)}{i ? ', ' : ''}<Who {id} />{/each}</td>
 							<td class="p-num">{row.size}</td>
 							<td class="p-num">{pick === 'all' ? row.came.toFixed(1) : row.came}</td>
 							{#if TERM.attendance !== 'forms'}<td class="p-num">{row.forms}</td>{/if}
@@ -228,7 +229,7 @@
 					{#each matrix as row (row.id)}
 						<tr>
 							<td><a class="p-link" href="?view=feedback&tab=summary&cohort={row.id}" title="This cohort’s ratings and standouts across the term">{row.id}</a></td>
-							<td class="l">{row.facilitators.join(', ')}</td>
+							<td class="l">{#each row.facilitators as id, i (id)}{i ? ', ' : ''}<Who {id} />{/each}</td>
 							{#each held as week}<td class="p-num" class:none={row.closed[week.week - 1]} style={shade(row.byWeek[week.week - 1])} title={row.closed[week.week - 1] ? 'The session is over and no forms came in' : undefined}>{show(row.byWeek[week.week - 1])}</td>{/each}
 							<td class="p-num term" title="From {row.responses} weekly forms, each counted once">{show(row.term)}</td>
 						</tr>
@@ -237,7 +238,7 @@
 				<tfoot>
 					<tr>
 						<td>All</td>
-						<td class="l p-muted">Weighted average, by number of responses</td>
+						<td title="Each response counts once"></td>
 						{#each held as week}<td class="p-num">{show(value(d.forms.filter(f => f.week === week.week), measure))}</td>{/each}
 						<td class="p-num term">{show(value(d.forms.filter(f => f.week <= sessionsHeld), measure))}</td>
 					</tr>
@@ -248,7 +249,7 @@
 </div>
 
 <style>
-	.facts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; margin: 0; border: 1px solid var(--maia-border); border-radius: 8px; }
+	.facts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; margin: 0; border: 1px solid var(--maia-border); border-radius: var(--p-radius); }
 	.facts div { padding: 12px 16px; border-left: 1px solid var(--maia-border); }
 	.facts div:first-child { border-left: 0; }
 	dt { font-size: 13px; color: var(--maia-muted); }
@@ -288,12 +289,12 @@
 	.line { flex: 1; display: flex; flex-direction: column; justify-content: center; }
 	.picks { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 	/* Content or Facilitation: a clear thumb slides across to the one on show. */
-	.switch { position: relative; display: inline-flex; padding: 3px; border-radius: 999px; border: 1px solid var(--maia-border); background: color-mix(in srgb, var(--maia-ink) 4%, transparent); }
-	.switch button { position: relative; z-index: 1; padding: 4px 16px; border-radius: 999px; font-size: 13px; color: var(--maia-muted); transition: color 200ms ease; }
+	.switch { position: relative; display: inline-flex; padding: 3px; border-radius: var(--p-radius); border: 1px solid var(--maia-border); background: color-mix(in srgb, var(--maia-ink) 4%, transparent); }
+	.switch button { position: relative; z-index: 1; padding: 4px 16px; border-radius: var(--p-radius); font-size: 13px; color: var(--maia-muted); transition: color 200ms ease; }
 	.switch button.on { color: var(--maia-ink); font-weight: 600; }
 	/* A light wash of the accent colour, so it reads as part of the portal and not a grey chip. */
 	.thumb {
-		position: absolute; top: 3px; bottom: 3px; border-radius: 999px;
+		position: absolute; top: 3px; bottom: 3px; border-radius: var(--p-radius);
 		background: color-mix(in srgb, var(--maia-accent) 14%, var(--maia-card));
 		border: 1px solid color-mix(in srgb, var(--maia-accent) 38%, transparent);
 		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
@@ -307,7 +308,6 @@
 	/* Over, and nothing was sent: hatched, so it reads as missing and not as still to come. */
 	.heat td.none { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--maia-ink) 13%, transparent) 0 1.5px, transparent 1.5px 7px); }
 	tfoot td { border-top: 1px solid var(--maia-border); font-weight: 600; }
-	tfoot .p-muted { font-weight: 400; }
 	.wide { min-width: 200px; }
 	@media (max-width: 900px) { .pair { grid-template-columns: minmax(0, 1fr); } }
 	@media (max-width: 760px) {

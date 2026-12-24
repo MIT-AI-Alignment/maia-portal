@@ -9,9 +9,9 @@ let held: { at: number; members: SlackMember[] } | undefined;
 
 type Listed = { id: string; deleted?: boolean; is_bot?: boolean; real_name?: string; profile?: { email?: string; real_name?: string; display_name?: string } };
 
-/** Everyone with an account in the workspace, read at most every ten minutes. */
-async function members(): Promise<SlackMember[]> {
-	if (held && Date.now() - held.at < EVERY) return held.members;
+/** Everyone with an account in the workspace, read at most every ten minutes, or as often as `within` says. */
+async function members(within = EVERY): Promise<SlackMember[]> {
+	if (held && Date.now() - held.at < within) return held.members;
 	const found: SlackMember[] = [];
 	let cursor = '';
 	do {
@@ -40,9 +40,21 @@ export async function slackIdOf(personId: string): Promise<string | undefined> {
 	const person = roster.find(one => one.id === personId);
 	if (!person) return undefined;
 	const match = slackMatch(person, roster, await members().catch(() => []));
-	if (!match) return undefined;
+	// By address only: a sign-in code goes to this account, and it acts as this person. Anyone else is linked by hand.
+	if (match?.how !== 'email') return undefined;
 	await sql()`insert into portal.slack_people (person_id, slack_id, how) values (${personId}, ${match.id}, ${match.how}) on conflict do nothing`;
 	return match.id;
+}
+
+/** The Slack account to take someone's photo from: theirs by address, else the only one with their full name (slackMatch.ts).
+ * Never for messages or sign-in. Throws when Slack does not answer, so that is not taken for having no account. */
+export async function photoAccount(personId: string): Promise<string | undefined> {
+	const [kept] = await sql()<{ slack_id: string }[]>`select slack_id from portal.slack_people where person_id = ${personId}`;
+	if (kept) return kept.slack_id;
+	const roster = await sql()<{ id: string; name: string; email: string }[]>`select id, name, email from portal.people`;
+	const person = roster.find(one => one.id === personId);
+	// Someone not found may have joined since the list was read, and is waiting on the setup page: read it again after a minute.
+	return person && (slackMatch(person, roster, await members()) ?? slackMatch(person, roster, await members(60_000)))?.id;
 }
 
 /** The person on the roster a Slack account belongs to: the one it was matched to, or the one with its address. */

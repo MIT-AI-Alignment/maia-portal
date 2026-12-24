@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { involvement } from '../src/lib/portal/history.ts';
+import { involvement, roleLine } from '../src/lib/portal/history.ts';
 
 const d = { cohorts: [] };
 // Shaped like a past exec's record: roles in terms and in history, IAP organizing, a facilitator's own roster row.
@@ -14,13 +14,20 @@ const person = {
 	]
 };
 
-test('each role is listed once per term, IAP is IAP and never a role term, and Alum is left to the tag', () => {
+test('each term is listed once, under the highest role held in it, IAP is IAP and never a role term, and Alum is left to the tag', () => {
 	assert.deepEqual(involvement(d, person), [
-		{ what: 'Exec', when: "SP'25" },
-		{ what: 'Organizer', when: "FA'25" },
-		{ what: 'Member', when: "FA'25, SP'25, FA'24" },
-		{ what: 'AISF facilitator', when: "FA'25" },
-		{ what: 'AISF fellow', when: "FA'24" },
-		{ what: 'ARENA', when: "IAP'25" }
+		{ what: 'Exec', when: "SP25" },
+		{ what: 'Organizer', when: "FA25" },
+		{ what: 'Member', when: "FA24" },
+		{ what: 'AISF facilitator', when: "FA25" },
+		{ what: 'AISF fellow', when: "FA24" },
+		{ what: 'ARENA', when: "IAP25" }
+	]);
+});
+
+test('the profile line calls an AISF fellow a fellow, and leaves out facilitating and titles', () => {
+	assert.deepEqual(roleLine(d, { ...person, titles: ['Operations'] }), [
+		{ what: 'Exec', when: 'SP25' }, { what: 'Organizer', when: 'FA25' }, { what: 'Member', when: 'FA24' },
+		{ what: 'Fellow', when: 'FA24' }, { what: 'ARENA', when: 'IAP25' }
 	]);
 });

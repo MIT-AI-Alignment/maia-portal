@@ -1,8 +1,14 @@
 // Membership applications are reviewed in cycles. Exec's list opens on the current one; what earlier ones settled is kept apart.
 import type { MembershipApplication } from './model.ts';
+import { involvementTerm } from './involvement.ts';
 
-/** The current cycle: its name, and the day the last one's decision emails went out. Change both when the next one starts. */
-export const CYCLE = { name: 'End of FA26', after: '2026-12-08' };
+/** The current cycle: its name, the day the last one's decision emails went out, and the first day of the term whoever is
+ * accepted in it becomes a member in. Change all three when the next one starts. */
+export const CYCLE = { name: 'End of FA26', after: '2026-12-08', membersFrom: '2027-02-01' };
+
+/** The term someone who became a member on a date is first a member in: that date's own, or, when accepted at the end of a
+ * term in this cycle, the one after it. */
+export const memberTerm = (date: string) => involvementTerm(date > CYCLE.after && date < CYCLE.membersFrom ? CYCLE.membersFrom : date);
 
 type Application = Pick<MembershipApplication, 'id' | 'personId' | 'email' | 'at' | 'status' | 'airtable'>;
 

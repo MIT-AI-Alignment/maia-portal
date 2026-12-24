@@ -1,10 +1,13 @@
 // What one signed-in person is sent. The browser holds a copy of the database, so
 // anything they may not see has to be removed here rather than hidden by a page.
 import { can, directsAisf, isExample, mayAnswer, runsOperations } from '../../portal/model.ts';
-import { world } from './worlds.ts';
+import { curators, realMeetings, world } from './worlds.ts';
 import { canSee } from '../../portal/actions.ts';
-import { canSeeProject, listsProject, pagesFor } from '../../portal/projects.ts';
+import { canSeeProject, listsProject, onProject, pagesFor } from '../../portal/projects.ts';
 import { readsFeedback } from '../../portal/feedback.ts';
+import { insider } from '../../portal/opening.ts';
+import { statusShown } from '../../portal/memberApps.ts';
+import { ownProjects } from '../../portal/history.ts';
 import { heartsFor } from '../../portal/hearts.ts';
 import { sealed } from '../../portal/rounds.ts';
 import type { Database, Person } from '../../portal/model.ts';
@@ -12,11 +15,13 @@ import type { Database, Person } from '../../portal/model.ts';
 export const EMPTY: Database = {
 	people: [], events: [], rsvps: {}, checkins: {}, hearts: {}, posts: [], annotations: [], comments: [], questions: [],
 	forecasts: [], polls: [], thanks: [], cohorts: [], applications: [], forms: [], register: [], standouts: [], reflections: [], switches: [], membership: [],
-	projects: [], rounds: [], meetings: [], feedback: []
+	projects: [], rounds: [], meetings: [], feedback: [], features: []
 };
 
-export function view(all: Database, me: Person): Database {
-	// Real accounts and example accounts never see each other's records (worlds.ts).
+/** `looking`: an exec signed in as themselves is using View as. */
+export function view(all: Database, me: Person, looking = false): Database {
+	// Real accounts and example accounts never see each other's records (worlds.ts), but an exec keeps the real
+	// member meetings, and the profile of whoever curated a forecast set, when they switch to an example account.
 	const d = world(all, isExample(me.id));
 	const member = can(me.role, 'directory');
 	const organizer = can(me.role, 'register');
@@ -25,6 +30,7 @@ export function view(all: Database, me: Person): Database {
 	const operations = runsOperations(me);
 	const myCohorts = new Set(d.cohorts.filter(c => c.facilitatorIds.includes(me.id)).map(c => c.id));
 	const cohortOf = new Map(d.people.map(p => [p.id, p.cohortId]));
+	const applicant = new Map(d.people.map(p => [p.id, p]));
 	const facilitators = new Set(d.cohorts.find(c => c.id === me.cohortId)?.facilitatorIds ?? []);
 	const mine = <T extends { personId: string }>(list: T[]) => list.filter(item => item.personId === me.id);
 
@@ -35,15 +41,15 @@ export function view(all: Database, me: Person): Database {
 	return {
 		...d,
 		// Which thank-yous and feedback there are is told only to whoever is sent them, so their hearts are too.
-		// Hearts on logged work go to whoever is sent the logbook.
-		hearts: hearts && (member ? hearts : Object.fromEntries(Object.entries(hearts).filter(([on]) => !on.startsWith('log:') || d.projects.some(p => on.startsWith(`log:${p.id}/`) && canSeeProject(p, me))))),
+		// Hearts on logged work and on updates go to whoever is sent those.
+		hearts: hearts && (insider(me) ? hearts : Object.fromEntries(Object.entries(hearts).filter(([on]) => !/^(log|news):/.test(on) || d.projects.some(p => (on.startsWith(`log:${p.id}/`) || on.startsWith(`news:${p.id}/`)) && canSeeProject(p, me))))),
 		// A poll goes to the people it is for, whoever asked it and exec. Everyone's answers but your own are sent without names.
 		polls: d.polls.filter(p => mayAnswer(p, me) || p.authorId === me.id || exec).map(p => ({
 			...p,
 			votes: Object.fromEntries(Object.entries(p.votes).map(([id, option], index) => [id === me.id ? id : `answer-${index}`, option]))
 		})),
-		// Until a forecasting round closes, others' answers are sent without what they said.
-		forecasts: sealed(d.questions, d.forecasts, me.id),
+		// Others' forecasts are sent without what they said, and so are the person's own to an exec looking through their account.
+		forecasts: sealed(d.questions, d.forecasts, looking && !isExample(me.id) ? '' : me.id),
 		// Thanks go to whoever they are for, without the sender's name unless the sender added it, and to whoever sent them.
 		thanks: thanks.map(t => (t.fromId === me.id || t.named ? t : { ...t, fromId: '' })),
 		// A cohort's Slack channels: its facilitators and whoever directs AISF get both, its fellows the cohort's own.
@@ -52,17 +58,26 @@ export function view(all: Database, me: Person): Database {
 			return { ...c, channels: c.id === me.cohortId && c.channels.cohort ? { cohort: c.channels.cohort } : undefined };
 		}),
 		// Fellows see names, plus contact details for their own facilitators. Card status is for execs.
-		people: d.people.map(p => {
+		people: [...d.people, ...(looking && isExample(me.id) ? curators(all) : [])].map(p => {
+			// Whoever applied for membership is not told how it stands, only, once they are a member, that nothing is still open (setup.ts).
+			if (p.id === me.id && !exec) {
+				const { applied: _applied, ...own } = p;
+				const asked = d.membership.filter(m => m.personId === me.id).map(m => statusShown(m, me));
+				if (me.role === 'member' && !asked.includes('pending') && (!asked.length || asked.includes('approved'))) own.confirmed = true;
+				p = own;
+			}
+			// Whoever is not sent projects still has the ones they were on in their own history, by name.
+			if (p.id === me.id && !insider(me)) return { ...p, wasOn: ownProjects(d, me).map(({ log: _log, live: _live, ...line }) => line) };
 			if (p.id === me.id || exec) return p;
-			// Notification settings and an earlier membership outcome are for the person and exec; a phone number, for organizers too; what someone cannot eat, for Operations too.
-			const { card: _card, phone, channelsOff: _channelsOff, dismissed: _dismissed, inviteEmail: _invite, applied: _applied, dietary, ...open } = p;
+			// Notification settings and the topics someone picked are for the person and exec, and an earlier membership outcome for exec; a phone number, for organizers too; what someone cannot eat, for Operations too.
+			const { card: _card, phone, channelsOff: _channelsOff, dismissed: _dismissed, inviteEmail: _invite, applied: _applied, interests: _interests, dietary, ...open } = p;
 			const kept = { ...open, ...(operations && dietary ? { dietary } : {}), ...(organizer && phone ? { phone } : {}) };
 			// How someone attended in earlier terms goes, like the register, to them and to organizers.
 			const rest = organizer || !kept.history ? kept : { ...kept, history: kept.history.map(({ status: _status, sessions: _sessions, weeks: _weeks, ...line }) => line) };
 			return member || facilitators.has(p.id) ? rest : { ...rest, email: '', contactEmail: undefined, year: '', gradYear: undefined, gradTerm: undefined, course: '' };
 		}),
 		// Operations sets up every event, so is sent every one.
-		events: d.events.filter(event => operations || canSee(event.kind === 'meeting' ? 'members' : event.audience, me.role)),
+		events: [...d.events, ...(looking && isExample(me.id) ? realMeetings(all) : [])].filter(event => operations || canSee(event.kind === 'meeting' ? 'members' : event.audience, me.role)),
 		checkins: organizer ? d.checkins : Object.fromEntries(
 			Object.entries(d.checkins).filter(([, people]) => people.includes(me.id)).map(([id]) => [id, [me.id]])),
 		applications: director ? d.applications : [],
@@ -81,20 +96,27 @@ export function view(all: Database, me: Person): Database {
 		}),
 		// Exec reviews every membership application. A fellow's facilitators read the application, its
 		// status and the AI-writing check, and give context of their own: never what exec said, or who.
-		// An applicant sees their own application and its status.
+		// An applicant is sent neither their application nor its status.
 		membership: d.membership.flatMap(m => {
 			if (exec) return [m];
-			if (m.personId && m.personId !== me.id && myCohorts.has(cohortOf.get(m.personId) ?? '')) return [{ ...m, reviews: [], airtable: m.airtable?.emailedAt ? { emailedAt: m.airtable.emailedAt } : undefined, context: (m.context ?? []).filter(c => c.by === me.id) }];
-			return m.personId === me.id ? [{ ...m, reviews: [], ai: undefined, airtable: undefined, context: undefined }] : [];
+			if (m.personId === me.id) return [];
+			if (m.personId && myCohorts.has(cohortOf.get(m.personId) ?? '')) return [{ ...m, status: statusShown(m, applicant.get(m.personId)), reviews: [], airtable: m.airtable?.emailedAt ? { emailedAt: m.airtable.emailedAt } : undefined, context: (m.context ?? []).filter(c => c.by === me.id) }];
+			return [];
 		}),
-		// Fellows are sent every live project's name, description, people and Status. Its hours and logbook, Slack channel,
-		// Drive folder, links, pages and join requests go only to members and up, and to the people on it. They are told only whether it has a channel, so the feedback box can say where feedback goes.
+		// Only organizers and exec are sent a project's updates, hours and logbook, Slack channel, Drive folder, links, pages and join requests, whoever is
+		// on it. Everyone else is sent no projects until they open to them (opening.ts), then every live one's name, description, people and briefs.
 		projects: d.projects.flatMap(project => {
 			// Member applications are not a project any more: exec review them under Applications.
 			if (project.tool === 'membership') return [];
 			// Pages marked for leads go only to the project's leads, and to exec. Links marked for organizers go only to organizers and exec.
 			if (canSeeProject(project, me)) return [{ ...project, pages: pagesFor(project, me), links: project.links.filter(link => organizer || !link.organizersOnly) }];
-			return listsProject(project, me) ? [{ ...project, log: [], links: [], pages: [], requestIds: [], inactiveIds: [], facts: undefined, ...(project.facts?.slackId ? { inSlack: true as const } : {}) }] : [];
+			// A program they took part in goes by its name alone, for their history.
+			if (project.tool === 'activity') {
+				if (!onProject(project, me.id) && !d.events.some(event => event.projectId === project.id && d.checkins[event.id]?.includes(me.id))) return [];
+				const own = (ids: string[]) => ids.filter(id => id === me.id);
+				return [{ ...project, summary: '', leadIds: own(project.leadIds), contributorIds: own(project.contributorIds), log: [], links: [], pages: [], requestIds: [], inactiveIds: [], facts: undefined, parts: undefined, pulse: undefined, updates: undefined, contactId: undefined }];
+			}
+			return listsProject(project, me) ? [{ ...project, log: [], links: [], pages: [], requestIds: [], inactiveIds: [], facts: undefined, updates: undefined, ...(project.parts ? { parts: project.parts.map(part => ({ id: part.id, name: part.name, personIds: part.personIds })) } : {}) }] : [];
 		}),
 		// One sent without a name has none stored, so there is none to leave out here.
 		feedback,

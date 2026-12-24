@@ -12,7 +12,7 @@ import { NO_TEXTS, joinApplications, joinMembership, type Parts, type Tags, type
 import { ACTIONS, ids, isMitEmail, type ActionName, type Ctx } from './actions';
 import type {
 	PollAudience,
-	Annotation, CardStatus, Cell, ChartSpec, ColumnType, Contact, Database, Decision, PairingKind, Person, Project, ProjectFacts, RegisterStatus, Role,
+	Annotation, CardStatus, Cell, ChartSpec, ColumnType, Contact, Database, Decision, FeatureId, PairingKind, Person, Project, ProjectFacts, RegisterStatus, Role,
 	ReactionKey, Stance, WeeklyForm,
 	Standing, PageKind
 } from './model';
@@ -217,7 +217,7 @@ export const setProjectContact = (id: string, personId: string) => void run('set
 export const setProjectFacts = (id: string, facts: ProjectFacts) => run('setProjectFacts', id, facts).error;
 export const requestCard = () => void run('requestCard');
 export const setCard = (personId: string, card: CardStatus) => void run('setCard', personId, card);
-export const updateProfile = (patch: Pick<Person, 'name' | 'year' | 'course'> & { gradYear?: number | null; phone?: string; channelsOff?: Contact[]; bio?: string; dietary?: string; contactEmail?: string; inviteEmail?: string }) => void run('updateProfile', patch);
+export const updateProfile = (patch: Pick<Person, 'name' | 'year' | 'course'> & { gradYear?: number | null; interests?: string[]; phone?: string; channelsOff?: Contact[]; bio?: string; dietary?: string; contactEmail?: string; inviteEmail?: string }) => void run('updateProfile', patch);
 
 export const toggleRsvp = (eventId: string) => void run('toggleRsvp', eventId);
 export const saveEvent = (draft: Parameters<typeof ACTIONS.saveEvent>[1]) => run('saveEvent', draft);
@@ -258,7 +258,6 @@ export const cancelMakeup = (week: number) => void run('cancelMakeup', week);
 /** Returns a message when the change is refused. */
 export const reviewSwitch = (id: string, approve: boolean) => run('reviewSwitch', id, approve).error;
 export const setDecision = (applicationId: string, decision: Decision | undefined) => void run('setDecision', applicationId, decision);
-export const applyForMembership = (why: string) => void run('applyForMembership', why);
 export const weighIn = (id: string, stance: Stance | '', note?: string) => void run('weighIn', id, stance, note);
 export const decideMembership = (id: string, decision: string | null) => void run('decideMembership', id, decision);
 export const stageMembership = (id: string, stage: string) => void run('stageMembership', id, stage);
@@ -298,6 +297,9 @@ export const askToJoin = (id: string, inactive = false) => void run('askToJoin',
 export const reviewJoin = (id: string, personId: string, accept: boolean) => void run('reviewJoin', id, personId, accept);
 /** Returns a message when the change is refused. */
 export const setProjectRole = (id: string, personId: string, role: 'lead' | 'contributor' | null) => run('setProjectRole', id, personId, role).error;
+export const setProjectParts = (id: string, personId: string, held: string[]) => void run('setProjectParts', id, personId, held);
+/** Returns a message when the change is refused. */
+export const setPartChannel = (id: string, partId: string, channel: { name: string; link: string; drive?: string }) => run('setPartChannel', id, partId, channel).error;
 /** Returns a message when the change is refused. */
 export const leaveProject = (id: string) => run('leaveProject', id).error;
 export const logUpdate = (id: string, entry: { date: string; hours: number; text: string }) => void run('logUpdate', id, entry);
@@ -308,9 +310,15 @@ export const heart = (on: string) => run('heart', on);
 export const heartPulse = (id: string, due: string) => run('heartPulse', id, due);
 export const savePulse = (id: string, due: string, words: string, was: string) => run('savePulse', id, due, words, was).error;
 /** Returns a message when it is refused. */
+export const postUpdate = (id: string, words: string, part?: string) => run('postUpdate', id, words, part).error;
+export const editUpdate = (id: string, updateId: string, words: string) => run('editUpdate', id, updateId, words).error;
+export const removeUpdate = (id: string, updateId: string) => run('removeUpdate', id, updateId);
 export const leaveFeedback = (about: Parameters<typeof ACTIONS.leaveFeedback>[1], words: string, named: boolean) => run('leaveFeedback', about, words, named).error;
+/** Returns a message when the change is refused. */
+export const setFeature = (id: FeatureId, on: boolean) => run('setFeature', id, on).error;
 export const removeFeedback = (id: string) => void run('removeFeedback', id);
 export const dismissNotice = (key: string) => void run('dismissNotice', key);
+export const undoNotice = (key: string) => void run('undoNotice', key);
 export const checkNotice = (key: string) => void run('checkNotice', key);
 
 export const bookMeeting = (withId: string, at: string, place: string, note: string) => void run('bookMeeting', withId, at, place, note);

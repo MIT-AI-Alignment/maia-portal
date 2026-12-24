@@ -11,15 +11,16 @@ import { env } from '$env/dynamic/private';
 import { dayKey } from '../../portal/format.ts';
 import { about, card, choose, escaped, lastActive, misquoted, pastLines, possible, savedNote, short, type Past, type ExecNote, type OnFile, type Shown } from '../../portal/execNotes.ts';
 import { involvementTerm } from '../../portal/involvement.ts';
+import { CURRENT, ROLES_HELD } from '../../portal/roleRows.ts';
 import { sql } from './db.ts';
 import { historyOf, quote, recordsOf } from './maiaPeople.ts';
-import { BASE, HISTORY, INVOLVEMENT, PEOPLE, airtable, list } from './maiaBase.ts';
+import { BASE, HISTORY, PEOPLE, airtable, list } from './maiaBase.ts';
 
 const TABLE = 'tblxNhGmooRhl4Bkg';
 const PROSPECTS = `${BASE}/${TABLE}`;
 const CHANNEL = 'Exec note';
 const SOURCE = 'Atlas, note by ';
-const FIELDS = ['MAIA ID', 'Full Name', 'First Name', 'Last Name', 'Kerberos', 'MIT Email', 'Personal Email', 'Other Emails', 'Class Year', 'Expected Grad Year', 'Degree Type', 'Field of Study', 'Standing', 'Merged Into', 'Involvement'];
+const FIELDS = ['MAIA ID', 'Full Name', 'First Name', 'Last Name', 'Kerberos', 'MIT Email', 'Personal Email', 'Other Emails', 'Class Year', 'Expected Grad Year', 'Degree Type', 'Field of Study', 'Standing', 'Merged Into'];
 /** How many people a question offers, so the message stays readable. */
 const OFFERED = 5;
 
@@ -56,8 +57,8 @@ async function byName(name: string): Promise<OnFile[]> {
 	if (fits.length < 2) return fits;
 	// A name with more people than this needs an address anyway.
 	const some = fits.slice(0, 50);
-	const past = await list(HISTORY, `OR(${some.map(p => `{MAIA ID} = ${quote(p.maiaId)}`).join(', ')})`, ['MAIA ID', 'Kind', 'Term', 'Date']).catch(() => [] as Row[]);
-	const last = new Map(some.map(p => [p.record, lastActive(past.filter(row => row.fields['MAIA ID'] === p.maiaId).map(({ fields: f }): Past => ({ kind: String(f.Kind ?? ''), term: text(f.Term), date: text(f.Date) })))]));
+	const past = await list(HISTORY, `AND(${CURRENT}, OR(${some.map(p => `{Person} = ${quote(p.maiaId)}`).join(', ')}))`, ['Person', 'Kind', 'Term', 'Date']).catch(() => [] as Row[]);
+	const last = new Map(some.map(p => [p.record, lastActive(past.filter(row => (row.fields.Person as string[] | undefined)?.includes(p.record)).map(({ fields: f }): Past => ({ kind: String(f.Kind ?? ''), term: text(f.Term), date: text(f.Date) })))]));
 	return [...some.sort((a, b) => last.get(b.record)!.localeCompare(last.get(a.record)!)), ...fits.slice(50)];
 }
 
@@ -91,8 +92,13 @@ const rowUrl = (id: string) => `https://airtable.com/appsXTn00J4MHSPWb/${TABLE}/
 const placed = (profile?: string) => (profile ? 'Saved in Prospects in MAIA People. Exec can also read it on their portal profile.' : 'Saved in Prospects in MAIA People. They have no portal profile.');
 /** The note just saved about someone, as the reply shows it. */
 async function savedOn(p: OnFile, row: string, note: string, where?: string): Promise<Block[]> {
-	const profile = await profileOf(p);
-	return savedNote(note, profile ?? rowUrl(row), where ?? placed(profile));
+	try {
+		const profile = await profileOf(p);
+		return savedNote(note, profile ?? rowUrl(row), where ?? placed(profile));
+	} catch (problem) {
+		console.error('A portal profile could not be looked up', problem);
+		return savedNote(note, rowUrl(row), where ?? 'Saved in Prospects in MAIA People.');
+	}
 }
 
 /** Someone as Slack shows them: their past with MAIA, earlier notes and the pages to open. `few` keeps it to a few
@@ -100,7 +106,7 @@ async function savedOn(p: OnFile, row: string, note: string, where?: string): Pr
 async function shown(p: OnFile, few: boolean, but?: string): Promise<{ record: string; name: string; blocks: Block[]; told: string }> {
 	const [history, roles, said, profile] = await Promise.all([
 		p.maiaId ? historyOf(p.maiaId) : [],
-		list(INVOLVEMENT, `FIND(${quote(p.maiaId)}, ARRAYJOIN({Person}))`, ['Person', 'Role', 'Term', 'Program']).catch(() => [] as Row[]),
+		list(HISTORY, `AND({Person} = ${quote(p.maiaId)}, ${ROLES_HELD})`, ['Person', 'Role', 'Term', 'Program']).catch(() => [] as Row[]),
 		notes(),
 		profileOf(p)
 	]);
@@ -114,12 +120,16 @@ async function shown(p: OnFile, few: boolean, but?: string): Promise<{ record: s
 	return { record: p.record, name: p.name, told, blocks: few ? [short(p, past, earlier, links)] : card(p, past, earlier, links) };
 }
 
+/** The same once a note is saved, when failing to read their history must not make it look unsaved. */
+const shownAfter = (p: OnFile, few: boolean, but: string) => shown(p, few, but).catch(problem => { console.error('History could not be read after a note was saved', problem); return undefined; });
+const UNREAD = 'The note is saved, so do not ask for it again. Their history could not be read just now: say so in a few words.';
+
 /** Puts a note on someone's record, under the name they have there. */
 const link = (note: { id: string; note: string }, p: OnFile) => airtable(`${PROSPECTS}/${note.id}`, { method: 'PATCH', body: JSON.stringify({ fields: { Person: [p.record], Name: p.name, Detail: note.note } }) });
 
 /** Adds someone new to MAIA People with the next MAIA ID, checked afterwards in case a form took it at the same
  * moment (docs/airtable/assign-maia-id.js does the same). */
-async function added(name: string, email: string): Promise<OnFile> {
+export async function addPerson(name: string, email: string): Promise<OnFile> {
 	const [first, ...rest] = name.trim().split(/\s+/);
 	const newest = new URL(PEOPLE);
 	newest.search = new URLSearchParams({ 'sort[0][field]': 'MAIA ID', 'sort[0][direction]': 'desc', maxRecords: '1' }).toString();
@@ -186,15 +196,24 @@ export async function saveNote(by: { name: string; slack: string; wrote: string[
 		Name: exact.length === 1 ? exact[0].name : name, Date: today, Term: involvementTerm(today).term, Channel: CHANNEL, Source: `${SOURCE}${by.name}`,
 		Detail: email && exact.length !== 1 ? `${note}\n\nEmail: ${email}` : note, ...(from ? { 'Record Link': from } : {}), ...(exact.length === 1 ? { Person: [exact[0].record] } : {})
 	} }] }) })) as { records: Row[] };
-	if (exact.length === 1) return { text: `Saved and linked to ${brief(exact[0])}. The note, where it is kept and their history are shown under your reply: do not repeat them.`, shown: { saved: await savedOn(exact[0], row.id, note), people: [await shown(exact[0], few, row.id)] } };
+	if (exact.length === 1) {
+		const one = await shownAfter(exact[0], few, row.id);
+		return { text: `Saved and linked to ${brief(exact[0])}. ${one ? `The note, where it is kept and their history are shown under your reply: do not repeat them.` : UNREAD}`, shown: { saved: await savedOn(exact[0], row.id, note), ...(one ? { people: [one] } : { name: exact[0].name }) } };
+	}
 	const could = exact.length ? exact : named;
 	if (could.length) return {
 		text: `Saved, but only a name says who it is about. The note is shown under your reply, and buttons ask ${could.length === 1 ? 'if it is the one person of that name' : 'which person it is'}${could.length > OFFERED ? `; ${could.length} fit and ${OFFERED} are shown, so an email address would settle it` : ''}. Reply only that it is saved for ${name}: the buttons ask the rest, and your words stay after one is pressed.`,
 		shown: { name, saved: savedNote(note, rowUrl(row.id)), question: choose(row.id, name, could.slice(0, OFFERED), by.slack) }
 	};
 	if (!email) return { text: `Saved under ${name}, who is not in MAIA People. The note is shown under your reply. An email address gets them a MAIA ID: say so in a few words.`, shown: { name, saved: savedNote(note, rowUrl(row.id), 'Saved in Prospects in MAIA People, not linked to anyone yet.') } };
-	const made = await added(name, email);
-	await link({ id: row.id, note }, made);
+	let made: OnFile;
+	try {
+		made = await addPerson(name, email);
+		await link({ id: row.id, note }, made);
+	} catch (problem) {
+		console.error('A saved note could not be linked to someone new', problem);
+		return { text: `The note is saved under ${name} with their address, so do not ask for it again. Linking it to a record of theirs in MAIA People failed just now. Say both in a few words. If they ask to try again, call add_person_email with row ${row.id} and that address.`, shown: { name, saved: savedNote(note, rowUrl(row.id), 'Saved in Prospects in MAIA People, not linked to a person yet.') } };
+	}
 	return { text: `Saved. ${name} is new, and is now in MAIA People as ${made.maiaId}. The note is shown under your reply.`, shown: { name, saved: await savedOn(made, row.id, note, `Their MAIA ID is ${made.maiaId}. They have no portal profile yet.`) } };
 }
 
@@ -207,9 +226,10 @@ export async function addAddress(asked: { row?: string; email?: string }, few: b
 	if (note.person) return { text: 'That note is linked to someone already.' };
 	const found = await byAddress(email);
 	if (found.length > 1) return { text: 'Two MAIA People records have that address. They need merging in Airtable first.' };
-	const person = found[0] ?? (await added(note.name, email));
+	const person = found[0] ?? (await addPerson(note.name, email));
 	await link(note, person);
-	return { text: `${found.length ? 'Linked to' : 'Added to MAIA People as'} ${brief(person)}.`, shown: { saved: await savedOn(person, note.id, note.note), ...(found.length ? { people: [await shown(person, few, note.id)] } : { name: person.name }) } };
+	const one = found.length ? await shownAfter(person, few, note.id) : undefined;
+	return { text: `${found.length ? 'Linked to' : 'Added to MAIA People as'} ${brief(person)}.${found.length && !one ? ` ${UNREAD}` : ''}`, shown: { saved: await savedOn(person, note.id, note.note), ...(one ? { people: [one] } : { name: person.name }) } };
 }
 
 /** One of `choose`'s buttons: the note is about this person, about someone new, or not wanted. What Slack shows in its place. */
@@ -227,11 +247,15 @@ export async function settleNote(what: 'is' | 'new' | 'drop', noteId: string, ch
 	if (what === 'is' && chosen) {
 		const person = await record(chosen);
 		await link(note, person);
-		return [small(`This is ${escaped(person.name)}. ${placed(await profileOf(person))}`), ...(await shown(person, true, noteId)).blocks];
+		// It is linked by now, whatever can still be read about them.
+		const where = await profileOf(person).then(placed, () => 'Saved in Prospects in MAIA People.');
+		return [small(`This is ${escaped(person.name)}. ${where}`), ...((await shownAfter(person, true, noteId))?.blocks ?? [small('Their history could not be read just now.')])];
 	}
 	const email = address(note.email);
 	if (!email) return [small('Saved as someone new. Reply with their email when you have it.')];
-	const person = await added(note.name, email);
+	// Pressed again after a failure, they may have been added already.
+	const there = await byAddress(email);
+	const person = there.length === 1 ? there[0] : await addPerson(note.name, email);
 	await link(note, person);
 	return [small(`Saved. They are new, and are now in MAIA People as ${person.maiaId}.`)];
 }

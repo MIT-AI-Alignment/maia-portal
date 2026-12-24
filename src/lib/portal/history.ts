@@ -1,13 +1,16 @@
 // A person's involvement with MAIA, newest first: what they are doing this term, worked
 // out from the roster, then what the records hold from before (`person.history`).
-// Terms are written short: FA'26, SP'26, SU'26, and IAP'26 for January (kept as "Winter 2026").
-import { ROLES, TERM, type Database, type LogEntry, type Person, type Project, type RegisterStatus } from './model.ts';
+// Terms are written short: FA26, SP26, SU26, and IAP26 for January (kept as "Winter 2026").
+import { ROLES, TERM, type Database, type LogEntry, type Person, type Project, type ProjectLine, type RegisterStatus } from './model.ts';
 import { WEEKS, sessionOf } from './aisf.ts';
-import { running } from './activity.ts';
+import { hours, running } from './activity.ts';
+import { isTeam, onProject, placeLine } from './projects.ts';
+import { oneRoleATerm } from './involvement.ts';
+import { longTerm } from './ownPast.ts';
 
 const SEASON: Record<string, string> = { Spring: 'SP', Summer: 'SU', Fall: 'FA', Winter: 'IAP' };
-/** "Fall 2026" as "FA'26", "Winter 2026" as "IAP'26". Anything else is left as it is. */
-export const shortTerm = (term: string) => term.replace(/\b(Spring|Summer|Fall|Winter) (?:\d\d)?(\d\d)\b/g, (_, season, year) => `${SEASON[season]}'${year}`);
+/** "Fall 2026" as "FA26", "Winter 2026" as "IAP26", and "FA'26", as older records have it, as "FA26". Anything else is left as it is. */
+export const shortTerm = (term: string) => term.replace(/\b(Spring|Summer|Fall|Winter) (?:\d\d)?(\d\d)\b/g, (_, season, year) => `${SEASON[season]}${year}`).replace(/\b(FA|SP|SU|IAP)['’](\d\d)\b/g, '$1$2');
 
 /** The term a date falls in: January to May is Spring, June to August Summer, the rest Fall. */
 export function termOf(date: string): string {
@@ -15,29 +18,34 @@ export function termOf(date: string): string {
 	return date.length < 7 || !month ? '' : `${month <= 5 ? 'Spring' : month <= 8 ? 'Summer' : 'Fall'} ${date.slice(0, 4)}`;
 }
 
-const ORDER = ['Spring', 'Summer', 'Fall'];
+const ORDER = ['Winter', 'Spring', 'Summer', 'Fall'];
 export const rank = (term = '') => Number(term.slice(-4)) * 10 + ORDER.indexOf(term.split(' ')[0]);
 
-/** The semesters a project ran in, "FA'25, SP'26": what its leads typed, else those with work logged or an update written. Empty when
+/** The semesters a project ran in, "FA25, SP26": what its leads typed, else those with work logged or an update written. Empty when
  * nothing says; the day it was added here does not, since old projects were added later. */
 export function ranIn(project: Project, entries: LogEntry[] = project.log): string {
-	if (project.facts?.ran) return project.facts.ran;
+	if (project.facts?.ran) return shortTerm(project.facts.ran);
 	const terms = [...entries.filter(entry => entry.hours > 0 && !entry.status && !entry.hidden).map(entry => termOf(entry.date)), ...(project.pulse ?? []).map(item => item.term ?? termOf(item.due))];
 	return [...new Set(terms.filter(Boolean))].sort((a, b) => rank(a) - rank(b)).map(shortTerm).join(', ');
 }
 
+/** The semesters an active project covers, as its leads typed them. Empty for one that runs all year, and once archived (ranIn). */
+export const semesters = (project: Project) => (project.status === 'active' ? shortTerm(project.facts?.ran ?? '') : '');
+
 const ROLE_LABELS = new Set(['Fellow', 'Member', 'Organizer', 'Exec', 'Alum']);
 
-/** The terms someone held each role, highest role first: "Organizer, FA'26, SP'26". Read from MAIA People's
- * Involvement rows, and from organizing and exec terms in their history. IAP is not a term anyone holds a role in,
- * so it is left out. The current role is listed even with no terms on file. */
+/** The terms someone held each role, highest role first: "Organizer, FA26, SP26". Read from the
+ * roles in MAIA People's History, and from organizing and exec terms in their history. IAP is not a term anyone holds a role in,
+ * so it is left out. A term is listed once, under the highest role held in it. The current role is listed even with no
+ * terms on file. */
 export function roleTerms(person: Person): { what: string; when: string }[] {
-	return (['exec', 'organizer', 'member'] as const).flatMap(role => {
-		const label = ROLES[role].label;
-		const terms = [...new Set([...(person.terms?.[role] ?? []), ...(person.history ?? []).filter(item => item.what === label && item.when).map(item => item.when!)])]
-			.filter(term => !term.startsWith('Winter'))
-			.sort((a, b) => rank(b) - rank(a));
-		return terms.length || role === person.role ? [{ what: label, when: terms.map(shortTerm).join(', ') }] : [];
+	const roles = ['exec', 'organizer', 'member'] as const;
+	const held = oneRoleATerm(Object.fromEntries(roles.map(role => [role, [
+		...(person.terms?.[role] ?? []), ...(person.history ?? []).filter(item => item.what === ROLES[role].label && item.when).map(item => item.when!)
+	].filter(term => !term.startsWith('Winter'))])));
+	return roles.flatMap(role => {
+		const terms = (held[role] ?? []).sort((a, b) => rank(b) - rank(a));
+		return terms.length || role === person.role ? [{ what: ROLES[role].label, when: terms.map(shortTerm).join(', ') }] : [];
 	});
 }
 
@@ -63,6 +71,49 @@ export function involvement(d: Database, person: Person): { what: string; when: 
 	return [...merged].filter(([what, when]) => when.length || !/^AISF fellow$/.test(what)).map(([what, when]) => ({ what, when: when.join(', ') }));
 }
 
+/** Someone's roles and programs for the one line on their profile. AISF fellows are called fellows there, facilitating is
+ * left out, since facilitators are organizers, and titles stand under the name. */
+export const roleLine = (d: Database, person: Person): { what: string; when: string }[] =>
+	involvement(d, { ...person, titles: undefined })
+		.filter(item => !/facilitator/i.test(item.what))
+		.map(item => (item.what === 'AISF fellow' ? { ...item, what: 'Fellow' } : item));
+
+const HELD = ['Exec', 'Organizer', 'Member', 'Fellow'];
+/** The role someone held in each term, by its short name: { FA26: 'Organizer', SP27: 'Exec' }. The highest where there were two. */
+export function rolesByTerm(d: Database, person: Person): Record<string, string> {
+	const held: Record<string, string> = {};
+	for (const { what, when } of roleLine(d, person)) if (HELD.includes(what)) for (const term of when.split(', ').filter(Boolean)) held[term] ??= what;
+	return held;
+}
+/** Terms with a role that belong in a history even when nothing else is on record for them. A term still to come is there
+ * for organizers and exec only: someone just accepted as a member learns it from their decision, not from here. */
+export const roleTermsShown = (roles: Record<string, string>): string[] =>
+	Object.keys(roles).filter(term => rank(longTerm(term)) <= rank(TERM.label) || ['Exec', 'Organizer'].includes(roles[term]));
+
+/** Hours of project work are recorded in every term, and history gives them from Spring 2027 on (David, 24 Dec 2026). */
+export const hoursShown = (term: string) => rank(term) >= rank('Spring 2027');
+
+/** The projects someone is on or logged work for, most hours first, once for each term they worked on it, with that term's logbook entries of
+ * theirs newest first. A live project they are on is listed under this term too; one with no work logged that has ended, under the term it was added in. */
+export function ownProjects(d: Pick<Database, 'projects'>, person: Person): (ProjectLine & { live: boolean; log: LogEntry[] })[] {
+	return d.projects.filter(project => (project.status === 'active' || project.status === 'closed') && isTeam(project)).flatMap(project => {
+		const log = project.log.filter(entry => entry.authorId === person.id && !entry.hidden && !entry.id.startsWith('auto:')).sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at));
+		const on = onProject(project, person.id);
+		const part = on ? placeLine(project, person.id) : log.length ? 'Earlier contributor' : '';
+		if (!part) return [];
+		const live = project.status === 'active' && on;
+		const worked = log.filter(entry => !entry.status).map(entry => termOf(entry.date)).filter(Boolean);
+		const terms = [...new Set([...(live ? [TERM.label] : []), ...worked])];
+		if (!terms.length) terms.push(termOf(project.createdAt) || TERM.label);
+		return terms.map((term, n) => ({
+			id: project.id, name: project.name, icon: project.icon, live: live && !n, term,
+			// Joining and leaving, which have no term of their own to stand in, go with the newest.
+			log: log.filter(entry => { const when = termOf(entry.date); return when === term || (!n && !terms.includes(when)); }),
+			place: `${part}${project.inactiveIds.includes(person.id) ? ', inactive' : ''}${project.status === 'closed' ? ', archived' : ''}`
+		}));
+	}).sort((a, b) => hours(b.log) - hours(a.log) || a.name.localeCompare(b.name));
+}
+
 /** Earlier terms of AISF and the intro fellowships someone took or ran, newest first. */
 export const pastAisf = (person: Person) =>
 	(person.history ?? []).filter(item => /AISF|fellowship/i.test(item.what) && item.when).sort((a, b) => rank(b.when) - rank(a.when));
@@ -81,6 +132,19 @@ export function fellowWeeks(d: Database, person: Person, now = new Date()): { we
 		const entry = d.register.find(item => item.personId === person.id && item.week === week);
 		return { week, at, cohortId: went.id, ranBy: running(went, week), status: entry?.status ?? (at > now.toISOString() ? 'upcoming' : 'unmarked') };
 	});
+}
+
+/** Every term of AISF someone took part in, newest first, with what they came to. The term on the roster has a row for each session; earlier ones
+ * have the weeks they came to, where those were kept. `came` is missing where no attendance is on record. */
+export function aisfTerms(d: Database, person: Person, now = new Date()): { term: string; what: string; cohort: string; came?: number; held?: number; weeks: number[]; rows?: ReturnType<typeof fellowWeeks> }[] {
+	const rows = fellowWeeks(d, person, now);
+	const held = rows.filter(row => row.status !== 'upcoming');
+	const weeks = held.filter(row => row.status === 'present' || row.status === 'makeup').map(row => row.week);
+	return [
+		...(rows.length ? [{ term: TERM.label, what: 'AISF fellow', cohort: person.cohortId ?? '', came: weeks.length, held: held.length, weeks, rows }] : []),
+		...pastAisf(person).filter(item => !(rows.length && item.when === TERM.label && item.what === 'AISF fellow'))
+			.map(item => ({ term: item.when ?? '', what: item.what, cohort: item.cohort ?? '', came: item.sessions ?? (item.weeks?.length || undefined), weeks: item.weeks ?? [] }))
+	];
 }
 
 /** The cohorts someone facilitates this term, with how many of each one's sessions they have run so far (covers included). */

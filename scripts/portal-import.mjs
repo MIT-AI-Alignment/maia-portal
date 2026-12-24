@@ -27,6 +27,7 @@
 //   projects      the four MAIA already runs, with their leads; logbooks start empty
 // Events, one-on-ones, comments and forecasts start empty.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { ownerOf } from '../src/lib/portal/attendanceSync.ts';
 
 const read = path => JSON.parse(readFileSync(path, 'utf8'));
 const raw = read('tmp/airtable-raw.json');
@@ -178,29 +179,11 @@ for (const record of raw.applications) { // the address a fellow applied with, w
 	const found = fellowByApplication.get(record.id);
 	if (found) fellowByEmail.set(mail(record.fields.Email), found);
 }
-const fellowByName = new Map(fellows.map(f => [nameKey(f.name), f]));
-// People type their name and address by hand on the weekly form, so a fellow is found by,
-// in order: the address, the full name, the part of the address before the @ (someone who
-// applied with one address and writes another), a shorter form of their name (a middle and last name
-// for someone who has three), a first name on its own when only one fellow in that cohort
-// (or, failing that, in the whole fellowship) has it. Each must point at exactly one fellow.
-const only = list => (list.length === 1 ? list[0] : undefined);
-const local = value => mail(value).split('@')[0];
-const nickname = words => {
-	const same = words.length > 1 ? only(fellows.filter(f => nameKey(f.name).split(' ').at(-1) === words.at(-1))) : undefined;
-	return same && nameKey(same.name)[0] === words[0][0] ? same : undefined;
-};
+// Whose a form is follows the same rule as the scheduled sync (src/lib/portal/attendanceSync.ts): by address, or by a full
+// name nobody shares with the form naming that fellow's own cohort.
 const fellowFor = (email, name, cohortId) => {
-	const exact = fellowByEmail.get(mail(email)) ?? fellowByName.get(nameKey(name));
-	if (exact) return exact;
-	const words = nameKey(name).split(' ').filter(Boolean);
-	const has = fellow => { const own = nameKey(fellow.name).split(' '); return words.length > 0 && words.every(word => own.includes(word)); };
-	return (local(email).length > 2 ? only(fellows.filter(f => local(f.email) === local(email))) : undefined)
-		?? (words.length > 1 ? only(fellows.filter(has)) : undefined)
-		?? (cohortId ? only(fellows.filter(f => f.cohortId === cohortId && has(f))) : undefined)
-		?? only(fellows.filter(has))
-		// A nickname with the same surname and first letter ("Valia" for Vasiliki), when no other fellow has that surname.
-		?? nickname(words)
+	const owner = ownerOf({ email: String(email ?? ''), name: String(name ?? ''), cohortId }, new Map([...fellowByEmail].map(([address, fellow]) => [address, fellow.id])), everyone());
+	return 'id' in owner ? fellows.find(fellow => fellow.id === owner.id) : undefined;
 };
 
 // --- Weekly forms, attendance, switches ---------------------------------------------

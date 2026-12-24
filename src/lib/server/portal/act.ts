@@ -13,7 +13,9 @@ import { pushReview } from './sync.ts';
 import { sendInvites } from './invites.ts';
 import { waitUntil } from './later.ts';
 import { postFeedback } from './feedback.ts';
+import { syncLuma } from './luma.ts';
 import { postUpdates } from './updatesChannel.ts';
+import { syncChanged } from './projectDocs.ts';
 
 let marks: Promise<unknown> = Promise.resolve();
 
@@ -26,8 +28,8 @@ export class Refused extends Error {
 	}
 }
 
-/** Makes the change and gives back the person's view of the result, and whether anything changed. */
-export async function perform(personId: string, name: string, args: unknown[], nonce: string): Promise<{ state: Database; changed: boolean }> {
+/** Makes the change and gives back the person's view of the result, and whether anything changed. `looking`: see view.ts. */
+export async function perform(personId: string, name: string, args: unknown[], nonce: string, looking = false): Promise<{ state: Database; changed: boolean }> {
 	if (!Object.hasOwn(ACTIONS, name) || !Array.isArray(args) || !/^[a-z0-9]{8}$/.test(nonce ?? '')) throw new Refused(400, 'Bad request');
 	const action = ACTIONS[name as keyof typeof ACTIONS] as (ctx: Ctx, ...args: unknown[]) => Database | string | void;
 
@@ -48,7 +50,7 @@ export async function perform(personId: string, name: string, args: unknown[], n
 			throw new Refused(400, 'Bad request');
 		}
 		if (typeof out === 'string') throw new Refused(409, out);
-		if (!out) return { state: view(d, me), changed: false };
+		if (!out) return { state: view(d, me, looking), changed: false };
 		const next = merge(d, out, examples);
 		await save(tx, d, next);
 		// Example people are never added to MAIA's real Slack channels.
@@ -57,7 +59,7 @@ export async function perform(personId: string, name: string, args: unknown[], n
 		if (!examples && name === 'giveContext') feedback = next;
 		if (!examples && (name === 'weighIn' || name === 'decideMembership' || name === 'stageMembership')) review = next;
 		if (!examples && name === 'leaveFeedback') left = next;
-		return { state: view(next, next.people.find(p => p.id === personId) ?? me), changed: true };
+		return { state: view(next, next.people.find(p => p.id === personId) ?? me, looking), changed: true };
 	});
 	// Once the change is saved: anyone it added to a project is added to that project's Slack channel.
 	// Both happen after the page is answered, so a slow Slack or Airtable never holds up the save.
@@ -76,9 +78,13 @@ export async function perform(personId: string, name: string, args: unknown[], n
 	if (review) waitUntil(pushReview(review, String(args[0])));
 	// Calendar invitations, updates and cancellations for sessions marked to send them, once the change is saved.
 	if (grant) waitUntil(sendInvites(...grant));
-	// A project update or a session goes to #organizers-updates.
+	// A member meeting gets its Luma event, which is changed and cancelled with it.
+	if (grant) waitUntil(syncLuma(...grant));
+	// A brief or a session goes to #organizers-updates, and a project update to its team's channel, and a Forum post or poll to #team-forum.
 	if (grant) waitUntil(postUpdates(...grant));
-	// Feedback on a project or an event goes to the team's Slack channel. The event is the one api/act read from the calendar.
+	// Briefs and updates go into the project's Google Doc too.
+	if (grant) waitUntil(syncChanged(...grant));
+	// Feedback goes to the Slack channel of what it is about (postedIn). The event is the one api/act read from the calendar.
 	if (left) waitUntil(postFeedback(left, left.feedback[0], left.events.find(e => e.id === left!.feedback[0].eventId) ?? (args[0] as { event?: PortalEvent }).event));
 	return done;
 }

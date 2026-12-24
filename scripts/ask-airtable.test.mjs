@@ -1,7 +1,7 @@
 // What Atlas may read in Airtable, and what it asks Airtable for (src/lib/portal/askAirtable.ts).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readAirtable } from '../src/lib/portal/askAirtable.ts';
+import { BASES, readAirtable } from '../src/lib/portal/askAirtable.ts';
 
 const layout = { tables: [
 	{ id: 'tblA', name: 'Reimbursements', fields: [{ name: 'Name' }, { name: 'Amount' }, { name: 'Status' }, { name: 'PayPal' }, { name: 'Phone Number' }] },
@@ -55,4 +55,12 @@ test('what is looked for is quoted for the formula', async () => {
 	await read({ table: 'Reimbursements', where: [{ field: 'name', how: 'contains', value: "O'Neil') OR TRUE() \\" }, { field: 'Status', how: 'empty' }] }, true, world);
 	const formula = world.asked.at(-1).params.find(([key]) => key === 'filterByFormula')[1];
 	assert.equal(formula, "AND(FIND('o\\'neil\\') or true() \\\\', LOWER({Name} & '')), ({Status} & '') = '')");
+});
+
+test('the link opens the table that was read, also without leave to read the layout', async () => {
+	assert.match(await read({ table: 'Reimbursements' }), /^Table: https:\/\/airtable\.com\/app1M6JuPzwIFSo00\/tblA$/m);
+	for (const [base, one] of Object.entries(BASES)) for (const [table, id] of Object.entries(one.tables)) {
+		const said = await readAirtable(made([rows], false).get, { base, table }, true);
+		assert.ok(said.endsWith(`Table: https://airtable.com/${one.id}/${id}`), `${table}: ${said.split('\n').at(-1)}`);
+	}
 });

@@ -2,7 +2,7 @@
 // number here is invented. Do not replace it with real member or applicant records:
 // this repository is public.
 import { valueAt } from './rounds.ts';
-import { QUESTIONS_2027 } from './rounds/2027.ts';
+import { QUESTIONS as ROUND_QUESTIONS } from './rounds/welcome-2027.ts';
 import type {
 	Annotation, Application, PollAudience, CardStatus, Cohort, Comment, Database, Forecast, Project, Meeting, PairingRound,
 	Person, Poll, PortalEvent, Post, Question, ReactionKey, RegisterEntry, Role, WeeklyForm
@@ -77,6 +77,7 @@ const bios: Record<string, string> = {
 	praman: 'Building tools for red-teaming chat models.'
 };
 for (const p of people) if (bios[p.id]) p.bio = bios[p.id];
+people.find(p => p.id === 'hsato')!.bioAt = '2026-09-14';
 
 const cohorts: Cohort[] = [
 	{ id: 'U01', day: 1, time: '19:00', room: '26-142', track: 'Undergraduate', facilitatorIds: ['tlindq'], capacity: 6 },
@@ -212,16 +213,16 @@ for (const p of people) {
 	}
 }
 
-// The 2027 round: most organizers and members have answered it, the example exec and a few others have not finished.
+// The first round, Welcome to 2027: most organizers and members have answered it, the example exec and a few others have not finished.
 for (const [n, p] of people.filter(p => p.role !== 'fellow').entries()) {
 	const spread = 0.05 + unit('spread' + p.id) * 0.13;
-	for (const [i, q] of QUESTIONS_2027.entries()) {
+	for (const [i, q] of ROUND_QUESTIONS.entries()) {
 		if ((p.role === 'exec' || n % 6 === 5) && i % 3 === 1) continue;
 		const place = Math.min(0.96, Math.max(0.04, 0.2 + unit('lean27' + q.id) * 0.5 + (unit('p27' + p.id + q.id) - 0.5) * 0.45));
 		forecasts.push({ questionId: q.id, personId: p.id, at: '2026-12-23', ...(q.ask ? { p: valueAt(q.ask, place), low: valueAt(q.ask, place - spread), high: valueAt(q.ask, place + spread * 1.3) } : { p: Math.round(place * 20) / 20 }) });
 	}
 }
-questions.push(...QUESTIONS_2027);
+questions.push(...ROUND_QUESTIONS);
 
 const fellows = people.filter(p => p.role === 'fellow');
 const forms: WeeklyForm[] = [];
@@ -296,6 +297,10 @@ const drafts: Project[] = [
 		leadIds: ['kmensah'], contributorIds: ['lferrei'], requestIds: ['praman'],
 		pulse: [
 			{ due: '2026-12-07', text: 'The January speaker is confirmed for the 21st in 32-155.\n\nNext: invite two people for February. Suggestions are welcome on the form.', by: 'kmensah', at: '2026-12-06T18:40:00.000Z', hearts: ['lferrei', 'praman'] }
+		],
+		updates: [
+			{ id: 'u1', by: 'lferrei', at: '2026-12-11T19:30:00.000Z', text: 'Posters for the January talk are printed. They are in the office by the whiteboard if you want to put some up.' },
+			{ id: 'u2', by: 'kmensah', at: '2026-12-09T16:10:00.000Z', text: '32-155 holds 120 and we booked it until 9, so there is time for questions after.' }
 		],
 		facts: { slack: 'team-speakers', drive: 'https://drive.google.com/drive/folders/0SpeakerEventsFolder' },
 		links: [{ label: 'Speaker wishlist', url: 'https://example.com/speaker-wishlist' }],
@@ -396,7 +401,7 @@ const polls: Poll[] = [
 
 export function seed(): Database {
 	return toUtc({
-		people, events, rsvps, checkins, hearts: {},
+		people, events, rsvps, checkins, hearts: {}, features: [],
 		posts: [post], annotations, comments,
 		questions, forecasts, polls,
 		thanks: [
@@ -420,7 +425,7 @@ export function seed(): Database {
 					{ label: 'What do you want to work on or learn as a member?', text: 'Compute governance. I would like to join the policy reading group and help with the forecasting questions.' },
 					{ label: 'What did you take from AISF?', text: 'That most of the open problems are empirical, and that economists have tools for some of them.' }
 				],
-				airtable: { school: 'MIT', year: "Bachelor's 2029", major: '14', took: '0:45', resume: [{ name: 'Yuna Kim résumé.pdf', url: '/portal-demo/sample-resume-1.pdf' }] },
+				airtable: { past: [{ what: 'Example reading group', when: 'FA26', note: 'Accepted' }, { what: 'Workshop 2 (Nov 13-15)', when: 'FA26', note: 'Attended' }, { what: 'Example fellowship', when: 'SU26', note: 'Attended 5 of 8 sessions' }, { what: 'Membership', when: 'SP26', note: 'Not accepted' }], school: 'MIT', year: "Bachelor's 2029", major: '14', took: '0:45', resume: [{ name: 'Yuna Kim résumé.pdf', url: '/portal-demo/sample-resume-1.pdf' }] },
 				context: [{ by: 'kmensah', ratings: { understanding: 10 }, note: 'Asks the sharpest questions in the room.', at: '2026-11-21' }]
 			},
 			{

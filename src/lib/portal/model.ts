@@ -1,6 +1,8 @@
 // Portal data model. The prototype keeps everything in the browser (see store.ts);
 // these types are the contract a real database would implement later.
 
+import type { Topic } from './topics.ts';
+
 export type Role = 'fellow' | 'member' | 'organizer' | 'exec';
 
 export const ROLES: Record<Role, { label: string; rank: number; summary: string; grants: string[] }> = {
@@ -11,8 +13,7 @@ export const ROLES: Record<Role, { label: string; rank: number; summary: string;
 		grants: [
 			'Fellow-only socials, education events and meetings',
 			'Your cohort and the weekly form during AISF',
-			'Read and comment in the forum, place forecasts',
-			'See projects, heart their updates and offer to help with one'
+			'Your own history with MAIA'
 		]
 	},
 	member: {
@@ -22,8 +23,7 @@ export const ROLES: Record<Role, { label: string; rank: number; summary: string;
 		grants: [
 			'Member meetings and member-only discussion',
 			'Member-only events: dinners, reading groups, retreats',
-			'Start forum posts as well as comment',
-			'Member directory, projects (ask to join one or propose one) and one-on-ones'
+			'Your own history with MAIA'
 		]
 	},
 	organizer: {
@@ -32,7 +32,7 @@ export const ROLES: Record<Role, { label: string; rank: number; summary: string;
 		summary: 'Runs programs or facilitates an AISF cohort. Every facilitator is an organizer.',
 		grants: [
 			'Card access to the MAIA office',
-			'Lead projects',
+			'Projects: their activity, Slack channels and Drive folders',
 			'Attendance register for cohorts and event check-in',
 			'Aggregate weekly feedback (three or more responses)',
 			'Organizer-only planning events'
@@ -57,14 +57,16 @@ export type Capability =
 	| 'applications' | 'approvals' | 'roles' | 'resolve' | 'pairing';
 
 const MIN_RANK: Record<Capability, number> = {
-	memberEvents: 1, post: 1, directory: 1, jobs: 1, projects: 1,
-	register: 2, feedback: 2, checkin: 2, organizerEvents: 2, card: 2,
+	memberEvents: 1, post: 1, directory: 1, jobs: 1,
+	projects: 2, register: 2, feedback: 2, checkin: 2, organizerEvents: 2, card: 2,
 	applications: 3, approvals: 3, roles: 3, resolve: 3, pairing: 3
 };
 
 export const can = (role: Role | undefined, capability: Capability) =>
 	!!role && ROLES[role].rank >= MIN_RANK[capability];
 
+/** A project in someone's own history: their part in it and the term it is listed under ("Fall 2026"). */
+export type ProjectLine = { id: string; name: string; icon: string; term: string; place: string };
 export type Person = {
 	id: string;
 	name: string;
@@ -89,18 +91,24 @@ export type Person = {
 	unlisted?: boolean;
 	/** When they took their current role, if the portal recorded it; otherwise `joined` stands in. */
 	roleSince?: string;
-	/** When they first became a member, an organizer and exec, from MAIA People's Involvement rows (scripts/portal-sync-people.mjs). */
+	/** When they first became a member, an organizer and exec, from the roles in MAIA People's History (scripts/portal-sync-people.mjs). */
 	since?: Partial<Record<'member' | 'organizer' | 'exec', string>>;
-	/** The terms they were a member, an organizer and exec ("Fall 2026"), one Involvement row each in MAIA People. */
+	/** The terms they were a member, an organizer and exec ("Fall 2026"), from the same rows. */
 	terms?: Partial<Record<'member' | 'organizer' | 'exec', string[]>>;
 	/** Involvement from earlier terms that the roster cannot show: what it was, and the term when known. */
 	/** Earlier terms. An AISF line can carry the cohort, how the records mark it (Attended, Completed) and the sessions counted. */
 	history?: { what: string; when?: string; cohort?: string; status?: string; sessions?: number; weeks?: number[] }[];
+	/** The projects they are or were on, by name, for the history of someone who is not sent projects (opening.ts). Worked out by view.ts, never stored. */
+	wasOn?: ProjectLine[];
+	/** Sent to a member themselves when no membership application of theirs is still waiting or was only declined. Worked out by view.ts, never stored. */
+	confirmed?: true;
 	/** The outcome of a membership application from a term before fall 2026, for a fellow who has none since. Those
-	 * applications are no longer kept as records (their history is in MAIA People). For the person and exec only. */
+	 * applications are no longer kept as records (their history is in MAIA People). For exec only. */
 	applied?: { at: string; status: 'pending' | 'approved' | 'declined' };
 	/** A few lines about themselves, shown in the directory. */
 	bio?: string;
+	/** The day they last wrote it (YYYY-MM-DD). Unset when that is not known. */
+	bioAt?: string | null;
 	/** Notices they dismissed (see notices.ts). */
 	dismissed?: string[];
 	/** Named responsibilities on top of the role, e.g. "Operations". */
@@ -124,6 +132,8 @@ export type Person = {
 	inviteEmail?: string;
 	/** What they cannot eat, for whoever orders food. Sent to them, Operations and exec. */
 	dietary?: string;
+	/** Member meeting topics they want to hear about (topics.ts). Sent to them and to exec. */
+	interests?: Topic[];
 	/** Ways of being notified they unchecked on their Profile. Unset is both on. */
 	channelsOff?: Contact[];
 };
@@ -158,7 +168,9 @@ export type PortalEvent = {
 	audience: Audience;
 	/** Where people RSVP when it is not here: the event's Luma or Partiful page. */
 	url?: string;
-	/** `updates` is a date project updates are due (pulse.ts), which nobody attends. */
+	/** The Luma event the portal made for a member meeting, whose page is `url` (luma.ts). */
+	lumaId?: string;
+	/** `updates` is a date Biweekly Briefs are due (pulse.ts), which nobody attends. */
 	source: 'portal' | 'calendar' | 'aisf' | 'updates';
 	kind?: EventKind;
 	/** The project that runs it. People on that project can change it. */
@@ -168,12 +180,16 @@ export type PortalEvent = {
 	sections?: EventSection[];
 	/** Who registered for which section, in the order they did. */
 	signups?: { personId: string; sectionId: string; at: string }[];
-	/** A member meeting's reading list, in order. The title is the meeting's topic. */
+	/** What a member meeting is about (topics.ts), shown as coloured pills. */
+	topics?: Topic[];
+	/** A member meeting's reading list, in order. */
 	readings?: { title: string; url?: string }[];
 	/** Everyone on its project is sent a calendar invitation, and an update or cancellation when it changes (invites.ts). */
 	invite?: boolean;
 	/** Counts the changes to an event with invitations, so calendars take the latest. */
 	sequence?: number;
+	/** Shown once in a list, for a calendar event that is on every week (series.ts). */
+	weekly?: boolean;
 	/** An uploaded poster image. Only an event with one opens as the big ticket on home. */
 	poster?: string;
 };
@@ -183,6 +199,9 @@ export type PortalEvent = {
 export const EVENT_KINDS = { meeting: 'Member meeting', speaker: 'Speaker event', social: 'Social', other: 'Other' } as const;
 export type EventKind = keyof typeof EVENT_KINDS;
 export const PLACES = { office: 'MAIA office (CIC)', campus: 'On campus' } as const;
+export const OFFICE_ADDRESS = '245 Main St, Cambridge, MA 02142';
+/** Where rooms at the CIC are booked. */
+export const ROOM_BOOKING = 'https://cic245main.roomzilla.me/home/schedule';
 export type EventSection = {
 	id: string;
 	name: string;
@@ -284,7 +303,7 @@ export type Question = {
 export type Ask = { kind: 'number' | 'date'; min: number; max: number; /** Even ratios, not even steps. */ log?: boolean; step?: number; before?: string; after?: string; /** What the top of the scale is called. */ over?: string };
 
 /** `p` is the probability of yes or, for a number or date, the best guess, with the low and high end of their range. */
-export type Forecast = { questionId: string; personId: string; p: number; at: string; low?: number; high?: number; /** Someone else's, in a round still open: that they answered, not what they said. */ sealed?: boolean };
+export type Forecast = { questionId: string; personId: string; p: number; at: string; low?: number; high?: number; /** Someone else's: that they answered, not what they said. */ sealed?: boolean; /** With `sealed`, their points on the whole round, once all of it has its answers. */ total?: number; };
 
 /** A question with a few answers to pick from and no right one. */
 export type Poll = {
@@ -418,11 +437,11 @@ export type SwitchRequest = {
 export const STANCES = ['Strong accept', 'Accept', 'Indifferent', 'Weak reject', 'Reject'] as const;
 export type Stance = (typeof STANCES)[number];
 export const RENAMED_STANCES: Record<string, Stance> = { Defer: 'Weak reject', 'AISF accept': 'Indifferent', 'AISF apply': 'Indifferent', Distance: 'Accept' };
-// The decision on a membership application: one option per decision email, in the order of the Airtable
+// The decision on a membership application: one option per decision email written. They go to the Airtable
 // table's Decision column. Older rows keep the decision they were given (Do AISF, Non-local reject and so on).
 // The ratings set it until someone picks one by hand (decisionRule.ts).
 // Setting one sends nothing: the decision email goes out only when someone ticks "Send decision email" in the table.
-export const FINAL_DECISIONS = ['Accept', 'Accept (not local)', 'AISF accept', 'AISF apply', 'Reject'] as const;
+export const FINAL_DECISIONS = ['Accept', 'AISF accept', 'Reject'] as const;
 // Where a review stands: the options of the table's Review status column. An application starts In review. It moves
 // to Interviewing when a reviewer asked for an interview, to Discussing when its reviews conflict and to Finalized once its decision email has gone out, unless someone has
 // picked a status by hand (reviewStage.ts).
@@ -529,20 +548,32 @@ export type LogEntry = {
 	hidden?: true;
 };
 
-/** One of a project's biweekly updates (pulse.ts). `due` is the date it was for, `by` and `at` who saved it last and when, `hearts` who hearted it. */
+/** One of a project's Biweekly Briefs (pulse.ts). `due` is the date it was for, `by` and `at` who saved it last and when, `hearts` who hearted it. */
 export type Pulse = {
 	due: string; text: string; at: string; hearts?: string[];
-	/** Empty on a recap nobody signed. */
+	/** Empty on one nobody signed. */
 	by: string;
-	/** A recap of a whole term, "Fall 2026". */
+	/** A brief on a whole term, "Fall 2026", which has no due date to show. */
 	term?: string;
 };
 
-/** Feedback on a project or a comment on an event (feedback.ts). Without a name there is no `authorId`, and `at` is only the day,
+/** Something a project's people wrote about it on any day (updates.ts), next to its briefs. `at` is when it was posted. Hearts are kept
+ * under `news:<project>/<id>`. */
+export type ProjectUpdate = {
+	id: string; by: string; at: string; text: string;
+	/** The area it is about, on a project that has them (`areasOf` in projects.ts): MAIN_AREA or a part's id. */
+	part?: string;
+};
+/** The most one holds, in characters. */
+export const UPDATE_LENGTH = 2000;
+
+/** Feedback on a project, an event or a set of forecasts (feedback.ts; `setId` is the round's id in rounds.ts). Without a name there is no `authorId`, and `at` is only the day,
  * so that nothing kept says who wrote it. `eventTitle` and `audience` are copied from an event on MAIA's calendars. */
 export type Feedback = {
-	id: string; projectId?: string; eventId?: string; eventTitle?: string; audience?: Audience;
+	id: string; projectId?: string; eventId?: string; setId?: string; eventTitle?: string; audience?: Audience;
 	authorId?: string; text: string; at: string;
+	/** The area of the project it is about, as on ProjectUpdate. */
+	part?: string;
 	/** Written by an example account. */
 	example?: true;
 };
@@ -592,15 +623,18 @@ export type ChartSpec = {
 export const NUDGE_DAYS = 7;
 
 // Where a project talks. The portal keeps records; conversation happens in Slack.
-// People added to a project are added to its Slack channel. Its Drive folder is only a link: sharing is done in Drive.
+// People added to a project are added to its Slack channel. Its Drive folder is only a link: organizers are given
+// each year's whole projects folder when they open the portal (driveShares.ts).
 export const PROJECT_FACTS = { slack: 'Slack channel', drive: 'Google Drive folder' } as const;
 /** The id in a Drive folder's address, or empty when the address is not a folder's. */
 export const driveFolder = (value: string) => value.trim().match(/^https:\/\/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/([A-Za-z0-9_-]{10,})/)?.[1] ?? '';
 /** A project's channel and folder. `slackId` is the channel's id in Slack, taken from its link, which is what makes the name a link. `doc` is the Google Doc
- * its updates are discussed in. */
-export type ProjectFacts = Partial<Record<keyof typeof PROJECT_FACTS, string>> & { slackId?: string; doc?: string; /** The semester an archived project ran in, as its leads typed it (ranIn in history.ts works it out otherwise). */ ran?: string };
+ * Atlas copies its briefs and updates into (projectDocs.ts), and `plan` its Planning Doc. */
+export type ProjectFacts = Partial<Record<keyof typeof PROJECT_FACTS, string>> & { slackId?: string; doc?: string; plan?: string; /** The semesters the project covers, as its leads typed them. An archived one with none typed has them worked out (ranIn in history.ts). */ ran?: string };
 /** The address of a Google Doc, or empty when it is not one. */
 export const googleDoc = (value: string) => value.trim().match(/^https:\/\/docs\.google\.com\/document\/(?:u\/\d+\/)?d\/[A-Za-z0-9_-]{10,}(?:[/?#]\S*)?$/)?.[0] ?? '';
+/** The id in a Google Doc's address. */
+export const docId = (value: string | undefined) => value?.match(/\/document\/(?:u\/\d+\/)?d\/([A-Za-z0-9_-]{10,})/)?.[1];
 /** A Slack channel: its name, and its id when known. */
 export type SlackChannel = { name: string; id?: string };
 /** The channel id in a link copied from Slack ("…/archives/C0123ABCD"), in the portal's own channel link, or an id on its own. Empty when there is none. */
@@ -612,6 +646,10 @@ export const slackName = (value: string) => {
 	const name = value.trim().replace(/^#/, '').toLowerCase();
 	return /^[a-z0-9][a-z0-9_-]{0,79}$/.test(name) ? name : '';
 };
+
+/** A role on a project besides lead, such as Facilitator or Curriculum. Someone can hold several, and be a lead as well.
+ * `slack` is the channel of the people who hold it, and `drive` the address of their subfolder. */
+export type ProjectPart = { id: string; name: string; personIds: string[]; slack?: SlackChannel; drive?: string };
 
 export type Project = {
 	id: string;
@@ -628,6 +666,8 @@ export type Project = {
 	/** The lead to go to about the project. Unset, it is the first lead. */
 	contactId?: string;
 	contributorIds: string[];
+	/** Its roles besides lead, and who holds each. Everyone in one is also in `leadIds` or `contributorIds`. Most projects have none. */
+	parts?: ProjectPart[];
 	/** People who asked to help and are waiting for a lead. */
 	requestIds: string[];
 	/** People on the project who are marked inactive: no reminders. */
@@ -636,8 +676,6 @@ export type Project = {
 	links: { label: string; url: string; organizersOnly?: boolean }[];
 	/** Standing facts shown on the project page. An empty one is not shown. */
 	facts?: ProjectFacts;
-	/** Never stored: view.ts tells whoever is not sent `facts` that the project has a Slack channel, without saying which. */
-	inSlack?: true;
 	pages: ProjectPage[];
 	/** A built-in workspace that belongs to this project, e.g. the AISF pages. 'activity': a programme people take
 	 *  part in (its leads facilitate, its contributors are the participants), listed under Programs, not Projects. */
@@ -646,8 +684,10 @@ export type Project = {
 	proposedBy: string;
 	createdAt: string;
 	log: LogEntry[];
-	/** Its updates, newest first, one for each due date. */
+	/** Its briefs, newest first, one for each due date. */
 	pulse?: Pulse[];
+	/** Its updates, newest first, posted on any day. */
+	updates?: ProjectUpdate[];
 };
 
 /** What someone can be told about. Everyone is told about all of it, by email and on Slack (`CONTACT`). */
@@ -660,6 +700,8 @@ export type NoticeKind =
 	| 'attendanceForm'
 	/** A new project is posted. */
 	| 'newProject'
+	/** Someone hearted a thank-you you sent them. Shown on the portal only. */
+	| 'hearted'
 	/** Someone asks you for a one-on-one, or you are paired. */
 	| 'chat'
 	/** Something is waiting for your decision. */
@@ -710,7 +752,7 @@ export type Database = {
 	events: PortalEvent[];
 	rsvps: Record<string, string[]>;
 	checkins: Record<string, string[]>;
-	/** Who hearted an event or a forum post in Home's feed, by `event:<id>`, `post:<id>` or `question:<id>`. A project update holds its own.
+	/** Who hearted an event or a forum post in Home's feed, by `event:<id>`, `post:<id>` or `question:<id>`. A brief holds its own.
 	 * Missing until the database has the table. */
 	hearts?: Record<string, string[]>;
 	posts: Post[];
@@ -732,7 +774,12 @@ export type Database = {
 	rounds: PairingRound[];
 	meetings: Meeting[];
 	feedback: Feedback[];
+	/** What exec have turned on or off for the whole portal (features.ts). */
+	features: Feature[];
 };
+
+export type FeatureId = 'topics';
+export type Feature = { id: FeatureId; on: boolean };
 
 /** Example records for trying the portal: people whose id starts "example-" and the cohort "Example".
  * Only example accounts are sent them, and example accounts are sent nothing else (server/portal/worlds.ts). */

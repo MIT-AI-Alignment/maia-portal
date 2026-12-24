@@ -1,4 +1,4 @@
-// Posting a project update (pulse.ts): which one the pop-up (PostUpdate.svelte) is open for, words not posted yet, and the
+// Writing a brief (pulse.ts): which one the pop-up (PostUpdate.svelte) is open for, words not posted yet, and the
 // reminder leads get on the Projects page.
 import { writable } from 'svelte/store';
 import { dayKey, relativeDay } from './format';

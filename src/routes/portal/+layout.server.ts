@@ -11,6 +11,7 @@ import { opening } from '$lib/server/portal/reply';
 import type { Tags } from '$lib/portal/parts';
 import { calendarsFor } from '$lib/server/portal/calendars';
 import { slackChannels } from '$lib/server/portal/slack';
+import { lumaConnected } from '$lib/server/portal/luma';
 import { connected } from '$lib/server/portal/access';
 import { seesChecks } from '$lib/portal/checks';
 import { isExample } from '$lib/portal/model';
@@ -22,6 +23,7 @@ import { promptness, type Promptness } from '$lib/portal/promptness';
 import { timeliness } from '$lib/portal/timeliness';
 import { world } from '$lib/server/portal/worlds';
 import { lastSeen, markSeen } from '$lib/server/portal/seen';
+import { shareFolders } from '$lib/server/portal/driveShares';
 import { can } from '$lib/portal/model';
 
 export type PortalServer = {
@@ -36,6 +38,8 @@ export type PortalServer = {
 	slack: string[] | null;
 	/** Whether the portal can add people to a project's Slack channel. */
 	connected: { slack: boolean };
+	/** Whether the portal makes a Luma event for each member meeting (server/portal/luma.ts). */
+	luma: boolean;
 	/** This person's check-in key, for drawing their QR code (qr.ts); null when QR check-in is not set up. */
 	qrKey: string | null;
 	/** Set while an exec looks through another account (Admin > View as): that account's id. */
@@ -71,7 +75,12 @@ async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): P
 	const id = as ?? own;
 	const person = d.people.find(p => p.id === id);
 	// The person themselves is on the portal, whichever account they are looking through.
-	if (own && d.people.some(p => p.id === own)) waitUntil(markSeen(own).catch(error => console.error('Could not note a visit', error)));
+	const self = d.people.find(p => p.id === own);
+	if (self) {
+		waitUntil(markSeen(self.id).catch(error => console.error('Could not note a visit', error)));
+		// An organizer is given MAIA's project and photo folders in Drive the first time they are here.
+		waitUntil(shareFolders(self).catch(error => console.error('Could not share the Drive folders', error)));
+	}
 	const execHere = !!person && !isExample(person.id) && can(person.role, 'approvals');
 	const [slack, qrKey, seen, prompt] = await Promise.all([
 		// MAIA's real Slack channels are not for example accounts.
@@ -90,7 +99,7 @@ async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): P
 	waitUntil(pullDietary() ?? Promise.resolve());
 	waitUntil(syncPhotos() ?? Promise.resolve());
 	waitUntil(runDueRounds());
-	const { state, tags } = person ? await opening(view(d, person), person.id) : { state: EMPTY, tags: {} };
+	const { state, tags } = person ? await opening(view(d, person, !!as), person.id) : { state: EMPTY, tags: {} };
 	return {
 		state,
 		tags,
@@ -99,6 +108,7 @@ async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): P
 		codeBy: [env.RESEND_API_KEY && env.PORTAL_MAIL_FROM ? 'email' : '', canMessage() ? 'Slack' : ''].filter(Boolean).join(' and '),
 		slack,
 		connected: connected(),
+		luma: lumaConnected() && !isExample(person?.id),
 		qrKey,
 		viewingAs: as,
 		readOnly: !!as && !isExample(as),
@@ -114,7 +124,7 @@ async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): P
 // on every click, and this one sends the whole of the portal's data.
 export async function load({ fetch, cookies, request }) {
 	const server = await portal(cookies, new URL(request.url));
-	// MAIA's Google Calendars this person may see. Unlike /events, the portal carries on
+	// MAIA's Google Calendars this person may see. The portal carries on
 	// with its own events when a calendar cannot be reached.
 	// Example accounts get the public calendar only: the private ones hold real plans.
 	const role = isExample(server?.meId ?? undefined) ? null : server?.state.people.find(p => p.id === server.meId)?.role ?? null;

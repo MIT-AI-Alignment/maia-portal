@@ -206,7 +206,7 @@ export const CURRENT: Design = {
 	},
 	backdrop: 'spotlight', lights: [{ x: 50, y: -12, size: 70, power: 1.2 }, { x: 100, y: 100, size: 40, power: 0.8 }, { x: 0, y: 80, size: 35, power: 0.6 }], fade: 70, drift: true, grid: true, blur: 24, saturate: 137,
 	sideBlur: 24, floatSide: false, rSide: 20, sideGap: 12, sideLines: true, navSize: 13.5, navPad: 8, navGap: 2, pill: 'fill', pillStrength: 15, icons: 'muted',
-	brand: 'text', showMark: true, markSize: 30, brandText: 'MIT AI Alignment', fBrand: 'Chakra Petch', wBrand: 600, sBrand: 16, lsBrand: 0, upperBrand: false, gradBrand: false, brandColor: 'ink', sideAsSub: true, logoSize: 38,
+	brand: 'text', showMark: true, markSize: 28, brandText: 'MIT AI Alignment', fBrand: 'Chakra Petch', wBrand: 600, sBrand: 14.5, lsBrand: 0, upperBrand: false, gradBrand: false, brandColor: 'ink', sideAsSub: true, logoSize: 38,
 	countStyle: 'soft', countColor: 'red', countSize: 18, countRadius: 9, countWeight: 700,
 	flagAlpha: 78, flagBlur: 18, flagRadius: 6, flagWidth: 340, flagSpot: 'top-right', flagGlow: 0,
 	rCard: 4, rNav: 2, rInput: 3, hInput: 32, sInput: 14,
@@ -378,7 +378,7 @@ ${d.floatSide ? `@media (min-width: 861px) {
 .portal .p-tree a { font-size: ${d.navSize - 1}px; padding-top: ${Math.max(2, d.navPad - 2)}px; padding-bottom: ${Math.max(2, d.navPad - 2)}px; }
 .portal :is(.p-input, .p-select) { min-height: ${d.hInput}px; font-size: ${d.sInput}px; }
 .portal :is(input, select).p-input { height: ${d.hInput}px; }
-${d.sideAsSub ? `@media (min-width: 861px) { .portal :is(.p-nav a, .p-tree a, .p-nav-head, .p-guide, .p-user strong) { font-family: ${font(d.fSub)}; font-weight: ${d.wSub};${d.upperSub ? ' text-transform: uppercase; letter-spacing: 0.06em;' : ''} } }` : ''}
+${d.sideAsSub ? `@media (min-width: 861px) { .portal :is(.p-nav a, .p-tree a, .p-nav-head, .p-guide) { font-family: ${font(d.fSub)}; font-weight: ${d.wSub};${d.upperSub ? ' text-transform: uppercase; letter-spacing: 0.06em;' : ''} } }` : ''}
 .portal .p-nav a i { color: ${iconColor}; }
 .portal .p-pill { ${pill[d.pill]} }
 ${d.sideLines ? '' : '.portal :is(.p-top, .p-user) { border-color: transparent!important; }'}
@@ -412,6 +412,7 @@ ${counts}
 	font-family: ${font(d.fTitle)}; font-weight: ${d.wTitle}; font-size: ${d.sTitle}px; letter-spacing: ${d.lsTitle / 1000}em;
 	${d.gradTitle ? 'background: linear-gradient(100deg, var(--maia-ink) 10%, var(--maia-accent) 55%); -webkit-background-clip: text; background-clip: text; color: transparent;' : ''}
 }
+@media (max-width: 560px) { .portal h1 { font-size: ${Math.min(d.sTitle, 24)}px; } }
 .portal :is(h2, h3, .p-nav-head) {
 	font-family: ${font(d.fSub)}; font-weight: ${d.wSub};${d.upperSub ? ' text-transform: uppercase; letter-spacing: 0.08em;' : ''}
 }

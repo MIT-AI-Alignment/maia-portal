@@ -2,6 +2,11 @@
 	// Writing a forum post, or changing one: a link, a title and the text, which the link's article fills in.
 	import { createEventDispatcher } from 'svelte';
 	import { MAX_POST, type Post } from '$lib/portal/model';
+	import { db, peopleById } from '$lib/portal/store';
+	import { ago } from '$lib/portal/format';
+	import { originalPost } from '$lib/portal/sameArticle';
+	import Avatar from '$lib/portal/components/Avatar.svelte';
+	import Who from '$lib/portal/components/Who.svelte';
 
 	/** The post being changed; without one, a new post is written. */
 	export let post: Post | undefined = undefined;
@@ -10,6 +15,8 @@
 	let title = post?.title ?? '';
 	let url = post?.source?.url ?? '';
 	let text = post?.paragraphs.join('\n\n') ?? '';
+	/** The post that already shared this article, which a new one leads to instead of being published. */
+	$: original = post ? undefined : originalPost($db.posts, url);
 	/** The day the article was published, for the link it was read from. */
 	let published: { url: string; day?: string } | undefined = post?.source && { url: post.source.url, day: post.source.date };
 
@@ -19,7 +26,7 @@
 	let readError = '';
 	let lastRead = '';
 	async function readArticle(link = url.trim()) {
-		if (!/^https?:\/\/\S+\.\S+/.test(link) || link === lastRead) return;
+		if (!/^https?:\/\/\S+\.\S+/.test(link) || link === lastRead || (!post && originalPost($db.posts, link))) return;
 		lastRead = link;
 		reading = true;
 		readError = '';
@@ -66,19 +73,29 @@
 		</span>
 		{#if readError}<span class="p-error">{readError}</span>{/if}
 	</label>
+	{#if original}
+		<div class="original" role="status">
+			<Avatar peek id={original.authorId} name={$peopleById.get(original.authorId)?.name ?? '?'} />
+			<div>
+				<div class="p-small p-muted">Already on the forum, shared by <Who id={original.authorId} /> {ago(original.createdAt)}</div>
+				<a class="p-link" href="/portal/forum/{original.id}/">{original.title}</a>
+			</div>
+		</div>
+	{/if}
 	<label class="p-field"><span>Title</span><input class="p-input" bind:value={title} required /></label>
 	<label class="p-field">
 		<span>Your take, then the article’s text</span>
 		<textarea class="p-input" rows={post ? 16 : 8} bind:value={text} required></textarea>
 	</label>
 	<div>
-		<button title={post ? 'Save the changes to this post' : 'Post this to the forum'} class="p-btn primary" type="submit" disabled={!title.trim() || !text.trim()}>{post ? 'Save' : 'Publish'}</button>
+		<button title={post ? 'Save the changes to this post' : 'Post this to the forum'} class="p-btn primary" type="submit" disabled={!!original}>{post ? 'Save' : 'Publish'}</button>
 		<button title="Close without saving" class="p-btn quiet" type="button" on:click={() => dispatch('cancel')}>Cancel</button>
 	</div>
 </form>
 
 <style>
 	.write { max-width: 760px; }
+	.original { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 4px; background: color-mix(in srgb, var(--maia-accent) 12%, transparent); }
 	.paste { display: flex; gap: 8px; }
 	.paste .p-btn { height: auto; flex: none; }
 </style>

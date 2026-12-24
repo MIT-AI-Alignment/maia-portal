@@ -20,7 +20,7 @@ test('past involvement is one line for each program and term, newest first', () 
 		{ kind: 'Applied', program: 'AISF', term: 'SP26' }, { kind: 'Attended', program: 'AISF', term: 'SP26' }, { kind: 'Attended', program: 'AISF', term: 'SP26' },
 		{ kind: 'Accepted', program: 'AISF', term: 'SP26' }, { kind: 'Applied', program: 'Membership', term: 'FA26' }, { kind: 'Membership decision email', program: 'Membership', term: 'FA26' }
 	];
-	assert.deepEqual(pastLines(rows, [{ role: 'Fellow', term: 'SP26' }, { role: 'Fellow', term: 'FA26' }]), ["Fellow, FA'26, SP'26", "Membership FA'26: applied", "AISF SP'26: applied, accepted, attended 2"]);
+	assert.deepEqual(pastLines(rows, [{ role: 'Fellow', term: 'SP26' }, { role: 'Fellow', term: 'FA26' }]), ["Fellow, FA26, SP26", "Membership FA26: applied", "AISF SP26: applied, accepted, attended 2"]);
 	assert.equal(pastLines(Array.from({ length: 9 }, (_, i) => ({ kind: 'RSVP', program: `Event ${i}` })), []).at(-1), '3 more');
 });
 
@@ -38,8 +38,8 @@ test('a card shows notes safely, and a question can only be answered by whoever 
 
 test('in the channel a person is a few lines and one button', () => {
 	const note = (n, date) => ({ id: `rec${n}`, name: 'x', note: `Note ${n} <!here>`, by: 'Ada', date });
-	const block = short({ ...people[0], classYear: 2029 }, ["Fellow, FA'26", "AISF FA'26: applied", 'older'], [note(3, '2026-11-05'), note(2, '2026-11-04'), note(1, '2026-11-03')], [{ label: 'Open Profile', url: 'https://portal.example/' }, { label: 'Open in Airtable', url: 'https://airtable.example/' }]);
-	assert.equal(block.text.text, "*Michael Okafor*, Class of 2029\nFellow, FA'26. AISF FA'26: applied\nEarlier note by Ada, Nov 5, 2026: Note 3 &lt;!here&gt;\nEarlier note by Ada, Nov 4, 2026: Note 2 &lt;!here&gt;\n1 more note");
+	const block = short({ ...people[0], classYear: 2029 }, ["Fellow, FA26", "AISF FA26: applied", 'older'], [note(3, '2026-11-05'), note(2, '2026-11-04'), note(1, '2026-11-03')], [{ label: 'Open Profile', url: 'https://portal.example/' }, { label: 'Open in Airtable', url: 'https://airtable.example/' }]);
+	assert.equal(block.text.text, "*Michael Okafor*, Class of 2029\nFellow, FA26. AISF FA26: applied\nEarlier note by Ada, Nov 5, 2026: Note 3 &lt;!here&gt;\nEarlier note by Ada, Nov 4, 2026: Note 2 &lt;!here&gt;\n1 more note");
 	assert.equal(block.accessory.text.text, 'Open Profile');
 	assert.match(short(people[0], [], [], []).text.text, /Nothing on file with MAIA yet$/);
 });
@@ -65,15 +65,15 @@ test('candidates for a name go once it is known who was meant', () => {
 
 test('an acceptance and a rejection for one term are never both shown', () => {
 	const both = more => pastLines([{ kind: 'Accepted', program: 'AISF', term: 'FA26' }, { kind: 'Not accepted', program: 'AISF', term: 'FA26', date: '2026-09-28' }, { kind: 'Applied', program: 'AISF', term: 'FA26', date: '2026-09-25' }, { kind: 'Interest form', program: 'AISF', term: 'FA26', date: '2026-09-09' }, ...more], []);
-	assert.deepEqual(both([]), ["AISF FA'26: applied, not accepted"], 'the dated decision stands');
-	assert.deepEqual(both([{ kind: 'Accepted', program: 'AISF', term: 'FA26', date: '2026-10-02' }]), ["AISF FA'26: applied, accepted"], 'the newest one does');
-	assert.deepEqual(both([{ kind: 'Attended', program: 'AISF', term: 'FA26' }]), ["AISF FA'26: applied, accepted, attended"], 'whoever came was let in');
-	assert.deepEqual(pastLines([{ kind: 'Accepted', program: 'AISF', term: 'FA26' }, { kind: 'Not accepted', program: 'AISF', term: 'FA26' }], []), ["AISF FA'26: decision unclear"]);
+	assert.deepEqual(both([]), ["AISF FA26: applied, not accepted"], 'the dated decision stands');
+	assert.deepEqual(both([{ kind: 'Accepted', program: 'AISF', term: 'FA26', date: '2026-10-02' }]), ["AISF FA26: applied, accepted"], 'the newest one does');
+	assert.deepEqual(both([{ kind: 'Attended', program: 'AISF', term: 'FA26' }]), ["AISF FA26: applied, accepted, attended"], 'whoever came was let in');
+	assert.deepEqual(pastLines([{ kind: 'Accepted', program: 'AISF', term: 'FA26' }, { kind: 'Not accepted', program: 'AISF', term: 'FA26' }], []), ["AISF FA26: decision unclear"]);
 });
 
 test('newest first, for a person and between people', () => {
 	assert.deepEqual(pastLines([{ kind: 'Applied', program: 'AISF', term: 'SP25' }, { kind: 'Applied', program: 'Membership', term: 'FA26' }], [{ role: 'Fellow', term: 'SP25' }, { role: 'Member', term: 'FA26' }]),
-		["Member, FA'26", "Membership FA'26: applied", "Fellow, SP'25", "AISF SP'25: applied"]);
+		["Member, FA26", "Membership FA26: applied", "Fellow, SP25", "AISF SP25: applied"]);
 	assert.equal(lastActive([{ kind: 'Applied', term: 'SP26' }, { kind: 'Attended', term: 'FA25', date: '2025-10-02' }]), '2026-02-01');
 	assert.equal(lastActive([{ kind: 'Applied', date: '2024-02-01' }, { kind: 'Other', date: '2026-12-03' }]), '2024-02-01', 'being mailed is not activity');
 	assert.equal(lastActive([]), '');
@@ -83,8 +83,8 @@ test('an AISF term is one line: fellow or facilitator when they were in it, else
 	const row = (kind, term, detail, date) => ({ kind, program: 'AISF', term, detail, date });
 	assert.deepEqual(pastLines([row('Role', 'FA26', 'Fellow, 6 sessions'), row('Applied', 'FA26', undefined, '2026-09-20'), row('Role', 'SP26', 'Facilitator'), row('Accepted', 'FA25', 'Did not take part'), row('Waitlisted', 'SU25', 'Offered a place in a later term')],
 		[{ role: 'Fellow', term: 'FA26', program: 'AISF' }, { role: 'Organizer', term: 'SP26', program: 'AISF' }]),
-	["AISF FA'26: fellow, 6 sessions", "Organizer, SP'26", "AISF SP'26: facilitator", "AISF FA'25: accepted, did not take part", "AISF SU'25: waitlisted, offered a place in a later term"]);
-	assert.deepEqual(pastLines([row('Role', 'FA26', 'Fellow, 1 session')], [{ role: 'Fellow', term: 'FA26', program: 'Hermes' }]), ["Fellow, FA'26", "AISF FA'26: fellow, 1 session"]);
+	["AISF FA26: fellow, 6 sessions", "Organizer, SP26", "AISF SP26: facilitator", "AISF FA25: accepted, did not take part", "AISF SU25: waitlisted, offered a place in a later term"]);
+	assert.deepEqual(pastLines([row('Role', 'FA26', 'Fellow, 1 session')], [{ role: 'Fellow', term: 'FA26', program: 'Hermes' }]), ["Fellow, FA26", "AISF FA26: fellow, 1 session"]);
 	assert.equal(lastActive([row('Role', 'FA25', 'Fellow')], '2026-12-22'), '2025-12-14');
 	assert.equal(lastActive([row('Role', 'FA26', 'Fellow')], '2026-10-01'), '2026-10-01', 'a term still running counts to today');
 });
@@ -93,7 +93,7 @@ test('other programs read the same: one line for the part they had', () => {
 	const row = (kind, program, detail) => ({ kind, program, term: 'FA26', detail });
 	assert.deepEqual(pastLines([row('Role', 'Hermes', 'Fellow'), row('Role', 'ARENA', 'Mentor sign-up'), row('Role', 'Membership', 'Member'), row('Role', 'Organizing', 'Organizer, Website: Lead'), row('Confirmed', 'Retreat')],
 		[{ role: 'Fellow', term: 'FA26', program: 'Hermes' }, { role: 'Member', term: 'FA26', program: 'Membership' }]),
-	["Member, FA'26", "Hermes FA'26: fellow", "ARENA FA'26: mentor sign-up", "Retreat FA'26: confirmed"]);
+	["Member, FA26", "Hermes FA26: fellow", "ARENA FA26: mentor sign-up", "Retreat FA26: confirmed"]);
 });
 
 test('a saved note is quoted before the person, also when they were looked up as well', () => {

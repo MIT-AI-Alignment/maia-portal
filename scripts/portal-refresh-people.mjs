@@ -7,17 +7,22 @@
 //   tmp/ops-memberships.json        the Memberships table: Status, Approved At
 //   tmp/ops-program-history.json    the Program History table: one row per person, program and term
 //   tmp/gt-people.json              optional: the MAIA People base's People table, for each person's class and major
-//   tmp/gt-involvement.json         optional: its Involvement table as { person, role, term, program, cohort, sessions, weeks }
+//   tmp/gt-involvement.json         optional: the current rows of its History table that have a Role, as { person, role, term, program, cohort, sessions, weeks }
 //
-//   node --experimental-strip-types scripts/portal-refresh-people.mjs [--dry] [--history] [--alum] [--profile] [--past]
+//   node --experimental-strip-types scripts/portal-refresh-people.mjs [--dry] [--history] [--alum] [--profile] [--past] [--approve id,id]
 //
 // What changes: new rows in people; `active`, `joined` on members; `history` on everyone
 // matched; and who is an organizer, which follows the People table's Internal Role and
 // nothing else (not Slack). This term's facilitators keep organizer access, since taking
 // attendance needs it, and exec are left alone. Titles, cohorts, bios and every other
 // table are untouched.
+//
+// Roles wait for David (src/lib/portal/roleSignOff.ts): who would be added, become or stop being an organizer, or be marked
+// active, inactive or an alum is listed under "Waiting for David" and written only for the people named after --approve.
 import { existsSync, readFileSync } from 'node:fs';
 import postgres from 'postgres';
+import { programOf } from '../src/lib/portal/roleRows.ts';
+import { approvedIn } from '../src/lib/portal/roleSignOff.ts';
 
 const url = process.env.PORTAL_DATABASE_URL ?? readFileSync('.env.local', 'utf8').match(/^PORTAL_DATABASE_URL=(.+)$/m)?.[1];
 if (!url) throw new Error('Set PORTAL_DATABASE_URL.');
@@ -29,9 +34,15 @@ const write = !dry && !process.argv.includes('--history') && !process.argv.inclu
 const alumOnly = !dry && process.argv.includes('--alum');
 // --profile writes only class and major.
 const profileOnly = !dry && process.argv.includes('--profile');
-// --past writes only what the MAIA People Involvement table adds: people from earlier terms and their history.
+// --past writes only what the roles in MAIA People's History add: people from earlier terms and their history.
 const pastOnly = !dry && process.argv.includes('--past');
+const approved = approvedIn(process.argv);
+const waiting = [];
+/** Whether a change to someone's role may be made; one David hasn't signed off is listed instead. */
+const signedOff = (person, change) => approved.has(person.id) || (waiting.push(`${person.name} (${person.id}): ${change}`), false);
 const read = path => JSON.parse(readFileSync(path, 'utf8'));
+// Being a member or organizing is not a program anyone took part in, though History names one for it.
+const rolesOnFile = () => read('tmp/gt-involvement.json').map(row => ({ ...row, program: programOf(row.program) }));
 const fields = rows => new Map(rows.map(row => [row.id, row.fields]));
 
 const ops = fields(read('tmp/airtable-opshub.json').people);
@@ -106,33 +117,14 @@ for (const label of new Set(programs.filter(row => row.Program === 'AISF' && ter
 	pastOf.set(fits[0][0], [...(pastOf.get(fits[0][0]) ?? []), { what: 'AISF facilitator', when: 'Summer 2026', cohort: slot }]);
 }
 if (unplaced.size) console.log(`Summer 2026 cohorts with no single match in the People table: ${[...unplaced].join(', ')}.`);
-// Week-by-week attendance the Ops Hub only counts: Spring 2026 from that term's attendance table, Summer 2026 from
-// its weekly form export. Both are optional files. A person is found by email only: a row with no address is left out.
-const weeklyOf = { 'Spring 2026': new Map(), 'Summer 2026': new Map() };
-const mark = (term, key, week) => {
-	if (!key || !(week >= 1 && week <= 12)) return;
-	weeklyOf[term].set(key, (weeklyOf[term].get(key) ?? new Set()).add(week));
-};
-if (existsSync('tmp/airtable-s26-attendance.json')) {
-	for (const { fields: row } of read('tmp/airtable-s26-attendance.json')) {
-		for (const key of [mail(row.Email), mail(row['Email (from Name)']?.[0])]) mark('Spring 2026', key, Number(row['Week Number']));
-	}
-}
-if (existsSync('tmp/summer26-feedback.csv')) {
-	// Email, Week Number and Name are the first three columns, and none of them holds a comma or a line break.
-	for (const line of readFileSync('tmp/summer26-feedback.csv', 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/).slice(1)) {
-		const cells = line.match(/^([^,"]*),(\d+),([^,"]*),/);
-		if (cells) mark('Summer 2026', mail(cells[1]), Number(cells[2]));
-	}
-}
 const membershipOf = new Map(memberships.map(row => [row.Member?.[0], row]));
-// Where the Ops Hub's Program History and MAIA People's Involvement disagree about a fellowship, MAIA People wins:
+// Where the Ops Hub's Program History and MAIA People's roles disagree about a fellowship, MAIA People wins:
 // the Ops Hub linked some people by name, and MAIA People is where those links are corrected. With both MAIA People
-// exports present, a fellowship term is taken from the Ops Hub only if Involvement has that person in a program then.
+// exports present, a fellowship term is taken from the Ops Hub only if MAIA People has that person in a program then.
 const TERM_CODE = { Spring: 'SP', Summer: 'SU', Fall: 'FA', Winter: 'IAP' };
 const involved = new Map(); // address -> the terms MAIA People has them in a program
 if (existsSync('tmp/gt-people.json') && existsSync('tmp/gt-involvement.json')) {
-	const termsOf = Map.groupBy(read('tmp/gt-involvement.json').filter(row => row.role === 'Fellow' || row.program), row => row.person);
+	const termsOf = Map.groupBy(rolesOnFile().filter(row => row.role === 'Fellow' || row.program), row => row.person);
 	for (const { id, fields: person } of read('tmp/gt-people.json')) {
 		const terms = new Set((termsOf.get(id) ?? []).map(row => row.term));
 		for (const address of [...emailsOf(person), ...String(person['Other Emails'] ?? '').split(/[\s,;]+/).map(mail), person.Kerberos ? `${mail(person.Kerberos)}@mit.edu` : ''].filter(Boolean)) involved.set(address, new Set([...(involved.get(address) ?? []), ...terms]));
@@ -162,13 +154,13 @@ const keptOut = new Set(!existsSync('tmp/gt-people.json') ? [] : read('tmp/gt-pe
 
 const sql = postgres(url, { onnotice: () => {} });
 await sql.begin(async tx => {
-	const people = await tx`select id, name, email, role, joined, history, active, year, "gradYear", course, titles from portal.people`;
+	const people = await tx`select id, name, email, role, joined, history, active, alum, year, "gradYear", course, titles from portal.people`;
 	const facilitators = new Set((await tx`select unnest("facilitatorIds") as id from portal.cohorts`).map(row => row.id));
 	const stillOrganizers = new Set();
 	const changed = [];
 	const byEmail = new Map(people.filter(p => p.email).map(p => [mail(p.email), p]));
 	const ids = new Set(people.map(p => p.id));
-	const tally = { added: 0, active: 0, inactive: 0, dated: 0, history: 0, alum: 0, weekly: 0, profile: 0, past: 0, pastHistory: 0 };
+	const tally = { added: 0, active: 0, inactive: 0, dated: 0, history: 0, alum: 0, profile: 0, past: 0, pastHistory: 0 };
 	const noEmail = [];
 
 	for (const [recordId, person] of ops) {
@@ -197,13 +189,14 @@ await sql.begin(async tx => {
 				...studiesOf(person), course: String(person['Field of Study'] ?? '')
 			};
 			if (!found.name) continue;
+			if (!signedOff(found, `add as ${found.role}`)) continue;
 			if (write) await tx`insert into portal.people (id, name, email, role, year, "gradYear", course, joined) values (${found.id}, ${found.name}, ${found.email}, ${found.role}, ${found.year}, ${found.gradYear}, ${found.course}, ${found.joined})`;
 			tally.added += 1;
 		}
 		if (!found) continue;
 		if (organizer) {
 			stillOrganizers.add(found.id);
-			if (found.role === 'member' || found.role === 'fellow') {
+			if ((found.role === 'member' || found.role === 'fellow') && signedOff(found, `${found.role} to organizer`)) {
 				changed.push(`${found.name} is now an organizer`);
 				found.role = 'organizer';
 				if (write) await tx`update portal.people set role = 'organizer' where id = ${found.id}`;
@@ -214,7 +207,7 @@ await sql.begin(async tx => {
 		if (membership && found.role === 'member') {
 			const active = membership.Status === 'Active';
 			tally[active ? 'active' : 'inactive'] += 1;
-			if (write) await tx`update portal.people set active = ${active ? null : false} where id = ${found.id}`;
+			if ((found.active !== false) !== active && signedOff(found, active ? 'mark active' : 'mark inactive') && write) await tx`update portal.people set active = ${active ? null : false} where id = ${found.id}`;
 			const since = approved;
 			if (since && since !== found.joined) {
 				tally.dated += 1;
@@ -225,7 +218,7 @@ await sql.begin(async tx => {
 		if (found.role === 'member' && !found.fresh) {
 			const alum = person.Type === 'Alum' || person['MIT Affiliation'] === 'Alum';
 			if (alum) tally.alum += 1;
-			if (write || alumOnly) await tx`update portal.people set alum = ${alum ? true : null} where id = ${found.id}`;
+			if (!!found.alum !== alum && signedOff(found, alum ? 'mark as an alum' : 'no longer an alum') && (write || alumOnly)) await tx`update portal.people set alum = ${alum ? true : null} where id = ${found.id}`;
 		}
 
 		// What the Ops Hub says replaces an older line for the same thing and term; several cohorts in a term are several lines.
@@ -234,12 +227,6 @@ await sql.begin(async tx => {
 			const same = fresh.findIndex(old => old.what === item.what && old.when === item.when && (old.what !== 'AISF facilitator' || old.cohort === item.cohort));
 			if (same < 0) fresh.push(item);
 			else if ((item.sessions ?? 0) > (fresh[same].sessions ?? 0) || (item.status === 'Completed' && fresh[same].status !== 'Completed')) fresh[same] = item;
-		}
-		for (const item of fresh) {
-			const weekly = item.what === 'AISF fellow' && weeklyOf[item.when];
-			if (!weekly) continue;
-			const weeks = emails.map(key => weekly.get(key)).find(Boolean);
-			if (weeks) { item.weeks = [...weeks].sort((a, b) => a - b); tally.weekly += 1; }
 		}
 		const history = [...(found.history ?? []).filter(old => !fresh.some(item => item.what === old.what && item.when === old.when)), ...fresh];
 		if (JSON.stringify(history) !== JSON.stringify(found.history ?? [])) {
@@ -273,7 +260,7 @@ await sql.begin(async tx => {
 			const what = row.role === 'Fellow' ? WHAT[row.program] ?? (row.program || 'Fellow') : row.program === 'AISF' ? 'AISF facilitator' : row.role;
 			return { what, when: `${SEASONS[row.term.slice(0, -2)]} 20${row.term.slice(-2)}`, ...(row.cohort ? { cohort: row.cohort } : {}), ...(row.sessions ? { sessions: row.sessions } : {}), ...(weeks.length ? { weeks } : {}) };
 		};
-		const rowsOf = Map.groupBy(read('tmp/gt-involvement.json'), row => row.person);
+		const rowsOf = Map.groupBy(rolesOnFile(), row => row.person);
 		const noAddress = [];
 		for (const { id: recordId, fields: person } of read('tmp/gt-people.json')) {
 			const rows = rowsOf.get(recordId) ?? [];
@@ -293,15 +280,20 @@ await sql.begin(async tx => {
 					id, name, email: emails[0], role: rows.some(row => row.role !== 'Fellow') ? 'member' : 'fellow', history: [], fresh: true,
 					...studiesOf(person), course: String(person['Field of Study'] ?? '')
 				};
+				if (!signedOff(found, `add as a past ${found.role}`)) continue;
 				byEmail.set(found.email, found);
 				tally.past += 1;
 				if (write || pastOnly) await tx`insert into portal.people (id, name, email, role, year, "gradYear", course, joined, active, alum) values (${found.id}, ${found.name}, ${found.email}, ${found.role}, ${found.year}, ${found.gradYear}, ${found.course}, '', false, ${alum ? true : null})`;
-			} else if (alum && (write || pastOnly)) await tx`update portal.people set alum = true where id = ${found.id}`;
+			} else if (alum && !found.alum && signedOff(found, 'mark as an alum') && (write || pastOnly)) await tx`update portal.people set alum = true where id = ${found.id}`;
 			const history = [...(found.history ?? [])];
 			for (const item of past) {
 				const same = history.findIndex(old => old.when === item.when && (old.what === item.what || (/^Intro .*fellowship$/.test(old.what) && item.what === 'Intro fellowship')));
 				if (same < 0) history.push(item);
-				else history[same] = { ...item, ...history[same] }; // what the portal already says is kept
+				else {
+					// What the portal already says is kept, except which sessions they came to: MAIA People holds that.
+					const { weeks, sessions = weeks?.length } = item;
+					history[same] = { ...item, ...history[same], ...(weeks ? { weeks, sessions } : {}) };
+				}
 			}
 			if (JSON.stringify(history) === JSON.stringify(found.history ?? [])) continue;
 			if (!found.fresh) tally.pastHistory += 1;
@@ -314,11 +306,13 @@ await sql.begin(async tx => {
 	// or hold the Operations title, which is given by hand to someone the base does not list as an organizer.
 	for (const p of people) {
 		if (p.role !== 'organizer' || stillOrganizers.has(p.id) || facilitators.has(p.id) || p.titles?.includes('Operations')) continue;
+		if (!signedOff(p, 'organizer to member')) continue;
 		changed.push(`${p.name} is no longer an organizer`);
 		if (write) await tx`update portal.people set role = 'member', titles = null, card = null where id = ${p.id}`;
 	}
 	if (changed.length) console.log(changed.join('\n'));
-	console.log(`${dry ? 'Would change' : 'Changed'}: ${tally.added} members added, ${tally.active} active and ${tally.inactive} inactive members marked, ${tally.dated} approval dates set, ${tally.alum} alums, ${tally.history} people with more history (${tally.weekly} terms given weeks from the Spring and Summer 2026 forms), ${tally.profile} with a new class or major, ${tally.past} people from earlier terms added and ${tally.pastHistory} given more history from the MAIA People base.`);
+	if (waiting.length) console.log(`Waiting for David, not written: ${waiting.length}\n  ${[...new Set(waiting)].join('\n  ')}`);
+	console.log(`${dry ? 'Would change' : 'Changed'}: ${tally.added} members added, ${tally.active} active and ${tally.inactive} inactive members marked, ${tally.dated} approval dates set, ${tally.alum} alums, ${tally.history} people with more history, ${tally.profile} with a new class or major, ${tally.past} people from earlier terms added and ${tally.pastHistory} given more history from the MAIA People base.`);
 	if (noEmail.length) console.log(`Left out, no email address on file: ${noEmail.join(', ')}.`);
 });
 await sql.end();

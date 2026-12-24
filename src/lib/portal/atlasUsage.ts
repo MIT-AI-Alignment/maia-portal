@@ -31,7 +31,7 @@ export function tally(model: Model, calls: Billed[]): Tokens {
 	return sum;
 }
 
-/** `left`: a message in #exec-atlas that Atlas read and saw was not for it. */
+/** `left`: a message in #exec-atlas or a thread that Atlas read and saw was not for it. */
 export type Outcome = 'answered' | 'reacted' | 'left' | 'failed';
 export type Usage = Tokens & { id: string; at: string; personId?: string; place: string; prompt?: string; outcome: Outcome };
 

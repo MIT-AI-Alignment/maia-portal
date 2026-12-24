@@ -9,7 +9,7 @@
 	import { db, me } from '$lib/portal/store';
 	import { can, runsOperations, standing, type PortalEvent } from '$lib/portal/model';
 	import { MEETINGS_PER_MONTH, isMeeting, lastMonths, monthRecord, seesMeetings } from '$lib/portal/meetings';
-	import { eventProjects, invitedTo } from '$lib/portal/events';
+	import { invitedTo } from '$lib/portal/events';
 	import { editing } from '$lib/portal/eventEdit';
 	import FoodList from '$lib/portal/components/FoodList.svelte';
 	import { placeName, shortDay, time } from '$lib/portal/format';
@@ -35,7 +35,6 @@
 	$: held = meetings.filter(event => (event.end ?? event.start) < now).reverse();
 	$: months = lastMonths(4).map(month => monthRecord($db, person.id, month, meetings));
 	$: current = months[0];
-	$: adds = eventProjects($db, person).length > 0;
 
 	// Organizers see check-ins, so they see how every active member stands this month and last.
 	$: tracks = can(person.role, 'register');
@@ -45,15 +44,15 @@
 	$: short = roster.filter(row => row.now.behind).length;
 </script>
 
-<svelte:head><title>Member meetings | MAIA portal</title></svelte:head>
+<svelte:head><title>Member Meetings | MAIA portal</title></svelte:head>
 
 <div class="p-page">
 	<div class="p-head">
 		<div>
-			<h1>Member meetings<PageHelp /></h1>
+			<h1>Member Meetings<PageHelp /></h1>
 			<p class="p-muted">Active members come to {MEETINGS_PER_MONTH} a month</p>
 		</div>
-		{#if adds}<button type="button" class="p-btn primary" title="Put a member meeting on the schedule" on:click={() => editing.set('new-meeting')}>Add member meeting</button>{/if}
+		{#if seesMeetings(person)}<button type="button" class="p-btn primary" title="Put a member meeting on the schedule" on:click={() => editing.set('new-meeting')}>Add member meeting</button>{/if}
 	</div>
 
 	{#if operates && seesMeetings(person)}
@@ -126,7 +125,7 @@
 </div>
 
 <style>
-	.count { display: flex; align-items: baseline; gap: 8px; padding: 14px 16px 6px; }
+	.count { display: flex; align-items: center; gap: 8px; padding: 14px 16px 6px; }
 	.count strong { font-size: 34px; font-weight: 600; line-height: 1; }
 	.pips { display: inline-flex; align-items: center; gap: 5px; }
 	.pips.big { margin-left: auto; gap: 8px; align-self: center; }

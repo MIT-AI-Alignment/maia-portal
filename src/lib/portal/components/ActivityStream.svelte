@@ -12,6 +12,8 @@
 	export let entries: (LogEntry & { project: Project })[];
 	/** Leave the name off when every entry is the same person's. */
 	export let named = true;
+	/** Whether hours are given. */
+	export let timed = true;
 	export let step = 40;
 
 	let shown = step;
@@ -31,7 +33,7 @@
 			<span class="what">{#if named}<Who id={item.authorId} /> {/if}{#each words(item.text) as part}{#if part.cohort}<a class="p-link" href="/portal/aisf/?view=attendance&cohort={part.text}" title="This cohort’s attendance">{part.text}</a>{:else}{part.text}{/if}{/each}
 				<a class="where" href="/portal/projects/{item.project.id}/" title="Open this project"><i class={item.project.icon} aria-hidden="true"></i>{item.project.name}</a></span>
 			{#if !item.status}<Heart on={heartOf(item.project, item)} />{/if}
-			<span class="hours" title="Hours logged">{item.status ? '' : `${item.hours} h`}</span>
+			{#if timed}<span class="hours" title="Hours logged">{item.status ? '' : `${item.hours} h`}</span>{/if}
 		</li>
 	{:else}
 		<li class="p-muted none">Nothing logged.</li>
@@ -43,7 +45,7 @@
 
 <style>
 	.ledger { list-style: none; margin: 0; padding: 12px 16px 14px; font-size: 15px; line-height: 1.5; color: color-mix(in srgb, var(--maia-ink) 72%, transparent); display: flex; flex-direction: column; gap: 9px; }
-	.ledger li { display: flex; align-items: baseline; gap: 12px; animation: rise 320ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; animation-delay: calc(var(--i) * 18ms); }
+	.ledger li { display: flex; align-items: center; gap: 12px; animation: rise 320ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; animation-delay: calc(var(--i) * 18ms); }
 	.when { flex: none; width: var(--dates); font-size: 13px; font-weight: 600; color: var(--maia-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 	.what { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 	.where { margin-left: 8px; font-size: 13px; color: var(--maia-muted); white-space: nowrap; }
