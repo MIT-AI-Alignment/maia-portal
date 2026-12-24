@@ -24,7 +24,7 @@ export const UNDATED: Undated[] = [
 	{ id: 'estimation-2027', title: 'Estimation and Forecasting', when: 'February', notes: [], from: '2027-02-01', to: '2027-02-28' },
 	{ id: 'social-2027', title: 'Member Social', when: '', notes: [], to: '2027-05-31' },
 	{ id: 'us-china-2027', title: 'Explainer: US and China on AI', when: '', notes: [], to: '2027-05-31' },
-	{ id: 'speaker-2027', title: 'Guest Speaker Talk', when: 'March or April', notes: [], to: '2027-04-30' }
+	{ id: 'faculty-2027', title: 'Faculty Panel on AI', when: 'March or April', notes: [], to: '2027-04-30' }
 ];
 
 const plain = (title: string) => title.trim().toLowerCase().replace(/^maia /, '');
