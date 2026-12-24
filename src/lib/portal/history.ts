@@ -6,6 +6,7 @@ import { WEEKS, sessionOf } from './aisf.ts';
 import { hours, running } from './activity.ts';
 import { isTeam, onProject, placeLine } from './projects.ts';
 import { oneRoleATerm } from './involvement.ts';
+import { longTerm } from './ownPast.ts';
 
 const SEASON: Record<string, string> = { Spring: 'SP', Summer: 'SU', Fall: 'FA', Winter: 'IAP' };
 /** "Fall 2026" as "FA26", "Winter 2026" as "IAP26", and "FA'26", as older records have it, as "FA26". Anything else is left as it is. */
@@ -76,6 +77,18 @@ export const roleLine = (d: Database, person: Person): { what: string; when: str
 	involvement(d, { ...person, titles: undefined })
 		.filter(item => !/facilitator/i.test(item.what))
 		.map(item => (item.what === 'AISF fellow' ? { ...item, what: 'Fellow' } : item));
+
+const HELD = ['Exec', 'Organizer', 'Member', 'Fellow'];
+/** The role someone held in each term, by its short name: { FA26: 'Organizer', SP27: 'Exec' }. The highest where there were two. */
+export function rolesByTerm(d: Database, person: Person): Record<string, string> {
+	const held: Record<string, string> = {};
+	for (const { what, when } of roleLine(d, person)) if (HELD.includes(what)) for (const term of when.split(', ').filter(Boolean)) held[term] ??= what;
+	return held;
+}
+/** Terms with a role that belong in a history even when nothing else is on record for them. A term still to come is there
+ * for organizers and exec only: someone just accepted as a member learns it from their decision, not from here. */
+export const roleTermsShown = (roles: Record<string, string>): string[] =>
+	Object.keys(roles).filter(term => rank(longTerm(term)) <= rank(TERM.label) || ['Exec', 'Organizer'].includes(roles[term]));
 
 /** Hours of project work are recorded in every term, and history gives them from Spring 2027 on (David, 24 Dec 2026). */
 export const hoursShown = (term: string) => rank(term) >= rank('Spring 2027');

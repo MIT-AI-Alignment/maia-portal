@@ -2,9 +2,9 @@
 import { writable } from 'svelte/store';
 import type { PortalEvent } from './model';
 
-export const eventHistory = writable<{ events: PortalEvent[]; photos: Record<string, string>; shots: Record<string, string[]> }>({ events: [], photos: {}, shots: {} });
+export const eventHistory = writable<{ events: PortalEvent[]; photos: Record<string, string> }>({ events: [], photos: {} });
 /** The address of one of an event's photos, about as wide as asked. */
-export const photoUrl = (event: string, name: string, width: 800 | 1600) => `/portal/api/event-photo/?${new URLSearchParams({ event, name, width: String(width) })}`;
+export const photoUrl = (event: string, name: string, width: 400 | 800 | 1600) => `/portal/api/event-photo/?${new URLSearchParams({ event, name, width: String(width) })}`;
 export const eventHistoryState = writable<'idle' | 'loading' | 'done' | 'failed'>('idle');
 
 let asked = false;

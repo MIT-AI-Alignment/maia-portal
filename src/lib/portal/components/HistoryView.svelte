@@ -1,7 +1,7 @@
 <script lang="ts">
-	// One person's own history, by term, newest first, over the full width of the page. Events with pictures are shown by
-	// them; programs (AISF, member meetings, reading groups), projects and events without a picture are tiles. Roles are not
-	// listed. A purple name opens in place (HistoryDetail). Photos come from the event's folder in Drive and go only to those
+	// One person's own history, by term, newest first. Events with pictures are shown by
+	// them; programs (AISF, member meetings, reading groups), projects and events without a picture are tiles. The
+	// role held in a term is beside its name. A purple name opens in place (HistoryDetail). Photos come from the event's folder in Drive and go only to those
 	// it is shared with (api/event-photo); anyone else sees the picture the website has. Workshops, retreats and other events
 	// from before the portal, and who ran them, come from MAIA People (ownPast.ts). The History tab of the Account page.
 	import { onMount } from 'svelte';
@@ -12,11 +12,11 @@
 	import { db, live, me } from '$lib/portal/store';
 	import { TERM, can, standing, type PortalEvent } from '$lib/portal/model';
 	import { hours } from '$lib/portal/activity';
-	import { eventHistory, eventHistoryState, photoUrl, readEventHistory } from '$lib/portal/eventHistory';
-	import { facilitated, fellowWeeks, hoursShown, ownProjects, pastAisf, rank, shortTerm, termOf } from '$lib/portal/history';
+	import { eventHistory, photoUrl, readEventHistory } from '$lib/portal/eventHistory';
+	import { facilitated, fellowWeeks, hoursShown, ownProjects, pastAisf, rank, roleTermsShown, rolesByTerm, shortTerm, termOf } from '$lib/portal/history';
 	import { MEETINGS_PER_MONTH, isMeeting, lastMonths, monthRecord } from '$lib/portal/meetings';
 	import { insider } from '$lib/portal/opening';
-	import { ownPast, type OwnPast } from '$lib/portal/ownPast';
+	import { longTerm, ownPast, type OwnPast } from '$lib/portal/ownPast';
 	import { datesOf, entryDetail, entryOf, partOf, type PastEntry } from '$lib/portal/pastEvents';
 	import { onProject } from '$lib/portal/projects';
 	import { WEEKDAYS, clock, dayKey, shortDay } from '$lib/portal/format';
@@ -60,19 +60,22 @@
 		[reading, failed] = [false, !body?.whole];
 	}
 
-	$: entries = build($db, person, marks, calendar, past, $eventHistory, broken);
-	function build(d: typeof $db, p: typeof person, seesMarks: boolean, extra: PortalEvent[], before: OwnPast, drive: typeof $eventHistory, lost: string[]): Entry[] {
+	$: entries = build($db, person, marks, calendar, past, $eventHistory.photos, broken);
+	function build(d: typeof $db, p: typeof person, seesMarks: boolean, extra: PortalEvent[], before: OwnPast, photos: Record<string, string>, lost: string[]): Entry[] {
 		const list: Entry[] = [];
 		const now = TERM.label;
 		// Events on MAIA's shared calendars are not in the database; check-ins at them are.
 		const all = [...new Map([...extra, ...d.events].map(event => [event.id, event])).values()];
 		const names = (ids: string[]) => ids.map(id => d.people.find(item => item.id === id)?.name ?? '').filter(Boolean).join(' and ');
 		const mine = p.id === reader.id;
-		const photosOf = (entry?: PastEntry) => (entry ? drive.photos[entry.id] : undefined);
+		const photosOf = (entry?: PastEntry) => (entry ? photos[entry.id] : undefined);
 		const dots = (on: number, of = on) => (on ? Array.from({ length: Math.max(on, of) }, (_, n) => n < on) : undefined);
 		const picturesOf = (entry?: PastEntry): Picture[] => {
 			if (!entry) return [];
-			const own = (drive.shots[entry.id] ?? []).map((name, n) => ({ src: photoUrl(entry.id, name, 800), set: `${photoUrl(entry.id, name, 800)} 800w, ${photoUrl(entry.id, name, 1600)} 1600w`, alt: `${entry.title}, photo ${n + 1}` }));
+			// Named in pastEvents.ts, so they are asked for at once; one that is not there is left out when it fails.
+			const own = (insider(reader) ? entry.shots ?? [] : []).map((name, n) => ({
+				src: photoUrl(entry.id, name, 800), set: ([400, 800, 1600] as const).map(width => `${photoUrl(entry.id, name, width)} ${width}w`).join(', '), alt: `${entry.title}, photo ${n + 1}`
+			}));
 			const { image } = entryDetail(entry);
 			const kept = own.filter(picture => !lost.includes(picture.src));
 			return kept.length || !image ? kept : [image];
@@ -196,7 +199,8 @@
 		const last = rest.length % 2 ? most(rest) : undefined;
 		return [show(lead, 6), ...rest.filter(item => item !== last).map(item => show(item, 3)), ...(last ? [show(last, 6)] : [])];
 	}
-	$: terms = [...new Set(entries.map(item => item.term))].sort((a, b) => rank(b) - rank(a)).map(term => {
+	$: roles = rolesByTerm($db, person);
+	$: terms = [...new Set([...entries.map(item => item.term), ...roleTermsShown(roles).map(longTerm)])].sort((a, b) => rank(b) - rank(a)).map(term => {
 		const all = entries.filter(item => item.term === term).sort((a, b) => a.group - b.group);
 		const plain = all.filter(item => !item.pictures?.length);
 		return { term, first: plain.filter(item => item.group !== EVENT), events: arrange(all.filter(item => item.pictures?.length)), last: plain.filter(item => item.group === EVENT) };
@@ -208,61 +212,79 @@
 	const toggle = (id: string) => (open = open.includes(id) ? open.filter(item => item !== id) : [...open, id]);
 	const calm = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 	const slow = { duration: calm ? 0 : 220, easing: cubicOut };
-	// The page is drawn once the photos are known, so that nothing moves when they come.
-	$: waiting = reading || (insider(reader) && ['idle', 'loading'].includes($eventHistoryState));
-	const sizes = (span: number, n: number) => `(max-width: 700px) ${n ? '50vw' : '100vw'}, ${Math.round((span / 6) * (n ? 30 : 60))}vw`;
+	/** How wide a picture is drawn, for the browser to choose its size by: the first is twice the others. */
+	const sizes = (span: number, n: number, of: number) => {
+		const share = of < 2 ? 1 : of === 2 ? 1 / 2 : (n ? 1 : 2) / (of === 3 ? 3 : 4);
+		return `(max-width: 700px) ${n ? '50vw' : '100vw'}, ${Math.round((760 * span * share) / 6)}px`;
+	};
+	/** Tiles in rows of up to four, as even as they go, so that each row fills the page: five as three and two. */
+	function rows(items: Entry[]): Entry[][] {
+		const count = Math.ceil(items.length / 4), out: Entry[][] = [];
+		for (let from = 0, left = count; left; left--) {
+			const take = Math.ceil((items.length - from) / left);
+			out.push(items.slice(from, from + take));
+			from += take;
+		}
+		return out;
+	}
 </script>
 
 {#if failed}<p class="p-small p-bad" role="alert">Some of your earlier events could not be read. <button type="button" class="p-link" on:click={read}>Try again</button></p>{/if}
-{#if waiting}<p class="p-small p-muted" role="status">Loading</p>
-{:else}
-	{#each terms as { term, first, events, last } (term)}
-		<section class="term" aria-label={shortTerm(term) || 'No date'}>
-			<h2>{shortTerm(term) || 'No date'}</h2>
-			{#each [first, last] as tiles, part}
-				{#if part && events.length}
-					<div class="events">
-						{#each events as { item, span, pictures } (item.id)}
-							<article style:--span={span}>
-								<svelte:element this={item.photos ? 'a' : 'div'} class="pictures n{pictures.length}" class:wide={span === 6} {...(item.photos ? { href: item.photos, target: '_blank', rel: 'noopener', 'aria-label': `Photos of ${item.what}` } : {})}>
-									{#each pictures as picture, n (picture.src)}<img src={picture.src} srcset={picture.set} sizes={picture.set && sizes(span, n)} alt={picture.alt} loading="lazy" on:error={() => (broken = [...broken, picture.src])} />{/each}
-								</svelte:element>
-								<div class="caption">
+{#if reading}<p class="p-small p-muted" role="status">Loading earlier events</p>{/if}
+{#each terms as { term, first, events, last } (term)}
+	<section class="term" aria-label={shortTerm(term) || 'No date'}>
+		<h2>{shortTerm(term) || 'No date'}{#if roles[shortTerm(term)]}<span class="role">{roles[shortTerm(term)]}</span>{/if}</h2>
+		{#each [first, last] as tiles, part}
+			{#if part && events.length}
+				<div class="events">
+					{#each events as { item, span, pictures } (item.id)}
+						<article style:--span={span}>
+							<svelte:element this={item.photos ? 'a' : 'div'} class="pictures n{pictures.length}" class:wide={span === 6} {...(item.photos ? { href: item.photos, target: '_blank', rel: 'noopener', 'aria-label': `Photos of ${item.what}` } : {})}>
+								{#each pictures as picture, n (picture.src)}<img src={picture.src} srcset={picture.set} sizes={picture.set && sizes(span, n, pictures.length)} alt={picture.alt} loading="lazy" on:error={() => (broken = [...broken, picture.src])} />{/each}
+							</svelte:element>
+							<div class="caption">
+								<h3>{#if opens(item)}<button type="button" class="name" aria-expanded={open.includes(item.id)} on:click={() => toggle(item.id)}>{item.what}</button>{:else}{item.what}{/if}</h3>
+								<span class="p-muted">{[item.when, item.note].filter(Boolean).join(', ')}</span>
+								{#if item.photos}<a class="p-link photos" href={item.photos} target="_blank" rel="noopener">Photos</a>{/if}
+							</div>
+							{#if open.includes(item.id)}<div class="detail" transition:slide={slow}><HistoryDetail {item} {marks} cohort={person.cohortId} /></div>{/if}
+						</article>
+					{/each}
+				</div>
+			{/if}
+			{#if tiles.length}
+				<div class="tiles">
+					{#each rows(tiles) as row (row[0].id)}
+						<ul class="row" style:--count={row.length}>
+							{#each row as item (item.id)}
+								<li class="p-card tile">
+									<div class="top">
+										{#if item.pips?.length}<span class="pips" aria-hidden="true">{#each item.pips as on}<i class:on></i>{/each}</span>
+										{:else if item.when}<span class="date">{item.when}</span>
+										{:else}<i class="{item.icon ?? 'fa-regular fa-calendar'} icon" aria-hidden="true"></i>{/if}
+									</div>
 									<h3>{#if opens(item)}<button type="button" class="name" aria-expanded={open.includes(item.id)} on:click={() => toggle(item.id)}>{item.what}</button>{:else}{item.what}{/if}</h3>
-									<span class="p-muted">{[item.when, item.note].filter(Boolean).join(', ')}</span>
-									{#if item.photos}<a class="p-link photos" href={item.photos} target="_blank" rel="noopener">Photos</a>{/if}
-								</div>
-								{#if open.includes(item.id)}<div class="detail" transition:slide={slow}><HistoryDetail {item} {marks} cohort={person.cohortId} /></div>{/if}
-							</article>
+									{#if item.note || item.photos}<p class="p-muted">{item.note ?? ''}{#if item.photos}<a class="p-link photos" href={item.photos} target="_blank" rel="noopener">Photos</a>{/if}</p>{/if}
+								</li>
+							{/each}
+						</ul>
+						<!-- What a tile opens to goes under its row. -->
+						{#each row.filter(item => open.includes(item.id)) as item (item.id)}
+							<section class="p-card p-pad" aria-label={item.what} transition:slide={slow}><h3>{item.what}</h3><div class="detail"><HistoryDetail {item} {marks} cohort={person.cohortId} /></div></section>
 						{/each}
-					</div>
-				{/if}
-				{#if tiles.length}
-					<ul class="tiles">
-						{#each tiles as item (item.id)}
-							{@const shown = open.includes(item.id)}
-							<li class="p-card tile" class:shown>
-								<div class="top">
-									{#if item.pips?.length}<span class="pips" aria-hidden="true">{#each item.pips as on}<i class:on></i>{/each}</span>
-									{:else if item.when}<span class="date">{item.when}</span>
-									{:else}<i class="{item.icon ?? 'fa-regular fa-calendar'} icon" aria-hidden="true"></i>{/if}
-								</div>
-								<h3>{#if opens(item)}<button type="button" class="name" aria-expanded={shown} on:click={() => toggle(item.id)}>{item.what}</button>{:else}{item.what}{/if}</h3>
-								{#if item.note || item.photos}<p class="p-muted">{item.note ?? ''}{#if item.photos}<a class="p-link photos" href={item.photos} target="_blank" rel="noopener">Photos</a>{/if}</p>{/if}
-								{#if shown}<div class="detail" transition:slide={slow}><HistoryDetail {item} {marks} cohort={person.cohortId} /></div>{/if}
-							</li>
-						{/each}
-					</ul>
-				{/if}
-			{/each}
-		</section>
-	{:else}<p class="p-muted">Nothing on record yet.</p>{/each}
-{/if}
+					{/each}
+				</div>
+			{/if}
+		{/each}
+	</section>
+{:else}{#if !reading}<p class="p-muted">Nothing on record yet.</p>{/if}{/each}
 
 <style>
 	.term { display: grid; gap: 20px; }
 	.term + .term { margin-top: 52px; }
 	.term > h2 { font-size: 34px; line-height: 1.1; letter-spacing: -0.02em; }
+	.term > h2 { display: flex; align-items: center; gap: 14px; }
+	.role { font-size: 20px; letter-spacing: 0; color: var(--maia-muted); }
 	h3 { font-family: inherit; font-weight: 600; text-transform: none; letter-spacing: 0; font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
 	.name { padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; text-transform: none; text-align: left; color: var(--maia-accent); cursor: pointer; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; text-decoration-color: color-mix(in srgb, var(--maia-accent) 35%, transparent); transition: text-decoration-color 140ms ease; }
 	.name:hover, .name[aria-expanded='true'] { text-decoration-color: var(--maia-accent); }
@@ -272,7 +294,7 @@
 	article { grid-column: span var(--span); min-width: 0; }
 	/* One large picture and the rest beside it, two to a column. */
 	.pictures { display: grid; gap: 4px; aspect-ratio: 16 / 10; border-radius: var(--p-radius); overflow: hidden; }
-	.pictures.wide { aspect-ratio: 21 / 9; }
+	.pictures.wide { aspect-ratio: 2 / 1; }
 	.pictures img { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: cover; background: color-mix(in srgb, var(--maia-ink) 8%, transparent); }
 	a.pictures img { transition: filter 160ms ease; }
 	a.pictures:hover img { filter: brightness(1.08); }
@@ -283,11 +305,11 @@
 	.n3 img:first-child, .n4 img:first-child, .n5 img:first-child, .n4 img:nth-child(2) { grid-row: 1 / 3; }
 	.caption { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 12px; margin-top: 10px; }
 	.caption .photos { margin-left: auto; }
-	article .detail { margin-top: 8px; }
+	.detail { margin-top: 8px; }
 
-	.tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); grid-auto-flow: dense; gap: 12px; }
-	.tile { min-width: 0; padding: 16px; }
-	.tile.shown { grid-column: 1 / -1; }
+	.tiles { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+	.row { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--count), minmax(0, 1fr)); gap: 12px; }
+	.tile { padding: 16px; }
 	.tile p { margin: 3px 0 0; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 12px; font-size: 14px; }
 	.top { display: flex; align-items: center; height: 30px; margin-bottom: 14px; }
 	.date { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
@@ -295,7 +317,6 @@
 	.pips { display: flex; flex-wrap: wrap; gap: 5px; }
 	.pips i { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--maia-accent) 50%, var(--maia-border)); }
 	.pips i.on { background: var(--maia-accent); border-color: var(--maia-accent); }
-	.tile .detail { margin-top: 14px; }
 
 	@media (max-width: 700px) {
 		.term { gap: 16px; }
@@ -311,7 +332,9 @@
 		.n4 img:nth-child(2) { grid-row: auto; }
 		.n4 { grid-template-columns: 1fr 1fr 1fr; }
 		.n4 img:first-child { grid-area: 1 / 1 / 2 / 4; }
-		.tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+		.tiles, .row { gap: 10px; }
+		.row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+		.tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
 		.tile { padding: 14px; }
 		.date { font-size: 20px; }
 		.pips { gap: 4px; }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { involvementTerm, oneRoleATerm, termName, withRole } from '../src/lib/portal/involvement.ts';
-import { roleTerms } from '../src/lib/portal/history.ts';
+import { roleTerms, rolesByTerm, roleTermsShown } from '../src/lib/portal/history.ts';
 import { memberTerm } from '../src/lib/portal/reviewCycle.ts';
 import { leadRow, settledRows } from '../src/lib/portal/roleSync.ts';
 import { ACTIONS } from '../src/lib/portal/actions.ts';
@@ -47,4 +47,12 @@ test('accepting an application changes nobody\'s role, and whoever is made a mem
 	assert.deepEqual(accepted.people, d.people);
 	assert.deepEqual(ACTIONS.setRole(ctx, 'new', 'member').people[1].terms, { member: ['Spring 2027'] });
 	assert.deepEqual(ACTIONS.setRole(ctx, 'new', 'organizer').people[1].terms, { organizer: ['Fall 2026'] });
+});
+
+test('a term to come is listed for its role to an organizer or exec, and not to someone just accepted as a member', () => {
+	const roles = terms => rolesByTerm({ cohorts: [] }, { id: 'x', name: 'X', role: 'fellow', terms, history: [{ what: 'AISF fellow', when: 'Fall 2025' }] });
+	const exec = roles({ exec: ['Spring 2027'], organizer: ['Fall 2026', 'Spring 2026'] });
+	assert.deepEqual(exec, { SP27: 'Exec', FA26: 'Organizer', SP26: 'Organizer', FA25: 'Fellow' });
+	assert.deepEqual(roleTermsShown(exec), ['SP27', 'FA26', 'SP26', 'FA25']);
+	assert.deepEqual(roleTermsShown(roles({ member: ['Spring 2027'] })), ['FA25']);
 });
