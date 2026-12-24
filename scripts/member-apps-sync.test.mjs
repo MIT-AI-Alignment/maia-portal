@@ -298,7 +298,7 @@ test('the decision the ratings give', async () => {
 	const [A, I, W, R] = ['Accept', 'Indifferent', 'Weak reject', 'Reject'];
 	assert.deepEqual([rule(false, A, A), rule(true, A, I)], ['Accept', 'Accept'], '0.5 and up');
 	for (const did of [false, true]) for (const pair of [[A, W], [I, I], [I, W], [A, R]]) assert.equal(rule(did, ...pair), undefined, `${pair.join()} is in between and needs a third`);
-	for (const pair of [[I, R], [W, W], [W, R], [R, R], [A, W, R], [R, R, R]]) assert.deepEqual([rule(false, ...pair), rule(true, ...pair)], ['AISF apply', 'Reject'], `${pair.join()} is under -0.5`);
+	for (const pair of [[I, R], [W, W], [W, R], [R, R], [A, W, R], [R, R, R]]) assert.deepEqual([rule(false, ...pair), rule(true, ...pair)], ['Reject', 'Reject'], `${pair.join()} is under -0.5`);
 	assert.deepEqual([rule(false, A, A, W), rule(true, A, I, I)], ['Accept', 'Accept'], 'just over 0, after a third');
 	assert.deepEqual([rule(false, A, W, I), rule(false, A, A, R), rule(false, A, W, W)], ['AISF accept', 'AISF accept', 'AISF accept'], '0 or just under, after a third');
 	assert.deepEqual([rule(true, A, W, I), rule(true, A, W, W)], ['Reject', 'Reject'], 'not AISF a second time');
