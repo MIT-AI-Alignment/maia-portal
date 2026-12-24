@@ -1,8 +1,9 @@
 <script lang="ts">
-	// The end of setting up.
+	// The end of setting up. The page before it has already welcomed them (back).
 	import { onMount } from 'svelte';
 	import type { Ending } from '$lib/portal/setup';
 	export let ending: Ending;
+	export let first: string;
 	export let onward: () => void;
 
 	let heading: HTMLElement;
@@ -11,7 +12,7 @@
 
 <div class="finished">
 	<span class="mark" aria-hidden="true"></span>
-	<h1 bind:this={heading} tabindex="-1">{ending.kind === 'new' ? 'You’re now confirmed as a MAIA member.' : ending.kind === 'first' ? 'Welcome to MAIA.' : 'Welcome back to MAIA.'}</h1>
+	<h1 bind:this={heading} tabindex="-1">{ending.kind === 'new' ? 'You’re now confirmed as a MAIA member.' : `You’re all set, ${first}.`}</h1>
 	{#if ending.soon}<p>Be on the lookout for announcements in January.</p>{/if}
 	<button type="button" class="p-btn primary" on:click={onward}>Go to the portal</button>
 </div>

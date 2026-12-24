@@ -114,6 +114,7 @@
 	}
 
 	const onward = () => goto(afterSetup($page.url.searchParams.get('next')));
+	$: end = ending($db, person);
 	let finished = false;
 	async function enter() {
 		// What is typed but not saved is kept.
@@ -217,14 +218,14 @@
 
 <main class="setup">
 	{#if finished}
-		<Finished ending={ending($db, person)} {onward} />
+		<Finished ending={end} {first} {onward} />
 	{:else}
 	<div class="box">
 		<img class="brand" src={$theme === 'dark' ? '/images/brand/maia-horizontal-size-5-dark-transparent.svg' : '/images/brand/maia-horizontal-size-5-light-transparent.svg'} alt="MIT AI Alignment" />
 			<div class="hello">
 				{#if person.photo}<span class="face big" class:arrived={landed}><Avatar id={person.id} name={person.name} /></span>{/if}
 				<div>
-					<h1>Welcome, {first}</h1>
+					<h1>{end.kind === 'back' ? 'Welcome back' : 'Welcome'} to MAIA, {first}</h1>
 					{#if person.photo}
 						<p class="p-small swap" role="status">
 							{#if swapping}<span class="p-muted">Looking for your new photo on Slack…</span>{' '}<button type="button" class="p-link p-small" title="Keep the photo you have" on:click={() => { was = undefined; slackOpen = false; }}>Cancel</button>
@@ -322,7 +323,7 @@
 		background: radial-gradient(ellipse 90% 60% at 50% -10%, color-mix(in srgb, var(--maia-accent) 22%, var(--maia-canvas)), var(--maia-canvas) 70%); color: var(--maia-ink); }
 	.box { width: min(560px, 100%); }
 	.brand { display: block; height: 60px; width: auto; max-width: 100%; margin: 0 0 32px -7px; /* the file has a blank edge */ }
-	h1 { margin: 0; font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: clamp(30px, 6vw, 40px); line-height: 1.05; }
+	h1 { margin: 0; font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: clamp(30px, 6vw, 40px); line-height: 1.05; text-wrap: balance; }
 	.hello { display: flex; align-items: center; gap: 16px; }
 	.progress { display: flex; align-items: center; gap: 12px; margin: 16px 0 20px; }
 	.bar { flex: 1; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--maia-ink) 10%, transparent); overflow: hidden; }
