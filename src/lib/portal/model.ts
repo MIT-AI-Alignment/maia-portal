@@ -623,7 +623,8 @@ export type ChartSpec = {
 export const NUDGE_DAYS = 7;
 
 // Where a project talks. The portal keeps records; conversation happens in Slack.
-// People added to a project are added to its Slack channel. Its Drive folder is only a link: sharing is done in Drive.
+// People added to a project are added to its Slack channel. Its Drive folder is only a link: organizers are given
+// each year's whole projects folder when they open the portal (driveShares.ts).
 export const PROJECT_FACTS = { slack: 'Slack channel', drive: 'Google Drive folder' } as const;
 /** The id in a Drive folder's address, or empty when the address is not a folder's. */
 export const driveFolder = (value: string) => value.trim().match(/^https:\/\/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/([A-Za-z0-9_-]{10,})/)?.[1] ?? '';

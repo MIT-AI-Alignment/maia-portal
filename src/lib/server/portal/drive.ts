@@ -1,5 +1,5 @@
 // Reads MAIA's shared Google Drive for Atlas. Off until DRIVE_SERVICE_ACCOUNT holds the JSON key of a Google service
-// account that is a Viewer of the drive. The token it asks for can only read. What each person may see, and where,
+// account that is a Viewer of the drive. The token it asks for here can only read (sharing folders: driveShares.ts). What each person may see, and where,
 // is decided in askDrive.ts.
 import { env } from '$env/dynamic/private';
 import { folderTree, listDrive, type Folder, type Get, type Reach } from '../../portal/askDrive.ts';

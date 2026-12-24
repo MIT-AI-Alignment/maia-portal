@@ -23,6 +23,7 @@ import { promptness, type Promptness } from '$lib/portal/promptness';
 import { timeliness } from '$lib/portal/timeliness';
 import { world } from '$lib/server/portal/worlds';
 import { lastSeen, markSeen } from '$lib/server/portal/seen';
+import { shareFolders } from '$lib/server/portal/driveShares';
 import { can } from '$lib/portal/model';
 
 export type PortalServer = {
@@ -74,7 +75,12 @@ async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): P
 	const id = as ?? own;
 	const person = d.people.find(p => p.id === id);
 	// The person themselves is on the portal, whichever account they are looking through.
-	if (own && d.people.some(p => p.id === own)) waitUntil(markSeen(own).catch(error => console.error('Could not note a visit', error)));
+	const self = d.people.find(p => p.id === own);
+	if (self) {
+		waitUntil(markSeen(self.id).catch(error => console.error('Could not note a visit', error)));
+		// An organizer is given MAIA's project and photo folders in Drive the first time they are here.
+		waitUntil(shareFolders(self).catch(error => console.error('Could not share the Drive folders', error)));
+	}
 	const execHere = !!person && !isExample(person.id) && can(person.role, 'approvals');
 	const [slack, qrKey, seen, prompt] = await Promise.all([
 		// MAIA's real Slack channels are not for example accounts.
