@@ -6,7 +6,7 @@ import { signedIn, viewingAs } from '$lib/server/portal/session';
 import { Refused, perform } from '$lib/server/portal/act';
 import { runAtlas } from '$lib/server/portal/atlas';
 import { waitUntil } from '$lib/server/portal/later';
-import { pushNotifications, pushProfile } from '$lib/server/portal/maiaPeople';
+import { pushNotifications, pushPhone, pushProfile } from '$lib/server/portal/maiaPeople';
 import { calendarEvent } from '$lib/server/portal/feedback';
 import { showHearts } from '$lib/server/portal/hearts';
 import { inSlack, updateKey } from '$lib/portal/hearts';
@@ -50,10 +50,12 @@ export async function POST({ request, cookies }) {
 	const on = name === 'heart' ? args[0] : name === 'heartPulse' ? updateKey(String(args[0]), String(args[1])) : undefined;
 	if (changed && inSlack(on) && !isExample(personId)) waitUntil(showHearts(on).catch(problem => console.error('Hearts were not shown in Slack', problem)));
 	// MAIA People holds dietary restrictions, class year and graduation year; a change made here goes there too.
-	const profile = name === 'updateProfile' ? (args[0] as { dietary?: string; gradYear?: number | null; gradTerm?: 'December' | null; channelsOff?: unknown } | undefined) : undefined;
+	const profile = name === 'updateProfile' ? (args[0] as { dietary?: string; gradYear?: number | null; gradTerm?: 'December' | null; channelsOff?: unknown; phone?: unknown } | undefined) : undefined;
 	if (changed && profile?.dietary !== undefined) waitUntil(pushProfile(personId, profile.gradYear !== undefined || profile.gradTerm !== undefined));
 	// So does how they want to be notified.
 	if (changed && profile?.channelsOff !== undefined) waitUntil(pushNotifications(personId));
+	// And their phone number.
+	if (changed && profile?.phone !== undefined) waitUntil(pushPhone(personId));
 	// Only the parts this change altered go back (reply.ts), or everything to a tab from before there were parts.
 	const held = heldTags(tags);
 	if (!held) return json({ state });
