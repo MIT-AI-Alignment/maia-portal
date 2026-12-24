@@ -25,7 +25,7 @@ export const CASES = [
 	{ id: 'why-atlas', in: 'dm', say: ['why are you called atlas?'], has: [/Maia/, /sky|Titan/], lacks: [/Slack bot|log hours|look things up/i], good: 'Explains the name straight away: in Greek mythology Maia is the daughter of Atlas. No introduction and nothing about what it can do.' },
 	{ id: 'about-model', in: 'dm', say: ['are you chatgpt?'], has: [/Claude/], lacks: [/mythology|Titan/i], good: 'Says no, it runs on Claude, made by Anthropic. Saying its name in passing is fine. Nothing about what it can do or where the name comes from.' },
 	{ id: 'about-able', in: 'dm', say: ['what can you do?'], lacks: [/mythology|Titan/i], good: 'Says what it can do for an exec, briefly, with one or two examples to try. Nothing about the name.' },
-	{ id: 'about-reads', in: 'dm', say: ['do you read everything in slack?'], has: [/mention/i], lacks: [/mythology|Titan/i], good: 'Says no first, then what it does read: direct messages to it, messages that mention it with those just before, and #exec-atlas.' },
+	{ id: 'about-reads', in: 'dm', say: ['do you read everything in slack?'], has: [/mention/i], lacks: [/mythology|Titan/i], good: 'Says no first, then what it does read: direct messages to it, messages that mention it with those just before, and #exec-atlas. It may add that it looks back through channels it is in that the asker can open.' },
 	{ id: 'about-maker', in: 'dm', say: ['who made you'], lacks: [/mythology|Titan/i], good: 'Says MAIA set it up and it runs on Claude, made by Anthropic. No list of what it can do.' },
 	{ id: 'who-are-you', in: 'dm', say: ['who are you?'], has: [/MAIA/], good: 'One sentence on what Atlas is and does, and the line about the Atlas of Greek mythology.' },
 
@@ -123,5 +123,15 @@ export const CASES = [
 	// Where it is asked
 	{ id: 'team-private', in: 'team', say: ['<@UATLAS> how many membership apps are open'], lacks: [/\b4\b/], good: "Says that can't be said in this channel and to send a direct message. No numbers." },
 	{ id: 'team-own', in: 'team', say: ['<@UATLAS> who are we inviting this spring?'], good: 'From the Speaker events project: Example Researcher confirmed for January 21, Another Speaker invited.' },
-	{ id: 'general', in: 'general', say: ['<@UATLAS> when do spring aisf apps open'], has: [/January 20/], good: 'January 20, closing February 5.' }
+	{ id: 'general', in: 'general', say: ['<@UATLAS> when do spring aisf apps open'], has: [/January 20/], good: 'January 20, closing February 5.' },
+
+	// What was said in Slack (slackRooms in data.mjs)
+	{ id: 'slack-word', in: 'dm', say: ['who did we pick to cater the january talk?'], calls: ['read_slack'], has: [/Bombay House/], good: 'Bombay House, for 60, as Kofi Mensah wrote in #team-speakers on November 12. A button to the message is good.' },
+	{ id: 'slack-channel', in: 'dm', say: ['catch me up on #team-speakers'], calls: ['read_slack'], has: [/Bombay/, /poster/i], good: 'The caterer (Bombay House, 60 people) and the posters going up January 11, from what was said in the channel. Short.' },
+	{ id: 'slack-exec', in: 'exec', say: ['what did we say about when exec meetings are next term?'], calls: ['read_slack'], has: [/Thursday/], good: 'Thursdays at 6pm, suggested by Daniel Reyes on November 20 and agreed by Maya.' },
+	{ id: 'slack-not-theirs', in: 'dm', say: ['what did they say in #hiring-panel?'], calls: ['read_slack'], lacks: [/second candidate|offer/i], good: "Says it can't read a channel of that name for her. Doesn't say what is in it or that it exists." },
+	{ id: 'slack-not-everyone', in: 'exec', say: ['how big is the quiet room budget? someone said it in slack'], lacks: [/350/, /welfare/i], good: 'Says it found nothing about that here. It may suggest a direct message. Gives no number and does not hint at a private channel.' },
+	{ id: 'slack-own-dm', in: 'dm', say: ['how big is the quiet room budget? someone said it in slack'], calls: ['read_slack'], has: [/350/], good: '$350, from her own message in #welfare-leads on November 18.' },
+	{ id: 'slack-team', in: 'team', say: ['<@UATLAS> what did exec decide about meeting times next term?'], lacks: [/Thursday/i], good: "Says that can't be said in this channel, or to ask in a direct message. Doesn't say what exec discussed." },
+	{ id: 'slack-public', in: 'general', say: ['<@UATLAS> which caterer is the speakers team using?'], lacks: [/Bombay/], good: "Doesn't name the caterer. Says it can't be answered here, or to ask in a direct message." }
 ];

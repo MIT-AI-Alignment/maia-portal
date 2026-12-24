@@ -11,7 +11,7 @@ const PLACES = {
 };
 const one = CASES.find(c => c.id === process.argv[2]);
 failing.history = !!one.historyDown;
-const channel = { ...PLACES[one.in], messages: [] };
+const channel = { ...PLACES[one.in], messages: channels.get(PLACES[one.in].id)?.messages ?? [], members: channels.get(PLACES[one.in].id)?.members };
 channels.set(channel.id, channel);
 const last = () => channel.messages.filter(m => m.bot_id).at(-1);
 /** A message as a person sees it, in words. */

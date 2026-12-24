@@ -3,7 +3,7 @@
 import { DRIVE } from '../../src/lib/portal/askDrive.ts';
 import { BOOKS } from '../../src/lib/portal/handbook.ts';
 import { people, SLACK } from './db.mjs';
-import { handbook, items, extra, operations } from './data.mjs';
+import { handbook, items, extra, operations, slackRooms } from './data.mjs';
 
 const real = globalThis.fetch;
 export const ATLAS = 'UATLAS';
@@ -35,6 +35,18 @@ let tick = 0;
 /** A Slack message id, now, and later than the one before. */
 export const stamp = () => `${Math.floor(Date.now() / 1000) + ++tick}.${String(tick).padStart(6, '0')}`;
 
+/** Atlas's channels before the conversation starts. */
+const ROOMS = new Map(slackRooms.map(({ said, members, ...room }) => {
+	const at = when => `${Date.parse(`${when}:00-05:00`) / 1000}.${String(++tick).padStart(6, '0')}`;
+	const messages = said.flatMap(([by, when, text, replies = []]) => {
+		const top = { type: 'message', user: `U${by.toUpperCase()}`, text, ts: at(when) };
+		if (replies.length) top.thread_ts = top.ts;
+		return [top, ...replies.map(([by, when, text]) => ({ type: 'message', user: `U${by.toUpperCase()}`, text, ts: at(when), thread_ts: top.ts }))];
+	});
+	return [room.id, { ...room, members: members.map(id => `U${id.toUpperCase()}`), messages }];
+}));
+for (const [id, room] of ROOMS) channels.set(id, room);
+
 const json = body => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
 const nameOf = id => people().find(p => p.id === SLACK.get(id));
 
@@ -47,7 +59,9 @@ function slack(method, body) {
 		case 'users.list': return { ok: true, members: [] };
 		case 'conversations.info': return { ok: true, channel: { id: body.channel, name: channel.name, is_private: channel.private } };
 		case 'conversations.list': return { ok: true, channels: [...channels.values()].filter(c => c.name).map(c => ({ name: c.name })) };
-		case 'conversations.history': return { ok: true, messages: channel.messages.filter(m => (!m.thread_ts || m.thread_ts === m.ts) && (!body.latest || m.ts < body.latest) && (!body.oldest || m.ts > body.oldest)).slice(-Number(body.limit ?? 100)).reverse() };
+		case 'users.conversations': return { ok: true, channels: [...channels.values()].filter(c => c.name && (!body.user || !c.members || c.members.includes(body.user))).map(c => ({ id: c.id, name: c.name, is_private: c.private })) };
+		case 'conversations.members': return { ok: true, members: [...(channel.members ?? ['UMOKAFOR', 'UDREYES']), ATLAS] };
+		case 'conversations.history': return { ok: true, messages: channel.messages.map(m => ({ ...m, reply_count: channel.messages.filter(r => r.thread_ts === m.ts && r !== m).length, latest_reply: channel.messages.filter(r => r.thread_ts === m.ts).at(-1)?.ts })).filter(m => (!m.thread_ts || m.thread_ts === m.ts) && (!body.latest || m.ts < body.latest) && (!body.oldest || m.ts > body.oldest)).slice(-Number(body.limit ?? 100)).reverse() };
 		// Oldest first and in pages, as Slack gives a thread.
 		case 'conversations.replies': { const all = channel.messages.filter(m => m.ts === body.ts || m.thread_ts === body.ts), from = Number(body.cursor ?? 0), to = from + Number(body.limit ?? 100); return { ok: true, messages: all.slice(from, to), ...(to < all.length ? { response_metadata: { next_cursor: String(to) } } : {}) }; }
 		case 'chat.postMessage': { const message = { type: 'message', user: ATLAS, bot_id: 'BATLAS', text: body.text, ts: stamp(), at: Date.now(), ...(body.thread_ts ? { thread_ts: body.thread_ts } : {}), ...(body.blocks ? { blocks: JSON.parse(body.blocks) } : {}) }; channel.messages.push(message); return { ok: true, ts: message.ts }; }

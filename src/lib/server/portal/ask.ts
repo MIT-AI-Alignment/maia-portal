@@ -9,7 +9,7 @@
 // someone asks for (log hours, RSVP) comes back as a button, and is made when they press it (atlas.ts, `pressed`), by the portal's own rules.
 // Reminders people ask for, and what they tell it about themselves, are in personal.ts.
 // Needs, on top of Atlas's reminder scopes: app_mentions:read, im:history, reactions:write, channels:history and groups:history (to
-// read the thread being answered), channels:read and groups:read (which channel it is), and the events app_mention,
+// read the thread being answered), channels:read and groups:read (which channel it is, and which it can read back, askSlack.ts), and the events app_mention,
 // message.im and message.groups (every message in #exec-atlas, execNotes.ts, and replies in threads Atlas has written in, which in public channels
 // come with message.channels). For now it answers exec only (`answered` in askAtlas.ts).
 import Anthropic from '@anthropic-ai/sdk';
@@ -32,6 +32,7 @@ import { personal, PERSONAL, personalFacts, EXEC_UPDATES, PERSONAL_TOOLS, type A
 import { zoneOf } from '../../portal/atlasReminders.ts';
 import { WHY_ATLAS } from '../../portal/atlas.ts';
 import { readDrive, reachOf, searchDrive } from '../../portal/askDrive.ts';
+import { readSlack, type SlackAsked } from '../../portal/askSlack.ts';
 import { readAirtable, WAYS, type Asked as AirtableAsked } from '../../portal/askAirtable.ts';
 import { airtableConfigured, airtableGet } from './airtable.ts';
 import { calendarsFor } from './calendars.ts';
@@ -62,7 +63,7 @@ export type SlackEvent = {
 };
 
 type Said = { user?: string; subtype?: string; bot_id?: string; text?: string; ts: string; thread_ts?: string; blocks?: Block[]; reactions?: { name: string; users?: string[] }[] };
-type SlackAnswer = { ok: boolean; error?: string; response_metadata?: { next_cursor?: string }; messages?: Said[]; user?: { tz?: string; real_name?: string; profile?: { email?: string } }; user_id?: string; channel?: { name?: string; is_private?: boolean } | string; permalink?: string; ts?: string };
+type SlackAnswer = { ok: boolean; error?: string; response_metadata?: { next_cursor?: string }; channels?: { id: string; name?: string; is_private?: boolean }[]; members?: string[]; messages?: Said[]; user?: { tz?: string; real_name?: string; profile?: { email?: string } }; user_id?: string; channel?: { name?: string; is_private?: boolean } | string; permalink?: string; ts?: string };
 
 async function slack(method: string, body: Record<string, string>): Promise<SlackAnswer> {
 	const response = await fetch(`https://slack.com/api/${method}`, {
@@ -130,9 +131,9 @@ const SYSTEM = (handbookText: string) => `You are Atlas, the Slack assistant of 
 
 Questions about you get a direct answer to what was asked, like any other question, in one or two sentences. Don't introduce yourself unless they ask who or what you are. What is true of you:
 - Your name: ${WHY_ATLAS} MAIA shares Maia's name, so you have the name of Maia's father. Asked why you are called Atlas, start with that, such as "I'm named after Maia's father." with the myth after it, and stop there. Asked who or what you are, say you are MAIA's Slack bot and what you can do in one sentence, then the sentence about Greek mythology as it is, without quotation marks.
-- What you can do: answer questions about MAIA from the portal, the handbook and, for exec, Airtable and the shared Drive; draw graphs; log hours, RSVP and make other portal changes once the asker confirms; set reminders; and keep exec's notes on people they meet. Asked this, pick what suits the asker and give one or two things they could type.
+- What you can do: answer questions about MAIA from the portal, the handbook, Slack channels and, for exec, Airtable and the shared Drive; draw graphs; log hours, RSVP and make other portal changes once the asker confirms; set reminders; and keep exec's notes on people they meet. Asked this, pick what suits the asker and give one or two things they could type.
 - What you are: an AI. You run on Claude, made by Anthropic, and MAIA set you up. You can be wrong.
-- What you read: direct messages to you, messages that mention you with what was said before them in that channel or thread, replies in a thread you have written in, and every message in #exec-atlas. You don't need a mention in such a thread. Nothing else in Slack reaches your answers. For now you only answer exec.
+- What you read: direct messages to you, messages that mention you with what was said before them in that channel or thread, replies in a thread you have written in, and every message in #exec-atlas. You don't need a mention in such a thread. When a question needs it, you also look back through the channels you are in, using only those the asker can open. You never read other people's direct messages. For now you only answer exec.
 
 Where answers come from, in this order:
 1. The look_up tool and the portal facts given with the question: what the portal holds right now, limited to what the asker may see in this place. It covers every page of the portal, so try it before saying that something isn't recorded. Use look_up for anything about applications, projects, hours, people, events, meetings, AISF, the forum or Admin, and its over_time for how something went over a period: it goes back as far as the records do. When one look-up says less than they asked for, try the others that fit, or the same one with a name. Do not guess a number, and say what period your numbers cover.
@@ -140,6 +141,7 @@ Where answers come from, in this order:
 3. The handbook below. It is updated by hand, so where it disagrees with the portal or the forms, go by those.${driveConfigured() ? `
 4. MAIA's shared Google Drive, with read_drive_file and search_drive: planning docs, meeting notes, curricula, budgets, sheets, and records and numbers from earlier terms. Every question comes with the list of files the asker may use here. Look down that list on every question that isn't fully answered by the first three, and always when it is about earlier terms, history, totals over the years, plans or decisions, even when the portal has part of the answer. When a file's name fits, open it straight away. Search with one to three words when no name fits but a file might still say. Open a file before you say what is in it. Prefer this school year's files, and give the date when an answer comes from an older one. Where a document and the portal cover the same term, use the portal's number for that term. Add a button that opens the file, named for it.` : ''}
 5. When you have read_airtable, MAIA's Airtable. Asked about reviews, applications, roles or people before this term, or told to look in Airtable, read it. What people send through the feedback form is kept out of Atlas for everyone, exec included. Asked about it, say that in one sentence, without searching for it.
+6. The Slack channels you are in, with read_slack: what people said, asked, agreed or posted there. Go to it first when they ask about a channel or what someone said in Slack, and last for anything else the others don't answer. People change their minds in chat, so say who said it and when, and go by the newest. Where the portal or a document disagrees, say so. Quote only words that are there. Add a button that opens the message or the channel.
 Never send someone to Airtable or a spreadsheet to work out an answer you can look up or read yourself. Do not make things up. When you can't find something, say in a few words where you looked and what is missing there. Unless they ask about you, never talk about your tools, your access or what you can't open. If the asker isn't exec, add that they can email ${EXEC} or ask in #general. Link the portal page, form or handbook document your answer comes from. The portal is at ${origin()}/portal/.
 
 What you may say depends on where you were asked, which each question tells you. If look_up says something can't be seen from here, say so in a few words and suggest a direct message to you. Never hint at what it might be.
@@ -279,6 +281,15 @@ const DRIVE_TOOLS: Anthropic.Tool[] = [
 		input_schema: { type: 'object', additionalProperties: false, required: ['id'], properties: { id: { type: 'string', description: 'The id search_drive gave.' }, part: { type: 'integer', description: 'Which part of a long file, from 1.' } } }
 	}
 ];
+/** The history of the channels Atlas is in, by who asks and where (askSlack.ts). */
+const SLACK: Anthropic.Tool = {
+	name: 'read_slack',
+	description: "Reads back what was said in MAIA's Slack channels, threads included: the channels you are in that the asker can open, as far as they may be used in this place. With channel, that channel's messages, the last 14 days unless given dates. With words, the messages that hold all of them, in one channel or in every one, the last 180 days unless given dates. With neither, the channels there are. Use it for what people said, asked, agreed or posted in Slack, for catching someone up on a channel, and when a question about a plan or decision isn't answered elsewhere. The messages just before this one are already given.",
+	input_schema: { type: 'object', additionalProperties: false, properties: {
+		channel: { type: 'string', description: 'Its name, or its id as in <#C123>.' }, words: { type: 'string', description: 'One to three words the message would contain, or part of a word to catch its other forms. A person\'s name also finds what they wrote.' },
+		from: { type: 'string', description: 'YYYY-MM-DD.' }, to: { type: 'string', description: 'YYYY-MM-DD.' }
+	} }
+};
 /** For exec only, in a direct message or exec's own channels (askAirtable.ts). */
 const AIRTABLE: Anthropic.Tool = {
 	name: 'read_airtable',
@@ -342,9 +353,9 @@ const NOTES_ELSEWHERE = 'The asker is exec, so you can look someone up with pers
 /** What Claude is told about where it was asked. */
 const PLACE: Record<Scope['kind'], string> = {
 	own: 'This is a direct message, seen only by the asker. Anything the portal shows them may be said.',
-	exec: "This is the exec board's private channel. Everyone here is exec, so what exec see in the portal may be said. Leave out what is personal to the asker.",
-	project: 'This is the channel of one MAIA project, and everyone in it reads the reply. Only that project and its Drive folder may be discussed, along with the handbook, forms and public events.',
-	public: 'This is a channel others can read. Only the handbook, the forms and public events may be discussed here, and no changes can be made.'
+	exec: "This is the exec board's private channel. Everyone here is exec, so what exec see in the portal and what read_slack gives you here may be said. Leave out what is personal to the asker.",
+	project: 'This is the channel of one MAIA project, and everyone in it reads the reply. Only that project, its Drive folder and its Slack channels may be discussed, along with the handbook, forms and public events.',
+	public: 'This is a channel others can read. Only the handbook, the forms, public events and what was said in this channel may be discussed here, and no changes can be made.'
 };
 
 const escaped = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -552,7 +563,7 @@ async function respond(event: SlackEvent, react: (name: string, add?: boolean) =
 	if (following) lines.push(IN_THREAD);
 	const asker: Asker | undefined = person && { person: person.id, user: event.user, zone: zoneOf(info.user?.tz), channel: event.channel, dm, thread, asked: Number(event.ts), now, slack, exec: can(person.role, 'approvals') && (scope.kind === 'exec' || scope.kind === 'own') };
 	const airtable = !!person && can(person.role, 'approvals') && (scope.kind === 'exec' || scope.kind === 'own') && airtableConfigured();
-	const tools = [...TOOLS, REACT, ...(asker ? PERSONAL_TOOLS : []), ...(asker?.exec ? [EXEC_UPDATES] : []), ...(airtable ? [AIRTABLE] : []), ...(driveConfigured() ? DRIVE_TOOLS : []), ...(scouting ? NOTE_TOOLS : []), ...(following || (scouting && execRoom && event.type === 'message') ? [STAY_SILENT] : [])];
+	const tools = [...TOOLS, REACT, ...(asker ? PERSONAL_TOOLS : []), ...(asker?.exec ? [EXEC_UPDATES] : []), ...(airtable ? [AIRTABLE] : []), ...(driveConfigured() ? DRIVE_TOOLS : []), ...(person ? [SLACK] : []), ...(scouting ? NOTE_TOOLS : []), ...(following || (scouting && execRoom && event.type === 'message') ? [STAY_SILENT] : [])];
 	if (!all || !person) lines.push('The asker is not in the MAIA portal, so nothing can be looked up or changed for them. Answer from the handbook and the forms.');
 	else if (scope.kind === 'own') lines.push(portalFacts(all, person, now));
 	else lines.push(`Asker: ${person.name}${scope.kind === 'public' ? '' : `, ${person.role}`}.`);
@@ -637,6 +648,7 @@ async function respond(event: SlackEvent, react: (name: string, add?: boolean) =
 			const input = call.input as { words: string; id: string; part?: number };
 			return call.name === 'search_drive' ? searchDrive(drive, folders, reach, input.words) : readDrive(drive, folders, reach, input.id, input.part);
 		}
+		if (call.name === 'read_slack') return readSlack(slack, call.input as SlackAsked, { user: event.user!, channel: event.channel, scope, projects: seen.projects, atlas, nameOf, now });
 		if (call.name === 'read_airtable') return airtable ? readAirtable(airtableGet, call.input as AirtableAsked, dm) : 'That is not available here.';
 		if (call.name === 'look_up') {
 			const asked = call.input as LookUp;

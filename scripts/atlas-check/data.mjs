@@ -60,3 +60,20 @@ export const operations = {
 for (const [term, date, applied, accepted] of [['FA24', '2024-10-01', 9, 5], ['SP25', '2025-02-20', 6, 4], ['FA25', '2025-10-03', 12, 7]]) {
 	for (let i = 0; i < applied; i++) extra.push({ name: `Past Applicant ${term} ${i + 1}`, email: `past-${term.toLowerCase()}-${i + 1}@example.com`, year: 2028, major: '6-3', roles: i < accepted ? MEMBER(term) : [], history: [['Applied', 'Membership', term, date], [i < accepted ? 'Accepted' : 'Not accepted', 'Membership', term, date]] });
 }
+/** Slack channels Atlas is in beside the one a conversation takes place in, and what was said there: by whom, when
+ * (Boston), what, and the replies under it. `members` are portal ids; a public channel is open to everyone. */
+export const slackRooms = [
+	{ id: 'C0GENERAL', name: 'general', private: false, members: ['mokafor', 'dreyes', 'kmensah', 'tlindq', 'lferrei'], said: [
+		['kmensah', '2026-11-16T15:00', 'The group photo from the fall social is up, thanks for coming everyone!']
+	] },
+	{ id: 'C0SPEAKERS', name: 'team-speakers', private: true, members: ['mokafor', 'dreyes', 'kmensah', 'lferrei'], said: [
+		['kmensah', '2026-11-12T11:00', 'Which caterer do we want for the January talk?', [['lferrei', '2026-11-12T11:20', 'Bombay House was great last time and the cheapest'], ['kmensah', '2026-11-12T12:05', 'ok going with Bombay House, ordering for 60'], ['lferrei', '2026-11-17T10:30', 'they confirmed the order']]],
+		['lferrei', '2026-11-19T17:30', 'Posters for the January talk go up on January 11, I am printing 40']
+	] },
+	{ id: 'C0CUR5ZB3FT', name: 'exec-sp27', private: true, members: ['mokafor', 'dreyes'], said: [
+		['dreyes', '2026-11-20T10:00', 'I think we should move exec meetings to Thursdays at 6pm next term'],
+		['mokafor', '2026-11-20T10:15', 'Thursday works for me, lets do it']
+	] },
+	{ id: 'C0WELFARE', name: 'welfare-leads', private: true, members: ['mokafor'], said: [['mokafor', '2026-11-18T09:00', 'Quiet room budget is 350 dollars, please keep this between us for now']] },
+	{ id: 'C0HIRING', name: 'hiring-panel', private: true, members: ['dreyes'], said: [['dreyes', '2026-11-19T09:00', 'The panel picked the second candidate, offer goes out Monday']] }
+];
