@@ -1,15 +1,17 @@
 <script lang="ts">
 	// One person's history as a timeline, newest term first: the programs they took part in or ran
 	// (AISF, member meetings, reading groups), the projects they are or were on, and the events they were at. Roles are not listed.
+	// Workshops, retreats and other events from before the portal, and who ran them, come from MAIA People (ownPast.ts).
 	// Each entry is a few lines; clicking one with more behind it opens it to show all of it.
 	// Shown as the History tab of the Account page.
+	import { onMount } from 'svelte';
 	import { slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { page } from '$app/stores';
 	import Spark from '$lib/portal/components/Spark.svelte';
 	import ActivityStream from '$lib/portal/components/ActivityStream.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
-	import { db, me, peopleById } from '$lib/portal/store';
+	import { db, live, me, peopleById } from '$lib/portal/store';
 	import { TERM, can, standing, type LogEntry, type PortalEvent, type Project } from '$lib/portal/model';
 	import { SITE } from '$lib/portal/site';
 	import { SESSION_HOURS, hours, lastWeeks, weekly } from '$lib/portal/activity';
@@ -17,7 +19,8 @@
 	import { facilitated, fellowWeeks, ownProjects, pastAisf, rank, shortTerm, termOf } from '$lib/portal/history';
 	import { MEETINGS_PER_MONTH, isMeeting, lastMonths, monthRecord } from '$lib/portal/meetings';
 	import { insider } from '$lib/portal/opening';
-	import { onProject } from '$lib/portal/projects';
+	import { ownPast, standsAlone, type OwnPast } from '$lib/portal/ownPast';
+	import { iconFor, onProject } from '$lib/portal/projects';
 	import { WEEKDAYS, clock, dayKey, shortDay } from '$lib/portal/format';
 
 	const STATUS = { present: 'Attended', makeup: 'Make-up', excused: 'Absent', absent: 'Absent', unmarked: 'Not marked', upcoming: 'Upcoming' };
@@ -30,8 +33,9 @@
 		id: string; term: string; icon: string; title: string; meta?: string; lines: string[];
 		href?: string; go?: string; bars?: number[];
 		weeks?: ReturnType<typeof fellowWeeks>; cohorts?: ReturnType<typeof facilitated>; months?: ReturnType<typeof monthRecord>[];
-		log?: (LogEntry & { project: Project })[]; events?: PortalEvent[];
+		log?: (LogEntry & { project: Project })[]; events?: Pick<PortalEvent, 'id' | 'title' | 'start'>[];
 	};
+	type Went = NonNullable<Entry['events']>;
 
 	$: reader = $me!;
 	// A person's history is their own: nobody opens someone else's.
@@ -42,8 +46,20 @@
 	$: marks = self || can(reader.role, 'register');
 	$: calendar = ($page.data.calendar ?? []) as PortalEvent[];
 
-	$: entries = build($db, person, marks, calendar);
-	function build(d: typeof $db, p: typeof person, seesMarks: boolean, extra: PortalEvent[]): Entry[] {
+	let past: OwnPast = { lines: [], days: [] };
+	let reading = false, failed = false;
+	onMount(read);
+	async function read() {
+		if (!$live) return;
+		[reading, failed] = [true, false];
+		const response = await fetch('/portal/api/history/').catch(() => null);
+		const body = response?.ok ? ((await response.json().catch(() => null)) as (OwnPast & { whole: boolean }) | null) : null;
+		if (body) past = body;
+		[reading, failed] = [false, !body?.whole];
+	}
+
+	$: entries = build($db, person, marks, calendar, past);
+	function build(d: typeof $db, p: typeof person, seesMarks: boolean, extra: PortalEvent[], before: OwnPast): Entry[] {
 		const list: Entry[] = [];
 		const now = TERM.label;
 		// Events on MAIA's shared calendars are not in the database; check-ins at them are.
@@ -92,7 +108,7 @@
 		const went = all.filter(event => event.source !== 'aisf' && (d.checkins[event.id] ?? []).includes(p.id)).sort((a, b) => b.start.localeCompare(a.start));
 		const termsOf = (events: PortalEvent[]) => [...new Set(events.map(event => termOf(dayKey(event.start)) || now))];
 		const during = (events: PortalEvent[], when: string) => events.filter(event => (termOf(dayKey(event.start)) || now) === when);
-		const recent = (events: PortalEvent[]) => events.slice(0, 2).map(event => `${shortDay(event.start)}: ${event.title}`);
+		const recent = (events: Went) => events.slice(0, 2).map(event => (event.start ? `${shortDay(event.start)}: ${event.title}` : event.title));
 
 		// Programs other than AISF and member meetings, such as a reading group, with the sessions they were checked in at.
 		const programs = d.projects.filter(item => item.tool === 'activity' && item.status !== 'proposed');
@@ -135,8 +151,22 @@
 		}
 		// Member meetings and programs have entries of their own.
 		const events = went.filter(event => !isMeeting(event) && !programs.some(program => program.id === event.projectId));
-		for (const when of termsOf(events)) {
-			const those = during(events, when);
+		const here = new Set([
+			...went.map(event => [termOf(dayKey(event.start)) || now, event.title]), ...list.map(item => [item.term, item.title]), [now, 'Member meetings']
+		].map(both => both.join('|').toLowerCase()));
+		const others = ownPast(before, here);
+		for (const line of others.filter(standsAlone)) {
+			// A workshop's or retreat's name often says its dates already: "Workshop 1 (Oct 2-4)".
+			const days = line.days.length > 1 ? `${line.days.length} days` : line.days[0] && !/\(\w{3} \d/.test(line.what) ? shortDay(line.days[0]) : '';
+			list.push({
+				id: `own:${line.term}:${line.what}`, term: line.term, icon: iconFor(line.what), title: line.what, meta: line.came || days, lines: [line.role || 'Attended'],
+				...(line.days.length > 1 ? { events: line.days.map(day => ({ id: day, title: line.what, start: day })) } : {})
+			});
+		}
+		const single = others.filter(line => !standsAlone(line));
+		for (const when of new Set([...termsOf(events), ...single.map(line => line.term)])) {
+			// Those with no day on record come last.
+			const those: Went = [...during(events, when), ...single.filter(line => line.term === when).map(line => ({ id: `own:${line.what}`, title: line.what, start: line.days[0] ?? '' }))].sort((a, b) => b.start.localeCompare(a.start));
 			list.push({ id: `events:${when}`, term: when, icon: 'fa-solid fa-calendar-check', title: 'Events attended', meta: `${those.length}`, lines: recent(those), events: those });
 		}
 		return list;
@@ -144,13 +174,15 @@
 
 	$: terms = [...new Set(entries.map(item => item.term))].sort((a, b) => rank(b) - rank(a));
 	// A card opens if there is more to show or somewhere to go from it.
-	const more = (item: Entry) => !!(item.href || item.weeks?.length || item.cohorts?.length || item.months?.length || (item.log?.length ?? 0) > 1 || (item.events?.length ?? 0) > 2);
+	const more = (item: Entry) => !!(item.href || item.weeks?.length || item.cohorts?.length || item.months?.length || (item.log?.length ?? 0) > 1 || (item.events?.length ?? 0) > (item.id.startsWith('own:') ? 1 : 2));
 
 	let open: string[] = [];
 	const toggle = (id: string) => (open = open.includes(id) ? open.filter(item => item !== id) : [...open, id]);
 	const calm = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 </script>
 
+	{#if failed}<p class="p-small p-bad" role="alert">Some of your earlier events could not be read. <button type="button" class="p-link" on:click={read}>Try again</button></p>
+	{:else if reading}<p class="p-small p-muted" role="status">Loading earlier events</p>{/if}
 	{#key person.id}
 		<ol class="line">
 			{#each terms as term, t (term)}
@@ -220,7 +252,7 @@
 										{:else if item.log?.length}
 											<ActivityStream entries={item.log} named={false} step={15} />
 										{:else if item.events?.length}
-											<ul class="rows">{#each item.events as event (event.id)}<li><span>{event.title}</span><span class="p-muted">{shortDay(event.start)}</span></li>{/each}</ul>
+											<ul class="rows">{#each item.events as event (event.id)}<li><span>{event.title}</span>{#if event.start}<span class="p-muted">{shortDay(event.start)}</span>{/if}</li>{/each}</ul>
 										{/if}
 									</div>
 								{/if}
