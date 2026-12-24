@@ -20,14 +20,11 @@ export type Undated = {
 };
 
 export const UNDATED: Undated[] = [
-	{ id: 'kickoff-2027', title: 'Kickoff meeting', when: 'Early February', notes: ['mandatory for members', 'open to MIT students'], from: '2027-02-01', to: '2027-02-14', audience: 'everyone' },
-	{ id: 'estimation-2027', title: 'Estimation and forecasting', when: 'February', notes: [], from: '2027-02-01', to: '2027-02-28' },
-	{ id: 'social-2027', title: 'Member social', when: '', notes: [], to: '2027-05-31' },
+	{ id: 'kickoff-2027', title: 'Kickoff Meeting', when: 'Early February', notes: ['mandatory for members', 'open to MIT students'], from: '2027-02-01', to: '2027-02-14', audience: 'everyone' },
+	{ id: 'estimation-2027', title: 'Estimation and Forecasting', when: 'February', notes: [], from: '2027-02-01', to: '2027-02-28' },
+	{ id: 'social-2027', title: 'Member Social', when: '', notes: [], to: '2027-05-31' },
 	{ id: 'us-china-2027', title: 'Explainer: US and China on AI', when: '', notes: [], to: '2027-05-31' },
-	{ id: 'speaker-2027', title: 'Guest speaker talk', when: 'March or April', notes: [], to: '2027-04-30' },
-	{ id: 'chips-2027', title: 'Explainer: Chips', when: '', notes: [], to: '2027-05-31' },
-	{ id: 'workshop-2027', title: 'Workshop', when: '', notes: [], to: '2027-05-31' },
-	{ id: 'faculty-2027', title: 'Faculty panel', when: '', notes: [], to: '2027-05-31' }
+	{ id: 'speaker-2027', title: 'Guest Speaker Talk', when: 'March or April', notes: [], to: '2027-04-30' }
 ];
 
 const plain = (title: string) => title.trim().toLowerCase().replace(/^maia /, '');

@@ -26,7 +26,7 @@
 	.date strong { font-size: 18px; font-weight: 600; color: var(--maia-ink); }
 	.fit { container-type: inline-size; }
 	@container (max-width: 480px) { .event { grid-template-columns: 44px minmax(0, 1fr) auto; } }
-	.title { font-weight: 600; }
+	.title { font-weight: 600; text-wrap: balance; }
 	.pen { width: 26px; height: 26px; border-radius: var(--p-radius); font-size: 12px; color: var(--maia-muted); opacity: 0; transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease; }
 	.event:hover .pen, .pen:focus-visible { opacity: 1; }
 	.pen:hover { background: var(--p-hover); color: var(--maia-ink); }

@@ -21,6 +21,6 @@ test('one goes once its event is on the schedule or its days have passed', () =>
 	assert.deepEqual(undated([], new Date('2027-06-02T17:00:00Z')), []);
 });
 
-test('another event with the word in its name does not hide one', () => {
-	assert.ok(undated([ev('a', '2027-02-04T23:00:00Z', 'Career workshop')], now).some(item => item.id === 'workshop-2027'));
+test('another event with the words in its name does not hide one', () => {
+	assert.ok(undated([ev('a', '2027-02-04T23:00:00Z', 'Fall Member Social')], now).some(item => item.id === 'social-2027'));
 });
