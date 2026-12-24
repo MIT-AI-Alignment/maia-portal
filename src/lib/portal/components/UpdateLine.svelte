@@ -57,8 +57,8 @@
 	li + :global(li) { border-top: 1px solid var(--maia-border); }
 	.what { flex: 1; min-width: 0; }
 	.head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 24px; }
-	.where { font-size: 13px; color: var(--maia-muted); }
-	.where i { margin-right: 6px; font-size: 11px; color: var(--maia-accent); }
+	.where { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--maia-muted); }
+	.where i { font-size: 11px; color: var(--maia-accent); }
 	.where:hover { color: var(--maia-ink); }
 	p { margin: 4px 0 0; max-width: 72ch; white-space: pre-line; overflow-wrap: anywhere; font-size: 15px; line-height: 1.5; }
 	.acts { display: flex; align-items: center; gap: 14px; margin-top: 8px; }

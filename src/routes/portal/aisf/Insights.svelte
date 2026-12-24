@@ -253,7 +253,7 @@
 	.facts div { padding: 12px 16px; border-left: 1px solid var(--maia-border); }
 	.facts div:first-child { border-left: 0; }
 	dt { font-size: 13px; color: var(--maia-muted); }
-	dd { margin: 2px 0 0; font-size: 22px; font-weight: 600; }
+	dd { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; font-size: 22px; font-weight: 600; }
 	dd span { font-size: 13px; font-weight: 400; color: var(--maia-muted); }
 	.bars { flex: 1; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 12px; padding: 16px; }
 	.bar { display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 0; }
@@ -301,7 +301,7 @@
 		transition: left 380ms cubic-bezier(0.3, 1.35, 0.5, 1), width 380ms cubic-bezier(0.3, 1.35, 0.5, 1);
 	}
 	/* A capital delta as it is set in a book: thin left stroke, heavy right. */
-	.switch .delta { font-family: 'Times New Roman', Times, Georgia, serif; font-size: 17px; line-height: 1; padding: 2px 14px 4px; }
+	.switch .delta { font-family: 'Times New Roman', Times, Georgia, serif; font-size: 17px; line-height: 1; padding: 3px 14px; }
 	@media (prefers-reduced-motion: reduce) { .thumb { transition: none; } }
 	.heat td { border-right: 2px solid var(--maia-card); }
 	.term { font-weight: 600; }

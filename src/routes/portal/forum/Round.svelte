@@ -138,7 +138,7 @@
 		<Beside>
 			<section class="p-card">
 				<div class="p-pad">
-					<p class="tally"><strong class="p-num">{answered}</strong> of {asked.length} answered</p>
+					<p class="tally"><strong class="p-num">{answered}</strong><span>of {asked.length} answered</span></p>
 					<div class="steps">
 						{#each asked as question}<button type="button" class:on={done.has(question.id)} title={question.title} aria-label="{question.title} {done.has(question.id) ? 'Answered' : 'Not answered'}" on:click={() => go(question.id)}></button>{/each}
 					</div>
@@ -173,8 +173,8 @@
 	.typed { display: inline-flex; align-items: center; gap: 4px; }
 	.typed .p-input { width: 90px; min-height: 0; height: 26px; }
 
-	.tally { margin: 0; }
-	.tally strong { font-size: 28px; font-weight: 600; letter-spacing: -0.03em; margin-right: 4px; }
+	.tally { display: flex; align-items: center; gap: 4px; margin: 0; }
+	.tally strong { font-size: 28px; font-weight: 600; line-height: 30px; letter-spacing: -0.03em; margin-right: 4px; }
 	.steps { display: flex; gap: 4px; margin: 10px 0; }
 	.steps button { flex: 1; height: 20px; padding: 0; border: 0; background: linear-gradient(var(--maia-border), var(--maia-border)) center / 100% 8px no-repeat; cursor: pointer; }
 	.steps button.on { background-image: linear-gradient(var(--maia-accent), var(--maia-accent)); }
