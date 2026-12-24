@@ -629,12 +629,8 @@ export const ACTIONS = {
 		if (!can(me.role, 'approvals')) return;
 		const application = d.membership.find(m => m.id === id);
 		if (!application) return;
-		return {
-			...d,
-			membership: d.membership.map(m => (m.id === id ? { ...m, status: approve ? 'approved' : 'declined' } : m)),
-			// Approval promotes a fellow to member; their cohort assignment is kept.
-			people: approve ? d.people.map(p => (p.id === application.personId && p.role === 'fellow' ? { ...p, role: 'member', terms: withRole(p.terms, 'member', termName(memberTerm(dayKey(now())).term)) } : p)) : d.people
-		};
+		// Accepting someone doesn't make them a member: an exec changes their role in Community once that is signed off (roleSignOff.ts).
+		return { ...d, membership: d.membership.map(m => (m.id === id ? { ...m, status: approve ? 'approved' : 'declined' } : m)) };
 	},
 
 	/** An exec member's stance on a membership application. Facilitators give context instead (giveContext).

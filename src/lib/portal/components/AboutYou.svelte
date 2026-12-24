@@ -1,6 +1,6 @@
 <script lang="ts">
 	// About you: name, studies, dietary restrictions and bio, on the Account page and as a step of setting up.
-	// All of it is mandatory but allergies, so the star is on the heading (`.must`) and not on each field.
+	// All of it is mandatory but allergies and topics; each mandatory field has its own star (required.ts).
 	import { createEventDispatcher, onDestroy } from 'svelte';
 	import { COURSES, YEARS, optionsWith, picksFrom, settleMajors } from '../courses';
 	import { DIETARY, NO_DIET, joinDietary, splitDietary } from '../dietary';
@@ -81,7 +81,7 @@
 	}
 </script>
 
-<form class="p-stack" data-all-required bind:this={form} on:submit|preventDefault={save}>
+<form class="p-stack" bind:this={form} on:submit|preventDefault={save}>
 	<label class="p-field"><span>Name</span><input class="p-input" bind:value={profile.name} on:input={() => (saved = false)} maxlength="80" required /></label>
 	<div class="pair">
 		<div class="p-field" data-must={must(profile.year)}><span>Degree and class year</span>
@@ -111,7 +111,7 @@
 			{/each}
 		</div>
 	</div>
-	<label class="p-field"><span>Allergies or anything else <span class="p-muted">(optional)</span></span><input class="p-input" type="text" bind:value={profile.dietOther} on:input={() => (saved = false)} maxlength="180" /></label>
+	<label class="p-field"><span>Allergies or dietary preferences <span class="p-muted">(optional)</span></span><input class="p-input" type="text" bind:value={profile.dietOther} on:input={() => (saved = false)} maxlength="180" /></label>
 	<label class="p-field"><span>Bio</span>
 		{#if setup}<small class="p-small p-muted">{BIO}{person.bio ? ' You can keep the bio we have for you or write a new one.' : ''}</small>{/if}
 		<textarea class="p-input" rows="4" bind:value={profile.bio} on:keydown={event => event.key === 'Enter' && event.preventDefault()} on:input={() => { profile.bio = profile.bio.replace(/\s*\n\s*/g, ' '); saved = false; }} maxlength="500" placeholder={setup ? '' : BIO} required></textarea></label>

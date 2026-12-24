@@ -236,7 +236,7 @@
 					{@const asks = !step.done || editing.has(step.key)}
 					<li data-step={step.key} class:done={!asks} class:ticked={step.done} class:asks class:tall={(['about', 'phone', 'topics'].includes(step.key) && asks) || (step.key === 'photo' && asks) || (step.key === 'forecasts' && forecasting)}>
 						<span class="tick" aria-hidden="true">{#if step.done}<i class="fa-solid fa-check"></i>{/if}</span>
-						<span class="title"><span class:must={step.key === 'about' && asks}>{step.title}</span>{#if step.key === 'phone' && asks}{' '}<span class="p-muted">(optional; recommended)</span>{/if}<span class="sr-only">{step.done ? ', done' : ''}</span>
+						<span class="title"><span class:must={step.key !== 'about' && !step.optional && !step.done}>{step.title}</span>{#if step.key === 'phone' && asks}{' '}<span class="p-muted">(optional; recommended)</span>{/if}<span class="sr-only">{step.done ? ', done' : ''}</span>
 							{#if step.key === 'phone' && asks}<span class="p-small p-muted note">{WHY_PHONE}</span>{/if}
 							{#if step.key === 'topics' && asks}<span class="p-small p-muted note">{seesMeetings(person) ? 'We’ll message you the day before a member meeting on one of these.' : 'Members get a message the day before a meeting on one of these.'}</span>{/if}
 							{#if !asks && step.key !== 'forecasts'}<span class="p-small answer" class:p-clamp={step.key === 'about'}>{answer(step, person)}</span>{/if}

@@ -209,9 +209,8 @@
 .portal :is(.p-field:has(:required), .p-field[data-must]) > :is(span, legend, .p-label):first-child::after,
 .portal :is(.p-field[data-must] > .box, .tick:has(:required)) > span::after { content: ' *'; content: ' *' / ' required'; color: var(--p-required); }
 .portal [data-missed] > :is(span, legend, .p-label):first-child, .portal [data-missed] > .box, .portal .tick[data-missed] { color: var(--p-required); }
-/* Where every field is mandatory, one star after the heading (.must) says so in place of one on each. */
-.portal [data-all-required] .p-field > :is(span, legend, .p-label):first-child::after { content: none; }
-.portal .must::after { content: ' *'; content: ' *' / ', all required'; color: var(--p-required); }
+/* The same star after the title of something to do that is not a field, such as a step of setting up. */
+.portal .must::after { content: ' *'; content: ' *' / ' required'; color: var(--p-required); }
 /* The design panel's field colours are !important too. */
 .portal :is(.p-input, .p-check, .title)[aria-invalid='true'], .portal [data-missed][data-must] :is(.p-input, .p-check, .boxes input) { border-color: var(--p-required) !important; }
 .portal .p-input[aria-invalid='true']:focus, .portal [data-missed][data-must] .p-input:focus { outline-color: var(--p-required); box-shadow: 0 0 0 3px color-mix(in srgb, var(--p-required) 22%, transparent); }

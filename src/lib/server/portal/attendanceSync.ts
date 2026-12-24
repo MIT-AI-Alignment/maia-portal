@@ -1,12 +1,14 @@
 // Keeps attendance the same in the three places that hold it. Each run brings this term's weekly forms from the AISF
-// base into the portal. Once a day it also takes earlier terms' sessions from MAIA People's Involvement table, writes this
-// term's back to it, and saves what a person has to settle for Admin > Checks (portal.attendance_checks).
+// base into the portal. Once a day it also takes earlier terms' sessions from the History table of MAIA People, writes this
+// term's back to it (in place while the term runs, and as a new row that replaces the old one once it is over: roleRows.ts), and saves what a person has to settle for Admin > Checks (portal.attendance_checks).
 // The base is this term's: set FORMS and COHORTS (aisfAttendance.ts) when a new term's base is made.
 //   PORTAL_AISF_TOKEN, or another of the portal's Airtable tokens that can open the base; PORTAL_PEOPLE_TOKEN for MAIA People
 import { env } from '$env/dynamic/private';
 import { correctedHistory, planForms, weekList, type Counted, type Fellow, type Finding, type FormRow } from '$lib/portal/attendanceSync';
 import { shortTerm } from '$lib/portal/history';
 import { TERM, isExample, type Person, type WeeklyForm } from '$lib/portal/model';
+import { dayKey } from '$lib/portal/format';
+import { ROLES_HELD, fellowDetail, replacing, termOver } from '$lib/portal/roleRows';
 import { COHORTS } from './aisfAttendance';
 import { sql } from './db';
 import { fillPersonColumns } from './personColumn';
@@ -35,10 +37,10 @@ async function read(base: string, table: string, tokens: (string | undefined)[],
 	throw new Error(`Airtable refused ${table}: ${refused}`);
 }
 
-async function patch(table: string, records: FormRow[]) {
+async function write(method: 'PATCH' | 'POST', table: string, records: (FormRow | Omit<FormRow, 'id'>)[]) {
 	for (let at = 0; at < records.length; at += 10) {
 		const response = await fetch(`https://api.airtable.com/v0/${MAIA_PEOPLE}/${encodeURIComponent(table)}`, {
-			method: 'PATCH', headers: { Authorization: `Bearer ${env.PORTAL_PEOPLE_TOKEN}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(20000), body: JSON.stringify({ records: records.slice(at, at + 10) })
+			method, headers: { Authorization: `Bearer ${env.PORTAL_PEOPLE_TOKEN}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(20000), body: JSON.stringify({ records: records.slice(at, at + 10) })
 		});
 		if (!response.ok) throw new Error(`Airtable responded ${response.status} writing ${table}`);
 	}
@@ -53,13 +55,13 @@ function index<T>(pairs: [string, T][]) {
 	return found;
 }
 
-export type AttendanceRun = { forms: number; moved: number; history: number; involvement: number; findings: number; filled: number; added: number };
+export type AttendanceRun = { forms: number; moved: number; history: number; counts: number; findings: number; filled: number; added: number };
 
 export async function syncAttendance(whole: boolean): Promise<AttendanceRun> {
 	const db = sql();
 	const [rows, records] = await Promise.all([
 		read(FORMS, FORMS_TABLE, [env.PORTAL_AISF_TOKEN, env.PORTAL_FORMS_TOKEN, env.PORTAL_REVIEW_TOKEN, env.PORTAL_PEOPLE_TOKEN]),
-		read(MAIA_PEOPLE, 'People', [env.PORTAL_PEOPLE_TOKEN], {}, ['MAIA ID', 'MIT Email', 'Personal Email', 'Other Emails', 'Kerberos', 'Merged Into'])
+		read(MAIA_PEOPLE, 'People', [env.PORTAL_PEOPLE_TOKEN], {}, ['MAIA ID', 'Full Name', 'MIT Email', 'Personal Email', 'Other Emails', 'Kerberos', 'Merged Into'])
 	]);
 	const people = (await db<(Fellow & { history: Person['history'] | null })[]>`select id, name, email, "cohortId", history from portal.people`).filter(p => !isExample(p.id));
 	const mine = index(people.map(p => [low(p.email), p.id]));
@@ -89,21 +91,22 @@ export async function syncAttendance(whole: boolean): Promise<AttendanceRun> {
 	});
 	const columns = await fillPersonColumns(records);
 	const findings: Finding[] = [...plan.unsettled, ...columns.findings];
-	const run: AttendanceRun = { forms: plan.put.length, moved: plan.drop.length, history: 0, involvement: 0, findings: findings.length, filled: columns.filled, added: columns.added };
+	const run: AttendanceRun = { forms: plan.put.length, moved: plan.drop.length, history: 0, counts: 0, findings: findings.length, filled: columns.filled, added: columns.added };
 	if (!whole) return run;
 
 	const term = shortTerm(TERM.label);
-	const involved = await read(MAIA_PEOPLE, 'Involvement', [env.PORTAL_PEOPLE_TOKEN], { filterByFormula: `AND({Program}='AISF',{Role}='Fellow')` }, ['Name', 'Person', 'Term', 'Sessions Attended', 'Weeks Attended']);
+	const fellows = await read(MAIA_PEOPLE, 'History', [env.PORTAL_PEOPLE_TOKEN], { filterByFormula: `AND({Program} = 'AISF', {Role} = 'Fellow', ${ROLES_HELD})` });
+	const nameOf = new Map(records.map(r => [r.id, String(r.fields['Full Name'] ?? '')]));
 	const now = new Map<string, Set<number>>();
 	for (const { personId, week } of await db<{ personId: string; week: number }[]>`select "personId", week from portal.forms union select "personId", week from portal.register where status = 'present' and by = 'airtable'`) {
 		if (week >= 1 && week <= TERM.weeks) now.set(personId, (now.get(personId) ?? new Set()).add(week));
 	}
 	const counted = new Map<string, Counted[]>();
-	const writes: FormRow[] = [];
-	for (const row of involved) {
+	const changed: { row: FormRow; fields: Record<string, unknown> }[] = [];
+	for (const row of fellows) {
 		const person = accountOf.get((row.fields.Person as string[] | undefined)?.[0] ?? '');
 		const weeks = weekList(row.fields['Weeks Attended']), sessions = Number(row.fields['Sessions Attended']) || undefined;
-		const name = String(row.fields.Name ?? 'A row with no name');
+		const name = nameOf.get((row.fields.Person as string[] | undefined)?.[0] ?? '') || 'A row with no name';
 		if (row.fields.Term !== term) {
 			if (weeks.length && sessions !== weeks.length) findings.push({ what: name, detail: `MAIA People counts ${sessions ?? 'no'} sessions but lists ${weeks.length} weeks.` });
 			if (person) counted.set(person, [...(counted.get(person) ?? []), { term: String(row.fields.Term), weeks, sessions }]);
@@ -112,11 +115,13 @@ export async function syncAttendance(whole: boolean): Promise<AttendanceRun> {
 		const here = person ? [...(now.get(person) ?? [])].sort((a, b) => a - b) : [];
 		if (here.join() === weeks.join() && (sessions ?? 0) === here.length) continue;
 		// More sessions are written. Fewer may mean a form filed under someone else, so a person looks.
-		if (here.length && weeks.every(week => here.includes(week))) writes.push({ id: row.id, fields: { 'Sessions Attended': here.length, 'Weeks Attended': here.join(', ') } });
+		if (here.length && weeks.every(week => here.includes(week))) changed.push({ row, fields: { 'Sessions Attended': here.length, 'Weeks Attended': here.join(', '), Detail: fellowDetail(here.length) } });
 		else if (weeks.length) findings.push({ what: name, detail: `MAIA People has weeks ${weeks.join(', ')}. The portal has ${here.length ? `weeks ${here.join(', ')}` : 'none'}.` });
 	}
-	await patch('Involvement', writes);
-	run.involvement = writes.length;
+	// A term's one row fills up week by week while it runs. After that it is settled, and a correction is a new row.
+	if (termOver(term, dayKey(new Date()))) await write('POST', 'History', changed.map(({ row, fields }) => ({ fields: replacing(row, fields, new Date().toISOString()) })));
+	else await write('PATCH', 'History', changed.map(({ row, fields }) => ({ id: row.id, fields })));
+	run.counts = changed.length;
 	for (const p of people) {
 		const next = correctedHistory(p.history ?? [], counted.get(p.id) ?? []);
 		if (!next) continue;

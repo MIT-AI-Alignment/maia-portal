@@ -21,7 +21,7 @@ export type PastEntry = {
 	folder?: string;
 	/** Its entry on the public calendar, for the picture and the summary the website has. */
 	calendarId?: string;
-	/** Not on any calendar, so Past lists it from here, for organizers. */
+	/** Not on any calendar, so Past lists it from here. */
 	unlisted?: boolean;
 };
 
@@ -38,16 +38,16 @@ export const PAST_EVENTS: PastEntry[] = [
 	{ id: 'cruise-2026', names: /\bcruise\b/i, title: 'Sunset Cruise', from: '2026-09-07', part: 'orientation-2026', folder: 'Sunset Cruise 9/7', calendarId: '6ja895bhclgqneiankcah6ugl0' },
 	{ id: 'grad-fair-2026', names: /\bgrad(uate)?\b.*\b(tabling|fair)\b/i, title: 'Graduate Resource Fair', from: '2026-09-08', part: 'orientation-2026', folder: 'Graduate Club Fair 9/8', calendarId: '048peimga0769t74arerciidtn' },
 	{ id: 'retreat-fa26', names: /\bretreat\b/i, title: 'Organizer Retreat', from: '2026-09-18', to: '2026-09-20', place: 'Fairlee, Vermont', folder: 'Organizer Retreat 2026', unlisted: true },
-	{ id: 'dwarkesh-2026', names: /\bdwarkesh\b/i, title: 'Dwarkesh Patel', from: '2026-09-23', folder: 'Dwarkesh Talk 9/23' },
+	{ id: 'dwarkesh-2026', names: /\bdwarkesh\b/i, title: 'Dwarkesh Patel', from: '2026-09-23', folder: 'Dwarkesh Talk 9/23', unlisted: true },
 	{ id: 'casper-2026', names: /\b(casper|cas)\b/i, title: 'Stephen Casper', from: '2026-10-06', folder: 'Cas Talk 10/6' },
 	{ id: 'lovely-2026', names: /\bgarrison lovely\b/i, title: 'Garrison Lovely', from: '2026-10-21', folder: 'Garrison Lovely 10/21' },
-	{ id: 'workshop-1-fa26', names: /\bworkshop 1\b/i, title: 'Workshop 1', from: '2026-11-06', to: '2026-11-08' },
+	{ id: 'workshop-1-fa26', names: /\bworkshop 1\b/i, title: 'Workshop 1', from: '2026-11-06', to: '2026-11-08', unlisted: true },
 	{ id: 'carson-2026', names: /\bbrad carson\b/i, title: 'Brad Carson', from: '2026-11-12', folder: 'Brad Carson 2026-11-12' },
-	{ id: 'cbai-mixer-2026', names: /\bcbai\b/i, title: 'MAIA x CBAI Mixer', from: '2026-11-12', folder: 'MAIA x CBAI Mixer 11/12/26' },
-	{ id: 'workshop-2-fa26', names: /\bworkshop 2\b/i, title: 'Workshop 2', from: '2026-11-13', to: '2026-11-15' },
-	{ id: 'steinhardt-2026', names: /\bsteinhardt\b/i, title: 'Jacob Steinhardt', from: '2026-11-17', folder: 'Jacob Steinhardt 2026-11-17' },
-	{ id: 'jurkovic-2026', names: /\bjurkovic\b/i, title: 'Nikola Jurkovic', from: '2026-11-20', folder: 'Nikola Jurkovic 2026-11-20' },
-	{ id: 'workshop-3-fa26', names: /\bworkshop 3\b/i, title: 'Workshop 3', from: '2026-11-20', to: '2026-11-22' }
+	{ id: 'cbai-mixer-2026', names: /\bcbai\b/i, title: 'MAIA x CBAI Mixer', from: '2026-11-12', folder: 'MAIA x CBAI Mixer 11/12/26', unlisted: true },
+	{ id: 'workshop-2-fa26', names: /\bworkshop 2\b/i, title: 'Workshop 2', from: '2026-11-13', to: '2026-11-15', unlisted: true },
+	{ id: 'steinhardt-2026', names: /\bsteinhardt\b/i, title: 'Jacob Steinhardt', from: '2026-11-17', folder: 'Jacob Steinhardt 2026-11-17', unlisted: true },
+	{ id: 'jurkovic-2026', names: /\bjurkovic\b/i, title: 'Nikola Jurkovic', from: '2026-11-20', folder: 'Nikola Jurkovic 2026-11-20', unlisted: true },
+	{ id: 'workshop-3-fa26', names: /\bworkshop 3\b/i, title: 'Workshop 3', from: '2026-11-20', to: '2026-11-22', unlisted: true }
 ];
 
 /** The term of a day, as history writes it: "Fall 2026". */
@@ -74,7 +74,7 @@ export function entryDetail(entry: PastEntry): { about?: string; image?: { src: 
 export const withUnlisted = (events: PortalEvent[]): PortalEvent[] => [
 	...events,
 	...PAST_EVENTS.filter(entry => entry.unlisted && !events.some(event => entryOf(event.title, { day: dayKey(event.start) }) === entry)).map((entry): PortalEvent => ({
-		id: `past:${entry.id}`, title: entry.title, start: entry.from, ...(entry.to ? { end: entry.to } : {}), ...(entry.place ? { location: entry.place } : {}), audience: 'organizers', source: 'calendar'
+		id: `past:${entry.id}`, title: entry.title, start: entry.from, ...(entry.to ? { end: entry.to } : {}), ...(entry.place ? { location: entry.place } : {}), audience: /retreat/i.test(entry.title) ? 'organizers' : 'everyone', source: 'calendar'
 	}))
 ];
 

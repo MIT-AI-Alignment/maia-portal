@@ -7,7 +7,7 @@ const row = (role, term, created) => ({ role, term, created });
 const organizer = row('Organizer', 'FA26', '2026-10-01T00:00:00.000Z');
 const down = change('member', '2026-12-21T12:00:00.000Z', 'FA26');
 
-test('someone whose role was never changed in Community keeps what Involvement says', () => {
+test('someone whose role was never changed in Community keeps what their rows say', () => {
 	assert.deepEqual(settledRole('organizer', [], [organizer], 'FA26'), { role: 'organizer' });
 });
 test('a step down holds although the old row is still there, in that term and later ones', () => {

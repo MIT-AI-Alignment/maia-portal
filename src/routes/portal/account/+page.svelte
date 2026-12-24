@@ -152,7 +152,7 @@
 
 
 		<section class="p-card">
-			<header><h2 class="must">About you</h2></header>
+			<header><h2>About you</h2></header>
 			<div class="p-pad"><AboutYou /></div>
 		</section>
 

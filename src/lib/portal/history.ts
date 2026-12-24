@@ -33,8 +33,8 @@ export const semesters = (project: Project) => (project.status === 'active' ? sh
 
 const ROLE_LABELS = new Set(['Fellow', 'Member', 'Organizer', 'Exec', 'Alum']);
 
-/** The terms someone held each role, highest role first: "Organizer, FA26, SP26". Read from MAIA People's
- * Involvement rows, and from organizing and exec terms in their history. IAP is not a term anyone holds a role in,
+/** The terms someone held each role, highest role first: "Organizer, FA26, SP26". Read from the
+ * roles in MAIA People's History, and from organizing and exec terms in their history. IAP is not a term anyone holds a role in,
  * so it is left out. A term is listed once, under the highest role held in it. The current role is listed even with no
  * terms on file. */
 export function roleTerms(person: Person): { what: string; when: string }[] {
