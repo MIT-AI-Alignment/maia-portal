@@ -316,7 +316,8 @@
 	.handbook .open { color: var(--maia-accent); white-space: nowrap; }
 	.handbook:hover, .handbook:focus-visible { border-color: var(--maia-accent); }
 	@media (max-width: 480px) { .handbook .p-muted { display: none; } .handbook { justify-content: space-between; } }
-	.forms { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+	.forms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+	@media (max-width: 640px) { .forms { grid-template-columns: minmax(0, 1fr); } }
 	.formcard h3 { font-size: 16px; margin: 0; }
 	.diets { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 4px 16px; }
 	.diets label { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font-size: 14px; cursor: pointer; }
