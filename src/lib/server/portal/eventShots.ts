@@ -17,6 +17,10 @@ export function eventShots(): Promise<Record<string, Shot[]>> {
 }
 
 async function read() {
+	const [folders, files] = await Promise.all([driveFolders(), named()]);
+	return shotFiles(folders, files);
+}
+async function named(): Promise<Shot[]> {
 	const names = [...new Set(PAST_EVENTS.flatMap(entry => entry.shots ?? []))];
 	const files: Shot[] = [];
 	let pageToken = '';
@@ -28,5 +32,5 @@ async function read() {
 		files.push(...(page.files ?? []));
 		pageToken = page.nextPageToken ?? '';
 	} while (pageToken);
-	return shotFiles(await driveFolders(), files);
+	return files;
 }
