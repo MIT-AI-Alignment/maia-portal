@@ -15,7 +15,7 @@ import { noteReached } from './forms';
 import { slackIdOf } from './slackPeople';
 import { reachedEarly } from './gate';
 
-const EXEC_EMAIL = 'exec@mitaialignment.org';
+export const EXEC_EMAIL = 'exec@mitaialignment.org';
 type Listed = Pick<Project, 'id' | 'name' | 'status' | 'tool' | 'visibility'>;
 
 export const projectsNow = async (): Promise<Listed[]> => [...await sql()<Listed[]>`select id, name, status, tool, visibility from portal.projects`];

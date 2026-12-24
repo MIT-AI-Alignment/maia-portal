@@ -59,6 +59,8 @@
 	let done = false;
 	// Where exec will talk with someone who offered to help.
 	let reached: 'Slack' | 'Email' | undefined;
+	// What to do next, when the portal has already started on it.
+	let next = '';
 	let node: HTMLFormElement;
 	let count = 0;
 
@@ -138,9 +140,10 @@
 					failed = (await said(response)) ?? 'It could not be sent. Try again.';
 					return;
 				}
-				const saved = (await response.json()) as { record: string; reached?: 'Slack' | 'Email' };
+				const saved = (await response.json()) as { record: string; reached?: 'Slack' | 'Email'; next?: string };
 				record = saved.record;
 				reached = saved.reached;
+				next = saved.next ?? '';
 			}
 			for (const file of files.filter(item => !item.sent)) {
 				const query = new URLSearchParams({ record, field: fileField!.id, name: file.name });
@@ -165,6 +168,7 @@
 		files = [];
 		answers = blank(form);
 		record = '';
+		next = '';
 		wrong = {};
 		failed = '';
 		done = false;
@@ -203,6 +207,7 @@
 		<div class="p-head"><h1>{form?.sent}</h1></div>
 		<section class="p-card" aria-live="polite">
 			{#if reached}<p class="reached">{reached === 'Slack' ? 'You have a new Slack conversation with exec.' : `Exec will talk with you by email, at ${address}.`}</p>{/if}
+			{#if next}<p class="reached">{next}</p>{/if}
 			<dl>
 				{#each asked(open, answers, guest).map(field => ({ field, text: shown(field) })).filter(row => row.text) as { field, text } (field.id)}
 					<div><dt>{field.label}</dt><dd class:p-num={field.type === 'money'}>{text}</dd></div>
@@ -347,6 +352,7 @@
 		footer { flex-direction: column; align-items: stretch; padding: 0 16px 16px; }
 		footer .p-btn { height: 44px; }
 		dl { padding: 6px 16px; }
+		.reached { padding: 16px 16px 6px; }
 		dl div { grid-template-columns: 112px minmax(0, 1fr); }
 	}
 </style>

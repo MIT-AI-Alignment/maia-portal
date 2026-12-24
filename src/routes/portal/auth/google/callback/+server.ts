@@ -3,6 +3,7 @@ import { configured, sql } from '$lib/server/portal/db';
 import { googleConfigured, googleEmail } from '$lib/server/portal/google';
 import { hash, randomToken, startSession } from '$lib/server/portal/session';
 import { maySignIn } from '$lib/server/portal/gate';
+import { accountOf } from '$lib/server/portal/signInEmails';
 import { APP_SCHEME } from '$lib/portal/native';
 
 export async function GET({ cookies, url }) {
@@ -19,8 +20,8 @@ export async function GET({ cookies, url }) {
 
 	const email = await googleEmail(url, code!);
 	if (!email) fail('unverified');
-	const [person] = await sql()<{ id: string; unlisted: boolean | null }[]>`select id, unlisted from portal.people where lower(email) = ${email}`;
-	if (!person || !maySignIn(person)) fail('roster');
+	const person = await accountOf(email!);
+	if (!person || !maySignIn(person)) return fail('roster');
 	if (app) {
 		const token = randomToken();
 		await sql()`insert into portal.login_links (token_hash, person_id, expires_at) values (${await hash(token)}, ${person.id}, now() + interval '2 minutes')`;

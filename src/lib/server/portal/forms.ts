@@ -5,7 +5,7 @@
 import { env } from '$env/dynamic/private';
 import { ROLES, type Person } from '$lib/portal/model';
 import { EMAIL_CHANGE, FILES_MOST, PORTAL_FORMS, asked, money, ticked, type Answers } from '$lib/portal/portalForms';
-import { sql } from './db';
+import { accountOf } from './signInEmails';
 import { maiaIdOf } from './maiaPeople';
 
 const BASE = 'app1M6JuPzwIFSo00';
@@ -31,8 +31,8 @@ const theirs = (column: string) => async (answers: Answers) => {
 async function usedBy(answers: Answers, from: Sender | null) {
 	const address = answers.newEmail?.trim().toLowerCase();
 	if (!ticked(answers.request).includes(EMAIL_CHANGE) || !address) return {};
-	const said = await sql()<{ id: string; name: string }[]>`select id, name from portal.people where lower(email) = ${address} and id <> ${from?.id ?? ''}`
-		.then(rows => rows.map(row => `${row.name} (${row.id})`).join(', '), problem => (console.error('Looking up a new email failed', problem), 'Could not check'));
+	const said = await accountOf(address)
+		.then(holder => (holder && holder.id !== from?.id ? `${holder.name} (${holder.id})` : ''), problem => (console.error('Looking up a new email failed', problem), 'Could not check'));
 	return said ? { fldVDkaSHXwNzY5To: said } : {};
 }
 // Field ids, so a renamed column keeps working.
@@ -145,6 +145,14 @@ export async function noteReached(record: string, how: 'Slack' | 'Email', conver
 	const response = await fetch(`https://api.airtable.com/v0/${BASE}/${TABLES.organizing.table}/${record}`, {
 		method: 'PATCH', headers: headers(), signal: AbortSignal.timeout(15000),
 		body: JSON.stringify({ fields: { fldugDHv93qRdVtj8: how, ...(conversation ? { fld0lp9tMallzlcWl: conversation } : {}) } })
+	});
+	if (!response.ok) throw new Error(`Airtable responded ${response.status}`);
+}
+
+/** Sets how far a Portal support row is, as Admin > Requests shows it. */
+export async function markSupport(record: string, status: 'In progress' | 'Done') {
+	const response = await fetch(`https://api.airtable.com/v0/${BASE}/${TABLES.support.table}/${record}`, {
+		method: 'PATCH', headers: headers(), signal: AbortSignal.timeout(15000), body: JSON.stringify({ fields: { fld8BkYU04H47N0BN: status } })
 	});
 	if (!response.ok) throw new Error(`Airtable responded ${response.status}`);
 }

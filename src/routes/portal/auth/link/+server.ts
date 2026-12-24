@@ -7,22 +7,21 @@
 import { error, json, redirect } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
 import { configured, sql } from '$lib/server/portal/db';
-import { hash, local, randomToken, startSession } from '$lib/server/portal/session';
+import { hash, local, startSession } from '$lib/server/portal/session';
 import { canMessage, codeBlocks, directMessage } from '$lib/server/portal/atlas';
 import { isExample } from '$lib/portal/model';
 import { emailsStrangers, maySignIn } from '$lib/server/portal/gate';
 import { noAccountEmail } from '$lib/server/portal/noAccountEmail';
 import { SUPPORT_FORM } from '$lib/portal/forms';
 import { NO_LOGIN } from '$lib/portal/portalForms';
-import { signInEmail } from '$lib/server/portal/signInEmail';
-
-const MINUTES = 15;
+import { MINUTES, mailCode, newCode } from '$lib/server/portal/signInCode';
+import { accountOf } from '$lib/server/portal/signInEmails';
 
 export async function POST({ request, url }) {
 	if (!configured()) error(404);
 	const { email, by } = (await request.json()) as { email?: string; by?: string };
 	const address = String(email ?? '').trim().toLowerCase();
-	const [person] = await sql()<{ id: string; name: string; unlisted: boolean | null }[]>`select id, name, unlisted from portal.people where lower(email) = ${address}`;
+	const person = await accountOf(address);
 	// The answer is the same whether or not the address is on the roster.
 	if (!person) {
 		await noAccount(address, url);
@@ -30,29 +29,16 @@ export async function POST({ request, url }) {
 	}
 	// Nobody else is sent a code by either route (gate.ts).
 	if (!maySignIn(person)) return json({ ok: true });
-	const [recent] = await sql()`select 1 from portal.login_links where person_id = ${person.id} and created_at > now() - interval '1 minute'`;
-	if (recent) return json({ ok: true });
-
-	const token = randomToken();
-	const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, '0');
-	await sql()`
-		insert into portal.login_links (token_hash, person_id, expires_at, code_hash)
-		values (${await hash(token)}, ${person.id}, now() + make_interval(mins => ${MINUTES}), ${await hash(`${person.id}:${code}`)})`;
-	const link = `${url.origin}/portal/auth/link?token=${token}`;
+	const made = await newCode(person.id, url.origin);
+	if (!made) return json({ ok: true });
+	const { code, link } = made;
 	// Example accounts belong to nobody: nothing is sent for them.
 	if (isExample(person.id)) return json({ ok: true });
 	const mail = !!env.RESEND_API_KEY && !!env.PORTAL_MAIL_FROM;
 	const slack = by !== 'email' || !mail;
 	const messaged = slack && canMessage() && (await directMessage({ id: person.id, email: address }, `${code} is your MAIA portal sign-in code. It works for ${MINUTES} minutes.`, codeBlocks(code, link, MINUTES), true));
 	if (mail && !messaged) {
-		const sent = await fetch('https://api.resend.com/emails', {
-			method: 'POST',
-			headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
-			body: JSON.stringify({
-				from: env.PORTAL_MAIL_FROM, to: address, ...signInEmail({ code, link })
-			})
-		});
-		if (!sent.ok) console.error('Portal sign-in email failed', sent.status);
+		await mailCode(address, made);
 	} else if (!messaged && local(url)) {
 		console.log(`Portal sign-in for ${address}: code ${code}, or ${link}`);
 	}

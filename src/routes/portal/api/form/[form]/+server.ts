@@ -6,9 +6,10 @@ import { mayFill, PORTAL_FORMS, problems, withProjects, type Answers } from '$li
 import { OPENS_SOON, formClosed } from '$lib/portal/opening';
 import { formsConnected, saveAnswers } from '$lib/server/portal/forms';
 import { allowVisitor, sender } from '$lib/server/portal/formSender';
+import { helpWith } from '$lib/server/portal/emailChange';
 import { introduce, projectsNow } from '$lib/server/portal/organizing';
 
-export async function POST({ params, request, cookies, getClientAddress }) {
+export async function POST({ params, request, cookies, url, getClientAddress }) {
 	let form = Object.hasOwn(PORTAL_FORMS, params.form) ? PORTAL_FORMS[params.form] : null;
 	// A draft has nowhere to go yet.
 	if (!form || form.draft || !formsConnected()) error(404, 'This form is not connected.');
@@ -33,5 +34,7 @@ export async function POST({ params, request, cookies, getClientAddress }) {
 	if (!record) error(502, 'It could not be saved just now. Try again.');
 	// Exec and whoever offered to help are put in touch at once, and the page says where.
 	const reached = params.form === 'organizing' && person ? await introduce(person, answers, projects, record) : undefined;
-	return json({ record, reached });
+	// A new sign-in email, or a code for someone who can't log in, is seen to at once. Their message is saved either way.
+	const next = params.form === 'support' ? await helpWith(person, answers, record, url.origin).catch(problem => (console.error('Help with a support form failed', problem), undefined)) : undefined;
+	return json({ record, reached, next });
 }

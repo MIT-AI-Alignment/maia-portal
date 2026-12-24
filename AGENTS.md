@@ -51,6 +51,8 @@ npm run build
 npm run preview -- --host 127.0.0.1 --port 4173
 ```
 
+Portal support settles two things by itself (`server/portal/emailChange.ts`, words in `emailChange.ts`). A new sign-in email is added in `portal.sign_in_emails` beside the roster address, which stays the key other records are matched by, once a link sent to it is confirmed at `/portal/confirm-email/`. Signed out, and always for exec, the address or Slack account MAIA already has is asked first. Someone who can't log in is emailed a new code. Look up who an address signs in as with `accountOf` (`signInEmails.ts`), never with `people.email` alone. Requests about anything else stay in the Portal Support table.
+
 Run `node --experimental-strip-types --test scripts/*.test.mjs` and `node scripts/verify-built-site.mjs` after building. While `npm run dev` runs on 5199, `node scripts/preview-sizes.mjs` shows the same site full screen at phone width on 5200 and tablet width on 5201, with the same data and sign-in. Check desktop/mobile for layout changes, image loading, and link destinations. Restart the preview server after rebuilding if newly added assets return 404. Follow the user's current browser instructions; use Aside for browser tasks in this session and reuse existing tabs.
 
 ## Builds cost money

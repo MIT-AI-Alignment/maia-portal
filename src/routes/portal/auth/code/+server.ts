@@ -3,6 +3,7 @@
 import { error, json } from '@sveltejs/kit';
 import { configured, sql } from '$lib/server/portal/db';
 import { hash, startSession } from '$lib/server/portal/session';
+import { accountOf } from '$lib/server/portal/signInEmails';
 
 const TRIES = 5;
 
@@ -11,7 +12,7 @@ export async function POST({ request, cookies, url }) {
 	const { email, code } = (await request.json()) as { email?: string; code?: string };
 	const address = String(email ?? '').trim().toLowerCase();
 	const typed = String(code ?? '').replace(/\D/g, '');
-	const [person] = await sql()<{ id: string }[]>`select id from portal.people where lower(email) = ${address}`;
+	const person = await accountOf(address);
 	// The answer is the same whether the address, the code or the number of tries is the problem.
 	if (!person || typed.length !== 6) error(401, 'That code is not right.');
 	const given = await hash(`${person.id}:${typed}`);

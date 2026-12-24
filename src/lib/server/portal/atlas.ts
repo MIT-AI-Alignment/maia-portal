@@ -127,7 +127,7 @@ async function email(person: Person, list: Reminder[], name: (id: string) => str
 export const canMessage = () => !!token();
 
 /** One Slack DM from Atlas to this person, found in MAIA's Slack (slackPeople.ts). False when it was not sent, which includes anyone
- * PORTAL_ONLY holds back (gate.ts). `code` is for a sign-in code alone, which auth/link sends once it knows the person may sign in. */
+ * PORTAL_ONLY holds back (gate.ts). `code` is for a sign-in code, and for confirming a new sign-in email (emailChange.ts), sent once it is known that the person may sign in. */
 export async function directMessage(person: { id: string; email: string }, text: string, blocks?: object[], code = false): Promise<boolean> {
 	if (!token() || !(code || reached(person.id))) return false;
 	const found = await slackIdOf(person.id).catch(() => undefined);

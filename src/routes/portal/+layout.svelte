@@ -172,10 +172,10 @@
 		};
 	});
 
-	// Pages open without signing in: sign-in itself, the privacy note Google's sign-in screen links to, and Portal support.
+	// Pages open without signing in: sign-in itself, the privacy note Google's sign-in screen links to, the page that confirms a new sign-in email, and Portal support.
 	// Setting up the account is a page of its own, without the sidebar (setup.ts).
 	$: bare = $page.route.id === '/portal/setup';
-	$: onLogin = $page.route.id === '/portal/login' || $page.route.id === '/portal/privacy' || (!$me && $page.url.pathname.startsWith(SUPPORT_FORM));
+	$: onLogin = $page.route.id === '/portal/login' || $page.route.id === '/portal/privacy' || $page.route.id === '/portal/confirm-email' || (!$me && $page.url.pathname.startsWith(SUPPORT_FORM));
 	// In the phone app, once signed in to the real portal: offer push notifications (once).
 	$: if ($me && $live) offerPush();
 	// Signed out on some page (a button in a Slack message opened it): sign-in brings them back to it.

@@ -2,6 +2,7 @@
 // so each person is worked out once. A row written by hand (how = 'hand') is never replaced.
 import { env } from '$env/dynamic/private';
 import { sql } from './db.ts';
+import { accountOf, addedEmails } from './signInEmails.ts';
 import { slackMatch, type SlackMember } from '../../portal/slackMatch.ts';
 
 const EVERY = 10 * 60 * 1000;
@@ -31,6 +32,13 @@ async function members(within = EVERY): Promise<SlackMember[]> {
 	return found;
 }
 
+/** The one account under an address this person confirmed. */
+async function byAdded(personId: string, everyone: SlackMember[]) {
+	const added = await addedEmails(personId);
+	const theirs = everyone.filter(member => member.email && added.includes(member.email.toLowerCase()));
+	return theirs.length === 1 ? theirs[0].id : undefined;
+}
+
 /** This person's Slack account, or nothing when none is certainly theirs. */
 export async function slackIdOf(personId: string): Promise<string | undefined> {
 	if (!env.ATLAS_SLACK_TOKEN) return undefined;
@@ -39,11 +47,14 @@ export async function slackIdOf(personId: string): Promise<string | undefined> {
 	const roster = await sql()<{ id: string; name: string; email: string }[]>`select id, name, email from portal.people`;
 	const person = roster.find(one => one.id === personId);
 	if (!person) return undefined;
-	const match = slackMatch(person, roster, await members().catch(() => []));
-	// By address only: a sign-in code goes to this account, and it acts as this person. Anyone else is linked by hand.
-	if (match?.how !== 'email') return undefined;
-	await sql()`insert into portal.slack_people (person_id, slack_id, how) values (${personId}, ${match.id}, ${match.how}) on conflict do nothing`;
-	return match.id;
+	const everyone = await members().catch(() => []);
+	const match = slackMatch(person, roster, everyone);
+	// By address only, theirs on the roster or one they confirmed (emailChange.ts): a sign-in code goes to this account, and it acts as
+	// this person. Anyone else is linked by hand.
+	const id = match?.how === 'email' ? match.id : await byAdded(personId, everyone);
+	if (!id) return undefined;
+	await sql()`insert into portal.slack_people (person_id, slack_id, how) values (${personId}, ${id}, 'email') on conflict do nothing`;
+	return id;
 }
 
 /** The Slack account to take someone's photo from: theirs by address, else the only one with their full name (slackMatch.ts).
@@ -61,6 +72,5 @@ export async function photoAccount(personId: string): Promise<string | undefined
 export async function personOfSlack(slackId: string, email?: string): Promise<string | undefined> {
 	const [kept] = await sql()<{ person_id: string }[]>`select person_id from portal.slack_people where slack_id = ${slackId}`;
 	if (kept) return kept.person_id;
-	const [same] = email ? await sql()<{ id: string }[]>`select id from portal.people where lower(email) = lower(${email})` : [];
-	return same?.id;
+	return email ? (await accountOf(email))?.id : undefined;
 }
