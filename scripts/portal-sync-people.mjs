@@ -2,8 +2,8 @@
 // for who someone is and what role they hold. Reads the base directly; nothing is written to it.
 //
 // What MAIA People decides, for each portal person matched to a People record (by Kerberos, then email):
-//   role       exec or organizer from an Involvement row this term or a later one; otherwise member if any row ever
-//              says Member, Organizer or Exec; otherwise fellow. Someone with no Involvement row keeps
+//   role       exec or organizer from a History row with that Role this term or a later one; otherwise member if any row ever
+//              says Member, Organizer or Exec; otherwise fellow. Someone with no such row keeps
 //              the portal's role, and is listed. A change made on the portal's Community page since those rows
 //              were added (a History row) settles it instead, so a step down holds (src/lib/portal/roleSync.ts).
 //   roleSince  the Started date of that Exec or Organizer row (its Term Start when undated)
@@ -11,27 +11,32 @@
 //              of any row at that role or higher
 //   terms      the terms of their Member, Organizer and Exec rows ("Fall 2026"), newest first, listed on their profile.
 //              A term counts once, for the highest role held in it.
-//   active     whether they have any Involvement row this term or a later one
+//   active     whether they have any row with a Role this term or a later one
 //   alum       People's Standing is Alum
 //   dietary    People's Dietary Restrictions and Other Dietary Restrictions, where filled
 //   year       degree and class year, and gradYear and gradTerm, when an undergraduate finishes (a year, and December or May;
 //              src/lib/portal/studies.ts), where filled
-//   history    a fellowship in an earlier term stays only if an Involvement row has this person in a program that
+//   history    a fellowship in an earlier term stays only if a row with a Role has this person in a program that
 //              term. The Ops Hub's Program History, where these lines first came from, linked some people by name;
 //              where the two disagree MAIA People wins.
 // Left to the portal: titles (Operations and the like), and anyone holding the Operations
 // title keeps their role. Nobody is removed from the portal; people missing from either side are listed.
 //
 //   PORTAL_PEOPLE_TOKEN=… node --experimental-strip-types scripts/portal-sync-people.mjs [--write] [--add] [--not-local]
+//     [--approve id,id]
 // Without --write it only prints what would change. --add also puts this term's people the portal lacks into it.
-// It refuses to write when more than five organizers or exec would lose their role, as when a new term has no rows yet;
-// --demote allows it. --terms changes only `terms` and leaves everything else as it is.
+// --terms looks only at `terms` and leaves everything else as it is.
+// Roles wait for David (src/lib/portal/roleSignOff.ts): a change to someone's role, their terms, or whether they are active or
+// an alum is listed under "Waiting for David" and never written by --write alone. Show David the list, then name the
+// people they said yes to after --approve. The same goes for whoever --add would put in.
 import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
 import { airtableChoices, fromPeople, joinDietary } from '../src/lib/portal/dietary.ts';
+import { CURRENT, ROLES_HELD, rolesHeld } from '../src/lib/portal/roleRows.ts';
 import { gradTermOf, studiesOf } from '../src/lib/portal/studies.ts';
 import { oneRoleATerm, termName } from '../src/lib/portal/involvement.ts';
 import { memberTerm } from '../src/lib/portal/reviewCycle.ts';
+import { approvedIn, splitForSignOff } from '../src/lib/portal/roleSignOff.ts';
 import { leadRow, roleChange, settledRole, settledRows, termOrder } from '../src/lib/portal/roleSync.ts';
 
 const BASE = 'https://api.airtable.com/v0/appsXTn00J4MHSPWb';
@@ -44,6 +49,7 @@ if (!local && !process.argv.includes('--not-local')) throw new Error('That is no
 const write = process.argv.includes('--write');
 const add = process.argv.includes('--add');
 const termsOnly = process.argv.includes('--terms');
+const approved = approvedIn(process.argv);
 
 // MIT terms as MAIA People names them: IAP in January, spring to May, summer to August, fall to December.
 const now = new Date();
@@ -63,11 +69,11 @@ async function all(table, formula) {
 	} while (offset);
 	return rows;
 }
-const [people, involvement, accepted, changed] = await Promise.all([
-	all('tblNp7yj8b90SOEXk'), all('tblJ6u9Y7XQgLeXni'),
-	// When someone was accepted as a member: Involvement has Member rows for only some terms, so membership
-	// is counted from the acceptance in the History table as well.
-	all('History', `AND({Program} = 'Membership', OR({Kind} = 'Accepted', {Kind} = 'Membership decision email'))`),
+const [people, held, accepted, changed] = await Promise.all([
+	all('tblNp7yj8b90SOEXk'), all('History', ROLES_HELD),
+	// When someone was accepted as a member: there are Member rows for only some terms, so membership
+	// is counted from the acceptance as well.
+	all('History', `AND(${CURRENT}, {Program} = 'Membership', OR({Kind} = 'Accepted', {Kind} = 'Membership decision email'))`),
 	all('History', `FIND('portal/setRole/', {Source Key} & '') = 1`)
 ]);
 const changesOf = new Map();
@@ -81,7 +87,7 @@ for (const { fields: f } of accepted) {
 	// Whoever is accepted at the end of a term is a member from the next one (memberTerm); any other day is in its own term.
 	const starts = f.Date && memberTerm(f.Date).term;
 	const term = !f.Date ? f.Term : termOrder(starts) > termOrder(termOfDate(f.Date)) ? starts : termOfDate(f.Date);
-	if (f['MAIA ID'] && term) acceptedBy.set(f['MAIA ID'], [...(acceptedBy.get(f['MAIA ID']) ?? []), term]);
+	if (term) for (const person of f.Person ?? []) acceptedBy.set(person, [...(acceptedBy.get(person) ?? []), term]);
 }
 
 const byKey = new Map();
@@ -91,9 +97,8 @@ for (const { id, fields: f } of people) {
 	for (const key of keys) if (!byKey.has(key)) byKey.set(key, id);
 }
 const rowsOf = new Map();
-for (const { fields, createdTime } of involvement) {
-	const f = { ...fields, createdTime };
-	for (const person of f.Person ?? []) rowsOf.set(person, [...(rowsOf.get(person) ?? []), f]);
+for (const f of rolesHeld(held)) {
+	for (const person of f.Person) rowsOf.set(person, [...(rowsOf.get(person) ?? []), f]);
 }
 const record = new Map(people.map(p => [p.id, p.fields]));
 
@@ -104,7 +109,7 @@ function derive(personId) {
 	const lead = leadRow(rows, TERM);
 	const role = lead ? lead.Role.toLowerCase() : rows.some(r => r.Role !== 'Fellow') ? 'member' : 'fellow';
 	const settled = settledRole(role, changesOf.get(personId) ?? [], rows.map(r => ({ role: r.Role ?? '', term: r.Term ?? '', created: r.createdTime })), TERM);
-	return { role: settled.role, roleSince: settled.change ? settled.change.date : lead ? started(lead) : null, active: now.length > 0, since: firstDates(rows), terms: termsOf(settledRows(rows, changesOf.get(personId) ?? []), acceptedBy.get(record.get(personId)?.['MAIA ID']) ?? []) };
+	return { role: settled.role, roleSince: settled.change ? settled.change.date : lead ? started(lead) : null, active: now.length > 0, since: firstDates(rows), terms: termsOf(settledRows(rows, changesOf.get(personId) ?? []), acceptedBy.get(personId) ?? []) };
 }
 
 const termRank = term => Number(term.slice(-4)) * 10 + ['Winter', 'Spring', 'Summer', 'Fall'].indexOf(term.split(' ')[0]);
@@ -122,7 +127,7 @@ function schoolTerms(first, last) {
 }
 // The terms of each role someone held, newest first, leaving out IAP (a role is held through a school term). Organizer and
 // exec are their own rows. Member runs from their acceptance, or their first row at member level or higher, to their last
-// such row, every fall and spring between, since Involvement lists members for only some terms. A term is given to the
+// such row, every fall and spring between, since History lists members for only some terms. A term is given to the
 // highest role held in it. Null when they held none.
 function termsOf(rows, acceptedTerms = []) {
 	const out = {};
@@ -196,19 +201,23 @@ for (const p of portal) {
 	if (diff.length) changes.push({ p, diff: Object.fromEntries(diff) });
 }
 
-const summary = new Map();
-for (const { p, diff } of changes) {
+const split = changes.map(({ p, diff }) => ({ p, ...splitForSignOff(p.id, diff, approved) }));
+const summary = new Map(), waiting = new Map();
+function note(into, p, diff) {
 	for (const [key, value] of Object.entries(diff)) {
 		const shown = v => (v && typeof v === 'object' ? Object.entries(v).map(([k, d]) => `${k} ${d}`).join(', ') : v) ?? '—';
 		const label = key === 'dietary' ? 'dietary filled' : key === 'history' ? 'history: a fellowship MAIA People does not hold is removed' : `${key}: ${shown(p[key])} → ${shown(value)}`;
-		summary.set(label, [...(summary.get(label) ?? []), key === 'dietary' ? p.id : `${p.name} (${p.id})`]);
+		into.set(label, [...(into.get(label) ?? []), key === 'dietary' ? p.id : `${p.name} (${p.id})`]);
 	}
 }
-for (const [label, who] of [...summary].sort()) console.log(`${label}: ${who.length}${label === 'dietary filled' ? '' : `\n  ${who.join('\n  ')}`}`);
+for (const one of split) { note(summary, one.p, one.write); note(waiting, one.p, one.waiting); }
+const list = found => { for (const [label, who] of [...found].sort()) console.log(`${label}: ${who.length}${label === 'dietary filled' ? '' : `\n  ${who.join('\n  ')}`}`); };
+list(summary);
+if (waiting.size) { console.log('\nWaiting for David, not written:'); list(waiting); console.log(''); }
 const dupes = [...twice].filter(([, ids]) => ids.length > 1);
 if (dupes.length) console.log(`One MAIA People record, more than one portal account: ${dupes.length}\n  ${dupes.map(([id, ids]) => `${record.get(id)['MAIA ID']}: ${ids.join(', ')}`).join('\n  ')}`);
 if (unmatched.length) console.log(`In the portal, not found in MAIA People: ${unmatched.length}\n  ${unmatched.join('\n  ')}`);
-if (noRows.length) console.log(`In MAIA People with no Involvement rows (portal role kept): ${noRows.length}\n  ${noRows.join('\n  ')}`);
+if (noRows.length) console.log(`In MAIA People with no role in History (portal role kept): ${noRows.length}\n  ${noRows.join('\n  ')}`);
 const missing = [...rowsOf].filter(([id, rows]) => !matched.has(id) && rows.some(r => r.Term === TERM) && record.get(id) && !record.get(id)['Merged Into']?.length && !['Removed', 'Banned'].includes(record.get(id).Standing));
 if (missing.length) console.log(`In MAIA People this term (${TERM}), not in the portal: ${missing.length}\n  ${missing.map(([id]) => `${record.get(id)['Full Name']} (${record.get(id)['MAIA ID']})`).join('\n  ')}`);
 
@@ -224,21 +233,19 @@ const fresh = !add || termsOnly ? [] : missing.flatMap(([id]) => {
 	const derived = derive(id);
 	return [{ id: pid, name: f['Full Name'].trim(), email, role: derived.role, roleSince: derived.roleSince, since: derived.since ? sql.json(derived.since) : null, terms: derived.terms ? sql.json(derived.terms) : null, ...studiesOf(f), course: String(f['Field of Study'] ?? ''), joined: '' }];
 });
-if (fresh.length) console.log(`${write ? 'Adding' : 'Would add'}: ${fresh.map(p => `${p.name} (${p.id}, ${p.role})`).join(', ')}`);
+const added = fresh.filter(p => approved.has(p.id));
+const says = people => people.map(p => `${p.name} (${p.id}, ${p.role})`).join(', ');
+if (added.length) console.log(`${write ? 'Adding' : 'Would add'}: ${says(added)}`);
+if (fresh.length > added.length) console.log(`Waiting for David, not added: ${says(fresh.filter(p => !approved.has(p.id)))}`);
 
-const RANK = { fellow: 0, member: 1, organizer: 2, exec: 3 };
-const demoted = changes.filter(({ p, diff }) => diff.role && RANK[p.role] >= 2 && RANK[diff.role] < RANK[p.role]);
-if (write && demoted.length > 5 && !process.argv.includes('--demote')) {
-	await sql.end();
-	throw new Error(`${demoted.length} organizers and exec would lose their role. Does ${TERM} have its Involvement rows? Pass --demote to write it anyway.`);
-}
+const writes = split.filter(one => Object.keys(one.write).length);
 if (write) {
 	await sql.begin(async tx => {
-		for (const p of fresh) await tx`insert into portal.people ${tx(p)}`;
-		for (const { p, diff } of changes) {
+		for (const p of added) await tx`insert into portal.people ${tx(p)}`;
+		for (const { p, write: diff } of writes) {
 			for (const [key, value] of Object.entries(diff)) await tx`update portal.people set ${tx(key)} = ${(key === 'since' || key === 'terms' || key === 'history') && value ? tx.json(value) : value} where id = ${p.id}`;
 		}
 	});
-	console.log(`Wrote ${changes.length} people.`);
-} else console.log(`${changes.length} people would change. Run with --write to apply.`);
+	console.log(`Wrote ${writes.length} people.`);
+} else console.log(`${writes.length} people would change with --write; ${split.filter(one => Object.keys(one.waiting).length).length} have a change waiting for David.`);
 await sql.end();

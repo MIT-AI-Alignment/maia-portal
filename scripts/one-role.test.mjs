@@ -38,11 +38,13 @@ test('a role changed in Community is the one role of its term', () => {
 	assert.deepEqual(settledRows(rows, [change]).map(r => `${r.Role} ${r.Term}`), ['Organizer FA26', 'Fellow FA26', 'Exec SP25']);
 	assert.equal(settledRows(rows, []).length, 4);
 });
-test('approving an application in December makes a member from spring', () => {
+test('accepting an application changes nobody\'s role, and whoever is made a member in December is one from spring', () => {
 	const me = { id: 'boss', role: 'exec' };
 	const d = { people: [me, { id: 'new', role: 'fellow' }], membership: [{ id: 'm', personId: 'new', status: 'pending' }], cohorts: [] };
 	const ctx = { d, me, now: () => '2026-12-23T17:00:00.000Z', uid: () => 'u' };
-	assert.deepEqual(ACTIONS.reviewMembership(ctx, 'm', true).people[1].terms, { member: ['Spring 2027'] });
+	const accepted = ACTIONS.reviewMembership(ctx, 'm', true);
+	assert.equal(accepted.membership[0].status, 'approved');
+	assert.deepEqual(accepted.people, d.people);
 	assert.deepEqual(ACTIONS.setRole(ctx, 'new', 'member').people[1].terms, { member: ['Spring 2027'] });
 	assert.deepEqual(ACTIONS.setRole(ctx, 'new', 'organizer').people[1].terms, { organizer: ['Fall 2026'] });
 });

@@ -11,15 +11,16 @@ import { env } from '$env/dynamic/private';
 import { dayKey } from '../../portal/format.ts';
 import { about, card, choose, escaped, lastActive, misquoted, pastLines, possible, savedNote, short, type Past, type ExecNote, type OnFile, type Shown } from '../../portal/execNotes.ts';
 import { involvementTerm } from '../../portal/involvement.ts';
+import { CURRENT, ROLES_HELD } from '../../portal/roleRows.ts';
 import { sql } from './db.ts';
 import { historyOf, quote, recordsOf } from './maiaPeople.ts';
-import { BASE, HISTORY, INVOLVEMENT, PEOPLE, airtable, list } from './maiaBase.ts';
+import { BASE, HISTORY, PEOPLE, airtable, list } from './maiaBase.ts';
 
 const TABLE = 'tblxNhGmooRhl4Bkg';
 const PROSPECTS = `${BASE}/${TABLE}`;
 const CHANNEL = 'Exec note';
 const SOURCE = 'Atlas, note by ';
-const FIELDS = ['MAIA ID', 'Full Name', 'First Name', 'Last Name', 'Kerberos', 'MIT Email', 'Personal Email', 'Other Emails', 'Class Year', 'Expected Grad Year', 'Degree Type', 'Field of Study', 'Standing', 'Merged Into', 'Involvement'];
+const FIELDS = ['MAIA ID', 'Full Name', 'First Name', 'Last Name', 'Kerberos', 'MIT Email', 'Personal Email', 'Other Emails', 'Class Year', 'Expected Grad Year', 'Degree Type', 'Field of Study', 'Standing', 'Merged Into'];
 /** How many people a question offers, so the message stays readable. */
 const OFFERED = 5;
 
@@ -56,8 +57,8 @@ async function byName(name: string): Promise<OnFile[]> {
 	if (fits.length < 2) return fits;
 	// A name with more people than this needs an address anyway.
 	const some = fits.slice(0, 50);
-	const past = await list(HISTORY, `OR(${some.map(p => `{MAIA ID} = ${quote(p.maiaId)}`).join(', ')})`, ['MAIA ID', 'Kind', 'Term', 'Date']).catch(() => [] as Row[]);
-	const last = new Map(some.map(p => [p.record, lastActive(past.filter(row => row.fields['MAIA ID'] === p.maiaId).map(({ fields: f }): Past => ({ kind: String(f.Kind ?? ''), term: text(f.Term), date: text(f.Date) })))]));
+	const past = await list(HISTORY, `AND(${CURRENT}, OR(${some.map(p => `{Person} = ${quote(p.maiaId)}`).join(', ')}))`, ['Person', 'Kind', 'Term', 'Date']).catch(() => [] as Row[]);
+	const last = new Map(some.map(p => [p.record, lastActive(past.filter(row => (row.fields.Person as string[] | undefined)?.includes(p.record)).map(({ fields: f }): Past => ({ kind: String(f.Kind ?? ''), term: text(f.Term), date: text(f.Date) })))]));
 	return [...some.sort((a, b) => last.get(b.record)!.localeCompare(last.get(a.record)!)), ...fits.slice(50)];
 }
 
@@ -105,7 +106,7 @@ async function savedOn(p: OnFile, row: string, note: string, where?: string): Pr
 async function shown(p: OnFile, few: boolean, but?: string): Promise<{ record: string; name: string; blocks: Block[]; told: string }> {
 	const [history, roles, said, profile] = await Promise.all([
 		p.maiaId ? historyOf(p.maiaId) : [],
-		list(INVOLVEMENT, `FIND(${quote(p.maiaId)}, ARRAYJOIN({Person}))`, ['Person', 'Role', 'Term', 'Program']).catch(() => [] as Row[]),
+		list(HISTORY, `AND({Person} = ${quote(p.maiaId)}, ${ROLES_HELD})`, ['Person', 'Role', 'Term', 'Program']).catch(() => [] as Row[]),
 		notes(),
 		profileOf(p)
 	]);

@@ -88,7 +88,7 @@ const TABLES: Record<string, Table> = {
 		worked: (answers, from) => ({ fldloNIKM0GREAmd7: answers.ways, fldTstyWlA3xdLDt4: answers.projects, ...(from?.role ? { fldnbnEDJoSXX2G8j: placeOf(from) } : {}) })
 	},
 	support: {
-		table: 'tblLe6zTPDwPW3oS1', name: 'fldUpwhNBa4k4bC17', email: 'fldK7QQshPDBQDzhI', preset: { fld8BkYU04H47N0BN: 'New' },
+		table: 'tblLe6zTPDwPW3oS1', name: 'fldUpwhNBa4k4bC17', email: 'fldK7QQshPDBQDzhI', maiaId: 'fldWDs1vTgRF2wFSR', preset: { fld8BkYU04H47N0BN: 'New' },
 		// Airtable refuses a row with a choice the request column doesn't have: add it there first.
 		fields: { request: 'fld8j9ZblwaPEhzod', newEmail: 'fldB6nkPYqsJdlxAq', details: 'fldsZjdc2cjhFkizQ', screenshot: 'fld6L8scwi0oj4Bdj' },
 		worked: usedBy

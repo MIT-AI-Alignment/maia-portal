@@ -2,7 +2,6 @@
 import { headers } from './maiaPeople.ts';
 
 export const BASE = 'https://api.airtable.com/v0/appsXTn00J4MHSPWb';
-export const INVOLVEMENT = `${BASE}/tblJ6u9Y7XQgLeXni`;
 export const PEOPLE = `${BASE}/tblNp7yj8b90SOEXk`;
 export const HISTORY = `${BASE}/tblJkAJFjLUfOyBLt`;
 

@@ -1,9 +1,11 @@
 // What Atlas may read in Airtable: MAIA People and MAIA Operations 2026-27, for exec, in a direct message or exec's
 // own channels (ask.ts). It only ever reads, and only these two bases, whatever else the portal's key can open.
 // The server's side, with the key, is server/portal/airtable.ts; `Get` stands for it here.
+import { CURRENT } from './roleRows.ts';
+
 /** `tables` has each table's id, so Atlas can link to the table itself when the key may not read the layout. */
 export const BASES = {
-	people: { id: 'appsXTn00J4MHSPWb', name: 'MAIA People', tables: { People: 'tblNp7yj8b90SOEXk', Involvement: 'tblJ6u9Y7XQgLeXni', Prospects: 'tblxNhGmooRhl4Bkg', History: 'tblJkAJFjLUfOyBLt', 'Match review': 'tblvIDGuN4T9sM8s5', Papers: 'tblgCIPsSDJKFDXb1' } },
+	people: { id: 'appsXTn00J4MHSPWb', name: 'MAIA People', tables: { People: 'tblNp7yj8b90SOEXk', Prospects: 'tblxNhGmooRhl4Bkg', History: 'tblJkAJFjLUfOyBLt', 'Match review': 'tblvIDGuN4T9sM8s5', Papers: 'tblgCIPsSDJKFDXb1' } },
 	operations: { id: 'app1M6JuPzwIFSo00', name: 'MAIA Operations 2026-27', tables: {
 		'Membership Applications': 'tblwEYXTh6rv378Ga', 'Member Check-ins': 'tblfa5mouDg0ujCqn', Reimbursements: 'tblS6qESExhgA4G0R', 'AISF Referrals': 'tblXb1EOPIgBc4sQd', 'Membership Referrals': 'tblRMRjTyw8IwFF3C', 'Conference Travel Requests': 'tblTc4KXdZDKwzJIz',
 		'AISF Fellow Referrals': 'tblNtZYNyU0WOytqR', 'Organizing Interest': 'tblvxmv3CfqofmBeh', 'Portal Support': 'tblLe6zTPDwPW3oS1'
@@ -20,6 +22,8 @@ export type Asked = { base: Base; table?: string; where?: { field: string; how: 
 
 /** Kept from everyone, exec included: how someone is paid, and feedback that may be anonymous (David decides on that). */
 const TABLES_HELD = /feedback|payroll/i;
+/** MAIA People's old role table, which nothing writes to since History took it over (roleRows.ts): its answers would be out of date. */
+const OLD = 'tblJ6u9Y7XQgLeXni';
 const HELD = /payroll|salary|\bpay rate|bank|routing|account number|pay ?pal|venmo|zelle|password|\bssn\b|social security|passport/i;
 /** Said in a direct message only. */
 const PERSONAL = /phone|dietary|allerg|home address/i;
@@ -35,7 +39,7 @@ type Page = { records: { fields: Record<string, unknown> }[]; offset?: string };
 async function tablesOf(get: Get, base: Base): Promise<Table[]> {
 	try {
 		const { tables } = (await get(base, `meta/bases/${BASES[base].id}/tables`, [])) as { tables: Table[] };
-		return tables.filter(table => !TABLES_HELD.test(table.name));
+		return tables.filter(table => !TABLES_HELD.test(table.name) && table.id !== OLD);
 	} catch {
 		return Object.entries(BASES[base].tables).map(([name, id]) => ({ name, id, fields: [] }));
 	}
@@ -71,6 +75,8 @@ export async function readAirtable(get: Get, asked: Asked, dm: boolean, now = ()
 		if (how === 'before' || how === 'after') return `IS_${how.toUpperCase()}(${cell}, ${quoted(value)})`;
 		return how === 'is' ? `LOWER(${cell} & '') = ${quoted(value.toLowerCase())}` : `FIND(${quoted(value.toLowerCase())}, LOWER(${cell} & ''))`;
 	});
+	// A row that a later one replaced is no longer true, so it is only given when asked for.
+	if (table.id === BASES.people.tables.History && !used.some(name => plain(name) === 'replaced by')) tests.push(CURRENT);
 	// A list shows the fields asked for. Without any, everything of a few rows, and the first fields of many.
 	const wanted = (asked.fields ?? []).map(name => known(name)!);
 	const by = asked.count_by && known(asked.count_by);
@@ -86,7 +92,7 @@ export async function readAirtable(get: Get, asked: Asked, dm: boolean, now = ()
 		if (!offset) break;
 		if (page + 1 >= PAGES || now() > until) { whole = false; break; }
 	}
-	const lines = [`${table.name} in ${base.name}: ${whole ? '' : 'more than '}${rows.length} ${rows.length === 1 ? 'row' : 'rows'}${tests.length ? ' match' : ''}.`];
+	const lines = [`${table.name} in ${base.name}: ${whole ? '' : 'more than '}${rows.length} ${rows.length === 1 ? 'row' : 'rows'}${asked.where?.length ? ' match' : ''}.`];
 	if (!rows.length) return `${lines[0]} Say what you looked for and where.`;
 	if (by) {
 		const counts = new Map<string, number>();

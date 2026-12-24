@@ -11,6 +11,7 @@ import { CONTACT, isExample, type Contact } from '$lib/portal/model';
 import { applicantPast, programName, termCode, type HistoryFields, type PastLine } from '$lib/portal/applicantPast';
 import { studyFields } from '$lib/portal/studies';
 import type { DayAt } from '$lib/portal/ownPast';
+import { CURRENT } from '$lib/portal/roleRows';
 import type { DecisionEmails } from '$lib/portal/memberApps';
 import { sql } from './db';
 
@@ -158,7 +159,7 @@ export async function decisionEmails(): Promise<DecisionEmails> {
 }
 
 /** One row of MAIA People's History table: something that happened to a person, from the old bases or since. */
-export type HistoryRow = { kind: string; program?: string; term?: string; date?: string; detail?: string; source?: string; link?: string };
+export type HistoryRow = { kind: string; program?: string; term?: string; date?: string; detail?: string; weeks?: string; source?: string; link?: string };
 
 /** The MAIA People record that has this address. Null when it matches no record, or more than one. */
 async function recordAt(email: string, extra: string[] = []): Promise<Row | null> {
@@ -221,9 +222,9 @@ async function picked(table: string, formula: string, fields: string[]): Promise
 
 /** Everything the History table holds under one MAIA ID, oldest first. */
 export async function historyOf(maiaId: string): Promise<HistoryRow[]> {
-	const found = await picked('History', `{MAIA ID} = ${quote(maiaId)}`, ['Kind', 'Program', 'Term', 'Date', 'Detail', 'Source Base', 'Source Table', 'Source Record']);
+	const found = await picked('History', `AND({Person} = ${quote(maiaId)}, ${CURRENT})`, ['Kind', 'Program', 'Term', 'Date', 'Detail', 'Weeks Attended', 'Source Base', 'Source Table', 'Source Record']);
 	return found.filter(f => !leftOut(f)).map(f => ({
-		kind: f.Kind ?? 'Other', program: f.Program, term: f.Term, date: f.Date, detail: plainDetail(f.Detail),
+		kind: f.Kind ?? 'Other', program: f.Program, term: f.Term, date: f.Date, detail: plainDetail(f.Detail), weeks: f['Weeks Attended'],
 		// Which base or table a row came from is not shown; a document it points to is, by its name.
 		...(docName(f) && f['Source Record'] ? { source: docName(f), link: f['Source Record'] } : {})
 	}));
@@ -235,7 +236,7 @@ export async function applicantHistory(email: string, applied: string): Promise<
 	const record = await recordAt(email, ['Degree Type', 'Class Year', 'Expected Grad Year']);
 	const maiaId = record?.fields['MAIA ID'];
 	if (!record || !maiaId) return null;
-	const found = (await picked('History', `{MAIA ID} = ${quote(maiaId)}`, ['Kind', 'Program', 'Term', 'Date', 'Detail', 'Source Base', 'Source Table', 'Source Key'])).filter(f => !leftOut(f));
+	const found = (await picked('History', `AND({Person} = ${quote(maiaId)}, ${CURRENT})`, ['Kind', 'Program', 'Term', 'Date', 'Detail', 'Weeks Attended', 'Source Base', 'Source Table', 'Source Key'])).filter(f => !leftOut(f));
 	const keys = found.map(f => f['Source Key']).filter((key): key is string => !!key);
 	const review = keys.length ? await picked('Match review', `AND({Status} != 'Confirmed same person', OR(${keys.map(key => `{Source Key} = ${quote(key)}`).join(', ')}))`, ['Source Key']) : [];
 	return applicantPast(record, found as HistoryFields[], termCode(applied), new Set(review.map(f => f['Source Key'] ?? ''))).past;
