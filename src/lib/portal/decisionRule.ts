@@ -69,8 +69,9 @@ export function didAisf(d: Pick<Database, 'people' | 'cohorts' | 'register' | 'f
 		|| d.forms.some(f => f.personId === person.id);
 }
 
-/** How many AISF sessions they came to as a fellow, in every term, when that is FEW_SESSIONS or fewer. Undefined for
- * anyone who came to more or to none, has facilitated, or has a term with no count on record. */
+/** How many AISF sessions they came to as a fellow, in every term, when that is FEW_SESSIONS or fewer. 0 is for
+ * whoever was accepted this term and never came. Undefined for anyone else with none on record, and for anyone who came
+ * to more, has facilitated, or has a term with no count on record. */
 export function fewSessions(d: Pick<Database, 'people' | 'cohorts' | 'register' | 'forms'>, m: MembershipApplication): number | undefined {
 	const person = d.people.find(p => (m.personId ? p.id === m.personId : p.email === m.email));
 	const past = (m.airtable?.past ?? []).filter(line => /AISF/i.test(line.what)), history = person?.history ?? [];
@@ -86,6 +87,7 @@ export function fewSessions(d: Pick<Database, 'people' | 'cohorts' | 'register' 
 		if (came) note(TERM.label, came);
 	}
 	const counts = [...terms.values()], total = counts.reduce((sum, n) => sum + n, 0);
+	if (!counts.length && past.some(line => shortTerm(line.when) === shortTerm(TERM.label) && line.note === 'Accepted, did not take part')) return 0;
 	return total && counts.every(n => n > 0) && total <= FEW_SESSIONS ? total : undefined;
 }
 

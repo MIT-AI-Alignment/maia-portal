@@ -133,7 +133,7 @@
 	// Exec only: how many AISF sessions someone came to when it was 3 or fewer, so AISF accept takes the place of
 	// turning them down. Not once they are accepted or their email has gone out.
 	$: few = (m: MembershipApplication) => (exec && m.status === 'pending' && !m.airtable?.emailedAt && finalOf(m) !== 'Accept' ? fewSessions($db, m) : undefined);
-	const fewMeans = (m: MembershipApplication) => (finalOf(m) === 'AISF accept' ? 'extra line in their email' : 'AISF accept if turned down');
+	const fewMeans = (m: MembershipApplication) => (finalOf(m) !== 'AISF accept' ? 'AISF accept if turned down' : few(m) ? 'extra line in their email' : 'accepted to AISF and never came');
 	// Some older rows went out as accepted or not with no Decision recorded.
 	const settled = (m: MembershipApplication) => !!finalOf(m) || m.status !== 'pending';
 	$: named = (m: MembershipApplication) => !query.trim() || m.name.toLowerCase().includes(query.trim().toLowerCase());
@@ -353,7 +353,7 @@
 						</span>
 					</span>
 					<span class="p-small p-muted notes cut">
-						{#if exec}{#if few(application)}<span class="few" title={fewMeans(application)}>{few(application)} AISF {few(application) === 1 ? 'session' : 'sessions'}</span>{/if}{#if application.airtable?.flag}<span class="flag" title={application.airtable.flag}>Flagged</span>{/if}{#if (application.context ?? []).length}<span title="{(application.context ?? []).map(entry => reviewer(entry.by)).join(', ')} wrote about them as their facilitator">Facilitator feedback</span>{/if}
+						{#if exec}{#if few(application) !== undefined}<span class="few" title={fewMeans(application)}>{few(application)} AISF {few(application) === 1 ? 'session' : 'sessions'}</span>{/if}{#if application.airtable?.flag}<span class="flag" title={application.airtable.flag}>Flagged</span>{/if}{#if (application.context ?? []).length}<span title="{(application.context ?? []).map(entry => reviewer(entry.by)).join(', ')} wrote about them as their facilitator">Facilitator feedback</span>{/if}
 						{:else}{said(application) ? 'Feedback given' : ''}{/if}
 					</span>
 					{#if exec && hideOthers}<span class="p-small p-muted votes cut">{#if yours}<span class="chip dot" style:--tone={color(yours.stance)} title="You: {yours.stance}"></span>Reviewed{:else}Not reviewed by you{/if}</span>
@@ -466,7 +466,7 @@
 										<Select label="Decision on {application.name}" placeholder="Not set" value={finalOf(application)} options={decisionOptions(application)} on:change={event => decide(application, String(event.detail))} />
 									</div>
 								</div>
-								{#if few(application)}<p class="p-small few">Came to {few(application)} AISF {few(application) === 1 ? 'session' : 'sessions'}: {fewMeans(application)}</p>{/if}
+								{#if few(application) !== undefined}<p class="p-small few">Came to {few(application)} AISF {few(application) === 1 ? 'session' : 'sessions'}: {fewMeans(application)}</p>{/if}
 								<h3 class="then">Decision email</h3>
 								<p class="email-state" class:p-ok={!!application.airtable?.emailedAt} class:p-muted={!application.airtable?.emailedAt}>{#if application.airtable?.emailedAt}<i class="fa-solid fa-check" aria-hidden="true"></i> Sent {shortDay(application.airtable.emailedAt)}{:else}Not sent{/if}</p>
 							</div>
