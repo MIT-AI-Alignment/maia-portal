@@ -528,7 +528,7 @@ export const ACTIONS = {
 		if (!to || to.id === me.id) return 'Pick who to thank.';
 		if (named === false) return 'Appreciation now always includes your name. Reload the page to send it.';
 		const said = text(words, 600);
-		if (said.length < 3) return 'Say what you are thanking them for.';
+		if (said.length < 3) return 'Write a message.';
 		return { ...d, thanks: [{ id: uid(), toId: to.id, fromId: me.id, text: said, named: true, at: now() }, ...d.thanks] };
 	},
 

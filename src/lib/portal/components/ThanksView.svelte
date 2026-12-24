@@ -22,7 +22,7 @@
 		noted.add(id);
 		dismissNotice(`hearted:${id}`);
 	}
-	// Whoever a profile's Send thanks opened the form on is always listed, so the form never sends to someone it does not show.
+	// Whoever a profile's Send appreciation opened the form on is always listed, so the form never sends to someone it does not show.
 	$: options = pickPeople($db.people.filter(p => p.id !== person.id && (p.id === toId || !p.alum)).sort((a, b) => a.name.localeCompare(b.name)));
 
 	const nameOf = (id: string) => $db.people.find(p => p.id === id)?.name.split(' ')[0] ?? 'They';
@@ -55,7 +55,7 @@
 {#if !open}
 	<div class="top">
 		{#if done}<p class="p-muted" role="status">Sent to {done}.</p>{/if}
-		<button type="button" class="p-btn primary" title="Thank someone for their work" on:click={() => { open = true; done = ''; }}>Thank someone</button>
+		<button type="button" class="p-btn primary" title="Thank someone for their work" on:click={() => { open = true; done = ''; }}>Send appreciation</button>
 	</div>
 {:else}
 	<form class="p-card p-pad p-stack write" on:submit|preventDefault={send}>
@@ -64,7 +64,7 @@
 			<Select searchable bind:value={toId} label="Who" options={options} />
 		</div>
 		<label class="p-field">
-			<span>What for</span>
+			<span>Message</span>
 			<textarea class="p-input" bind:value={words} maxlength="600" rows="3" required></textarea>
 		</label>
 		{#if error}<p class="p-error" role="alert">{error}</p>{/if}

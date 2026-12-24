@@ -12,7 +12,8 @@
 // With ATLAS_SIGNING_SECRET set, and Slack's interactivity pointed at /portal/api/slack, a button that one press
 // can settle (I can run it, I'll cover it) does it in Slack: `pressed` makes the change as that person, through the
 // same rules as the portal, and puts what happened in the buttons' place. Without it every button opens the portal.
-// REMINDERS (gate.ts) turns all of them off at once.
+// REMINDERS (gate.ts) turns all of them off at once, except a thank-you (`personal`): one person's words to another, which goes
+// to anyone on the roster, on Slack alone, and by itself in its message.
 // ATLAS_ALERT, people's ids, are told (once a day) when a run fails.
 // PORTAL_ONLY (gate.ts), a comma-separated list of people's ids, limits sending to them for testing. Everyone else's
 // reminders are recorded as held, not kept: someone let in later is sent what comes due from then on, not a backlog.
@@ -100,7 +101,7 @@ const blocks = (person: Person, list: Reminder[], name: (id: string) => string, 
 			...(index ? [{ type: 'divider' }] : []),
 			{ type: 'section', text: text(greet && list.length === 1 && !reminder.news ? `Hi ${first}. ${reminder.text}` : reminder.text) },
 			...(reminder.note ? [{ type: 'context', elements: [text(reminder.note)] }] : []),
-			{ type: 'actions', block_id: `r${index}`, elements: [...(reminder.heart && interactive() ? [heartButton(reminder.heart, 0, String(index))] : []), button(reminder.action, reminder.href, reminder.do, `${index}:0`), ...(reminder.also ? [button(reminder.also.action, reminder.also.href, reminder.also.do, `${index}:1`)] : [])] }
+			{ type: 'actions', block_id: `r${index}`, elements: [...(reminder.heart && interactive() ? [heartButton(reminder.heart, reminder.hearts, String(index))] : []), button(reminder.action, reminder.href, reminder.do, `${index}:0`), ...(reminder.also ? [button(reminder.also.action, reminder.also.href, reminder.also.do, `${index}:1`)] : [])] }
 		])
 	];
 };
@@ -548,16 +549,18 @@ export async function runAtlas({ send, drawn }: { send: boolean; drawn?: string 
 
 	await pulseReminders(d, now, already, sending, night, book, run);
 
-	// One message per person per run, listing everything due for them.
+	// One message per person per run, listing everything due for them, after one for each thank-you.
 	const byPerson = new Map<string, Reminder[]>();
+	const personal = due.filter(reminder => reminder.personal);
 	for (const reminder of due) {
 		run.due[reminder.kind] = (run.due[reminder.kind] ?? 0) + 1;
-		byPerson.set(reminder.personId, [...(byPerson.get(reminder.personId) ?? []), reminder]);
+		if (!reminder.personal) byPerson.set(reminder.personId, [...(byPerson.get(reminder.personId) ?? []), reminder]);
 	}
-	for (const [personId, list] of byPerson) {
+	for (const [personId, list] of [...personal.map(reminder => [reminder.personId, [reminder]] as [string, Reminder[]]), ...byPerson]) {
 		const person = people.get(personId);
 		if (!person) continue;
-		const [onSlack, byEmail] = [notifiedBy(person, 'slack'), notifiedBy(person, 'email')];
+		const words = !!list[0].personal;
+		const [onSlack, byEmail] = [notifiedBy(person, 'slack'), !words && notifiedBy(person, 'email')];
 		if (!onSlack && !byEmail) {
 			// Recorded, not kept: checking one again later does not bring a backlog.
 			if (sending) for (const reminder of list) await sql()`insert into portal.atlas_sent (key, person_id, channel) values (${reminder.key}, ${person.id}, 'off') on conflict (key) do nothing`;
@@ -568,7 +571,7 @@ export async function runAtlas({ send, drawn }: { send: boolean; drawn?: string 
 			run.preview.push({ to: person.name, text: message(person, list, plain), notes: list.flatMap(item => (item.note ? [named(item.note, plain)] : [])), buttons: list.flatMap(item => [item.action, ...(item.also ? [item.also.action] : [])]) });
 			continue;
 		}
-		if (!REMINDERS || !reached(person.id)) {
+		if (!words && (!REMINDERS || !reached(person.id))) {
 			// Held back while reminders are off, and while the portal is tried out, except what is marked `open`, for the people in PORTAL_SIGNIN.
 			const open = REMINDERS && reachedEarly(person.id) ? list.filter(reminder => reminder.open) : [];
 			for (const reminder of list.filter(item => !open.includes(item))) await sql()`insert into portal.atlas_sent (key, person_id, channel) values (${reminder.key}, ${person.id}, 'held') on conflict (key) do nothing`;
@@ -628,7 +631,7 @@ export async function runAtlas({ send, drawn }: { send: boolean; drawn?: string 
 		run.sent++;
 		// The same news on their phone, where they have the MAIA app (push.ts); nothing happens without it.
 		const first = named(list[0].text, plain).replace(/[*_~`]/g, '');
-		await pushTo(person.id, { title: list.length === 1 ? 'MAIA' : `MAIA: ${list.length} things for you`, body: first, href: list[0].href.startsWith('/') ? list[0].href : '/portal/' }).catch(() => 0);
+		if (!words) await pushTo(person.id, { title: list.length === 1 ? 'MAIA' : `MAIA: ${list.length} things for you`, body: first, href: list[0].href.startsWith('/') ? list[0].href : '/portal/' }).catch(() => 0);
 		// Slack allows about one message a second.
 		await new Promise(resolve => setTimeout(resolve, 1100));
 	}

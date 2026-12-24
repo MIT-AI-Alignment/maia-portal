@@ -47,7 +47,7 @@
 </dl>
 {#if $me && !hover}
 	<div class="foot">
-		{#if person.id !== $me.id}<a class="p-btn small" href="/portal/account/?tab=appreciation&to={person.id}" title="Send {person.name.split(' ')[0]} a note of thanks for their work">Send thanks</a>
+		{#if person.id !== $me.id}<a class="p-btn small" href="/portal/account/?tab=appreciation&to={person.id}" title="Send {person.name.split(' ')[0]} a note of thanks for their work">Send appreciation</a>
 		{:else}
 			<a class="p-btn small" href="/portal/account/?tab=history" title="See your programs, projects and events">History</a>
 			<a class="p-btn small" href="/portal/account/" title="Change your bio, year, course and contact details">Edit profile</a>

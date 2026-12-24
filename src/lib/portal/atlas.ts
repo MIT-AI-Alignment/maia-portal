@@ -48,6 +48,8 @@ export type Reminder = {
 	do?: Deed;
 	/** What its heart button in Slack hearts (hearts.ts). */
 	heart?: string;
+	/** How many had hearted it already when this was worked out. */
+	hearts?: number;
 	/** Set where the person is asked to do something, with when the chance runs out (see notices.ts): the sender
 	 * keeps when it asked and when it was done (promptness.ts). */
 	ask?: string;
@@ -61,6 +63,9 @@ export type Reminder = {
 	silent?: true;
 	/** Sent to anyone who may sign in, even while the portal holds its other messages to a few people (gate.ts). */
 	open?: true;
+	/** What one person wrote to another, not a reminder: a message of its own, to anyone on the roster even while reminders are
+	 * off (gate.ts), on Slack and never by email (David, 24 Dec 2026). */
+	personal?: true;
 };
 /** The kinds of news, by the start of their keys. */
 export const NEWS = ['member', 'joined', 'thanks', 'welcome'];
@@ -341,8 +346,8 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 	// Thanks someone left for you: the words, who from (unless it was sent without a name, before every one had it), and where to thank someone in turn.
 	for (const thanks of d.thanks) {
 		add(people.get(thanks.toId), {
-			key: `thanks:${thanks.id}`, heart: `thanks:${thanks.id}`, news: true, kind: 'thanks', href: '/portal/account/?tab=appreciation', action: 'See your appreciation',
-			also: { action: 'Thank someone', href: '/portal/account/?tab=appreciation&new=1' },
+			key: `thanks:${thanks.id}`, heart: `thanks:${thanks.id}`, hearts: d.hearts?.[`thanks:${thanks.id}`]?.length, news: true, personal: true, kind: 'thanks', href: '/portal/account/?tab=appreciation', action: 'See your appreciation',
+			also: { action: 'Send appreciation', href: '/portal/account/?tab=appreciation&new=1' },
 			text: `${thanks.named && people.has(thanks.fromId) ? who(thanks.fromId) : 'Someone'} thanked you: “${thanks.text}”`
 		});
 	}

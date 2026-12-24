@@ -88,4 +88,8 @@ test('Atlas’s message about a thank-you says what its heart is for', () => {
 	const due = reminders(all, new Date('2026-12-22T17:00:00Z')).filter(r => r.kind === 'thanks');
 	assert.ok(due.length);
 	for (const reminder of due) assert.equal(reminder.heart, reminder.key);
+	// They go to everyone while reminders are off, so nothing else may be marked the same.
+	assert.ok(due.every(r => r.personal) && reminders(all, new Date('2026-12-22T17:00:00Z')).every(r => !r.personal || r.kind === 'thanks'));
+	const early = heart(all, person(all.thanks[0].toId), `thanks:${all.thanks[0].id}`);
+	assert.equal(reminders(early, new Date('2026-12-22T17:00:00Z')).find(r => r.key === `thanks:${all.thanks[0].id}`).hearts, 1);
 });
