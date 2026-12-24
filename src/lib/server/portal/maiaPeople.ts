@@ -240,5 +240,9 @@ export async function daysAttended(email: string): Promise<DayAt[]> {
 	const maiaId = await maiaIdOf(email);
 	if (!maiaId) return [];
 	const found = await picked('Attendance', `AND(FIND(${quote(maiaId)}, ARRAYJOIN({Person})), {Kind} != 'AISF session')`, ['Program', 'Date', 'Term']);
-	return found.flatMap(f => (f.Program && f.Date ? [{ what: programName(f.Program), when: f.Term ?? termCode(f.Date), day: f.Date }] : []));
+	return found.flatMap(f => {
+		if (!f.Program || !f.Date) return [];
+		const when = f.Term ?? termCode(f.Date);
+		return [{ what: programName(f.Program, when), when, day: f.Date }];
+	});
 }

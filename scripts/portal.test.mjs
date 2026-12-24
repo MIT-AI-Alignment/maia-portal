@@ -862,7 +862,7 @@ test('events: people on a project add events for it, and a meeting fills its sec
 	assert.equal(ACTIONS.saveEvent(ctx(outsider), { ...draft, kind: 'social' }), undefined);
 	assert.equal(typeof ACTIONS.saveEvent(ctx(lead), { ...draft, url: 'http://insecure.example' }), 'string');
 	let d = ACTIONS.saveEvent(ctx(lead), draft);
-	const event = db => db.events.find(item => item.title === 'Member meeting');
+	const event = db => db.events.find(item => item.title === 'Member Meeting');
 	const [office, campus] = event(d).sections;
 	assert.equal(campus.room, '4-149');
 

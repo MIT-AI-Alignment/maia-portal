@@ -22,10 +22,10 @@ const rows = [
 test('terms are newest first, a dated row is in the term of its day, and roles come before programs, events and requests', () => {
 	const terms = fullHistory(none, 'x', rows).map(term => [term.when, term.lines.map(line => [line.what, line.note, line.more].filter(Boolean).join(' | '))]);
 	assert.deepEqual(terms, [
-		['FA26', ['Organizing | Organizer, exec | Website: AISF pages, AISF co-lead', 'AISF | Facilitator', 'Workshop 2 (Nov 13-15) | Confirmed', 'Organizer Coworking | Attended', 'Organizer meeting | Attended']],
-		['SP26', ['Organizing | Organizer', 'Workshops | Withdrew', 'Compute request | No decision recorded']],
+		['FA26', ['Organizing | Organizer, exec | Website: AISF pages, AISF co-lead', 'AISF | Facilitator', 'Workshop 2 (Nov 13-15) | Confirmed', 'Organizer Coworking | Attended', 'Fall Organizer Kickoff | Attended']],
+		['SP26', ['Organizing | Organizer', 'Workshops | Withdrew', 'Compute Request | No decision recorded']],
 		['IAP26', ['Safety Team Talk | RSVP']],
-		['FA25', ['AISF | Fellow, 7 sessions', 'Membership | Accepted', 'Office access | Approved']]
+		['FA25', ['AISF | Fellow, 7 sessions', 'Membership | Accepted', 'Office Access | Approved']]
 	]);
 });
 

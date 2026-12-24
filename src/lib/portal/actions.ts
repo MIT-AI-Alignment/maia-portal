@@ -18,6 +18,7 @@ import { publishedDay } from './articleDate.ts';
 import { PULSE_LENGTH, pulseNow, pulses, writesPulse } from './pulse.ts';
 import { ALL_MEMBERS, absentKey, addsForAll, canEditEvent, eventProjects, isKind, meetingProject } from './events.ts';
 import { seesMeetings } from './meetings.ts';
+import { titleCase } from './titleCase.ts';
 import { topicsIn } from './topics.ts';
 import { FEATURES, featureOn } from './features.ts';
 import { COURSES, YEARS } from './courses.ts';
@@ -266,7 +267,7 @@ export const ACTIONS = {
 		// Someone with no project to add for may still add a member meeting. Theirs stays one: no other kind, no invitations.
 		const runs = allowed(draft?.projectId) || (!!old && allowed(old.projectId));
 		if (draft?.id ? !old || !canEditEvent(d, me, old) : !runs && !(draft?.kind === 'meeting' && seesMeetings(me))) return;
-		const title = text(draft.title, 120);
+		const title = titleCase(text(draft.title, 120));
 		const start = Number.isNaN(Date.parse(draft.start)) ? '' : new Date(draft.start).toISOString();
 		const end = draft.end && !Number.isNaN(Date.parse(draft.end)) ? new Date(draft.end).toISOString() : undefined;
 		if (!title || !start) return 'An event needs a name and a start time.';
@@ -807,8 +808,9 @@ export const ACTIONS = {
 	/** Anyone who can see projects may propose one; an exec approves it. Exec proposals start active. */
 	proposeProject({ d, me, uid, now }: Ctx, draft: { name: string; summary: string }): Out {
 		if (!can(me.role, 'projects') || !text(draft?.name, 80) || !text(draft.summary, 2000)) return;
+		const name = titleCase(text(draft.name, 80));
 		const project: Project = {
-			id: uid(), name: text(draft.name, 80), summary: text(draft.summary, 2000), icon: iconFor(text(draft.name, 80), text(draft.summary, 2000)),
+			id: uid(), name, summary: text(draft.summary, 2000), icon: iconFor(name, text(draft.summary, 2000)),
 			status: can(me.role, 'approvals') ? 'active' : 'proposed',
 			visibility: 'organizers', open: true,
 			leadIds: [me.id], contributorIds: [], requestIds: [], inactiveIds: [], links: [],
@@ -827,7 +829,7 @@ export const ACTIONS = {
 	/** Leads (and exec) edit a project's name, description and access, or mark it finished. */
 	updateProject(ctx: Ctx, id: string, patch: Partial<Pick<Project, 'name' | 'summary' | 'status' | 'icon'>>): Out {
 		return editProject(ctx, id, true, project => {
-			const name = text(patch?.name, 80) || project.name;
+			const name = titleCase(text(patch?.name, 80)) || project.name;
 			const summary = text(patch.summary, 2000) || project.summary;
 			return {
 				...project, name, summary,

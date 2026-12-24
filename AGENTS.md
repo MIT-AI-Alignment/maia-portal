@@ -6,7 +6,7 @@
 - This repository holds the portal only. The public website, https://mitaialignment.org, is https://github.com/MIT-AI-Alignment/maia-website. The website pages once copied here were removed on 23 December 2026: link to the site with `SITE` (`src/lib/portal/site.ts`), never with an address such as `/aisf/`. `vercel.json` sends old website addresses on the portal's domain to the website.
 - Stack: SvelteKit, TypeScript, Tailwind; Vercel output is `.vercel/output/`.
 - Fetch current `origin/main` before editing; other maintainers work here. Preserve unrelated local changes and untracked files.
-- Names of events and projects are in title case ("Biweekly Briefs Due"), as the handbook's Programs and Events doc says. Headings and buttons stay in sentence case.
+- Names of events and projects are in title case ("Biweekly Briefs Due"), as the handbook's Programs and Events doc says. `titleCase` (titleCase.ts) puts them there when an event or project is saved and when one is read from a calendar or MAIA People, so a new place names come in through should use it too. Headings and buttons stay in sentence case.
 
 ## Where things live
 

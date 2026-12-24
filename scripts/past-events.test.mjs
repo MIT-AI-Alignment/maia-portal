@@ -36,7 +36,7 @@ test('an event no calendar has is added to past events, once', () => {
 	const retreats = events => withUnlisted(events).map(event => event.id).filter(id => /retreat|^a$/.test(id));
 	assert.deepEqual(retreats([]), ['past:retreat-sp26', 'past:retreat-fa26']);
 	assert.deepEqual(retreats([{ id: 'a', title: 'MAIA Retreat', start: '2026-02-06' }]), ['a', 'past:retreat-fa26']);
-	assert.deepEqual(withUnlisted([]).filter(event => event.audience === 'organizers').length, 2);
+	assert.deepEqual(withUnlisted([]).filter(event => event.audience === 'organizers').length, 3);
 });
 
 test('photos come from the folder of their own event, or one inside it, in the order given', () => {

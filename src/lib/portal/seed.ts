@@ -87,17 +87,17 @@ const cohorts: Cohort[] = [
 ];
 
 const events: PortalEvent[] = [
-	{ id: 'e-dinner-oct', title: 'Member dinner', start: '2026-10-20T18:30:00-04:00', end: '2026-10-20T20:30:00-04:00', location: 'MAIA office', audience: 'members', source: 'portal' },
-	{ id: 'e-rg-oct', title: 'Reading group: evaluation awareness', start: '2026-10-29T19:00:00-04:00', end: '2026-10-29T20:30:00-04:00', location: 'MAIA office', audience: 'members', source: 'portal' },
-	{ id: 'e-talk-nov', title: 'Research talk: monitoring chains of thought', start: '2026-11-05T17:00:00-05:00', end: '2026-11-05T18:15:00-05:00', location: '32-155', audience: 'everyone', source: 'portal' },
-	{ id: 'e-dinner-nov', title: 'Member dinner', start: '2026-11-12T18:30:00-05:00', end: '2026-11-12T20:30:00-05:00', location: 'MAIA office', audience: 'members', source: 'portal' },
-	{ id: 'e-rg-nov', title: 'Reading group: scalable oversight', start: '2026-11-19T19:00:00-05:00', end: '2026-11-19T20:30:00-05:00', location: 'MAIA office', audience: 'members', source: 'portal' },
-	{ id: 'e-rg-perplexity', title: 'Reading group: “Perplexity and Intelligence”', start: '2026-11-24T19:00:00-05:00', end: '2026-11-24T20:30:00-05:00', location: 'MAIA office', description: 'Discussion of the forum linkpost. Skim the thread and bring one disagreement.', audience: 'members', source: 'portal' },
-	{ id: 'e-capstone', title: 'AISF capstone showcase', start: '2026-12-01T18:00:00-05:00', end: '2026-12-01T20:00:00-05:00', location: '32-123', description: 'Fellows present their final projects. Friends welcome.', audience: 'everyone', source: 'portal' },
-	{ id: 'e-dinner-dec', title: 'Member dinner', start: '2026-12-03T18:30:00-05:00', end: '2026-12-03T20:30:00-05:00', location: 'MAIA office', audience: 'members', source: 'portal' },
-	{ id: 'e-forecast-night', title: 'Forecasting night', start: '2026-12-08T19:00:00-05:00', end: '2026-12-08T20:30:00-05:00', location: 'MAIA office', description: 'We resolve the November questions together and write the January set.', audience: 'fellows', source: 'portal' },
-	{ id: 'e-planning', title: 'Spring planning', start: '2026-12-10T17:00:00-05:00', end: '2026-12-10T18:30:00-05:00', location: 'MAIA office', audience: 'organizers', source: 'portal' },
-	{ id: 'e-social-dec', title: 'End-of-term social', start: '2026-12-15T19:00:00-05:00', end: '2026-12-15T21:30:00-05:00', location: 'Location to be announced', audience: 'everyone', source: 'portal' }
+	{ id: 'e-dinner-oct', title: 'Member Dinner', start: '2026-10-20T18:30:00-04:00', end: '2026-10-20T20:30:00-04:00', location: 'MAIA office', audience: 'members', source: 'portal' },
+	{ id: 'e-rg-oct', title: 'Reading Group: Evaluation Awareness', start: '2026-10-29T19:00:00-04:00', end: '2026-10-29T20:30:00-04:00', location: 'MAIA office', audience: 'members', source: 'portal' },
+	{ id: 'e-talk-nov', title: 'Research Talk: Monitoring Chains of Thought', start: '2026-11-05T17:00:00-05:00', end: '2026-11-05T18:15:00-05:00', location: '32-155', audience: 'everyone', source: 'portal' },
+	{ id: 'e-dinner-nov', title: 'Member Dinner', start: '2026-11-12T18:30:00-05:00', end: '2026-11-12T20:30:00-05:00', location: 'MAIA office', audience: 'members', source: 'portal' },
+	{ id: 'e-rg-nov', title: 'Reading Group: Scalable Oversight', start: '2026-11-19T19:00:00-05:00', end: '2026-11-19T20:30:00-05:00', location: 'MAIA office', audience: 'members', source: 'portal' },
+	{ id: 'e-rg-perplexity', title: 'Reading Group: “Perplexity and Intelligence”', start: '2026-11-24T19:00:00-05:00', end: '2026-11-24T20:30:00-05:00', location: 'MAIA office', description: 'Discussion of the forum linkpost. Skim the thread and bring one disagreement.', audience: 'members', source: 'portal' },
+	{ id: 'e-capstone', title: 'AISF Capstone Showcase', start: '2026-12-01T18:00:00-05:00', end: '2026-12-01T20:00:00-05:00', location: '32-123', description: 'Fellows present their final projects. Friends welcome.', audience: 'everyone', source: 'portal' },
+	{ id: 'e-dinner-dec', title: 'Member Dinner', start: '2026-12-03T18:30:00-05:00', end: '2026-12-03T20:30:00-05:00', location: 'MAIA office', audience: 'members', source: 'portal' },
+	{ id: 'e-forecast-night', title: 'Forecasting Night', start: '2026-12-08T19:00:00-05:00', end: '2026-12-08T20:30:00-05:00', location: 'MAIA office', description: 'We resolve the November questions together and write the January set.', audience: 'fellows', source: 'portal' },
+	{ id: 'e-planning', title: 'Spring Planning', start: '2026-12-10T17:00:00-05:00', end: '2026-12-10T18:30:00-05:00', location: 'MAIA office', audience: 'organizers', source: 'portal' },
+	{ id: 'e-social-dec', title: 'End-of-Term Social', start: '2026-12-15T19:00:00-05:00', end: '2026-12-15T21:30:00-05:00', location: 'Location to be announced', audience: 'everyone', source: 'portal' }
 ];
 
 const allowed = (event: PortalEvent, p: Person) =>

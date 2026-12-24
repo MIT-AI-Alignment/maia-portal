@@ -106,7 +106,7 @@ test('an event checked in here and listed in MAIA People is given once, with its
 
 test('organizer coworking is shared only on the days both came', () => {
 	assert.deepEqual(sharedCoworking(['2026-09-28', '2026-10-05', '2026-10-07', '2026-02-02'], ['2026-10-07', '2026-10-05', '2026-02-02', '2026-09-30']).map(line => [line.when, line.what, line.items.map(item => item.at)]), [
-		['FA26', 'Organizer coworking', ['2026-10-05', '2026-10-07']], ['SP26', 'Organizer coworking', ['2026-02-02']]
+		['FA26', 'Organizer Coworking', ['2026-10-05', '2026-10-07']], ['SP26', 'Organizer Coworking', ['2026-02-02']]
 	]);
 	assert.deepEqual(sharedCoworking(['2026-09-28'], ['2026-09-30']), []);
 });

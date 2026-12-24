@@ -42,7 +42,7 @@
 	const inHours = (h: number) => new Date(Date.now() + h * 36e5).toISOString();
 	$: samples = $flagPreview ? [
 		{ id: 'sample-aisf', role: 'Facilitating', icon: 'fa-solid fa-chalkboard-user', title: 'AISF week 7, cohort U01', start: inHours(3), end: inHours(5), place: '26-142', href: '/portal/aisf/' },
-		{ id: 'sample-dinner', role: 'Going', icon: 'fa-solid fa-calendar-check', title: 'Member dinner', start: inHours(26), end: inHours(28), place: 'MAIA office', href: '/portal/events/' }
+		{ id: 'sample-dinner', role: 'Going', icon: 'fa-solid fa-calendar-check', title: 'Member Dinner', start: inHours(26), end: inHours(28), place: 'MAIA office', href: '/portal/events/' }
 	] : [];
 	// The same notices the Home badge counts.
 	$: todos = $me ? notices($db, $me).filter(item => !notOpen($me, item.href)) : [];
