@@ -12,7 +12,7 @@ const RATINGS_NEEDED = 2;
 const RATINGS_SETTLE = 3;
 /** From here up is Accept. */
 const ACCEPT_FROM = 0.5;
-/** Anything lower is AISF apply, or Reject for someone who has done AISF. From here up to ACCEPT_FROM is in between. */
+/** Anything lower is Reject. From here up to ACCEPT_FROM is in between. */
 const TURN_DOWN_BELOW = -0.5;
 /** A fellow who came to this many AISF sessions or fewer gets AISF accept where they would be turned down. */
 const FEW_SESSIONS = 3;
@@ -39,7 +39,7 @@ function between(m: Reviews) {
 /** The decision the ratings give, or undefined while there are too few. `few`: they came to only a few AISF sessions (fewSessions). */
 export function ruledDecision(m: Reviews, didAisf: boolean, few = false): string | undefined {
 	const decision = byRatings(m, didAisf);
-	return few && (decision === 'Reject' || decision === 'AISF apply') ? 'AISF accept' : decision;
+	return few && decision === 'Reject' ? 'AISF accept' : decision;
 }
 
 function byRatings(m: Reviews, didAisf: boolean): string | undefined {
@@ -47,7 +47,7 @@ function byRatings(m: Reviews, didAisf: boolean): string | undefined {
 	if (points(m).length < RATINGS_NEEDED || between(m)) return undefined;
 	const mean = average(m)!;
 	if (mean >= ACCEPT_FROM) return 'Accept';
-	if (mean < TURN_DOWN_BELOW) return didAisf ? 'Reject' : 'AISF apply';
+	if (mean < TURN_DOWN_BELOW) return 'Reject';
 	// In between with three or more ratings.
 	if (mean > 0) return 'Accept';
 	return mean > TURN_DOWN_BELOW && !didAisf ? 'AISF accept' : 'Reject';

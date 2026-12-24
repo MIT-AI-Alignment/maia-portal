@@ -437,7 +437,7 @@ export const RENAMED_STANCES: Record<string, Stance> = { Defer: 'Weak reject', '
 // table's Decision column. Older rows keep the decision they were given (Do AISF, Non-local reject and so on).
 // The ratings set it until someone picks one by hand (decisionRule.ts).
 // Setting one sends nothing: the decision email goes out only when someone ticks "Send decision email" in the table.
-export const FINAL_DECISIONS = ['Accept', 'AISF apply', 'AISF accept', 'Reject'] as const;
+export const FINAL_DECISIONS = ['Accept', 'AISF accept', 'Reject'] as const;
 // Where a review stands: the options of the table's Review status column. An application starts In review. It moves
 // to Interviewing when a reviewer asked for an interview, to Discussing when its reviews conflict and to Finalized once its decision email has gone out, unless someone has
 // picked a status by hand (reviewStage.ts).
