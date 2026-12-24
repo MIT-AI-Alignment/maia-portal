@@ -6,7 +6,7 @@
 - This repository holds the portal only. The public website, https://mitaialignment.org, is https://github.com/MIT-AI-Alignment/maia-website. The website pages once copied here were removed on 23 December 2026: link to the site with `SITE` (`src/lib/portal/site.ts`), never with an address such as `/aisf/`. `vercel.json` sends old website addresses on the portal's domain to the website.
 - Stack: SvelteKit, TypeScript, Tailwind; Vercel output is `.vercel/output/`.
 - Fetch current `origin/main` before editing; other maintainers work here. Preserve unrelated local changes and untracked files.
-- Names of events and projects are in title case ("Biweekly Briefs Due"), as the handbook's Programs and Events doc says. Headings and buttons stay in sentence case.
+- Names of events and projects are in title case ("Biweekly Briefs Due"), as the handbook's Programs and Events doc says. `titleCase` (titleCase.ts) puts them there when an event or project is saved and when one is read from a calendar or MAIA People, so a new place names come in through should use it too. Headings and buttons stay in sentence case.
 
 ## Where things live
 
@@ -50,6 +50,10 @@ npm run preview -- --host 127.0.0.1 --port 4173
 ```
 
 Run `node --experimental-strip-types --test scripts/*.test.mjs` and `node scripts/verify-built-site.mjs` after building. While `npm run dev` runs on 5199, `node scripts/preview-sizes.mjs` shows the same site full screen at phone width on 5200 and tablet width on 5201, with the same data and sign-in. Check desktop/mobile for layout changes, image loading, and link destinations. Restart the preview server after rebuilding if newly added assets return 404. Follow the user's current browser instructions; use Aside for browser tasks in this session and reuse existing tabs.
+
+## Fonts and vertical centering
+
+Chakra Petch and Outfit are served from `src/fonts/`, and `src/fonts.css` sets their height so that capitals sit in the middle of a line. Don't load them from Google Fonts: Google's copies sit up to 1.5px high beside icons, photos and buttons. In a row that mixes text sizes, use a flex row with `align-items: center` and give each part a line height in whole pixels.
 
 ## Svelte whitespace
 

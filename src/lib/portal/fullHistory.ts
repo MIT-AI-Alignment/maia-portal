@@ -55,7 +55,8 @@ const strength = (kind: string) => (KINDS.includes(kind) ? KINDS.indexOf(kind) :
 export function fullLines(rows: HistoryRow[]): Line[] {
 	const things = new Map<string, HistoryRow[]>();
 	for (const row of rows) {
-		const key = `${programName(row.program ?? '') || row.kind}|${row.date ? termCode(row.date) : row.term ?? ''}`;
+		const term = row.date ? termCode(row.date) : row.term ?? '';
+		const key = `${programName(row.program ?? '', term) || row.kind}|${term}`;
 		things.set(key, [...(things.get(key) ?? []), row]);
 	}
 	const lines = [...things].map(([key, all]) => {

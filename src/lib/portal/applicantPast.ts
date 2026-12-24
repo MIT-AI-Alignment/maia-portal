@@ -4,6 +4,7 @@
 // Lines that cannot be theirs, or that nobody has confirmed, are held back and listed for exec on Checks.
 
 import { classYear } from './studies.ts';
+import { titleCase } from './titleCase.ts';
 
 /** The fields of a People record and of a History row that are read here. */
 export type PersonFields = { 'MAIA ID'?: string; 'Degree Type'?: string; 'Class Year'?: number; 'Expected Grad Year'?: number; [key: string]: unknown };
@@ -37,13 +38,17 @@ export function byAddress(people: PersonRecord[]): Map<string, PersonRecord | nu
 	return found;
 }
 
-/** A program's name as a reviewer reads it under its term: no "Workshop:" or "Event:" prefix and no term repeated.
+/** Names on record that say too little, and what the event is called instead, by its term. */
+const CALLED: Record<string, string> = { 'FA26|Organizer Meeting': 'Fall Organizer Kickoff' };
+
+/** A program's name as a reviewer reads it under its term: in title case, with no "Workshop:" or "Event:" prefix and no term repeated.
  * The same workshop listed by two bases ("Fall 2026 Workshop 3 (Nov 20-22)", "AIST/MAIA Workshop 3 (Nov 20-22 2026)") comes out the same. */
-export function programName(program: string) {
+export function programName(program: string, term = '') {
 	const workshop = /^Workshop:/.test(program);
 	const name = program.replace(/^(Workshop|Event): /, '').replace(/^AIS?S?T\/MAIA /, '').replace(/^AISST\b/, 'AIST').replace(/^Organizer (?=Organizer\b)/, '').replace(/\b(Spring|Summer|Fall|Winter) (20\d\d|'\d\d)\s*/g, '')
 		.replace(/\(([^)]*?)\s*20\d\d\)/, '($1)').replace(/\s+/g, ' ').trim();
-	return workshop && !/workshop/i.test(name) ? `${name} workshop` : name;
+	const named = titleCase(workshop && !/workshop/i.test(name) ? `${name} workshop` : name);
+	return CALLED[`${term}|${named}`] ?? named;
 }
 
 /** How much of it they came to, where a count was kept: "6 sessions", "5 of 8 sessions", "2 of 11 weeks". */
@@ -94,7 +99,7 @@ export function pastLines(rows: HistoryFields[], appliedTerm: string): PastLine[
 		const when = clean(f.Term);
 		if (!KINDS.includes(kind) || !program || program === 'Mailing list') continue;
 		if (program === 'Membership' && when === appliedTerm) continue;
-		const name = programName(program);
+		const name = programName(program, when);
 		const key = `${name.toLowerCase()}|${when}`;
 		const held = best.get(key);
 		if (held && KINDS.indexOf(held.kind) <= KINDS.indexOf(kind)) continue;

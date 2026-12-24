@@ -130,7 +130,7 @@
 	.cost dl { display: grid; grid-template-columns: repeat(2, auto); gap: 14px 28px; margin: 0; align-content: start; }
 	.cost .lead { grid-column: 1 / -1; }
 	.cost dt { font-size: 13px; color: var(--maia-muted); white-space: nowrap; }
-	.cost dd { margin: 2px 0 0; font-size: 17px; font-weight: 600; white-space: nowrap; }
+	.cost dd { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; font-size: 17px; font-weight: 600; white-space: nowrap; }
 	.cost dd span { font-size: 13px; font-weight: 400; color: var(--maia-muted); }
 	.cost .lead dd { font-size: 34px; line-height: 1.15; }
 	.people th:first-child, .people td:first-child { text-align: left; }

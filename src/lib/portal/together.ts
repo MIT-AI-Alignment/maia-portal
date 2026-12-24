@@ -109,7 +109,7 @@ export function sharedCoworking(mine: string[], theirs: string[]): Shared[] {
 		const when = termCode(day);
 		const line = lines.find(one => one.when === when);
 		if (line) line.items.push({ text: 'Coworking', at: day });
-		else lines.push({ when, what: 'Organizer coworking', items: [{ text: 'Coworking', at: day }] });
+		else lines.push({ when, what: 'Organizer Coworking', items: [{ text: 'Coworking', at: day }] });
 	}
 	return lines;
 }

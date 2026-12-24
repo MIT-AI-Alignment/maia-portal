@@ -263,7 +263,7 @@
 <style>
 	.term { display: grid; gap: 14px; }
 	.term + .term { margin-top: 40px; }
-	.term > h2 { font-size: 20px; line-height: 1.1; letter-spacing: -0.02em; }
+	.term > h2 { font-size: 20px; line-height: 22px; letter-spacing: -0.02em; }
 	.term > h2 { display: flex; align-items: center; gap: 10px; }
 	.role { font-size: 14px; letter-spacing: 0; color: var(--maia-muted); }
 	h3 { font-family: inherit; font-weight: 600; text-transform: none; letter-spacing: 0; font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }

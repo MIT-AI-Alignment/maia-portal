@@ -14,7 +14,7 @@ test('only what someone came to or ran is listed, with their role where one is o
 		row('Role', 'Reading group', 'FA25', 'Fellow, 5 of 8 sessions'), row('Applied', 'Hackathon', 'FA25')
 	]));
 	assert.deepEqual(found.map(line => [line.what, line.term, line.role, line.came]).sort(), [
-		['Panel', 'Spring 2026', 'Speaker', ''], ['Reading group', 'Fall 2025', 'Fellow', '5 of 8 sessions'],
+		['Panel', 'Spring 2026', 'Speaker', ''], ['Reading Group', 'Fall 2025', 'Fellow', '5 of 8 sessions'],
 		['Workshop 1 (Feb 20-22)', 'Spring 2026', 'Organizer', ''], ['Workshop 1 (Oct 2-4)', 'Fall 2026', '', '']
 	]);
 });

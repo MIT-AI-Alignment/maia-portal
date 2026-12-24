@@ -13,6 +13,7 @@ import { CONFIG } from '$lib/config';
 import { eventLink } from '$lib/eventSources';
 import { can, type Audience, type Capability, type PortalEvent, type Role } from '$lib/portal/model';
 import { besidePublic } from '$lib/portal/series';
+import { titleCase } from '$lib/portal/titleCase';
 import { readCalendarEvents } from '$lib/server/calendar';
 import { waitUntil } from './later';
 import { shareNote, sharedNote } from './sharedCopy';
@@ -64,7 +65,7 @@ async function events(fetch: typeof globalThis.fetch, key: string, ics: string, 
 			.map((event): PortalEvent => {
 				const membersOnly = audience === 'everyone' && MEMBERS_ONLY.test(event.title);
 				return {
-					id: key === 'public' ? event.id : `${key}:${event.id}`, title: membersOnly ? event.title.replace(MEMBERS_ONLY, '') : event.title,
+					id: key === 'public' ? event.id : `${key}:${event.id}`, title: titleCase(membersOnly ? event.title.replace(MEMBERS_ONLY, '') : event.title),
 					start: event.start, end: event.end, location: event.location || undefined, url: event.url ?? eventLink(event),
 					audience: membersOnly ? 'members' : audience, source: 'calendar'
 				};

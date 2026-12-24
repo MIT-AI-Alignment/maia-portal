@@ -1,4 +1,5 @@
 <script lang="ts">
+	import '../fonts.css';
 	import '../app.css';
 	import ThemeInitializer from '$lib/components/ThemeInitializer.svelte';
 </script>
@@ -7,7 +8,7 @@
 	<link rel="preconnect" href="https://fonts.googleapis.com" />
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin={'true'} />
 	<link
-		href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@400..800&family=Outfit:wght@200..600&display=swap"
+		href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@400..800&display=swap"
 		rel="stylesheet"
 	/>
 </svelte:head>
