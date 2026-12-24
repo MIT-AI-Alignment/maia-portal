@@ -4,10 +4,11 @@
 	import { confirm } from '$lib/portal/confirm';
 	import { page } from '$app/stores';
 	import { MEETINGS_PER_MONTH, lastMonths, monthRecord, seesMeetings } from '$lib/portal/meetings';
-	import { db, me, signOut, updateProfile } from '$lib/portal/store';
+	import { db, live, me, signOut, updateProfile } from '$lib/portal/store';
 	import { CONTACT, ROLES, isAffiliate, notifiedBy, standing, type Contact, type PortalEvent } from '$lib/portal/model';
 	import { PHONE, WHY_PHONE, phoneFormat } from '$lib/portal/profileFields';
 	import { handbookOpen, insider } from '$lib/portal/opening';
+	import { readOwnHistory } from '$lib/portal/ownHistory';
 	import { SUPPORT_FORM, formsFor } from '$lib/portal/forms';
 	import { EMAIL_CHANGE } from '$lib/portal/portalForms';
 	import { FOLDER_URL, bookUrl } from '$lib/portal/handbook';
@@ -33,6 +34,7 @@
 	let loaded = '';
 	$: if (loaded !== person.id) {
 		loaded = person.id;
+		if ($live) readOwnHistory(person.id);
 		reachAt = { contactEmail: person.contactEmail ?? '', inviteEmail: person.inviteEmail ?? '', phone: phoneFormat(person.phone ?? '') };
 		notify = { email: notifiedBy(person, 'email'), slack: notifiedBy(person, 'slack') };
 	}

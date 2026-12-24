@@ -5,10 +5,11 @@ import { env } from '$env/dynamic/private';
 import { folderTree, listDrive, type Folder, type Get, type Reach } from '../../portal/askDrive.ts';
 import { googleToken } from './googleAccount.ts';
 
+const SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
 export const driveConfigured = () => !!env.DRIVE_SERVICE_ACCOUNT;
 
 async function ask(path: string, params: Record<string, string>) {
-	const { value } = await googleToken(env.DRIVE_SERVICE_ACCOUNT!, 'https://www.googleapis.com/auth/drive.readonly');
+	const { value } = await googleToken(env.DRIVE_SERVICE_ACCOUNT!, SCOPE);
 	const response = await fetch(`https://www.googleapis.com/drive/v3/${path}?${new URLSearchParams(params)}`, { headers: { authorization: `Bearer ${value}` }, signal: AbortSignal.timeout(10000) });
 	if (!response.ok) throw new Error(`Drive ${response.status}: ${(await response.text()).slice(0, 300)}`);
 	return response;
@@ -18,6 +19,17 @@ export const drive: Get = {
 	json: async (path, params) => (await ask(path, params)).json(),
 	text: async (path, params) => (await ask(path, params)).text()
 };
+
+/** A picture in the drive at the width asked for, from Drive's own link to its thumbnail. */
+export async function driveImage(thumbnail: string, width: number) {
+	const link = new URL(thumbnail.replace(/=s\d+$/, `=w${width}`));
+	if (link.protocol !== 'https:' || !link.hostname.endsWith('.googleusercontent.com')) throw new Error(`Not a Drive thumbnail: ${link.hostname}`);
+	const { value } = await googleToken(env.DRIVE_SERVICE_ACCOUNT!, SCOPE);
+	const response = await fetch(link, { headers: { authorization: `Bearer ${value}` }, signal: AbortSignal.timeout(10000) });
+	const type = response.headers.get('content-type') ?? '';
+	if (!response.ok || !type.startsWith('image/')) throw new Error(`Drive thumbnail ${response.status} ${type}`);
+	return { body: await response.arrayBuffer(), type };
+}
 
 let kept: { at: number; folders: Folder[] } | undefined;
 /** The drive's folders, read again after ten minutes. */

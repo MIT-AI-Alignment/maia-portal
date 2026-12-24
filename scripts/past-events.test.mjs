@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
 const compiled = await build({ entryPoints: [fileURLToPath(new URL('../src/lib/portal/pastEvents.ts', import.meta.url))], bundle: true, write: false, format: 'esm', platform: 'node' });
-const { PAST_EVENTS, datesOf, entryDetail, entryOf, partOf, photoLinks, withUnlisted } = await import('data:text/javascript;base64,' + Buffer.from(compiled.outputFiles[0].text).toString('base64'));
+const { PAST_EVENTS, datesOf, entryDetail, entryOf, partOf, photoLinks, shotFiles, withUnlisted } = await import('data:text/javascript;base64,' + Buffer.from(compiled.outputFiles[0].text).toString('base64'));
 
 test('a name finds its event only on its days or in its term', () => {
 	assert.equal(entryOf('Organizer Retreat', { term: 'Spring 2026' }).id, 'retreat-sp26');
@@ -37,4 +37,12 @@ test('an event no calendar has is added to past events, once', () => {
 	assert.deepEqual(retreats([]), ['past:retreat-sp26', 'past:retreat-fa26']);
 	assert.deepEqual(retreats([{ id: 'a', title: 'MAIA Retreat', start: '2026-02-06' }]), ['a', 'past:retreat-fa26']);
 	assert.deepEqual(withUnlisted([]).filter(event => event.audience === 'organizers').length, 2);
+});
+
+test('photos come from the folder of their own event, or one inside it, in the order given', () => {
+	const folders = [{ id: 'y', name: 'MAIA Photos 2026-27' }, { id: 'r', name: 'Organizer Retreat 2026', parent: 'y' }, { id: 'in', name: 'Saturday', parent: 'r' }, { id: 'other', name: 'Something else', parent: 'y' }];
+	const [first, second, third] = PAST_EVENTS.find(entry => entry.id === 'retreat-fa26').shots;
+	const file = (id, name, parent) => ({ id, name, parents: [parent] });
+	const found = shotFiles(folders, [file('2', second, 'in'), file('wrong', third, 'other'), file('1', first, 'r'), file('stranger', 'IMG_0000.JPG', 'r')]);
+	assert.deepEqual(Object.entries(found).map(([id, files]) => [id, files.map(one => one.id)]), [['retreat-fa26', ['1', '2']]]);
 });

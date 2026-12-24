@@ -6,6 +6,7 @@ import { WEEKS, sessionOf } from './aisf.ts';
 import { hours, running } from './activity.ts';
 import { isTeam, onProject, placeLine } from './projects.ts';
 import { oneRoleATerm } from './involvement.ts';
+import { longTerm } from './ownPast.ts';
 
 const SEASON: Record<string, string> = { Spring: 'SP', Summer: 'SU', Fall: 'FA', Winter: 'IAP' };
 /** "Fall 2026" as "FA26", "Winter 2026" as "IAP26", and "FA'26", as older records have it, as "FA26". Anything else is left as it is. */
@@ -77,8 +78,23 @@ export const roleLine = (d: Database, person: Person): { what: string; when: str
 		.filter(item => !/facilitator/i.test(item.what))
 		.map(item => (item.what === 'AISF fellow' ? { ...item, what: 'Fellow' } : item));
 
-/** The projects someone is on or logged work for, most hours first, with their own logbook entries newest first. A live project they are
- * still on goes under this term, any other under the term they last worked on it. Programs and facilitated sessions have entries of their own. */
+const HELD = ['Exec', 'Organizer', 'Member', 'Fellow'];
+/** The role someone held in each term, by its short name: { FA26: 'Organizer', SP27: 'Exec' }. The highest where there were two. */
+export function rolesByTerm(d: Database, person: Person): Record<string, string> {
+	const held: Record<string, string> = {};
+	for (const { what, when } of roleLine(d, person)) if (HELD.includes(what)) for (const term of when.split(', ').filter(Boolean)) held[term] ??= what;
+	return held;
+}
+/** Terms with a role that belong in a history even when nothing else is on record for them. A term still to come is there
+ * for organizers and exec only: someone just accepted as a member learns it from their decision, not from here. */
+export const roleTermsShown = (roles: Record<string, string>): string[] =>
+	Object.keys(roles).filter(term => rank(longTerm(term)) <= rank(TERM.label) || ['Exec', 'Organizer'].includes(roles[term]));
+
+/** Hours of project work are recorded in every term, and history gives them from Spring 2027 on (David, 24 Dec 2026). */
+export const hoursShown = (term: string) => rank(term) >= rank('Spring 2027');
+
+/** The projects someone is on or logged work for, most hours first, once for each term they worked on it, with that term's logbook entries of
+ * theirs newest first. A live project they are on is listed under this term too; one with no work logged that has ended, under the term it was added in. */
 export function ownProjects(d: Pick<Database, 'projects'>, person: Person): (ProjectLine & { live: boolean; log: LogEntry[] })[] {
 	return d.projects.filter(project => (project.status === 'active' || project.status === 'closed') && isTeam(project)).flatMap(project => {
 		const log = project.log.filter(entry => entry.authorId === person.id && !entry.hidden && !entry.id.startsWith('auto:')).sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at));
@@ -86,11 +102,15 @@ export function ownProjects(d: Pick<Database, 'projects'>, person: Person): (Pro
 		const part = on ? placeLine(project, person.id) : log.length ? 'Earlier contributor' : '';
 		if (!part) return [];
 		const live = project.status === 'active' && on;
-		return [{
-			id: project.id, name: project.name, icon: project.icon, live, log,
-			term: live ? TERM.label : termOf(log.find(entry => !entry.status)?.date ?? project.createdAt) || TERM.label,
+		const worked = log.filter(entry => !entry.status).map(entry => termOf(entry.date)).filter(Boolean);
+		const terms = [...new Set([...(live ? [TERM.label] : []), ...worked])];
+		if (!terms.length) terms.push(termOf(project.createdAt) || TERM.label);
+		return terms.map((term, n) => ({
+			id: project.id, name: project.name, icon: project.icon, live: live && !n, term,
+			// Joining and leaving, which have no term of their own to stand in, go with the newest.
+			log: log.filter(entry => { const when = termOf(entry.date); return when === term || (!n && !terms.includes(when)); }),
 			place: `${part}${project.inactiveIds.includes(person.id) ? ', inactive' : ''}${project.status === 'closed' ? ', archived' : ''}`
-		}];
+		}));
 	}).sort((a, b) => hours(b.log) - hours(a.log) || a.name.localeCompare(b.name));
 }
 
