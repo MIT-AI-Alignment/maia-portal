@@ -9,13 +9,14 @@
 	import { slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import HistoryDetail, { type Detail } from '$lib/portal/components/HistoryDetail.svelte';
-	import { db, live, me } from '$lib/portal/store';
+	import { db, me } from '$lib/portal/store';
 	import { TERM, can, standing, type PortalEvent } from '$lib/portal/model';
 	import { hours } from '$lib/portal/activity';
 	import { eventHistory, photoUrl, readEventHistory } from '$lib/portal/eventHistory';
 	import { facilitated, fellowWeeks, hoursShown, ownProjects, pastAisf, rank, roleTermsShown, rolesByTerm, shortTerm, termOf } from '$lib/portal/history';
 	import { MEETINGS_PER_MONTH, isMeeting, lastMonths, monthRecord } from '$lib/portal/meetings';
 	import { insider } from '$lib/portal/opening';
+	import { ownHistory, readOwnHistory } from '$lib/portal/ownHistory';
 	import { longTerm, ownPast, type OwnPast } from '$lib/portal/ownPast';
 	import { datesOf, entryDetail, entryOf, partOf, type PastEntry } from '$lib/portal/pastEvents';
 	import { onProject } from '$lib/portal/projects';
@@ -45,20 +46,9 @@
 	$: marks = self || can(reader.role, 'register');
 	$: calendar = ($page.data.calendar ?? []) as PortalEvent[];
 
-	let past: OwnPast = { lines: [], days: [] };
-	let reading = false, failed = false;
-	onMount(() => {
-		read();
-		if (insider(reader)) readEventHistory();
-	});
-	async function read() {
-		if (!$live) return;
-		[reading, failed] = [true, false];
-		const response = await fetch('/portal/api/history/').catch(() => null);
-		const body = response?.ok ? ((await response.json().catch(() => null)) as (OwnPast & { whole: boolean }) | null) : null;
-		if (body) past = body;
-		[reading, failed] = [false, !body?.whole];
-	}
+	// Asked for by the Account page, so that it is here sooner.
+	$: ({ past, reading, failed } = $ownHistory);
+	onMount(() => { if (insider(reader)) readEventHistory(); });
 
 	$: entries = build($db, person, marks, calendar, past, $eventHistory.photos, broken);
 	function build(d: typeof $db, p: typeof person, seesMarks: boolean, extra: PortalEvent[], before: OwnPast, photos: Record<string, string>, lost: string[]): Entry[] {
@@ -229,7 +219,7 @@
 	}
 </script>
 
-{#if failed}<p class="p-small p-bad" role="alert">Some of your earlier events could not be read. <button type="button" class="p-link" on:click={read}>Try again</button></p>{/if}
+{#if failed}<p class="p-small p-bad" role="alert">Some of your earlier events could not be read. <button type="button" class="p-link" on:click={() => readOwnHistory(reader.id)}>Try again</button></p>{/if}
 {#if reading}<p class="p-small p-muted" role="status">Loading earlier events</p>{/if}
 {#each terms as { term, first, events, last } (term)}
 	<section class="term" aria-label={shortTerm(term) || 'No date'}>
