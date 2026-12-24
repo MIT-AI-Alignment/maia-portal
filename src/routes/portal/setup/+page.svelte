@@ -14,7 +14,7 @@
 	import { SUPPORT_FORM } from '$lib/portal/forms';
 	import { TOPICS, TOPIC_LIST, type Topic } from '$lib/portal/topics';
 	import { seesMeetings } from '$lib/portal/meetings';
-	import { BIO_READ, PHOTO_ASKED, TOPICS_PICKED, afterSetup, ending, roundAsked, roundLater, settingUp, setupRound, setupSteps, stepsCount, stepsLeft, stillNew, type Step } from '$lib/portal/setup';
+	import { BIO_READ, PHOTO_ASKED, TOPICS_PICKED, afterSetup, ending, roundAsked, roundLater, settingUp, setupRound, setupSteps, setupFilled, stepsLeft, stillNew, type Step } from '$lib/portal/setup';
 	import { closing, progress } from '$lib/portal/rounds';
 	import Finished from './Finished.svelte';
 	import ExampleSlack from './ExampleSlack.svelte';
@@ -27,10 +27,12 @@
 	$: person = $me!;
 	$: steps = setupSteps($db, person, data.calendars, undefined, asked, undefined, !!data.portal);
 	$: left = stepsLeft(steps).length;
-	$: count = stepsCount(steps);
 	$: first = person.name.split(/\s+/)[0];
 	$: round = setupRound($db, person);
 	$: far = round && progress($db, person, round);
+	/** How much of About you is filled in, saved or not. */
+	let aboutFilled = 0;
+	$: filled = setupFilled(steps, { about: aboutFilled, forecasts: far ? far.done / far.total : 0 });
 	let forecasting = false;
 	// A link opened here: its row then asks whether it worked.
 	let opened = new Set<string>();
@@ -227,9 +229,8 @@
 				</div>
 			</div>
 			{#if standIn && slackOpen && person.photo}<div class="changing"><ExampleSlack name={person.name} /></div>{/if}
-			<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax={count.total} aria-valuenow={count.done} aria-label="Required steps done">
-				<span class="bar"><i style:width="{(count.done / count.total) * 100}%"></i></span>
-				<span class="p-small p-muted">{count.done} of {count.total} required steps done</span>
+			<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(filled * 100)} aria-label="Setup progress">
+				<i style:width="{filled * 100}%"></i>
 			</div>
 			<ul class="steps" bind:this={list}>
 				{#each steps as step (step.key)}
@@ -250,7 +251,7 @@
 								{:else}<button type="button" class="p-btn small" aria-label="Undo {step.title}" on:click={() => undo(step)}>Undo</button>{/if}
 							</span>
 						{:else if step.key === 'about'}
-							<div class="about"><AboutYou setup bind:this={about} cancel={step.done} on:saved={aboutSaved} on:cancel={() => shut('about')} /></div>
+							<div class="about"><AboutYou setup bind:this={about} bind:filled={aboutFilled} cancel={step.done} on:saved={aboutSaved} on:cancel={() => shut('about')} /></div>
 						{:else if step.key === 'topics'}
 							<form class="write" on:submit|preventDefault={saveTopics}>
 								<div class="topics" role="group" aria-label="Topics">
@@ -303,9 +304,8 @@
 	.brand { display: block; height: 60px; width: auto; max-width: 100%; margin: 0 0 32px -7px; /* the file has a blank edge */ }
 	h1 { margin: 0; font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: clamp(30px, 6vw, 40px); line-height: 1.05; text-wrap: balance; }
 	.hello { display: flex; align-items: center; gap: 16px; }
-	.progress { display: flex; align-items: center; gap: 12px; margin: 16px 0 20px; }
-	.bar { flex: 1; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--maia-ink) 10%, transparent); overflow: hidden; }
-	.bar i { display: block; height: 100%; background: var(--maia-accent); border-radius: 3px; transition: width 300ms ease; }
+	.progress { margin: 16px 0 20px; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--maia-ink) 10%, transparent); overflow: hidden; }
+	.progress i { display: block; height: 100%; background: var(--maia-accent); border-radius: 3px; transition: width 300ms ease; }
 	.steps { list-style: none; margin: 0; padding: 0; border: 1px solid var(--maia-border); border-radius: 10px; background: var(--maia-card); overflow: hidden; }
 	.steps li { display: flex; align-items: center; gap: 12px; padding: 13px 16px; min-height: 58px; }
 	.steps li + li { border-top: 1px solid var(--maia-border); }

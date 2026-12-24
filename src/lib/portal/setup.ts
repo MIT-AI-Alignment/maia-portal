@@ -76,10 +76,11 @@ export function setupSteps(d: Pick<Database, 'questions' | 'forecasts'> & Partia
 /** The steps still holding someone on the setup page. */
 export const stepsLeft = (steps: Step[]) => steps.filter(step => !step.done && !step.optional);
 
-/** How far along someone is, for the line over the steps. Putting a step off changes neither number, so the count never goes down. */
-export function stepsCount(steps: Step[]) {
+/** How far along someone is, from 0 to 1, for the bar over the steps: it is full exactly when nothing holds them any more. Every step has an equal part
+ * of it, and `parts` says how much of a step still open is filled in. One put off counts as full, so the bar never goes back. */
+export function setupFilled(steps: Step[], parts: Record<string, number> = {}) {
 	const counted = steps.filter(step => !step.optional || ['about', 'forecasts'].includes(step.key));
-	return { done: counted.filter(step => step.done).length, total: counted.length };
+	return counted.length ? counted.reduce((sum, step) => sum + (step.done || step.optional ? 1 : parts[step.key] ?? 0), 0) / counted.length : 1;
 }
 
 /** How setup greets someone and what it ends with. `new` members are welcomed and told at the end that they are confirmed as one, someone in their first

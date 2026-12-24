@@ -12,7 +12,7 @@ export function phoneFormat(value: string): string {
 export const PHONE = '(\\(\\d{3}\\) \\d{3}-\\d{4}|\\+[0-9 ]{8,19})';
 
 /** Said under the phone number wherever it is asked for, which is labelled "optional; recommended": who sees it and what for. */
-export const WHY_PHONE = 'MAIA’s organizers and the people who help keep MAIA’s records can see it. It’s only used to reach you quickly.';
+export const WHY_PHONE = 'Only MAIA’s organizers can see it, and they’ll only use it to reach you quickly.';
 
 /** What a bio is asked for with: above the box in setup, and in gray in an empty one on the Account page. */
 export const BIO = 'Share what you’re working on, which parts of AI safety interest you, and a little about yourself outside of that.';

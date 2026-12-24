@@ -18,6 +18,8 @@
 	export let setup = false;
 	/** Shows Cancel, for someone changing what they have saved. */
 	export let cancel = false;
+	/** How much of what is mandatory is filled in, from 0 to 1. Saving it is the last part. */
+	export let filled = 0;
 	const dispatch = createEventDispatcher<{ saved: void; cancel: void }>();
 
 	$: person = $me!;
@@ -46,6 +48,7 @@
 		if (profile.diet.includes(choice)) profile.diet = choice === NO_DIET ? [NO_DIET] : profile.diet.filter(one => one !== NO_DIET);
 		saved = false;
 	}
+	$: filled = [profile.name.trim(), profile.year, courses.length, profile.diet.length, written(profile.bio)].filter(Boolean).length / 6;
 	const must = (answered: unknown) => (answered ? 'done' : 'empty');
 	let saved = false;
 	let timer: ReturnType<typeof setTimeout>;
