@@ -1,4 +1,4 @@
-// What has happened at MAIA, for the feed on home: the calendars this person may see, newest first, PAGE at a time (`?from=` is
+// What has happened at MAIA this calendar year, for the feed on home: the calendars this person may see, newest first, PAGE at a time (`?from=` is
 // how many have been read), with the summary, picture and turnout the public Events page shows for the same event. One
 // with a Partiful or Luma page has that page's cover instead. How many attended is what organizers reported, else how many
 // were checked in here; with neither, how many said on the event's page that they were going, and it is sent as that.
@@ -7,7 +7,7 @@ import { getEventAttendance } from '$lib/eventAttendance';
 import { orientationSummary } from '$lib/eventCollections';
 import { getEventMedia } from '$lib/eventMedia';
 import eventPageMetadata from '$lib/eventPageMetadata.json';
-import { isDeadline, type PastEvent } from '$lib/portal/feed';
+import { isDeadline, thisYear, type PastEvent } from '$lib/portal/feed';
 import { canSee } from '$lib/portal/actions';
 import { isExample, type Audience, type Role } from '$lib/portal/model';
 import { calendarsFor } from '$lib/server/portal/calendars';
@@ -39,7 +39,7 @@ export async function GET({ fetch, cookies, url }) {
 	const { calendar } = await calendarsFor(fetch, person?.role ?? null, true);
 	const now = new Date().toISOString();
 	const from = Math.max(0, Math.floor(Number(url.searchParams.get('from'))) || 0);
-	const all = calendar.filter(event => (event.end ?? event.start) < now && !isDeadline(event.title)).sort((a, b) => b.start.localeCompare(a.start) || a.id.localeCompare(b.id));
+	const all = calendar.filter(event => (event.end ?? event.start) < now && thisYear(event) && !isDeadline(event.title)).sort((a, b) => b.start.localeCompare(a.start) || a.id.localeCompare(b.id));
 	const past = all.slice(from, from + PAGE)
 		.map(event => ({ ...event, kind: 'event' as const, summary: orientationSummary({ ...event, kind: 'event' }) }));
 	const rich = await enrichEventPages(past, fetch, eventPageMetadata, { budgetMs: 3000 });

@@ -25,6 +25,17 @@ test('updates, past events, posts and forecasts are one list, newest first', () 
 	assert.deepEqual(feed.filter(e => e.kind === 'event').map(e => e.event.title), ['Tony Wang'], 'nothing still to come, and no deadlines');
 });
 
+test('events are from this calendar year, in Eastern time, and the rest stays', () => {
+	const party = { id: 'eve', title: 'New year', start: '2027-01-01T03:00:00Z', end: '2027-01-01T04:00:00Z' };
+	const old = { id: 'old', title: 'Last year', start: '2025-12-10' };
+	const at = time => homeFeed(d, by('organizer'), [...past, party, old], true, new Date(time));
+	const titles = feed => feed.filter(e => e.kind === 'event').map(e => e.event.title);
+	assert.deepEqual(titles(at('2027-01-01T04:30:00Z')), ['New year', 'Tony Wang'], 'still December 31 in Boston');
+	assert.deepEqual(titles(at('2027-01-01T05:30:00Z')), []);
+	assert.ok(at('2027-01-01T05:30:00Z').some(e => e.kind === 'update'));
+	assert.deepEqual(titles(at('2027-01-06T12:00:00Z')), ['Later']);
+});
+
 test('posts are left out while the forum is closed to someone', () => {
 	const feed = homeFeed(d, by('member'), past, false, now);
 	assert.ok(!feed.some(e => e.kind === 'post'));

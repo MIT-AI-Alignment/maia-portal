@@ -2,6 +2,7 @@
 // roughly newest first.
 import { pulseFeed } from './pulse.ts';
 import type { FeedItem } from './pulse.ts';
+import { dayKey } from './format.ts';
 import { EVENT_KINDS } from './model.ts';
 import { ROUNDS, inRound, progress, settled, type Round } from './rounds.ts';
 import type { Database, Forecast, Person, PortalEvent, Post, Question } from './model.ts';
@@ -41,6 +42,9 @@ export function withCover(event: PastEvent, page: { image?: string; going?: numb
 /** A deadline on the calendar is not something that happened. */
 export const isDeadline = (title: string) => /\bdeadline\b/i.test(title);
 
+/** The feed goes back to January 1 for events, in Eastern time. The rest of it goes back as far as there is. */
+export const thisYear = (event: Pick<PastEvent, 'start'>, now = new Date()) => dayKey(event.start).slice(0, 4) === dayKey(now).slice(0, 4);
+
 /** Calendar titles start with what sort of event it is: "[Speaker Event] Tony Wang". The feed shows that as a label. */
 export function splitTitle(title: string): { label: string; title: string } {
 	const found = title.match(/^\s*\[([^\]]+)\]\s*(.+)$/);
@@ -61,7 +65,7 @@ export function homeFeed(d: Pick<Database, 'projects' | 'posts' | 'comments' | '
 	const nowIso = now.toISOString();
 	return [
 		...pulseFeed(d.projects, person).map((one): FeedEntry => ({ kind: 'update', id: `update-${one.project.id}-${one.item.due}`, at: one.item.at, ...one })),
-		...past.filter(event => (event.end ?? event.start) < nowIso && !isDeadline(event.title)).map((event): FeedEntry => {
+		...past.filter(event => (event.end ?? event.start) < nowIso && thisYear(event, now) && !isDeadline(event.title)).map((event): FeedEntry => {
 			const { label, title } = splitTitle(event.title);
 			return { kind: 'event', id: `event-${event.id}`, at: event.start, label: event.sort ?? label, event: { ...event, title } };
 		}),
