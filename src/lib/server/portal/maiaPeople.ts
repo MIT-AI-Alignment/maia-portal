@@ -7,8 +7,9 @@
 import { env } from '$env/dynamic/private';
 import { airtableChoices, joinDietary, splitDietary } from '$lib/portal/dietary';
 import { CONTACT, isExample, type Contact } from '$lib/portal/model';
-import { applicantPast, termCode, type HistoryFields, type PastLine } from '$lib/portal/applicantPast';
+import { applicantPast, programName, termCode, type HistoryFields, type PastLine } from '$lib/portal/applicantPast';
 import { studyFields } from '$lib/portal/studies';
+import type { DayAt } from '$lib/portal/ownPast';
 import type { DecisionEmails } from '$lib/portal/memberApps';
 import { sql } from './db';
 
@@ -232,10 +233,10 @@ export async function applicantHistory(email: string, applied: string): Promise<
 	return applicantPast(record, found as HistoryFields[], termCode(applied), new Set(review.map(f => f['Source Key'] ?? ''))).past;
 }
 
-/** The days someone came to organizer coworking, from MAIA People's Attendance table. Empty when no one record has the address. */
-export async function coworkingDays(email: string): Promise<string[]> {
+/** The days someone came to an event or meeting, from MAIA People's Attendance table; AISF sessions are told elsewhere. Empty when no one record has the address. */
+export async function daysAttended(email: string): Promise<DayAt[]> {
 	const maiaId = await maiaIdOf(email);
 	if (!maiaId) return [];
-	const found = await picked('Attendance', `AND({MAIA ID} = ${quote(maiaId)}, {Program} = 'Organizer coworking')`, ['Date']);
-	return found.map(f => f.Date).filter((day): day is string => !!day);
+	const found = await picked('Attendance', `AND({MAIA ID} = ${quote(maiaId)}, {Kind} != 'AISF session')`, ['Program', 'Date', 'Term']);
+	return found.flatMap(f => (f.Program && f.Date ? [{ what: programName(f.Program), when: f.Term ?? termCode(f.Date), day: f.Date }] : []));
 }

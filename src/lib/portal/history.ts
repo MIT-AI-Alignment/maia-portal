@@ -17,7 +17,7 @@ export function termOf(date: string): string {
 	return date.length < 7 || !month ? '' : `${month <= 5 ? 'Spring' : month <= 8 ? 'Summer' : 'Fall'} ${date.slice(0, 4)}`;
 }
 
-const ORDER = ['Spring', 'Summer', 'Fall'];
+const ORDER = ['Winter', 'Spring', 'Summer', 'Fall'];
 export const rank = (term = '') => Number(term.slice(-4)) * 10 + ORDER.indexOf(term.split(' ')[0]);
 
 /** The semesters a project ran in, "FA25, SP26": what its leads typed, else those with work logged or an update written. Empty when

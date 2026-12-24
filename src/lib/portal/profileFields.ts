@@ -14,8 +14,8 @@ export const PHONE = '(\\(\\d{3}\\) \\d{3}-\\d{4}|\\+[0-9 ]{8,19})';
 /** Said under the phone number wherever it is asked for, which is labelled optional but recommended: who sees it and what for. */
 export const WHY_PHONE = 'Only MAIA’s organizers can see it, and they’ll only use it to reach you quickly.';
 
-/** What a bio is asked for with (David's words): above the box in setup, and in gray in an empty one on the Account page. */
-export const BIO = 'What are you currently working on? What are your interests in AI safety? Tell us a bit more about yourself.';
+/** What a bio is asked for with: above the box in setup, and in gray in an empty one on the Account page. */
+export const BIO = 'Share what you’re working on, which parts of AI safety interest you, and a little about yourself outside of that.';
 const STARTS = ["I'm working on", 'I want to learn more about', 'Ask me about', 'Outside of MAIA, I'];
 /** A bio without the template lines older ones may still hold: one left as it is says nothing. */
 export const written = (bio: string) => bio.split('\n').filter(line => !line.trim() || !STARTS.includes(line.trim())).join('\n').trim();

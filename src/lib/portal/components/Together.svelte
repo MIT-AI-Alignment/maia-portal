@@ -3,6 +3,7 @@
 	// you were at. Read when the profile opens. Nothing is shown when there is nothing on record. It comes last on the
 	// panel, so nothing above it moves when it arrives.
 	import { page } from '$app/stores';
+	import Avatar from './Avatar.svelte';
 	import { db, live, me } from '../store';
 	import { shortDay } from '../format';
 	import { timesMet, together, type Shared } from '../together';
@@ -36,7 +37,10 @@
 
 {#if shared.length}
 	<section class="shared">
-		<h3>You and {person.name.split(' ')[0]}</h3>
+		<header>
+			<span class="pair"><Avatar id={$me?.id} name={$me?.name ?? ''} /><Avatar id={person.id} name={person.name} /></span>
+			<h3>You and {person.name.split(' ')[0]}</h3>
+		</header>
 		<div class="terms">
 			{#each terms as term (term)}
 				<section class="term" aria-label={term}>
@@ -68,23 +72,36 @@
 {/if}
 
 <style>
-	.shared { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--maia-border); }
-	h3 { margin: 0 0 2px; font-size: 14px; }
+	/* The foot of the panel in purple, out to its edges (ProfileCard's padding), so that it is not read as more about them.
+	   Its words stay in ink: purple words are links. */
+	.shared {
+		--ground: color-mix(in srgb, var(--maia-accent) 18%, var(--maia-canvas)); --rule: color-mix(in srgb, var(--maia-accent) 45%, transparent);
+		--soft: color-mix(in srgb, var(--maia-ink) 74%, var(--ground)); --foot: calc(20px + var(--safe, 0px));
+		margin: 18px -20px calc(-1 * var(--foot)); padding: 14px 20px var(--foot); background: var(--ground);
+	}
+	:global(.dark) .shared { --ground: color-mix(in srgb, var(--maia-accent) 28%, var(--maia-canvas)); }
+	header { display: flex; align-items: center; gap: 10px; }
+	h3 { margin: 0; font-size: 14px; }
+	.pair { flex: none; display: inline-flex; }
+	/* The first sits on top, as in Faces. */
+	.pair > :global(.p-avatar) { z-index: 1; background: var(--maia-canvas); box-shadow: 0 0 0 2px var(--ground); }
+	.pair > :global(.p-avatar + .p-avatar) { z-index: 0; margin-left: -4px; }
 	p { margin: 12px 0 0; }
 	ul { list-style: none; margin: 0; padding: 0; }
 	.terms { font-size: 13.5px; line-height: 1.45; }
 	/* The term is at the top right, above the dates, and only the first name gives way to it. */
-	.term { padding: 11px 0; border-top: 1px solid var(--maia-border); }
-	.term:first-child { border-top: 0; padding-top: 8px; }
+	.term { padding: 11px 0; border-top: 1px solid var(--rule); }
+	.term:first-child { border-top: 0; padding-top: 10px; }
 	.term:last-child { padding-bottom: 0; }
 	.when { float: right; margin-left: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
 	.term > ul > li + li { margin-top: 11px; }
 	.what { font-weight: 600; overflow-wrap: anywhere; }
-	.note { color: var(--maia-muted); font-size: 12.5px; }
+	.note { color: var(--soft); font-size: 12.5px; }
 	/* Columns that may shrink, so a long title is cut and the dates stay inside the panel. */
 	.items { margin-top: 4px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; font-size: 13px; }
-	.items li { display: flex; justify-content: space-between; gap: 14px; color: var(--maia-muted); }
-	.items .p-cut { min-width: 0; color: color-mix(in srgb, var(--maia-ink) 82%, transparent); }
+	.items li { display: flex; justify-content: space-between; gap: 14px; color: var(--soft); }
+	.items .p-cut { min-width: 0; color: color-mix(in srgb, var(--maia-ink) 90%, transparent); }
 	time { flex: none; font-variant-numeric: tabular-nums; }
-	.more { margin-top: 4px; font-size: 13px; }
+	.more { margin-top: 4px; font-size: 13px; color: var(--maia-ink); }
+	@media (max-width: 640px) { .shared { --safe: env(safe-area-inset-bottom); } }
 </style>
