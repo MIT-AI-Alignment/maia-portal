@@ -10,7 +10,8 @@
 	import { BIO, PHONE, WHY_PHONE, phoneFormat, written } from '$lib/portal/profileFields';
 	import { classOf, plainYear } from '$lib/portal/studies';
 	import { handbookOpen, insider } from '$lib/portal/opening';
-	import { formsFor } from '$lib/portal/forms';
+	import { SUPPORT_FORM, formsFor } from '$lib/portal/forms';
+	import { EMAIL_CHANGE } from '$lib/portal/portalForms';
 	import { FOLDER_URL, bookUrl } from '$lib/portal/handbook';
 	import Select from '$lib/portal/components/Select.svelte';
 	import { oneLine, shortDay } from '$lib/portal/format';
@@ -278,7 +279,7 @@
 		<section class="p-card" id="contact">
 			<header><h2>Contact details</h2></header>
 			<form class="p-pad p-stack" on:submit|preventDefault={saveContact}>
-				<p class="p-small p-muted signin">You sign in with <strong>{person.email}</strong>.</p>
+				<p class="p-small p-muted signin">You sign in with <strong>{person.email}</strong>. <a class="p-link" href="{SUPPORT_FORM}?topic={encodeURIComponent(EMAIL_CHANGE)}">Request a change</a></p>
 				<div class="pair">
 					<label class="p-field"><span>Preferred contact email</span><input class="p-input" type="email" bind:value={reachAt.contactEmail} on:input={() => (contactSaved = false)} placeholder={person.email} autocomplete="email" /></label>
 					<label class="p-field" id="invites" title="Sessions added in the portal send their Google Calendar invitation here."><span>One-time calendar invites go to</span><input class="p-input" type="email" bind:value={reachAt.inviteEmail} on:input={() => (contactSaved = false)} placeholder={person.email} /></label>

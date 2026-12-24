@@ -4,6 +4,7 @@
 	// without sending the rest twice.
 	import { page } from '$app/stores';
 	import { tick } from 'svelte';
+	import { slide } from 'svelte/transition';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import Select from '$lib/portal/components/Select.svelte';
@@ -11,7 +12,7 @@
 	import { dayKey } from '$lib/portal/format';
 	import { OPENS_SOON, formClosed } from '$lib/portal/opening';
 	import { db, me } from '$lib/portal/store';
-	import { asked, FILE_LIMIT, FILES_MOST, fileType, MISSING, mayFill, money, needed, helpable, PORTAL_FORMS, problems, ticked, withProjects, type Answers, type FormField, type PortalForm } from '$lib/portal/portalForms';
+	import { asked, FILE_LIMIT, FILES_MOST, fileType, MISSING, mayFill, money, needed, helpable, PORTAL_FORMS, problems, SUPPORT_TOPICS, ticked, withProjects, type Answers, type FormField, type PortalForm } from '$lib/portal/portalForms';
 
 	type Attached = { key: number; name: string; size: number; blob: Blob; type: string; preview: string; sent: boolean; problem: string };
 
@@ -30,6 +31,9 @@
 	// A project's page links here with that project chosen.
 	const chosen = helpable($db.projects).find(project => project.id === $page.url.searchParams.get('project'));
 	if (chosen && 'projects' in answers) answers.projects = chosen.name;
+	// A link to Portal support can come with its topic picked.
+	const topic = $page.url.searchParams.get('topic') ?? '';
+	if ('request' in answers && SUPPORT_TOPICS.includes(topic)) answers.request = topic;
 	// Hidden from people; see api/form.
 	let site = '';
 	let files: Attached[] = [];
@@ -47,10 +51,13 @@
 	let count = 0;
 
 	const today = dayKey(new Date());
+	const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 	$: address = $me?.contactEmail || $me?.email || '';
 	const size = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
+	/** Marked as left out, and no longer needed now that another question is answered. */
+	const settled = (id: string) => { const field = open?.fields.find(one => one.id === id); return wrong[id] === MISSING && !!field && !needed(field, answers); };
 	/** Takes away the errors an answer settles: its own, and that of a question it can stand in for. */
-	const clear = (field: string) => { if (Object.keys(wrong).length) wrong = Object.fromEntries(Object.entries(wrong).filter(([id]) => id !== field && !open?.fields.find(one => one.id === id)?.or?.includes(field))); };
+	const clear = (field: string) => { if (Object.keys(wrong).length) wrong = Object.fromEntries(Object.entries(wrong).filter(([id]) => id !== field && !settled(id))); };
 
 	/** A large photo made small enough to send; anything the browser cannot draw is left as it is. */
 	async function shrink(file: File, type: string): Promise<{ blob: Blob; type: string; name: string }> {
@@ -203,7 +210,7 @@
 				{#each asked(open, answers, guest) as field (field.id)}
 					{@const error = wrong[field.id]}
 					{#if field.part}<h2>{field.part}</h2>{/if}
-					<div class="p-field" class:half={field.half} class:short={field.type === 'date' || field.type === 'money'} data-must={needed(field, answers) ? '' : undefined} data-missed={error ? '' : undefined}>
+					<div class="p-field" transition:slide={{ duration: calm ? 0 : 180 }} class:half={field.half} class:short={field.type === 'date' || field.type === 'money'} data-must={needed(field, answers) ? '' : undefined} data-missed={error ? '' : undefined}>
 						{#if field.type === 'agree'}
 							<label class="box"><input class="p-check" type="checkbox" checked={answers[field.id] === 'yes'} on:change={event => { answers[field.id] = event.currentTarget.checked ? 'yes' : ''; clear(field.id); }} /><span>{field.label}</span></label>
 						{:else if field.type === 'pick' || field.type === 'date' || field.type === 'files' || field.type === 'switch' || field.type === 'checks'}
