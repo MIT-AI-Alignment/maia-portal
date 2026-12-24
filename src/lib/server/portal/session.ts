@@ -29,9 +29,9 @@ const AS = 'maia_portal_as';
 export const EXAMPLE_ACCOUNTS: Record<string, { name: string; role: string }> = {
 	'example-fellow': { name: 'Example fellow 1', role: 'fellow' },
 	'example-member': { name: 'Example member', role: 'member' },
-	'example-newcomer': { name: 'Alex Example', role: 'member' },
-	'example-returning-member': { name: 'Riley Example', role: 'member' },
-	'example-returning-organizer': { name: 'Morgan Example', role: 'organizer' },
+	'example-newcomer': { name: 'Jane Doe', role: 'member' },
+	'example-returning-member': { name: 'John Doe', role: 'member' },
+	'example-returning-organizer': { name: 'Jane Doe', role: 'organizer' },
 	'example-facilitator': { name: 'Example facilitator 1', role: 'organizer' },
 	'example-exec': { name: 'Example exec', role: 'exec' }
 };

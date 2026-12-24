@@ -219,7 +219,7 @@
 			<div class="hello">
 				{#if person.photo}<span class="face big" class:arrived={landed}><Avatar id={person.id} name={person.name} /></span>{/if}
 				<div>
-					<h1>{end.kind === 'back' ? 'Welcome back' : 'Welcome'} to MAIA, {first}</h1>
+					<h1>{end.kind === 'back' ? 'Welcome back' : 'Welcome'} to MAIA, {first}!</h1>
 					{#if person.photo}
 						<p class="p-small swap" role="status">
 							{#if swapping}<span class="p-muted">Looking for your new photo on Slack…</span>{' '}<button type="button" class="p-link p-small" title="Keep the photo you have" on:click={() => { was = undefined; slackOpen = false; }}>Cancel</button>
