@@ -9,7 +9,7 @@
 	import Select from '$lib/portal/components/Select.svelte';
 	import DateField from '$lib/portal/components/DateField.svelte';
 	import { dayKey } from '$lib/portal/format';
-	import { HELP_SOON, formClosed } from '$lib/portal/opening';
+	import { OPENS_SOON, formClosed } from '$lib/portal/opening';
 	import { db, me } from '$lib/portal/store';
 	import { asked, FILE_LIMIT, FILES_MOST, fileType, MISSING, mayFill, money, needed, helpable, PORTAL_FORMS, problems, ticked, withProjects, type Answers, type FormField, type PortalForm } from '$lib/portal/portalForms';
 
@@ -179,7 +179,7 @@
 	{:else}<a class="p-back" href={guest ? '/portal/login/' : '/portal/account/?tab=forms'}>{guest ? 'Sign in' : 'Forms'}</a>{/if}
 	{#if !open}
 		<div class="p-head"><h1>{form?.title ?? 'No such form'}</h1></div>
-		<p class="p-muted">{form && closed ? (id === 'organizing' ? HELP_SOON : 'This form isn’t open yet.') : form ? 'This form is for members.' : 'There is no form at this address.'}</p>
+		<p class="p-muted">{form && closed ? OPENS_SOON : form ? 'This form is for members.' : 'There is no form at this address.'}</p>
 	{:else if done}
 		<div class="p-head"><h1>{form?.sent}</h1></div>
 		<section class="p-card" aria-live="polite">

@@ -7,7 +7,7 @@
 	import Faces from '$lib/portal/components/Faces.svelte';
 	import { semesters } from '$lib/portal/history';
 	import type { Project } from '$lib/portal/model';
-	import { HELP_SOON, PROJECTS_OPEN } from '$lib/portal/opening';
+	import { OPENS_SOON, PROJECTS_OPEN } from '$lib/portal/opening';
 	import { HELP_WORDS } from '$lib/portal/portalForms';
 	import { helpForm, listsProject } from '$lib/portal/projects';
 	import { db, me } from '$lib/portal/store';
@@ -25,7 +25,7 @@
 	{#if PROJECTS_OPEN}
 		<button type="button" role="tab" aria-selected={briefs} on:click={() => show('briefs')}>Briefs</button>
 	{:else}
-		{#each ['Briefs', 'Updates'] as label}<button type="button" role="tab" aria-selected="false" disabled title="{label} aren't open yet">{label}</button>{/each}
+		{#each ['Briefs', 'Updates'] as label}<button type="button" role="tab" aria-selected="false" disabled title={OPENS_SOON}>{label}</button>{/each}
 	{/if}
 </div>
 
@@ -33,9 +33,9 @@
 	<Briefs />
 {:else}
 	<section class="p-card help" class:closed={!PROJECTS_OPEN} data-tour="help">
-		<div><h2>Want to help with a project?</h2><p>{PROJECTS_OPEN ? HELP_WORDS : HELP_SOON}</p></div>
+		<div><h2>Want to help with a project?</h2><p>{PROJECTS_OPEN ? HELP_WORDS : OPENS_SOON}</p></div>
 		{#if PROJECTS_OPEN}<a class="p-btn primary" href={helpForm()} title="Open the Help with MAIA form">I want to help</a>
-		{:else}<button type="button" class="p-btn" disabled title="Not open yet">I want to help</button>{/if}
+		{:else}<button type="button" class="p-btn" disabled title={OPENS_SOON}>I want to help</button>{/if}
 	</section>
 	{#if projects.length}
 		<ul>

@@ -20,7 +20,7 @@
 	import { SITE } from '$lib/portal/site';
 	import { pastAisf } from '$lib/portal/history';
 	import { SUPPORT_FORM } from '$lib/portal/forms';
-	import { notOpen, notOpenFor } from '$lib/portal/opening';
+	import { OPENS_SOON, notOpen, notOpenFor } from '$lib/portal/opening';
 	import { theme } from '$lib/stores/theme';
 	import { required } from '$lib/portal/required';
 	import { tips } from '$lib/portal/tips';
@@ -373,7 +373,7 @@
 					{#each general as item}
 						{#if item.closed}
 							<!-- No href: a grayed entry that can't be opened. -->
-							<a class="p-closed" class:extra={!item.phone} role="link" aria-disabled="true" title="{item.label} isn't open yet" data-tip-label="{item.label} isn't open yet" data-tip-side="right">
+							<a class="p-closed" class:extra={!item.phone} role="link" aria-disabled="true" title={OPENS_SOON} data-tip-label={item.label} data-tip-side="right">
 								<i class={item.icon} aria-hidden="true"></i><span class="long">{item.label}</span><span class="short">{item.short ?? item.label}</span>
 							</a>
 						{:else}

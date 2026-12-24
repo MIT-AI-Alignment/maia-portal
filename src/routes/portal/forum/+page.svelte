@@ -9,7 +9,7 @@
 	import Who from '$lib/portal/components/Who.svelte';
 	import PostForm from './PostForm.svelte';
 	import Polls from './Polls.svelte';
-	import { MEMBER_QUESTIONS, postsOpen } from '$lib/portal/opening';
+	import { OPENS_SOON, MEMBER_QUESTIONS, postsOpen } from '$lib/portal/opening';
 	import Forecasts from './Forecasts.svelte';
 
 	// Posts: articles members shared, to read and discuss. Polls: questions with a few answers to pick from.
@@ -58,8 +58,8 @@
 	</div>
 
 	<div class="p-tabs" role="tablist">
-		<button role="tab" title={whole ? 'Articles members shared, to read and discuss' : 'Posts aren’t open yet'} disabled={!whole} aria-selected={tab === 'posts'} on:click={() => pick('posts')}>Posts</button>
-		<button role="tab" title={whole ? 'Polls: pick one answer' : 'Polls aren’t open yet'} disabled={!whole} aria-selected={tab === 'polls'} on:click={() => pick('polls')}>Polls</button>
+		<button role="tab" title={whole ? 'Articles members shared, to read and discuss' : OPENS_SOON} disabled={!whole} aria-selected={tab === 'posts'} on:click={() => pick('posts')}>Posts</button>
+		<button role="tab" title={whole ? 'Polls: pick one answer' : OPENS_SOON} disabled={!whole} aria-selected={tab === 'polls'} on:click={() => pick('polls')}>Polls</button>
 		<button role="tab" title="Questions about what will happen, scored on a leaderboard" aria-selected={tab === 'forecasts'} on:click={() => pick('forecasts')}>Forecasts</button>
 	</div>
 
