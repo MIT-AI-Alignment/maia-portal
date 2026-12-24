@@ -1,6 +1,6 @@
 <script lang="ts">
 	// About you: name, studies, dietary restrictions and bio, on the Account page and as a step of setting up.
-	// All of it is mandatory but allergies, so the star is on the heading (`.must`) and not on each field.
+	// All of it is mandatory but allergies and topics; each mandatory field has its own star (required.ts).
 	import { createEventDispatcher, onDestroy } from 'svelte';
 	import { COURSES, YEARS, optionsWith, picksFrom, settleMajors } from '../courses';
 	import { DIETARY, NO_DIET, joinDietary, splitDietary } from '../dietary';
@@ -81,7 +81,7 @@
 	}
 </script>
 
-<form class="p-stack" data-all-required bind:this={form} on:submit|preventDefault={save}>
+<form class="p-stack" bind:this={form} on:submit|preventDefault={save}>
 	<label class="p-field"><span>Name</span><input class="p-input" bind:value={profile.name} on:input={() => (saved = false)} maxlength="80" required /></label>
 	<div class="pair">
 		<div class="p-field" data-must={must(profile.year)}><span>Degree and class year</span>
