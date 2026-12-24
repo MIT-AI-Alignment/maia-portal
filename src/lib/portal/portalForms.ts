@@ -55,9 +55,11 @@ export const ticked = (answer = '') => answer.split('\n').filter(Boolean);
 export const EMAIL_CHANGE = 'Account email change';
 /** Picked already for someone who comes from the sign-in page, or from the email saying an address has no account. */
 export const NO_LOGIN = "Can't log in";
+/** Picked already for someone who comes from setting up their account. */
+export const ONBOARDING = 'Trouble with onboarding';
 /** What someone can ask Portal support for. The choices of the column in Airtable, spelled as they are there. */
 export const SUPPORT_TOPICS = [
-	NO_LOGIN, 'Wrong/missing account information', 'Portal bug report', EMAIL_CHANGE, 'Portal feature request', 'Something else'
+	NO_LOGIN, ONBOARDING, 'Wrong/missing account information', 'Portal bug report', EMAIL_CHANGE, 'Portal feature request', 'Something else'
 ];
 const about = (topic: string) => (answers: Answers) => ticked(answers.request).includes(topic);
 

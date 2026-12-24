@@ -14,6 +14,7 @@
 	import { SUPPORT_FORM } from '$lib/portal/forms';
 	import { TOPICS, TOPIC_LIST, type Topic } from '$lib/portal/topics';
 	import { seesMeetings } from '$lib/portal/meetings';
+	import { ONBOARDING } from '$lib/portal/portalForms';
 	import { BIO_READ, PHOTO_ASKED, TOPICS_PICKED, afterSetup, ending, roundAsked, roundLater, settingUp, setupRound, setupSteps, setupFilled, stepsLeft, stillNew, type Step } from '$lib/portal/setup';
 	import { closing, progress } from '$lib/portal/rounds';
 	import Finished from './Finished.svelte';
@@ -102,6 +103,8 @@
 		shut('topics');
 	}
 
+	// Opens beside this page, so nothing typed here is lost.
+	const HELP = `${SUPPORT_FORM}?topic=${encodeURIComponent(ONBOARDING)}`;
 	const onward = () => goto(afterSetup($page.url.searchParams.get('next')));
 	$: end = ending(person);
 	let finished = false;
@@ -276,7 +279,7 @@
 									{#if standIn}<button type="button" class="p-btn small" class:primary={!opened.has('photo') && !syncing} aria-expanded={slackOpen} title="Opens the example Slack profile" on:click={() => { slackOpen = !slackOpen; open('photo'); }}>{slackOpen ? 'Close Slack' : step.action}</button>
 									{:else}<a class="p-btn small" class:primary={!opened.has('photo') && !syncing} href={step.href} target="_blank" rel="noreferrer" title="Opens Slack. Set the photo in your Slack profile." on:click={() => open('photo')}>{step.action}</a>{/if}
 									<button type="button" class="p-btn small" class:primary={opened.has('photo') && !syncing} disabled={syncing} title="Looks for your photo on Slack now" on:click={sync}>{photo === 'missing' ? 'Check again' : 'I’ve added it'}</button>
-									{#if stuck}<a class="p-btn small" href={SUPPORT_FORM} target="_blank" rel="noreferrer" title="Opens the Portal support form">Get help</a>{/if}
+									{#if stuck}<a class="p-btn small" href={HELP} target="_blank" rel="noreferrer" title="Opens the Portal support form">Get help</a>{/if}
 								</span>
 								{#if standIn && slackOpen}<ExampleSlack name={person.name} />{/if}
 							</div>
@@ -293,6 +296,7 @@
 				{#if data.portal?.viewingAs}<button type="button" class="p-btn quiet" on:click={back}>Back to my account</button>{:else}<button type="button" class="p-btn quiet" on:click={signOut}>Sign out</button>{/if}
 				<button type="button" class="p-btn primary" disabled={left > 0} title={left > 0 ? 'Finish the required steps first' : undefined} on:click={enter}>Finish</button>
 			</div>
+			<a class="help" href={HELP} target="_blank" rel="noreferrer" title="Opens the Portal support form">Trouble with onboarding?</a>
 	</div>
 	{/if}
 </main>
@@ -329,6 +333,8 @@
 	.about { flex: 1 0 100%; min-width: 0; margin-top: 4px; }
 	.go { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; }
 	.go .p-btn { height: 44px; padding: 0 22px; font-size: 15px; }
+	.help { display: block; width: fit-content; margin: 24px auto 0; color: var(--maia-muted); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+	.help:hover { color: inherit; }
 	.changing { display: flex; margin-top: 16px; }
 	.photo { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; min-width: 0; }
 	.says { flex: 1 1 190px; margin: 0; }
