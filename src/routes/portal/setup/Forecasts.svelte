@@ -55,8 +55,9 @@
 	.marks { display: flex; gap: 4px; }
 	.marks button { flex: 1; height: 24px; padding: 0; border: 0; cursor: pointer; background: linear-gradient(var(--maia-border), var(--maia-border)) center / 100% 8px no-repeat; }
 	.marks button.on { background-image: linear-gradient(var(--maia-accent), var(--maia-accent)); }
-	.marks button.now:not(.on) { background-image: linear-gradient(var(--maia-muted), var(--maia-muted)); }
-	.marks button.now, .marks button:hover { background-size: 100% 16px; }
+	/* The one that is open is told apart by colour alone: every bar keeps one height. */
+	.marks button.now { background-image: linear-gradient(var(--maia-ink), var(--maia-ink)); }
+	.marks button:hover:not(.now) { opacity: 0.7; }
 	.how { margin: 14px 0 8px; }
 	.later { justify-self: end; }
 	.on { display: inline-flex; gap: 6px; }

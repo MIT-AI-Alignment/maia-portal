@@ -5,7 +5,7 @@
 //   PORTAL_PEOPLE_TOKEN  a personal access token that can read and write records in MAIA People
 // Without it nothing is sent or read, and the portal keeps what people typed.
 import { env } from '$env/dynamic/private';
-import { airtableChoices, joinDietary, splitDietary } from '$lib/portal/dietary';
+import { airtableChoices, fromPeople, joinDietary, splitDietary } from '$lib/portal/dietary';
 import { CONTACT, isExample, type Contact } from '$lib/portal/model';
 import { applicantPast, programName, termCode, type HistoryFields, type PastLine } from '$lib/portal/applicantPast';
 import { studyFields } from '$lib/portal/studies';
@@ -122,7 +122,7 @@ export function pullDietary(): Promise<void> | undefined {
 			}
 			for (const row of said) {
 				const person = [row.fields.Kerberos?.toLowerCase(), ...addresses(row)].map(key => key && byKey.get(key)).find(Boolean);
-				const line = joinDietary(airtableChoices(row.fields['Dietary Restrictions']), row.fields['Other Dietary Restrictions'] ?? '');
+				const line = fromPeople(joinDietary(airtableChoices(row.fields['Dietary Restrictions']), row.fields['Other Dietary Restrictions'] ?? ''), person ? person.dietary : null);
 				if (person && line && line !== (person.dietary ?? '')) await db`update portal.people set dietary = ${line} where id = ${person.id}`;
 			}
 		} catch (problem) {

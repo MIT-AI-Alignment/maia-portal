@@ -16,6 +16,8 @@ export type Step = {
 	action: string;
 	/** Asked for, but the portal opens without it. */
 	optional?: boolean;
+	/** One of the required steps, put off for later. It holds nobody, and is still counted as not done. */
+	later?: boolean;
 	/** Where the step is done, when that is outside the portal (Slack, Google Calendar). Otherwise the page asks for it itself. */
 	href?: string;
 	/** The notice key that marks it done, for what the portal cannot tell on its own. */
@@ -56,11 +58,17 @@ export function setupSteps(d: Pick<Database, 'questions' | 'forecasts'> & Partia
 	const round = setupRound(d, person, now);
 	if (!round || !(dismissed.has(roundAsked(round)) || stillNew(steps))) return steps;
 	const { done, total } = progress(d, person, round, now)!;
-	return [...steps, { key: 'forecasts', title: `${round.name} forecasts`, done: done >= total, action: done ? 'Continue' : 'Start', optional: dismissed.has(roundLater(round)) }];
+	return [...steps, { key: 'forecasts', title: `${round.name} forecasts`, done: done >= total, action: done ? 'Continue' : 'Start', ...(dismissed.has(roundLater(round)) ? { optional: true, later: done < total } : {}) }];
 }
 
 /** The steps still holding someone on the setup page. */
 export const stepsLeft = (steps: Step[]) => steps.filter(step => !step.done && !step.optional);
+
+/** How far along someone is, for the line over the steps. Putting a step off changes neither number, so the count never goes down. */
+export function stepsCount(steps: Step[]) {
+	const counted = steps.filter(step => !step.optional || step.key === 'forecasts');
+	return { done: counted.filter(step => step.done).length, total: counted.length, later: counted.filter(step => step.later).length };
+}
 
 /** How setup greets someone and what it ends with. `new` members are welcomed and told at the end that they are confirmed as one, someone in their first
  * program at MAIA (`first`) is welcomed, and everyone else is welcomed back. `soon`: active members are also told, until February 2027, to look out for January's announcements. */

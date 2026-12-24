@@ -14,7 +14,7 @@
 	import { SUPPORT_FORM } from '$lib/portal/forms';
 	import { TOPICS, TOPIC_LIST, type Topic } from '$lib/portal/topics';
 	import { seesMeetings } from '$lib/portal/meetings';
-	import { BIO_READ, TOPICS_PICKED, afterSetup, ending, roundAsked, roundLater, settingUp, setupRound, setupSteps, stepsLeft, stillNew, type Step } from '$lib/portal/setup';
+	import { BIO_READ, TOPICS_PICKED, afterSetup, ending, roundAsked, roundLater, settingUp, setupRound, setupSteps, stepsCount, stepsLeft, stillNew, type Step } from '$lib/portal/setup';
 	import { closing, progress } from '$lib/portal/rounds';
 	import Finished from './Finished.svelte';
 	import ExampleSlack from './ExampleSlack.svelte';
@@ -26,9 +26,8 @@
 
 	$: person = $me!;
 	$: steps = setupSteps($db, person, data.calendars, undefined, asked);
-	$: required = steps.filter(step => !step.optional).length;
 	$: left = stepsLeft(steps).length;
-	$: done = required - left;
+	$: count = stepsCount(steps);
 	$: first = person.name.split(/\s+/)[0];
 	$: round = setupRound($db, person);
 	$: far = round && progress($db, person, round);
@@ -235,16 +234,16 @@
 				</div>
 			</div>
 			{#if standIn && slackOpen && person.photo}<div class="changing"><ExampleSlack name={person.name} /></div>{/if}
-			<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax={required} aria-valuenow={done} aria-label="Steps done">
-				<span class="bar"><i style:width="{(done / required) * 100}%"></i></span>
-				<span class="p-small p-muted">{done} of {required} done</span>
+			<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax={count.total} aria-valuenow={count.done} aria-label="Required steps done">
+				<span class="bar"><i style:width="{(count.done / count.total) * 100}%"></i></span>
+				<span class="p-small p-muted">{count.done} of {count.total} required steps done{count.later ? `, ${count.later} left for later` : ''}</span>
 			</div>
 			<ul class="steps" bind:this={list}>
 				{#each steps as step (step.key)}
 					{@const asks = !step.done || editing.has(step.key)}
 					<li data-step={step.key} class:done={!asks} class:ticked={step.done} class:asks class:tall={(['bio', 'phone', 'topics'].includes(step.key) && asks) || (step.key === 'photo' && asks) || (step.key === 'forecasts' && forecasting)}>
 						<span class="tick" aria-hidden="true">{#if step.done}<i class="fa-solid fa-check"></i>{/if}</span>
-						<span class="title">{step.title}{#if ['phone', 'photo'].includes(step.key) && asks}{' '}<span class="p-muted">(optional but recommended)</span>{/if}<span class="sr-only">{step.done ? ', done' : ''}</span>
+						<span class="title">{step.title}{#if ['phone', 'photo'].includes(step.key) && asks}{' '}<span class="p-muted">(optional but recommended)</span>{:else if step.later}{' '}<span class="p-muted">(left for later)</span>{/if}<span class="sr-only">{step.done ? ', done' : ''}</span>
 							{#if step.key === 'bio' && asks}<span class="p-small p-muted note">{BIO}{!step.done && person.bio ? ' You can keep the bio we have for you or write a new one.' : ''}</span>{/if}
 							{#if step.key === 'phone' && asks}<span class="p-small p-muted note">{WHY_PHONE}</span>{/if}
 							{#if step.key === 'topics' && asks}<span class="p-small p-muted note">{seesMeetings(person) ? 'We’ll message you the day before a member meeting on one of these.' : 'Members get a message the day before a meeting on one of these.'}</span>{/if}

@@ -17,7 +17,7 @@
 	import TopicPill from '$lib/portal/components/TopicPill.svelte';
 	import { featureOn } from '$lib/portal/features';
 	import { TOPIC_LIST, type Topic } from '$lib/portal/topics';
-	import { DIETARY, joinDietary, splitDietary } from '$lib/portal/dietary';
+	import { DIETARY, NO_DIET, joinDietary, splitDietary } from '$lib/portal/dietary';
 	import HistoryView from '$lib/portal/components/HistoryView.svelte';
 	import { roleTerms } from '$lib/portal/history';
 	import ThanksView from '$lib/portal/components/ThanksView.svelte';
@@ -54,6 +54,13 @@
 		courses = listed(person.course);
 		interests = [...(person.interests ?? [])];
 	}
+	/** None and a restriction can't both be ticked: the last one ticked stays. */
+	function eat(choice: string) {
+		if (profile.diet.includes(choice)) profile.diet = choice === NO_DIET ? [NO_DIET] : profile.diet.filter(one => one !== NO_DIET);
+		saved = false;
+	}
+	// A year or course from before there was a list is an answer until one from the list replaces it.
+	const must = (answered: unknown) => (answered ? 'done' : 'empty');
 	let saved = false;
 	let timer: ReturnType<typeof setTimeout>;
 	let contactTimer: ReturnType<typeof setTimeout>;
@@ -231,15 +238,15 @@
 			<form class="p-pad p-stack" on:submit|preventDefault={save}>
 				<label class="p-field"><span>Name</span><input class="p-input" bind:value={profile.name} on:input={() => (saved = false)} required /></label>
 				<div class="pair">
-					<div class="p-field"><span>Degree and class year</span>
+					<div class="p-field" data-must={must(profile.year || person.year)}><span>Degree and class year</span>
 						<Select bind:value={profile.year} label="Degree and class year" placeholder={person.year || 'Choose'} options={YEARS.map(year => ({ value: year, label: year }))} on:change={pickYear} />
 					</div>
 					{#if klass}
-						<div class="p-field"><span>Expected graduation</span>
+						<div class="p-field" data-must={must(profile.grad)}><span>Expected graduation</span>
 							<Select bind:value={profile.grad} label="Expected graduation" options={GRAD_OPTIONS} on:change={() => (saved = false)} />
 						</div>
 					{/if}
-					<div class="p-field" class:wide={klass}><span>Course <span class="p-muted">(pick two for a double major)</span></span>
+					<div class="p-field" class:wide={klass} data-must={must(courses.length || (person.course && !listed(person.course).length))}><span>Course <span class="p-muted">(pick two for a double major)</span></span>
 						<Select multiple searchable bind:value={courses} label="Course" placeholder={person.course || 'Choose your course'} options={COURSE_OPTIONS} on:change={() => { courses = settleMajors(courses); saved = false; }} />
 					</div>
 				</div>
@@ -249,16 +256,16 @@
 					<div class="topics">{#each TOPIC_LIST as topic (topic)}<TopicPill {topic} on={interests.includes(topic)} on:click={() => pick(topic)} />{/each}</div>
 				</div>
 				{/if}
-				<div class="p-field diet" role="group" aria-labelledby="diet">
+				<div class="p-field diet" role="group" aria-labelledby="diet" data-must={must(profile.diet.length)}>
 					<span id="diet">Dietary restrictions</span>
 					<div class="diets">
-						{#each DIETARY as choice}
-							<label><input class="p-check" type="checkbox" value={choice} bind:group={profile.diet} on:change={() => (saved = false)} />{choice}</label>
+						{#each [NO_DIET, ...DIETARY] as choice}
+							<label><input class="p-check" type="checkbox" value={choice} bind:group={profile.diet} on:change={() => eat(choice)} />{choice}</label>
 						{/each}
 					</div>
 				</div>
 				<label class="p-field"><span>Allergies or anything else</span><input class="p-input" type="text" bind:value={profile.dietOther} on:input={() => (saved = false)} maxlength="180" /></label>
-				<label class="p-field"><span>Bio</span><textarea class="p-input" rows="4" bind:value={profile.bio} on:keydown={event => event.key === 'Enter' && event.preventDefault()} on:input={() => { profile.bio = profile.bio.replace(/\s*\n\s*/g, ' '); saved = false; }} maxlength="500" placeholder={BIO}></textarea></label>
+				<label class="p-field"><span>Bio</span><textarea class="p-input" rows="4" bind:value={profile.bio} on:keydown={event => event.key === 'Enter' && event.preventDefault()} on:input={() => { profile.bio = profile.bio.replace(/\s*\n\s*/g, ' '); saved = false; }} maxlength="500" placeholder={BIO} required></textarea></label>
 				{#if courses.length}<p class="p-small p-muted chosen">{courses.map(code => (COURSES[code] === code ? code : `${code} ${COURSES[code]}`)).join(', ')}</p>{/if}
 				<div class="save">
 					<button title="Save your profile" class="p-btn primary" class:done={saved} type="submit" disabled={saved}>
@@ -309,7 +316,8 @@
 	.handbook .open { color: var(--maia-accent); white-space: nowrap; }
 	.handbook:hover, .handbook:focus-visible { border-color: var(--maia-accent); }
 	@media (max-width: 480px) { .handbook .p-muted { display: none; } .handbook { justify-content: space-between; } }
-	.forms { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+	.forms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+	@media (max-width: 640px) { .forms { grid-template-columns: minmax(0, 1fr); } }
 	.formcard h3 { font-size: 16px; margin: 0; }
 	.diets { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 4px 16px; }
 	.diets label { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font-size: 14px; cursor: pointer; }
