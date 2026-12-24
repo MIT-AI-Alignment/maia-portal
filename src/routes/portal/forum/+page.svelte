@@ -6,6 +6,7 @@
 	import { can } from '$lib/portal/model';
 	import { ago } from '$lib/portal/format';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
+	import Heart from '$lib/portal/components/Heart.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import PostForm from './PostForm.svelte';
 	import Polls from './Polls.svelte';
@@ -86,6 +87,8 @@
 					<div class="meta p-small p-muted">
 						<span>{#if item.post.byline}{item.post.byline}, shared by {/if}<Who id={author?.id} />,</span>
 						{item.comments} {item.comments === 1 ? 'comment' : 'comments'}, {item.marks} {item.marks === 1 ? 'highlight' : 'highlights'}, active {ago(item.latest)}
+						<!-- The same hearts as on the post in Home's feed. -->
+						<Heart on="post:{item.post.id}" />
 					</div>
 				</div>
 			</li>

@@ -7,6 +7,7 @@
 	import { REACTIONS, REACTION_HELP, REACTION_ICONS, REACTION_LIST, editsPost, type Annotation, type ReactionKey } from '$lib/portal/model';
 	import { ago, shortDay } from '$lib/portal/format';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
+	import Heart from '$lib/portal/components/Heart.svelte';
 	import RoleTag from '$lib/portal/components/RoleTag.svelte';
 	import PostForm from '../PostForm.svelte';
 	import CommentThread from '$lib/portal/components/CommentThread.svelte';
@@ -160,6 +161,7 @@
 					<a class="p-link p-small" href={post.source.url} target="_blank" rel="noopener">Original: {post.source.label}</a>
 					{#if post.source.date}<span class="p-muted p-small">Published {shortDay(post.source.date)}</span>{/if}
 				{/if}
+				<Heart on="post:{post.id}" />
 				{#if editsPost(post, $me)}<button title="Change this post's title, link or text" type="button" class="p-btn small" on:click={() => (editing = true)}>Edit</button>{/if}
 			</div>
 		</header>
