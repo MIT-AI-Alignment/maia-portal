@@ -26,9 +26,9 @@ const rowsOf = (count, size = 10) => new Map(Array.from({ length: count }, (_, i
 
 test('a shared copy comes back whole, unreadable without the secret, and not in place of another table', async () => {
 	const cache = fakeCache(), rows = rowsOf(50);
-	sharedCopies('secret', cache).set('people', rows);
+	sharedCopies('secret', cache).set('people', { stamp: 's', rows });
 	await saved(cache, 'people');
-	assert.deepEqual(await sharedCopies('secret', cache).get('people'), rows);
+	assert.deepEqual(await sharedCopies('secret', cache).get('people'), { stamp: 's', rows });
 	assert.ok(!JSON.stringify([...cache.kept]).includes('é'));
 	const { error } = console;
 	console.error = () => {};
@@ -45,11 +45,11 @@ test('a copy over the size limit of one entry is kept in pieces', async () => {
 	const cache = fakeCache();
 	const noise = () => Buffer.from(crypto.getRandomValues(new Uint8Array(60_000))).toString('base64');
 	const rows = new Map(Array.from({ length: 40 }, (_, i) => [`h${i}`, { seq: i, json: JSON.stringify(noise()) }]));
-	sharedCopies('secret', cache).set('big', rows);
+	sharedCopies('secret', cache).set('big', { stamp: 's', rows });
 	await saved(cache, 'big');
 	assert.ok(cache.kept.size > 1);
 	for (const value of cache.kept.values()) assert.ok(JSON.stringify(value).length < 2_000_000);
-	assert.deepEqual(await sharedCopies('secret', cache).get('big'), rows);
+	assert.deepEqual(await sharedCopies('secret', cache).get('big'), { stamp: 's', rows });
 });
 
 let sql, sent = 0;
@@ -84,12 +84,13 @@ test('every kind of change is seen, by hand or not, and only changed rows are se
 		assert.equal(rows.get('empty').size, 0);
 		assert.ok(sent <= most, `${what}: ${sent} rows sent`);
 	};
-	await check(201, 'first');
+	await check(202, 'first');
 	await check(0, 'nothing changed');
 	await sql`update held_test.items set n = 0.1 + 0.2 where id = 'i7'`;
 	await check(3, 'changed');
 	await sql`update held_test.items set n = n`;
-	await check(0, 'written again unchanged');
+	await check(1, 'written again unchanged');
+	await check(0, 'checked again after that');
 	await sql`delete from held_test.items where id in ('i8', 'i9')`;
 	await check(3, 'deleted');
 	await sql`insert into held_test.items (id) values ('new')`;
@@ -97,10 +98,15 @@ test('every kind of change is seen, by hand or not, and only changed rows are se
 	await sql`alter table held_test.items add column more text`;
 	await sql`update held_test.items set more = 'm' where id = 'i1'`;
 	await check(400, 'a new column');
+	// Postgres adds this without writing the rows again.
+	await sql`alter table held_test.items add column filled text default 'yes'`;
+	await check(400, 'a new column with a default');
 	await sql`truncate held_test.items`;
 	await check(400, 'emptied');
 	await sql`insert into held_test.items (id, n) select 'i' || g, g from generate_series(1, 100) g`;
 	await check(101, 'filled again');
+	await sql`vacuum full held_test.items`;
+	await check(1, 'stored again elsewhere');
 });
 
 test('what a transaction read before it was undone does not stay', withDatabase, async () => {
@@ -121,7 +127,17 @@ test('a new server starts from the shared copy, and an old copy is brought up to
 	sent = 0;
 	const rows = await reader(sharedCopies('secret', cache))(counting(sql), sources, false);
 	assert.deepEqual(list(rows), await plain(sql));
-	assert.ok(sent <= 3, `${sent} rows sent`);
+	assert.ok(sent <= 4, `${sent} rows sent`);
+});
+
+test('a source that is not a table is read again only when it changes', withDatabase, async () => {
+	const read = reader(), ids = { ids: '(select id, 0 as _seq from held_test.items)' };
+	const count = async () => { sent = 0; const rows = await read(counting(sql), ids, false); return [rows.get('ids').size, sent]; };
+	const [size] = await count();
+	assert.deepEqual(await count(), [size, 0]);
+	await sql`insert into held_test.items (id) values ('one more')`;
+	assert.deepEqual(await count(), [size + 1, 2]);
+	await sql`delete from held_test.items where id = 'one more'`;
 });
 
 test('requests that arrive together, in and out of transactions, all finish with the right rows', withDatabase, async () => {

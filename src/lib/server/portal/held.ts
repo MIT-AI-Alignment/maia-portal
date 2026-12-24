@@ -1,27 +1,35 @@
 // Reads tables without fetching what this server already holds. Supabase bills for data sent out of the
 // database, and the whole portal is about 4 MB (December 2026), so reading it for every request used 82 GB in
-// twenty days. Here the database works out a hash of each row and is asked only for the rows that are new or
-// changed: a check that finds nothing different is a few hundred bytes. Nothing is ever answered from memory
-// without that check, so a change made by another server or by hand in the SQL Editor is always seen.
+// twenty days. Nothing is ever answered from memory without asking the database first, so a change made by
+// another server or by hand in the SQL Editor is always seen. It is asked in two steps:
+// 1. A stamp of each table, made from where its rows are kept and which transaction wrote them (Postgres's ctid
+//    and xmin) and from its columns. Postgres never changes a row in place, so the same stamp means the same
+//    rows. This does not read what is in the rows: hashing all of them took 150 ms on the hosted database, for
+//    every open tab every 15 seconds.
+// 2. Only for a table whose stamp differs, a hash of each row, and the rows that are new or changed.
 //
 // A server that has just started holds nothing, and Vercel starts them often. It begins from a copy other
 // servers left (sharedCopy.ts), which goes through the same check, so an old copy costs a little and is never wrong.
-import { createHash } from 'node:crypto';
 import type postgres from 'postgres';
 
 type Sql = postgres.Sql | postgres.TransactionSql;
 /** A row's hash, and the row as JSON with its place in the table's order. */
 export type Rows = Map<string, { seq: number; json: string }>;
-type Held = { rows: Rows; stamp: string; unsaved: number };
+/** A table's rows, and the stamp it had just before they were read. */
+export type Copy = { rows: Rows; stamp: string };
+type Held = Copy & { unsaved: number };
 /** What to read, by name: anything that can follow `from`, with a `_seq` column that gives the order. Rows must differ. */
 export type Sources = Record<string, string>;
 export type Copies = {
-	get(name: string): Promise<Rows | undefined>;
-	set(name: string, rows: Rows): void;
+	get(name: string): Promise<Copy | undefined>;
+	set(name: string, copy: Copy): void;
 };
 
-/** The same sum the database makes over a table's rows, whatever order they are in. */
-const stampOf = (rows: Rows) => createHash('md5').update([...rows.keys()].sort().join('')).digest('hex');
+/** The stamp of a source, as SQL. One that is not simply a table is stamped with the hashes of its rows. */
+const stampSql = (source: string) => /^[\w."]+$/.test(source)
+	? `md5((select coalesce(string_agg(whole.ctid::text || whole.xmin::text, ',' order by whole.ctid), '') from ${source} whole)
+		|| (select string_agg(attnum || ':' || xmin::text, ',' order by attnum) from pg_attribute where attrelid = '${source.replace(/'/g, "''")}'::regclass and attnum > 0))`
+	: `(select md5(coalesce(string_agg(h, '' order by h collate "C"), '')) from (select md5(whole::text) as h from ${source} whole) x)`;
 const sizeOf = (rows: Rows) => [...rows.values()].reduce((sum, row) => sum + row.json.length, 0);
 
 export function reader(copies?: Copies) {
@@ -29,23 +37,20 @@ export function reader(copies?: Copies) {
 	let starting: Promise<unknown> | undefined;
 
 	async function begin(name: string): Promise<Held> {
-		const rows = (await copies?.get(name)) ?? new Map();
-		return { rows, stamp: stampOf(rows), unsaved: 0 };
+		return { rows: new Map(), stamp: '', ...(await copies?.get(name)), unsaved: 0 };
 	}
 
 	async function check(tx: Sql, sources: Sources): Promise<Map<string, Rows>> {
 		const names = Object.keys(sources);
 		if (!names.length) return new Map();
 		const now = new Map(await Promise.all(names.map(async name => [name, held.get(name) ?? (await begin(name))] as const)));
-		const stamps = names.map((name, index) => `
-			select ${index} as n, md5(coalesce(string_agg(h, '' order by h collate "C"), '')) as s
-			from (select md5(whole::text) as h from ${sources[name]} whole) x`).join(' union all ');
-		const differ = await tx.unsafe<{ n: number }[]>(
-			`select n from (${stamps}) y where s is distinct from ($1::text::jsonb ->> n)`,
+		const stamps = names.map((name, index) => `select ${index} as n, ${stampSql(sources[name])} as s`).join(' union all ');
+		const differ = await tx.unsafe<{ n: number; s: string }[]>(
+			`select n, s from (${stamps}) y where s is distinct from ($1::text::jsonb ->> n)`,
 			[JSON.stringify(names.map(name => now.get(name)!.stamp))]
 		);
 		const read: [string, number][] = [];
-		await Promise.all(differ.map(async ({ n }) => {
+		await Promise.all(differ.map(async ({ n, s: stamp }) => {
 			const name = names[n];
 			const before = now.get(name)!;
 			// New rows whole, and the hashes of rows that are gone. A changed row is one of each.
@@ -65,11 +70,12 @@ export function reader(copies?: Copies) {
 				rows.set(h, { seq: Number(seq), json: doc });
 				got += doc.length;
 			}
-			const after = { rows, stamp: stampOf(rows), unsaved: before.unsaved + got };
+			// The stamp is from before the rows were read. If they changed in between, the next check finds it differs.
+			const after = { rows, stamp, unsaved: before.unsaved + got };
 			// The copy for other servers is renewed once it is a fiftieth out of date, not for every change.
 			if (copies && after.unsaved > sizeOf(rows) / 50) {
 				after.unsaved = 0;
-				copies.set(name, rows);
+				copies.set(name, { rows, stamp });
 			}
 			now.set(name, after);
 			read.push([name, got]);

@@ -8,6 +8,8 @@ import { sessionPerson } from '$lib/server/portal/session';
 import { alert, markQuiet, runAtlas } from '$lib/server/portal/atlas';
 import { syncDocs } from '$lib/server/portal/projectDocs';
 import { postSets } from '$lib/server/portal/updatesChannel';
+import { calendarsFor } from '$lib/server/portal/calendars';
+import { slackChannels } from '$lib/server/portal/slack';
 import { syncPhotos } from '$lib/server/portal/photos';
 import { can, isExample, type Role } from '$lib/portal/model';
 
@@ -25,6 +27,8 @@ export async function GET({ request, cookies }) {
 		const preview = await runAtlas({ send: false });
 		return json(preview, { headers: { 'cache-control': 'no-store' } });
 	}
+	// Keeps the shared copies of the calendars and Slack's channels fresh, so no visit waits for Google or Slack (sharedCopy.ts).
+	await Promise.all([calendarsFor(fetch, 'exec'), slackChannels()]).catch(problem => console.error('The calendars and channels were not read', problem));
 	// The job also brings profile photos in from Slack, so that does not wait for a visit.
 	await syncPhotos();
 	await markQuiet().catch(problem => console.error('Marking quiet people inactive failed', problem));

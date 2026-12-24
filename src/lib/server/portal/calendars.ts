@@ -15,6 +15,7 @@ import { can, type Audience, type Capability, type PortalEvent, type Role } from
 import { besidePublic } from '$lib/portal/series';
 import { readCalendarEvents } from '$lib/server/calendar';
 import { waitUntil } from './later';
+import { shareNote, sharedNote } from './sharedCopy';
 
 export type CalendarLink = { key: string; name: string; who: string; addUrl: string; shown: boolean };
 
@@ -33,10 +34,15 @@ const fetching = new Set<string>();
 
 /** A calendar's events, past ones included. The last good copy is kept when Google cannot be reached. */
 async function events(fetch: typeof globalThis.fetch, key: string, ics: string, audience: Audience, now = false): Promise<{ events: PortalEvent[]; failed: boolean }> {
+	// A server that has just started begins from the copy another one read (sharedCopy.ts).
+	if (!now && !cache.has(key)) {
+		const found = await sharedNote<PortalEvent[]>(`calendar-${key}`);
+		if (found && !cache.has(key)) cache.set(key, { at: found.at, events: found.value });
+	}
 	const held = cache.get(key);
 	if (held && Date.now() - held.at < TTL) return { events: held.events, failed: false };
 	// A copy that has gone stale is still shown straight away, and fetched afresh for the
-	// next visit, so only the very first visit ever waits on Google.
+	// next visit, so only a visit with no copy at all waits on Google.
 	if (held) {
 		if (!fetching.has(key)) {
 			fetching.add(key);
@@ -45,7 +51,7 @@ async function events(fetch: typeof globalThis.fetch, key: string, ics: string, 
 		if (!now) return { events: held.events, failed: false };
 	}
 	if (!now) {
-		// The very first visit waits on Google for three seconds at most. The fetch carries on after that and
+		// That visit waits on Google for three seconds at most. The fetch carries on after that and
 		// fills the copy for the next visit; until then the page says a calendar could not be loaded.
 		const fresh = events(fetch, key, ics, audience, true);
 		waitUntil(fresh);
@@ -64,6 +70,7 @@ async function events(fetch: typeof globalThis.fetch, key: string, ics: string, 
 				};
 			});
 		cache.set(key, { at: Date.now(), events: read });
+		shareNote(`calendar-${key}`, Date.now(), read);
 		return { events: read, failed: false };
 	} catch (error) {
 		console.error(`Portal calendar "${key}" unavailable`, error instanceof Error ? error.message : error);

@@ -25,5 +25,12 @@ export const handle: Handle = async ({ event, resolve }) => {
     return Response.json({ message: WRITE_REFUSED }, { status: 403 });
   if (crossSiteForm(event.request, event.url) && event.url.pathname.replace(/\/$/, '') !== '/portal/api/slack')
     return new Response(`Cross-site ${event.request.method} form submissions are forbidden`, { status: 403 });
-  return resolve(event);
+  const response = await resolve(event);
+  // Every page of the portal is the same empty shell for everyone (`ssr = false` in its +layout.ts); what it shows comes
+  // after, in __data.json. So Vercel's CDN may keep the shell until the next deployment, and no function has to start for it.
+  // Browsers are not told to keep it. A response of any other kind, or one that sets a cookie, is left alone.
+  if (event.request.method === 'GET' && event.route.id?.startsWith('/portal') && !event.isDataRequest && response.status === 200
+    && response.headers.get('x-sveltekit-page') && !response.headers.has('set-cookie'))
+    response.headers.set('vercel-cdn-cache-control', 'max-age=31536000');
+  return response;
 };
