@@ -163,7 +163,7 @@
 				<div class="pair">
 					<label class="p-field"><span>Preferred contact email</span><input class="p-input" type="email" bind:value={reachAt.contactEmail} on:input={() => (contactSaved = false)} placeholder={person.email} autocomplete="email" /></label>
 					<label class="p-field" id="invites" title="Sessions added in the portal send their Google Calendar invitation here."><span>One-time calendar invites go to</span><input class="p-input" type="email" bind:value={reachAt.inviteEmail} on:input={() => (contactSaved = false)} placeholder={person.email} /></label>
-					<label class="p-field"><span>Phone number <span class="p-muted">(optional but recommended)</span></span><input class="p-input" type="tel" inputmode="tel" value={reachAt.phone} on:input={typePhone} autocomplete="tel" pattern={PHONE} /><small class="p-small p-muted">{WHY_PHONE}</small></label>
+					<label class="p-field"><span>Phone number <span class="p-muted">(recommended)</span></span><input class="p-input" type="tel" inputmode="tel" value={reachAt.phone} on:input={typePhone} autocomplete="tel" pattern={PHONE} /><small class="p-small p-muted">{WHY_PHONE}</small></label>
 					<div class="p-field" role="group" aria-labelledby="notify">
 						<span id="notify">Notifications</span>
 						<div class="checks">
