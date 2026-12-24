@@ -13,6 +13,7 @@ import { isExample } from '$lib/portal/model';
 import { emailsStrangers, maySignIn } from '$lib/server/portal/gate';
 import { noAccountEmail } from '$lib/server/portal/noAccountEmail';
 import { SUPPORT_FORM } from '$lib/portal/forms';
+import { NO_LOGIN } from '$lib/portal/portalForms';
 import { signInEmail } from '$lib/server/portal/signInEmail';
 
 const MINUTES = 15;
@@ -63,6 +64,7 @@ export async function POST({ request, url }) {
 async function noAccount(address: string, url: URL) {
 	if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address)) return;
 	const form = new URL(SUPPORT_FORM, url);
+	form.searchParams.set('topic', NO_LOGIN);
 	// After the #, which browsers keep to themselves, so the address is not in any server's log.
 	form.hash = `email=${encodeURIComponent(address)}`;
 	if (!env.RESEND_API_KEY || !env.PORTAL_MAIL_FROM || !emailsStrangers()) {

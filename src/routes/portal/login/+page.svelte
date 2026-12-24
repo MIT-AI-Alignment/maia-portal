@@ -11,6 +11,7 @@
 	import CodeBoxes from '$lib/portal/components/CodeBoxes.svelte';
 	import { googleInApp, inApp } from '$lib/portal/native';
 	import { SUPPORT_FORM } from '$lib/portal/forms';
+	import { NO_LOGIN } from '$lib/portal/portalForms';
 
 	const PROBLEMS: Record<string, string> = {
 		google: 'Google sign-in did not finish. Try again.',
@@ -119,7 +120,9 @@
 		<div class="p-card p-pad p-stack">
 			<div>
 				<h1>MAIA portal</h1>
-				<p class="p-muted">We send you a 6-digit code{server.codeBy && !choice ? ` by ${server.codeBy}` : ''} once. After that you stay signed in on this browser.</p>
+				{#if !sent}
+					<p class="p-muted">Use the same email you've used elsewhere with MAIA. We'll send you a 6-digit code{server.google ? ', or you can sign in with Google' : ''}.</p>
+				{/if}
 			</div>
 			{#if problem}<p class="p-error" role="alert">{problem}</p>{/if}
 			{#if sent}
@@ -137,7 +140,7 @@
 			{:else}
 				<form class="p-stack" on:submit|preventDefault={sendLink}>
 					<label class="p-field">
-						<span>Email MAIA has for you</span>
+						<span>Email</span>
 						<input class="p-input" type="email" bind:value={email} autocomplete="email" required />
 					</label>
 					{#if choice}
@@ -153,14 +156,14 @@
 					<button title="We send a 6-digit code that signs you in. You do not need a password." class="p-btn primary" type="submit">Send sign-in code</button>
 				</form>
 				{#if server.google}
-					<a title="Sign in with the Google account for the email MAIA has for you, such as your MIT account" class="p-btn" href="/portal/auth/google" data-sveltekit-reload on:click={event => { if (inApp()) { event.preventDefault(); googleInApp(); } }}>
+					<a title="Sign in with the Google account for the email you use with MAIA" class="p-btn" href="/portal/auth/google" data-sveltekit-reload on:click={event => { if (inApp()) { event.preventDefault(); googleInApp(); } }}>
 						<i class="fa-brands fa-google" aria-hidden="true"></i>Sign in with Google
 					</a>
 				{/if}
 			{/if}
 		</div>
 
-		<a class="help" href={SUPPORT_FORM}>Can't sign in?</a>
+		<a class="help" href="{SUPPORT_FORM}?topic={encodeURIComponent(NO_LOGIN)}{email.trim() ? `#email=${encodeURIComponent(email.trim())}` : ''}">Can't sign in?</a>
 
 		{#if server.devPeople}
 			<div class="examples">
@@ -186,10 +189,10 @@
 		<form class="p-card p-pad p-stack" on:submit|preventDefault={submit}>
 			<div>
 				<h1>MAIA portal</h1>
-				<p class="p-muted">Sign in with your MIT email.</p>
+				<p class="p-muted">Use the same email you've used elsewhere with MAIA.</p>
 			</div>
 			<label class="p-field">
-				<span>MIT email</span>
+				<span>Email</span>
 				<input class="p-input" type="email" bind:value={email} autocomplete="email" required />
 			</label>
 			{#if isNew}

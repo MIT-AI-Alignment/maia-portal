@@ -53,11 +53,13 @@ export const ticked = (answer = '') => answer.split('\n').filter(Boolean);
 
 /** The topic picked already for someone who comes from their sign-in address on Account. */
 export const EMAIL_CHANGE = 'Account email change';
+/** Picked already for someone who comes from the sign-in page, or from the email saying an address has no account. */
+export const NO_LOGIN = "Can't log in";
 /** What someone can ask Portal support for. The choices of the column in Airtable, spelled as they are there. */
 export const SUPPORT_TOPICS = [
-	'Wrong/missing account information', 'Portal bug report', EMAIL_CHANGE, 'Portal feature request', 'Something else'
+	NO_LOGIN, 'Wrong/missing account information', 'Portal bug report', EMAIL_CHANGE, 'Portal feature request', 'Something else'
 ];
-const changesEmail = (answers: Answers) => ticked(answers.request).includes(EMAIL_CHANGE);
+const about = (topic: string) => (answers: Answers) => ticked(answers.request).includes(topic);
 
 // The spring check-in asks the rest only of members who are staying.
 export const STAYING = ['Yes', 'Taking the semester off', 'Leaving MAIA'];
@@ -207,7 +209,9 @@ export const PORTAL_FORMS: Record<string, PortalForm> = {
 			{ id: 'name', label: 'Name', type: 'line', guest: true, half: true },
 			{ id: 'email', label: 'Email', type: 'email', guest: true, half: true },
 			{ id: 'request', label: 'What you need help with', type: 'checks', options: SUPPORT_TOPICS },
-			{ id: 'newEmail', label: 'New sign-in email', type: 'email', when: changesEmail },
+			// Not always the address to answer at, which someone signed out gives above.
+			{ id: 'loginEmail', label: "Email you're logging in with", type: 'email', when: about(NO_LOGIN) },
+			{ id: 'newEmail', label: 'New sign-in email', type: 'email', when: about(EMAIL_CHANGE) },
 			// The new address says it all when that is the only thing asked for.
 			{ id: 'details', label: 'Details', type: 'text', spare: answers => answers.request === EMAIL_CHANGE },
 			{ id: 'screenshot', label: 'Screenshots', type: 'files', optional: true, recommended: true }

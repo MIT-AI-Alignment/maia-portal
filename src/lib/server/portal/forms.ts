@@ -90,7 +90,7 @@ const TABLES: Record<string, Table> = {
 	support: {
 		table: 'tblLe6zTPDwPW3oS1', name: 'fldUpwhNBa4k4bC17', email: 'fldK7QQshPDBQDzhI', maiaId: 'fldWDs1vTgRF2wFSR', preset: { fld8BkYU04H47N0BN: 'New' },
 		// Airtable refuses a row with a choice the request column doesn't have: add it there first.
-		fields: { request: 'fld8j9ZblwaPEhzod', newEmail: 'fldB6nkPYqsJdlxAq', details: 'fldsZjdc2cjhFkizQ', screenshot: 'fld6L8scwi0oj4Bdj' },
+		fields: { request: 'fld8j9ZblwaPEhzod', loginEmail: 'fldT5V0skGbLM22Iq', newEmail: 'fldB6nkPYqsJdlxAq', details: 'fldsZjdc2cjhFkizQ', screenshot: 'fld6L8scwi0oj4Bdj' },
 		worked: usedBy
 	}
 };

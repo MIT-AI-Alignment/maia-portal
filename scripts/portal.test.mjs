@@ -1718,7 +1718,7 @@ test('promptness: the mean of answering and arriving on time, out of 100', async
 	assert.equal(promptness(asks.slice(0, 2), undefined).score, null);
 });
 
-const { EMAIL_CHANGE, PORTAL_FORMS, SUPPORT_TOPICS, asked, fileType, mayFill, money, problems } = await import('../src/lib/portal/portalForms.ts');
+const { EMAIL_CHANGE, NO_LOGIN, PORTAL_FORMS, SUPPORT_TOPICS, asked, fileType, mayFill, money, problems } = await import('../src/lib/portal/portalForms.ts');
 test('an amount of money is read as people type it', () => {
 	assert.deepEqual(['42.50', '$1,234.5', '.75', ' 12 '].map(money), [42.5, 1234.5, 0.75, 12]);
 	assert.deepEqual(['', '0', '-4', '1,23', '4.999', 'ten', '$', '€20', '100000'].map(money), Array(9).fill(null));
@@ -1762,6 +1762,9 @@ test('questions follow the answers before them, and dates and ticks are checked'
 	// A new sign-in address is asked for with that topic only, and is then enough without details.
 	for (const request of SUPPORT_TOPICS) assert.equal(ids(support, { request }).includes('newEmail'), request === EMAIL_CHANGE);
 	const left = answers => Object.keys(problems(support, answers, '2026-12-16'));
+	// The address they log in with is asked for the same way, signed in or not.
+	for (const guest of [true, false]) for (const request of SUPPORT_TOPICS) assert.equal(ids(support, { request }, guest).includes('loginEmail'), request === NO_LOGIN);
+	assert.deepEqual(left({ request: NO_LOGIN, details: 'No code comes' }), ['loginEmail']);
 	assert.deepEqual(left({ request: EMAIL_CHANGE }), ['newEmail']);
 	assert.deepEqual(left({ request: EMAIL_CHANGE, newEmail: 'nope' }), ['newEmail']);
 	assert.deepEqual(left({ request: EMAIL_CHANGE, newEmail: 'a@example.com' }), []);

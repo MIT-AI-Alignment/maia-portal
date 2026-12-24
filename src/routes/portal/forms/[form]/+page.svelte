@@ -25,9 +25,10 @@
 
 	const blank = (of: PortalForm | null): Answers => Object.fromEntries((of?.fields ?? []).map(field => [field.id, field.start ?? '']));
 	let answers: Answers = blank(formOf($page.params.form ?? ''));
-	// The email saying an address has no account links here with that address after the #.
+	// The sign-in page and the email saying an address has no account link here with that address after the #.
 	const typed = new URLSearchParams($page.url.hash.slice(1)).get('email');
 	if (typed && 'email' in answers) answers.email = typed;
+	if (typed && 'loginEmail' in answers) answers.loginEmail = typed;
 	// A project's page links here with that project chosen.
 	const chosen = helpable($db.projects).find(project => project.id === $page.url.searchParams.get('project'));
 	if (chosen && 'projects' in answers) answers.projects = chosen.name;
