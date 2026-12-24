@@ -149,8 +149,8 @@ export const TOURS: Tour[] = [
 	{
 		id: 'history', on: (path, search) => path === '/portal/account/' && search.get('tab') === 'history',
 		steps: [
-			{ at: '.p-main .term', title: 'Terms', text: 'Newest first.' },
-			{ at: '.p-main .term li', title: 'Entries', text: 'Your programs, projects and events that term. Click a purple one to see more about it.' }
+			{ at: '.p-main .term > h2', title: 'Terms', text: 'Newest first.' },
+			{ at: '.p-main .term .tile', title: 'Entries', text: 'Your programs, projects and events that term. Click a purple one to see more about it.' }
 		]
 	},
 	{

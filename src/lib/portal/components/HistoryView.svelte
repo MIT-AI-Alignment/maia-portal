@@ -1,21 +1,19 @@
 <script lang="ts">
-	// One person's own history, by term, newest first: the programs they took part in or ran (AISF, member meetings, reading
-	// groups), the projects they are or were on, and the events they were at. Roles are not listed. It has the look of the
-	// history on a profile (HistoryTerms), and a line with more behind it opens in place: the weeks of AISF, the logged
-	// work, or an event's picture, summary and photos (pastEvents.ts). Workshops, retreats and other events from before the
-	// portal, and who ran them, come from MAIA People (ownPast.ts). Shown as the History tab of the Account page.
+	// One person's own history, by term, newest first, over the full width of the page. Events with pictures are shown by
+	// them; programs (AISF, member meetings, reading groups), projects and events without a picture are tiles. Roles are not
+	// listed. A purple name opens in place (HistoryDetail). Photos come from the event's folder in Drive and go only to those
+	// it is shared with (api/event-photo); anyone else sees the picture the website has. Workshops, retreats and other events
+	// from before the portal, and who ran them, come from MAIA People (ownPast.ts). The History tab of the Account page.
 	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
-	import ActivityStream from '$lib/portal/components/ActivityStream.svelte';
-	import HistoryTerms from '$lib/portal/components/HistoryTerms.svelte';
-	import Who from '$lib/portal/components/Who.svelte';
+	import { slide } from 'svelte/transition';
+	import { cubicOut } from 'svelte/easing';
+	import HistoryDetail, { type Detail } from '$lib/portal/components/HistoryDetail.svelte';
 	import { db, live, me } from '$lib/portal/store';
-	import { TERM, can, standing, type LogEntry, type PortalEvent, type Project } from '$lib/portal/model';
-	import { SITE } from '$lib/portal/site';
-	import { SESSION_HOURS, hours } from '$lib/portal/activity';
-	import { WEEK_TOPICS } from '$lib/portal/aisf';
-	import { eventHistory, readEventHistory } from '$lib/portal/eventHistory';
-	import { facilitated, fellowWeeks, ownProjects, pastAisf, rank, shortTerm, termOf } from '$lib/portal/history';
+	import { TERM, can, standing, type PortalEvent } from '$lib/portal/model';
+	import { hours } from '$lib/portal/activity';
+	import { eventHistory, eventHistoryState, photoUrl, readEventHistory } from '$lib/portal/eventHistory';
+	import { facilitated, fellowWeeks, hoursShown, ownProjects, pastAisf, rank, shortTerm, termOf } from '$lib/portal/history';
 	import { MEETINGS_PER_MONTH, isMeeting, lastMonths, monthRecord } from '$lib/portal/meetings';
 	import { insider } from '$lib/portal/opening';
 	import { ownPast, type OwnPast } from '$lib/portal/ownPast';
@@ -23,20 +21,20 @@
 	import { onProject } from '$lib/portal/projects';
 	import { WEEKDAYS, clock, dayKey, shortDay } from '$lib/portal/format';
 
-	const STATUS = { present: 'Attended', makeup: 'Make-up', excused: 'Absent', absent: 'Absent', unmarked: 'Not marked', upcoming: 'Upcoming' };
-	const MONTH = new Intl.DateTimeFormat('en-US', { month: 'long', timeZone: 'UTC' });
-	const monthName = (key: string) => MONTH.format(new Date(key + '-15T12:00:00Z'));
 	const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 	/** Programs come first in a term, then projects, then events. */
 	const PROGRAM = 0, PROJECT = 1, EVENT = 2;
-	type Entry = {
+	type Entry = Detail & {
 		id: string; term: string; group: number; what: string; note?: string; day?: string;
-		/** Said when it is opened, above the rest. */
-		lines?: string[]; links?: { href: string; label: string }[]; past?: PastEntry; photos?: string;
-		weeks?: ReturnType<typeof fellowWeeks>; cohorts?: ReturnType<typeof facilitated>; months?: ReturnType<typeof monthRecord>[];
-		log?: (LogEntry & { project: Project })[]; events?: Pick<PortalEvent, 'id' | 'title' | 'start'>[];
+		/** When an event was. */
+		when?: string;
+		/** A dot for each session or meeting, filled for those they were at. */
+		pips?: boolean[]; icon?: string;
+		/** Where its photos are, and those shown here. */
+		photos?: string; past?: PastEntry; pictures?: Picture[];
 	};
+	type Picture = { src: string; set?: string; alt: string };
 
 	$: reader = $me!;
 	// A person's history is their own: nobody opens someone else's.
@@ -62,15 +60,23 @@
 		[reading, failed] = [false, !body?.whole];
 	}
 
-	$: entries = build($db, person, marks, calendar, past, $eventHistory.photos);
-	function build(d: typeof $db, p: typeof person, seesMarks: boolean, extra: PortalEvent[], before: OwnPast, photos: Record<string, string>): Entry[] {
+	$: entries = build($db, person, marks, calendar, past, $eventHistory, broken);
+	function build(d: typeof $db, p: typeof person, seesMarks: boolean, extra: PortalEvent[], before: OwnPast, drive: typeof $eventHistory, lost: string[]): Entry[] {
 		const list: Entry[] = [];
 		const now = TERM.label;
 		// Events on MAIA's shared calendars are not in the database; check-ins at them are.
 		const all = [...new Map([...extra, ...d.events].map(event => [event.id, event])).values()];
 		const names = (ids: string[]) => ids.map(id => d.people.find(item => item.id === id)?.name ?? '').filter(Boolean).join(' and ');
 		const mine = p.id === reader.id;
-		const photosOf = (entry?: PastEntry) => (entry ? photos[entry.id] : undefined);
+		const photosOf = (entry?: PastEntry) => (entry ? drive.photos[entry.id] : undefined);
+		const dots = (on: number, of = on) => (on ? Array.from({ length: Math.max(on, of) }, (_, n) => n < on) : undefined);
+		const picturesOf = (entry?: PastEntry): Picture[] => {
+			if (!entry) return [];
+			const own = (drive.shots[entry.id] ?? []).map((name, n) => ({ src: photoUrl(entry.id, name, 800), set: `${photoUrl(entry.id, name, 800)} 800w, ${photoUrl(entry.id, name, 1600)} 1600w`, alt: `${entry.title}, photo ${n + 1}` }));
+			const { image } = entryDetail(entry);
+			const kept = own.filter(picture => !lost.includes(picture.src));
+			return kept.length || !image ? kept : [image];
+		};
 
 		const cohort = d.cohorts.find(c => c.id === p.cohortId);
 		if (cohort) {
@@ -80,7 +86,8 @@
 			list.push({
 				id: 'fellow', term: now, group: PROGRAM, what: 'AISF', note: `Fellow${seesMarks ? `, ${came} of ${held} sessions` : ''}`,
 				lines: [`Cohort ${cohort.id}, ${WEEKDAYS[cohort.day]}s ${clock(cohort.time)}${cohort.room ? `, ${cohort.room}` : ''}, with ${names(cohort.facilitatorIds)}`],
-				links: mine ? [{ href: '/portal/aisf/', label: 'AISF page' }] : [], weeks
+				links: mine ? [{ href: '/portal/aisf/', label: 'AISF page' }] : [], weeks,
+				icon: 'fa-solid fa-graduation-cap', pips: seesMarks ? weeks.map(row => row.status === 'present' || row.status === 'makeup') : undefined
 			});
 		}
 
@@ -89,7 +96,8 @@
 			const sessions = ran.reduce((sum, row) => sum + row.sessions, 0);
 			list.push({
 				id: 'facilitator', term: now, group: PROGRAM, what: 'AISF', note: `Facilitator, ${plural(sessions, 'session')}`,
-				links: mine ? [{ href: '/portal/aisf/?view=attendance', label: 'AISF page' }] : [], cohorts: ran
+				links: mine ? [{ href: '/portal/aisf/?view=attendance', label: 'AISF page' }] : [], cohorts: ran,
+				icon: 'fa-solid fa-chalkboard-user', pips: dots(sessions)
 			});
 		}
 
@@ -97,7 +105,8 @@
 			const months = lastMonths(4).map(month => monthRecord(d, p.id, month, all));
 			list.push({
 				id: 'meetings', term: now, group: PROGRAM, what: 'Member Meetings', note: `${months[0].attended} of ${MEETINGS_PER_MONTH} this month`,
-				links: mine && standing(p) === 'active' ? [{ href: '/portal/meetings/', label: 'Member Meetings page' }] : [], months
+				links: mine && standing(p) === 'active' ? [{ href: '/portal/meetings/', label: 'Member Meetings page' }] : [], months,
+				pips: Array.from({ length: Math.max(MEETINGS_PER_MONTH, months[0].held) }, (_, n) => n < months[0].attended)
 			});
 		}
 
@@ -114,7 +123,7 @@
 				list.push({
 					id: `program:${program.id}:${when}`, term: when, group: PROGRAM, what: program.name,
 					note: `${program.leadIds.includes(p.id) ? 'Facilitator' : 'Participant'}${events.length ? `, ${plural(events.length, 'session')}` : ''}`,
-					links: insider(reader) ? [{ href: `/portal/projects/${program.id}/`, label: 'Program page' }] : [], events
+					links: insider(reader) ? [{ href: `/portal/projects/${program.id}/`, label: 'Program page' }] : [], events, icon: program.icon, pips: dots(events.length)
 				});
 			}
 		}
@@ -124,6 +133,7 @@
 			const [, what, role] = item.what.match(/^(AISF) (fellow|facilitator)$/i) ?? [, item.what, ''];
 			list.push({
 				id: `past:${index}`, term: item.when ?? '', group: PROGRAM, what: what!, note: [role && role[0].toUpperCase() + role.slice(1), count && item.status === 'Attended' ? '' : item.status, count ? plural(count, 'session') : ''].filter(Boolean).join(', '),
+				icon: 'fa-solid fa-graduation-cap', pips: item.weeks?.length ? Array.from({ length: Math.max(8, ...item.weeks) }, (_, n) => item.weeks!.includes(n + 1)) : dots(count ?? 0, 8),
 				lines: [item.cohort ? `Cohort: ${item.cohort}` : '', item.weeks?.length ? `Weeks ${item.weeks.join(', ')}` : ''].filter(Boolean)
 			});
 		}
@@ -131,21 +141,23 @@
 		// Fellows, members and affiliates cannot open a project, so theirs is a plain line.
 		if (insider(reader)) for (const item of ownProjects(d, p)) {
 			const project = d.projects.find(one => one.id === item.id)!;
-			const worked = hours(item.log);
+			const worked = hoursShown(item.term) ? hours(item.log) : 0;
 			list.push({
-				id: `project:${item.id}`, term: item.term, group: PROJECT, what: item.name, note: `${item.place}${worked ? `, ${worked} h` : ''}`,
-				links: [{ href: `/portal/projects/${item.id}/`, label: 'Project page' }], photos: photosOf(entryOf(item.name, { term: item.term })),
+				id: `project:${item.id}:${item.term}`, term: item.term, group: PROJECT, what: item.name, note: `${item.place}${worked ? `, ${worked} h` : ''}`,
+				links: [{ href: `/portal/projects/${item.id}/`, label: 'Project page' }], photos: photosOf(entryOf(item.name, { term: item.term })), icon: item.icon,
 				log: item.log.map(entry => ({ ...entry, project }))
 			});
 		}
-		else for (const item of p.wasOn ?? ownProjects(d, p)) list.push({ id: `project:${item.id}`, term: item.term, group: PROJECT, what: item.name, note: item.place });
+		else for (const item of p.wasOn ?? ownProjects(d, p)) list.push({ id: `project:${item.id}:${item.term}`, term: item.term, group: PROJECT, what: item.name, note: item.place, icon: item.icon });
 
 		const eventLine = (id: string, term: string, what: string, role: string, came: string, days: string[], entry?: PastEntry): Entry => {
 			const whole = entry && partOf(entry), run = whole && d.projects.find(project => insider(reader) && entryOf(project.name, { day: whole.from })?.id === whole.id);
-			// An event's own dates are surer than the day on record, which may be the day a form was filled in. Some names say them already.
-			const when = /\(\w{3} \d/.test(what) ? '' : entry ? datesOf(entry) : days.length === 1 ? shortDay(days[0]) : '';
+			// An event's own dates are surer than the day on record, which may be the day a form was filled in. Some names say them: "Workshop 2 (Nov 13-15)".
+			const [, name = what, said] = what.match(/^(.*?) \((\w{3} \d[^)]*)\)$/) ?? [];
+			const when = entry ? datesOf(entry) : said ? said.replace(/\s*-\s*/, ' – ') : days.length === 1 ? shortDay(days[0]) : '';
 			return {
-				id, term, group: EVENT, what, note: [role, came || (days.length > 1 && !entry ? `${days.length} days` : when), entry?.place].filter(Boolean).join(', '), day: entry?.from ?? days[0] ?? '', past: entry,
+				id, term, group: EVENT, what: name, when: days.length > 1 && !entry ? `${days.length} days` : when, note: [role, came, entry?.place].filter(Boolean).join(', '), day: entry?.from ?? days[0] ?? '', past: entry,
+				icon: 'fa-regular fa-calendar', pictures: picturesOf(entry), about: entry && entryDetail(entry).about,
 				photos: photosOf(entry), links: run ? [{ href: `/portal/projects/${run.id}/`, label: whole!.title }] : [],
 				...(days.length > 1 && !entry ? { events: days.map(day => ({ id: day, title: what, start: day })) } : {})
 			};
@@ -163,94 +175,146 @@
 		return [...list, ...[...at, ...others].sort((a, b) => (b.day ?? '').localeCompare(a.day ?? ''))];
 	}
 
-	const detail = (item: Entry) => (item.past ? entryDetail(item.past) : {});
-	const opens = (item: Entry) => !!(item.lines?.length || item.links?.length || item.weeks?.length || item.cohorts?.length || item.months?.length || item.log?.length || item.events?.length || detail(item).about || detail(item).image);
-	$: terms = [...new Set(entries.map(item => item.term))].sort((a, b) => rank(b) - rank(a)).map(term => ({
-		when: shortTerm(term), lines: entries.filter(item => item.term === term).sort((a, b) => a.group - b.group).map(item => ({ id: item.id, what: item.what, when: term, note: item.note, group: item.group, photos: item.photos, opens: opens(item) }))
-	}));
-	const entry = (id = '') => entries.find(item => item.id === id)!;
+	const opens = (item: Entry) => !!(item.about || item.lines?.length || item.links?.length || item.weeks?.length || item.cohorts?.length || item.months?.length || item.log?.length || item.events?.length);
+
+	/** The most pictures an event has beside others, and on a row of its own. */
+	const FEW = 3, MANY = 5;
+	type Shown = { item: Entry; span: number; pictures: Picture[] };
+	/** Events with pictures, on a grid of six: the one with the most first, across the page, then two to a row, with another
+	 * across the page at the end where one would be left alone. Where each has one picture they go three to a row. */
+	function arrange(items: Entry[]): Shown[] {
+		const count = (item: Entry) => item.pictures?.length ?? 0;
+		const most = (list: Entry[]) => list.reduce((a, b) => (count(b) > count(a) ? b : a));
+		const show = (item: Entry, span: number): Shown => ({ item, span, pictures: item.pictures!.slice(0, span === 6 ? MANY : span === 3 ? FEW : 1) });
+		if (!items.some(item => count(item) > 1)) {
+			// Two rows of two instead of three and one.
+			const left = items.length % 3, pairs = left === 1 ? 4 : left;
+			return items.map((item, n) => show(item, items.length - n <= pairs ? 3 : 2));
+		}
+		const lead = most(items);
+		const rest = items.filter(item => item !== lead);
+		const last = rest.length % 2 ? most(rest) : undefined;
+		return [show(lead, 6), ...rest.filter(item => item !== last).map(item => show(item, 3)), ...(last ? [show(last, 6)] : [])];
+	}
+	$: terms = [...new Set(entries.map(item => item.term))].sort((a, b) => rank(b) - rank(a)).map(term => {
+		const all = entries.filter(item => item.term === term).sort((a, b) => a.group - b.group);
+		const plain = all.filter(item => !item.pictures?.length);
+		return { term, first: plain.filter(item => item.group !== EVENT), events: arrange(all.filter(item => item.pictures?.length)), last: plain.filter(item => item.group === EVENT) };
+	});
+
+	/** Photos that could not be read are left out. */
+	let broken: string[] = [];
+	let open: string[] = [];
+	const toggle = (id: string) => (open = open.includes(id) ? open.filter(item => item !== id) : [...open, id]);
+	const calm = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+	const slow = { duration: calm ? 0 : 220, easing: cubicOut };
+	// The page is drawn once the photos are known, so that nothing moves when they come.
+	$: waiting = reading || (insider(reader) && ['idle', 'loading'].includes($eventHistoryState));
+	const sizes = (span: number, n: number) => `(max-width: 700px) ${n ? '50vw' : '100vw'}, ${Math.round((span / 6) * (n ? 30 : 60))}vw`;
 </script>
 
-{#if failed}<p class="p-small p-bad" role="alert">Some of your earlier events could not be read. <button type="button" class="p-link" on:click={read}>Try again</button></p>
-{:else if reading}<p class="p-small p-muted" role="status">Loading earlier events</p>{/if}
-{#if terms.length}
-	<div class="p-card box">
-		<HistoryTerms {terms} large let:line>
-			{@const item = entry(line.id)}
-			{@const { about, image } = detail(item)}
-			<div class="open">
-				{#if about || image}<div class="event">
-					{#if image}<img src={image.src} alt={image.alt} loading="lazy" />{/if}
-					{#if about}<p>{about}</p>{/if}
-				</div>{/if}
-				{#each item.lines ?? [] as text}<p>{text}</p>{/each}
-				{#if item.weeks}
-					<table class="p-table text">
-						<thead><tr><th>Week</th><th>Curriculum</th><th>Session</th><th>Cohort</th><th>Run by</th>{#if marks}<th>Attendance</th>{/if}</tr></thead>
-						<tbody>
-							{#each item.weeks as row (row.week)}
-								<tr class:later={row.status === 'upcoming'}>
-									<td class="p-num">{row.week}</td>
-									<td>{#if WEEK_TOPICS[row.week]}<a class="p-link" href="{SITE}/aisf/week{row.week}/" title="Open this week’s readings">{WEEK_TOPICS[row.week]}</a>{/if}</td>
-									<td>{row.at ? shortDay(row.at) : ''}</td>
-									<td>{row.cohortId}{#if row.cohortId !== person.cohortId}<span class="p-muted">, make-up</span>{/if}</td>
-									<td>{#each row.ranBy as id, n (id)}{n ? ', ' : ''}<Who {id} />{/each}</td>
-									{#if marks}<td class:p-ok={row.status === 'present' || row.status === 'makeup'} class:p-muted={row.status !== 'present' && row.status !== 'makeup'}>{STATUS[row.status]}</td>{/if}
-								</tr>
-							{/each}
-						</tbody>
-					</table>
-				{:else if item.cohorts}
-					<ul class="rows">
-						{#each item.cohorts as row (row.cohortId)}
-							<li><span>{row.cohortId}<span class="p-muted">{row.own ? '' : ', covering'}</span></span><span class="p-muted">{plural(row.sessions, 'session')}, {row.sessions * SESSION_HOURS} h</span></li>
+{#if failed}<p class="p-small p-bad" role="alert">Some of your earlier events could not be read. <button type="button" class="p-link" on:click={read}>Try again</button></p>{/if}
+{#if waiting}<p class="p-small p-muted" role="status">Loading</p>
+{:else}
+	{#each terms as { term, first, events, last } (term)}
+		<section class="term" aria-label={shortTerm(term) || 'No date'}>
+			<h2>{shortTerm(term) || 'No date'}</h2>
+			{#each [first, last] as tiles, part}
+				{#if part && events.length}
+					<div class="events">
+						{#each events as { item, span, pictures } (item.id)}
+							<article style:--span={span}>
+								<svelte:element this={item.photos ? 'a' : 'div'} class="pictures n{pictures.length}" class:wide={span === 6} {...(item.photos ? { href: item.photos, target: '_blank', rel: 'noopener', 'aria-label': `Photos of ${item.what}` } : {})}>
+									{#each pictures as picture, n (picture.src)}<img src={picture.src} srcset={picture.set} sizes={picture.set && sizes(span, n)} alt={picture.alt} loading="lazy" on:error={() => (broken = [...broken, picture.src])} />{/each}
+								</svelte:element>
+								<div class="caption">
+									<h3>{#if opens(item)}<button type="button" class="name" aria-expanded={open.includes(item.id)} on:click={() => toggle(item.id)}>{item.what}</button>{:else}{item.what}{/if}</h3>
+									<span class="p-muted">{[item.when, item.note].filter(Boolean).join(', ')}</span>
+									{#if item.photos}<a class="p-link photos" href={item.photos} target="_blank" rel="noopener">Photos</a>{/if}
+								</div>
+								{#if open.includes(item.id)}<div class="detail" transition:slide={slow}><HistoryDetail {item} {marks} cohort={person.cohortId} /></div>{/if}
+							</article>
 						{/each}
-					</ul>
-				{:else if item.months}
-					<ul class="rows">
-						{#each item.months as month (month.month)}
-							<li>
-								<span>{monthName(month.month)}</span>
-								<span class="pips" title="{month.attended} attended of {month.held} held">
-									{#each Array(Math.max(MEETINGS_PER_MONTH, month.held)) as _, n}<span class="pip" class:on={n < month.attended} class:need={n < MEETINGS_PER_MONTH}></span>{/each}
-									<span class="p-muted">{month.attended} of {month.held} held</span>
-								</span>
+					</div>
+				{/if}
+				{#if tiles.length}
+					<ul class="tiles">
+						{#each tiles as item (item.id)}
+							{@const shown = open.includes(item.id)}
+							<li class="p-card tile" class:shown>
+								<div class="top">
+									{#if item.pips?.length}<span class="pips" aria-hidden="true">{#each item.pips as on}<i class:on></i>{/each}</span>
+									{:else if item.when}<span class="date">{item.when}</span>
+									{:else}<i class="{item.icon ?? 'fa-regular fa-calendar'} icon" aria-hidden="true"></i>{/if}
+								</div>
+								<h3>{#if opens(item)}<button type="button" class="name" aria-expanded={shown} on:click={() => toggle(item.id)}>{item.what}</button>{:else}{item.what}{/if}</h3>
+								{#if item.note || item.photos}<p class="p-muted">{item.note ?? ''}{#if item.photos}<a class="p-link photos" href={item.photos} target="_blank" rel="noopener">Photos</a>{/if}</p>{/if}
+								{#if shown}<div class="detail" transition:slide={slow}><HistoryDetail {item} {marks} cohort={person.cohortId} /></div>{/if}
 							</li>
 						{/each}
 					</ul>
-				{:else if item.log?.length}
-					<ActivityStream entries={item.log} named={false} step={15} />
-				{:else if item.events?.length}
-					<ul class="rows">{#each item.events as event (event.id)}<li><span>{event.title}</span>{#if event.start}<span class="p-muted">{shortDay(event.start)}</span>{/if}</li>{/each}</ul>
 				{/if}
-				{#if item.links?.length}<p class="links">{#each item.links as link (link.href)}<a class="p-link" href={link.href}>{link.label}</a>{/each}</p>{/if}
-			</div>
-		</HistoryTerms>
-	</div>
-{:else if !reading}<p class="p-muted">Nothing on record yet.</p>{/if}
+			{/each}
+		</section>
+	{:else}<p class="p-muted">Nothing on record yet.</p>{/each}
+{/if}
 
 <style>
-	.box { padding: 4px 18px; }
-	/* What a line opens to, set in from the lines around it. */
-	.open { padding: 6px 0 8px 14px; font-size: 14px; overflow-x: auto; }
-	.open p { margin: 0 0 6px; max-width: 68ch; }
-	.event { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
-	.event img { flex: none; width: 200px; aspect-ratio: 3 / 2; object-fit: cover; border-radius: var(--p-radius); }
-	.event p { margin: 0; }
-	.links { display: flex; flex-wrap: wrap; gap: 4px 18px; }
-	.open .links:last-child { margin-bottom: 0; }
-	.rows { list-style: none; margin: 0 0 6px; padding: 0; max-width: 460px; }
-	.rows li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 3px 0; }
-	.pips { display: inline-flex; align-items: center; gap: 5px; }
-	.pips .p-muted { margin-left: 6px; font-size: 13px; }
-	.pip { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--maia-border); }
-	.pip.need { border-color: color-mix(in srgb, var(--maia-accent) 50%, var(--maia-border)); }
-	.pip.on { background: var(--maia-accent); border-color: var(--maia-accent); }
-	.later { opacity: 0.55; }
-	@media (max-width: 640px) {
-		.box { padding: 2px 14px; }
-		.open { padding-left: 0; }
-		.event { flex-direction: column; align-items: flex-start; gap: 8px; }
-		.event img { width: 100%; }
+	.term { display: grid; gap: 20px; }
+	.term + .term { margin-top: 52px; }
+	.term > h2 { font-size: 34px; line-height: 1.1; letter-spacing: -0.02em; }
+	h3 { font-family: inherit; font-weight: 600; text-transform: none; letter-spacing: 0; font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+	.name { padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; text-transform: none; text-align: left; color: var(--maia-accent); cursor: pointer; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; text-decoration-color: color-mix(in srgb, var(--maia-accent) 35%, transparent); transition: text-decoration-color 140ms ease; }
+	.name:hover, .name[aria-expanded='true'] { text-decoration-color: var(--maia-accent); }
+	.photos { font-size: 14px; }
+
+	.events { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 28px 20px; }
+	article { grid-column: span var(--span); min-width: 0; }
+	/* One large picture and the rest beside it, two to a column. */
+	.pictures { display: grid; gap: 4px; aspect-ratio: 16 / 10; border-radius: var(--p-radius); overflow: hidden; }
+	.pictures.wide { aspect-ratio: 21 / 9; }
+	.pictures img { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: cover; background: color-mix(in srgb, var(--maia-ink) 8%, transparent); }
+	a.pictures img { transition: filter 160ms ease; }
+	a.pictures:hover img { filter: brightness(1.08); }
+	.n2 { grid-template-columns: 1fr 1fr; }
+	.n3 { grid-template: 1fr 1fr / 2fr 1fr; }
+	.n4 { grid-template: 1fr 1fr / 2fr 1fr 1fr; }
+	.n5 { grid-template: 1fr 1fr / 2fr 1fr 1fr; }
+	.n3 img:first-child, .n4 img:first-child, .n5 img:first-child, .n4 img:nth-child(2) { grid-row: 1 / 3; }
+	.caption { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 12px; margin-top: 10px; }
+	.caption .photos { margin-left: auto; }
+	article .detail { margin-top: 8px; }
+
+	.tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); grid-auto-flow: dense; gap: 12px; }
+	.tile { min-width: 0; padding: 16px; }
+	.tile.shown { grid-column: 1 / -1; }
+	.tile p { margin: 3px 0 0; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 12px; font-size: 14px; }
+	.top { display: flex; align-items: center; height: 30px; margin-bottom: 14px; }
+	.date { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+	.icon { font-size: 24px; color: var(--maia-muted); }
+	.pips { display: flex; flex-wrap: wrap; gap: 5px; }
+	.pips i { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--maia-accent) 50%, var(--maia-border)); }
+	.pips i.on { background: var(--maia-accent); border-color: var(--maia-accent); }
+	.tile .detail { margin-top: 14px; }
+
+	@media (max-width: 700px) {
+		.term { gap: 16px; }
+		.term > h2 { font-size: 28px; }
+		.events { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+		article { grid-column: auto; }
+		.pictures, .pictures.wide { aspect-ratio: 4 / 3; }
+		/* The large one on top, the rest in pairs under it. */
+		.n3, .n4, .n5 { grid-template: 2fr 1fr / 1fr 1fr; }
+		.n5 { grid-template: 2fr 1fr 1fr / 1fr 1fr; }
+		.pictures.n5 { aspect-ratio: 1; }
+		.n3 img:first-child, .n4 img:first-child, .n5 img:first-child { grid-area: 1 / 1 / 2 / 3; }
+		.n4 img:nth-child(2) { grid-row: auto; }
+		.n4 { grid-template-columns: 1fr 1fr 1fr; }
+		.n4 img:first-child { grid-area: 1 / 1 / 2 / 4; }
+		.tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+		.tile { padding: 14px; }
+		.date { font-size: 20px; }
+		.pips { gap: 4px; }
+		.pips i { width: 11px; height: 11px; }
 	}
 </style>

@@ -1,0 +1,22 @@
+// One photo of a past event, 800 or 1600 wide, from its folder in Drive. Organizers and exec only, as the folders are
+// (api/event-history), and only the photos named in pastEvents.ts.
+import { error } from '@sveltejs/kit';
+import type { Person } from '$lib/portal/model';
+import { insider } from '$lib/portal/opening';
+import { configured, sql } from '$lib/server/portal/db';
+import { driveConfigured, driveImage } from '$lib/server/portal/drive';
+import { eventShots } from '$lib/server/portal/eventShots';
+import { sessionPerson } from '$lib/server/portal/session';
+
+export async function GET({ cookies, url }) {
+	if (!configured() || !driveConfigured()) error(404);
+	const personId = await sessionPerson(cookies);
+	if (!personId) error(401, 'Sign in again');
+	const [me] = await sql()<Person[]>`select id, role, titles, active, alum from portal.people where id = ${personId}`;
+	if (!insider(me)) error(403);
+	const shot = (await eventShots())[url.searchParams.get('event') ?? '']?.find(file => file.name.trim() === url.searchParams.get('name'));
+	if (!shot?.thumbnailLink) error(404);
+	const image = await driveImage(shot.thumbnailLink, url.searchParams.get('width') === '1600' ? 1600 : 800).catch(problem => (console.error('Reading an event photo failed', problem), null));
+	if (!image) error(502);
+	return new Response(image.body, { headers: { 'content-type': image.type, 'cache-control': 'private, max-age=604800', 'x-content-type-options': 'nosniff' } });
+}

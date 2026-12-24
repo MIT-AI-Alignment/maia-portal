@@ -12,6 +12,8 @@
 	export let entries: (LogEntry & { project: Project })[];
 	/** Leave the name off when every entry is the same person's. */
 	export let named = true;
+	/** Whether hours are given. */
+	export let timed = true;
 	export let step = 40;
 
 	let shown = step;
@@ -31,7 +33,7 @@
 			<span class="what">{#if named}<Who id={item.authorId} /> {/if}{#each words(item.text) as part}{#if part.cohort}<a class="p-link" href="/portal/aisf/?view=attendance&cohort={part.text}" title="This cohort’s attendance">{part.text}</a>{:else}{part.text}{/if}{/each}
 				<a class="where" href="/portal/projects/{item.project.id}/" title="Open this project"><i class={item.project.icon} aria-hidden="true"></i>{item.project.name}</a></span>
 			{#if !item.status}<Heart on={heartOf(item.project, item)} />{/if}
-			<span class="hours" title="Hours logged">{item.status ? '' : `${item.hours} h`}</span>
+			{#if timed}<span class="hours" title="Hours logged">{item.status ? '' : `${item.hours} h`}</span>{/if}
 		</li>
 	{:else}
 		<li class="p-muted none">Nothing logged.</li>

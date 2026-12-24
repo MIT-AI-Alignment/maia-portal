@@ -42,7 +42,7 @@ test('sessions still to come are not shared, and with no attendance a shared coh
 	assert.deepEqual(of(base({ forms: [] }), 'cho', 'ben'), []);
 });
 
-test('events count only when both were checked in, and projects are left out', () => {
+test('events count only when both were checked in, and projects both are on are there', () => {
 	const event = (id, start, more = {}) => ({ id, title: `Talk ${id}`, start, source: 'portal', audience: 'everyone', ...more });
 	const both = ['example-dee', 'example-cho'];
 	const d = base({
@@ -50,15 +50,15 @@ test('events count only when both were checked in, and projects are left out', (
 		events: [event('e1', '2026-11-05T22:00:00Z'), event('e2', '2026-11-06T22:00:00Z'), event('m1', '2026-11-07T22:00:00Z', { kind: 'meeting' }), event('later', '2027-02-01T22:00:00Z'), event('p1', '2026-11-08T22:00:00Z', { projectId: 'p', invite: true }), event('r1', '2026-11-09T22:00:00Z', { projectId: 'r' })],
 		checkins: { e1: both, e2: ['example-dee'], 'absent:e2': both, m1: both, later: both, cal: both, p1: both, r1: both },
 		projects: [
-			{ id: 'p', name: 'Website', status: 'active', leadIds: ['example-cho'], contributorIds: ['example-dee'] },
-			{ id: 'r', name: 'Reading group', tool: 'activity', status: 'active', leadIds: ['example-cho'], contributorIds: ['example-dee'] },
-			{ id: 'f', name: 'AISF facilitation', tool: 'aisf', status: 'active', leadIds: both, contributorIds: [] },
-			{ id: 'q', name: 'Proposal', status: 'proposed', leadIds: both, contributorIds: [] }
+			{ id: 'p', name: 'Website', log: [], inactiveIds: [], status: 'active', leadIds: ['example-cho'], contributorIds: ['example-dee'] },
+			{ id: 'r', name: 'Reading group', log: [], inactiveIds: [], tool: 'activity', status: 'active', leadIds: ['example-cho'], contributorIds: ['example-dee'] },
+			{ id: 'f', name: 'AISF facilitation', log: [], inactiveIds: [], tool: 'aisf', status: 'active', leadIds: both, contributorIds: [] },
+			{ id: 'q', name: 'Proposal', log: [], inactiveIds: [], status: 'proposed', leadIds: both, contributorIds: [] }
 		]
 	});
 	const found = of(d, 'dee', 'cho', [event('cal', '2026-09-20', { source: 'calendar' })], [], now);
 	assert.deepEqual(found.map(line => [line.what, line.note, line.items.map(item => item.text)]), [
-		['Reading group', 'Cho led', ['Talk r1']], ['Events', undefined, ['Talk p1', 'Talk e1', 'Talk cal']], ['Member meetings', undefined, ['Talk m1']]
+		['Reading group', 'Cho led', ['Talk r1']], ['Events', undefined, ['Talk p1', 'Talk e1', 'Talk cal']], ['Member meetings', undefined, ['Talk m1']], ['Website', 'Cho led', []]
 	]);
 });
 
@@ -114,4 +114,10 @@ test('organizer coworking is shared only on the days both came', () => {
 test('nobody shares anything with themselves or with someone who is not there', () => {
 	assert.deepEqual(of(base(), 'ana', 'ana'), []);
 	assert.deepEqual(of(base(), 'ana', 'nobody'), []);
+});
+
+test('a project is shared in the terms both worked on it', () => {
+	const log = (authorId, date) => ({ id: authorId + date, authorId, date, at: date, hours: 2, text: 'Work' });
+	const d = base({ forms: [], projects: [{ id: 'p', name: 'Website', status: 'closed', createdAt: '2026-01-05', inactiveIds: [], leadIds: ['example-cho'], contributorIds: [], log: [log('example-cho', '2026-03-01'), log('example-dee', '2026-03-09'), log('example-dee', '2026-10-01')] }] });
+	assert.deepEqual(of(d, 'dee', 'cho').map(line => [line.when, line.what, line.note]), [['SP26', 'Website', 'Cho led']]);
 });
