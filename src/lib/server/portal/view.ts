@@ -6,6 +6,7 @@ import { canSee } from '../../portal/actions.ts';
 import { canSeeProject, listsProject, onProject, pagesFor } from '../../portal/projects.ts';
 import { readsFeedback } from '../../portal/feedback.ts';
 import { insider } from '../../portal/opening.ts';
+import { statusShown } from '../../portal/memberApps.ts';
 import { ownProjects } from '../../portal/history.ts';
 import { heartsFor } from '../../portal/hearts.ts';
 import { sealed } from '../../portal/rounds.ts';
@@ -29,6 +30,7 @@ export function view(all: Database, me: Person, looking = false): Database {
 	const operations = runsOperations(me);
 	const myCohorts = new Set(d.cohorts.filter(c => c.facilitatorIds.includes(me.id)).map(c => c.id));
 	const cohortOf = new Map(d.people.map(p => [p.id, p.cohortId]));
+	const applicant = new Map(d.people.map(p => [p.id, p]));
 	const facilitators = new Set(d.cohorts.find(c => c.id === me.cohortId)?.facilitatorIds ?? []);
 	const mine = <T extends { personId: string }>(list: T[]) => list.filter(item => item.personId === me.id);
 
@@ -90,8 +92,8 @@ export function view(all: Database, me: Person, looking = false): Database {
 		// An applicant sees their own application and its status.
 		membership: d.membership.flatMap(m => {
 			if (exec) return [m];
-			if (m.personId && m.personId !== me.id && myCohorts.has(cohortOf.get(m.personId) ?? '')) return [{ ...m, reviews: [], airtable: m.airtable?.emailedAt ? { emailedAt: m.airtable.emailedAt } : undefined, context: (m.context ?? []).filter(c => c.by === me.id) }];
-			return m.personId === me.id ? [{ ...m, reviews: [], ai: undefined, airtable: undefined, context: undefined }] : [];
+			if (m.personId && m.personId !== me.id && myCohorts.has(cohortOf.get(m.personId) ?? '')) return [{ ...m, status: statusShown(m, applicant.get(m.personId)), reviews: [], airtable: m.airtable?.emailedAt ? { emailedAt: m.airtable.emailedAt } : undefined, context: (m.context ?? []).filter(c => c.by === me.id) }];
+			return m.personId === me.id ? [{ ...m, status: statusShown(m, me), reviews: [], ai: undefined, airtable: undefined, context: undefined }] : [];
 		}),
 		// Only organizers and exec are sent a project's updates, hours and logbook, Slack channel, Drive folder, links, pages and join requests, whoever is
 		// on it. Everyone else is sent no projects until they open to them (opening.ts), then every live one's name, description, people and briefs.

@@ -1927,3 +1927,16 @@ test('A project with roles: several at once, a channel for each, and links from 
 	const merged = merge(mixed, ACTIONS.setProjectParts(ctx(lead, real), 'aisf', b.id, ['facilitator']), false);
 	assert.deepEqual(of(merged).parts[0].personIds.sort(), [a.id, b.id, 'example-x'].sort());
 });
+
+test('someone accepted and already made a member sees Accepted before the email; anyone else still sees pending', () => {
+	const base = world.membership.find(m => m.personId && m.status === 'pending');
+	const shown = (role, final, reader) => {
+		const d = { ...world, people: world.people.map(p => (p.id === base.personId ? { ...p, role } : p)), membership: [{ ...base, airtable: { ...base.airtable, final, emailedAt: undefined } }] };
+		return view(d, d.people.find(p => p.id === (reader ?? base.personId))).membership[0];
+	};
+	assert.equal(shown('member', 'Accept').status, 'approved');
+	assert.equal(shown('member', 'Accept').airtable, undefined);
+	assert.equal(shown('fellow', 'Accept').status, 'pending');
+	for (const final of ['Reject', 'AISF accept', undefined]) for (const role of ['fellow', 'member']) assert.equal(shown(role, final).status, 'pending');
+	assert.equal(shown('member', 'Accept', world.people.find(p => p.role === 'exec').id).status, 'pending', 'exec see it as stored');
+});
