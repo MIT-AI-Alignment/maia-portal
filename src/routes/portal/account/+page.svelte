@@ -45,14 +45,6 @@
 	}
 	// The terms they held their current role, from MAIA People: "FA26, SP26".
 	$: terms = roleTerms(person).find(line => line.what === ROLES[person.role].label)?.when ?? '';
-	// An application from before fall 2026 is no longer a record: its outcome is kept on the person.
-	$: application = $db.membership.find(m => m.personId === person.id) ?? person.applied;
-
-	const MEMBERSHIP = {
-		pending: 'Submitted',
-		approved: 'Accepted',
-		declined: 'Not accepted this round, still a fellow'
-	} as const;
 	type Tone = 'ok' | 'warn' | 'bad' | 'muted';
 	$: month = monthRecord($db, person.id, lastMonths(1)[0], [...$db.events, ...(($page.data.calendar ?? []) as PortalEvent[])]);
 	// The projects this person leads, and those they help with; each links to its page.
@@ -74,7 +66,7 @@
 				? isAffiliate(person.role, where)
 					? `Affiliate, past ${ROLES[person.role].label.toLowerCase()}`
 					: `${where === 'alum' ? 'Alum, ' : where === 'inactive' ? 'Inactive ' : ''}${where === 'active' ? ROLES[person.role].label : ROLES[person.role].label.toLowerCase()}${terms ? `, ${terms}` : ''}`
-				: `${where === 'alum' ? 'Alum, fellow' : where === 'inactive' ? 'Affiliate, past fellow' : 'Fellow'}${application ? `, membership application ${application.status === 'pending' ? `submitted ${shortDay(application.at)}` : MEMBERSHIP[application.status].toLowerCase()}` : ''}`,
+				: `${where === 'alum' ? 'Alum, fellow' : where === 'inactive' ? 'Affiliate, past fellow' : 'Fellow'}`,
 			tone: where === 'active' ? 'ok' : 'muted'
 		},
 		// Projects are the organizers' (opening.ts).
@@ -158,16 +150,6 @@
 			</ul>
 		</section>
 
-
-		{#if person.role === 'fellow' && application}
-			<section class="p-card">
-				<header><h2>Membership application</h2></header>
-				<p class="p-pad">
-					Submitted on {shortDay(application.at)}.
-					{#if application.status !== 'pending'}<span class:p-ok={application.status === 'approved'} class:p-bad={application.status === 'declined'}>{application.status === 'approved' ? 'Accepted.' : 'Not accepted this round. You remain a fellow, with fellow-only socials, education events and meetings.'}</span>{/if}
-				</p>
-			</section>
-		{/if}
 
 		<section class="p-card">
 			<header><h2 class="must">About you</h2></header>

@@ -162,9 +162,8 @@ const ASKED: Record<'old' | 'new', [string, string][]> = {
 export const decided = (decision: string): MembershipApplication['status'] =>
 	/^Accept\b/.test(decision) ? 'approved' : /reject|AISF/i.test(decision) ? 'declined' : 'pending';
 
-/** An application's status as the applicant and their facilitators see it. A decision stays pending until its email is sent, except
- * that someone already made a member after being accepted sees Accepted, since the rest of the portal shows them as one.
- * Atlas's congratulations go by the stored status, which this leaves alone. */
+/** An application's status as the applicant's facilitators see it; the applicant is shown none. A decision stays pending until its email is sent, except
+ * that someone already made a member after being accepted reads as accepted, since the rest of the portal shows them as one. */
 export const statusShown = (m: MembershipApplication, applicant?: Pick<Person, 'role'>): MembershipApplication['status'] =>
 	m.status === 'pending' && applicant && applicant.role !== 'fellow' && decided(m.airtable?.final ?? '') === 'approved' ? 'approved' : m.status;
 

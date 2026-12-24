@@ -19,7 +19,7 @@ export async function GET({ params, cookies, fetch }) {
 	const d = world(all, isExample(me.id));
 	const member = d.membership.find(m => m.id === params.id);
 	const cohortId = d.people.find(p => p.id === member?.personId)?.cohortId;
-	const allowed = !!member && (can(me.role, 'approvals') || member.personId === me.id || (!!cohortId && !!d.cohorts.find(c => c.id === cohortId)?.facilitatorIds.includes(me.id)));
+	const allowed = !!member && (can(me.role, 'approvals') || (member.personId !== me.id && !!cohortId && !!d.cohorts.find(c => c.id === cohortId)?.facilitatorIds.includes(me.id)));
 	const file = member?.airtable?.resume?.[Number(params.index)];
 	// Only Airtable's own attachment links are fetched, so this cannot be pointed anywhere else.
 	if (!allowed || !file || !/^https:\/\/[a-z0-9.-]*airtable(usercontent)?\.com\//.test(file.url)) error(404);

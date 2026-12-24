@@ -111,7 +111,7 @@ function membership(d: Database, person: Person, scope: Scope, origin: string, w
 	const cohort = (id?: string) => d.people.find(p => p.id === id)?.cohortId;
 	if (wanted?.trim()) {
 		const m = pick(list, wanted, 'applicant');
-		if (typeof m === 'string') return m;
+		if (typeof m === 'string') return exec ? m : `${m} Nobody is shown their own application or how it stands: exec email every decision.`;
 		const lines = [`${m.name}: applied ${shortDay(m.at)}, ${m.status === 'pending' ? 'awaiting a decision' : m.status === 'approved' ? 'accepted' : 'not accepted'}.`];
 		if (exec) {
 			lines.push(`Review status: ${stageOf(m)}. Decision: ${m.airtable?.final ?? 'none'}. Decision email: ${m.airtable?.emailedAt ? `sent ${shortDay(m.airtable.emailedAt)}` : 'not sent'}.`);
@@ -132,12 +132,10 @@ function membership(d: Database, person: Person, scope: Scope, origin: string, w
 		return lines.join('\n');
 	}
 	if (!exec) {
-		const own = list.find(m => m.personId === person.id);
-		const fellows = list.filter(m => m.personId !== person.id);
 		return [
-			'The asker is not exec, so they can only see their own application and those of fellows in a cohort they facilitate.',
-			own ? `Their own application: ${own.status === 'pending' ? 'awaiting a decision' : own.status === 'approved' ? 'accepted' : 'not accepted'}.` : 'They have no application of their own on record.',
-			...(fellows.length ? [`Their fellows' applications: ${fellows.map(m => `${m.name} (${m.status === 'pending' ? (m.context?.length ? 'feedback given, awaiting exec' : 'waiting on their feedback') : m.status === 'approved' ? 'accepted' : 'not accepted'})`).join('; ')}. ${origin}/portal/membership/?tab=fellows`] : [])
+			'The asker is not exec, so they can only see the applications of fellows in a cohort they facilitate.',
+			'If they ask about their own membership application: the portal and Atlas do not show anyone their own application or how it stands. Exec email every decision, and questions go to exec@mitaialignment.org.',
+			...(list.length ? [`Their fellows' applications: ${list.map(m => `${m.name} (${m.status === 'pending' ? (m.context?.length ? 'feedback given, awaiting exec' : 'waiting on their feedback') : m.status === 'approved' ? 'accepted' : 'not accepted'})`).join('; ')}. ${origin}/portal/membership/?tab=fellows`] : [])
 		].join('\n');
 	}
 	const pending = list.filter(m => m.status === 'pending');

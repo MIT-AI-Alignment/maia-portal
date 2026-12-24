@@ -101,7 +101,7 @@
 	}
 
 	const onward = () => goto(afterSetup($page.url.searchParams.get('next')));
-	$: end = ending($db, person);
+	$: end = ending(person);
 	let finished = false;
 	async function enter() {
 		// What is typed but not saved is kept.

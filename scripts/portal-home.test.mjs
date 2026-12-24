@@ -131,24 +131,22 @@ test('example accounts have the round’s questions and nobody’s answers but t
 
 test('only a new member is told they are confirmed, and everyone else is welcomed back', () => {
 	const now = new Date('2026-12-23T17:00:00Z');
-	const told = (person, membership = [], at = now) => ending({ membership }, { ...someone, role: 'member', active: true, alum: undefined, history: undefined, terms: { member: ['Spring 2027'] }, ...person }, at);
+	const told = (person, at = now) => ending({ ...someone, confirmed: true, role: 'member', active: true, alum: undefined, history: undefined, terms: { member: ['Spring 2027'] }, ...person }, at);
 	const back = { kind: 'back', soon: false };
 	assert.deepEqual(told({}), { kind: 'new', soon: true });
-	assert.deepEqual(told({}, [], new Date('2027-02-01T17:00:00Z')), { kind: 'new', soon: false });
-	assert.deepEqual(told({}, [], new Date('2027-10-01T17:00:00Z')), back);
+	assert.deepEqual(told({}, new Date('2027-02-01T17:00:00Z')), { kind: 'new', soon: false });
+	assert.deepEqual(told({}, new Date('2027-10-01T17:00:00Z')), back);
 	// Members from before, and organizers who are members again.
 	for (const terms of [undefined, { member: ['Fall 2026'] }, { member: ['Spring 2027', 'Fall 2026'] }, { member: ['Spring 2027'], organizer: ['Spring 2026'] }]) assert.deepEqual(told({ terms }), { kind: 'back', soon: true });
 	for (const role of ['fellow', 'organizer', 'exec']) assert.deepEqual(told({ role }), back);
 	assert.deepEqual(told({ active: false }), back);
 	assert.deepEqual(told({ alum: true }), back);
-	// Not before their decision email: until it goes out their application reads as pending. Nor when the only decision was no.
-	assert.deepEqual(told({}, [{ personId: someone.id, status: 'pending' }]), back);
-	assert.deepEqual(told({}, [{ personId: someone.id, status: 'declined' }]), back);
-	for (const other of [{ personId: 'another', status: 'pending' }, { personId: someone.id, status: 'declined' }]) assert.equal(told({}, [{ personId: someone.id, status: 'approved' }, other]).kind, 'new');
+	// Nor while an application of theirs is waiting or was only declined (view.ts).
+	assert.deepEqual(told({ confirmed: undefined }), back);
 	// A fellow is welcomed for the first time only in the term they join in.
 	const fellow = { role: 'fellow', terms: undefined, joined: '2027-02-10' };
-	assert.equal(told(fellow, [], new Date('2027-02-15T17:00:00Z')).kind, 'first');
-	assert.equal(told({ ...fellow, history: [{ what: 'AISF fellow', when: 'Summer 2026' }] }, [], new Date('2027-02-15T17:00:00Z')).kind, 'back');
+	assert.equal(told(fellow, new Date('2027-02-15T17:00:00Z')).kind, 'first');
+	assert.equal(told({ ...fellow, history: [{ what: 'AISF fellow', when: 'Summer 2026' }] }, new Date('2027-02-15T17:00:00Z')).kind, 'back');
 	assert.equal(told({ ...fellow, joined: '2026-09-28' }).kind, 'back');
 });
 

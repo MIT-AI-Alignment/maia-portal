@@ -82,16 +82,15 @@ export function stepsCount(steps: Step[]) {
 /** How setup greets someone and what it ends with. `new` members are welcomed and told at the end that they are confirmed as one, someone in their first
  * program at MAIA (`first`) is welcomed, and everyone else is welcomed back. `soon`: active members are also told, until February 2027, to look out for January's announcements. */
 export type Ending = { kind: 'new' | 'first' | 'back'; soon: boolean };
-export function ending(d: Pick<Database, 'membership'>, person: Person, now = new Date()): Ending {
+export function ending(person: Person, now = new Date()): Ending {
 	const today = dayKey(now);
 	// Accepted at the end of a term, someone is a member from the next, so that is the term a new member's roles all belong to.
 	const { term, start } = memberTerm(today);
 	const active = standing(person) === 'active';
 	if (person.role === 'fellow' && active && !person.history?.length && person.joined >= start) return { kind: 'first', soon: false };
-	// Nobody is told they are a member while their own application still reads as pending (its decision email has not gone out)
-	// or was only ever declined, whatever the roster says.
-	const own = d.membership.filter(m => m.personId === person.id);
-	const member = person.role === 'member' && active && !own.some(m => m.status === 'pending') && (!own.length || own.some(m => m.status === 'approved'));
+	// Nobody is told they are a member while their own application is still waiting (its decision email has not gone out)
+	// or was only ever declined, whatever the roster says. The applicant is not sent the application, so view.ts says which it is.
+	const member = person.role === 'member' && active && !!person.confirmed;
 	const held = Object.values(person.terms ?? {}).flat();
 	return { kind: member && held.length && held.every(one => one === termName(term)) ? 'new' : 'back', soon: member && today < '2027-02-01' };
 }

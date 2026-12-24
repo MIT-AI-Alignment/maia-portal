@@ -44,9 +44,6 @@
 		...notices($db, person).filter(item => item.kind !== 'hearted' && !notOpen(person, item.href)),
 		...dues(withoutLoose($db), person, [], forum, now).dated.map(({ text, href, action, at }) => ({ text, href, action, note: `${shortDay(at).split(',')[0]} by ${time(at)}` }))
 	];
-
-	// Someone waiting on a membership decision sees that their application was submitted.
-	$: applied = $db.membership.filter(m => m.personId === person.id && m.status === 'pending').sort((a, b) => b.at.localeCompare(a.at));
 </script>
 
 <svelte:head><title>Home | MAIA portal</title></svelte:head>
@@ -60,20 +57,6 @@
 			</p>
 		</div>
 	</div>
-
-	{#if applied.length}
-		<section class="p-card applied">
-			{#each applied as item (item.id)}
-				<div class="p-row"><span>MAIA membership application</span><span class="p-ok">Submitted on {shortDay(item.at)}</span></div>
-				{#if item.answers.length}
-					<details class="answers">
-						<summary title="Read what you sent">What you submitted</summary>
-						{#each item.answers as answer}<h3>{answer.label}</h3><p>{answer.text}</p>{/each}
-					</details>
-				{/if}
-			{/each}
-		</section>
-	{/if}
 
 	<div class="home">
 		{#if ticket}<section class="next" aria-labelledby="next-title">
@@ -99,11 +82,6 @@
 </div>
 
 <style>
-	.applied { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; margin-bottom: 16px; font-size: 14.5px; }
-	.answers { font-size: 14.5px; }
-	.answers summary { cursor: pointer; color: var(--maia-accent); width: fit-content; }
-	.answers h3 { margin: 12px 0 2px; font-size: 13.5px; font-weight: 600; }
-	.answers p { margin: 0; white-space: pre-wrap; color: color-mix(in srgb, var(--maia-ink) 78%, transparent); }
 
 	.home { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
 	.top-line { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }

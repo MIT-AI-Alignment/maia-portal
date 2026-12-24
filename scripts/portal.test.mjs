@@ -198,8 +198,7 @@ test('membership applications: exec review, facilitators give context on their o
 	assert.equal(seen[0].status, application.status);
 	assert.equal(seen[0].context.length, 1);
 	assert.equal(view(after, other).membership.length, 0);
-	assert.deepEqual(view(after, applicant).membership[0].reviews, []);
-	assert.equal(view(after, applicant).membership[0].context, undefined);
+	assert.deepEqual(view(after, applicant).membership, [], 'the applicant is not sent their own');
 	assert.equal(view(after, exec).membership[0].context.length, 1);
 });
 
@@ -226,7 +225,7 @@ test('membership applications: a review that conflicts sets the status to Discus
 	assert.equal(ACTIONS.stageMembership(ctx(exec, base), id, 'Interview'), undefined, 'an old name');
 	const picked = ACTIONS.stageMembership(ctx(exec, base), id, 'Interviewing');
 	assert.equal(ACTIONS.weighIn(ctx(exec, picked), id, 'Reject').membership[0].airtable.stage, 'Interviewing', 'picked by hand, so it stays');
-	assert.equal(view(picked, picked.people.find(p => p.id === picked.membership[0].personId)).membership[0].airtable, undefined, 'the applicant is not shown it');
+	assert.deepEqual(view(picked, picked.people.find(p => p.id === picked.membership[0].personId)).membership, [], 'the applicant is not shown it');
 });
 
 test('standouts are marked by organizers and hidden from fellows; weekly pairs are public', () => {
@@ -929,11 +928,11 @@ test('history: the same involvement in several terms is one line', async () => {
 	assert.equal(lines.filter(line => line.what === 'AISF facilitator').length, 1);
 });
 
-test('an earlier membership outcome kept on a person goes to them and to exec, nobody else', () => {
+test('an earlier membership outcome kept on a person goes to exec, nobody else', () => {
 	const fellow = { ...as('fellow'), applied: { at: '2025-12-31', status: 'declined' } };
 	const d = { ...world, people: world.people.map(p => (p.id === fellow.id ? fellow : p)) };
 	const of = viewer => view(d, viewer).people.find(p => p.id === fellow.id).applied;
-	assert.deepEqual(of(fellow), fellow.applied);
+	assert.equal(of(fellow), undefined);
 	assert.deepEqual(of(as('exec')), fellow.applied);
 	for (const role of ['member', 'organizer']) assert.equal(of(as(role)), undefined);
 	assert.equal(of(d.people.find(p => p.role === 'fellow' && p.id !== fellow.id)), undefined);
@@ -1323,11 +1322,6 @@ test('once topics are on, Atlas tells members who picked one about a meeting on 
 
 test('Atlas marks news and seats so the sender can tell old from new, and offers two answers where there are two', () => {
 	// News carries its flag; the sender records what is already true on its first run.
-	const member = world.people.find(p => p.cohortId);
-	const d = { ...world, membership: [...world.membership, { id: 'app-1', personId: member.id, name: member.name, email: member.email, answers: [], status: 'approved', at: '2026-01-01', reviews: [] }] };
-	const news = reminders(d).find(r => r.key === 'member:app-1');
-	assert.equal(news.news, true);
-	assert.equal(news.text, 'Your membership application is approved. Congratulations!');
 	assert.ok(reminders(world).filter(r => r.key.startsWith('joined:')).every(r => r.news));
 
 	// A seat: waiting is only recorded; once that record exists and they have a seat, they are told.
@@ -1928,15 +1922,26 @@ test('A project with roles: several at once, a channel for each, and links from 
 	assert.deepEqual(of(merged).parts[0].personIds.sort(), [a.id, b.id, 'example-x'].sort());
 });
 
-test('someone accepted and already made a member sees Accepted before the email; anyone else still sees pending', () => {
+test('an applicant is sent neither their application nor how it stands, and their facilitator sees who is already a member', () => {
 	const base = world.membership.find(m => m.personId && m.status === 'pending');
-	const shown = (role, final, reader) => {
-		const d = { ...world, people: world.people.map(p => (p.id === base.personId ? { ...p, role } : p)), membership: [{ ...base, airtable: { ...base.airtable, final, emailedAt: undefined } }] };
-		return view(d, d.people.find(p => p.id === (reader ?? base.personId))).membership[0];
-	};
-	assert.equal(shown('member', 'Accept').status, 'approved');
-	assert.equal(shown('member', 'Accept').airtable, undefined);
-	assert.equal(shown('fellow', 'Accept').status, 'pending');
-	for (const final of ['Reject', 'AISF accept', undefined]) for (const role of ['fellow', 'member']) assert.equal(shown(role, final).status, 'pending');
-	assert.equal(shown('member', 'Accept', world.people.find(p => p.role === 'exec').id).status, 'pending', 'exec see it as stored');
+	const world2 = (role, final, status = 'pending') => ({ ...world, people: world.people.map(p => (p.id === base.personId ? { ...p, role, applied: { at: '2025-12-31', status: 'declined' } } : p)), membership: [{ ...base, status, airtable: { ...base.airtable, final, emailedAt: undefined } }] });
+	const own = d => view(d, d.people.find(p => p.id === base.personId));
+	const me = d => own(d).people.find(p => p.id === base.personId);
+	for (const role of ['fellow', 'member', 'organizer']) for (const status of ['pending', 'approved', 'declined']) {
+		const d = world2(role, 'Accept', status);
+		assert.deepEqual(own(d).membership.filter(m => m.personId === base.personId), []);
+		assert.equal(me(d).applied, undefined);
+		if (role !== 'member') assert.equal(me(d).confirmed, undefined);
+	}
+	// Only a member with nothing still open is told they are confirmed when they finish setting up.
+	assert.equal(me(world2('member', 'Accept')).confirmed, true);
+	assert.equal(me(world2('member', 'Reject')).confirmed, undefined);
+	assert.equal(me(world2('member', undefined)).confirmed, undefined);
+	assert.equal(me(world2('member', undefined, 'declined')).confirmed, undefined);
+	assert.equal(me({ ...world2('member'), membership: [] }).confirmed, true);
+	const cohort = world.cohorts.find(c => c.id === world.people.find(p => p.id === base.personId).cohortId);
+	const seen = (role, final) => { const d = world2(role, final); return view(d, d.people.find(p => p.id === cohort.facilitatorIds[0])).membership[0].status; };
+	assert.equal(seen('member', 'Accept'), 'approved');
+	assert.equal(seen('fellow', 'Accept'), 'pending');
+	assert.equal(seen('member', 'Reject'), 'pending');
 });
