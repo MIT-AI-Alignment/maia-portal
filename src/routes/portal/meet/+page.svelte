@@ -126,17 +126,17 @@
 				<form class="p-card" on:submit|preventDefault={book}>
 					<header><h2>Book a one-on-one</h2></header>
 					<div class="p-pad p-stack">
-						<label class="p-field"><span>With</span>
+						<label class="p-field" data-must={form.withId ? 'done' : 'empty'}><span>With</span>
 							<Select bind:value={form.withId} searchable label="With" placeholder="Choose a person" options={pickPeople(options)} />
 						</label>
 						<div class="cols">
 							<label class="p-field"><span>When</span><input class="p-input" type="datetime-local" bind:value={form.at} required /></label>
 							<label class="p-field"><span>Where</span><input class="p-input" bind:value={form.place} /></label>
 						</div>
-						<label class="p-field"><span>What you want to talk about (optional)</span><input class="p-input" bind:value={form.note} /></label>
+						<label class="p-field"><span>What you want to talk about</span><input class="p-input" bind:value={form.note} /></label>
 						<div class="actions">
 							<button title="Close without sending a request" type="button" class="p-btn" on:click={() => (booking = false)}>Cancel</button>
-							<button title="Send the one-on-one request to this person" type="submit" class="p-btn primary" disabled={!form.withId}>Send request</button>
+							<button title="Send the one-on-one request to this person" type="submit" class="p-btn primary">Send request</button>
 						</div>
 					</div>
 				</form>

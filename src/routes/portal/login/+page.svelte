@@ -125,12 +125,12 @@
 			{#if sent}
 				<p role="status">If {email.trim()} is on the MAIA roster, a code is on its way{choice ? ` by ${by === 'slack' ? 'Slack' : 'email'}` : ''}. It works for 15 minutes.</p>
 				<form class="p-stack" on:submit|preventDefault={useCode}>
-					<div class="p-field">
+					<div class="p-field" data-must={code.length === 6 ? 'done' : 'empty'}>
 						<span>6-digit code</span>
 						<CodeBoxes bind:value={code} on:complete={useCode} />
 					</div>
 					{#if codeError}<p class="p-error" role="alert">{codeError}</p>{/if}
-					<button title="Sign in with the code we sent you" class="p-btn primary" type="submit" disabled={code.length !== 6 || checking}>Sign in</button>
+					<button title="Sign in with the code we sent you" class="p-btn primary" type="submit" disabled={checking}>Sign in</button>
 				</form>
 				<button title="Go back and type a different email address" type="button" class="p-btn" on:click={() => (sent = false)}>Use another address</button>
 				<p class="p-small p-muted">Nothing after a few minutes? Check your spam folder, or try the email you used for AISF.</p>

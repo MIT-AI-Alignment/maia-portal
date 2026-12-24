@@ -22,6 +22,7 @@
 	import { SUPPORT_FORM } from '$lib/portal/forms';
 	import { notOpen, notOpenFor } from '$lib/portal/opening';
 	import { theme } from '$lib/stores/theme';
+	import { required } from '$lib/portal/required';
 	import { tips } from '$lib/portal/tips';
 	import { inApp, offerPush, platform, ready, startApp, tick } from '$lib/portal/native';
 	import PullRefresh from '$lib/portal/components/PullRefresh.svelte';
@@ -337,7 +338,7 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="portal" use:tips>
+<div class="portal" use:tips use:required>
 	<DesignPanel />
 	{#if /^\/portal\/(projects\/.*|setup\/?)?$/.test($page.url.pathname)}<UpdateTrial />{/if}
 	{#if onLogin || ($me && bare)}

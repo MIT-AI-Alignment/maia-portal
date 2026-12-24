@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { channelName, opening, openingEmail } from '../src/lib/portal/organizing.ts';
-import { NOT_SURE, PORTAL_FORMS, helpable, mayFill, problems, withProjects } from '../src/lib/portal/portalForms.ts';
+import { MISSING, NOT_SURE, PORTAL_FORMS, helpable, mayFill, problems, withProjects } from '../src/lib/portal/portalForms.ts';
 
 const project = (id, more = {}) => ({ id, name: id, status: 'active', visibility: 'organizers', ...more });
 const projects = [
@@ -19,7 +19,7 @@ test('only live projects everyone may see are offered', () => {
 	assert.ok(!PORTAL_FORMS.organizing.fields.some(field => field.projects && field.options));
 	// A project or an idea says enough by itself.
 	const none = { ...answers, ways: '', projects: '', idea: ' ' };
-	assert.deepEqual(problems(form, none, '2026-12-22'), { ways: 'Choose at least one' });
+	assert.deepEqual(problems(form, none, '2026-12-22'), { ways: MISSING });
 	assert.deepEqual(problems(form, { ...none, projects: 'Socials' }, '2026-12-22'), {});
 	assert.deepEqual(problems(form, { ...none, idea: 'A reading group' }, '2026-12-22'), {});
 });

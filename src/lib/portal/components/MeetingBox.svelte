@@ -125,7 +125,7 @@
 	<MeetingAdded meeting={added} luma={made} {close} />
 {:else}
 	<button type="button" class="x" aria-label="Close" title="Close without saving" on:click={close}><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
-	<input class="title" bind:value={title} use:focus aria-label="Title" placeholder="Add title" required maxlength="120" />
+	<input class="title" bind:value={title} use:focus aria-label="Title" placeholder="Add title *" required maxlength="120" />
 
 	<div class="line">
 		<i class="fa-solid fa-tag" aria-hidden="true"></i>
@@ -189,14 +189,14 @@
 			<div class="stack">
 				{#each readings as item, index}
 					<div class="reading">
-						<input class="p-input" type="url" bind:value={item.url} aria-label="Reading link" placeholder={needsReading && !index ? 'Reading link' : 'https://…'} required={needsReading && !index && !item.title.trim()} maxlength="500" />
-						<input class="p-input" bind:value={item.title} aria-label="Reading title" placeholder="Title (optional)" maxlength="200" />
+						<input class="p-input" type="url" bind:value={item.url} aria-label="Reading link" placeholder={needsReading && !index ? 'Reading link *' : 'https://…'} required={needsReading && !index && !item.title.trim()} maxlength="500" />
+						<input class="p-input" bind:value={item.title} aria-label="Reading title" placeholder="Title" maxlength="200" />
 					</div>
 				{/each}
 				<div><button type="button" class="p-btn small quiet" title="Add another reading" on:click={() => (readings = [...readings, { title: '', url: '' }])}>Add another</button></div>
 			</div>
 		{:else}
-			<button type="button" class="word" class:empty={!readings.length} on:click={() => edit('reading', '.reading input')}>{readings.map(item => item.title).join(', ') || 'Add reading'}</button>
+			<button type="button" class="word" class:empty={!readings.length} on:click={() => edit('reading', '.reading input')}>{readings.map(item => item.title).join(', ') || (needsReading ? 'Add reading *' : 'Add reading')}</button>
 		{/if}
 	</div>
 
