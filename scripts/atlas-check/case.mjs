@@ -46,8 +46,9 @@ for (const step of one.say.map(s => (typeof s === 'string' ? { text: s } : s))) 
 	if (step.quiet) { turns.push({ by: user, text: step.text }); continue; }
 	const from = Date.now();
 	await answer({ type: ['dm', 'exec'].includes(one.in) || !step.text.includes(`<@${ATLAS}>`) ? 'message' : 'app_mention', user, text: step.text, ts: message.ts, channel: channel.id, channel_type: channel.dm ? 'im' : 'group', ...(message.thread_ts ? { thread_ts: message.thread_ts } : {}) });
+	await Promise.all(log.reading.splice(0));
 	const replies = channel.messages.slice(before + 1).filter(m => m.user === ATLAS);
-	turns.push({ by: user, text: step.text, reply: replies.map(seen).join('\n=====\n'), graphs: replies.flatMap(m => m.blocks ?? []).filter(b => b.type === 'image').length, reactions: message.reactions ?? [], calls: [...log.calls], seconds: Math.round((Date.now() - from) / 100) / 10 });
+	turns.push({ by: user, text: step.text, reply: replies.map(seen).join('\n=====\n'), graphs: replies.flatMap(m => m.blocks ?? []).filter(b => b.type === 'image').length, reactions: message.reactions ?? [], calls: [...log.calls], first: replies[0] && Math.round((replies[0].at - from) / 100) / 10, drafts: replies[0]?.drafts ?? [], seconds: Math.round((Date.now() - from) / 100) / 10 });
 }
 const sum = key => log.usage.reduce((n, u) => n + (u[key] ?? 0), 0);
 console.log(`\u0001${JSON.stringify({ turns, told, scheduled: scheduled.map(r => ({ ...r, at: new Date(r.post_at * 1000).toLocaleString('en-US', { timeZone: 'America/New_York', dateStyle: 'full', timeStyle: 'short' }) })), notes: airtable.Prospects.filter(row => row.fields.Channel === 'Exec note').map(row => ({ ...row.fields, Note: row.fields.Detail, Person: row.fields.Person?.map(id => airtable.People.find(p => p.id === id)?.fields['Full Name']) })), usage: { input: sum('input_tokens'), written: sum('cache_creation_input_tokens'), read: sum('cache_read_input_tokens'), output: sum('output_tokens') } })}`);
