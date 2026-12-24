@@ -18,8 +18,8 @@
 	$: received = $db.thanks.filter(t => t.toId === person.id);
 	$: given = $db.thanks.filter(t => t.fromId === person.id);
 	let pane: 'received' | 'given' = 'received';
-	$: wanted = $page.url.searchParams.get('pane');
-	$: if (wanted === 'given' || wanted === 'received') pane = wanted;
+	$: paneAsked = $page.url.searchParams.get('pane');
+	$: if (paneAsked === 'given' || paneAsked === 'received') pane = paneAsked;
 	// Their notices that someone thanked them, or hearted a thank-you, go once the list is in front of them.
 	const noted = new Set<string>();
 	$: for (const key of pane === 'given' ? newlyHearted($db, person).map(t => `hearted:${t.id}`) : newlyThanked($db, person).map(t => `thanked:${t.id}`)) if (!noted.has(key)) {

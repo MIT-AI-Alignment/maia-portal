@@ -573,7 +573,7 @@ test('rounds run themselves once a week, and only with enough people', async () 
 });
 
 test('informational notices can be dismissed; ones that need you cannot', async () => {
-	const { notices } = await import('../src/lib/portal/notices.ts');
+	const { aboutThanks, notices } = await import('../src/lib/portal/notices.ts');
 	const member = world.people.find(p => p.role === 'organizer' && !world.projects.find(q => q.id === 'p-speakers').leadIds.includes(p.id));
 	const now = new Date('2026-11-24T12:00:00Z');
 	const fresh = { ...world, projects: world.projects.map(p => (p.id === 'p-speakers' ? { ...p, createdAt: '2026-11-22T12:00:00.000Z', contributorIds: [], requestIds: [] } : p)) };
@@ -582,7 +582,7 @@ test('informational notices can be dismissed; ones that need you cannot', async 
 	assert.equal(item.dismiss, 'project:p-speakers');
 	const after = ACTIONS.dismissNotice(ctx(member, fresh), item.dismiss);
 	assert.ok(!notices(after, after.people.find(p => p.id === member.id), now).some(n => n.kind === 'newProject'));
-	assert.ok(before.filter(n => n.kind !== 'newProject').every(n => !n.dismiss));
+	assert.ok(before.filter(n => n.kind !== 'newProject' && !aboutThanks(n)).every(n => !n.dismiss));
 });
 
 test('home asks people to add MAIA calendars until they do, and to choose where invites go', async () => {
