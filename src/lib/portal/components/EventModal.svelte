@@ -111,18 +111,18 @@
 		<h2 id="p-event-title">{old ? 'Edit event' : session ? 'Add session' : 'Add event'}</h2>
 		<div class="fields">
 			<label class="p-field wide"><span>Name</span><input class="p-input" bind:value={draft.title} required maxlength="120" /></label>
-			<div class="p-field"><span>Project</span>
+			<div class="p-field" data-must={draft.projectId ? 'done' : 'empty'}><span>Project</span>
 				<Select bind:value={draft.projectId} label="Project" options={projectOptions} on:change={fit} />
 			</div>
-			<div class="p-field"><span>Kind</span>
+			<div class="p-field" data-must="done"><span>Kind</span>
 				<Select bind:value={draft.kind} label="Kind" options={Object.entries(EVENT_KINDS).map(([value, label]) => ({ value, label }))} on:change={() => { kindChosen = true; fit(); }} />
 			</div>
 			<div class="when wide">
-				<div class="p-field"><span>Date</span><DateField bind:value={draft.day} label="Date" /></div>
+				<div class="p-field" data-must={draft.day ? 'done' : 'empty'}><span>Date</span><DateField bind:value={draft.day} label="Date" /></div>
 				<label class="p-field"><span>Starts</span><input class="p-input" type="time" bind:value={draft.from} required /></label>
 				<label class="p-field"><span>Ends</span><input class="p-input" type="time" bind:value={draft.to} /></label>
 			</div>
-			<div class="p-field"><span>Who can come</span>
+			<div class="p-field" data-must="done"><span>Who can come</span>
 				<Select bind:value={draft.audience} label="Who can come" options={Object.entries(AUDIENCE_LABEL).map(([value, label]) => ({ value, label }))} />
 			</div>
 			{#if draft.kind !== 'meeting'}
@@ -146,7 +146,7 @@
 			{#if old}<button type="button" class="p-btn danger" title="Delete this for everyone. You are asked to confirm." on:click={remove}>Delete event</button>{/if}
 			<span class="gap"></span>
 			<button type="button" class="p-btn" on:click={close}>Cancel</button>
-			<button type="submit" class="p-btn primary" title={old ? 'Save the changes for everyone' : 'Put the event on everyone’s schedule'} disabled={!draft.projectId}>{old ? 'Save changes' : session ? 'Add session' : 'Add event'}</button>
+			<button type="submit" class="p-btn primary" title={old ? 'Save the changes for everyone' : 'Put the event on everyone’s schedule'}>{old ? 'Save changes' : session ? 'Add session' : 'Add event'}</button>
 		</div>
 	</form>
 {/if}

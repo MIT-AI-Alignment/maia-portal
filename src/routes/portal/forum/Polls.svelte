@@ -52,11 +52,11 @@
 				</div>
 				{#if poll.options.length < 6}<button title="Add another answer to pick from" type="button" class="p-btn small add" on:click={() => (poll.options = [...poll.options, ''])}>Add an answer</button>{/if}
 			</div>
-			<label class="p-field"><span>More detail (optional)</span>
+			<label class="p-field"><span>More detail</span>
 				<textarea class="p-input" rows="2" bind:value={poll.detail} maxlength="1000"></textarea>
 			</label>
 			<div class="askrow">
-				<div class="p-field">
+				<div class="p-field" data-must="done">
 					<span id="who-responds">Who can respond</span>
 					<div class="p-seg" role="radiogroup" aria-labelledby="who-responds">
 						{#each audiences as option (option.value)}
@@ -64,7 +64,7 @@
 						{/each}
 					</div>
 				</div>
-				<div class="p-field"><span>Closes (optional)</span><DateField min={tomorrow} bind:value={poll.closes} label="Closes" /></div>
+				<div class="p-field"><span>Closes</span><DateField min={tomorrow} bind:value={poll.closes} label="Closes" /></div>
 			</div>
 			{#if problem}<p class="p-error" role="alert">{problem}</p>{/if}
 			<div class="askbuttons">

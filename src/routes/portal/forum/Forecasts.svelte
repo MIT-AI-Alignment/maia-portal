@@ -85,8 +85,8 @@
 					<textarea class="p-input" rows="3" bind:value={question.detail} required maxlength="1000"></textarea>
 				</label>
 				<div class="askrow">
-					<div class="p-field"><span>Forecasting closes</span><DateField min={tomorrow} bind:value={question.closes} label="Forecasting closes" /></div>
-					<div class="p-field"><span>About</span><Select value={question.topic} label="About" options={[{ value: 'AI', label: 'AI' }, { value: 'MAIA', label: 'MAIA' }]} on:change={event => pickTopic(event.detail)} /></div>
+					<div class="p-field" data-must={question.closes ? 'done' : 'empty'}><span>Forecasting closes</span><DateField min={tomorrow} bind:value={question.closes} label="Forecasting closes" /></div>
+					<div class="p-field" data-must="done"><span>About</span><Select value={question.topic} label="About" options={[{ value: 'AI', label: 'AI' }, { value: 'MAIA', label: 'MAIA' }]} on:change={event => pickTopic(event.detail)} /></div>
 				</div>
 				{#if problem}<p class="p-error" role="alert">{problem}</p>{/if}
 				<div class="askbuttons">

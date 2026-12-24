@@ -3,6 +3,7 @@
 	--p-ok: #2c7a56;
 	--p-warn: #96610f;
 	--p-bad: #b0413a;
+	--p-required: #cc2b2b;
 	--p-mark: color-mix(in srgb, var(--maia-accent) 20%, transparent);
 	--p-mark-strong: color-mix(in srgb, var(--maia-accent) 38%, transparent);
 	--p-hover: color-mix(in srgb, var(--maia-ink) 6%, transparent);
@@ -23,6 +24,7 @@
 	--p-ok: #6fcf9f;
 	--p-warn: #e0b060;
 	--p-bad: #f08a80;
+	--p-required: #ff5f5f;
 	--p-s1: #3987e5;
 	--p-s2: #d95926;
 	--p-s3: #199e70;
@@ -203,6 +205,13 @@
 .portal select.p-input { padding-right: 28px; }
 .portal .p-input::placeholder { color: var(--maia-muted); }
 .portal .p-error { color: var(--p-bad); font-size: 13px; }
+/* A red star after the name of whatever has to be filled in, and red for what was left out (required.ts). */
+.portal :is(.p-field:has(:required), .p-field[data-must]) > :is(span, legend, .p-label):first-child::after,
+.portal :is(.p-field[data-must] > .box, .tick:has(:required)) > span::after { content: ' *'; content: ' *' / ' required'; color: var(--p-required); }
+.portal [data-missed] > :is(span, legend, .p-label):first-child, .portal [data-missed] > .box, .portal .tick[data-missed] { color: var(--p-required); }
+/* The design panel's field colours are !important too. */
+.portal :is(.p-input, .p-check, .title)[aria-invalid='true'], .portal [data-missed][data-must] :is(.p-input, .p-check, .boxes input) { border-color: var(--p-required) !important; }
+.portal .p-input[aria-invalid='true']:focus, .portal [data-missed][data-must] .p-input:focus { outline-color: var(--p-required); box-shadow: 0 0 0 3px color-mix(in srgb, var(--p-required) 22%, transparent); }
 
 /* Lightly formatted text: project notes and notes brought over from Airtable. */
 .portal .p-rich { line-height: 1.6; overflow-wrap: anywhere; }

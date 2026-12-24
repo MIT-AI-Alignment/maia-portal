@@ -88,7 +88,7 @@
 		<textarea class="p-input" rows={post ? 16 : 8} bind:value={text} required></textarea>
 	</label>
 	<div>
-		<button title={post ? 'Save the changes to this post' : 'Post this to the forum'} class="p-btn primary" type="submit" disabled={!title.trim() || !text.trim() || !!original}>{post ? 'Save' : 'Publish'}</button>
+		<button title={post ? 'Save the changes to this post' : 'Post this to the forum'} class="p-btn primary" type="submit" disabled={!!original}>{post ? 'Save' : 'Publish'}</button>
 		<button title="Close without saving" class="p-btn quiet" type="button" on:click={() => dispatch('cancel')}>Cancel</button>
 	</div>
 </form>

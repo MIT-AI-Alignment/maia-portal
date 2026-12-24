@@ -322,13 +322,13 @@
 						{#if page.body}<p class="intro text">{page.body}</p>{/if}
 						{#each page.columns as item (item.id)}
 							{#if item.type === 'check'}
-								<label class="tick"><input class="p-check" type="checkbox" checked={answers[item.id] === true} required={item.required} on:change={event => answer(item, event)} /> {item.name}{#if item.required}<span class="p-small p-muted">Required</span>{/if}</label>
+								<label class="tick"><input class="p-check" type="checkbox" checked={answers[item.id] === true} required={item.required} on:change={event => answer(item, event)} /> <span>{item.name}</span></label>
 							{:else if item.type === 'choice'}
-								<div class="p-field"><span>{item.name}{#if item.required}<span class="p-small p-muted req">Required</span>{/if}</span>
+								<div class="p-field" data-must={!item.required ? undefined : answers[item.id] ? 'done' : 'empty'}><span>{item.name}</span>
 									<Select value={String(answers[item.id] ?? '')} label={item.name} options={(item.options ?? []).map(option => ({ value: option, label: option }))} on:change={event => answerChoice(item, event.detail)} />
 								</div>
 							{:else}
-								<label class="p-field"><span>{item.name}{#if item.required}<span class="p-small p-muted req">Required</span>{/if}</span>
+								<label class="p-field"><span>{item.name}</span>
 									{#if item.type === 'long'}
 										<textarea class="p-input" rows="4" maxlength="10000" required={item.required} value={String(answers[item.id] ?? '')} on:input={event => answer(item, event)}></textarea>
 									{:else}
@@ -464,7 +464,6 @@
 	.build { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 	div:not(.build) > .answer { max-width: 640px; }
 	.intro { margin: 0; }
-	.req { margin-left: 8px; font-weight: 400; }
 	.tick { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 	.acts { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 	.find { width: 160px; height: 30px; padding: 4px 10px; font-size: 14px; }

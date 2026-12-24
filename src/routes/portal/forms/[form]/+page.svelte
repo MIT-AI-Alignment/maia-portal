@@ -11,7 +11,7 @@
 	import { dayKey } from '$lib/portal/format';
 	import { HELP_SOON, formClosed } from '$lib/portal/opening';
 	import { db, me } from '$lib/portal/store';
-	import { asked, FILE_LIMIT, FILES_MOST, fileType, mayFill, money, helpable, PORTAL_FORMS, problems, ticked, withProjects, type Answers, type FormField, type PortalForm } from '$lib/portal/portalForms';
+	import { asked, FILE_LIMIT, FILES_MOST, fileType, MISSING, mayFill, money, needed, helpable, PORTAL_FORMS, problems, ticked, withProjects, type Answers, type FormField, type PortalForm } from '$lib/portal/portalForms';
 
 	type Attached = { key: number; name: string; size: number; blob: Blob; type: string; preview: string; sent: boolean; problem: string };
 
@@ -102,10 +102,10 @@
 		const fileField = open.fields.find(field => field.type === 'files');
 		if (!record) {
 			wrong = problems(open, answers, today, guest);
-			if (fileField && !fileField.optional && !files.length) wrong = { ...wrong, [fileField.id]: 'Add a receipt' };
+			if (fileField && !fileField.optional && !files.length) wrong = { ...wrong, [fileField.id]: MISSING };
 			if (Object.keys(wrong).length) {
 				await tick();
-				const first = node.querySelector<HTMLElement>('.bad');
+				const first = node.querySelector<HTMLElement>('[data-missed]');
 				first?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 				first?.querySelector<HTMLElement>('input, textarea, button')?.focus({ preventScroll: true });
 				return;
@@ -203,13 +203,13 @@
 				{#each asked(open, answers, guest) as field (field.id)}
 					{@const error = wrong[field.id]}
 					{#if field.part}<h2>{field.part}</h2>{/if}
-					<div class="p-field" class:half={field.half} class:short={field.type === 'date' || field.type === 'money'} class:bad={error}>
+					<div class="p-field" class:half={field.half} class:short={field.type === 'date' || field.type === 'money'} data-must={needed(field, answers) ? '' : undefined} data-missed={error ? '' : undefined}>
 						{#if field.type === 'agree'}
-							<label class="box"><input class="p-check" type="checkbox" checked={answers[field.id] === 'yes'} on:change={event => { answers[field.id] = event.currentTarget.checked ? 'yes' : ''; clear(field.id); }} />{field.label}</label>
+							<label class="box"><input class="p-check" type="checkbox" checked={answers[field.id] === 'yes'} on:change={event => { answers[field.id] = event.currentTarget.checked ? 'yes' : ''; clear(field.id); }} /><span>{field.label}</span></label>
 						{:else if field.type === 'pick' || field.type === 'date' || field.type === 'files' || field.type === 'switch' || field.type === 'checks'}
-							<span id="label-{field.id}">{field.label}{#if field.optional}<span class="p-muted opt">({field.recommended ? 'recommended' : 'optional'})</span>{/if}</span>
+							<span id="label-{field.id}">{field.label}{#if field.recommended}<span class="p-muted opt">(recommended)</span>{/if}</span>
 						{:else}
-							<label class="p-label" for="field-{field.id}">{field.label}{#if field.optional}<span class="p-muted">(optional)</span>{/if}</label>
+							<label class="p-label" for="field-{field.id}">{field.label}</label>
 						{/if}
 
 						{#if field.type === 'money'}
@@ -262,7 +262,7 @@
 								</label>
 							{/if}
 						{/if}
-						{#if error}<p class="p-error" role="alert">{error}</p>{/if}
+						{#if error === MISSING}<p class="sr-only" role="alert">{field.label} is required</p>{:else if error}<p class="p-error" role="alert">{error}</p>{/if}
 					</div>
 				{/each}
 			</fieldset>
@@ -284,16 +284,13 @@
 	.p-field.half { grid-column: auto; }
 	.p-field :global(.p-input:not(textarea)) { min-height: 40px; }
 	.p-field :global(.p-select) { width: 100%; }
-	/* The design panel's field colours are !important too. */
-	.p-field.bad :global(.p-input), .p-field.bad .drop { border-color: var(--p-bad) !important; }
-	.p-label .p-muted { font-weight: 400; margin-left: 0.4em; }
+	.p-field[data-missed] :global(:is(.p-input, .p-check)), .p-field[data-missed] .drop { border-color: var(--p-required) !important; }
 	.p-error { margin: 0; }
 	fieldset h2 { grid-column: 1 / -1; margin: 12px 0 -6px; font-size: 16px; }
 	fieldset h2:first-child { margin-top: 0; }
 	.p-field .opt { font-weight: 400; margin-left: 0.4em; }
 	.checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 16px; }
 	.box { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 14px; font-weight: 400; line-height: 20px; cursor: pointer; }
-	.bad .box input { border-color: var(--p-bad); }
 	.trap { position: absolute; left: -9999px; }
 	.money { position: relative; }
 	.money > span { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--maia-muted); }

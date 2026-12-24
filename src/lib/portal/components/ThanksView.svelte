@@ -59,7 +59,7 @@
 	</div>
 {:else}
 	<form class="p-card p-pad p-stack write" on:submit|preventDefault={send}>
-		<div class="p-field">
+		<div class="p-field" data-must={toId ? 'done' : 'empty'}>
 			<span>Who</span>
 			<Select searchable bind:value={toId} label="Who" options={options} />
 		</div>
