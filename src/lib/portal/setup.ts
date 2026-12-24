@@ -62,8 +62,8 @@ export function setupSteps(d: Pick<Database, 'questions' | 'forecasts'> & Partia
 /** The steps still holding someone on the setup page. */
 export const stepsLeft = (steps: Step[]) => steps.filter(step => !step.done && !step.optional);
 
-/** What someone reads once they finish: `new` members that they are confirmed as one, someone in their first program at MAIA that they are welcome (`first`),
- * and everyone else welcome back. `soon`: active members are also told, until February 2027, to look out for January's announcements. */
+/** How setup greets someone and what it ends with. `new` members are welcomed and told at the end that they are confirmed as one, someone in their first
+ * program at MAIA (`first`) is welcomed, and everyone else is welcomed back. `soon`: active members are also told, until February 2027, to look out for January's announcements. */
 export type Ending = { kind: 'new' | 'first' | 'back'; soon: boolean };
 export function ending(d: Pick<Database, 'membership'>, person: Person, now = new Date()): Ending {
 	const today = dayKey(now);
