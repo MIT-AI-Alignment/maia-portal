@@ -9,6 +9,7 @@ import { shortTerm } from '$lib/portal/history';
 import { TERM, isExample, type Person, type WeeklyForm } from '$lib/portal/model';
 import { COHORTS } from './aisfAttendance';
 import { sql } from './db';
+import { fillPersonColumns } from './personColumn';
 
 const FORMS = 'appl0nOt45L6eUfMu', FORMS_TABLE = 'Weekly attendance & feedback';
 const MAIA_PEOPLE = 'appsXTn00J4MHSPWb';
@@ -52,13 +53,13 @@ function index<T>(pairs: [string, T][]) {
 	return found;
 }
 
-export type AttendanceRun = { forms: number; moved: number; history: number; involvement: number; findings: number };
+export type AttendanceRun = { forms: number; moved: number; history: number; involvement: number; findings: number; filled: number; added: number };
 
 export async function syncAttendance(whole: boolean): Promise<AttendanceRun> {
 	const db = sql();
 	const [rows, records] = await Promise.all([
 		read(FORMS, FORMS_TABLE, [env.PORTAL_AISF_TOKEN, env.PORTAL_FORMS_TOKEN, env.PORTAL_REVIEW_TOKEN, env.PORTAL_PEOPLE_TOKEN]),
-		read(MAIA_PEOPLE, 'People', [env.PORTAL_PEOPLE_TOKEN], {}, ['MIT Email', 'Personal Email', 'Other Emails', 'Kerberos', 'Merged Into'])
+		read(MAIA_PEOPLE, 'People', [env.PORTAL_PEOPLE_TOKEN], {}, ['MAIA ID', 'MIT Email', 'Personal Email', 'Other Emails', 'Kerberos', 'Merged Into'])
 	]);
 	const people = (await db<(Fellow & { history: Person['history'] | null })[]>`select id, name, email, "cohortId", history from portal.people`).filter(p => !isExample(p.id));
 	const mine = index(people.map(p => [low(p.email), p.id]));
@@ -86,10 +87,11 @@ export async function syncAttendance(whole: boolean): Promise<AttendanceRun> {
 		for (const f of plan.put) await tx`insert into portal.register ("personId", week, status, by) values (${f.personId}, ${f.week}, ${f.cohortId === home.get(f.personId) ? 'present' : 'makeup'}, 'weekly-form') on conflict do nothing`;
 		return plan;
 	});
-	const run: AttendanceRun = { forms: plan.put.length, moved: plan.drop.length, history: 0, involvement: 0, findings: plan.unsettled.length };
+	const columns = await fillPersonColumns(records);
+	const findings: Finding[] = [...plan.unsettled, ...columns.findings];
+	const run: AttendanceRun = { forms: plan.put.length, moved: plan.drop.length, history: 0, involvement: 0, findings: findings.length, filled: columns.filled, added: columns.added };
 	if (!whole) return run;
 
-	const findings: Finding[] = [...plan.unsettled];
 	const term = shortTerm(TERM.label);
 	const involved = await read(MAIA_PEOPLE, 'Involvement', [env.PORTAL_PEOPLE_TOKEN], { filterByFormula: `AND({Program}='AISF',{Role}='Fellow')` }, ['Name', 'Person', 'Term', 'Sessions Attended', 'Weeks Attended']);
 	const now = new Map<string, Set<number>>();

@@ -128,7 +128,7 @@ const link = (note: { id: string; note: string }, p: OnFile) => airtable(`${PROS
 
 /** Adds someone new to MAIA People with the next MAIA ID, checked afterwards in case a form took it at the same
  * moment (docs/airtable/assign-maia-id.js does the same). */
-async function added(name: string, email: string): Promise<OnFile> {
+export async function addPerson(name: string, email: string): Promise<OnFile> {
 	const [first, ...rest] = name.trim().split(/\s+/);
 	const newest = new URL(PEOPLE);
 	newest.search = new URLSearchParams({ 'sort[0][field]': 'MAIA ID', 'sort[0][direction]': 'desc', maxRecords: '1' }).toString();
@@ -207,7 +207,7 @@ export async function saveNote(by: { name: string; slack: string; wrote: string[
 	if (!email) return { text: `Saved under ${name}, who is not in MAIA People. The note is shown under your reply. An email address gets them a MAIA ID: say so in a few words.`, shown: { name, saved: savedNote(note, rowUrl(row.id), 'Saved in Prospects in MAIA People, not linked to anyone yet.') } };
 	let made: OnFile;
 	try {
-		made = await added(name, email);
+		made = await addPerson(name, email);
 		await link({ id: row.id, note }, made);
 	} catch (problem) {
 		console.error('A saved note could not be linked to someone new', problem);
@@ -225,7 +225,7 @@ export async function addAddress(asked: { row?: string; email?: string }, few: b
 	if (note.person) return { text: 'That note is linked to someone already.' };
 	const found = await byAddress(email);
 	if (found.length > 1) return { text: 'Two MAIA People records have that address. They need merging in Airtable first.' };
-	const person = found[0] ?? (await added(note.name, email));
+	const person = found[0] ?? (await addPerson(note.name, email));
 	await link(note, person);
 	const one = found.length ? await shownAfter(person, few, note.id) : undefined;
 	return { text: `${found.length ? 'Linked to' : 'Added to MAIA People as'} ${brief(person)}.${found.length && !one ? ` ${UNREAD}` : ''}`, shown: { saved: await savedOn(person, note.id, note.note), ...(one ? { people: [one] } : { name: person.name }) } };
@@ -254,7 +254,7 @@ export async function settleNote(what: 'is' | 'new' | 'drop', noteId: string, ch
 	if (!email) return [small('Saved as someone new. Reply with their email when you have it.')];
 	// Pressed again after a failure, they may have been added already.
 	const there = await byAddress(email);
-	const person = there.length === 1 ? there[0] : await added(note.name, email);
+	const person = there.length === 1 ? there[0] : await addPerson(note.name, email);
 	await link(note, person);
 	return [small(`Saved. They are new, and are now in MAIA People as ${person.maiaId}.`)];
 }
