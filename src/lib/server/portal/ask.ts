@@ -403,7 +403,10 @@ async function threadSoFar(event: SlackEvent): Promise<Said[]> {
 	const all: Said[] = [];
 	let cursor: string | undefined;
 	for (let page = 0; page < 5; page++) {
-		const got: SlackAnswer = await slack('conversations.replies', { channel: event.channel, ts: event.thread_ts!, limit: '200', ...(cursor ? { cursor } : {}) }).catch(() => ({ ok: false }) as SlackAnswer);
+		const read = () => slack('conversations.replies', { channel: event.channel, ts: event.thread_ts!, limit: '200', ...(cursor ? { cursor } : {}) }).catch(() => ({ ok: false }) as SlackAnswer);
+		let got: SlackAnswer = await read();
+		// Two look-ups through Slack close together can use up what it allows; it asks for ten seconds then.
+		if (got.error === 'ratelimited') { await new Promise(done => setTimeout(done, 11_000)); got = await read(); }
 		if (!got.ok) console.error('Atlas could not read a thread', got.error);
 		all.push(...(got.messages ?? []));
 		cursor = got.response_metadata?.next_cursor;
