@@ -72,6 +72,6 @@ export function attendanceChecks(last: { at: string; findings: Finding[] } | nul
 	return [
 		...(late ? [{ state: 'bad', what: 'The daily attendance check has stopped', detail: `It last finished on ${shortDay(last.at)}.` } satisfies Check] : []),
 		...last.findings.map((one): Check => ({ state: 'bad', ...one })),
-		...(!late && !last.findings.length ? [{ state: 'ok', what: 'Attendance agrees everywhere', detail: 'The portal and MAIA People have the same AISF sessions.' } satisfies Check] : [])
+		...(!late && !last.findings.length ? [{ state: 'ok', what: 'Attendance and MAIA IDs agree everywhere', detail: 'The portal and MAIA People have the same AISF sessions, and every row about a person has their MAIA ID.' } satisfies Check] : [])
 	];
 }

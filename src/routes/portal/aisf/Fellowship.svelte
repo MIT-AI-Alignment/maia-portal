@@ -1,8 +1,8 @@
 <script lang="ts">
-	import SlackLink from '$lib/portal/components/SlackLink.svelte';
-	import Who from '$lib/portal/components/Who.svelte';
+	import Cohort from './Cohort.svelte';
+	import History from './History.svelte';
 	import Select from '$lib/portal/components/Select.svelte';
-	import { cancelMakeup, db, me, peopleById, requestMakeup, submitWeeklyForm } from '$lib/portal/store';
+	import { cancelMakeup, db, me, requestMakeup, submitWeeklyForm } from '$lib/portal/store';
 	import { TERM, currentWeek, weekRange } from '$lib/portal/model';
 	import { WEEKDAYS, clock, shortDay } from '$lib/portal/format';
 
@@ -16,7 +16,6 @@
 
 	$: person = $me!;
 	$: cohort = $db.cohorts.find(c => c.id === person.cohortId)!;
-	$: mates = $db.people.filter(p => p.cohortId === cohort.id && p.id !== person.id);
 
 	let week = currentWeek();
 	$: existing = $db.forms.find(f => f.personId === person.id && f.week === week);
@@ -97,19 +96,11 @@
 				</div>
 			</form>
 		</section>
+		<History earlier />
 	</div>
 
 	<div class="p-stack">
-		<section class="p-card">
-			<header><h2>Cohort {cohort.id}</h2><span class="p-small p-muted">{cohort.track}</span></header>
-			<ul class="p-list">
-				<li class="p-row"><span class="p-muted">Meets</span><span>{WEEKDAYS[cohort.day]}s, {clock(cohort.time)}</span></li>
-				<li class="p-row"><span class="p-muted">Room</span><span>{cohort.room}</span></li>
-				{#if cohort.channels?.cohort}<li class="p-row"><span class="p-muted">Slack</span><span><SlackLink {...cohort.channels.cohort} /></span></li>{/if}
-				<li class="p-row"><span class="p-muted">Facilitated by</span><span>{#each cohort.facilitatorIds as id, i}{i ? ', ' : ''}<Who {id} />{/each}</span></li>
-				<li><span class="p-muted">With</span> <span>{#each mates as mate, i (mate.id)}{i ? ', ' : ''}<Who id={mate.id} />{/each}</span></li>
-			</ul>
-		</section>
+		<Cohort {cohort} {person} />
 
 		<section class="p-card">
 			<header><h2>Going to another session?</h2></header>

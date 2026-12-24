@@ -258,7 +258,6 @@ export const cancelMakeup = (week: number) => void run('cancelMakeup', week);
 /** Returns a message when the change is refused. */
 export const reviewSwitch = (id: string, approve: boolean) => run('reviewSwitch', id, approve).error;
 export const setDecision = (applicationId: string, decision: Decision | undefined) => void run('setDecision', applicationId, decision);
-export const applyForMembership = (why: string) => void run('applyForMembership', why);
 export const weighIn = (id: string, stance: Stance | '', note?: string) => void run('weighIn', id, stance, note);
 export const decideMembership = (id: string, decision: string | null) => void run('decideMembership', id, decision);
 export const stageMembership = (id: string, stage: string) => void run('stageMembership', id, stage);

@@ -77,6 +77,7 @@ const bios: Record<string, string> = {
 	praman: 'Building tools for red-teaming chat models.'
 };
 for (const p of people) if (bios[p.id]) p.bio = bios[p.id];
+people.find(p => p.id === 'hsato')!.bioAt = '2026-09-14';
 
 const cohorts: Cohort[] = [
 	{ id: 'U01', day: 1, time: '19:00', room: '26-142', track: 'Undergraduate', facilitatorIds: ['tlindq'], capacity: 6 },

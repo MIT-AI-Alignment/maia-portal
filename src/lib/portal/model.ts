@@ -100,11 +100,15 @@ export type Person = {
 	history?: { what: string; when?: string; cohort?: string; status?: string; sessions?: number; weeks?: number[] }[];
 	/** The projects they are or were on, by name, for the history of someone who is not sent projects (opening.ts). Worked out by view.ts, never stored. */
 	wasOn?: ProjectLine[];
+	/** Sent to a member themselves when no membership application of theirs is still waiting or was only declined. Worked out by view.ts, never stored. */
+	confirmed?: true;
 	/** The outcome of a membership application from a term before fall 2026, for a fellow who has none since. Those
-	 * applications are no longer kept as records (their history is in MAIA People). For the person and exec only. */
+	 * applications are no longer kept as records (their history is in MAIA People). For exec only. */
 	applied?: { at: string; status: 'pending' | 'approved' | 'declined' };
 	/** A few lines about themselves, shown in the directory. */
 	bio?: string;
+	/** The day they last wrote it (YYYY-MM-DD). Unset when that is not known. */
+	bioAt?: string | null;
 	/** Notices they dismissed (see notices.ts). */
 	dismissed?: string[];
 	/** Named responsibilities on top of the role, e.g. "Operations". */

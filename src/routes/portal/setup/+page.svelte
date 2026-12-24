@@ -5,10 +5,10 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
-	import Select from '$lib/portal/components/Select.svelte';
-	import { COURSES, COURSE_OPTIONS, majorCodes, settleMajors } from '$lib/portal/courses';
-	import { oneLine } from '$lib/portal/format';
-	import { BIO, PHONE, WHY_PHONE, phoneFormat, written } from '$lib/portal/profileFields';
+	import AboutYou from '$lib/portal/components/AboutYou.svelte';
+	import { majorLabel } from '$lib/portal/courses';
+	import { yearLabel } from '$lib/portal/studies';
+	import { PHONE, WHY_PHONE, phoneFormat } from '$lib/portal/profileFields';
 	import TopicPill from '$lib/portal/components/TopicPill.svelte';
 	import type { Person } from '$lib/portal/model';
 	import { SUPPORT_FORM } from '$lib/portal/forms';
@@ -45,7 +45,7 @@
 	function change(key: string) {
 		load(key);
 		editing = new Set([...editing, key]);
-		into(key, 'textarea, input, .pick button, .topics button');
+		into(key, 'textarea, input, .topics button');
 	}
 	function shut(key: string) {
 		editing = new Set([...editing].filter(one => one !== key));
@@ -63,41 +63,29 @@
 	}
 	/** What a finished row shows. */
 	const answer = (step: Step, person: Person): string =>
-		step.key === 'bio' ? person.bio ?? ''
-		: step.key === 'major' ? held(person).map(code => (COURSES[code] === code ? code : `${code} ${COURSES[code]}`)).join(', ')
+		step.key === 'about' ? [yearLabel(person.year) || person.year, majorLabel(person.course), person.bio].filter(Boolean).join(', ')
 		: step.key === 'phone' ? phoneFormat(person.phone ?? '')
 		: step.key === 'topics' ? TOPIC_LIST.filter(topic => person.interests?.includes(topic)).map(topic => TOPICS[topic].label).join(', ') || 'None'
 		: step.key === 'photo' ? 'Synced from Slack'
 		: 'Added';
 
 	// What is typed starts from what the portal already holds.
-	const held = (person: Person) => majorCodes(person.course).filter(code => Object.hasOwn(COURSES, code));
-	let bio = '';
-	let courses: string[] = [];
+	let about: AboutYou | undefined;
 	let phone = '';
 	let interests: Topic[] = [];
 	function load(key: string) {
-		if (key === 'bio') bio = oneLine(written($me?.bio ?? ''));
-		if (key === 'major') courses = held($me!);
 		if (key === 'phone') phone = phoneFormat($me?.phone ?? '');
 		if (key === 'topics') interests = [...($me?.interests ?? [])];
 	}
-	['bio', 'major', 'phone', 'topics'].forEach(load);
+	['phone', 'topics'].forEach(load);
 	const pick = (topic: Topic) => (interests = interests.includes(topic) ? interests.filter(id => id !== topic) : [...interests, topic]);
 	$: phoneOk = new RegExp(`^${PHONE}$`).test(phone);
 
-	const save = (patch: { course?: string; bio?: string; phone?: string; interests?: string[] }) =>
+	const save = (patch: { phone?: string; interests?: string[] }) =>
 		updateProfile({ name: person.name, year: person.year, course: person.course, ...patch });
-	function saveBio() {
-		if (!bio.trim()) return;
-		save({ bio: oneLine(written(bio)) });
+	function aboutSaved() {
 		dismissNotice(BIO_READ);
-		shut('bio');
-	}
-	function saveMajor() {
-		if (!courses.length) return;
-		save({ course: courses.join(', ') });
-		shut('major');
+		shut('about');
 	}
 	// Emptied while changing it, the number is taken off.
 	$: phoneReady = phoneOk || (editing.has('phone') && !phone);
@@ -113,12 +101,11 @@
 	}
 
 	const onward = () => goto(afterSetup($page.url.searchParams.get('next')));
-	$: end = ending($db, person);
+	$: end = ending(person);
 	let finished = false;
 	async function enter() {
 		// What is typed but not saved is kept.
-		if (editing.has('bio')) saveBio();
-		if (editing.has('major')) saveMajor();
+		if (editing.has('about') && !about?.finish()) return;
 		if (editing.has('topics')) saveTopics();
 		if (editing.has('phone') || (phoneOk && !person.phone)) savePhone();
 		finished = true;
@@ -202,6 +189,8 @@
 		// Someone still setting up answers the open round too. Looking through a real person's account records nothing on it.
 		const real = data.portal?.viewingAs && !settingUp(data.portal.viewingAs);
 		if (round && stillNew(steps) && !real && !person.dismissed?.includes(roundAsked(round))) dismissNotice(roundAsked(round));
+		// Someone partway through when About you took the place of the bio and major steps does all of it.
+		if (!real && steps.some(step => step.key === 'about' && !step.done) && person.dismissed?.includes(BIO_READ)) undoNotice(BIO_READ);
 		look();
 		const every = setInterval(look, LOOK_EVERY);
 		return () => {
@@ -241,31 +230,23 @@
 			<ul class="steps" bind:this={list}>
 				{#each steps as step (step.key)}
 					{@const asks = !step.done || editing.has(step.key)}
-					<li data-step={step.key} class:done={!asks} class:ticked={step.done} class:asks class:tall={(['bio', 'phone', 'topics'].includes(step.key) && asks) || (step.key === 'photo' && asks) || (step.key === 'forecasts' && forecasting)}>
+					<li data-step={step.key} class:done={!asks} class:ticked={step.done} class:asks class:tall={(['about', 'phone', 'topics'].includes(step.key) && asks) || (step.key === 'photo' && asks) || (step.key === 'forecasts' && forecasting)}>
 						<span class="tick" aria-hidden="true">{#if step.done}<i class="fa-solid fa-check"></i>{/if}</span>
-						<span class="title">{step.title}{#if ['phone', 'photo'].includes(step.key) && asks}{' '}<span class="p-muted">(optional but recommended)</span>{:else if step.later}{' '}<span class="p-muted">(left for later)</span>{/if}<span class="sr-only">{step.done ? ', done' : ''}</span>
-							{#if step.key === 'bio' && asks}<span class="p-small p-muted note">{BIO}{!step.done && person.bio ? ' You can keep the bio we have for you or write a new one.' : ''}</span>{/if}
+						<span class="title"><span class:must={step.key === 'about' && asks}>{step.title}</span>{#if ['phone', 'photo'].includes(step.key) && asks}{' '}<span class="p-muted">(optional but recommended)</span>{:else if step.later}{' '}<span class="p-muted">(left for later)</span>{/if}<span class="sr-only">{step.done ? ', done' : ''}</span>
 							{#if step.key === 'phone' && asks}<span class="p-small p-muted note">{WHY_PHONE}</span>{/if}
 							{#if step.key === 'topics' && asks}<span class="p-small p-muted note">{seesMeetings(person) ? 'We’ll message you the day before a member meeting on one of these.' : 'Members get a message the day before a meeting on one of these.'}</span>{/if}
-							{#if !asks && step.key !== 'forecasts'}<span class="p-small answer" class:p-clamp={step.key === 'bio'}>{answer(step, person)}</span>{/if}
+							{#if !asks && step.key !== 'forecasts'}<span class="p-small answer" class:p-clamp={step.key === 'about'}>{answer(step, person)}</span>{/if}
 							{#if step.key === 'forecasts' && round && far}<span class="p-small p-muted note">{far.done} of {far.total} answered. {step.optional && !step.done ? 'You can finish them in the Forum.' : 'You can change your answers later in the Forum.'} This forecast set closes {closing(round)}.</span>{/if}</span>
 						{#if step.key === 'forecasts' && round}
 							{#if forecasting}<Forecasts {round} on:close={() => (forecasting = false)} on:later={later} />{:else}<span class="acts"><button type="button" class="p-btn small" class:primary={!step.done && !step.optional} on:click={() => (forecasting = true)}>{step.done ? 'Change' : step.action}</button>{#if !step.done && !step.optional}<button type="button" class="p-btn small" on:click={later}>I’ll finish later</button>{/if}</span>{/if}
 						{:else if !asks}
 							<span class="acts">
-								{#if ['bio', 'major', 'phone', 'topics'].includes(step.key)}<button type="button" class="p-btn small" data-change aria-label="Change {step.title}" on:click={() => change(step.key)}>Change</button>
+								{#if ['about', 'phone', 'topics'].includes(step.key)}<button type="button" class="p-btn small" data-change aria-label="Change {step.title}" on:click={() => change(step.key)}>Change</button>
 								{:else if step.key === 'photo'}<span class="face" class:arrived={landed}><Avatar id={person.id} name={person.name} /></span>
 								{:else}<button type="button" class="p-btn small" aria-label="Undo {step.title}" on:click={() => undo(step)}>Undo</button>{/if}
 							</span>
-						{:else if step.key === 'bio'}
-							<form class="write" on:submit|preventDefault={saveBio}>
-								<textarea class="p-input" rows="4" maxlength="500" aria-label="Your bio" bind:value={bio}
-									on:keydown={event => event.key === 'Enter' && event.preventDefault()} on:input={() => (bio = bio.replace(/\s*\n\s*/g, ' '))}></textarea>
-								<span class="acts">
-									{#if step.done}<button type="button" class="p-btn small" on:click={() => shut(step.key)}>Cancel</button>{/if}
-									<button type="submit" class="p-btn small primary" disabled={!bio.trim()}>{!step.done && person.bio && bio === oneLine(written(person.bio)) ? 'Keep' : step.action}</button>
-								</span>
-							</form>
+						{:else if step.key === 'about'}
+							<div class="about"><AboutYou setup bind:this={about} cancel={step.done} on:saved={aboutSaved} on:cancel={() => shut('about')} /></div>
 						{:else if step.key === 'topics'}
 							<form class="write" on:submit|preventDefault={saveTopics}>
 								<div class="topics" role="group" aria-label="Topics">
@@ -275,12 +256,6 @@
 									{#if step.done}<button type="button" class="p-btn small" on:click={() => shut(step.key)}>Cancel</button>{/if}
 									<button type="submit" class="p-btn small primary">{interests.length ? step.action : 'None of these'}</button>
 								</span>
-							</form>
-						{:else if step.key === 'major'}
-							<form class="acts field" on:submit|preventDefault={saveMajor}>
-								<div class="pick"><Select multiple searchable bind:value={courses} label="Your major" placeholder="Choose" options={COURSE_OPTIONS} on:change={() => (courses = settleMajors(courses))} /></div>
-								{#if step.done}<button type="button" class="p-btn small" on:click={() => shut(step.key)}>Cancel</button>{/if}
-								<button type="submit" class="p-btn small primary" disabled={!courses.length}>{step.action}</button>
 							</form>
 						{:else if step.key === 'phone'}
 							<form class="acts field" on:submit|preventDefault={savePhone}>
@@ -341,13 +316,13 @@
 	.answer.p-clamp { display: -webkit-box; }
 	.swap { margin: 6px 0 0; }
 	.field { align-items: center; flex-wrap: nowrap; }
-	.field .p-input, .pick { width: 220px; }
+	.field .p-input { width: 220px; }
 	.field .p-input { height: 30px; }
 	.steps li.tall { flex-wrap: wrap; }
 	.steps li.tall .title { flex-basis: calc(100% - 34px); }
 	.write { flex: 1 0 100%; display: grid; gap: 10px; justify-items: end; }
 	.topics { width: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
-	.write textarea { width: 100%; resize: vertical; }
+	.about { flex: 1 0 100%; min-width: 0; margin-top: 4px; }
 	.go { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; }
 	.go .p-btn { height: 44px; padding: 0 22px; font-size: 15px; }
 	.changing { display: flex; margin-top: 16px; }
@@ -376,7 +351,7 @@
 		.steps li.asks .title { flex-basis: calc(100% - 34px); }
 		.acts { margin-left: auto; }
 		.field { width: 100%; }
-		.field .p-input, .pick { flex: 1; width: auto; min-width: 0; }
+		.field .p-input { flex: 1; width: auto; min-width: 0; }
 		.go .p-btn.primary { flex: 1; }
 	}
 </style>

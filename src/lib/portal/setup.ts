@@ -1,11 +1,12 @@
 // Setting up an account: the steps shown on their own page after sign-in (/portal/setup/). Every step but the
 // phone number and the photo, and the forecasts once someone says they will finish them later, is required, so the rest of the portal opens once those are done (+layout.svelte sends people here until then).
 // Google does not say who has added a calendar, so a calendar step is done only once the person says so.
-import { COURSES } from './courses.ts';
+import { splitDietary } from './dietary.ts';
 import { dayKey } from './format.ts';
 import { standing, type Database, type Person } from './model.ts';
 import { featureOn } from './features.ts';
 import { termName } from './involvement.ts';
+import { yearGiven } from './studies.ts';
 import { memberTerm } from './reviewCycle.ts';
 import { ROUNDS, progress, type Round } from './rounds.ts';
 
@@ -24,8 +25,14 @@ export type Step = {
 	confirm?: string;
 };
 
-/** Recorded when someone saves their bio here. Many were filled in from old forms, so even a written one is read over once. */
+/** Recorded when someone saves About you here. Much of it was filled in from old forms, so even a full one is read over once. */
 export const BIO_READ = 'bio:confirmed';
+
+/** What is still missing from About you. All of it is mandatory but allergies; an undergraduate's graduation is their class year until they say otherwise. */
+export const aboutGaps = (person: Person): string[] => [
+	...(yearGiven(person.year) ? [] : ['year']), ...(person.course.trim() ? [] : ['course']),
+	...(splitDietary(person.dietary).choices.length ? [] : ['dietary']), ...(person.bio?.trim() ? [] : ['bio'])
+];
 
 /** Recorded when someone saves the topics they want to hear about, even none. Asked of everyone once. */
 export const TOPICS_PICKED = 'topics:picked';
@@ -46,9 +53,11 @@ export const stillNew = (steps: Step[]) => stepsLeft(steps).some(step => step.ke
 /** `keepPhoto`: the photo step stays, ticked, for someone who has just done it. Otherwise whoever has a photo is not asked. */
 export function setupSteps(d: Pick<Database, 'questions' | 'forecasts'> & Partial<Pick<Database, 'features'>>, person: Person, calendars: { key: string; name: string; addUrl: string }[], topics = featureOn(d, 'topics'), keepPhoto = false, now = new Date()): Step[] {
 	const dismissed = new Set(person.dismissed ?? []);
+	const gaps = aboutGaps(person);
+	// Setup used to ask only for a bio and a major. Whoever had finished it then is not sent back for the rest; the setup page clears BIO_READ for whoever had not.
+	const before = !gaps.includes('bio') && !gaps.includes('course') && calendars.every(c => dismissed.has(`calendar:${c.key}`));
 	const steps: Step[] = [
-		{ key: 'bio', title: 'Your bio', done: !!person.bio?.trim() && dismissed.has(BIO_READ), action: 'Save', confirm: BIO_READ },
-		{ key: 'major', title: 'Your major', done: person.course.split(', ').some(code => Object.hasOwn(COURSES, code)), action: 'Save' },
+		{ key: 'about', title: 'About you', done: dismissed.has(BIO_READ) && (!gaps.length || before), action: 'Save', confirm: BIO_READ },
 		{ key: 'phone', title: 'Phone number', done: !!person.phone, action: 'Save', optional: true },
 		...(topics ? [{ key: 'topics', title: 'Topics you’re interested in', done: dismissed.has(TOPICS_PICKED), action: 'Save', confirm: TOPICS_PICKED }] : []),
 		// The portal takes photos from Slack, so the step says where to put one. It is done once the portal finds the photo there.
@@ -73,16 +82,15 @@ export function stepsCount(steps: Step[]) {
 /** How setup greets someone and what it ends with. `new` members are welcomed and told at the end that they are confirmed as one, someone in their first
  * program at MAIA (`first`) is welcomed, and everyone else is welcomed back. `soon`: active members are also told, until February 2027, to look out for January's announcements. */
 export type Ending = { kind: 'new' | 'first' | 'back'; soon: boolean };
-export function ending(d: Pick<Database, 'membership'>, person: Person, now = new Date()): Ending {
+export function ending(person: Person, now = new Date()): Ending {
 	const today = dayKey(now);
 	// Accepted at the end of a term, someone is a member from the next, so that is the term a new member's roles all belong to.
 	const { term, start } = memberTerm(today);
 	const active = standing(person) === 'active';
 	if (person.role === 'fellow' && active && !person.history?.length && person.joined >= start) return { kind: 'first', soon: false };
-	// Nobody is told they are a member while their own application still reads as pending (its decision email has not gone out)
-	// or was only ever declined, whatever the roster says.
-	const own = d.membership.filter(m => m.personId === person.id);
-	const member = person.role === 'member' && active && !own.some(m => m.status === 'pending') && (!own.length || own.some(m => m.status === 'approved'));
+	// Nobody is told they are a member while their own application is still waiting (its decision email has not gone out)
+	// or was only ever declined, whatever the roster says. The applicant is not sent the application, so view.ts says which it is.
+	const member = person.role === 'member' && active && !!person.confirmed;
 	const held = Object.values(person.terms ?? {}).flat();
 	return { kind: member && held.length && held.every(one => one === termName(term)) ? 'new' : 'back', soon: member && today < '2027-02-01' };
 }
