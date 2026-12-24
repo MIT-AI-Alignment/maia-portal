@@ -31,7 +31,7 @@ import { featureOn } from './features.ts';
 import { TOPICS } from './topics.ts';
 import { organizersOf, photoFolder, seats, sectionPlace, signupOf, takesPhotos } from './events.ts';
 import { insider } from './opening.ts';
-import { notices, type Deed } from './notices.ts';
+import { aboutThanks, notices, type Deed } from './notices.ts';
 import { can, directsAisf, isExample, type Database, type NoticeKind, type Person, type PortalEvent } from './model.ts';
 
 export type Reminder = {
@@ -425,11 +425,11 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 	}
 
 	// What the portal is waiting on each person for. A new project is news for everyone at once, so it belongs
-	// in one post in a channel rather than a message to each person; Atlas leaves it out. A heart on a thank-you
-	// is not worth a message either: it waits on the portal.
+	// in one post in a channel rather than a message to each person; Atlas leaves it out. A thank-you has its own
+	// message (above), and a heart on one is not worth any: it waits on the portal.
 	for (const person of people.values()) {
 		for (const notice of notices(seen(person), person, now)) {
-			if (notice.kind === 'newProject' || notice.kind === 'hearted') continue;
+			if (notice.kind === 'newProject' || aboutThanks(notice)) continue;
 			// The week's form and marking attendance are asked for once the session is over (the form an hour
 			// after), not from the start of the week.
 			const [what, ...rest] = (notice.ask ?? '').split(':');

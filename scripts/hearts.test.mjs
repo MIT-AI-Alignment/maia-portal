@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ACTIONS, ids } from '../src/lib/portal/actions.ts';
 import { reminders } from '../src/lib/portal/atlas.ts';
+import { homeFeed } from '../src/lib/portal/feed.ts';
 import { feedbackMessage } from '../src/lib/portal/feedback.ts';
 import { checkedKey, notices } from '../src/lib/portal/notices.ts';
 import { EXAMPLE_HEART, hasHeart, heartButton, turnedOver, withHearts } from '../src/lib/portal/hearts.ts';
@@ -101,4 +102,18 @@ test('a press on an example of the message only turns its button over', () => {
 	assert.equal(hearted[1].elements[0].text.text, '💜 Hearted');
 	assert.deepEqual(hearted[1].elements[1], link);
 	assert.deepEqual(turnedOver(hearted), blocks);
+});
+
+test('whoever is thanked has a notice and a card in their own feed, until they open it', () => {
+	const now = new Date('2026-12-22T18:00:00Z'), [from, to] = [lead, member];
+	const d = { ...all, thanks: [
+		{ id: 'one', toId: to.id, fromId: from.id, text: 'Thanks, one', named: true, at: '2026-12-21T12:00:00Z' },
+		{ id: 'two', toId: to.id, fromId: from.id, text: 'Thanks, two', at: '2026-12-20T12:00:00Z' },
+		{ id: 'old', toId: to.id, fromId: from.id, text: 'Long ago', named: true, at: '2026-09-01T12:00:00Z' }
+	] };
+	const seen = (data, id) => { const me = data.people.find(p => p.id === id), shown = view(data, me); return [notices(shown, me, now).filter(n => n.kind === 'thanks').map(n => n.text), homeFeed(shown, me, [], false, now).filter(e => e.kind === 'thanks').map(e => [e.thanks.id, e.thanks.fromId])]; };
+	assert.deepEqual(seen(d, to.id), [[`${from.name} sent you appreciation`, 'Someone sent you appreciation'], [['one', from.id], ['two', '']]]);
+	for (const other of [from, exec, fellow]) assert.deepEqual(seen(d, other.id), [[], []]);
+	assert.deepEqual(seen(ACTIONS.dismissNotice({ d, me: to }, 'thanked:one'), to.id), [['Someone sent you appreciation'], [['two', '']]]);
+	assert.equal(reminders(d, now).filter(r => r.personId === to.id && /appreciation/.test(r.text)).length, 0, 'the message about it is the only one');
 });

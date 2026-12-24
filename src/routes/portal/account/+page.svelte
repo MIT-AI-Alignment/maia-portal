@@ -6,6 +6,7 @@
 	import { seesMeetings } from '$lib/portal/meetings';
 	import { hasDrafts, keepDraft, keptDraft } from '$lib/portal/drafts';
 	import { db, live, me, signOut, updateProfile } from '$lib/portal/store';
+	import { newlyThanked } from '$lib/portal/notices';
 	import { CONTACT, ROLES, isAffiliate, notifiedBy, standing, type Contact } from '$lib/portal/model';
 	import { PHONE, WHY_PHONE, phoneFormat } from '$lib/portal/profileFields';
 	import { handbookOpen, insider } from '$lib/portal/opening';
@@ -98,6 +99,7 @@
 	const OLD: Record<string, Tab> = { thanks: 'appreciation', account: 'profile', notifications: 'profile', links: 'forms', handbook: 'profile' };
 	$: asked = $page.url.searchParams.get('tab') ?? '';
 	$: tab = (Object.hasOwn(TAB_NAMES, asked) ? asked : OLD[asked] ?? 'profile') as Tab;
+	$: thanked = newlyThanked($db, person).length;
 	const show = (to: Tab) => goto(to === 'profile' ? '?' : `?tab=${to}`, { replaceState: true, noScroll: true, keepFocus: true });
 </script>
 
@@ -123,7 +125,7 @@
 	<!-- The person's details, forms, appreciation, and their own history. -->
 	<div class="p-tabs" role="tablist">
 		{#each TABS as id}
-			<button role="tab" aria-selected={tab === id} on:click={() => show(id)}>{TAB_NAMES[id]}</button>
+			<button role="tab" aria-selected={tab === id} on:click={() => show(id)}>{TAB_NAMES[id]}{#if id === 'appreciation' && thanked}<span class="p-count" title="{thanked} new">{thanked}</span>{/if}</button>
 		{/each}
 	</div>
 

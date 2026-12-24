@@ -14,7 +14,7 @@
 	import { connect, db, live, me, refresh, resetDemo, syncError } from '$lib/portal/store';
 	import { onProject, otherPages } from '$lib/portal/projects';
 	import { seesMeetings } from '$lib/portal/meetings';
-	import { notices, unchecked } from '$lib/portal/notices';
+	import { newlyThanked, notices, unchecked } from '$lib/portal/notices';
 	import { aisfHome, aisfViews, runsAisf } from '$lib/portal/aisf';
 	import { can, directsAisf, isExample, roleLabel, runsOperations, standing } from '$lib/portal/model';
 	import { SITE } from '$lib/portal/site';
@@ -262,6 +262,8 @@
 	];
 	$: nav = [...general, ...sections.filter(section => !section.bare), ...programs];
 
+	// Appreciation they have not opened, counted on their own name, which leads to it.
+	$: thanked = person ? newlyThanked($db, person).length : 0;
 	// A count sits on an entry with something waiting.
 	$: waiting = person ? notices($db, person) : [];
 	$: counts = {
@@ -442,6 +444,7 @@
 					<a class="p-user" href="/portal/account/" title="Open your account">
 						<Avatar id={$me.id} name={$me.name} />
 						<span class="who"><strong>{$me.name}</strong><span class="p-small p-muted">{roleLabel($me.role, standing($me))}, {$me.email}</span></span>
+						{#if thanked}<span class="p-count" title="{thanked} new under Appreciation">{thanked}</span>{/if}
 						<i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
 					</a>
 					<div class="p-tools">

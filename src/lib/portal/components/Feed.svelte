@@ -147,6 +147,16 @@
 						<div class="acts"><Heart on="post:{entry.post.id}" /><a class="out" href="/portal/forum/{entry.post.id}/" title="Read the comments"><i class="fa-regular fa-comment" aria-hidden="true"></i>{entry.comments} {entry.comments === 1 ? 'comment' : 'comments'}</a></div>
 					</div>
 				</li>
+			{:else if entry.kind === 'thanks'}
+				{@const from = entry.thanks.fromId}
+				<li class="p-card">
+					<div class="words">
+						<div class="kind"><i class="fa-solid fa-heart" aria-hidden="true"></i><span>Appreciation</span><time datetime={entry.at}>{ago(entry.at)}</time></div>
+						<h3><a href="/portal/account/?tab=appreciation&pane=received" title="Open your appreciation">{$peopleById.get(from)?.name ?? 'Someone'} sent you appreciation</a></h3>
+						<p>{entry.thanks.text}</p>
+						<div class="acts"><Heart on="thanks:{entry.thanks.id}" /></div>
+					</div>
+				</li>
 			{:else if entry.kind === 'round'}
 				<li class="p-card">
 					<div class="words">

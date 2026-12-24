@@ -12,7 +12,7 @@
 	import { flagPreview } from '$lib/portal/design';
 	import { dayKey, relativeDay, shortDay, time } from '$lib/portal/format';
 	import Todos from './Todos.svelte';
-	import { notices, unchecked } from '$lib/portal/notices';
+	import { aboutThanks, notices, unchecked } from '$lib/portal/notices';
 	import { SIDE_BY_SIDE } from '$lib/portal/home';
 	import { notOpen } from '$lib/portal/opening';
 
@@ -49,8 +49,8 @@
 	// Where Home has them in its side column, the bell leaves them out: they are already in sight.
 	let wide = false;
 	$: shown = wide && $page.url.pathname === '/portal/';
-	// A heart on a thank-you asks for nothing, so it is not under To do.
-	$: groups = [{ heading: 'To do', items: shown ? [] : todos.filter(item => item.kind !== 'hearted') }, { heading: 'Appreciation', items: todos.filter(item => item.kind === 'hearted') }];
+	// Appreciation asks for nothing, so it is not under To do.
+	$: groups = [{ heading: 'To do', items: shown ? [] : todos.filter(item => !aboutThanks(item)) }, { heading: 'Appreciation', items: todos.filter(aboutThanks) }];
 	$: fresh = groups.flatMap(group => group.items).filter(item => $me && unchecked($me, item)).length;
 	$: flags = [...samples, ...real].map(item => (takes(item) ? { ...item, href: item.href + '&scan=1' } : item));
 

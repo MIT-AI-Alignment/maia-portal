@@ -71,6 +71,15 @@ export const newlyHearted = (d: Database, person: Person, now = new Date()) => {
 	return d.thanks.filter(t => t.fromId === person.id && t.at > since && d.hearts?.[`thanks:${t.id}`]?.includes(t.toId) && !person.dismissed?.includes(`hearted:${t.id}`));
 };
 
+/** Thank-yous this person was sent in the last two months, until they have opened Received on their Appreciation tab. */
+export const newlyThanked = (d: Pick<Database, 'thanks'>, person: Person, now = new Date()) => {
+	const since = new Date(now.getTime() - 60 * 864e5).toISOString();
+	return d.thanks.filter(t => t.toId === person.id && t.at > since && !person.dismissed?.includes(`thanked:${t.id}`));
+};
+/** Notices about appreciation ask for nothing, so they are kept apart from what is to do. */
+export const aboutThanks = (notice: { kind?: NoticeKind }) => notice.kind === 'thanks' || notice.kind === 'hearted';
+const cut = (text: string) => (text.length > 80 ? `${text.slice(0, 78).replace(/\s+\S*$/, '')}…` : text);
+
 export function notices(d: Database, person: Person, now = new Date()): Notice[] {
 	const week = currentWeek(now);
 	const over = termOver(now);
@@ -140,9 +149,13 @@ export function notices(d: Database, person: Person, now = new Date()): Notice[]
 					say: `${other} proposed a one-on-one${m.at ? `: ${when(m.at)}` : ''}.`,
 					choices: [{ action: 'Accept', href: '/portal/meet/', do: { name: 'respondMeeting' as const, args: [m.id, true], done: `You accepted${m.at ? `: ${when(m.at)}` : ''}.` } }, { action: 'Suggest another time', href: '/portal/meet/' }] };
 		}),
-		// Last, since nobody is waiting. Seeing it on the page puts it away (ThanksView.svelte).
+		// Last, since nobody is waiting. Seeing them on the page puts them away (ThanksView.svelte).
+		...newlyThanked(d, person, now).map(t => ({
+			kind: 'thanks' as const, text: `${t.named && t.fromId ? name(t.fromId) : 'Someone'} sent you appreciation`, note: cut(t.text),
+			href: '/portal/account/?tab=appreciation&pane=received', action: 'See', dismiss: `thanked:${t.id}`
+		})),
 		...newlyHearted(d, person, now).map(t => ({
-			kind: 'hearted' as const, text: `${name(t.toId)} hearted your appreciation`, note: t.text.length > 80 ? `${t.text.slice(0, 78).replace(/\s+\S*$/, '')}…` : t.text,
+			kind: 'hearted' as const, text: `${name(t.toId)} hearted your appreciation`, note: cut(t.text),
 			href: '/portal/account/?tab=appreciation&pane=given', action: 'See', dismiss: `hearted:${t.id}`
 		}))
 	];

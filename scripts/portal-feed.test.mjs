@@ -16,9 +16,9 @@ const past = [
 	{ id: 'c', title: 'Later', start: '2027-01-05T22:00:00Z' }
 ];
 
-test('updates, past events, posts and forecasts are one list, newest first', () => {
+test('updates, past events, posts, forecasts and appreciation are one list, newest first', () => {
 	const feed = homeFeed(d, by('organizer'), past, true, now);
-	assert.deepEqual([...new Set(feed.map(e => e.kind))].sort(), ['event', 'post', 'question', 'round', 'update']);
+	assert.deepEqual([...new Set(feed.map(e => e.kind))].sort(), ['event', 'post', 'question', 'round', 'thanks', 'update']);
 	assert.equal(feed.filter(e => e.kind === 'question' && e.question.round).length, 0, 'an open round is one card');
 	assert.deepEqual(feed.map(e => e.at), feed.map(e => e.at).sort().reverse());
 	assert.equal(new Set(feed.map(e => e.id)).size, feed.length);

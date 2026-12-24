@@ -1,13 +1,13 @@
 <script lang="ts">
 	// Appreciation, a tab of the Account page: what people thanked you for, what you thanked others for, and
 	// the form to thank someone. A thank-you always carries its sender's name; some from before 23 Dec 2026 do not.
-	// ?to=<id> opens the form on that person, ?new=1 opens it empty, ?pane=given opens what they sent, with who hearted it.
+	// ?to=<id> opens the form on that person, ?new=1 opens it empty, ?pane=given opens what they sent, with who hearted it, and ?pane=received what they were sent.
 	import { tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { db, dismissNotice, me, thank } from '../store';
 	import { keepDraft, keptDraft } from '../drafts';
-	import { newlyHearted } from '../notices';
+	import { newlyHearted, newlyThanked } from '../notices';
 	import { ago } from '../format';
 	import { pickPeople } from '../pickPeople';
 	import Heart from './Heart.svelte';
@@ -18,12 +18,13 @@
 	$: received = $db.thanks.filter(t => t.toId === person.id);
 	$: given = $db.thanks.filter(t => t.fromId === person.id);
 	let pane: 'received' | 'given' = 'received';
-	$: if ($page.url.searchParams.get('pane') === 'given') pane = 'given';
-	// Their notice that someone hearted one goes once the list is in front of them.
+	$: wanted = $page.url.searchParams.get('pane');
+	$: if (wanted === 'given' || wanted === 'received') pane = wanted;
+	// Their notices that someone thanked them, or hearted a thank-you, go once the list is in front of them.
 	const noted = new Set<string>();
-	$: if (pane === 'given') for (const { id } of newlyHearted($db, person)) if (!noted.has(id)) {
-		noted.add(id);
-		dismissNotice(`hearted:${id}`);
+	$: for (const key of pane === 'given' ? newlyHearted($db, person).map(t => `hearted:${t.id}`) : newlyThanked($db, person).map(t => `thanked:${t.id}`)) if (!noted.has(key)) {
+		noted.add(key);
+		dismissNotice(key);
 	}
 	// Whoever a profile's Send appreciation opened the form on is always listed, so the form never sends to someone it does not show.
 	$: options = pickPeople($db.people.filter(p => p.id !== person.id && (p.id === toId || !p.alum)).sort((a, b) => a.name.localeCompare(b.name)));

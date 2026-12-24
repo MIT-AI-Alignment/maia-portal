@@ -11,7 +11,7 @@
 	import { scheduleFor } from '$lib/portal/schedule';
 	import { longDay, shortDay, time } from '$lib/portal/format';
 	import { eventsOpen, insider, notOpen, postsOpen, withoutLoose } from '$lib/portal/opening';
-	import { notices } from '$lib/portal/notices';
+	import { aboutThanks, notices } from '$lib/portal/notices';
 	import { pulseEvents } from '$lib/portal/pulse';
 	import Feed from '$lib/portal/components/Feed.svelte';
 	import UndatedRow from '$lib/portal/components/UndatedRow.svelte';
@@ -41,7 +41,7 @@
 	$: rest = withUndated(ahead.filter(event => event !== next), planned.filter(item => item !== tba));
 	// What the bell lists, then forecasts and polls that close soon.
 	$: todos = [
-		...notices($db, person).filter(item => item.kind !== 'hearted' && !notOpen(person, item.href)),
+		...notices($db, person).filter(item => !aboutThanks(item) && !notOpen(person, item.href)),
 		...dues(withoutLoose($db), person, [], forum, now).dated.map(({ text, href, action, at }) => ({ text, href, action, note: `${shortDay(at).split(',')[0]} by ${time(at)}` }))
 	];
 </script>

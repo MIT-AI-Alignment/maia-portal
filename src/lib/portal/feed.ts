@@ -1,11 +1,12 @@
-// Home's feed: briefs, events that have happened, forum posts and forecasting questions in one list,
+// Home's feed: briefs, events that have happened, forum posts, forecasting questions and appreciation not yet opened in one list,
 // roughly newest first.
 import { pulseFeed } from './pulse.ts';
 import type { FeedItem } from './pulse.ts';
 import { dayKey } from './format.ts';
 import { EVENT_KINDS } from './model.ts';
+import { newlyThanked } from './notices.ts';
 import { ROUNDS, inRound, progress, settled, type Round } from './rounds.ts';
-import type { Database, Forecast, Person, PortalEvent, Post, Question } from './model.ts';
+import type { Database, Forecast, Person, PortalEvent, Post, Question, Thanks } from './model.ts';
 
 /** A past event as the feed shows it (api/past-events adds the summary, picture and turnout the public Events page has). */
 export type PastEvent = {
@@ -25,6 +26,7 @@ export type FeedEntry = { id: string; at: string } & (
 	| { kind: 'post'; post: Post; comments: number }
 	| { kind: 'question'; question: Question }
 	| { kind: 'round'; round: Round; done: number; total: number }
+	| { kind: 'thanks'; thanks: Thanks }
 );
 
 /** One of the portal's events as the feed shows it. */
@@ -60,8 +62,9 @@ export function questionAt(question: Question, forecasts: Forecast[]): string {
 
 /** `forum` is whether the whole forum is open to this person (opening.ts); until it is, its posts and members' questions are left out and the rounds stay.
  * A round's questions are answered together on the forum, so while it is open the round is one card, and each question is here once it has its answer.
- * A question that has closed and waits for its answer is left out too: there is nothing to do with it and no news in it yet. */
-export function homeFeed(d: Pick<Database, 'projects' | 'posts' | 'comments' | 'questions' | 'forecasts'>, person: Person, past: PastEvent[], forum: boolean, now = new Date()): FeedEntry[] {
+ * A question that has closed and waits for its answer is left out too: there is nothing to do with it and no news in it yet.
+ * Appreciation is in the feed of the person it was sent to alone, until they have opened it (`newlyThanked`). */
+export function homeFeed(d: Pick<Database, 'projects' | 'posts' | 'comments' | 'questions' | 'forecasts' | 'thanks'>, person: Person, past: PastEvent[], forum: boolean, now = new Date()): FeedEntry[] {
 	const nowIso = now.toISOString();
 	return [
 		...pulseFeed(d.projects, person).map((one): FeedEntry => ({ kind: 'update', id: `update-${one.project.id}-${one.item.due}`, at: one.item.at, ...one })),
@@ -69,6 +72,7 @@ export function homeFeed(d: Pick<Database, 'projects' | 'posts' | 'comments' | '
 			const { label, title } = splitTitle(event.title);
 			return { kind: 'event', id: `event-${event.id}`, at: event.start, label: event.sort ?? label, event: { ...event, title } };
 		}),
+		...newlyThanked(d, person, now).map((thanks): FeedEntry => ({ kind: 'thanks', id: `thanks-${thanks.id}`, at: thanks.at, thanks })),
 		...(forum ? d.posts.map((post): FeedEntry => ({ kind: 'post', id: `post-${post.id}`, at: post.createdAt, post, comments: d.comments.filter(c => c.postId === post.id).length })) : []),
 		...ROUNDS.flatMap((round): FeedEntry[] => {
 			const far = progress(d, person, round, now);
