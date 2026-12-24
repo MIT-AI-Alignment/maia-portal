@@ -1,10 +1,11 @@
 // Everything MAIA People holds about one person, for the Full history on their profile (exec only), put as an
-// application's history is: by term, each thing once, with what they were in it. Nothing is left out here, only said
+// application's history is: by term, each thing once, with what they were in it. Only member meetings are left out; the rest is said
 // once: an RSVP gives way to having come, and an application to how it ended.
 import { applicantHistory } from './applicantHistory.ts';
 import { programName, status, termCode, whichSessions, KINDS, type PastLine } from './applicantPast.ts';
 import { hours } from './activity.ts';
 import { hoursShown, ownProjects, shortTerm } from './history.ts';
+import { MEMBER_MEETINGS } from './meetings.ts';
 import type { Database } from './model.ts';
 
 export type HistoryRow = { kind: string; program?: string; term?: string; date?: string; detail?: string; weeks?: string };
@@ -86,5 +87,6 @@ function projectLines(d: Pick<Database, 'people' | 'projects'>, personId: string
 export function fullHistory(d: Parameters<typeof applicantHistory>[0], personId: string, rows: HistoryRow[], now = new Date()): { when: string; lines: PastLine[] }[] {
 	const programs = new Set((d.projects as Database['projects']).filter(project => project.tool === 'activity').map(project => project.name));
 	const group = (line: PastLine) => (line as Partial<Line>).group ?? (line.what === 'AISF' ? ROLE : programs.has(line.what) ? PROGRAM : EVENT);
-	return applicantHistory(d, personId, [...fullLines(rows), ...projectLines(d, personId)], now).map(term => ({ ...term, lines: [...term.lines].sort((a, b) => group(a) - group(b)) }));
+	return applicantHistory(d, personId, [...fullLines(rows), ...projectLines(d, personId)], now)
+		.map(term => ({ ...term, lines: term.lines.filter(line => !MEMBER_MEETINGS.test(line.what)).sort((a, b) => group(a) - group(b)) })).filter(term => term.lines.length);
 }
