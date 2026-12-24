@@ -72,10 +72,12 @@ export async function syncAttendance(whole: boolean): Promise<AttendanceRun> {
 	const addresses = new Map<string, string | null>([...recordOf].map(([address, record]) => [address, (record && accountOf.get(record.id)) ?? null]));
 	for (const [address, id] of mine) addresses.set(address, id);
 
+	const byMaiaId = new Map(records.flatMap((r): [string, string][] => { const id = accountOf.get(r.id), maiaId = String(r.fields['MAIA ID'] ?? ''); return id && maiaId ? [[maiaId, id]] : []; }));
+
 	const byRecord = Object.fromEntries(Object.entries(COHORTS).map(([id, record]) => [record, id]));
 	const plan = await db.begin(async tx => {
 		const held = await tx<WeeklyForm[]>`select id, "personId", week, "cohortId", session, readings, facilitation, takeaway, improve, vibes, at from portal.forms where id like 'rec%'`;
-		const plan = planForms(rows, held, addresses, people, byRecord);
+		const plan = planForms(rows, held, addresses, people, byRecord, byMaiaId);
 		const home = new Map(people.map(p => [p.id, p.cohortId]));
 		for (const form of [...plan.drop, ...held.filter(old => plan.put.some(form => form.id === old.id))]) {
 			await tx`delete from portal.forms where id = ${form.id}`;

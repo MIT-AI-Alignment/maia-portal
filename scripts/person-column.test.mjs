@@ -20,7 +20,7 @@ test('an address leads to one person, through a merge, and a shared one to nobod
 });
 
 test('empty cells are filled by address and filled ones are never changed', () => {
-	const { fill, findings } = plan([row('r1', ' ANA@mit.edu '), row('r2', 'ana@mit.edu', 'M90002'), row('r3', 'new@example.org', 'M90001'), row('r4', ['typo', 'bo@old.example'])]);
+	const { fill, findings } = plan([row('r1', ' ANA@mit.edu '), row('r2', 'ana@mit.edu', 'M90002'), row('r3', 'new@example.org', 'M90001'), row('r4', ['typo', 'bo@old.example']), row('r5', 'visitor@example.org', 'Guest')]);
 	assert.deepEqual(fill, [{ id: 'r1', person: 'M90001' }, { id: 'r4', person: 'M90002' }]);
 	assert.deepEqual(findings.map(f => f.detail), ['1 row where Person and the address are different people.']);
 });

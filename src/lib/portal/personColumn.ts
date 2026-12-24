@@ -1,6 +1,6 @@
 // Works out who each row of MAIA's Airtable tables is about, for the Person column, which holds that person's MAIA ID.
 // The scheduled run (server/portal/personColumn.ts) reads and writes; nothing here does. Only an address decides, never a name.
-import type { Finding } from './attendanceSync.ts';
+import { GUEST, type Finding } from './attendanceSync.ts';
 
 type Fields = Record<string, unknown>;
 /** A row as it bears on one Person column. `person` is what the column holds now. */
@@ -43,6 +43,7 @@ export function planPerson(table: PersonTable, rows: PersonRow[], ids: Map<strin
 	const fill: { id: string; person: string }[] = [], add: PersonRow[] = [];
 	let nobody = 0, several = 0, differ = 0, unknown = 0;
 	for (const row of rows) {
+		if (row.person === GUEST) continue;
 		const person = whose(row.emails, ids);
 		if (row.person) {
 			if (!known.has(row.person)) unknown++;

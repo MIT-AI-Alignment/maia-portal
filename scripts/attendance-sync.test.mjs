@@ -5,7 +5,8 @@ import { attendanceChecks } from '../src/lib/portal/checks.ts';
 
 const people = [
 	{ id: 'ana', name: 'Ana Example', email: 'ana@example.edu', cohortId: 'U01' }, { id: 'kim1', name: 'Kim Example', email: 'kim1@example.edu', cohortId: 'U01' },
-	{ id: 'kim2', name: 'Kim Example', email: 'kim2@example.edu' }, { id: 'bo', name: 'Bo Example', email: 'bo@example.edu', cohortId: 'U02' }
+	{ id: 'kim2', name: 'Kim Example', email: 'kim2@example.edu' }, { id: 'bo', name: 'Bo Example', email: 'bo@example.edu', cohortId: 'U02' },
+	{ id: 'cy', name: 'Cy Example', email: 'cy@example.edu' }
 ];
 const addresses = new Map([...people.map(p => [p.email, p.id]), ['ana@home.example', 'ana'], ['guest@example.org', null]]);
 const cohorts = { recA: 'U01', recB: 'U02' };
@@ -13,13 +14,13 @@ const row = (id, email, name, week, cohort = 'recA', sent = '2026-10-10T00:00:00
 const plan = (rows, held = []) => planForms(rows, held, addresses, people, cohorts);
 
 test('a form goes by its address, and a shared name never decides', () => {
-	const whose = (email, name, cohortId) => ownerOf({ email, name, cohortId }, addresses, people).id;
-	assert.equal(whose('ANA@home.example ', 'Someone Else', 'U02'), 'ana');
-	assert.equal(whose('kim2@example.edu', 'Kim Example', 'U01'), 'kim2');
-	assert.equal(whose('typo@example.edu', 'Kim Example', 'U01'), undefined);
-	assert.equal(whose('typo@example.edu', 'ana example', 'U01'), 'ana');
-	assert.equal(whose('typo@example.edu', 'Ana Example', 'U02'), undefined);
-	assert.equal(whose('guest@example.org', 'Ana Example', 'U01'), undefined);
+	const whose = (email, name) => ownerOf({ email, name }, addresses, people).id;
+	assert.equal(whose('ANA@home.example ', 'Someone Else'), 'ana');
+	assert.equal(whose('kim2@example.edu', 'Kim Example'), 'kim2');
+	assert.equal(whose('typo@example.edu', 'Kim Example'), undefined);
+	assert.equal(whose('typo@example.edu', 'ana example'), 'ana');
+	assert.equal(whose('typo@example.edu', 'Cy Example'), undefined);
+	assert.equal(whose('guest@example.org', 'Ana Example'), undefined);
 });
 
 test('a form filed under a namesake moves, and running again changes nothing', () => {
@@ -47,6 +48,19 @@ test('a form nobody can be found for is listed, and one already held stays where
 	const { put, drop, unsettled } = plan(rows, held);
 	assert.deepEqual([put, drop], [[], []]);
 	assert.match(unsettled[0].detail, /Counted for Kim Example/);
+});
+
+test('a make-up in another cohort counts by the full name', () => {
+	const { put, unsettled } = plan([row('r1', 'typo@example.edu', 'Ana Example', 6, 'recB')]);
+	assert.deepEqual([put.map(f => [f.personId, f.cohortId]), unsettled], [[['ana', 'U02']], []]);
+});
+
+test('a form settled in the Person column stays settled', () => {
+	const settled = (person, email = 'typo@example.edu', name = 'Kim') => { const one = row('r1', email, name, 1); one.fields.Person = person; return planForms([one], [], addresses, people, cohorts, new Map([['M90001', 'kim1']])); };
+	assert.deepEqual([settled('M90001').put[0].personId, settled('M90001').unsettled], ['kim1', []]);
+	assert.deepEqual([settled('Guest').put, settled('Guest').unsettled], [[], []]);
+	assert.equal(settled('M90009').unsettled.length, 1);
+	assert.equal(settled('M90009', 'ana@home.example').put[0].personId, 'ana');
 });
 
 test("earlier terms take MAIA People's sessions, and lines it says nothing about stay", () => {
