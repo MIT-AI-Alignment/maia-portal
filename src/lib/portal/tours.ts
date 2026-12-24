@@ -2,6 +2,7 @@
 // A step's `at` is a CSS selector, or `card:Heading` for the card under that heading.
 // A step whose part is not on the screen (no access, nothing there yet) is skipped.
 import { writable } from 'svelte/store';
+import { termOver } from './model.ts';
 
 /** `answer` is shown on the first forecast of its kind while the step is up, if it has none yet, as places on its scale. Nothing is saved. */
 export type Step = { at: string; title: string; text: string; answer?: { kind: 'chance' | 'number'; at: number[] } };
@@ -61,7 +62,7 @@ export const TOURS: Tour[] = [
 		]
 	},
 	{
-		id: 'fellowship', on: (path, search) => path === '/portal/aisf/' && !search.get('view'),
+		id: 'fellowship', on: (path, search) => path === '/portal/aisf/' && !search.get('view') && !termOver(),
 		steps: [
 			{ at: 'card:Weekly attendance and feedback', title: 'Each week', text: 'After each session, rate it and say what you took away. Pick the week at the top to answer for an earlier one.' },
 			{ at: 'card:Cohort', title: 'Your cohort', text: 'When and where it meets, and who runs it.' },
