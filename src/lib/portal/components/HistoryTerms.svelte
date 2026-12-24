@@ -6,6 +6,8 @@
 
 	/** Lines of another `group` stand a little apart. */
 	export let terms: { when: string; lines: (PastLine & { group?: number })[] }[];
+	/** The role they held in each term. */
+	export let roles: Record<string, string> = {};
 
 	/** "Fellow, 6 sessions" as what they were and how much they came to. A count of sessions needs no "Attended". */
 	const split = (note = '') => {
@@ -17,7 +19,7 @@
 <div class="terms">
 	{#each terms as term (term.when)}
 		<div class="term">
-			<span class="when">{term.when || 'No date'}</span>
+			<span class="when">{#if roles[term.when]}<span class="role">{roles[term.when]}</span>{/if}{term.when || 'No date'}</span>
 			<ul>
 				{#each term.lines as line, i}
 					{@const said = split(line.note)}
@@ -36,6 +38,7 @@
 	.term { padding: 9px 0; border-top: 1px solid var(--maia-border); }
 	.term:first-child { border-top: 0; }
 	.when { float: right; margin-left: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+	.role { margin-right: 8px; font-weight: 400; color: var(--maia-muted); }
 	ul { list-style: none; margin: 0; padding: 0; }
 	li { overflow-wrap: anywhere; }
 	li + li { margin-top: 5px; }

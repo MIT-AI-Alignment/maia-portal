@@ -1,4 +1,4 @@
-// One photo of a past event, 800 or 1600 wide, from its folder in Drive. Organizers and exec only, as the folders are
+// One photo of a past event, 400, 800 or 1600 wide, from its folder in Drive. Organizers and exec only, as the folders are
 // (api/event-history), and only the photos named in pastEvents.ts.
 import { error } from '@sveltejs/kit';
 import type { Person } from '$lib/portal/model';
@@ -16,7 +16,7 @@ export async function GET({ cookies, url }) {
 	if (!insider(me)) error(403);
 	const shot = (await eventShots())[url.searchParams.get('event') ?? '']?.find(file => file.name.trim() === url.searchParams.get('name'));
 	if (!shot?.thumbnailLink) error(404);
-	const image = await driveImage(shot.thumbnailLink, url.searchParams.get('width') === '1600' ? 1600 : 800).catch(problem => (console.error('Reading an event photo failed', problem), null));
+	const image = await driveImage(shot.thumbnailLink, [400, 1600].find(width => String(width) === url.searchParams.get('width')) ?? 800).catch(problem => (console.error('Reading an event photo failed', problem), null));
 	if (!image) error(502);
 	return new Response(image.body, { headers: { 'content-type': image.type, 'cache-control': 'private, max-age=604800', 'x-content-type-options': 'nosniff' } });
 }

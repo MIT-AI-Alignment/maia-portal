@@ -91,8 +91,7 @@
 
 <svelte:head><title>{TAB_NAMES[tab]} | MAIA portal</title></svelte:head>
 
-<!-- History is shown in pictures, over the full width. -->
-<div class="p-page" class:narrow={tab !== 'history'} class:wide={tab === 'history'}>
+<div class="p-page narrow">
 	<div class="p-head">
 		<div>
 			<h1>Account<PageHelp /></h1>

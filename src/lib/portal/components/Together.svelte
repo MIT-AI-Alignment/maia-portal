@@ -6,6 +6,7 @@
 	import Avatar from './Avatar.svelte';
 	import { db, live, me } from '../store';
 	import { shortDay } from '../format';
+	import { rolesByTerm } from '../history';
 	import { timesMet, together, type Shared } from '../together';
 	import type { Person, PortalEvent } from '../model';
 
@@ -32,6 +33,12 @@
 	$: terms = [...new Set(shared.map(line => line.when))];
 	/** Each one's part in it, then how often both were there: "Theo led, 3 times". */
 	const about = (line: Shared) => [line.note, timesMet(line) > 1 && `${timesMet(line)} ${line.what.startsWith('AISF cohort') ? 'sessions' : 'times'}`].filter(Boolean).join(', ');
+	$: mine = $me ? rolesByTerm($db, $me) : {};
+	$: theirs = rolesByTerm($db, person);
+	/** What each was that term: "Both organizers", or "You: Exec, April: Organizer". */
+	const were = (term: string, mine: Record<string, string>, theirs: Record<string, string>) =>
+		mine[term] && mine[term] === theirs[term] ? `Both ${mine[term].toLowerCase()}${mine[term] === 'Exec' ? '' : 's'}`
+			: [mine[term] && `You: ${mine[term]}`, theirs[term] && `${person.name.split(' ')[0]}: ${theirs[term]}`].filter(Boolean).join(', ');
 	const keyOf = (line: Shared) => `${line.when}|${line.what}`;
 </script>
 
@@ -44,7 +51,7 @@
 		<div class="terms">
 			{#each terms as term (term)}
 				<section class="term" aria-label={term}>
-					<span class="when">{term}</span>
+					<div class="head"><span>{were(term, mine, theirs)}</span><span class="when">{term}</span></div>
 					<ul>
 						{#each shared.filter(line => line.when === term) as line (keyOf(line))}
 							{@const open = all.includes(keyOf(line)) || line.items.length <= FIRST}
@@ -89,11 +96,12 @@
 	p { margin: 12px 0 0; }
 	ul { list-style: none; margin: 0; padding: 0; }
 	.terms { font-size: 13.5px; line-height: 1.45; }
-	/* The term is at the top right, above the dates, and only the first name gives way to it. */
+	/* The term is at the top right, above the dates, across from what each was in it. */
+	.head { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 6px; color: var(--soft); }
 	.term { padding: 11px 0; border-top: 1px solid var(--rule); }
 	.term:first-child { border-top: 0; padding-top: 10px; }
 	.term:last-child { padding-bottom: 0; }
-	.when { float: right; margin-left: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+	.when { flex: none; color: var(--maia-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 	.term > ul > li + li { margin-top: 11px; }
 	.what { font-weight: 600; overflow-wrap: anywhere; }
 	.note { color: var(--soft); font-size: 12.5px; }
