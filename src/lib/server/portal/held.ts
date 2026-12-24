@@ -1,0 +1,102 @@
+// Reads tables without fetching what this server already holds. Supabase bills for data sent out of the
+// database, and the whole portal is about 4 MB (December 2026), so reading it for every request used 82 GB in
+// twenty days. Here the database works out a hash of each row and is asked only for the rows that are new or
+// changed: a check that finds nothing different is a few hundred bytes. Nothing is ever answered from memory
+// without that check, so a change made by another server or by hand in the SQL Editor is always seen.
+//
+// A server that has just started holds nothing, and Vercel starts them often. It begins from a copy other
+// servers left (sharedCopy.ts), which goes through the same check, so an old copy costs a little and is never wrong.
+import { createHash } from 'node:crypto';
+import type postgres from 'postgres';
+
+type Sql = postgres.Sql | postgres.TransactionSql;
+/** A row's hash, and the row as JSON with its place in the table's order. */
+export type Rows = Map<string, { seq: number; json: string }>;
+type Held = { rows: Rows; stamp: string; unsaved: number };
+/** What to read, by name: anything that can follow `from`, with a `_seq` column that gives the order. Rows must differ. */
+export type Sources = Record<string, string>;
+export type Copies = {
+	get(name: string): Promise<Rows | undefined>;
+	set(name: string, rows: Rows): void;
+};
+
+/** The same sum the database makes over a table's rows, whatever order they are in. */
+const stampOf = (rows: Rows) => createHash('md5').update([...rows.keys()].sort().join('')).digest('hex');
+const sizeOf = (rows: Rows) => [...rows.values()].reduce((sum, row) => sum + row.json.length, 0);
+
+export function reader(copies?: Copies) {
+	const held = new Map<string, Held>();
+	let starting: Promise<unknown> | undefined;
+
+	async function begin(name: string): Promise<Held> {
+		const rows = (await copies?.get(name)) ?? new Map();
+		return { rows, stamp: stampOf(rows), unsaved: 0 };
+	}
+
+	async function check(tx: Sql, sources: Sources): Promise<Map<string, Rows>> {
+		const names = Object.keys(sources);
+		if (!names.length) return new Map();
+		const now = new Map(await Promise.all(names.map(async name => [name, held.get(name) ?? (await begin(name))] as const)));
+		const stamps = names.map((name, index) => `
+			select ${index} as n, md5(coalesce(string_agg(h, '' order by h collate "C"), '')) as s
+			from (select md5(whole::text) as h from ${sources[name]} whole) x`).join(' union all ');
+		const differ = await tx.unsafe<{ n: number }[]>(
+			`select n from (${stamps}) y where s is distinct from ($1::text::jsonb ->> n)`,
+			[JSON.stringify(names.map(name => now.get(name)!.stamp))]
+		);
+		const read: [string, number][] = [];
+		await Promise.all(differ.map(async ({ n }) => {
+			const name = names[n];
+			const before = now.get(name)!;
+			// New rows whole, and the hashes of rows that are gone. A changed row is one of each.
+			const found = await tx.unsafe<{ h: string; seq: number | null; doc: string | null }[]>(`
+				with held as materialized (select jsonb_array_elements_text($1::text::jsonb) as h),
+				hashed as materialized (select md5(whole::text) as h, whole._seq::float8 as seq, whole from ${sources[name]} whole)
+				select h, seq, jsonb_strip_nulls(to_jsonb(whole) - '_seq')::text as doc
+				from hashed where not exists (select 1 from held where held.h = hashed.h)
+				union all
+				select h, null, null from held where not exists (select 1 from hashed where hashed.h = held.h)`,
+				[JSON.stringify([...before.rows.keys()])]
+			);
+			const rows: Rows = new Map(before.rows);
+			let got = 0;
+			for (const { h, seq, doc } of found) {
+				if (doc === null) { rows.delete(h); continue; }
+				rows.set(h, { seq: Number(seq), json: doc });
+				got += doc.length;
+			}
+			const after = { rows, stamp: stampOf(rows), unsaved: before.unsaved + got };
+			// The copy for other servers is renewed once it is a fiftieth out of date, not for every change.
+			if (copies && after.unsaved > sizeOf(rows) / 50) {
+				after.unsaved = 0;
+				copies.set(name, rows);
+			}
+			now.set(name, after);
+			read.push([name, got]);
+		}));
+		for (const [name, one] of now) held.set(name, one);
+		noteRead(read);
+		return new Map([...now].map(([name, one]) => [name, one.rows]));
+	}
+
+	/** Each source's rows as they are now. `inside` says the caller is in a transaction. */
+	return async function read(tx: Sql, sources: Sources, inside: boolean): Promise<Map<string, Rows>> {
+		// Requests that reach a new server together share its first full read. One inside a transaction never waits: it
+		// holds a connection that the read it would wait for may need.
+		if (!inside && starting) await starting.catch(() => {});
+		if (!Object.keys(sources).every(name => held.has(name))) {
+			const first = check(tx, sources);
+			starting = first;
+			try { return await first; } finally { if (starting === first) starting = undefined; }
+		}
+		return check(tx, sources);
+	};
+}
+
+/** Large reads, for the logs: which tables, in KB. Never the contents. */
+function noteRead(read: [string, number][]) {
+	const total = read.reduce((sum, [, size]) => sum + size, 0);
+	if (total < 100 * 1024) return;
+	const largest = read.sort((a, b) => b[1] - a[1]).slice(0, 6).map(([name, size]) => `${name} ${Math.round(size / 1024)}`).join(', ');
+	console.log(`Portal database read: ${Math.round(total / 1024)} KB (${largest})`);
+}

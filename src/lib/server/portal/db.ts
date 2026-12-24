@@ -1,10 +1,14 @@
 // The portal database: a Postgres schema (supabase/migrations) whose tables mirror
-// the collections of the Database type. At club scale the server reads the whole
-// thing for each request, applies one action, and writes back the rows that changed.
+// the collections of the Database type. At club scale the server works from the whole
+// thing for each request, applies one action, and writes back the rows that changed. It
+// fetches only the rows it does not already hold (held.ts).
 import postgres from 'postgres';
 import { env } from '$env/dynamic/private';
 import type { Database } from '$lib/portal/model';
 import { NAMES, TABLES } from '$lib/portal/tables';
+import { reader, type Rows } from './held';
+import { sharedCopies } from './sharedCopy';
+import { onVercel } from './later';
 
 type Row = Record<string, unknown>;
 type Sql = postgres.Sql | postgres.TransactionSql;
@@ -23,21 +27,35 @@ export function sql(): postgres.Sql {
 
 const quote = (name: string) => `"${name.replace(/"/g, '""')}"`;
 
+let reading: ReturnType<typeof reader> | undefined;
+function read(tx: Sql, sources: Record<string, string>) {
+	reading ??= reader(onVercel() ? sharedCopies(env.PORTAL_DATABASE_URL!) : undefined);
+	return reading(tx, sources, tx !== client);
+}
+/** The rows in order, read from JSON afresh each time: what one request does to its copy never reaches another's. */
+const parsed = <T>(rows: Rows, newestFirst = false): T[] => {
+	const list = [...rows.values()].sort((a, b) => (newestFirst ? b.seq - a.seq : a.seq - b.seq));
+	return JSON.parse(`[${list.map(row => row.json).join(',')}]`);
+};
+
 export async function load(tx: Sql): Promise<Database> {
 	const known = await tableColumns(tx);
 	// Code can reach a deployment before its migration has run. A list still to be made reads as empty and a map is left out,
 	// so the portal stays up; Heart.svelte is not shown until `hearts` is there.
-	const lists = await Promise.all(NAMES.map(name => !known.has(name) ? [] :
-		tx.unsafe<{ doc: Row }[]>(
-			`select jsonb_strip_nulls(to_jsonb(t) - '_seq') as doc from portal.${quote(name)} t order by _seq ${TABLES[name].newestFirst ? 'desc' : 'asc'}`
-		)));
+	const found = await read(tx, Object.fromEntries(NAMES.filter(name => known.has(name)).map(name => [name, `portal.${quote(name)}`])));
 	const out: Record<string, unknown> = {};
-	NAMES.forEach((name, index) => {
-		if (TABLES[name].byEvent && !known.has(name)) return;
-		const rows = lists[index].map(row => row.doc);
-		out[name] = TABLES[name].byEvent ? Object.fromEntries(rows.map(row => [row.id, row.people])) : rows;
-	});
+	for (const name of NAMES) {
+		if (TABLES[name].byEvent && !known.has(name)) continue;
+		const list = known.has(name) ? parsed<Row>(found.get(name)!, TABLES[name].newestFirst) : [];
+		out[name] = TABLES[name].byEvent ? Object.fromEntries(list.map(row => [row.id, row.people])) : list;
+	}
 	return out as Database;
+}
+
+/** The key of every reminder Atlas has sent or recorded. */
+export async function sentKeys(): Promise<Set<string>> {
+	const found = await read(sql(), { atlas_sent: '(select key, 0 as _seq from portal.atlas_sent)' });
+	return new Set(parsed<{ key: string }>(found.get('atlas_sent')!).map(row => row.key));
 }
 
 function rows(d: Database, name: keyof Database): Row[] {
@@ -48,15 +66,17 @@ function rows(d: Database, name: keyof Database): Row[] {
 }
 
 let columns: Promise<Map<string, string[]>> | undefined;
+let lookAgain = Infinity;
 function tableColumns(tx: Sql) {
+	if (Date.now() > lookAgain) columns = undefined;
 	columns ??= tx<{ table_name: string; column_name: string }[]>`
 		select table_name, column_name from information_schema.columns
 		where table_schema = 'portal' and column_name <> '_seq' order by ordinal_position`
 		.then(found => {
 			const map = new Map<string, string[]>();
 			for (const { table_name, column_name } of found) map.set(table_name, [...(map.get(table_name) ?? []), column_name]);
-			// Looked up again next time while a table is missing, so one that is added is found.
-			if (NAMES.some(name => !map.has(name))) columns = undefined;
+			// Looked up again in a minute while a table is missing, so one that is added is found.
+			lookAgain = NAMES.some(name => !map.has(name)) ? Date.now() + 60_000 : Infinity;
 			return map;
 		});
 	return columns;

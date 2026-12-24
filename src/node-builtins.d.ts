@@ -9,3 +9,12 @@ declare module 'node:net' {
 declare module 'node:fs/promises' {
 	export function readFile(path: string, encoding: 'utf8'): Promise<string>;
 }
+declare module 'node:crypto' {
+	type Digest = { update(text: string): Digest; digest(encoding: 'hex' | 'base64url'): string };
+	export function createHash(algorithm: string): Digest;
+	export function createHmac(algorithm: string, key: string): Digest;
+	export function timingSafeEqual(a: Uint8Array, b: Uint8Array): boolean;
+}
+declare module 'node:buffer' {
+	export const Buffer: { from(text: string, encoding: 'base64'): Uint8Array; from(bytes: Uint8Array): { toString(encoding: 'base64'): string } };
+}
