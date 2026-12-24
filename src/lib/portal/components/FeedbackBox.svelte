@@ -6,6 +6,7 @@
 	import Heart from './Heart.svelte';
 	import Who from './Who.svelte';
 	import { confirm } from '../confirm';
+	import { keepDraft, keptDraft } from '../drafts';
 	import { db, leaveFeedback, removeFeedback } from '../store';
 	import { shortDay } from '../format';
 	import { readsFeedback, removesFeedback } from '../feedback';
@@ -17,9 +18,10 @@
 	export let person: Person;
 
 	const FIRST = 5;
-	let words = '';
-	let named = true;
-	let part: string | undefined;
+	// Unsent words stay in this tab only, since they may be meant to go without a name (drafts.ts).
+	const DRAFT = `feedback:${about.projectId ?? about.setId ?? about.event?.id}`;
+	let { words, named, part } = keptDraft<{ words: string; named: boolean; part?: string }>(DRAFT, { words: '', named: true, part: undefined });
+	$: keepDraft(DRAFT, words.trim() ? { words, named, part } : null, { tab: true });
 	let all = false;
 	let problem = '';
 	let sent = false;

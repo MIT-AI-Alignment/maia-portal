@@ -2,6 +2,7 @@
 	import Who from './Who.svelte';
 	import { REACTIONS, REACTION_LIST, type Comment, type ReactionKey } from '../model';
 	import { addComment, db, karmaOf, me, peopleById, react, vote } from '../store';
+	import { keepDraft, keptDraft } from '../drafts';
 	import { SCORE_FLOOR, scoreOf } from '../karma';
 	import { ago } from '../format';
 	import Avatar from './Avatar.svelte';
@@ -10,8 +11,12 @@
 	export let comment: Comment;
 	export let depth = 0;
 
-	let replying = false;
-	let reply = '';
+	// A reply not sent yet is there again, with its box open (drafts.ts).
+	let reply = keptDraft(`reply:${comment.id}`, '');
+	let replying = !!reply;
+	/** Opened by hand just now, so the cursor goes in it. */
+	let pressed = false;
+	$: keepDraft(`reply:${comment.id}`, reply.trim() ? reply : null);
 	let menu: HTMLDetailsElement;
 
 	$: author = $peopleById.get(comment.authorId);
@@ -63,15 +68,15 @@
 				{/each}
 			</div>
 		</details>
-		<button title="Write a reply under this comment" type="button" class="link" on:click={() => (replying = !replying)}>Reply</button>
+		<button title="Write a reply under this comment" type="button" class="link" on:click={() => { pressed = true; replying = !replying; }}>Reply</button>
 	</div>
 	{#if replying}
 		<form class="reply" on:submit|preventDefault={send}>
 			<!-- svelte-ignore a11y-autofocus -->
-			<textarea class="p-input" bind:value={reply} autofocus></textarea>
+			<textarea class="p-input" bind:value={reply} autofocus={pressed}></textarea>
 			<div>
 				<button title="Post your reply" class="p-btn primary small" type="submit" disabled={!reply.trim()}>Reply</button>
-				<button title="Close without replying" class="p-btn quiet small" type="button" on:click={() => (replying = false)}>Cancel</button>
+				<button title="Close and delete what you wrote" class="p-btn quiet small" type="button" on:click={() => { reply = ''; replying = false; }}>Cancel</button>
 			</div>
 		</form>
 	{/if}

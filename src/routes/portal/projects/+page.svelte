@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { keepDraft, keptDraft } from '$lib/portal/drafts';
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import Who from '$lib/portal/components/Who.svelte';
 	import Spark from '$lib/portal/components/Spark.svelte';
@@ -64,8 +65,10 @@
 		const all = crew(project).length, more = all - Math.min(on(project).length, FACES);
 		return !all ? 'Nobody yet' : more === all ? 'Nobody active' : more ? `+${more}` : all === 1 ? '1 person' : `${all} people`;
 	};
-	let proposing = false;
-	let draft = blank();
+	// A proposal not sent yet is there again, with the form open (drafts.ts).
+	let draft = keptDraft('proposal', blank());
+	let proposing = !!(draft.name || draft.summary);
+	$: keepDraft('proposal', draft.name || draft.summary ? draft : null);
 	function blank() {
 		return { name: '', summary: '' };
 	}
@@ -106,7 +109,7 @@
 					<label class="p-field"><span>Name</span><input class="p-input" bind:value={draft.name} required maxlength="80" /></label>
 					<label class="p-field"><span>What is it, and why now?</span><textarea class="p-input" bind:value={draft.summary} required></textarea></label>
 					<div class="actions">
-						<button title="Close without proposing a project" type="button" class="p-btn" on:click={() => (proposing = false)}>Cancel</button>
+						<button title="Close and delete what you wrote" type="button" class="p-btn" on:click={() => { draft = blank(); proposing = false; }}>Cancel</button>
 						<button title={exec ? 'Create the project and make it live' : 'Send the proposal to exec to approve'} type="submit" class="p-btn primary">{exec ? 'Create project' : 'Send proposal'}</button>
 					</div>
 				</div>

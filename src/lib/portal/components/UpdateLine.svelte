@@ -6,6 +6,7 @@
 	import Who from './Who.svelte';
 	import { confirm } from '../confirm';
 	import { shortDay } from '../format';
+	import { keepDraft, keptDraft } from '../drafts';
 	import { UPDATE_LENGTH, type Person, type Project, type ProjectUpdate } from '../model';
 	import { areaOf } from '../projects';
 	import { editUpdate, peopleById, removeUpdate } from '../store';
@@ -17,7 +18,10 @@
 	/** Among other projects' updates, under its day: with the project's name and no date. */
 	export let named = false;
 
-	let writing: string | null = null;
+	// A change not saved yet is there again, with its box open (drafts.ts).
+	const DRAFT = `update-edit:${project.id}:${item.id}`;
+	let writing = keptDraft<string | null>(DRAFT, null, { was: item.text });
+	$: keepDraft(DRAFT, writing !== null && writing !== item.text ? writing : null, { was: item.text });
 	$: name = $peopleById.get(item.by)?.name ?? 'Someone';
 	$: area = areaOf(project, item.part)?.name;
 	$: edits = editsUpdate(project, person, item);

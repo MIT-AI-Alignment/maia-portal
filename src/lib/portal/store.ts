@@ -9,6 +9,7 @@ import { derived, get, writable } from 'svelte/store';
 import { browser } from '$app/environment';
 import { demo } from './demo';
 import { NO_TEXTS, joinApplications, joinMembership, type Parts, type Tags, type Texts } from './parts';
+import { draftsOf, dropDrafts } from './drafts';
 import { ACTIONS, ids, isMitEmail, type ActionName, type Ctx } from './actions';
 import type {
 	PollAudience,
@@ -53,7 +54,10 @@ export const syncError = writable('');
 export const db = writable<Database>(demo(read<Database>(DB_KEY)));
 export const sessionId = writable<string | null>(read<string>(SESSION_KEY) ?? null);
 db.subscribe(value => write(DB_KEY, value));
-sessionId.subscribe(value => write(SESSION_KEY, value));
+sessionId.subscribe(value => {
+	write(SESSION_KEY, value);
+	if (browser) draftsOf(value);
+});
 
 export const me = derived([db, sessionId], ([$db, $id]) => $db.people.find(p => p.id === $id));
 export const peopleById = derived(db, $db => new Map($db.people.map(p => [p.id, p])));
@@ -200,6 +204,8 @@ export function signIn(email: string, name?: string, role: Role = 'member'): Per
 }
 
 export async function signOut() {
+	// The next person on this browser finds nothing of what this one was writing.
+	dropDrafts();
 	if (get(live)) {
 		await fetch('/portal/auth/signout', { method: 'POST' }).catch(() => undefined);
 		// A full load, so nothing of the signed-in person's data stays in memory.

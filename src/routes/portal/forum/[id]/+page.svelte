@@ -5,6 +5,7 @@
 	import { page } from '$app/stores';
 	import { addAnnotation, addComment, db, editPost, me, peopleById, removeAnnotation } from '$lib/portal/store';
 	import { REACTIONS, REACTION_HELP, REACTION_ICONS, REACTION_LIST, editsPost, type Annotation, type ReactionKey } from '$lib/portal/model';
+	import { keepDraft, keptDraft } from '$lib/portal/drafts';
 	import { ago, shortDay } from '$lib/portal/format';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import Heart from '$lib/portal/components/Heart.svelte';
@@ -69,9 +70,18 @@
 	let pending: { para: number; start: number; end: number; quote: string; x: number; y: number } | null = null;
 	let noting = false;
 	let note = '';
+	// A comment and a margin note not sent yet are there again (drafts.ts).
+	let draftOf = '';
 	let composer: HTMLTextAreaElement;
 	let draft = '';
 	let quote = '';
+
+	$: if (post && draftOf !== post.id) {
+		draftOf = post.id;
+		({ draft, quote } = keptDraft(`comment:${post.id}`, { draft: '', quote: '' }));
+		editing = !!keptDraft<object | null>(`post:${post.id}`, null, { was: { title: post.title, url: post.source?.url ?? '', text: post.paragraphs.join('\n\n') } });
+	}
+	$: if (draftOf) keepDraft(`comment:${draftOf}`, draft.trim() || quote ? { draft, quote } : null);
 
 	function readSelection() {
 		if (noting) return;
@@ -97,7 +107,18 @@
 		};
 	}
 
+	$: if (draftOf && noting) keepDraft(`note:${draftOf}`, note.trim() ? note : null);
+	function startNote() {
+		note = keptDraft(`note:${draftOf}`, '');
+		noting = true;
+	}
+	/** Escape closes the note and keeps its words for the next one on this post. */
+	function leaveNote() {
+		noting = false;
+		clear();
+	}
 	function clear() {
+		if (noting) keepDraft(`note:${draftOf}`, null);
 		pending = null;
 		noting = false;
 		note = '';
@@ -232,9 +253,9 @@
 		{#if noting}
 			<form on:submit|preventDefault={saveNote}>
 				<!-- svelte-ignore a11y-autofocus -->
-				<input class="p-input" bind:value={note} placeholder="Margin note" autofocus on:keydown={event => event.key === 'Escape' && clear()} />
+				<input class="p-input" bind:value={note} placeholder="Margin note" autofocus on:keydown={event => event.key === 'Escape' && leaveNote()} />
 				<button title="Save what you wrote" class="p-btn primary small" type="submit" disabled={!note.trim()}>Save</button>
-				<button title="Close without saving" class="p-btn quiet small" type="button" on:click={clear}>Cancel</button>
+				<button title="Close and delete what you wrote" class="p-btn quiet small" type="button" on:click={clear}>Cancel</button>
 			</form>
 		{:else}
 			{#each REACTION_LIST as [key, label]}
@@ -249,7 +270,7 @@
 				</ul>
 			</details>
 			<span class="divider"></span>
-			<button title="Add a note in the margin beside the text you selected" type="button" on:click={() => (noting = true)}><i class="fa-regular fa-note-sticky" aria-hidden="true"></i> Note</button>
+			<button title="Add a note in the margin beside the text you selected" type="button" on:click={startNote}><i class="fa-regular fa-note-sticky" aria-hidden="true"></i> Note</button>
 			<button title="Quote the selected text in a new comment" type="button" on:click={quoteInComment}><i class="fa-solid fa-quote-left" aria-hidden="true"></i> Quote</button>
 		{/if}
 	</div>

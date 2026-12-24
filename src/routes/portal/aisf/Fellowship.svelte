@@ -3,6 +3,7 @@
 	import History from './History.svelte';
 	import Select from '$lib/portal/components/Select.svelte';
 	import { cancelMakeup, db, me, requestMakeup, submitWeeklyForm } from '$lib/portal/store';
+	import { keepDraft, keptDraft } from '$lib/portal/drafts';
 	import { TERM, currentWeek, weekRange } from '$lib/portal/model';
 	import { WEEKDAYS, clock, shortDay } from '$lib/portal/format';
 
@@ -22,11 +23,15 @@
 	let form = blank();
 	let loadedFor = '';
 	// Load the saved answers whenever the selected week changes.
+	// Answers not sent yet are there again, week by week (drafts.ts).
+	const only = (of: Partial<ReturnType<typeof blank>>) => ({ session: of.session ?? 0, readings: of.readings ?? 0, facilitation: of.facilitation ?? 0, takeaway: of.takeaway ?? '', improve: of.improve ?? '', vibes: of.vibes ?? '' });
+	$: was = only(existing ?? {});
 	$: if (loadedFor !== `${person.id}:${week}`) {
 		loadedFor = `${person.id}:${week}`;
-		form = existing ? { ...blank(), ...existing, vibes: existing.vibes ?? '' } : blank();
+		form = keptDraft(`week:${week}`, { ...was }, { was });
 		saved = false;
 	}
+	$: keepDraft(`week:${week}`, JSON.stringify(only(form)) === JSON.stringify(was) ? null : only(form), { was });
 	let saved = false;
 
 	function blank() {

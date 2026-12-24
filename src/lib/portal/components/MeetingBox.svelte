@@ -14,6 +14,7 @@
 	import { editing } from '../eventEdit';
 	import { meetingProject, rsvpHost } from '../events';
 	import { clock24, dayKey, easternIso, time } from '../format';
+	import { keepDraft, keptDraft } from '../drafts';
 	import { overPage } from '../overPage';
 	import { PLACES, ROOM_BOOKING, type PortalEvent } from '../model';
 	import { db, me, saveEvent } from '../store';
@@ -47,6 +48,15 @@
 	let open: Record<Line, boolean> = { when: false, where: false, signup: false, reading: !old, about: false };
 	/** Shows every section with its seats, in place of the one place. */
 	let split = false;
+	// What was filled in and not saved is there when the box opens again (drafts.ts).
+	const DRAFT = old ? `event:${old.id}` : 'meeting';
+	const first = { title, topics, day, from, to, sections, readings, about, url, split };
+	const start = JSON.stringify(first);
+	const was = old && start;
+	({ title, topics, day, from, to, sections, readings, about, url, split } = keptDraft(DRAFT, structuredClone(first), { was }));
+	if (split) open.where = true;
+	$: now = { title, topics, day, from, to, sections, readings, about, url, split };
+	$: if (!added) keepDraft(DRAFT, JSON.stringify(now) === start ? null : now, { was });
 	let problem = '';
 	let box: HTMLFormElement;
 
@@ -61,8 +71,13 @@
 	let added: PortalEvent | undefined;
 
 	const close = () => editing.set(null);
+	/** Cancel, and once it is saved. The cross and Escape keep what was filled in. */
+	function done() {
+		keepDraft(DRAFT, null, { was });
+		close();
+	}
 	/** Once something is typed or picked, a click beside the box leaves it open. */
-	let typed = false;
+	let typed = JSON.stringify({ title, topics, day, from, to, sections, readings, about, url, split }) !== start;
 	const focus = (node: HTMLElement) => node.focus();
 
 	/** Turns a line into its fields and puts the cursor in the one that was pressed. */
@@ -110,10 +125,11 @@
 		problem = saved.error ?? '';
 		if (problem) return;
 		if (!old && (atOffice || made || url || $page.data.portal?.viewingAs)) added = $db.events.find(event => saved.ids.includes(event.id));
-		if (!added) close();
+		if (!added) done();
+		else keepDraft(DRAFT, null, { was });
 	}
 	async function remove() {
-		if (old && (await deleteMeeting(old))) close();
+		if (old && (await deleteMeeting(old))) done();
 	}
 </script>
 
@@ -124,7 +140,7 @@
 {#if added}
 	<MeetingAdded meeting={added} luma={made} {close} />
 {:else}
-	<button type="button" class="x" aria-label="Close" title="Close without saving" on:click={close}><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+	<button type="button" class="x" aria-label="Close" title="Close. What you filled in is kept." on:click={close}><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
 	<input class="title" bind:value={title} use:focus aria-label="Title" placeholder="Add title *" required maxlength="120" />
 
 	<div class="line">
@@ -214,6 +230,7 @@
 		{#if old}<button type="button" class="p-btn danger" title="Delete this for everyone. You are asked to confirm." on:click={remove}>Delete</button>{/if}
 		<span class="gap"></span>
 		{#if !split}<button type="button" class="p-btn quiet" title="More than one place, and a limit on seats" on:click={more}>More options</button>{/if}
+		<button type="button" class="p-btn" title={old ? 'Close and leave the meeting as it was' : 'Close and delete what you filled in'} on:click={done}>Cancel</button>
 		<button type="submit" class="p-btn primary" title={old ? 'Save the changes for everyone' : 'Put the meeting on every member’s schedule'}>Save</button>
 	</div>
 {/if}

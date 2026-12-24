@@ -9,6 +9,7 @@
 	import MeetingSections, { newSection, type SectionDraft } from './MeetingSections.svelte';
 	import Select from './Select.svelte';
 	import { editing } from '../eventEdit';
+	import { keepDraft, keptDraft } from '../drafts';
 	import { overPage } from '../overPage';
 	import { confirm } from '../confirm';
 	import { db, me, removeEvent, saveEvent } from '../store';
@@ -35,6 +36,11 @@
 	let problem = '';
 	let kindChosen = false;
 	let shown: typeof $editing = null;
+	// What was filled in and not saved is there when the same box opens again (drafts.ts). `start` is how it opens otherwise.
+	let start = '';
+	$: draftKey = old ? `event:${old.id}` : session ? `event:session:${session}` : planned ? `event:planned:${planned.title}` : 'event';
+	$: was = old ? start : undefined;
+	$: if ($editing && $editing === shown && !meeting) keepDraft(draftKey, JSON.stringify(draft) === start ? null : draft, { was });
 	function blank() {
 		return { title: '', projectId: '', kind: 'other' as EventKind, day: dayKey(new Date()), from: '18:00', to: '19:30', location: '', description: '', audience: 'members', url: '', reading: '', sections: [] as SectionDraft[], invite: false };
 	}
@@ -59,6 +65,12 @@
 			if (planned) draft = { ...draft, projectId: forAll ? ALL_MEMBERS : draft.projectId, title: planned.title, day: planned.day, audience: planned.audience ?? draft.audience };
 			fit();
 		}
+		if ($editing && !meeting) {
+			start = JSON.stringify(draft);
+			draft = keptDraft(draftKey, draft, { was: old ? start : undefined });
+			typed = JSON.stringify(draft) !== start;
+			if (typed && draft.kind !== kindFor(projects.find(p => p.id === draft.projectId))) kindChosen = true;
+		}
 	}
 	// A new event takes its kind from the project until someone picks a kind themselves.
 	function fit() {
@@ -67,6 +79,11 @@
 		if (draft.kind === 'meeting' && !draft.sections.length) draft.sections = [{ ...newSection(), name: 'Office' }];
 	}
 	const close = () => editing.set(null);
+	/** Cancel, and once it is saved. Escape keeps what was filled in. */
+	function done() {
+		keepDraft(draftKey, null, { was });
+		close();
+	}
 	/** Once something is typed, a click beside the pop-up leaves it open. */
 	let typed = false;
 	async function save() {
@@ -91,14 +108,14 @@
 			readings: draft.kind === 'meeting' ? [{ title: draft.reading, url: draft.reading }] : old?.readings,
 			invite: draft.kind !== 'meeting' && draft.invite
 		}).error ?? '';
-		if (!problem) close();
+		if (!problem) done();
 	}
 	async function remove() {
 		if (!old) return;
 		const count = (old.signups ?? []).length + ($db.rsvps[old.id] ?? []).length;
 		if (await confirm({ title: `Delete “${old.title}”?`, text: `It comes off everyone’s schedule${count ? `, and the ${count} ${count === 1 ? 'person' : 'people'} registered are removed` : ''}. This cannot be undone.`, yes: 'Delete event', danger: true })) {
 			removeEvent(old.id);
-			close();
+			done();
 		}
 	}
 </script>
@@ -147,7 +164,7 @@
 		<div class="go">
 			{#if old}<button type="button" class="p-btn danger" title="Delete this for everyone. You are asked to confirm." on:click={remove}>Delete event</button>{/if}
 			<span class="gap"></span>
-			<button type="button" class="p-btn" on:click={close}>Cancel</button>
+			<button type="button" class="p-btn" title="{old ? 'Close and leave the event as it was' : 'Close and delete what you filled in'}" on:click={done}>Cancel</button>
 			<button type="submit" class="p-btn primary" title={old ? 'Save the changes for everyone' : 'Put the event on everyone’s schedule'}>{old ? 'Save changes' : session ? 'Add session' : 'Add event'}</button>
 		</div>
 	</form>

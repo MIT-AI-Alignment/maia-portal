@@ -4,6 +4,7 @@
 	import { page } from '$app/stores';
 	import { addPost, db, me, peopleById } from '$lib/portal/store';
 	import { can } from '$lib/portal/model';
+	import { keptDraft } from '$lib/portal/drafts';
 	import { ago } from '$lib/portal/format';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import Heart from '$lib/portal/components/Heart.svelte';
@@ -28,7 +29,8 @@
 	// The tab is kept in the address, so a link or a reload opens the same one.
 	const pick = (next: Tab) => goto(next === 'posts' ? '/portal/forum/' : `/portal/forum/?tab=${next}`, { noScroll: true, keepFocus: true });
 
-	let writing = false;
+	// A post begun and not sent opens again (drafts.ts).
+	let writing = !!keptDraft<object | null>('post', null, { was: { title: '', url: '', text: '' } });
 	$: canPost = can($me?.role, 'post');
 	$: posts = $db.posts.map(post => {
 		const comments = $db.comments.filter(c => c.postId === post.id);

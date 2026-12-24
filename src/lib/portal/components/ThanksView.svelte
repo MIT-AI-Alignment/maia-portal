@@ -2,8 +2,11 @@
 	// Appreciation, a tab of the Account page: what people thanked you for, what you thanked others for, and
 	// the form to thank someone. A thank-you always carries its sender's name; some from before 23 Dec 2026 do not.
 	// ?to=<id> opens the form on that person, ?new=1 opens it empty, ?pane=given opens what they sent, with who hearted it.
+	import { tick } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { db, dismissNotice, me, thank } from '../store';
+	import { keepDraft, keptDraft } from '../drafts';
 	import { newlyHearted } from '../notices';
 	import { ago } from '../format';
 	import { pickPeople } from '../pickPeople';
@@ -27,20 +30,49 @@
 
 	const nameOf = (id: string) => $db.people.find(p => p.id === id)?.name.split(' ')[0] ?? 'They';
 
-	let open = false;
-	let toId = '';
-	let words = '';
+	// What was left unsent is there again, with the form open (drafts.ts).
+	let { toId, words } = keptDraft('thanks', { toId: '', words: '' });
+	let open = !!(toId || words);
+	$: keepDraft('thanks', open && (toId || words) ? { toId, words } : null);
+	/** Words already written stay with the person they were written to. */
+	function address(id: string) {
+		if (toId && toId !== id && words.trim()) {
+			keepDraft(`thanks:${toId}`, words);
+			words = '';
+		}
+		toId = id;
+		waiting();
+	}
+	/** Brings back words left for the person chosen. */
+	function waiting() {
+		const left = toId && !words.trim() ? keptDraft(`thanks:${toId}`, '') : '';
+		if (!left) return;
+		words = left;
+		keepDraft(`thanks:${toId}`, null);
+	}
 	let error = '';
 	let done = '';
-	// The address opens the form once; after that the buttons decide.
+	// The address opens the form once and then lets go of it, so that a reload brings back what was being written, whoever it is to by then.
 	let asked = '';
 	$: wanted = $page.url.searchParams.get('to') ?? ($page.url.searchParams.has('new') ? 'new' : '');
+	$: if (!wanted) asked = '';
 	$: if (wanted && wanted !== asked) {
 		asked = wanted;
+		tick().then(() => {
+			const rest = new URL($page.url);
+			for (const name of ['to', 'new']) rest.searchParams.delete(name);
+			goto(rest, { replaceState: true, noScroll: true, keepFocus: true });
+		});
 		open = true;
-		if (wanted !== 'new' && $db.people.some(p => p.id === wanted && p.id !== person.id)) toId = wanted;
+		if (wanted !== 'new' && $db.people.some(p => p.id === wanted && p.id !== person.id)) address(wanted);
 	}
 
+	function cancel() {
+		toId = '';
+		words = '';
+		error = '';
+		open = false;
+	}
 	function send() {
 		error = thank(toId, words) ?? '';
 		if (error) return;
@@ -61,7 +93,7 @@
 	<form class="p-card p-pad p-stack write" on:submit|preventDefault={send}>
 		<div class="p-field" data-must={toId ? 'done' : 'empty'}>
 			<span>Who</span>
-			<Select searchable bind:value={toId} label="Who" options={options} />
+			<Select searchable bind:value={toId} label="Who" options={options} on:change={waiting} />
 		</div>
 		<label class="p-field">
 			<span>Message</span>
@@ -70,7 +102,7 @@
 		{#if error}<p class="p-error" role="alert">{error}</p>{/if}
 		<div class="buttons">
 			<button class="p-btn primary" type="submit" title="Send it with your name">Send</button>
-			<button class="p-btn" type="button" title="Close without sending" on:click={() => { open = false; error = ''; }}>Cancel</button>
+			<button class="p-btn" type="button" title="Close and delete what you wrote" on:click={cancel}>Cancel</button>
 		</div>
 	</form>
 {/if}

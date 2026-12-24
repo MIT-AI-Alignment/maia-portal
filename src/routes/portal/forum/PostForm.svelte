@@ -3,6 +3,7 @@
 	import { createEventDispatcher } from 'svelte';
 	import { MAX_POST, type Post } from '$lib/portal/model';
 	import { db, peopleById } from '$lib/portal/store';
+	import { keepDraft, keptDraft } from '$lib/portal/drafts';
 	import { ago } from '$lib/portal/format';
 	import { originalPost } from '$lib/portal/sameArticle';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
@@ -12,13 +13,16 @@
 	export let post: Post | undefined = undefined;
 	const dispatch = createEventDispatcher<{ save: { title: string; text: string; url?: string; published?: string }; cancel: void }>();
 
-	let title = post?.title ?? '';
-	let url = post?.source?.url ?? '';
-	let text = post?.paragraphs.join('\n\n') ?? '';
+	const was = { title: post?.title ?? '', url: post?.source?.url ?? '', text: post?.paragraphs.join('\n\n') ?? '' };
+	/** Unsent, it is there again when the form opens (drafts.ts). */
+	const DRAFT = post ? `post:${post.id}` : 'post';
+	const left = keptDraft<typeof was & { published?: { url: string; day?: string } }>(DRAFT, { ...was, published: post?.source && { url: post.source.url, day: post.source.date } }, { was });
+	let { title, url, text } = left;
+	$: keepDraft(DRAFT, title !== was.title || url !== was.url || text !== was.text ? { title, url, text, published } : null, { was });
 	/** The post that already shared this article, which a new one leads to instead of being published. */
 	$: original = post ? undefined : originalPost($db.posts, url);
 	/** The day the article was published, for the link it was read from. */
-	let published: { url: string; day?: string } | undefined = post?.source && { url: post.source.url, day: post.source.date };
+	let published: { url: string; day?: string } | undefined = left.published;
 
 	// Pasting or typing a link fills in the title and the article's text; anything already
 	// typed in the summary is kept above it.
@@ -56,7 +60,12 @@
 		if (link && /^https?:\/\//.test(link)) setTimeout(() => readArticle(link));
 	}
 
+	function cancel() {
+		keepDraft(DRAFT, null, { was });
+		dispatch('cancel');
+	}
 	function save() {
+		keepDraft(DRAFT, null, { was });
 		const link = url.trim();
 		dispatch('save', { title, text, url: link || undefined, published: published?.url === link ? published.day : undefined });
 	}
@@ -89,7 +98,7 @@
 	</label>
 	<div>
 		<button title={post ? 'Save the changes to this post' : 'Post this to the forum'} class="p-btn primary" type="submit" disabled={!!original}>{post ? 'Save' : 'Publish'}</button>
-		<button title="Close without saving" class="p-btn quiet" type="button" on:click={() => dispatch('cancel')}>Cancel</button>
+		<button title="{post ? 'Close and leave the post as it was' : 'Close and delete what you wrote'}" class="p-btn quiet" type="button" on:click={cancel}>Cancel</button>
 	</div>
 </form>
 

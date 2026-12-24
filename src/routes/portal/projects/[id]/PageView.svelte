@@ -11,6 +11,7 @@
 		addColumn, addRow, peopleById, removeColumn, removePage, removeRow, setCell, submitForm, updateColumn, updatePage
 	} from '$lib/portal/store';
 	import { COLUMN_TYPES, MEASURES, type Cell, type ChartSpec, type Column, type ColumnType, type Project, type ProjectPage, type Row } from '$lib/portal/model';
+	import { keepDraft, keptDraft } from '$lib/portal/drafts';
 	import { chartPoints } from '$lib/portal/charts';
 	import { shortDay } from '$lib/portal/format';
 
@@ -50,14 +51,18 @@
 	}
 
 	// Notes
+	// A notes page reads like a document; Edit opens the text behind it. Bare, the card around it has the Edit button.
+	export let writing = false;
+	const DRAFT = `page:${project.id}:${page.id}`;
 	let notes = '';
 	let loaded = '';
 	$: if (loaded !== page.id + (page.body ?? '')) {
 		loaded = page.id + (page.body ?? '');
-		notes = page.body ?? '';
+		notes = edit ? keptDraft(DRAFT, page.body ?? '', { was: page.body ?? '' }) : page.body ?? '';
+		// Notes not saved yet are there again, open (drafts.ts).
+		if (notes !== (page.body ?? '')) writing = true;
 	}
-	// A notes page reads like a document; Edit opens the text behind it. Bare, the card around it has the Edit button.
-	export let writing = false;
+	$: keepDraft(DRAFT, writing && notes !== (page.body ?? '') ? notes : null, { was: page.body ?? '' });
 	function saveNotes() {
 		updatePage(project.id, page.id, { body: notes });
 		writing = false;
@@ -78,8 +83,9 @@
 	}
 
 	// Columns of a table, questions of a form
-	let shaping = false;
-	let column = { name: '', type: 'text' as ColumnType, options: '', required: false };
+	let column = keptDraft(`column:${project.id}:${page.id}`, { name: '', type: 'text' as ColumnType, options: '', required: false });
+	$: keepDraft(`column:${project.id}:${page.id}`, column.name || column.options ? column : null);
+	let shaping = !!column.name;
 	let problem = '';
 	function newColumn() {
 		problem = addColumn(project.id, page.id, { name: column.name, type: column.type, options: column.options.split(','), required: column.required }) ?? '';
@@ -129,7 +135,8 @@
 	}
 
 	// Answering a form
-	let answers: Record<string, Cell> = {};
+	let answers = keptDraft<Record<string, Cell>>(`answers:${project.id}:${page.id}`, {});
+	$: keepDraft(`answers:${project.id}:${page.id}`, Object.keys(answers).length ? answers : null);
 	let sent = false;
 	const answer = (item: Column, event: Event) => {
 		const value = typed(item, event);
@@ -191,7 +198,7 @@
 				<div class="p-pad p-stack">
 					<textarea class="p-input notes" bind:value={notes} aria-label={page.title} on:paste={paste}></textarea>
 					<div class="end">
-						<button title="Close without saving" type="button" class="p-btn" on:click={cancelNotes}>Cancel</button>
+						<button title="Close and leave the page as it was" type="button" class="p-btn" on:click={cancelNotes}>Cancel</button>
 						<button title="Save what you wrote" type="button" class="p-btn primary" disabled={notes === (page.body ?? '')} on:click={saveNotes}>Save</button>
 					</div>
 				</div>

@@ -8,6 +8,7 @@
 	import { pickPeople } from '$lib/portal/pickPeople';
 	import { DAYS, DAY_NAMES, PLACES, tableLabel, week, type Place } from '$lib/portal/pairing';
 	import { PAIRINGS, can, type Meeting, type PairingKind } from '$lib/portal/model';
+	import { keepDraft, keptDraft } from '$lib/portal/drafts';
 	import { shortDay, when } from '$lib/portal/format';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import RoleTag from '$lib/portal/components/RoleTag.svelte';
@@ -20,24 +21,37 @@
 	$: options = canMeet($db, person);
 
 	// Booking form. /portal/meet/?with=<id> opens it for that person (the People page links here).
-	let booking = false;
-	let form = { withId: '', at: '', place: '', note: '' };
+	// A request not sent yet is there again, with the form open (drafts.ts).
+	const blank = (withId = '') => ({ withId, at: '', place: '', note: '' });
+	const begun = (of: ReturnType<typeof blank>) => !!(of.at || of.place || of.note);
+	let form = keptDraft('meet', blank());
+	let booking = begun(form);
+	$: keepDraft('meet', begun(form) ? form : null);
 	let preset = '';
 	$: wanted = $page.url.searchParams.get('with') ?? '';
 	$: if (wanted && wanted !== preset && options.some(p => p.id === wanted)) {
 		preset = wanted;
-		form = { ...form, withId: wanted };
+		// Words already written to someone else stay with them.
+		if (form.withId && form.withId !== wanted && begun(form)) {
+			keepDraft(`meet:${form.withId}`, form);
+			form = keptDraft(`meet:${wanted}`, blank(wanted));
+			keepDraft(`meet:${wanted}`, null);
+		} else form = { ...form, withId: wanted };
 		booking = true;
 	}
 	function book() {
 		bookMeeting(form.withId, new Date(form.at).toISOString(), form.place, form.note);
-		form = { withId: '', at: '', place: '', note: '' };
+		form = blank();
+		booking = false;
+	}
+	function cancelBooking() {
+		form = blank();
 		booking = false;
 	}
 
 	// Suggesting a time on an existing one-on-one.
-	let editing = '';
-	let slot = { at: '', place: '' };
+	let { editing, slot } = keptDraft('meet-time', { editing: '', slot: { at: '', place: '' } });
+	$: keepDraft('meet-time', editing && slot.at ? { editing, slot } : null);
 	function suggest(id: string) {
 		proposeTime(id, new Date(slot.at).toISOString(), slot.place);
 		editing = '';
@@ -135,7 +149,7 @@
 						</div>
 						<label class="p-field"><span>What you want to talk about</span><input class="p-input" bind:value={form.note} /></label>
 						<div class="actions">
-							<button title="Close without sending a request" type="button" class="p-btn" on:click={() => (booking = false)}>Cancel</button>
+							<button title="Close and delete what you wrote" type="button" class="p-btn" on:click={cancelBooking}>Cancel</button>
 							<button title="Send the one-on-one request to this person" type="submit" class="p-btn primary">Send request</button>
 						</div>
 					</div>

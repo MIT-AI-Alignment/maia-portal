@@ -4,6 +4,7 @@
 	import { onDestroy } from 'svelte';
 	import AreaPick from './AreaPick.svelte';
 	import Select from './Select.svelte';
+	import { keepDraft, keptDraft } from '../drafts';
 	import { UPDATE_LENGTH, type Person, type Project } from '../model';
 	import { areaFor, areasOf } from '../projects';
 	import { postUpdate } from '../store';
@@ -14,9 +15,11 @@
 	/** Say which project it is even when there is only one, where the page does not. */
 	export let named = false;
 
-	let chosen = '';
-	let words = '';
-	let part: string | undefined;
+	// An update not posted yet is there again when the page opens (drafts.ts).
+	const DRAFT = named ? 'update' : `update:${projects[0]?.id}`;
+	const left = keptDraft<{ chosen: string; words: string; part?: string }>(DRAFT, { chosen: '', words: '', part: undefined });
+	let { chosen, words, part } = left;
+	$: keepDraft(DRAFT, words.trim() ? { chosen, words, part } : null);
 	let problem = '';
 	let sent = false;
 	let timer: ReturnType<typeof setTimeout>;
@@ -24,7 +27,7 @@
 
 	$: project = projects.find(p => p.id === chosen) ?? (projects.length === 1 ? projects[0] : undefined);
 	$: areas = project ? areasOf(project) : [];
-	let startedOn = '';
+	let startedOn = left.words ? (projects.find(p => p.id === chosen) ?? (projects.length === 1 ? projects[0] : undefined))?.id ?? '' : '';
 	$: if ((project?.id ?? '') !== startedOn) {
 		startedOn = project?.id ?? '';
 		part = project && areaFor(project, person.id);

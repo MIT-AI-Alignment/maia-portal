@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { keepDraft, keptDraft } from '$lib/portal/drafts';
 	import { majorLabel } from '$lib/portal/courses';
 	import { yearLabel } from '$lib/portal/studies';
 	import Who from '$lib/portal/components/Who.svelte';
@@ -214,13 +215,25 @@
 		else if (exec) profile.set({ id: '', x: 0, y: 0, applicant: { application: m.id, name: m.name, email: m.email, about: outline(m), past: m.airtable?.past ?? [] } });
 	}
 
-	// The review being written. Nothing is kept until Save.
+	// The review being written. Nobody sees it until Save; until then it is kept in this tab (drafts.ts).
 	let draft: { stance: string; note: string } = { stance: '', note: '' };
 	function toggle(m: MembershipApplication) {
 		open = open === m.id ? '' : m.id;
 		sheet = 0;
-		draft = { stance: m.reviews.find(r => r.by === person.id)?.stance ?? '', note: m.reviews.find(r => r.by === person.id)?.note ?? leftNote(m) };
-		about = { ratings: { ...(said(m)?.ratings ?? {}) }, note: said(m)?.note ?? '' };
+		draft = keptDraft(`review:${m.id}`, reviewOf(m), { was: reviewOf(m) });
+		about = keptDraft(`context:${m.id}`, contextOf(m), { was: contextOf(m) });
+	}
+	const reviewOf = (m: MembershipApplication) => ({ stance: mineOn(m)?.stance ?? '', note: mineOn(m)?.note ?? leftNote(m) });
+	const contextOf = (m: MembershipApplication): typeof about => {
+		const ratings = said(m)?.ratings ?? {};
+		return { ratings: Object.fromEntries(AXES.flatMap(([axis]) => (ratings[axis] === undefined ? [] : [[axis, ratings[axis]]]))), note: said(m)?.note ?? '' };
+	};
+	$: opened = mine.find(m => m.id === open);
+	$: if (opened) keepReview(opened, draft, about);
+	function keepReview(m: MembershipApplication, review: typeof draft, context: typeof about) {
+		const wasReview = reviewOf(m), wasContext = contextOf(m);
+		if (exec) keepDraft(`review:${m.id}`, review.stance === wasReview.stance && review.note.trim() === wasReview.note ? null : review, { was: wasReview, tab: true });
+		else keepDraft(`context:${m.id}`, same(m) ? null : context, { was: wasContext, tab: true });
 	}
 	// The comment left behind by a rating they took back.
 	const leftNote = (m: MembershipApplication) => m.airtable?.withdrawn?.find(w => w.by === person.id)?.note ?? '';

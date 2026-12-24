@@ -9,6 +9,7 @@
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import Select from '$lib/portal/components/Select.svelte';
 	import DateField from '$lib/portal/components/DateField.svelte';
+	import { keepDraft, keptDraft } from '$lib/portal/drafts';
 	import { dayKey } from '$lib/portal/format';
 	import { OPENS_SOON, formClosed } from '$lib/portal/opening';
 	import { db, me } from '$lib/portal/store';
@@ -35,6 +36,16 @@
 	// A link to Portal support can come with its topic picked.
 	const topic = $page.url.searchParams.get('topic') ?? '';
 	if ('request' in answers && SUPPORT_TOPICS.includes(topic)) answers.request = topic;
+	// Answers not sent yet are there again (drafts.ts), under anything the address asks for. Files and what is ticked to agree are not kept.
+	const DRAFT = `form:${$page.params.form ?? ''}`;
+	const asGiven = JSON.stringify(answers);
+	{
+		const blanks = blank(formOf($page.params.form ?? ''));
+		const left = keptDraft<Answers>(DRAFT, {});
+		for (const field of Object.keys(answers)) if (field in left && answers[field] === blanks[field]) answers[field] = left[field];
+	}
+	const kept = (all: Answers) => Object.fromEntries(Object.entries(all).filter(([field]) => form?.fields.find(one => one.id === field)?.type !== 'agree'));
+	$: if (form && DRAFT === `form:${id}`) keepDraft(DRAFT, record || JSON.stringify(answers) === asGiven ? null : kept(answers), { tab: !!form.unsigned });
 	// Hidden from people; see api/form.
 	let site = '';
 	let files: Attached[] = [];

@@ -1,4 +1,4 @@
-// Writing a brief (pulse.ts): which one the pop-up (PostUpdate.svelte) is open for, words not posted yet, and the
+// Writing a brief (pulse.ts): which one the pop-up (PostUpdate.svelte) is open for, and the
 // reminder leads get on the Projects page.
 import { writable } from 'svelte/store';
 import { dayKey, relativeDay } from './format';
@@ -10,9 +10,8 @@ export type Composing = { projectId: string; due: string; was: string };
 export const composing = writable<Composing | null>(null);
 /** Said at the bottom of the screen once one is posted. */
 export const posted = writable<{ id: number; text: string } | null>(null);
-/** Words typed and not posted, by project and date, kept while the portal is open so closing the pop-up loses nothing. */
-export const drafts = new Map<string, string>();
-export const draftKey = (c: Composing) => `${c.projectId}:${c.due}`;
+/** Where the words typed and not posted are kept (drafts.ts), by project and date. */
+export const draftKey = (c: Composing) => `brief:${c.projectId}:${c.due}`;
 
 export const write = (project: Project, due: string, was = '') => composing.set({ projectId: project.id, due, was });
 

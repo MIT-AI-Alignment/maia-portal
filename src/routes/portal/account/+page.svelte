@@ -4,6 +4,7 @@
 	import { confirm } from '$lib/portal/confirm';
 	import { page } from '$app/stores';
 	import { seesMeetings } from '$lib/portal/meetings';
+	import { hasDrafts, keepDraft, keptDraft } from '$lib/portal/drafts';
 	import { db, live, me, signOut, updateProfile } from '$lib/portal/store';
 	import { CONTACT, ROLES, isAffiliate, notifiedBy, standing, type Contact } from '$lib/portal/model';
 	import { PHONE, WHY_PHONE, phoneFormat } from '$lib/portal/profileFields';
@@ -32,16 +33,26 @@
 		contactSaved = false;
 	}
 	let loaded = '';
+	let clean = '';
+	$: was = { reachAt: { contactEmail: person.contactEmail ?? '', inviteEmail: person.inviteEmail ?? '', phone: phoneFormat(person.phone ?? '') }, notify: { email: notifiedBy(person, 'email'), slack: notifiedBy(person, 'slack') } };
 	$: if (loaded !== person.id) {
 		loaded = person.id;
 		if ($live) readOwnHistory(person.id);
-		reachAt = { contactEmail: person.contactEmail ?? '', inviteEmail: person.inviteEmail ?? '', phone: phoneFormat(person.phone ?? '') };
-		notify = { email: notifiedBy(person, 'email'), slack: notifiedBy(person, 'slack') };
+		clean = JSON.stringify(was);
+		({ reachAt, notify } = structuredClone(keptDraft('contact', was, { was })));
+	}
+	// Unsaved changes are kept in this tab (drafts.ts). `clean` is what the form said when it opened or was last saved.
+	$: dirty = JSON.stringify({ reachAt, notify }) !== clean;
+	$: keepDraft('contact', dirty ? { reachAt, notify } : null, { was, tab: true });
+	function revertContact() {
+		clean = JSON.stringify(was);
+		({ reachAt, notify } = structuredClone(was));
 	}
 	let contactTimer: ReturnType<typeof setTimeout>;
 	function saveContact() {
 		updateProfile({ name: person.name, year: person.year, course: person.course, phone: reachAt.phone, contactEmail: reachAt.contactEmail.trim(), inviteEmail: reachAt.inviteEmail.trim(), channelsOff: CONTACTS.map(([channel]) => channel).filter(channel => !notify[channel]) });
 		contactSaved = true;
+		clean = JSON.stringify({ reachAt, notify });
 		clearTimeout(contactTimer);
 		contactTimer = setTimeout(() => (contactSaved = false), 2000);
 	}
@@ -175,6 +186,7 @@
 					</div>
 				</div>
 				<div class="save">
+					{#if dirty}<button type="button" class="p-btn" title="Go back to what is saved" on:click={revertContact}>Cancel</button>{/if}
 					<button title="Save your contact details" class="p-btn primary" class:done={contactSaved} type="submit" disabled={contactSaved}>
 						{#if contactSaved}<i class="fa-solid fa-check" aria-hidden="true"></i>Saved{:else}Save changes{/if}
 					</button>
@@ -185,7 +197,7 @@
 	{/if}
 
 	<div class="out">
-		<button title="Sign out of the portal on this browser" type="button" class="p-btn danger" on:click={async () => { if (!(await confirm({ title: 'Sign out?', text: 'To come back on this browser, you sign in again with a new code.', yes: 'Sign out', danger: true }))) return; signOut(); goto('/portal/login/'); }}>Sign out</button>
+		<button title="Sign out of the portal on this browser" type="button" class="p-btn danger" on:click={async () => { if (!(await confirm({ title: 'Sign out?', text: 'To come back on this browser, you sign in again with a new code.' + (hasDrafts() ? ' Anything you were writing and have not sent is deleted.' : ''), yes: 'Sign out', danger: true }))) return; signOut(); goto('/portal/login/'); }}>Sign out</button>
 	</div>
 </div>
 

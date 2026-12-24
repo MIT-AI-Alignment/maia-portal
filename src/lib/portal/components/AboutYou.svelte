@@ -4,12 +4,14 @@
 	import { createEventDispatcher, onDestroy } from 'svelte';
 	import { COURSES, YEARS, optionsWith, picksFrom, settleMajors } from '../courses';
 	import { DIETARY, NO_DIET, joinDietary, splitDietary } from '../dietary';
+	import { keepDraft, keptDraft } from '../drafts';
 	import { featureOn } from '../features';
 	import { oneLine, shortDay } from '../format';
 	import { seesMeetings } from '../meetings';
 	import { BIO, written } from '../profileFields';
 	import { db, me, updateProfile } from '../store';
 	import { classOf, plainYear, yearGiven } from '../studies';
+	import type { Person } from '../model';
 	import { TOPIC_LIST, type Topic } from '../topics';
 	import Select from './Select.svelte';
 	import TopicPill from './TopicPill.svelte';
@@ -32,14 +34,37 @@
 		interests = interests.includes(topic) ? interests.filter(id => id !== topic) : [...interests, topic];
 		saved = false;
 	}
+	// What the portal holds, in the shape of this form.
+	function held(of: Person) {
+		const { choices, other } = splitDietary(of.dietary);
+		return {
+			profile: { name: of.name, year: yearGiven(of.year) ? plainYear(of.year) : '', grad: gradValue(of.gradYear ?? Number(classOf(of.year)), of.gradTerm), bio: oneLine(written(of.bio ?? '')), diet: choices, dietOther: other },
+			courses: picksFrom(of.course), interests: [...(of.interests ?? [])] as Topic[]
+		};
+	}
+	/** What the form said when it opened or was last saved. Anything else is unsaved, and kept (drafts.ts). */
+	let clean = '';
+	function fill(from: ReturnType<typeof held>) {
+		profile = structuredClone(from.profile);
+		courses = [...from.courses];
+		options = optionsWith(courses);
+		interests = [...from.interests];
+	}
 	let loaded = '';
+	$: was = held(person);
 	$: if (loaded !== person.id) {
 		loaded = person.id;
-		const { choices, other } = splitDietary(person.dietary);
-		profile = { name: person.name, year: yearGiven(person.year) ? plainYear(person.year) : '', grad: gradValue(person.gradYear ?? Number(classOf(person.year)), person.gradTerm), bio: oneLine(written(person.bio ?? '')), diet: choices, dietOther: other };
-		courses = picksFrom(person.course);
-		options = optionsWith(courses);
-		interests = [...(person.interests ?? [])];
+		clean = JSON.stringify(was);
+		fill(keptDraft('profile', was, { was }));
+	}
+	$: dirty = JSON.stringify({ profile, courses, interests }) !== clean;
+	$: keepDraft('profile', dirty ? { profile, courses, interests } : null, { was });
+	/** Cancel: back to what is saved. */
+	function revert() {
+		clean = JSON.stringify(was);
+		fill(was);
+		saved = false;
+		dispatch('cancel');
 	}
 	// A year from before there was a list stays among the choices for whoever has it.
 	$: years = (YEARS.includes(plainYear(person.year)) || !yearGiven(person.year) ? YEARS : [plainYear(person.year), ...YEARS]).map(year => ({ value: year, label: year }));
@@ -73,6 +98,7 @@
 		updateProfile({ name: profile.name.trim() || person.name, year: profile.year, ...studies, course, bio: profile.bio, ...(setup ? {} : { interests }), dietary: joinDietary(profile.diet, profile.dietOther) });
 		// The button itself confirms: it settles into "Saved" for two seconds, then comes back.
 		saved = true;
+		clean = JSON.stringify({ profile, courses, interests });
 		clearTimeout(timer);
 		timer = setTimeout(() => (saved = false), 2000);
 		dispatch('saved');
@@ -119,7 +145,7 @@
 		{#if setup}<small class="p-small p-muted">{BIO}{person.bio ? '. You can keep the bio we have for you or write a new one.' : ''}</small>{/if}
 		<textarea class="p-input" rows="4" bind:value={profile.bio} on:keydown={event => event.key === 'Enter' && event.preventDefault()} on:input={() => { profile.bio = profile.bio.replace(/\s*\n\s*/g, ' '); saved = false; }} maxlength="500" placeholder={setup ? '' : BIO} required></textarea></label>
 	<div class="save">
-		{#if cancel}<button type="button" class="p-btn" on:click={() => dispatch('cancel')}>Cancel</button>{/if}
+		{#if cancel || (dirty && !setup)}<button type="button" class="p-btn" title="Go back to what is saved" on:click={revert}>Cancel</button>{/if}
 		<button title={setup ? undefined : 'Save your profile'} class="p-btn primary" class:done={saved} type="submit" disabled={saved}>
 			{#if saved}<i class="fa-solid fa-check" aria-hidden="true"></i>Saved{:else if setup}Save{:else}Save changes{/if}
 		</button>

@@ -3,6 +3,7 @@
 	import Who from '$lib/portal/components/Who.svelte';
 	import { askPoll, closePoll, db, me, removePoll, votePoll } from '$lib/portal/store';
 	import { AUDIENCES, audienceOf, can, inAudience, mayAnswer, pollOpen, tally, type PollAudience } from '$lib/portal/model';
+	import { keepDraft, keptDraft } from '$lib/portal/drafts';
 	import { shortDay } from '$lib/portal/format';
 
 	/** Set by the forum page's New poll button; cleared here when the poll is posted or cancelled. */
@@ -19,7 +20,11 @@
 	$: audiences = AUDIENCES.filter(a => inAudience(a.value, person));
 	const tomorrow = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
 	const blankPoll = () => ({ title: '', detail: '', options: ['', ''], audience: 'everyone' as PollAudience, closes: '' });
-	let poll = blankPoll();
+	// A poll not posted yet is there again, with the form open (drafts.ts).
+	let poll = keptDraft('poll', blankPoll());
+	$: written = !!(poll.title || poll.detail || poll.options.some(Boolean));
+	if (poll.title || poll.detail || poll.options.some(Boolean)) asking = true;
+	$: keepDraft('poll', written ? poll : null);
 	let problem = '';
 	function ask() {
 		problem = askPoll(poll) ?? '';
@@ -28,6 +33,7 @@
 		asking = false;
 	}
 	function cancel() {
+		poll = blankPoll();
 		problem = '';
 		asking = false;
 	}
@@ -69,7 +75,7 @@
 			{#if problem}<p class="p-error" role="alert">{problem}</p>{/if}
 			<div class="askbuttons">
 				<button title="Publish the poll to the people who can respond" type="submit" class="p-btn primary">Post poll</button>
-				<button title="Close without posting" type="button" class="p-btn" on:click={cancel}>Cancel</button>
+				<button title="Close and delete what you wrote" type="button" class="p-btn" on:click={cancel}>Cancel</button>
 			</div>
 		</div>
 	</form>

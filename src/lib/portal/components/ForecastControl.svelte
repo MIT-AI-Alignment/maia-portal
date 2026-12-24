@@ -1,13 +1,15 @@
 <script lang="ts">
 	// Give a yes-or-no question a probability: the slider, and the button that saves it. Used on the forum's Forecasts tab and in Home's feed.
 	import { db, me, placeForecast } from '../store';
+	import { keepDraft, keptDraft } from '../drafts';
 	import type { Question } from '../model';
 
 	export let question: Question;
 
 	const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 	/** A slider position not saved yet. */
-	let draft: number | undefined;
+	let draft = keptDraft<number | undefined>(`forecast:${question.id}`, undefined);
+	$: keepDraft(`forecast:${question.id}`, draft);
 	$: closed = Date.parse(question.closes) < Date.now();
 	$: all = $db.forecasts.filter(f => f.questionId === question.id);
 	$: mine = all.find(f => f.personId === $me?.id)?.p;

@@ -10,7 +10,8 @@
 	import { db, me, savePulse } from '../store';
 	import { PULSE_LENGTH } from '../pulse';
 	import { DID, NEXT, bullets, updateParts, updateText } from '../updateText';
-	import { composing, draftKey, drafts, posted } from '../updatePost';
+	import { keepDraft, keptDraft } from '../drafts';
+	import { composing, draftKey, posted } from '../updatePost';
 
 	// The three parts as typed, one bullet a line, and the brief they make.
 	let about = '', did = '', next = '';
@@ -32,7 +33,7 @@
 	async function opened(now: typeof $composing) {
 		if (!now) return;
 		from = document.activeElement as HTMLElement | null;
-		const parts = updateParts(drafts.get(draftKey(now)) ?? now.was);
+		const parts = updateParts(keptDraft(draftKey(now), now.was, { was: now.was }));
 		about = parts.words;
 		did = parts.did.join('\n');
 		next = parts.next.join('\n');
@@ -52,7 +53,9 @@
 		return { update: () => tick().then(fit) };
 	}
 	const typed = () => {
-		if ($composing) drafts.set(draftKey($composing), updateText({ words: about, did: bullets(did), next: bullets(next) }));
+		if (!$composing) return;
+		const text = updateText({ words: about, did: bullets(did), next: bullets(next) });
+		keepDraft(draftKey($composing), text && text !== updateText(updateParts($composing.was)) ? text : null, { was: $composing.was });
 	};
 	function close() {
 		composing.set(null);
@@ -62,7 +65,7 @@
 		if (!$composing || !project || !ready) return;
 		problem = savePulse(project.id, $composing.due, words, $composing.was) ?? '';
 		if (problem) return;
-		drafts.delete(draftKey($composing));
+		keepDraft(draftKey($composing), null);
 		posted.set({ id: Date.now(), text: editing ? 'Your changes are saved.' : hidden ? 'Your brief is posted.' : 'Your brief is in everyone’s Home feed.' });
 		clearTimeout(timer);
 		timer = setTimeout(() => posted.set(null), 6000);
@@ -80,7 +83,7 @@
 		on:cancel|preventDefault={close} on:click|self={close} on:keydown={keys}>
 		<form on:submit|preventDefault={post}>
 			<header>
-				<button type="button" class="shut" aria-label="Close" title="Close. What you wrote is kept until you leave the portal." on:click={close}><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+				<button type="button" class="shut" aria-label="Close" title="Close. What you wrote is kept." on:click={close}><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
 				<strong>{project.name} brief</strong>
 			</header>
 			<div class="write">

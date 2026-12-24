@@ -11,6 +11,7 @@
 	import Select from '$lib/portal/components/Select.svelte';
 	import { can, type Question } from '$lib/portal/model';
 	import { MINIMUM_RESOLVED, brier, mean, scored, standings } from '$lib/portal/brier';
+	import { keepDraft, keptDraft } from '$lib/portal/drafts';
 	import { percent, shortDay } from '$lib/portal/format';
 	import BrierChart from '$lib/portal/components/BrierChart.svelte';
 
@@ -48,7 +49,10 @@
 
 	const tomorrow = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
 	const blank = () => ({ title: '', detail: '', closes: '', topic: 'AI' as 'AI' | 'MAIA' });
-	let question = blank();
+	// A question not posted yet is there again, with the form open (drafts.ts).
+	let question = keptDraft('question', blank());
+	if (question.title || question.detail) asking = true;
+	$: keepDraft('question', question.title || question.detail ? question : null);
 	let problem = '';
 	function ask() {
 		problem = askQuestion(question) ?? '';
@@ -57,6 +61,7 @@
 		asking = false;
 	}
 	function cancel() {
+		question = blank();
 		problem = '';
 		asking = false;
 	}
@@ -91,7 +96,7 @@
 				{#if problem}<p class="p-error" role="alert">{problem}</p>{/if}
 				<div class="askbuttons">
 					<button title="Publish the question so people can forecast it" type="submit" class="p-btn primary">Post question</button>
-					<button title="Close without posting" type="button" class="p-btn" on:click={cancel}>Cancel</button>
+					<button title="Close and delete what you wrote" type="button" class="p-btn" on:click={cancel}>Cancel</button>
 				</div>
 			</div>
 		</form>

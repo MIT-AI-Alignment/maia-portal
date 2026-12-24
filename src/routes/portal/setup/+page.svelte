@@ -20,6 +20,7 @@
 	import Finished from './Finished.svelte';
 	import ExampleSlack from './ExampleSlack.svelte';
 	import Forecasts from './Forecasts.svelte';
+	import { keepDraft, keptDraft } from '$lib/portal/drafts';
 	import { db, dismissNotice, me, refresh, signOut, undoNotice, updateProfile } from '$lib/portal/store';
 	import { theme } from '$lib/stores/theme';
 
@@ -80,11 +81,12 @@
 	let phone = '';
 	let interests: Topic[] = [];
 	function load(key: string) {
-		if (key === 'phone') phone = phoneFormat($me?.phone ?? '');
+		if (key === 'phone') phone = keptDraft('setup-phone', phoneFormat($me?.phone ?? ''));
 		if (key === 'topics') interests = [...($me?.interests ?? [])];
 	}
 	['phone', 'topics'].forEach(load);
 	const pick = (topic: Topic) => (interests = interests.includes(topic) ? interests.filter(id => id !== topic) : [...interests, topic]);
+	$: keepDraft('setup-phone', phone && phone !== phoneFormat($me?.phone ?? '') ? phone : null, { tab: true });
 	$: phoneOk = new RegExp(`^${PHONE}$`).test(phone);
 
 	const save = (patch: { phone?: string; interests?: string[] }) =>
@@ -271,7 +273,7 @@
 						{:else if step.key === 'phone'}
 							<form class="acts field" on:submit|preventDefault={savePhone}>
 								<input class="p-input" type="tel" inputmode="tel" autocomplete="tel" aria-label="Phone number" value={phone} on:input={event => (phone = event.currentTarget.value = phoneFormat(event.currentTarget.value))} />
-								{#if step.done}<button type="button" class="p-btn small" on:click={() => shut(step.key)}>Cancel</button>{/if}
+								{#if step.done}<button type="button" class="p-btn small" on:click={() => { phone = phoneFormat($me?.phone ?? ''); shut(step.key); }}>Cancel</button>{/if}
 								<button type="submit" class="p-btn small primary" disabled={!phoneReady}>{step.action}</button>
 							</form>
 						{:else if step.key === 'photo'}

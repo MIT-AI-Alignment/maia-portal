@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Admin > Requests: reimbursements, conference travel and compute, in three lists by what is left to do.
 	// A row opens in place to the whole request and the buttons that settle it (lib/portal/requests.ts).
+	import { keepDraft, keptDraft } from '$lib/portal/drafts';
 	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
 	import Who from '$lib/portal/components/Who.svelte';
@@ -82,10 +83,12 @@
 	let problem = '';
 	function toggle(request: Request) {
 		open = open === request.id ? '' : request.id;
-		note = '';
 		problem = '';
-		approved = String(request.amount ?? '');
+		({ note, approved } = keptDraft(`request:${request.id}`, { note: '', approved: String(request.amount ?? '') }));
 	}
+	// A note not sent yet is kept in this tab (drafts.ts).
+	$: opened = requests.find(request => request.id === open);
+	$: if (opened) keepDraft(`request:${open}`, note.trim() || approved !== String(opened.amount ?? '') ? { note, approved } : null, { tab: true });
 	async function press(request: Request, move: Move) {
 		problem = '';
 		const amount = request.kind === 'travel' && move.id === 'approve' ? money(approved) : null;
@@ -114,6 +117,7 @@
 		requests = requests.map(one => (one.id === changed!.id ? changed! : one));
 		if (!pretend) keep($me!.id, changed);
 		note = '';
+		keepDraft(`request:${changed.id}`, null);
 		// It has moved to another list, so it closes. One still waiting on an answer stays open.
 		if (stageOf(changed) !== stageOf(request)) open = '';
 	}

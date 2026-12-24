@@ -29,6 +29,7 @@
 	import { PROJECT_FACTS, can, runsOperations, slackId, slackUrl, type LogEntry } from '$lib/portal/model';
 	import { SESSION_HOURS, activity } from '$lib/portal/activity';
 	import { ICON_COLUMNS, MAIN_AREA, PROJECT_ICONS, MOVED, areasOf, automatic, canSeeProject, channelsOf, contactOf, editsEntry, heartOf, leadsProject, onProject, otherPages, overviewOf, pagesFor, placeLine } from '$lib/portal/projects';
+	import { keepDraft, keptDraft } from '$lib/portal/drafts';
 	import { dayKey, shortDay } from '$lib/portal/format';
 	import Heart from '$lib/portal/components/Heart.svelte';
 	import ProjectUpdates from '$lib/portal/components/ProjectUpdates.svelte';
@@ -93,8 +94,13 @@
 	let usualFor = '';
 	$: if (project && usualFor !== project.id) {
 		usualFor = project.id;
-		entry = { ...entry, hours: usual };
+		entry = keptDraft(`log:${project.id}`, { date: today, hours: usual, text: '' });
+		const left = keptDraft<typeof editing>(`log-edit:${project.id}`, null);
+		editing = left && JSON.stringify(entryOf(entries.find(item => item.id === left.id))) === JSON.stringify(left.was) ? left : null;
 	}
+	// Activity not logged yet, and a change to an entry, are there again (drafts.ts).
+	$: if (project && usualFor === project.id) keepDraft(`log:${project.id}`, entry.text.trim() ? entry : null);
+	$: if (project && usualFor === project.id) keepDraft(`log-edit:${project.id}`, editing && JSON.stringify(entryOf(editing)) !== JSON.stringify(editing.was) ? editing : null);
 	let logged = false;
 	let timer: ReturnType<typeof setTimeout>;
 	function log() {
@@ -120,8 +126,11 @@
 		if (await confirm({ title: 'Archive this project for everyone?', text: `${project!.name} leaves everyone’s sidebar and its reminders stop. Its activity and pages are kept, and a lead or an exec can restore it.`, yes: 'Archive project', danger: true })) updateProject(project!.id, { status: 'closed' });
 	}
 	// Changing a logbook entry in place: yours, or anyone's if you lead the project or are exec.
-	let editing: { id: string; date: string; hours: number; text: string } | null = null;
-	const startEdit = (item: LogEntry) => (editing = { id: item.id, date: item.date, hours: item.hours, text: item.text });
+	let editing: { id: string; date: string; hours: number; text: string; was?: ReturnType<typeof entryOf> } | null = null;
+	function entryOf(item?: { date: string; hours: number; text: string }) {
+		return item && { date: item.date, hours: item.hours, text: item.text };
+	}
+	const startEdit = (item: LogEntry) => (editing = { id: item.id, date: item.date, hours: item.hours, text: item.text, was: entryOf(item) });
 	function saveEdit() {
 		if (!project || !editing) return;
 		editLogEntry(project.id, editing.id, { date: editing.date, hours: editing.hours, text: editing.text });
@@ -177,11 +186,19 @@
 		named = found ? id : '';
 	}
 	$: if (project && channel && !named && stored.slack && channel === slackId(stored.slackId)) named = channel;
+	let aboutOf = '';
 	$: if (project && aboutFor !== project.id + JSON.stringify(stored)) {
 		aboutFor = project.id + JSON.stringify(stored);
-		about = structuredClone(stored);
+		about = structuredClone(lead ? keptDraft(`overview:${project.id}`, stored, { was: stored }) : stored);
+		// Details not saved yet are there again, with the form open (drafts.ts).
+		if (aboutOf !== project.id) {
+			aboutOf = project.id;
+			editingAbout = JSON.stringify(about) !== JSON.stringify(stored);
+			writingOverview = false;
+		}
 	}
 	$: dirty = JSON.stringify(about) !== JSON.stringify(stored);
+	$: if (project && lead) keepDraft(`overview:${project.id}`, editingAbout && dirty ? about : null, { was: stored });
 	function saveAbout() {
 		factsProblem = setProjectFacts(project!.id, { slack: channel || !about.slackId ? about.slack : '', slackId: about.slackId, drive: about.drive, doc: about.doc, plan: about.plan, ran: about.ran }) ?? '';
 		for (const part of parts) {

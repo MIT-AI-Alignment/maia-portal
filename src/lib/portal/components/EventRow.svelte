@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { keptDraft } from '../drafts';
 	import type { PortalEvent } from '../model';
 	import { slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
@@ -55,7 +56,8 @@
 	let open = false;
 	$: talks = comments && !old && takesComments(event);
 	$: said = talks ? $db.feedback.filter(item => item.eventId === event.id).length : 0;
-	let talking = opened;
+	// Feedback left unsent is in sight again (drafts.ts).
+	let talking = opened || (comments && !!keptDraft(`feedback:${event.id}`, { words: '' }).words);
 	const reveal = (row: HTMLElement) => { if (opened) row.scrollIntoView({ block: 'center' }); };
 	$: start = time(event.start);
 	$: hours = event.source === 'updates' ? 'by midnight' : start ? start + (event.end ? '–' + time(event.end) : '') : 'All day';
