@@ -9,10 +9,11 @@
 //   firstName   optional
 //   lastName    optional
 //   name        optional: a full name, for forms that ask for it in one field
-//   idField     optional: the field to fill in, "MAIA ID" unless given
+//   idField     optional: the field to fill in, "Person" unless given
 //   lookupOnly  optional: "yes" to leave the field empty for someone not in MAIA People instead of
 //               adding them (someone a form only mentions, such as the person a referral is about)
-// The submission's table needs a single line text field called "MAIA ID" (or idField), which this fills in.
+// The submission's table needs a single line text field called "Person" (or idField), which this fills in.
+// Tables the portal fills every two hours (src/lib/server/portal/personColumn.ts) don't need this automation.
 //
 // It looks the person up in MAIA People by every email on file, and an @mit.edu address by its
 // Kerberos too, using both addresses when the form gives two. Someone who merged into another row
@@ -31,10 +32,12 @@ const MATCH_REVIEW = 'tblvIDGuN4T9sM8s5';
 
 // Airtable allows input.config() to be called only once.
 const config = input.config();
-const { recordId, table, email, otherEmail = '', name = '', idField = 'MAIA ID', lookupOnly = '' } = config;
+const { recordId, table, email, otherEmail = '', name = '', lookupOnly = '' } = config;
 let { firstName = '', lastName = '' } = config;
 if (!firstName && !lastName && name) [firstName, ...lastName] = String(name).trim().split(/\s+/);
 if (Array.isArray(lastName)) lastName = lastName.join(' ');
+// A table whose column hasn't been renamed yet still calls it MAIA ID.
+const idField = config.idField || (base.getTable(table).fields.some(field => field.name === 'Person') ? 'Person' : 'MAIA ID');
 const api = `https://api.airtable.com/v0/${GT}/${PEOPLE}`;
 const headers = { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' };
 

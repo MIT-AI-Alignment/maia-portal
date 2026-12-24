@@ -233,7 +233,7 @@ export function tableApplication(record: AirtableRecord, people: Person[], today
 			...(decision === 'No decision recorded' ? { finalAuto: false } : {}),
 			// An option under its old name is written back under its new one.
 			stage: stageNamed(cell('Review status')) || undefined, ...(stageNamed(cell('Review status')) !== cell('Review status') ? { stagePending: true as const } : {}),
-			maiaId: cell('MAIA ID') || undefined, row: record.id, emailedAt: cell('Decision Email Sent').slice(0, 10) || undefined,
+			maiaId: cell('Person') || cell('MAIA ID') || undefined, row: record.id, emailedAt: cell('Decision Email Sent').slice(0, 10) || undefined,
 			flag: f['Needs exec review'] ? String(f['Review flag'] ?? '').trim() || 'Flagged in Airtable with no reason given.' : undefined,
 			school: cell('School') || undefined, year: cell('Year') || undefined, major: cell('Major') || undefined, took: took(f['How long did you take to complete this application?']), interests: interestsOf(f),
 			resume: Array.isArray(f.Resume) && f.Resume.length ? (f.Resume as { filename?: string; url?: string }[]).filter(file => file.url).map(file => ({ name: file.filename || 'Résumé', url: file.url! })) : undefined
