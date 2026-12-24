@@ -5,14 +5,14 @@ import { coming, dues, posterOf } from '../src/lib/portal/home.ts';
 import { QUESTIONS } from '../src/lib/portal/rounds/welcome-2027.ts';
 import { ROUNDS } from '../src/lib/portal/rounds.ts';
 import { merge, world } from '../src/lib/server/portal/worlds.ts';
-import { BIO_READ, TOPICS_PICKED, aboutGaps, afterSetup, ending, roundAsked, roundLater, setupRound, setupSteps, stepsCount, stepsLeft } from '../src/lib/portal/setup.ts';
+import { BIO_READ, PHOTO_ASKED, TOPICS_PICKED, aboutGaps, afterSetup, ending, roundAsked, roundLater, setupRound, setupSteps, stepsCount, stepsLeft, stillNew } from '../src/lib/portal/setup.ts';
 
 const d = seed();
 const someone = d.people.find(p => p.role === 'member');
 const now = new Date('2027-02-09T15:00:00Z');
 const ev = (id, start, extra = {}) => ({ id, title: id, start, audience: 'everyone', source: 'portal', ...extra });
 
-const full = { ...someone, year: 'PhD', bio: 'I work on evals.', course: '6-3', dietary: 'None' };
+const full = { ...someone, photo: 'https://example.org/me.jpg', year: 'PhD', bio: 'I work on evals.', course: '6-3', dietary: 'None' };
 
 test('the next events are listed in time order with what is due between them', () => {
 	const schedule = [ev('past', '2027-02-08T23:00:00Z'), ev('on now', '2027-02-09T14:30:00Z', { end: '2027-02-09T16:00:00Z' }), ev('tonight', '2027-02-10T00:00:00Z'), ev('thursday', '2027-02-12T00:00:00Z'), ev('far', '2027-03-20T00:00:00Z')];
@@ -49,15 +49,27 @@ test('About you is done once all of it is filled in and saved on the setup page'
 	for (const year of ['Bachelor\'s 2028', 'PhD', 'PhD 2028', 'Not at MIT']) assert.deepEqual(aboutGaps({ ...full, year }), []);
 	for (const gap of [{ year: '' }, { course: '' }, { dietary: undefined }, { bio: '' }]) assert.equal(about({ ...gap, dismissed: [BIO_READ] }), false);
 	// Whoever finished when only a bio and a major were asked for is not sent back.
-	assert.equal(about({ dietary: undefined, dismissed: [BIO_READ, 'calendar:public'] }), true);
-	assert.equal(about({ bio: '', dismissed: [BIO_READ, 'calendar:public'] }), false);
+	const held = person => stepsLeft(setupSteps(d, { ...full, ...person }, cal)).some(s => s.key === 'about');
+	const earlier = { dietary: undefined, dismissed: [BIO_READ, 'calendar:public'] };
+	assert.equal(held(earlier), false);
+	assert.equal(about(earlier), false, 'but there is no check mark until all of it is filled in');
+	assert.equal(held({ bio: '', dismissed: [BIO_READ, 'calendar:public'] }), true);
+	assert.equal(held({ dietary: undefined, dismissed: [BIO_READ] }), true);
+	assert.deepEqual(aboutGaps({ ...full, bio: 'Ask me about\nOutside of MAIA, I' }), ['bio'], 'the old template left as it was is not a bio');
 });
 
-test('a photo is asked for, and nobody is held up without one', () => {
-	const step = photo => setupSteps(d, { ...someone, photo, dismissed: [] }, []).find(s => s.key === 'photo');
-	assert.equal(step(undefined).done, false);
-	assert.ok(!stepsLeft([step(undefined)]).length);
-	assert.equal(step('https://example.org/me.jpg'), undefined);
+test('a photo is required, wherever the portal can look for one', () => {
+	const step = (person, slack = true) => setupSteps(d, { ...full, dismissed: [BIO_READ], ...person }, [], undefined, false, undefined, slack).find(s => s.key === 'photo');
+	assert.deepEqual(stepsLeft([step({ photo: undefined })]).map(s => s.key), ['photo']);
+	assert.equal(step({ photo: 'https://example.org/me.jpg' }), undefined);
+	// Whoever was asked for one keeps the step, ticked, so the count never goes down.
+	assert.equal(step({ photo: 'https://example.org/me.jpg', dismissed: [BIO_READ, PHOTO_ASKED] }).done, true);
+	// The prototype has no Slack, nor does an example account without a stand-in.
+	assert.deepEqual(stepsLeft([step({ photo: undefined }, false)]), []);
+	assert.deepEqual(stepsLeft([step({ id: 'example-fellow', photo: undefined })]), []);
+	assert.equal(stepsLeft([step({ id: 'example-newcomer', photo: undefined })]).length, 1);
+	// Missing only a photo, someone who had finished is not asked for the forecasts too.
+	assert.equal(stillNew(setupSteps(d, { ...full, photo: undefined, dismissed: [BIO_READ] }, [])), false);
 });
 
 test('whoever has a photo is not asked for one, unless they have just added it', () => {
@@ -110,9 +122,9 @@ test('whoever is still setting up answers the open forecasting round too, until 
 	assert.equal(step(putOff).done, false);
 	// Putting it off leaves the count where it was; finishing it after all raises it.
 	const count = (person, forecasts = []) => stepsCount(setupSteps({ questions: QUESTIONS, forecasts }, person, [], false, false, open));
-	assert.deepEqual(count(asked), { done: 1, total: 2, later: 0 });
-	assert.deepEqual(count(putOff), { done: 1, total: 2, later: 1 });
-	assert.deepEqual(count(putOff, answers), { done: 2, total: 2, later: 0 });
+	assert.deepEqual(count(asked), { done: 1, total: 2 });
+	assert.deepEqual(count(putOff), { done: 1, total: 2 });
+	assert.deepEqual(count(putOff, answers), { done: 2, total: 2 });
 	assert.match(roundLater(ROUNDS[0]), /^[a-z]+:[\w-]{1,80}$/i);
 	assert.equal(setupRound({ questions: QUESTIONS, forecasts: [] }, someone, closed), undefined);
 	assert.match(roundAsked(ROUNDS[0]), /^[a-z]+:[\w-]{1,80}$/i);

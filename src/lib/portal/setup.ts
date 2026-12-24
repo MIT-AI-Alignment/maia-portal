@@ -1,11 +1,12 @@
 // Setting up an account: the steps shown on their own page after sign-in (/portal/setup/). Every step but the
-// phone number and the photo, and the forecasts once someone says they will finish them later, is required, so the rest of the portal opens once those are done (+layout.svelte sends people here until then).
+// phone number, and the forecasts once someone says they will finish them later, is required, so the rest of the portal opens once those are done (+layout.svelte sends people here until then).
 // Google does not say who has added a calendar, so a calendar step is done only once the person says so.
 import { splitDietary } from './dietary.ts';
 import { dayKey } from './format.ts';
-import { standing, type Database, type Person } from './model.ts';
+import { isExample, standing, type Database, type Person } from './model.ts';
 import { featureOn } from './features.ts';
 import { termName } from './involvement.ts';
+import { written } from './profileFields.ts';
 import { yearGiven } from './studies.ts';
 import { memberTerm } from './reviewCycle.ts';
 import { ROUNDS, progress, type Round } from './rounds.ts';
@@ -17,8 +18,6 @@ export type Step = {
 	action: string;
 	/** Asked for, but the portal opens without it. */
 	optional?: boolean;
-	/** One of the required steps, put off for later. It holds nobody, and is still counted as not done. */
-	later?: boolean;
 	/** Where the step is done, when that is outside the portal (Slack, Google Calendar). Otherwise the page asks for it itself. */
 	href?: string;
 	/** The notice key that marks it done, for what the portal cannot tell on its own. */
@@ -31,7 +30,7 @@ export const BIO_READ = 'bio:confirmed';
 /** What is still missing from About you. All of it is mandatory but allergies; an undergraduate's graduation is their class year until they say otherwise. */
 export const aboutGaps = (person: Person): string[] => [
 	...(yearGiven(person.year) ? [] : ['year']), ...(person.course.trim() ? [] : ['course']),
-	...(splitDietary(person.dietary).choices.length ? [] : ['dietary']), ...(person.bio?.trim() ? [] : ['bio'])
+	...(splitDietary(person.dietary).choices.length ? [] : ['dietary']), ...(written(person.bio ?? '') ? [] : ['bio'])
 ];
 
 /** Recorded when someone saves the topics they want to hear about, even none. Asked of everyone once. */
@@ -46,28 +45,32 @@ export const roundAsked = (round: Round) => `forecasts:${round.id}`;
 /** Recorded when someone says they will finish the round later. The portal then opens without it, and the step stays there to go on with. */
 export const roundLater = (round: Round) => `later:${round.id}`;
 
-/** Whether someone is still setting up their account. Topics can be turned on later (features.ts), and being asked for them alone does not make
- * someone who had finished new again, so it does not bring the round with it. */
-export const stillNew = (steps: Step[]) => stepsLeft(steps).some(step => step.key !== 'topics' && step.key !== 'forecasts');
+/** Recorded once someone is asked for a photo, so the step stays, ticked, when they come back with one and the count never goes down. */
+export const PHOTO_ASKED = 'photo:asked';
 
-/** `keepPhoto`: the photo step stays, ticked, for someone who has just done it. Otherwise whoever has a photo is not asked. */
-export function setupSteps(d: Pick<Database, 'questions' | 'forecasts'> & Partial<Pick<Database, 'features'>>, person: Person, calendars: { key: string; name: string; addUrl: string }[], topics = featureOn(d, 'topics'), keepPhoto = false, now = new Date()): Step[] {
+/** Whether someone is still setting up their account. Topics can be turned on later (features.ts) and a photo was not always required, and being asked for either alone does not make
+ * someone who had finished new again, so it does not bring the round with it. */
+export const stillNew = (steps: Step[]) => stepsLeft(steps).some(step => !['topics', 'photo', 'forecasts'].includes(step.key));
+
+/** `keepPhoto`: the photo step stays, ticked, for someone who has just done it. Otherwise whoever has a photo is not asked.
+ * `slack`: whether the portal can look for a photo at all; the prototype can't, nor for an example account without a stand-in Slack, so there it holds nobody. */
+export function setupSteps(d: Pick<Database, 'questions' | 'forecasts'> & Partial<Pick<Database, 'features'>>, person: Person, calendars: { key: string; name: string; addUrl: string }[], topics = featureOn(d, 'topics'), keepPhoto = false, now = new Date(), slack = true): Step[] {
 	const dismissed = new Set(person.dismissed ?? []);
 	const gaps = aboutGaps(person);
-	// Setup used to ask only for a bio and a major. Whoever had finished it then is not sent back for the rest; the setup page clears BIO_READ for whoever had not.
+	// Setup used to ask only for a bio and a major. Whoever had finished it then is not sent back for the rest, though the step has no check mark until they fill it in; the setup page clears BIO_READ for whoever had not.
 	const before = !gaps.includes('bio') && !gaps.includes('course') && calendars.every(c => dismissed.has(`calendar:${c.key}`));
 	const steps: Step[] = [
-		{ key: 'about', title: 'About you', done: dismissed.has(BIO_READ) && (!gaps.length || before), action: 'Save', confirm: BIO_READ },
+		{ key: 'about', title: 'About you', done: dismissed.has(BIO_READ) && !gaps.length, action: 'Save', confirm: BIO_READ, optional: dismissed.has(BIO_READ) && before },
 		{ key: 'phone', title: 'Phone number', done: !!person.phone, action: 'Save', optional: true },
 		...(topics ? [{ key: 'topics', title: 'Topics you’re interested in', done: dismissed.has(TOPICS_PICKED), action: 'Save', confirm: TOPICS_PICKED }] : []),
 		// The portal takes photos from Slack, so the step says where to put one. It is done once the portal finds the photo there.
-		...(!person.photo || keepPhoto ? [{ key: 'photo', title: 'Add a profile photo on Slack', done: !!person.photo, action: 'Open Slack', href: 'https://app.slack.com/client', optional: true }] : []),
+		...(!person.photo || keepPhoto || dismissed.has(PHOTO_ASKED) ? [{ key: 'photo', title: 'Add a profile photo on Slack', done: !!person.photo, action: 'Open Slack', href: 'https://app.slack.com/client', optional: !slack || (isExample(person.id) && !settingUp(person.id)) }] : []),
 		...calendars.map((c): Step => ({ key: `calendar-${c.key}`, title: `${c.name} on your Google Calendar`, done: dismissed.has(`calendar:${c.key}`), action: 'Add', href: c.addUrl, confirm: `calendar:${c.key}` }))
 	];
 	const round = setupRound(d, person, now);
 	if (!round || !(dismissed.has(roundAsked(round)) || stillNew(steps))) return steps;
 	const { done, total } = progress(d, person, round, now)!;
-	return [...steps, { key: 'forecasts', title: `${round.name} forecasts`, done: done >= total, action: done ? 'Continue' : 'Start', ...(dismissed.has(roundLater(round)) ? { optional: true, later: done < total } : {}) }];
+	return [...steps, { key: 'forecasts', title: `${round.name} forecasts`, done: done >= total, action: done ? 'Continue' : 'Start', optional: dismissed.has(roundLater(round)) }];
 }
 
 /** The steps still holding someone on the setup page. */
@@ -75,8 +78,8 @@ export const stepsLeft = (steps: Step[]) => steps.filter(step => !step.done && !
 
 /** How far along someone is, for the line over the steps. Putting a step off changes neither number, so the count never goes down. */
 export function stepsCount(steps: Step[]) {
-	const counted = steps.filter(step => !step.optional || step.key === 'forecasts');
-	return { done: counted.filter(step => step.done).length, total: counted.length, later: counted.filter(step => step.later).length };
+	const counted = steps.filter(step => !step.optional || ['about', 'forecasts'].includes(step.key));
+	return { done: counted.filter(step => step.done).length, total: counted.length };
 }
 
 /** How setup greets someone and what it ends with. `new` members are welcomed and told at the end that they are confirmed as one, someone in their first

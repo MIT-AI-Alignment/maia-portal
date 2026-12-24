@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Setting up an account, on a page of its own after sign-in (setup.ts). Every step is done here, and all
-	// but the phone number and the photo (and forecasts put off for later) before the rest of the portal opens; then it goes on to the page someone was after (`next`).
+	// but the phone number (and forecasts put off for later) before the rest of the portal opens; then it goes on to the page someone was after (`next`).
 	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
@@ -14,7 +14,7 @@
 	import { SUPPORT_FORM } from '$lib/portal/forms';
 	import { TOPICS, TOPIC_LIST, type Topic } from '$lib/portal/topics';
 	import { seesMeetings } from '$lib/portal/meetings';
-	import { BIO_READ, TOPICS_PICKED, afterSetup, ending, roundAsked, roundLater, settingUp, setupRound, setupSteps, stepsCount, stepsLeft, stillNew, type Step } from '$lib/portal/setup';
+	import { BIO_READ, PHOTO_ASKED, TOPICS_PICKED, afterSetup, ending, roundAsked, roundLater, settingUp, setupRound, setupSteps, stepsCount, stepsLeft, stillNew, type Step } from '$lib/portal/setup';
 	import { closing, progress } from '$lib/portal/rounds';
 	import Finished from './Finished.svelte';
 	import ExampleSlack from './ExampleSlack.svelte';
@@ -25,7 +25,7 @@
 	export let data;
 
 	$: person = $me!;
-	$: steps = setupSteps($db, person, data.calendars, undefined, asked);
+	$: steps = setupSteps($db, person, data.calendars, undefined, asked, undefined, !!data.portal);
 	$: left = stepsLeft(steps).length;
 	$: count = stepsCount(steps);
 	$: first = person.name.split(/\s+/)[0];
@@ -163,7 +163,10 @@
 			photo = 'error';
 		}
 		failures = photo === 'error' ? failures + 1 : 0;
-		if (photo !== 'added') asked = asked || needsPhoto;
+		if (photo !== 'added') {
+			if (needsPhoto && !real && !person.dismissed?.includes(PHOTO_ASKED)) dismissNotice(PHOTO_ASKED);
+			asked = asked || needsPhoto;
+		}
 		else {
 			landed = asked || swapping;
 			swapped = swapping;
@@ -185,12 +188,13 @@
 		}
 		syncing = false;
 	}
+	/** An exec is looking through a real person's account. */
+	$: real = !!data.portal?.viewingAs && !settingUp(data.portal.viewingAs);
 	onMount(() => {
 		// Someone still setting up answers the open round too. Looking through a real person's account records nothing on it.
-		const real = data.portal?.viewingAs && !settingUp(data.portal.viewingAs);
 		if (round && stillNew(steps) && !real && !person.dismissed?.includes(roundAsked(round))) dismissNotice(roundAsked(round));
 		// Someone partway through when About you took the place of the bio and major steps does all of it.
-		if (!real && steps.some(step => step.key === 'about' && !step.done) && person.dismissed?.includes(BIO_READ)) undoNotice(BIO_READ);
+		if (!real && steps.some(step => step.key === 'about' && !step.done && !step.optional) && person.dismissed?.includes(BIO_READ)) undoNotice(BIO_READ);
 		look();
 		const every = setInterval(look, LOOK_EVERY);
 		return () => {
@@ -225,14 +229,14 @@
 			{#if standIn && slackOpen && person.photo}<div class="changing"><ExampleSlack name={person.name} /></div>{/if}
 			<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax={count.total} aria-valuenow={count.done} aria-label="Required steps done">
 				<span class="bar"><i style:width="{(count.done / count.total) * 100}%"></i></span>
-				<span class="p-small p-muted">{count.done} of {count.total} required steps done{count.later ? `, ${count.later} left for later` : ''}</span>
+				<span class="p-small p-muted">{count.done} of {count.total} required steps done</span>
 			</div>
 			<ul class="steps" bind:this={list}>
 				{#each steps as step (step.key)}
 					{@const asks = !step.done || editing.has(step.key)}
 					<li data-step={step.key} class:done={!asks} class:ticked={step.done} class:asks class:tall={(['about', 'phone', 'topics'].includes(step.key) && asks) || (step.key === 'photo' && asks) || (step.key === 'forecasts' && forecasting)}>
 						<span class="tick" aria-hidden="true">{#if step.done}<i class="fa-solid fa-check"></i>{/if}</span>
-						<span class="title"><span class:must={step.key === 'about' && asks}>{step.title}</span>{#if ['phone', 'photo'].includes(step.key) && asks}{' '}<span class="p-muted">(optional but recommended)</span>{:else if step.later}{' '}<span class="p-muted">(left for later)</span>{/if}<span class="sr-only">{step.done ? ', done' : ''}</span>
+						<span class="title"><span class:must={step.key === 'about' && asks}>{step.title}</span>{#if step.key === 'phone' && asks}{' '}<span class="p-muted">(optional; recommended)</span>{/if}<span class="sr-only">{step.done ? ', done' : ''}</span>
 							{#if step.key === 'phone' && asks}<span class="p-small p-muted note">{WHY_PHONE}</span>{/if}
 							{#if step.key === 'topics' && asks}<span class="p-small p-muted note">{seesMeetings(person) ? 'We’ll message you the day before a member meeting on one of these.' : 'Members get a message the day before a meeting on one of these.'}</span>{/if}
 							{#if !asks && step.key !== 'forecasts'}<span class="p-small answer" class:p-clamp={step.key === 'about'}>{answer(step, person)}</span>{/if}
