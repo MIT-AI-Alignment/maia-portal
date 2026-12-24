@@ -2,10 +2,10 @@
 // application's history is: by term, each thing once, with what they were in it. Nothing is left out here, only said
 // once: an RSVP gives way to having come, and an application to how it ended.
 import { applicantHistory } from './applicantHistory.ts';
-import { programName, status, termCode, KINDS, type PastLine } from './applicantPast.ts';
+import { programName, status, termCode, whichSessions, KINDS, type PastLine } from './applicantPast.ts';
 import type { Database } from './model.ts';
 
-export type HistoryRow = { kind: string; program?: string; term?: string; date?: string; detail?: string };
+export type HistoryRow = { kind: string; program?: string; term?: string; date?: string; detail?: string; weeks?: string };
 /** `more` is said under the name: the teams an organizer was on, the book someone asked for. */
 type Line = PastLine & { more?: string; group: number };
 
@@ -38,7 +38,7 @@ function said(row: HistoryRow): { note?: string; more?: string } {
 		const [role, ...teams] = detail.replace(/, was \w+, changed by .*$/, '').split(', ');
 		if (row.program === 'Organizing') return { note: role, more: teams.join(', ') || undefined };
 		const note = status(row.kind, detail);
-		return { note: note === 'Took part' && role ? role : note };
+		return { note: note === 'Took part' && role ? role : note, more: whichSessions(row.weeks, note) };
 	}
 	if (row.kind === 'Withdrew' && detail) return { note: detail };
 	const note = status(row.kind, detail);

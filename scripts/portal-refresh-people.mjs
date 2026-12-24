@@ -7,7 +7,7 @@
 //   tmp/ops-memberships.json        the Memberships table: Status, Approved At
 //   tmp/ops-program-history.json    the Program History table: one row per person, program and term
 //   tmp/gt-people.json              optional: the MAIA People base's People table, for each person's class and major
-//   tmp/gt-involvement.json         optional: its Involvement table as { person, role, term, program, cohort, sessions, weeks }
+//   tmp/gt-involvement.json         optional: the current rows of its History table that have a Role, as { person, role, term, program, cohort, sessions, weeks }
 //
 //   node --experimental-strip-types scripts/portal-refresh-people.mjs [--dry] [--history] [--alum] [--profile] [--past]
 //
@@ -18,6 +18,7 @@
 // table are untouched.
 import { existsSync, readFileSync } from 'node:fs';
 import postgres from 'postgres';
+import { programOf } from '../src/lib/portal/roleRows.ts';
 
 const url = process.env.PORTAL_DATABASE_URL ?? readFileSync('.env.local', 'utf8').match(/^PORTAL_DATABASE_URL=(.+)$/m)?.[1];
 if (!url) throw new Error('Set PORTAL_DATABASE_URL.');
@@ -29,9 +30,11 @@ const write = !dry && !process.argv.includes('--history') && !process.argv.inclu
 const alumOnly = !dry && process.argv.includes('--alum');
 // --profile writes only class and major.
 const profileOnly = !dry && process.argv.includes('--profile');
-// --past writes only what the MAIA People Involvement table adds: people from earlier terms and their history.
+// --past writes only what the roles in MAIA People's History add: people from earlier terms and their history.
 const pastOnly = !dry && process.argv.includes('--past');
 const read = path => JSON.parse(readFileSync(path, 'utf8'));
+// Being a member or organizing is not a program anyone took part in, though History names one for it.
+const rolesOnFile = () => read('tmp/gt-involvement.json').map(row => ({ ...row, program: programOf(row.program) }));
 const fields = rows => new Map(rows.map(row => [row.id, row.fields]));
 
 const ops = fields(read('tmp/airtable-opshub.json').people);
@@ -107,13 +110,13 @@ for (const label of new Set(programs.filter(row => row.Program === 'AISF' && ter
 }
 if (unplaced.size) console.log(`Summer 2026 cohorts with no single match in the People table: ${[...unplaced].join(', ')}.`);
 const membershipOf = new Map(memberships.map(row => [row.Member?.[0], row]));
-// Where the Ops Hub's Program History and MAIA People's Involvement disagree about a fellowship, MAIA People wins:
+// Where the Ops Hub's Program History and MAIA People's roles disagree about a fellowship, MAIA People wins:
 // the Ops Hub linked some people by name, and MAIA People is where those links are corrected. With both MAIA People
-// exports present, a fellowship term is taken from the Ops Hub only if Involvement has that person in a program then.
+// exports present, a fellowship term is taken from the Ops Hub only if MAIA People has that person in a program then.
 const TERM_CODE = { Spring: 'SP', Summer: 'SU', Fall: 'FA', Winter: 'IAP' };
 const involved = new Map(); // address -> the terms MAIA People has them in a program
 if (existsSync('tmp/gt-people.json') && existsSync('tmp/gt-involvement.json')) {
-	const termsOf = Map.groupBy(read('tmp/gt-involvement.json').filter(row => row.role === 'Fellow' || row.program), row => row.person);
+	const termsOf = Map.groupBy(rolesOnFile().filter(row => row.role === 'Fellow' || row.program), row => row.person);
 	for (const { id, fields: person } of read('tmp/gt-people.json')) {
 		const terms = new Set((termsOf.get(id) ?? []).map(row => row.term));
 		for (const address of [...emailsOf(person), ...String(person['Other Emails'] ?? '').split(/[\s,;]+/).map(mail), person.Kerberos ? `${mail(person.Kerberos)}@mit.edu` : ''].filter(Boolean)) involved.set(address, new Set([...(involved.get(address) ?? []), ...terms]));
@@ -248,7 +251,7 @@ await sql.begin(async tx => {
 			const what = row.role === 'Fellow' ? WHAT[row.program] ?? (row.program || 'Fellow') : row.program === 'AISF' ? 'AISF facilitator' : row.role;
 			return { what, when: `${SEASONS[row.term.slice(0, -2)]} 20${row.term.slice(-2)}`, ...(row.cohort ? { cohort: row.cohort } : {}), ...(row.sessions ? { sessions: row.sessions } : {}), ...(weeks.length ? { weeks } : {}) };
 		};
-		const rowsOf = Map.groupBy(read('tmp/gt-involvement.json'), row => row.person);
+		const rowsOf = Map.groupBy(rolesOnFile(), row => row.person);
 		const noAddress = [];
 		for (const { id: recordId, fields: person } of read('tmp/gt-people.json')) {
 			const rows = rowsOf.get(recordId) ?? [];

@@ -2,8 +2,8 @@
 // for who someone is and what role they hold. Reads the base directly; nothing is written to it.
 //
 // What MAIA People decides, for each portal person matched to a People record (by Kerberos, then email):
-//   role       exec or organizer from an Involvement row this term or a later one; otherwise member if any row ever
-//              says Member, Organizer or Exec; otherwise fellow. Someone with no Involvement row keeps
+//   role       exec or organizer from a History row with that Role this term or a later one; otherwise member if any row ever
+//              says Member, Organizer or Exec; otherwise fellow. Someone with no such row keeps
 //              the portal's role, and is listed. A change made on the portal's Community page since those rows
 //              were added (a History row) settles it instead, so a step down holds (src/lib/portal/roleSync.ts).
 //   roleSince  the Started date of that Exec or Organizer row (its Term Start when undated)
@@ -11,12 +11,12 @@
 //              of any row at that role or higher
 //   terms      the terms of their Member, Organizer and Exec rows ("Fall 2026"), newest first, listed on their profile.
 //              A term counts once, for the highest role held in it.
-//   active     whether they have any Involvement row this term or a later one
+//   active     whether they have any row with a Role this term or a later one
 //   alum       People's Standing is Alum
 //   dietary    People's Dietary Restrictions and Other Dietary Restrictions, where filled
 //   year       degree and class year, and gradYear and gradTerm, when an undergraduate finishes (a year, and December or May;
 //              src/lib/portal/studies.ts), where filled
-//   history    a fellowship in an earlier term stays only if an Involvement row has this person in a program that
+//   history    a fellowship in an earlier term stays only if a row with a Role has this person in a program that
 //              term. The Ops Hub's Program History, where these lines first came from, linked some people by name;
 //              where the two disagree MAIA People wins.
 // Left to the portal: titles (Operations and the like), and anyone holding the Operations
@@ -29,6 +29,7 @@
 import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
 import { airtableChoices, joinDietary } from '../src/lib/portal/dietary.ts';
+import { CURRENT, ROLES_HELD, rolesHeld } from '../src/lib/portal/roleRows.ts';
 import { gradTermOf, studiesOf } from '../src/lib/portal/studies.ts';
 import { oneRoleATerm, termName } from '../src/lib/portal/involvement.ts';
 import { memberTerm } from '../src/lib/portal/reviewCycle.ts';
@@ -63,11 +64,11 @@ async function all(table, formula) {
 	} while (offset);
 	return rows;
 }
-const [people, involvement, accepted, changed] = await Promise.all([
-	all('tblNp7yj8b90SOEXk'), all('tblJ6u9Y7XQgLeXni'),
-	// When someone was accepted as a member: Involvement has Member rows for only some terms, so membership
-	// is counted from the acceptance in the History table as well.
-	all('History', `AND({Program} = 'Membership', OR({Kind} = 'Accepted', {Kind} = 'Membership decision email'))`),
+const [people, held, accepted, changed] = await Promise.all([
+	all('tblNp7yj8b90SOEXk'), all('History', ROLES_HELD),
+	// When someone was accepted as a member: there are Member rows for only some terms, so membership
+	// is counted from the acceptance as well.
+	all('History', `AND(${CURRENT}, {Program} = 'Membership', OR({Kind} = 'Accepted', {Kind} = 'Membership decision email'))`),
 	all('History', `FIND('portal/setRole/', {Source Key} & '') = 1`)
 ]);
 const changesOf = new Map();
@@ -81,7 +82,7 @@ for (const { fields: f } of accepted) {
 	// Whoever is accepted at the end of a term is a member from the next one (memberTerm); any other day is in its own term.
 	const starts = f.Date && memberTerm(f.Date).term;
 	const term = !f.Date ? f.Term : termOrder(starts) > termOrder(termOfDate(f.Date)) ? starts : termOfDate(f.Date);
-	if (f['MAIA ID'] && term) acceptedBy.set(f['MAIA ID'], [...(acceptedBy.get(f['MAIA ID']) ?? []), term]);
+	if (term) for (const person of f.Person ?? []) acceptedBy.set(person, [...(acceptedBy.get(person) ?? []), term]);
 }
 
 const byKey = new Map();
@@ -91,9 +92,8 @@ for (const { id, fields: f } of people) {
 	for (const key of keys) if (!byKey.has(key)) byKey.set(key, id);
 }
 const rowsOf = new Map();
-for (const { fields, createdTime } of involvement) {
-	const f = { ...fields, createdTime };
-	for (const person of f.Person ?? []) rowsOf.set(person, [...(rowsOf.get(person) ?? []), f]);
+for (const f of rolesHeld(held)) {
+	for (const person of f.Person) rowsOf.set(person, [...(rowsOf.get(person) ?? []), f]);
 }
 const record = new Map(people.map(p => [p.id, p.fields]));
 
@@ -104,7 +104,7 @@ function derive(personId) {
 	const lead = leadRow(rows, TERM);
 	const role = lead ? lead.Role.toLowerCase() : rows.some(r => r.Role !== 'Fellow') ? 'member' : 'fellow';
 	const settled = settledRole(role, changesOf.get(personId) ?? [], rows.map(r => ({ role: r.Role ?? '', term: r.Term ?? '', created: r.createdTime })), TERM);
-	return { role: settled.role, roleSince: settled.change ? settled.change.date : lead ? started(lead) : null, active: now.length > 0, since: firstDates(rows), terms: termsOf(settledRows(rows, changesOf.get(personId) ?? []), acceptedBy.get(record.get(personId)?.['MAIA ID']) ?? []) };
+	return { role: settled.role, roleSince: settled.change ? settled.change.date : lead ? started(lead) : null, active: now.length > 0, since: firstDates(rows), terms: termsOf(settledRows(rows, changesOf.get(personId) ?? []), acceptedBy.get(personId) ?? []) };
 }
 
 const termRank = term => Number(term.slice(-4)) * 10 + ['Winter', 'Spring', 'Summer', 'Fall'].indexOf(term.split(' ')[0]);
@@ -122,7 +122,7 @@ function schoolTerms(first, last) {
 }
 // The terms of each role someone held, newest first, leaving out IAP (a role is held through a school term). Organizer and
 // exec are their own rows. Member runs from their acceptance, or their first row at member level or higher, to their last
-// such row, every fall and spring between, since Involvement lists members for only some terms. A term is given to the
+// such row, every fall and spring between, since History lists members for only some terms. A term is given to the
 // highest role held in it. Null when they held none.
 function termsOf(rows, acceptedTerms = []) {
 	const out = {};
@@ -208,7 +208,7 @@ for (const [label, who] of [...summary].sort()) console.log(`${label}: ${who.len
 const dupes = [...twice].filter(([, ids]) => ids.length > 1);
 if (dupes.length) console.log(`One MAIA People record, more than one portal account: ${dupes.length}\n  ${dupes.map(([id, ids]) => `${record.get(id)['MAIA ID']}: ${ids.join(', ')}`).join('\n  ')}`);
 if (unmatched.length) console.log(`In the portal, not found in MAIA People: ${unmatched.length}\n  ${unmatched.join('\n  ')}`);
-if (noRows.length) console.log(`In MAIA People with no Involvement rows (portal role kept): ${noRows.length}\n  ${noRows.join('\n  ')}`);
+if (noRows.length) console.log(`In MAIA People with no role in History (portal role kept): ${noRows.length}\n  ${noRows.join('\n  ')}`);
 const missing = [...rowsOf].filter(([id, rows]) => !matched.has(id) && rows.some(r => r.Term === TERM) && record.get(id) && !record.get(id)['Merged Into']?.length && !['Removed', 'Banned'].includes(record.get(id).Standing));
 if (missing.length) console.log(`In MAIA People this term (${TERM}), not in the portal: ${missing.length}\n  ${missing.map(([id]) => `${record.get(id)['Full Name']} (${record.get(id)['MAIA ID']})`).join('\n  ')}`);
 
@@ -230,7 +230,7 @@ const RANK = { fellow: 0, member: 1, organizer: 2, exec: 3 };
 const demoted = changes.filter(({ p, diff }) => diff.role && RANK[p.role] >= 2 && RANK[diff.role] < RANK[p.role]);
 if (write && demoted.length > 5 && !process.argv.includes('--demote')) {
 	await sql.end();
-	throw new Error(`${demoted.length} organizers and exec would lose their role. Does ${TERM} have its Involvement rows? Pass --demote to write it anyway.`);
+	throw new Error(`${demoted.length} organizers and exec would lose their role. Does ${TERM} have its roles in History? Pass --demote to write it anyway.`);
 }
 if (write) {
 	await sql.begin(async tx => {

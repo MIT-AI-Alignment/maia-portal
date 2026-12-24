@@ -1,4 +1,4 @@
-// Which term of MAIA People's Involvement table a role that starts on a date belongs to. January goes with
+// Which term in MAIA People a role that starts on a date belongs to. January goes with
 // spring, since IAP is not a term anyone holds a role in; June to August is summer; September on is fall.
 
 const SEASON: Record<string, string> = { FA: 'Fall', SP: 'Spring', SU: 'Summer', IAP: 'Winter' };
@@ -33,7 +33,7 @@ export function withRole(terms: Held | undefined, role: string, term: string): H
 	return Object.keys(out).length ? out : undefined;
 }
 
-/** "2026-12-21" as { term: 'FA26', start: '2026-09-01', year: '2026–27' }, the way Involvement rows are written. */
+/** "2026-12-21" as { term: 'FA26', start: '2026-09-01', year: '2026–27' }. */
 export function involvementTerm(date: string): { term: string; start: string; year: string } {
 	const year = Number(date.slice(0, 4));
 	const month = Number(date.slice(5, 7));

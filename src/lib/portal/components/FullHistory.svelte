@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Exec only: everything MAIA People's History table holds for one person, by term (fullHistory.ts), read
-	// when opened. It covers the old bases from before MAIA IDs, the exec mailbox and Involvement.
+	// when opened. It covers the old bases from before MAIA IDs and the exec mailbox.
 	import type { Person } from '../model';
 	import { db } from '../store';
 	import { fullHistory, type HistoryRow } from '../fullHistory';
