@@ -1,7 +1,7 @@
 <script lang="ts">
 	import PageHelp from '$lib/portal/components/PageHelp.svelte';
 	import { db, me, canSee } from '$lib/portal/store';
-	import { TERM, currentWeek, weekRange } from '$lib/portal/model';
+	import { TERM, currentWeek, termOver, weekRange } from '$lib/portal/model';
 	import { shortDay, when } from '$lib/portal/format';
 
 	const nowIso = new Date().toISOString();
@@ -43,7 +43,7 @@
 	<div class="p-stack">
 		{#if person.cohortId}
 			<section class="p-card">
-				<header><h2>AISF {TERM.label}, Cohort {person.cohortId}</h2><a class="p-link p-small" href="/portal/aisf/">Weekly form</a></header>
+				<header><h2>AISF {TERM.label}, Cohort {person.cohortId}</h2>{#if !termOver()}<a class="p-link p-small" href="/portal/aisf/">Weekly form</a>{/if}</header>
 				<div class="p-table-wrap">
 					<table class="p-table">
 						<thead><tr><th>Week</th><th>Dates</th><th>Session</th><th>Weekly form</th></tr></thead>
@@ -55,12 +55,12 @@
 									<td>
 										{#if w.entry}
 											<span class:p-ok={w.entry.status === 'present' || w.entry.status === 'makeup'} class:p-bad={w.entry.status === 'absent' || w.entry.status === 'excused'}>{STATUS[w.entry.status]}</span>
-										{:else}<span class="p-muted">{w.number >= week ? 'Upcoming' : 'Not marked'}</span>{/if}
+										{:else}<span class="p-muted">{w.number >= week && !termOver() ? 'Upcoming' : 'Not marked'}</span>{/if}
 									</td>
 									<td>
 										{#if w.form}<span class="p-ok">Submitted {shortDay(w.form.at)}</span>
-										{:else if w.number === week}<a class="p-link" href="/portal/aisf/">Due this week</a>
-										{:else if w.number < week}<span class="p-muted">Missing</span>{/if}
+										{:else if w.number === week && !termOver()}<a class="p-link" href="/portal/aisf/">Due this week</a>
+										{:else if w.number < week || termOver()}<span class="p-muted">Missing</span>{/if}
 									</td>
 								</tr>
 							{/each}

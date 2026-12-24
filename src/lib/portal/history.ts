@@ -114,6 +114,19 @@ export function fellowWeeks(d: Database, person: Person, now = new Date()): { we
 	});
 }
 
+/** Every term of AISF someone took part in, newest first, with what they came to. The term on the roster has a row for each session; earlier ones
+ * have the weeks they came to, where those were kept. `came` is missing where no attendance is on record. */
+export function aisfTerms(d: Database, person: Person, now = new Date()): { term: string; what: string; cohort: string; came?: number; held?: number; weeks: number[]; rows?: ReturnType<typeof fellowWeeks> }[] {
+	const rows = fellowWeeks(d, person, now);
+	const held = rows.filter(row => row.status !== 'upcoming');
+	const weeks = held.filter(row => row.status === 'present' || row.status === 'makeup').map(row => row.week);
+	return [
+		...(rows.length ? [{ term: TERM.label, what: 'AISF fellow', cohort: person.cohortId ?? '', came: weeks.length, held: held.length, weeks, rows }] : []),
+		...pastAisf(person).filter(item => !(rows.length && item.when === TERM.label && item.what === 'AISF fellow'))
+			.map(item => ({ term: item.when ?? '', what: item.what, cohort: item.cohort ?? '', came: item.sessions ?? (item.weeks?.length || undefined), weeks: item.weeks ?? [] }))
+	];
+}
+
 /** The cohorts someone facilitates this term, with how many of each one's sessions they have run so far (covers included). */
 export function facilitated(d: Database, person: Person, now = new Date()): { cohortId: string; own: boolean; sessions: number }[] {
 	return d.cohorts.flatMap(cohort => {
