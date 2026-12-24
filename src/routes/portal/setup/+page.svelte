@@ -244,7 +244,7 @@
 					<li data-step={step.key} class:done={!asks} class:ticked={step.done} class:asks class:tall={(['bio', 'phone', 'topics'].includes(step.key) && asks) || (step.key === 'photo' && asks) || (step.key === 'forecasts' && forecasting)}>
 						<span class="tick" aria-hidden="true">{#if step.done}<i class="fa-solid fa-check"></i>{/if}</span>
 						<span class="title">{step.title}{#if ['phone', 'photo'].includes(step.key) && asks}{' '}<span class="p-muted">(optional but recommended)</span>{/if}<span class="sr-only">{step.done ? ', done' : ''}</span>
-							{#if step.key === 'bio' && !step.done && person.bio}<span class="p-small p-muted note">This is the bio we have for you. Keep it or write a new one.</span>{/if}
+							{#if step.key === 'bio' && asks}<span class="p-small p-muted note">{BIO}{!step.done && person.bio ? ' You can keep the bio we have for you or write a new one.' : ''}</span>{/if}
 							{#if step.key === 'phone' && asks}<span class="p-small p-muted note">{WHY_PHONE}</span>{/if}
 							{#if step.key === 'topics' && asks}<span class="p-small p-muted note">{seesMeetings(person) ? 'We’ll message you the day before a member meeting on one of these.' : 'Members get a message the day before a meeting on one of these.'}</span>{/if}
 							{#if !asks && step.key !== 'forecasts'}<span class="p-small answer" class:p-clamp={step.key === 'bio'}>{answer(step, person)}</span>{/if}
@@ -259,7 +259,7 @@
 							</span>
 						{:else if step.key === 'bio'}
 							<form class="write" on:submit|preventDefault={saveBio}>
-								<textarea class="p-input" rows="4" maxlength="500" aria-label="Your bio" placeholder={BIO.join(' ')} bind:value={bio}
+								<textarea class="p-input" rows="4" maxlength="500" aria-label="Your bio" bind:value={bio}
 									on:keydown={event => event.key === 'Enter' && event.preventDefault()} on:input={() => (bio = bio.replace(/\s*\n\s*/g, ' '))}></textarea>
 								<span class="acts">
 									{#if step.done}<button type="button" class="p-btn small" on:click={() => shut(step.key)}>Cancel</button>{/if}
