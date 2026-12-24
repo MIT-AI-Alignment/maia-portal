@@ -49,9 +49,11 @@ export type Reminder = {
 	/** What its heart button in Slack hearts (hearts.ts). */
 	heart?: string;
 	/** Set where the person is asked to do something, with when the chance runs out (see notices.ts): the sender
-	 * keeps when it asked and when it was done, which is their responsiveness. */
+	 * keeps when it asked and when it was done (promptness.ts). */
 	ask?: string;
 	until?: string;
+	/** The same, for a message that asks for several things: each is kept on its own. */
+	asks?: string[];
 	/** News of something that happened (approved, added to a project), not of something coming. The first run
 	 * that knows a kind of news (`NEWS`) records what is already true without sending it. */
 	news?: true;
@@ -301,7 +303,7 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 		const fresh = waiting.filter(m => !told.has(m.id));
 		if (!fresh.length || earlier.some(parts => parts[2] === day(now))) continue;
 		add(people.get(id), {
-			key: `fellowapps:${id}:${day(now)}:${fresh.map(m => m.id).join('+')}`, kind: 'requests', open: true, href: '/portal/membership/?tab=fellows', action: 'Give feedback',
+			key: `fellowapps:${id}:${day(now)}:${fresh.map(m => m.id).join('+')}`, kind: 'requests', open: true, href: '/portal/membership/?tab=fellows', action: 'Give feedback', asks: fresh.map(m => `feedback:${m.id}`),
 			text: `Your fellows who applied for membership and are waiting on your feedback:\n${waiting.map(m => `• ${m.name}`).join('\n')}`
 		});
 	}

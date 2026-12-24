@@ -398,7 +398,7 @@ export function admin({ d, person, scope, origin, extra, name }: Ask): string {
 	}
 	if (extra?.promptness) {
 		const rows = live.filter(p => typeof extra.promptness![p.id]?.score === 'number' && (!wanted || has(p.name, wanted))).sort((a, b) => extra.promptness![b.id].score! - extra.promptness![a.id].score!);
-		lines.push(`Promptness out of 100, from how fast someone answers Atlas and whether they come to AISF on time: ${rows.slice(0, 60).map(p => `${p.name} ${extra.promptness![p.id].score}`).join(', ') || 'nobody has enough to go on'}.`);
+		lines.push(`Promptness this term out of 100, from how often organizers and exec do what is asked of them by its due date (exec only, organizers are not told they have one): ${rows.slice(0, 60).map(p => `${p.name} ${extra.promptness![p.id].score}`).join(', ') || 'nobody has enough to go on'}.`);
 	}
 	if (extra?.usage) {
 		const { asked, left, cost } = totals(extra.usage);

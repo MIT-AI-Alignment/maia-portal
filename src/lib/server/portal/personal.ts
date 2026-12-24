@@ -38,6 +38,7 @@ export const PERSONAL_TOOLS: Anthropic.Tool[] = [
 			kind: { type: 'string', enum: ['fact', 'preference'], description: 'preference: how they want you to answer or address them. fact: anything else.' },
 			until: { type: 'string', description: 'YYYY-MM-DD, the last day it holds. Give it whenever it will stop being true.' },
 			share: { type: 'boolean', description: 'True only when they ask you to let exec, or the others, know it. Then any exec who asks you is told, so say that in your reply. Otherwise leave it out: it is not passed on.' },
+			away_from: { type: 'string', description: 'YYYY-MM-DD, the first day they are away: today unless they say. Give it with until, only when share is true and what they share is that they are away or out of reach.' },
 			replaces: { type: 'string', description: 'The id of an earlier note this corrects or updates.' }
 		} }
 	},
@@ -127,11 +128,12 @@ export async function personal(call: { name: string; input: unknown }, asker: As
 			if (typeof note === 'string') return note;
 			const kept = await sql().begin(async tx => {
 				// What has ended, for anyone, is deleted here. Two days are left for time zones behind this one.
-				await tx`delete from portal.atlas_notes where until < current_date - 2`;
+				// Days away shared with exec stay for the term, since what was due on them is excused (promptness.ts).
+				await tx`delete from portal.atlas_notes where until < current_date - case when away_from is null then 2 else 180 end`;
 				if (told.replaces) await tx`delete from portal.atlas_notes where id = ${told.replaces} and person_id = ${asker.person}`;
-				const [{ count }] = await tx<{ count: number }[]>`select count(*)::int as count from portal.atlas_notes where person_id = ${asker.person}`;
+				const [{ count }] = await tx<{ count: number }[]>`select count(*)::int as count from portal.atlas_notes where person_id = ${asker.person} and (until is null or until >= current_date - 2)`;
 				if (count >= MOST) return false;
-				await tx`insert into portal.atlas_notes (id, person_id, kind, text, place, until, shared) values (${`n${randomToken(4)}`}, ${asker.person}, ${note.kind}, ${note.text}, ${note.place}, ${note.until ?? null}, ${note.shared ?? false})`;
+				await tx`insert into portal.atlas_notes (id, person_id, kind, text, place, until, shared, away_from) values (${`n${randomToken(4)}`}, ${asker.person}, ${note.kind}, ${note.text}, ${note.place}, ${note.until ?? null}, ${note.shared ?? false}, ${note.away_from ?? null})`;
 				return true;
 			});
 			return kept ? `Saved${note.until ? `, until ${note.until}` : ''}. ${note.shared ? 'Any exec who asks you will be told it. Say so.' : 'Say in one short line that you will keep it in mind. Leave out who can see it, and do not offer to share it.'}` : `Nothing is saved: you already keep ${MOST} things about them. Ask which to forget.`;

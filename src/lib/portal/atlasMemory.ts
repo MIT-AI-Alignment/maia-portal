@@ -3,8 +3,8 @@
 // and what they said in that same channel. The one exception is what they asked it to let exec know (`shared`).
 // What exec say about other people is not kept here: that is execNotes.ts.
 
-export type Note = { id: string; kind: 'fact' | 'preference'; text: string; place: string; until?: string | null; shared?: boolean };
-export type Told = { text?: string; kind?: string; until?: string; replaces?: string; share?: boolean };
+export type Note = { id: string; kind: 'fact' | 'preference'; text: string; place: string; until?: string | null; shared?: boolean; away_from?: string | null };
+export type Told = { text?: string; kind?: string; until?: string; replaces?: string; share?: boolean; away_from?: string };
 
 export const LONGEST = 300;
 export const MOST = 40;
@@ -27,6 +27,9 @@ export function toKeep(told: Told, place: string, today: string): Omit<Note, 'id
 	const until = told.until?.trim() || undefined;
 	if (until && (!/^\d{4}-\d\d-\d\d$/.test(until) || Number.isNaN(Date.parse(until)))) return 'Nothing is saved: give until as YYYY-MM-DD.';
 	if (until && until < today) return 'Nothing is saved: that date has passed. Check which date they mean.';
+	const from = told.away_from?.trim() || undefined;
+	if (from && (!/^\d{4}-\d\d-\d\d$/.test(from) || Number.isNaN(Date.parse(from)) || !until || from > until)) return 'Nothing is saved: give away_from as YYYY-MM-DD, no later than until.';
 	const kind = told.kind === 'preference' ? 'preference' : 'fact';
-	return { text, kind, place, until, shared: told.share === true && kind === 'fact' };
+	const shared = told.share === true && kind === 'fact';
+	return { text, kind, place, until, shared, ...(shared && from ? { away_from: from } : {}) };
 }

@@ -1345,29 +1345,6 @@ test('Atlas marks news and seats so the sender can tell old from new, and offers
 	}
 });
 
-test('responsiveness: prompt answers build the score, slow ones, lapses and quiet projects wear it down', async () => {
-	const { responsiveness, worth } = await import('../src/lib/portal/responsiveness.ts');
-	const t0 = new Date('2026-12-01T12:00:00Z');
-	const later = hours => new Date(t0.getTime() + hours * 3600 * 1000).toISOString();
-	const ask = (name, answered, extra = {}) => ({ ask: name, askedAt: t0.toISOString(), ...(answered === undefined ? {} : { answeredAt: later(answered) }), ...extra });
-	// Within eight hours counts in full; later is worth less the longer it took; running out of time is worth nothing.
-	assert.equal(worth(ask('run:A:1', 8)), 1);
-	assert.ok(worth(ask('run:A:1', 24)) < 1 && worth(ask('run:A:1', 24)) > worth(ask('run:A:1', 96)));
-	assert.equal(worth(ask('form:2', undefined, { lapsedAt: later(50) })), 0);
-	// Open: not counted while still inside the eight hours, then by how long it has been left.
-	assert.equal(worth(ask('join:x'), new Date(later(3))), null);
-	assert.ok(worth(ask('join:x'), new Date(later(200))) < 0.1);
-	// A project left quiet for ten days counts against you even when logged at once.
-	assert.equal(worth(ask('log:x', 1)), 0.6);
-
-	assert.equal(responsiveness([ask('a', 1), ask('b', 2)]).score, null);
-	const great = responsiveness([ask('a', 1), ask('b', 2), ask('c', 6)]);
-	assert.deepEqual([great.score, great.median], [1, 2]);
-	const slow = responsiveness([ask('a', 200), ask('form:1', undefined, { lapsedAt: later(60) }), ask('log:x', 100)]);
-	assert.ok(slow.score < 0.4);
-	assert.deepEqual([slow.median, slow.answered, slow.lapsed, slow.quiet], [150, 2, 1, 1]);
-});
-
 test('Atlas asks for the week’s form once the session is over, and tells whoever added an event how many came', () => {
 	const cohort = world.cohorts.find(c => c.facilitatorIds.length && world.people.some(p => p.cohortId === c.id));
 	const fellow = world.people.find(p => p.cohortId === cohort.id);
@@ -1661,7 +1638,7 @@ test('a member application joins the first and last name the form asks for apart
 	assert.equal(memberApplication(record({ Name: 'Sam' }), []).name, 'Sam');
 });
 
-import { checkIns, credit, timeliness } from '../src/lib/portal/timeliness.ts';
+import { checkIns } from '../src/lib/portal/timeliness.ts';
 
 test('a check-in from the Check in dialog keeps its time; a hand mark keeps an earlier one', () => {
 	const organizer = as('organizer');
@@ -1675,16 +1652,12 @@ test('a check-in from the Check in dialog keeps its time; a hand mark keeps an e
 	assert.equal(ACTIONS.setRegister(ctx(organizer), fellow.id, 3, 'present').register.find(r => r.personId === fellow.id && r.week === 3).at, undefined);
 });
 
-test('timeliness: grace, the first check-in as anchor, and the percentile', () => {
-	assert.equal(credit(3), 1);
-	assert.equal(credit(17.5), 0.5);
-	assert.equal(credit(45), 0);
+test('check-ins: late is counted from the start, or from the first check-in when that came later', () => {
 	const cohort = world.cohorts[0];
 	const fellows = world.people.filter(p => p.cohortId === cohort.id).slice(0, 2);
 	assert.equal(fellows.length, 2);
 	const at = (week, minutes) => new Date(Date.parse(sessionOf(world, cohort.id, week).start) + minutes * 60000).toISOString();
 	// Week 1: scanning began 10 minutes in, so the first fellow is on time and the second 20 minutes after.
-	// Week 2: both on time.
 	const register = [
 		{ personId: fellows[0].id, week: 1, status: 'present', by: 'x', at: at(1, 10) },
 		{ personId: fellows[1].id, week: 1, status: 'present', by: 'x', at: at(1, 30) },
@@ -1692,30 +1665,73 @@ test('timeliness: grace, the first check-in as anchor, and the percentile', () =
 		{ personId: fellows[1].id, week: 2, status: 'present', by: 'x', at: at(2, 2) },
 		{ personId: fellows[1].id, week: 3, status: 'present', by: 'x' }
 	];
-	const d = { ...world, register };
-	assert.equal(checkIns(d).length, 4);
-	assert.deepEqual(checkIns(d).map(item => Math.round(item.late)), [0, 20, 0, 2]);
-	const scores = timeliness(d);
-	const first = scores.get(fellows[0].id), second = scores.get(fellows[1].id);
-	assert.equal(first.own, 1);
-	assert.equal(first.percentile, 1);
-	assert.equal(first.score, 1);
-	assert.ok(Math.abs(second.own - 0.7) < 1e-9);
-	assert.equal(second.percentile, 0);
-	assert.ok(Math.abs(second.score - 0.49) < 1e-9);
-	assert.equal(second.late, 1);
-	// One check-in is not enough for a score.
-	assert.equal(timeliness({ ...world, register: register.slice(0, 1) }).get(fellows[0].id).score, null);
+	assert.deepEqual(checkIns({ ...world, register }).map(item => Math.round(item.late)), [0, 20, 0, 2]);
 });
 
-test('promptness: the mean of answering and arriving on time, out of 100', async () => {
-	const { promptness } = await import('../src/lib/portal/promptness.ts');
-	const asks = ['a', 'b', 'c'].map(ask => ({ ask, askedAt: '2026-12-01T12:00:00Z', answeredAt: '2026-12-01T14:00:00Z' }));
-	const checkIns = { score: 0.49, own: 0.7, percentile: 0, counted: 2, late: 1, median: 11 };
-	assert.deepEqual(promptness(asks, checkIns), { score: 75, hours: 2, sessions: 2, late: 1 });
-	assert.equal(promptness(asks, undefined).score, 100);
-	assert.equal(promptness([], checkIns).score, 49);
-	assert.equal(promptness(asks.slice(0, 2), undefined).score, null);
+const { dueDay, judge, promptness, standing, scored: hasScore } = await import('../src/lib/portal/promptness.ts');
+test('promptness: each ask has a due date, and is on time, late, missed or excused', () => {
+	const now = new Date('2027-03-10T17:00:00Z');
+	// Asked Monday, March 1 in the morning, Eastern.
+	const ask = (name, extra = {}) => ({ ask: name, askedAt: '2027-03-01T15:00:00Z', ...extra });
+	const how = (one, away) => judge(world, one, away, now)?.outcome;
+	assert.equal(dueDay(ask('brief:p-speakers:2027-03-07')), '2027-03-07');
+	assert.deepEqual(['run:B:5', 'feedback:m1', 'join:p-speakers'].map(name => dueDay(ask(name))), ['2027-03-03', '2027-03-08', '2027-03-04']);
+	// The whole of the due day counts, Eastern: this is 11:30 pm on March 3.
+	assert.equal(how(ask('run:B:5', { answeredAt: '2027-03-04T04:30:00Z' })), 'On time');
+	assert.equal(how(ask('run:B:5', { answeredAt: '2027-03-05T15:00:00Z' })), 'Late');
+	assert.equal(how(ask('run:B:5', { answeredAt: '2027-03-11T15:00:00Z' })), 'Missed');
+	assert.equal(how(ask('run:B:5', { lapsedAt: '2027-03-08T15:00:00Z' })), 'Missed');
+	// Out of time before it was due: they never had their two days, so it is left out.
+	assert.equal(how(ask('run:B:5', { lapsedAt: '2027-03-02T15:00:00Z' })), undefined);
+	// Open: nothing until it is due, then late, then missed.
+	const open = ask('run:B:5');
+	assert.deepEqual(['2027-03-03', '2027-03-04', '2027-03-11'].map(day => judge(world, open, [], new Date(`${day}T17:00:00Z`))?.outcome), [undefined, 'Late', 'Missed']);
+	// Logging hours and the fellows' weekly form do not count.
+	assert.deepEqual([how(ask('log:p-speakers')), how(ask('form:3'))], [undefined, undefined]);
+	// Excused by a break, days away or exec, but something done on time still counts.
+	const away = [{ from: '2027-03-02', until: '2027-03-04' }];
+	assert.equal(how(open, away), 'Excused');
+	assert.equal(how(ask('run:B:5', { answeredAt: '2027-03-02T15:00:00Z' }), away), 'On time');
+	assert.deepEqual([judge(world, ask('run:B:5', { excusedBy: 'mokafor' }), [], now)].map(one => [one.outcome, one.why, one.byExec]), [['Excused', 'By Maya Okafor', true]]);
+	assert.equal(judge(world, { ask: 'join:p-speakers', askedAt: '2027-03-19T15:00:00Z' }, [], new Date('2027-04-10T17:00:00Z')).why, 'Spring break');
+});
+
+test('promptness: the score is out of 100, needs five asks, and starts over each term', () => {
+	const now = new Date('2027-03-20T17:00:00Z');
+	const asks = [1, 2, 3, 4, 8].map(day => ({ ask: 'run:B:5', askedAt: `2027-03-0${day}T15:00:00Z`, answeredAt: `2027-03-0${day}T18:00:00Z` }));
+	asks[4].answeredAt = '2027-03-12T15:00:00Z';
+	const got = promptness(world, asks, [], now);
+	assert.deepEqual([got.score, got.onTime, got.late, got.missed, got.excused], [90, 4, 1, 0, 0]);
+	assert.equal(promptness(world, asks.slice(0, 4), [], now).score, null);
+	assert.equal(promptness(world, asks, [], new Date('2027-09-20T17:00:00Z')).asks.length, 0);
+	assert.deepEqual(['fellow', 'member', 'organizer', 'exec'].map(role => hasScore({ role })), [false, false, true, true]);
+});
+
+test('promptness: Briefs, attendance and feedback are done when the portal has them, whoever did them', () => {
+	const project = { ...world.projects.find(p => p.leadIds.length && p.status === 'active' && p.id === 'p-speakers') };
+	const lead = project.leadIds[0];
+	const ask = `brief:${project.id}:2027-03-07`;
+	const having = change => ({ ...world, projects: [{ ...project, inactiveIds: [], pulse: [], ...change }] });
+	assert.equal(standing(having({}), lead, ask).state, 'open');
+	assert.deepEqual(standing(having({ pulse: [{ due: '2027-03-07', at: '2027-03-06T15:00:00Z', by: 'someone', text: 'x' }] }), lead, ask), { state: 'done', at: '2027-03-06T15:00:00Z' });
+	assert.equal(standing(having({ inactiveIds: [lead] }), lead, ask).state, 'gone');
+	const cohort = world.cohorts.find(c => c.facilitatorIds.length && world.people.some(p => p.cohortId === c.id));
+	const fellow = world.people.find(p => p.cohortId === cohort.id);
+	assert.equal(standing({ ...world, register: [] }, cohort.facilitatorIds[0], `mark:${cohort.id}:2`).state, 'open');
+	assert.equal(standing({ ...world, register: [{ personId: fellow.id, week: 2, status: 'present', by: 'x' }] }, cohort.facilitatorIds[0], `mark:${cohort.id}:2`).state, 'done');
+	const pending = { id: 'm9', personId: fellow.id, name: 'Test', status: 'pending', at: '2026-11-20', reviews: [], context: [] };
+	const applied = change => ({ ...world, membership: [{ ...pending, ...change }] });
+	assert.deepEqual([{}, { context: [{ by: 'x1', ratings: {}, at: '' }] }, { status: 'approved' }].map(change => standing(applied(change), 'x1', 'feedback:m9').state), ['open', 'done', 'gone']);
+	// Everything else goes by whether Atlas would still remind them.
+	assert.equal(standing(world, lead, 'join:p-speakers'), undefined);
+});
+
+test('Atlas keeps the first day away only when exec may know it', async () => {
+	const { toKeep } = await import('../src/lib/portal/atlasMemory.ts');
+	const told = { text: 'Away February 18 to 23, 2027', until: '2027-02-23', away_from: '2027-02-18' };
+	assert.equal(toKeep({ ...told, share: true }, 'dm', '2027-02-10').away_from, '2027-02-18');
+	assert.equal('away_from' in toKeep(told, 'dm', '2027-02-10'), false);
+	assert.equal(typeof toKeep({ ...told, share: true, until: undefined }, 'dm', '2027-02-10'), 'string');
 });
 
 const { EMAIL_CHANGE, NO_LOGIN, PORTAL_FORMS, SUPPORT_TOPICS, asked, fileType, mayFill, money, problems } = await import('../src/lib/portal/portalForms.ts');

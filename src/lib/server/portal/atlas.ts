@@ -41,8 +41,8 @@ import { heartAs, showHearts } from './hearts.ts';
 import { heartButton, inSlack } from '../../portal/hearts.ts';
 import { can, isExample, notifiedBy, type Database, type Person } from '../../portal/model.ts';
 import { reminderEmail } from './reminderEmail.ts';
-import { latePulse } from '../../portal/pulse.ts';
-import type { Ask } from '../../portal/responsiveness.ts';
+import { hasPulse, latePulse, pulseNow } from '../../portal/pulse.ts';
+import { standing } from '../../portal/promptness.ts';
 
 export type AtlasRun = {
 	sending: boolean;
@@ -144,14 +144,6 @@ export const codeBlocks = (code: string, link: string, minutes: number) => [
 ];
 
 /** What Atlas asked each person over the last 90 days and when each was done, by person id. */
-export async function asksByPerson(): Promise<Map<string, Ask[]>> {
-	const asks = new Map<string, Ask[]>();
-	for (const row of await sql()<{ person_id: string; ask: string; asked_at: Date; answered_at: Date | null; lapsed_at: Date | null }[]>`
-		select person_id, ask, asked_at, answered_at, lapsed_at from portal.atlas_asks where asked_at > now() - interval '90 days' order by asked_at`)
-		asks.set(row.person_id, [...(asks.get(row.person_id) ?? []), { ask: row.ask, askedAt: row.asked_at.toISOString(), answeredAt: row.answered_at?.toISOString(), lapsedAt: row.lapsed_at?.toISOString() }]);
-	return asks;
-}
-
 /** The hours reminders are held, Eastern: from 9 in the evening until 9 in the morning. */
 const QUIET = { from: 21, until: 9 };
 const asleep = (now: Date) => {
@@ -519,17 +511,20 @@ export async function runAtlas({ send, drawn }: { send: boolean; drawn?: string 
 		for (const kind of firstSeen) await sql()`insert into portal.atlas_sent (key, person_id, channel) values (${`baseline:${kind}`}, '', 'none') on conflict (key) do nothing`;
 	}
 
-	// Responsiveness: something Atlas asked for that is no longer asked has been done, or its time ran out.
+	// Promptness: something Atlas asked for that is no longer asked has been done, or its time ran out.
 	if (sending) {
 		const asked = new Set(everything.filter(reminder => reminder.ask).map(reminder => `${reminder.personId} ${reminder.ask}`));
-		const open = await sql()<{ person_id: string; ask: string; asked_at: Date; until: Date | null }[]>`
-			select person_id, ask, asked_at, until from portal.atlas_asks where answered_at is null and lapsed_at is null`;
+		const open = await sql()<{ person_id: string; ask: string; until: Date | null }[]>`
+			select person_id, ask, until from portal.atlas_asks where answered_at is null and lapsed_at is null`;
 		for (const row of open) {
-			if (asked.has(`${row.person_id} ${row.ask}`)) continue;
-			const lapsed = !!row.until && row.until.getTime() <= now.getTime();
+			const stands = standing(d, row.person_id, row.ask);
+			if (stands ? stands.state === 'open' : asked.has(`${row.person_id} ${row.ask}`)) continue;
+			const lapsed = stands ? stands.state === 'gone' : !!row.until && row.until.getTime() <= now.getTime();
+			const done = stands?.state === 'done' && stands.at ? new Date(stands.at) : now;
+			// Only one can be open at a time, so it is not told apart by when it was asked (the database keeps that finer than a Date).
 			await sql()`
-				update portal.atlas_asks set answered_at = ${lapsed ? null : now}, lapsed_at = ${lapsed ? now : null}
-				where person_id = ${row.person_id} and ask = ${row.ask} and asked_at = ${row.asked_at}`;
+				update portal.atlas_asks set answered_at = ${lapsed ? null : done}, lapsed_at = ${lapsed ? now : null}
+				where person_id = ${row.person_id} and ask = ${row.ask} and answered_at is null and lapsed_at is null`;
 			await settle(await sql()`
 				select key, slack_channel, slack_ts, block_id from portal.atlas_sent
 				where person_id = ${row.person_id} and ask = ${row.ask} and resolved_at is null and slack_ts is not null`, lapsed ? 'This has passed.' : 'Done.');
@@ -539,6 +534,16 @@ export async function runAtlas({ send, drawn }: { send: boolean; drawn?: string 
 		const covers = await sql()<{ key: string; slack_channel: string; slack_ts: string; block_id: string }[]>`
 			select key, slack_channel, slack_ts, block_id from portal.atlas_sent where key like 'cover:%' and resolved_at is null and slack_ts is not null`;
 		await settle(covers.filter(row => !still.has(row.key)), 'This session no longer needs cover.');
+	}
+
+	// Each lead owes the Biweekly Brief from the day it opens. It is on Home and Events, so no message goes out for it.
+	if (sending && REMINDERS) for (const project of d.projects) {
+		if (isExample(project.id) || !hasPulse(project)) continue;
+		const { due, open, late } = pulseNow(project, now);
+		if (!open || late) continue;
+		for (const id of project.leadIds.filter(id => !project.inactiveIds.includes(id) && !isExample(id) && reached(id))) await sql()`
+			insert into portal.atlas_asks (person_id, ask) select ${id}, ${`brief:${project.id}:${due}`}
+			where not exists (select 1 from portal.atlas_asks where person_id = ${id} and ask = ${`brief:${project.id}:${due}`})`;
 	}
 
 	await pulseReminders(d, now, already, sending, night, book, run);
@@ -614,11 +619,11 @@ export async function runAtlas({ send, drawn }: { send: boolean; drawn?: string 
 			await sql()`update portal.atlas_sent set slack_channel = ${place}, slack_ts = ${ts}, block_id = ${`r${index}`}, ask = ${reminder.ask ?? null} where key = ${reminder.key}`;
 		}
 		// What was asked of them, once while it stays open.
-		for (const reminder of list.filter(item => item.ask)) {
+		for (const { ask, until } of list.flatMap(item => [...(item.ask ? [{ ask: item.ask, until: item.until }] : []), ...(item.asks ?? []).map(ask => ({ ask, until: undefined }))])) {
 			await sql()`
 				insert into portal.atlas_asks (person_id, ask, until)
-				select ${person.id}, ${reminder.ask!}, ${reminder.until ?? null}
-				where not exists (select 1 from portal.atlas_asks where person_id = ${person.id} and ask = ${reminder.ask!} and answered_at is null and lapsed_at is null)`;
+				select ${person.id}, ${ask}, ${until ?? null}
+				where not exists (select 1 from portal.atlas_asks where person_id = ${person.id} and ask = ${ask} and answered_at is null and lapsed_at is null)`;
 		}
 		run.sent++;
 		// The same news on their phone, where they have the MAIA app (push.ts); nothing happens without it.

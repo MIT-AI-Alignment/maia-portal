@@ -12,7 +12,6 @@
 	import AtlasView from './AtlasView.svelte';
 	import LoginsView from './LoginsView.svelte';
 	import FeaturesView from './FeaturesView.svelte';
-	import type { Promptness } from '$lib/portal/promptness';
 
 	$: person = $me!;
 	$: if (!runsOperations(person)) goto('/portal/', { replaceState: true });
@@ -26,9 +25,7 @@
 		: [];
 	// When each person last opened the portal, newest first: sent to exec only (seen.ts).
 	$: seen = ($page.data.portal as { lastSeen?: Record<string, string> } | null)?.lastSeen;
-	// How promptly each person answers Atlas and arrives to AISF sessions: exec only (promptness.ts).
-	$: prompt = ($page.data.portal as { promptness?: Record<string, Promptness> } | null)?.promptness;
-	$: tabs = [{ id: 'requests', label: 'Requests' }, ...(seesChecks(person) ? [{ id: 'checks', label: 'Checks' }] : []), ...(seen ? [{ id: 'logins', label: 'Logins' }] : []), ...(prompt ? [{ id: 'promptness', label: 'Promptness' }] : []), ...(can(person.role, 'approvals') ? [{ id: 'atlas', label: 'Atlas' }, { id: 'features', label: 'Features' }] : []), ...(viewAs ? [{ id: 'view', label: 'View as' }] : [])];
+	$: tabs = [{ id: 'requests', label: 'Requests' }, ...(seesChecks(person) ? [{ id: 'checks', label: 'Checks' }] : []), ...(seen ? [{ id: 'logins', label: 'Logins' }] : []), ...(can(person.role, 'approvals') ? [{ id: 'promptness', label: 'Promptness' }, { id: 'atlas', label: 'Atlas' }, { id: 'features', label: 'Features' }] : []), ...(viewAs ? [{ id: 'view', label: 'View as' }] : [])];
 
 	// One example account per role, and a new member, a returning member and a returning organizer for going through setup (settingUp in setup.ts). They belong to nobody and see only example records (worlds.ts).
 	const AS = [
@@ -75,8 +72,8 @@
 		<ChecksView />
 	{:else if tab === 'logins'}
 		<LoginsView seen={seen ?? {}} />
-	{:else if tab === 'promptness' && prompt}
-		<PromptnessView scores={prompt} />
+	{:else if tab === 'promptness'}
+		<PromptnessView />
 	{:else if tab === 'atlas'}
 		<AtlasView />
 	{:else if tab === 'features'}
