@@ -60,6 +60,7 @@ async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): P
 	const started = Date.now();
 	// Everything the page needs is asked for at once, not one after another: each is a round trip to the database.
 	const [d, own] = await Promise.all([loadDatabase(sql()), signedIn(cookies)]);
+	const read = Date.now() - started;
 	const [as, viewAs, viewAsAnyone] = await Promise.all([viewingAs(cookies, own), maySwitch(own), mayViewAnyone(own)]);
 	const id = as ?? own;
 	const person = d.people.find(p => p.id === id);
@@ -78,7 +79,7 @@ async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): P
 		execHere ? lastSeen() : undefined
 	]);
 	const took = Date.now() - started;
-	if (took > 800) console.log(`Portal data took ${took} ms`);
+	if (took > 800) console.log(`Portal data took ${took} ms, ${read} of them to read the tables`);
 	// New applications from the form, dietary needs, photos and the weekly rounds are brought in once the page has
 	// what it needs, so they never queue ahead of it for the database. A visit shows what the portal has, and the
 	// next one (or the 15-second refresh, store.ts) shows what they brought. waitUntil keeps the function alive

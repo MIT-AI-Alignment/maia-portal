@@ -19,6 +19,23 @@
 				document.documentElement.classList.add('p-booting');
 				// An error page never takes it away, so it stops by itself.
 				setTimeout(() => document.documentElement.classList.remove('p-booting'), 30000);
+				// The data is asked for now, while the code is still on its way: SvelteKit asks for it only once it runs.
+				// Its request for this very address (`load_data` in its client) is then given this answer. If the address
+				// ever differs, it simply asks for itself. scripts/early-data.test.mjs checks that they match.
+				if (location.pathname.endsWith('/')) {
+					const query = new URLSearchParams(location.search);
+					query.append('x-sveltekit-trailing-slash', '1');
+					query.append('x-sveltekit-invalidated', '010');
+					const address = location.origin + location.pathname + '__data.json?' + query;
+					const usual = window.fetch;
+					const early = usual(address);
+					early.catch(() => {});
+					window.fetch = (input, init) => {
+						if (input !== address) return usual(input, init);
+						window.fetch = usual;
+						return early;
+					};
+				}
 			}
 		</script>
 		<style>

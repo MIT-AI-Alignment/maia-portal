@@ -9,6 +9,7 @@
     { "path": "/portal/api/attendance-sync", "schedule": "25 */2 * * *" }
   ],
   "redirects": [
+    { "source": "/favicon.ico", "destination": "/favicon.png", "permanent": true },
     { "source": "/", "has": [{ "type": "host", "value": "(maia-portal.*\\.vercel\\.app|portal\\.mitaialignment\\.org)" }], "destination": "/portal/", "permanent": false },
     {
       "source": "/:path((?!portal|_app|images|fonts|audio|merch)[^.]+)",

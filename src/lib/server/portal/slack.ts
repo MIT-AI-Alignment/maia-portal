@@ -2,8 +2,8 @@
 // portal can check that the channel a project names exists and that Atlas can invite people to it. Read-only, with
 // Atlas's token (channels:read, groups:read); without one the portal says it could not check.
 import { slackToken } from './access.ts';
-
 import { waitUntil } from './later.ts';
+import { shareNote, sharedNote } from './sharedCopy.ts';
 
 const EVERY = 10 * 60 * 1000;
 let kept: { at: number; names: string[] | null } | null = null;
@@ -28,6 +28,7 @@ async function list(): Promise<string[] | null> {
 			cursor = body.response_metadata?.next_cursor ?? '';
 		} while (cursor);
 		kept = { at: Date.now(), names };
+		shareNote('slack-channels', kept.at, names);
 	} catch (error) {
 		console.error('Slack channel list failed', error);
 		// A failure is remembered too, so pages are not held up asking Slack again on every visit.
@@ -39,6 +40,11 @@ async function list(): Promise<string[] | null> {
 /** The channel names, at most ten minutes old. An older copy is answered at once and refreshed after the page is sent. */
 export async function slackChannels(): Promise<string[] | null> {
 	if (!slackToken()) return null;
+	// A server that has just started begins from the list another one read.
+	if (!kept) {
+		const found = await sharedNote<string[]>('slack-channels');
+		if (found) kept ??= { at: found.at, names: found.value };
+	}
 	if (kept && Date.now() - kept.at < EVERY) return kept.names;
 	fetching ??= list().finally(() => (fetching = null));
 	if (kept) {
