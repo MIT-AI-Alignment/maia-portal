@@ -85,7 +85,7 @@ export function pulseEvents(projects: Project[], person: Person, now = new Date(
 	return pulseDates(now).map(due => {
 		const owed = mine.filter(p => due >= shift(dayKey(p.createdAt), 7));
 		return {
-			id: `updates-${due}`, title: 'Biweekly Briefs due', start: due, end: easternIso(due, '23:59'), audience: 'everyone', source: 'updates',
+			id: `updates-${due}`, title: 'Biweekly Briefs Due', start: due, end: easternIso(due, '23:59'), audience: 'everyone', source: 'updates',
 			description: owed.length ? `You write one for ${owed.map(p => p.name).join(', ')}.` : undefined,
 			url: owed.length === 1 ? `/portal/projects/${owed[0].id}/#status` : '/portal/projects/?view=briefs'
 		};
