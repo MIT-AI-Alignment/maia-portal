@@ -1519,12 +1519,12 @@ test('dietary restrictions go to the person, Operations and exec, and Operations
 	const withExec = { ...d, events: [...d.events, exec] };
 	assert.ok(view(withExec, who('kmensah')).events.some(e => e.id === 'exec-only'));
 	assert.ok(!view(withExec, who('tlindq')).events.some(e => e.id === 'exec-only'));
-	// Anyone sets their own, and clears it.
+	// Anyone sets their own. An answer is mandatory, so an empty one changes nothing and None is how to have no restrictions.
 	const act = me => ({ d, me: who(me), uid: () => 'x', now: () => '2026-12-03T12:00:00.000Z' });
 	const set = ACTIONS.updateProfile(act('emarch'), { name: 'Elena Marchetti', year: 'Sophomore', course: '6-3', dietary: '  Vegan  ' });
 	assert.equal(set.people.find(p => p.id === 'emarch').dietary, 'Vegan');
 	const cleared = ACTIONS.updateProfile({ ...act('emarch'), d: set, me: set.people.find(p => p.id === 'emarch') }, { name: 'Elena Marchetti', year: 'Sophomore', course: '6-3', dietary: '' });
-	assert.equal(cleared.people.find(p => p.id === 'emarch').dietary, undefined);
+	assert.equal(cleared.people.find(p => p.id === 'emarch').dietary, 'Vegan');
 });
 
 test('thanks always carry the sender\'s name, older ones sent without stay so, and Atlas passes them on', async () => {
@@ -1803,7 +1803,7 @@ test('calendar invitations follow the session and who is on its project', () => 
 });
 
 test('dietary restrictions: any number of choices from the list, and anything else as written', async () => {
-	const { splitDietary, joinDietary, airtableChoices } = await import('../src/lib/portal/dietary.ts');
+	const { splitDietary, joinDietary, airtableChoices, fromPeople, tallyDietary } = await import('../src/lib/portal/dietary.ts');
 	// What people wrote on past forms fills the boxes where a part is exactly a choice.
 	assert.deepEqual(splitDietary('vegetarian, no eggs'), { choices: ['Vegetarian'], other: 'no eggs' });
 	assert.deepEqual(splitDietary('Halal; pescetarian; gluten free'), { choices: ['Pescatarian', 'Halal', 'Gluten-Free'], other: '' });
@@ -1815,7 +1815,18 @@ test('dietary restrictions: any number of choices from the list, and anything el
 	assert.equal(joinDietary(splitDietary(line).choices, splitDietary(line).other), line);
 	// MAIA People's field held one choice before it held several.
 	assert.deepEqual(airtableChoices('Vegan'), ['Vegan']);
-	assert.deepEqual(airtableChoices('None'), []);
+	assert.deepEqual(airtableChoices('None'), ['None']);
+	// None is an answer of its own, never beside a choice; an allergy can still be written with it.
+	assert.equal(joinDietary(['None'], ''), 'None');
+	assert.equal(joinDietary(['None', 'Vegan'], ''), 'Vegan');
+	assert.deepEqual(splitDietary('None, peanut allergy'), { choices: ['None'], other: 'peanut allergy' });
+	assert.deepEqual(splitDietary('None, Vegan').choices, ['Vegan']);
+	assert.deepEqual(tallyDietary([{ name: 'A', dietary: 'None' }]), { counts: [], notes: [] });
+	// None in MAIA People never takes away a restriction the portal holds.
+	assert.equal(fromPeople('None', 'Halal'), 'Halal');
+	assert.equal(fromPeople('None', null), 'None');
+	assert.equal(fromPeople('Vegan', 'None'), 'Vegan');
+	assert.equal(fromPeople('', 'Halal'), 'Halal');
 	assert.deepEqual(airtableChoices(['Halal', 'Kosher']), ['Halal', 'Kosher']);
 });
 

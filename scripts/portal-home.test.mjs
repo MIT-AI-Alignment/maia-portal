@@ -5,7 +5,7 @@ import { coming, dues, posterOf } from '../src/lib/portal/home.ts';
 import { QUESTIONS } from '../src/lib/portal/rounds/welcome-2027.ts';
 import { ROUNDS } from '../src/lib/portal/rounds.ts';
 import { merge, world } from '../src/lib/server/portal/worlds.ts';
-import { BIO_READ, TOPICS_PICKED, afterSetup, ending, roundAsked, roundLater, setupRound, setupSteps, stepsLeft } from '../src/lib/portal/setup.ts';
+import { BIO_READ, TOPICS_PICKED, afterSetup, ending, roundAsked, roundLater, setupRound, setupSteps, stepsCount, stepsLeft } from '../src/lib/portal/setup.ts';
 
 const d = seed();
 const someone = d.people.find(p => p.role === 'member');
@@ -98,6 +98,11 @@ test('whoever is still setting up answers the open forecasting round too, until 
 	assert.deepEqual(stepsLeft(setupSteps({ questions: QUESTIONS, forecasts: [] }, asked, [], false, false, open)).map(s => s.key), ['forecasts']);
 	assert.deepEqual(stepsLeft(setupSteps({ questions: QUESTIONS, forecasts: [] }, putOff, [], false, false, open)), []);
 	assert.equal(step(putOff).done, false);
+	// Putting it off leaves the count where it was; finishing it after all raises it.
+	const count = (person, forecasts = []) => stepsCount(setupSteps({ questions: QUESTIONS, forecasts }, person, [], false, false, open));
+	assert.deepEqual(count(asked), { done: 2, total: 3, later: 0 });
+	assert.deepEqual(count(putOff), { done: 2, total: 3, later: 1 });
+	assert.deepEqual(count(putOff, answers), { done: 3, total: 3, later: 0 });
 	assert.match(roundLater(ROUNDS[0]), /^[a-z]+:[\w-]{1,80}$/i);
 	assert.equal(setupRound({ questions: QUESTIONS, forecasts: [] }, someone, closed), undefined);
 	assert.match(roundAsked(ROUNDS[0]), /^[a-z]+:[\w-]{1,80}$/i);

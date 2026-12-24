@@ -226,15 +226,16 @@ export const ACTIONS = {
 		// Only an undergraduate has a graduation year beside their class; within a few years of it, or it is the class year.
 		const klass = Number(classOf(year));
 		const grad = Number(patch.gradYear === undefined ? me.gradYear : patch.gradYear);
+		// A bio, a course and an answer on dietary restrictions are mandatory: one sent empty leaves what is on file.
 		const next = {
 			name, year, gradYear: !klass ? undefined : Number.isInteger(grad) && Math.abs(grad - klass) <= 2 ? grad : klass,
 			gradTerm: !klass ? undefined : (patch.gradTerm === undefined ? me.gradTerm : patch.gradTerm) === 'December' ? 'December' as const : null,
-			course: patch.course === me.course ? me.course : courses.join(', '),
+			course: patch.course === me.course ? me.course : courses.join(', ') || me.course,
 			phone: patch.phone === undefined ? me.phone : text(patch.phone, 24).replace(/[^0-9+() -]/g, '') || undefined,
 			channelsOff: channelsOff(patch.channelsOff, me.channelsOff),
-			bio: patch.bio === undefined ? me.bio : text(typeof patch.bio === 'string' ? oneLine(patch.bio) : '', 500) || undefined,
+			bio: patch.bio === undefined ? me.bio : text(typeof patch.bio === 'string' ? oneLine(patch.bio) : '', 500) || me.bio,
 			interests: patch.interests === undefined ? me.interests : topicsIn(patch.interests),
-			dietary: patch.dietary === undefined ? me.dietary : text(patch.dietary, 200) || undefined,
+			dietary: patch.dietary === undefined ? me.dietary : text(patch.dietary, 200) || me.dietary,
 			contactEmail: patch.contactEmail === undefined ? me.contactEmail : address(patch.contactEmail),
 			inviteEmail: patch.inviteEmail === undefined ? me.inviteEmail : address(patch.inviteEmail)
 		};

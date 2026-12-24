@@ -28,7 +28,7 @@
 // --demote allows it. --terms changes only `terms` and leaves everything else as it is.
 import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
-import { airtableChoices, joinDietary } from '../src/lib/portal/dietary.ts';
+import { airtableChoices, fromPeople, joinDietary } from '../src/lib/portal/dietary.ts';
 import { gradTermOf, studiesOf } from '../src/lib/portal/studies.ts';
 import { oneRoleATerm, termName } from '../src/lib/portal/involvement.ts';
 import { memberTerm } from '../src/lib/portal/reviewCycle.ts';
@@ -179,7 +179,7 @@ for (const p of portal) {
 	matched.add(personId);
 	const f = record.get(personId);
 	const next = { alum: f.Standing === 'Alum' ? true : null };
-	const dietary = joinDietary(airtableChoices(f['Dietary Restrictions']), f['Other Dietary Restrictions'] ?? '');
+	const dietary = fromPeople(joinDietary(airtableChoices(f['Dietary Restrictions']), f['Other Dietary Restrictions'] ?? ''), p.dietary);
 	if (dietary) next.dietary = dietary;
 	const studies = studiesOf(f);
 	if (studies.year) Object.assign(next, studies, { gradTerm: gradTermOf(f) });
