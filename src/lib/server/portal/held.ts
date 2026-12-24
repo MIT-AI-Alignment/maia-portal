@@ -43,12 +43,15 @@ export function reader(copies?: Copies) {
 	async function check(tx: Sql, sources: Sources): Promise<Map<string, Rows>> {
 		const names = Object.keys(sources);
 		if (!names.length) return new Map();
+		const started = Date.now();
 		const now = new Map(await Promise.all(names.map(async name => [name, held.get(name) ?? (await begin(name))] as const)));
+		const copied = Date.now();
 		const stamps = names.map((name, index) => `select ${index} as n, ${stampSql(sources[name])} as s`).join(' union all ');
 		const differ = await tx.unsafe<{ n: number; s: string }[]>(
 			`select n, s from (${stamps}) y where s is distinct from ($1::text::jsonb ->> n)`,
 			[JSON.stringify(names.map(name => now.get(name)!.stamp))]
 		);
+		const stamped = Date.now();
 		const read: [string, number][] = [];
 		await Promise.all(differ.map(async ({ n, s: stamp }) => {
 			const name = names[n];
@@ -82,6 +85,8 @@ export function reader(copies?: Copies) {
 		}));
 		for (const [name, one] of now) held.set(name, one);
 		noteRead(read);
+		// Which step was slow, for the logs.
+		if (Date.now() - started > 400) console.log(`Portal tables took ${Date.now() - started} ms: shared copies ${copied - started}, stamps ${stamped - copied}, ${differ.length} changed ${Date.now() - stamped}`);
 		return new Map([...now].map(([name, one]) => [name, one.rows]));
 	}
 
