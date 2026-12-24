@@ -39,7 +39,7 @@ import { answered } from '../../portal/execNotes.ts';
 import { answeredWords } from '../../portal/atlasVoice.ts';
 import { settleNote } from './execNotes.ts';
 import { heartAs, showHearts } from './hearts.ts';
-import { heartButton, inSlack } from '../../portal/hearts.ts';
+import { EXAMPLE_HEART, heartButton, inSlack, turnedOver } from '../../portal/hearts.ts';
 import { can, isExample, notifiedBy, type Database, type Person } from '../../portal/model.ts';
 import { reminderEmail } from './reminderEmail.ts';
 import { hasPulse, latePulse, pulseNow } from '../../portal/pulse.ts';
@@ -298,6 +298,13 @@ async function heartPressed(press: Press, user: string, on: string) {
 	const say = async (text: string) => {
 		if (press.response_url) await fetch(press.response_url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ response_type: 'ephemeral', replace_original: false, text }), signal: AbortSignal.timeout(8000) }).catch(() => {});
 	};
+	const [channel, ts] = [press.container?.channel_id, press.container?.message_ts];
+	if (on === EXAMPLE_HEART) {
+		if (!channel || !ts || !press.message?.blocks) return;
+		const edited = await slack('chat.update', { channel, ts, text: press.message.text ?? '', blocks: JSON.stringify(turnedOver(press.message.blocks)) });
+		if (!edited.ok) console.error('Atlas could not turn over the example heart', edited.error);
+		return;
+	}
 	const me = await whose(user);
 	if (!me || isExample(me)) return say('Atlas could not find you in the MAIA portal.');
 	try {
@@ -309,7 +316,6 @@ async function heartPressed(press: Press, user: string, on: string) {
 		if (!(problem instanceof Refused)) console.error('Atlas could not add a heart', problem);
 		return say(problem instanceof Refused && problem.status === 409 ? problem.message : 'That did not work. Try it in the portal.');
 	}
-	const [channel, ts] = [press.container?.channel_id, press.container?.message_ts];
 	await showHearts(on, channel && ts && press.message?.blocks ? { channel, ts, text: press.message.text ?? '', blocks: press.message.blocks } : undefined);
 }
 

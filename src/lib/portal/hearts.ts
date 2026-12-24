@@ -30,6 +30,9 @@ export const heartButton = (on: string, count = 0, id = '0') => ({
 	type: 'button', text: { type: 'plain_text', text: label(on, count), emoji: true }, action_id: `heart:${id}`, value: on
 });
 
+/** The heart on an example of the message, sent to show what one looks like. No thank-you is behind it, so a press only turns the button over. */
+export const EXAMPLE_HEART = 'thanks:example';
+
 type Element = { action_id?: string; value?: string };
 type Block = { type: string } & Record<string, unknown>;
 const isHeart = (element: Element, on: string) => !!element.action_id?.startsWith('heart:') && element.value === on;
@@ -46,3 +49,8 @@ export const withHearts = <B extends Block>(blocks: B[], on: string, count: numb
 	if (!elements?.some(element => isHeart(element, on))) return block;
 	return { ...block, elements: elements.map(element => (isHeart(element, on) ? heartButton(on, count, element.action_id!.slice('heart:'.length)) : element)) };
 });
+/** The example's blocks with its heart the other way. */
+export const turnedOver = <B extends Block>(blocks: B[]): B[] => {
+	const on = blocks.flatMap(block => (block.elements as (Element & { text?: { text: string } })[] | undefined) ?? []).find(element => isHeart(element, EXAMPLE_HEART));
+	return withHearts(blocks, EXAMPLE_HEART, on?.text?.text.endsWith('Hearted') ? 0 : 1);
+};

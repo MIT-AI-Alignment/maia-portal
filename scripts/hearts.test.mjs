@@ -6,7 +6,7 @@ import { ACTIONS, ids } from '../src/lib/portal/actions.ts';
 import { reminders } from '../src/lib/portal/atlas.ts';
 import { feedbackMessage } from '../src/lib/portal/feedback.ts';
 import { checkedKey, notices } from '../src/lib/portal/notices.ts';
-import { hasHeart, withHearts } from '../src/lib/portal/hearts.ts';
+import { EXAMPLE_HEART, hasHeart, heartButton, turnedOver, withHearts } from '../src/lib/portal/hearts.ts';
 import { seed } from '../src/lib/portal/seed.ts';
 import { merge, world } from '../src/lib/server/portal/worlds.ts';
 import { view } from '../src/lib/server/portal/view.ts';
@@ -92,4 +92,13 @@ test('Atlas’s message about a thank-you says what its heart is for', () => {
 	assert.ok(due.every(r => r.personal) && reminders(all, new Date('2026-12-22T17:00:00Z')).every(r => !r.personal || r.kind === 'thanks'));
 	const early = heart(all, person(all.thanks[0].toId), `thanks:${all.thanks[0].id}`);
 	assert.equal(reminders(early, new Date('2026-12-22T17:00:00Z')).find(r => r.key === `thanks:${all.thanks[0].id}`).hearts, 1);
+});
+
+test('a press on an example of the message only turns its button over', () => {
+	const link = { type: 'button', action_id: 'open:0:0', text: { type: 'plain_text', text: 'See your appreciation' } };
+	const blocks = [{ type: 'section', text: { type: 'mrkdwn', text: 'Example' } }, { type: 'actions', elements: [heartButton(EXAMPLE_HEART), link] }];
+	const hearted = turnedOver(blocks);
+	assert.equal(hearted[1].elements[0].text.text, '💜 Hearted');
+	assert.deepEqual(hearted[1].elements[1], link);
+	assert.deepEqual(turnedOver(hearted), blocks);
 });
