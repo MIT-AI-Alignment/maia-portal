@@ -76,6 +76,9 @@ export function setupSteps(d: Pick<Database, 'questions' | 'forecasts'> & Partia
 /** The steps still holding someone on the setup page. */
 export const stepsLeft = (steps: Step[]) => steps.filter(step => !step.done && !step.optional);
 
+/** Forecasts come last: they open once nothing else is left, so whoever shows up among the forecasters has a photo and a bio. */
+export const roundOpens = (steps: Step[]) => stepsLeft(steps).every(step => step.key === 'forecasts');
+
 /** How far along someone is, from 0 to 1, for the bar over the steps: it is full exactly when nothing holds them any more. Every step has an equal part
  * of it, and `parts` says how much of a step still open is filled in. One put off counts as full, so the bar never goes back. */
 export function setupFilled(steps: Step[], parts: Record<string, number> = {}) {

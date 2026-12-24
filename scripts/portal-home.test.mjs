@@ -5,7 +5,7 @@ import { coming, dues, posterOf } from '../src/lib/portal/home.ts';
 import { QUESTIONS } from '../src/lib/portal/rounds/welcome-2027.ts';
 import { ROUNDS } from '../src/lib/portal/rounds.ts';
 import { merge, world } from '../src/lib/server/portal/worlds.ts';
-import { BIO_READ, PHOTO_ASKED, TOPICS_PICKED, aboutGaps, afterSetup, ending, roundAsked, roundLater, setupRound, setupSteps, setupFilled, stepsLeft, stillNew } from '../src/lib/portal/setup.ts';
+import { BIO_READ, PHOTO_ASKED, TOPICS_PICKED, aboutGaps, afterSetup, ending, roundAsked, roundLater, setupRound, setupSteps, roundOpens, setupFilled, stepsLeft, stillNew } from '../src/lib/portal/setup.ts';
 
 const d = seed();
 const someone = d.people.find(p => p.role === 'member');
@@ -120,6 +120,11 @@ test('whoever is still setting up answers the open forecasting round too, until 
 	assert.deepEqual(stepsLeft(setupSteps({ questions: QUESTIONS, forecasts: [] }, asked, [], false, false, open)).map(s => s.key), ['forecasts']);
 	assert.deepEqual(stepsLeft(setupSteps({ questions: QUESTIONS, forecasts: [] }, putOff, [], false, false, open)), []);
 	assert.equal(step(putOff).done, false);
+	// It opens last, once nothing else is left.
+	const opens = person => roundOpens(setupSteps({ questions: QUESTIONS, forecasts: [] }, person, [], false, false, open));
+	assert.equal(opens(asked), true);
+	assert.equal(opens({ ...asked, photo: undefined }), false);
+	assert.equal(opens({ ...asked, bio: '' }), false);
 	// The bar fills with each answer and each field, never goes back, and is full only when nothing holds them.
 	const bar = (person, forecasts = [], parts) => setupFilled(setupSteps({ questions: QUESTIONS, forecasts }, person, [], false, false, open), parts);
 	assert.equal(bar(asked), 0.5);

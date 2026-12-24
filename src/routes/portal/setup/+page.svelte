@@ -15,7 +15,7 @@
 	import { TOPICS, TOPIC_LIST, type Topic } from '$lib/portal/topics';
 	import { seesMeetings } from '$lib/portal/meetings';
 	import { ONBOARDING } from '$lib/portal/portalForms';
-	import { BIO_READ, PHOTO_ASKED, TOPICS_PICKED, afterSetup, ending, roundAsked, roundLater, settingUp, setupRound, setupSteps, setupFilled, stepsLeft, stillNew, type Step } from '$lib/portal/setup';
+	import { BIO_READ, PHOTO_ASKED, TOPICS_PICKED, afterSetup, ending, roundAsked, roundLater, settingUp, setupRound, setupSteps, roundOpens, setupFilled, stepsLeft, stillNew, type Step } from '$lib/portal/setup';
 	import { closing, progress } from '$lib/portal/rounds';
 	import Finished from './Finished.svelte';
 	import ExampleSlack from './ExampleSlack.svelte';
@@ -34,7 +34,10 @@
 	/** How much of About you is filled in, saved or not. */
 	let aboutFilled = 0;
 	$: filled = setupFilled(steps, { about: aboutFilled, forecasts: far ? far.done / far.total : 0 });
+	/** Forecasts wait for the other required steps. Whoever already answered them all can still change them. */
+	$: waits = !roundOpens(steps) && !steps.some(step => step.key === 'forecasts' && step.done);
 	let forecasting = false;
+	$: if (waits) forecasting = false;
 	// A link opened here: its row then asks whether it worked.
 	let opened = new Set<string>();
 	const open = (key: string) => (opened = new Set([...opened, key]));
@@ -244,9 +247,9 @@
 							{#if step.key === 'phone' && asks}<span class="p-small p-muted note">{WHY_PHONE}</span>{/if}
 							{#if step.key === 'topics' && asks && seesMeetings(person)}<span class="p-small p-muted note">We’ll message you the day before a member meeting on one of these.</span>{/if}
 							{#if !asks && step.key !== 'forecasts'}<span class="p-small answer" class:p-clamp={step.key === 'about'}>{answer(step, person)}</span>{/if}
-							{#if step.key === 'forecasts' && round && far}<span class="p-small p-muted note">{far.done} of {far.total} answered. {step.optional && !step.done ? 'You can finish them in the Forum.' : 'You can change your answers later in the Forum.'} This forecast set closes {closing(round)}.</span>{/if}</span>
+							{#if step.key === 'forecasts' && round && far}<span class="p-small p-muted note">{#if waits}Opens once the required steps above are done.{:else}{far.done} of {far.total} answered. {step.optional && !step.done ? 'You can finish them in the Forum.' : 'You can change your answers later in the Forum.'} This forecast set closes {closing(round)}.{/if}</span>{/if}</span>
 						{#if step.key === 'forecasts' && round}
-							{#if forecasting}<Forecasts {round} on:close={() => (forecasting = false)} on:later={later} />{:else}<span class="acts"><button type="button" class="p-btn small" class:primary={!step.done && !step.optional} on:click={() => (forecasting = true)}>{step.done ? 'Change' : step.action}</button>{#if !step.done && !step.optional}<button type="button" class="p-btn small" on:click={later}>I’ll finish later</button>{/if}</span>{/if}
+							{#if forecasting}<Forecasts {round} on:close={() => (forecasting = false)} on:later={later} />{:else}<span class="acts"><button type="button" class="p-btn small" class:primary={!step.done && !step.optional && !waits} disabled={waits} title={waits ? 'Finish the required steps above first' : undefined} on:click={() => (forecasting = true)}>{step.done ? 'Change' : step.action}</button>{#if !step.done && !step.optional && !waits}<button type="button" class="p-btn small" on:click={later}>I’ll finish later</button>{/if}</span>{/if}
 						{:else if !asks}
 							<span class="acts">
 								{#if ['about', 'phone', 'topics'].includes(step.key)}<button type="button" class="p-btn small" data-change aria-label="Change {step.title}" on:click={() => change(step.key)}>Change</button>
