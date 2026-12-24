@@ -107,6 +107,8 @@ export type Person = {
 	applied?: { at: string; status: 'pending' | 'approved' | 'declined' };
 	/** A few lines about themselves, shown in the directory. */
 	bio?: string;
+	/** The day they last wrote it (YYYY-MM-DD). Unset when that is not known. */
+	bioAt?: string | null;
 	/** Notices they dismissed (see notices.ts). */
 	dismissed?: string[];
 	/** Named responsibilities on top of the role, e.g. "Operations". */

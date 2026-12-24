@@ -227,13 +227,15 @@ export const ACTIONS = {
 		const klass = Number(classOf(year));
 		const grad = Number(patch.gradYear === undefined ? me.gradYear : patch.gradYear);
 		// A bio, a course and an answer on dietary restrictions are mandatory: one sent empty leaves what is on file.
+		const bio = patch.bio === undefined ? me.bio : text(typeof patch.bio === 'string' ? oneLine(patch.bio) : '', 500) || me.bio;
 		const next = {
 			name, year, gradYear: !klass ? undefined : Number.isInteger(grad) && Math.abs(grad - klass) <= 2 ? grad : klass,
 			gradTerm: !klass ? undefined : (patch.gradTerm === undefined ? me.gradTerm : patch.gradTerm) === 'December' ? 'December' as const : null,
 			course: patch.course === me.course ? me.course : courses.join(', ') || me.course,
 			phone: patch.phone === undefined ? me.phone : text(patch.phone, 24).replace(/[^0-9+() -]/g, '') || undefined,
 			channelsOff: channelsOff(patch.channelsOff, me.channelsOff),
-			bio: patch.bio === undefined ? me.bio : text(typeof patch.bio === 'string' ? oneLine(patch.bio) : '', 500) || me.bio,
+			// Saving the rest of the profile leaves the bio's day as it was.
+			bio, bioAt: bio === me.bio || bio === oneLine(me.bio ?? '') ? me.bioAt : dayKey(new Date()),
 			interests: patch.interests === undefined ? me.interests : topicsIn(patch.interests),
 			dietary: patch.dietary === undefined ? me.dietary : text(patch.dietary, 200) || me.dietary,
 			contactEmail: patch.contactEmail === undefined ? me.contactEmail : address(patch.contactEmail),

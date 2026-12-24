@@ -205,3 +205,13 @@ export const choose = (noteId: string, name: string, people: OnFile[], asker: st
 		button('Drop Note', 'note:drop', { value: JSON.stringify({ note: noteId, u: asker }) })
 	] }
 ];
+
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** A saved note as a profile shows it, before who wrote it and when: "Maya said Ada Okoro \"runs great aisf sessions\"" on
+ * Ada’s own profile is "Ada \"runs great AISF sessions\"". Who said it is left out only when it is the one who wrote the note. */
+export function noteLine(note: string, by: string, name: string): string {
+	const [first, about] = [by.split(' ')[0], name.split(' ')[0]];
+	const said = first ? note.trim().replace(new RegExp(`^(?:${escape(by)}|${escape(first)}) said (?:that )?`), '') : note.trim();
+	const own = said.replace(new RegExp(`^${escape(name)}(?=\\W|$)`), about).replace(/\baisf\b/gi, 'AISF').replace(/\bmaia\b/gi, 'MAIA').replace(/\.$/, '');
+	return own.charAt(0).toUpperCase() + own.slice(1);
+}
