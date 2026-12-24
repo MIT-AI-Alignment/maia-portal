@@ -12,9 +12,11 @@
 	import { attendanceHref } from '../attendanceNow';
 	import { deleteMeeting } from '../deleteMeeting';
 	import { editing } from '../eventEdit';
+	import { eventHistory } from '../eventHistory';
+	import { datesOf, entryOf } from '../pastEvents';
 	import FeedbackBox from './FeedbackBox.svelte';
 	import { takesComments } from '../feedback';
-	import { day, dayNumber, monthShort, placeName, time } from '../format';
+	import { day, dayKey, dayNumber, monthShort, placeName, time } from '../format';
 	import { AUDIENCE_LABEL } from '../schedule';
 
 	export let event: PortalEvent;
@@ -29,6 +31,8 @@
 	/** Offers the event's feedback under its details. `opened`: they start open and the row is scrolled to. */
 	export let comments = false;
 	export let opened = false;
+	/** From before the calendars this page came with: only shown, with no feedback and nothing to check in to. */
+	export let old = false;
 
 	$: past = (event.end ?? event.start) < new Date().toISOString();
 	$: going = !!$me && ($db.rsvps[event.id] ?? []).includes($me.id);
@@ -41,19 +45,22 @@
 	$: editable = !!$me && canEditEvent($db, $me, event);
 	$: host = rsvpHost(event.url);
 	// Organizers add photos of an event once it is over (Atlas reminds the ones who ran it).
-	$: photos = past && !!$me && can($me.role, 'organizerEvents') && takesPhotos(event) ? photoFolder(event) : '';
+	$: photos = past && !old && !!$me && can($me.role, 'organizerEvents') && takesPhotos(event) ? photoFolder(event) : '';
+	// One whose photos have a folder of their own opens that instead (pastEvents.ts).
+	$: entry = past ? entryOf(event.title, { day: dayKey(event.start) }) : undefined;
+	$: album = entry ? $eventHistory.photos[entry.id] : undefined;
 	// Whoever takes attendance here (the host, the project's people, organizers, exec, or an AISF session's
 	// facilitators) gets a Take attendance button beside the others, from an hour before it starts.
-	$: take = $me ? attendanceHref($db, $me, event) : '';
+	$: take = $me && !old ? attendanceHref($db, $me, event) : '';
 	let open = false;
-	$: talks = comments && takesComments(event);
+	$: talks = comments && !old && takesComments(event);
 	$: said = talks ? $db.feedback.filter(item => item.eventId === event.id).length : 0;
 	let talking = opened;
 	const reveal = (row: HTMLElement) => { if (opened) row.scrollIntoView({ block: 'center' }); };
 	$: start = time(event.start);
 	$: hours = event.source === 'updates' ? 'by midnight' : start ? start + (event.end ? '–' + time(event.end) : '') : 'All day';
 	$: details = [
-		lead === 'date' ? `${event.weekly ? 'Every ' : ''}${day(event.start).split(',')[0]} ${hours}` : event.end && start ? `until ${time(event.end)}` : '',
+		entry?.to ? datesOf(entry) : lead === 'date' ? `${event.weekly ? 'Every ' : ''}${day(event.start).split(',')[0]} ${hours}` : event.end && start ? `until ${time(event.end)}` : '',
 		placeName(event.location) || places,
 		event.audience !== 'everyone' && event.source !== 'aisf' ? AUDIENCE_LABEL[event.audience] : ''
 	].filter(Boolean);
@@ -84,9 +91,9 @@
 				{#each event.readings as item}<li class="p-cut">{#if item.url}<a class="lit" href={item.url} target="_blank" rel="noopener">{item.title}</a>{:else}{item.title}{/if}</li>{/each}
 			</ol>
 		{/if}
-		{#if photos || talks}<div class="p-small under">
+		{#if album || photos || talks}<div class="p-small under">
 			{#if talks}<button type="button" class="lit said" aria-expanded={talking} title="{said ? 'Read the feedback or add yours' : 'Leave feedback on this event'}" on:click={() => (talking = !talking)}><i class="fa-regular fa-comment" aria-hidden="true"></i>{said ? `Feedback (${said})` : 'Feedback'}</button>{/if}
-			{#if photos}<a class="lit" href={photos} target="_blank" rel="noopener" title="Opens the photo folder in MAIA’s drive. Make a folder with the event’s name and date, and put the photos in it.">Add photos</a>{/if}
+			{#if album}<a class="lit" href={album} target="_blank" rel="noopener">Photos</a>{:else if photos}<a class="lit" href={photos} target="_blank" rel="noopener" title="Opens the photo folder in MAIA’s drive. Make a folder with the event’s name and date, and put the photos in it.">Add photos</a>{/if}
 		</div>{/if}
 	</div>{/if}
 	{#if event.source === 'portal'}

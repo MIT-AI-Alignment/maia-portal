@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { forThem, longTerm, ownPast, standsAlone } from '../src/lib/portal/ownPast.ts';
+import { forThem, longTerm, ownPast } from '../src/lib/portal/ownPast.ts';
 import { pastLines } from '../src/lib/portal/applicantPast.ts';
 import { rank } from '../src/lib/portal/history.ts';
 
@@ -29,11 +29,6 @@ test('days come from attendance, newest first and once each', () => {
 	const at = day => ({ what: 'Organizer coworking', when: 'FA26', day });
 	const [line] = ownPast(past([row('Attended', 'Organizer Coworking', 'FA26')], [at('2026-09-21'), at('2026-09-28'), at('2026-09-21')]));
 	assert.deepEqual(line.days, ['2026-09-28', '2026-09-21']);
-});
-
-test('workshops, retreats and anything they ran stand alone; a talk or social goes under the term’s events', () => {
-	const line = (what, more = {}) => ({ what, term: 'Fall 2026', role: '', came: '', days: [], ...more });
-	assert.deepEqual([line('Workshop 1 (Oct 2-4)'), line('Organizer Retreat'), line('Movie Night', { role: 'Organizer' }), line('Movie Night')].map(standsAlone), [true, true, true, false]);
 });
 
 test('terms are named and ordered as on the page', () => {

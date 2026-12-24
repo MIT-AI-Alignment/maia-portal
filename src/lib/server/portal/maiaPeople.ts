@@ -1,5 +1,6 @@
 // Dietary restrictions, class year and graduation year live in MAIA People (Airtable), which is the ground truth for them.
-// How someone wants to be notified is set in the portal and copied to MAIA People's Notifications field.
+// How someone wants to be notified, and their phone number, are set in the portal and copied to MAIA People's
+// Notifications and Phone fields; nothing in those is read back.
 // A change made on the Account page is written there straight away; what the base holds is
 // brought into the portal at most every ten minutes, when someone opens it.
 //   PORTAL_PEOPLE_TOKEN  a personal access token that can read and write records in MAIA People
@@ -78,28 +79,35 @@ export async function pushProfile(personId: string, studies: boolean): Promise<v
 	}
 }
 
-/** Write how someone wants to be notified (the portal's Email and Slack boxes) to the "Notifications" field of their
- * MAIA People record, found by Kerberos or email. Kept apart from pushProfile so a refusal here can't stop the rest. */
-export async function pushNotifications(personId: string): Promise<void> {
+/** Write one kind of detail someone set in the portal to their MAIA People record, found by Kerberos or email. Each kind
+ * is kept apart from pushProfile and from the others, so a refusal of one can't stop the rest. */
+async function pushDetail(personId: string, what: string, fields: (person: { channelsOff: string[] | null; phone: string | null }) => Record<string, unknown>): Promise<void> {
 	if (!env.PORTAL_PEOPLE_TOKEN || isExample(personId)) return;
 	try {
-		const [person] = await sql()<{ id: string; email: string; channelsOff: string[] | null }[]>`select id, lower(email) as email, "channelsOff" from portal.people where id = ${personId}`;
+		const [person] = await sql()<{ id: string; email: string; channelsOff: string[] | null; phone: string | null }[]>`select id, lower(email) as email, "channelsOff", phone from portal.people where id = ${personId}`;
 		if (!person) return;
 		const match = await recordsOf(person);
 		if (match.length !== 1) {
-			console.error(`Notifications not written to MAIA People: ${match.length} records match ${person.id}`);
+			console.error(`${what} not written to MAIA People: ${match.length} records match ${person.id}`);
 			return;
 		}
-		const on = (Object.entries(CONTACT) as [Contact, string][]).filter(([channel]) => !person.channelsOff?.includes(channel)).map(([, label]) => label);
 		const response = await fetch(`${PEOPLE}/${match[0].id}`, {
 			method: 'PATCH', headers: headers(), signal: AbortSignal.timeout(15000),
-			body: JSON.stringify({ typecast: true, fields: { Notifications: on } })
+			body: JSON.stringify({ typecast: true, fields: fields(person) })
 		});
 		if (!response.ok) throw new Error(`Airtable responded ${response.status}`);
 	} catch (problem) {
-		console.error('Writing notifications to MAIA People failed', problem);
+		console.error(`${what} not written to MAIA People`, problem);
 	}
 }
+
+/** How someone wants to be notified (the portal's Email and Slack boxes), to the "Notifications" field. */
+export const pushNotifications = (personId: string) => pushDetail(personId, 'Notifications', person => ({
+	Notifications: (Object.entries(CONTACT) as [Contact, string][]).filter(([channel]) => !person.channelsOff?.includes(channel)).map(([, label]) => label)
+}));
+
+/** Someone's phone number, to the "Phone" field; one they removed is cleared there too. */
+export const pushPhone = (personId: string) => pushDetail(personId, 'Phone number', person => ({ Phone: person.phone || null }));
 
 const EVERY = 10 * 60 * 1000;
 let last = 0;
