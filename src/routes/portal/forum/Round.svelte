@@ -4,6 +4,7 @@
 	import { onMount } from 'svelte';
 	import { cubicOut } from 'svelte/easing';
 	import { tweened } from 'svelte/motion';
+	import Beside from '$lib/portal/components/Beside.svelte';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import Faces from '$lib/portal/components/Faces.svelte';
 	import FeedbackBox from '$lib/portal/components/FeedbackBox.svelte';
@@ -132,7 +133,7 @@
 	</div>
 
 	{#if !ranked}
-		<div class="p-stack side">
+		<Beside>
 			<section class="p-card">
 				<div class="p-pad">
 					<p class="tally"><strong class="p-num">{answered}</strong> of {asked.length} answered</p>
@@ -153,7 +154,7 @@
 				<header><h2>Scoring details</h2><button title="Show or hide the scoring rules" type="button" class="p-link p-small" aria-expanded={explain} on:click={() => (explain = !explain)}>{explain ? 'Hide' : 'Show'}</button></header>
 				{#if explain}<div class="p-pad"><Scoring /></div>{/if}
 			</section>
-		</div>
+		</Beside>
 	{/if}
 </div>
 
@@ -170,7 +171,6 @@
 	.typed { display: inline-flex; align-items: center; gap: 4px; }
 	.typed .p-input { width: 90px; min-height: 0; height: 26px; }
 
-	.side { position: sticky; top: 24px; max-height: calc(100vh - 48px); overflow-y: auto; }
 	.tally { margin: 0; }
 	.tally strong { font-size: 28px; font-weight: 600; letter-spacing: -0.03em; margin-right: 4px; }
 	.steps { display: flex; gap: 4px; margin: 10px 0; }
@@ -197,7 +197,6 @@
 	.total i { position: absolute; top: 0; height: 100%; min-width: 2px; border-radius: 2px; background: var(--maia-accent); }
 	.total i.lost { background: var(--p-bad); }
 	@media (min-width: 1100px) { .after .questions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; } .after .talk { grid-column: 1 / -1; } }
-	@media (max-width: 900px) { .side { position: static; grid-row: 1; max-height: none; } }
 	@media (max-width: 640px) {
 		li { grid-template-columns: 20px auto minmax(0, 1fr) auto; gap: 6px 10px; padding: 9px 12px; }
 		.total { grid-column: 1 / -1; grid-row: 2; }
