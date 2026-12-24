@@ -18,8 +18,8 @@ export const EMPTY: Database = {
 	projects: [], rounds: [], meetings: [], feedback: [], features: []
 };
 
-/** `looking`: an exec signed in as themselves is using View as. */
-export function view(all: Database, me: Person, looking = false): Database {
+/** `looking`: an exec signed in as themselves is using View as. `asking`: Atlas is looking something up for them, on the server. */
+export function view(all: Database, me: Person, looking = false, asking = false): Database {
 	// Real accounts and example accounts never see each other's records (worlds.ts), but an exec keeps the real
 	// member meetings, and the profile of whoever curated a forecast set, when they switch to an example account.
 	const d = world(all, isExample(me.id));
@@ -68,10 +68,13 @@ export function view(all: Database, me: Person, looking = false): Database {
 			}
 			// Whoever is not sent projects still has the ones they were on in their own history, by name.
 			if (p.id === me.id && !insider(me)) return { ...p, wasOn: ownProjects(d, me).map(({ log: _log, live: _live, ...line }) => line) };
-			if (p.id === me.id || exec) return p;
-			// Notification settings and the topics someone picked are for the person and exec, and an earlier membership outcome for exec; a phone number, for organizers too; what someone cannot eat, for Operations too.
-			const { card: _card, phone, channelsOff: _channelsOff, dismissed: _dismissed, inviteEmail: _invite, applied: _applied, interests: _interests, dietary, ...open } = p;
-			const kept = { ...open, ...(operations && dietary ? { dietary } : {}), ...(organizer && phone ? { phone } : {}) };
+			if (p.id === me.id) return p;
+			// No page shows anyone else's phone number, so none is sent to a browser. Exec and active organizers can ask Atlas for one, in a direct message.
+			const phone = asking && insider(me) ? p.phone : undefined;
+			if (exec) return { ...p, phone };
+			// Notification settings and the topics someone picked are for the person and exec, and an earlier membership outcome for exec; what someone cannot eat, for Operations too.
+			const { card: _card, phone: _phone, channelsOff: _channelsOff, dismissed: _dismissed, inviteEmail: _invite, applied: _applied, interests: _interests, dietary, ...open } = p;
+			const kept = { ...open, ...(operations && dietary ? { dietary } : {}), ...(phone ? { phone } : {}) };
 			// How someone attended in earlier terms goes, like the register, to them and to organizers.
 			const rest = organizer || !kept.history ? kept : { ...kept, history: kept.history.map(({ status: _status, sessions: _sessions, weeks: _weeks, ...line }) => line) };
 			return member || facilitators.has(p.id) ? rest : { ...rest, email: '', contactEmail: undefined, year: '', gradYear: undefined, gradTerm: undefined, course: '' };

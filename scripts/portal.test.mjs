@@ -955,13 +955,16 @@ test('profile: a phone number is optional, and email and Slack are each on until
 	assert.deepEqual(mine(ACTIONS.updateProfile(ctx(cleared, d), { ...patch, channelsOff: ['email', 'slack'] })).channelsOff, ['slack']);
 });
 
-test('a phone number goes to the person, organizers and exec, and nobody else', () => {
+test('a phone number is sent only to the person it belongs to, and Atlas can look it up for exec and active organizers', () => {
 	const target = { ...as('member'), phone: '(617) 555-0100', channelsOff: ['email'] };
 	const d = { ...world, people: world.people.map(p => (p.id === target.id ? target : p)) };
 	const sent = viewer => view(d, viewer).people.find(p => p.id === target.id);
 	const other = role => d.people.find(p => p.role === role && p.id !== target.id);
-	for (const viewer of [target, other('organizer'), other('exec')]) assert.equal(sent(viewer).phone, target.phone);
-	for (const role of ['member', 'fellow']) assert.equal(sent(other(role)).phone, undefined);
+	assert.equal(sent(target).phone, target.phone);
+	for (const role of ['exec', 'organizer', 'member', 'fellow']) assert.equal(sent(other(role)).phone, undefined);
+	const asked = viewer => view(d, viewer, false, true).people.find(p => p.id === target.id).phone;
+	for (const role of ['exec', 'organizer']) assert.equal(asked(other(role)), target.phone);
+	for (const viewer of [other('member'), other('fellow'), { ...other('organizer'), active: false }]) assert.equal(asked(viewer), undefined);
 	assert.equal(sent(other('organizer')).channelsOff, undefined);
 });
 

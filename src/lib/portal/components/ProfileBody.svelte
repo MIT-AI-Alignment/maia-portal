@@ -26,10 +26,7 @@
 	// When they last opened the portal: sent to exec only.
 	$: seen = ($page.data.portal as { lastSeen?: Record<string, string> } | null)?.lastSeen;
 	$: leads = can($me?.role, 'register') ? $db.projects.filter(p => p.status === 'active' && p.leadIds.includes(person.id)) : [];
-	// Phone numbers are sent to organizers and exec only, and left off the cards opened in Community.
-	$: community = /^\/portal\/(people|meet)\//.test($page.url.pathname);
 	$: roles = roleLine($db, person);
-	$: phone = !community && can($me?.role, 'register') ? person.phone : undefined;
 </script>
 
 <div class="head">
@@ -51,7 +48,6 @@
 	{#if roles.length}<div><dt>Roles</dt><dd><ul class="past">{#each roles as item}<li>{item.what}{#if item.when}{' '}<span class="p-muted">{item.when}</span>{/if}</li>{/each}</ul></dd></div>{/if}
 	{#if counted}<div><dt>Meetings</dt><dd class="p-{month.met ? 'ok' : month.behind ? 'warn' : 'muted'}">{month.attended} of {MEETINGS_PER_MONTH} this month</dd></div>{/if}
 	{#if person.email}<div><dt>Email</dt><dd><a class="mail" href="mailto:{person.email}">{person.email}</a></dd></div>{/if}
-	{#if phone}<div><dt>Phone</dt><dd><a class="mail" href="tel:{phone.replace(/[^0-9+]/g, '')}">{phone}</a></dd></div>{/if}
 	{#if seen && hover}<div><dt>Last login</dt><dd>{seen[person.id] ? ago(seen[person.id]) : 'Never'}</dd></div>{/if}
 </dl>
 {#if $me && !hover}

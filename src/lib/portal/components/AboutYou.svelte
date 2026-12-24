@@ -5,7 +5,7 @@
 	import { COURSES, YEARS, optionsWith, picksFrom, settleMajors } from '../courses';
 	import { DIETARY, NO_DIET, joinDietary, splitDietary } from '../dietary';
 	import { featureOn } from '../features';
-	import { oneLine } from '../format';
+	import { oneLine, shortDay } from '../format';
 	import { seesMeetings } from '../meetings';
 	import { BIO, written } from '../profileFields';
 	import { db, me, updateProfile } from '../store';
@@ -115,7 +115,7 @@
 		</div>
 	</div>
 	<label class="p-field"><span>Allergies or dietary preferences <span class="p-muted">(optional)</span></span><input class="p-input" type="text" bind:value={profile.dietOther} on:input={() => (saved = false)} maxlength="180" /></label>
-	<label class="p-field"><span>Bio</span>
+	<label class="p-field"><span>Bio{#if person.bio && person.bioAt}{' '}<span class="p-muted">(updated {shortDay(person.bioAt)})</span>{/if}</span>
 		{#if setup}<small class="p-small p-muted">{BIO}{person.bio ? ' You can keep the bio we have for you or write a new one.' : ''}</small>{/if}
 		<textarea class="p-input" rows="4" bind:value={profile.bio} on:keydown={event => event.key === 'Enter' && event.preventDefault()} on:input={() => { profile.bio = profile.bio.replace(/\s*\n\s*/g, ' '); saved = false; }} maxlength="500" placeholder={setup ? '' : BIO} required></textarea></label>
 	<div class="save">

@@ -280,7 +280,7 @@ test('what is personal stays in a direct message, and what is for exec stays wit
 	const someone = { ...all.people.find(p => p.role === 'member'), name: 'Quill Testcase', phone: '617-555-0100', dietary: 'Halal', card: 'requested' };
 	const db = { ...all, people: [...all.people.filter(p => p.id !== someone.id), someone], thanks: [{ id: 't', toId: exec.id, fromId: someone.id, text: 'SECRET THANKS', at: '2026-11-01' }] };
 	const extra = { seen: { [someone.id]: '2026-11-20T12:00:00Z' } };
-	const look = (who, channel, what, name) => { const scope = scopeOf(db, who, channel); return lookUp(narrow(view(db, who), who, scope), who, scope, { what, name }, ORIGIN, now, who.role === 'exec' ? extra : undefined); };
+	const look = (who, channel, what, name) => { const scope = scopeOf(db, who, channel); return lookUp(narrow(view(db, who, false, true), who, scope), who, scope, { what, name }, ORIGIN, now, who.role === 'exec' ? extra : undefined); };
 	assert.match(look(exec, DM, 'people', 'Quill'), /617-555-0100[\s\S]*Halal[\s\S]*November 20/);
 	assert.doesNotMatch(look(exec, EXEC, 'people', 'Quill'), /617-555|Halal|Requested/);
 	assert.doesNotMatch(look(facilitator, DM, 'people', 'Quill'), /Halal|Requested|Last on the portal/);

@@ -195,7 +195,7 @@ export function profile({ d, person, scope, now, extra }: Ask, p: Person): strin
 	const prompt = extra?.promptness?.[p.id];
 	return [
 		line,
-		...(p.bio ? [`Bio: ${cut(p.bio.replace(/\s+/g, ' '), 500)}`] : []),
+		...(p.bio ? [`Bio${p.bioAt ? ` (updated ${longDay(p.bioAt)})` : ''}: ${cut(p.bio.replace(/\s+/g, ' '), 500)}`] : []),
 		`Involvement: ${involvement(d, p).map(item => `${item.what}${item.when ? ` (${item.when})` : ''}`).join('; ') || 'none on record'}.`,
 		...(leads.length ? [`Leads: ${leads.map(one => one.name).join(', ')}.`] : []), ...(helps.length ? [`Contributes to: ${helps.map(one => one.name).join(', ')}.`] : []),
 		...(weeks.length ? [`AISF this term, cohort ${p.cohortId}: came to ${came} of ${weeks.length} weeks.`] : []),

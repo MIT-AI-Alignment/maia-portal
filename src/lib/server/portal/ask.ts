@@ -542,7 +542,7 @@ async function respond(event: SlackEvent, react: (name: string, add?: boolean) =
 	const unsure = following || (execRoom && event.type === 'message');
 	if (!unsure) eyes.open();
 	const scouting = !!person && can(person.role, 'approvals') && (scope.kind === 'exec' || scope.kind === 'own') && notesReady();
-	const mine = all && person ? view(all, person) : undefined;
+	const mine = all && person ? view(all, person, false, true) : undefined;
 	// The events on MAIA's Google calendars, which the portal shows beside its own.
 	const { calendar } = person ? await calendarsFor(fetch, person.role, true) : { calendar: [] };
 	const full = mine && { ...mine, events: [...mine.events, ...calendar.filter(event => !mine.events.some(one => one.id === event.id))] };

@@ -10,7 +10,7 @@
 	const ORDER: Standing[] = ['active', 'inactive', 'alum'];
 	const stand = (id: string, to: unknown) => setStanding(id, to as Standing);
 	import { involvement } from '$lib/portal/history';
-	import { oneLine } from '$lib/portal/format';
+	import { oneLine, shortDay } from '$lib/portal/format';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import RoleTag from '$lib/portal/components/RoleTag.svelte';
 	import { goto } from '$app/navigation';
@@ -132,7 +132,10 @@
 								</div>
 							</div>
 							{#if p.titles?.length}<p class="titles p-small">{p.titles.join(', ')}</p>{/if}
-							{#if p.bio}<p class="bio p-small">{oneLine(p.bio)}</p>{/if}
+							{#if p.bio}
+								<p class="bio p-small">{oneLine(p.bio)}</p>
+								{#if p.bioAt}<p class="titles p-small p-muted">Bio updated {shortDay(p.bioAt)}</p>{/if}
+							{/if}
 							<div class="foot">
 								{#if editing && canEdit && p.id !== person.id}
 									<span class="set"><Select small value={p.role} options={ROLE_OPTIONS} label="Role for {p.name}" on:change={event => change(p.id, event.detail)} />
@@ -150,9 +153,9 @@
 			{:else}
 			<div class="p-table-wrap">
 				<table class="p-table text list" class:editing>
-					<colgroup><col class="c-name" /><col class="c-year" /><col class="c-major" /><col /></colgroup>
+					<colgroup><col class="c-name" /><col class="c-year" /><col class="c-major" /><col /><col class="c-written" /></colgroup>
 					<thead>
-						<tr><th>Name</th><th>Class</th><th>Major</th><th>Bio</th></tr>
+						<tr><th>Name</th><th>Class</th><th>Major</th><th>Bio</th><th class="written">Bio updated</th></tr>
 					</thead>
 					<tbody>
 						{#each rows.slice(0, shown) as p (p.id)}
@@ -172,6 +175,7 @@
 								<td class="cut" title={studiesLine(p)}>{yearLabel(p.year)}</td>
 								<td class="cut" title={p.course}>{majorLabel(p.course)}</td>
 								<td class="cut p-muted" title={oneLine(p.bio ?? '')}>{oneLine(p.bio ?? '')}</td>
+								<td class="cut written p-muted">{p.bio && p.bioAt ? shortDay(p.bioAt) : ''}</td>
 							</tr>
 						{/each}
 					</tbody>
@@ -198,10 +202,11 @@
 	.tools input { width: 240px; }
 	/* One line per person. Columns hold their width; long text is cut with an ellipsis and the card has the rest. */
 	.list { table-layout: fixed; }
-	.c-name { width: 36%; }
-	.c-year { width: 170px; }
-	.c-major { width: 140px; }
-	.editing .c-name { width: 44%; }
+	.c-name { width: 260px; }
+	.c-year { width: 120px; }
+	.c-major { width: 100px; }
+	.c-written { width: 112px; }
+	.editing .c-name { width: 360px; }
 	.who :global(.p-tag), .who .set { flex: none; }
 	.list :is(th, td) { text-align: left; }
 	.list td { padding-top: 6px; padding-bottom: 6px; }
@@ -211,6 +216,11 @@
 	/* Affiliates and alums look like everyone else; only their role tag is grey. */
 	.unlock { color: var(--p-bad); border-color: color-mix(in srgb, var(--p-bad) 45%, transparent); }
 	.p-error { margin: 0 0 12px; }
+	/* Where the table is narrow, the bio keeps the room; the day it was updated is on the person's card. */
+	@media (max-width: 1100px) {
+		.c-written, .written { display: none; }
+		.c-name { width: 240px; }
+	}
 	/* On a phone the table keeps the name and the role; year, major and bio are on the person's card. */
 	@media (max-width: 640px) {
 		.list col:not(.c-name), .list :is(th, td):not(:first-child) { display: none; }
