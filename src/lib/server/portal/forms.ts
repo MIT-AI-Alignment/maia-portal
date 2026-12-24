@@ -4,7 +4,8 @@
 //                       (PORTAL_REVIEW_TOKEN, then PORTAL_PEOPLE_TOKEN, are tried when it is unset)
 import { env } from '$env/dynamic/private';
 import { ROLES, type Person } from '$lib/portal/model';
-import { FILES_MOST, PORTAL_FORMS, asked, money, ticked, type Answers } from '$lib/portal/portalForms';
+import { EMAIL_CHANGE, FILES_MOST, PORTAL_FORMS, asked, money, ticked, type Answers } from '$lib/portal/portalForms';
+import { sql } from './db';
 import { maiaIdOf } from './maiaPeople';
 
 const BASE = 'app1M6JuPzwIFSo00';
@@ -26,6 +27,14 @@ const theirs = (column: string) => async (answers: Answers) => {
 	const id = await idOf(answers.email);
 	return id ? { [column]: id } : {};
 };
+/** Whose account signs in with the address someone wants, when it is not their own. Only the row says so: the person asking is not told. */
+async function usedBy(answers: Answers, from: Sender | null) {
+	const address = answers.newEmail?.trim().toLowerCase();
+	if (!ticked(answers.request).includes(EMAIL_CHANGE) || !address) return {};
+	const said = await sql()<{ id: string; name: string }[]>`select id, name from portal.people where lower(email) = ${address} and id <> ${from?.id ?? ''}`
+		.then(rows => rows.map(row => `${row.name} (${row.id})`).join(', '), problem => (console.error('Looking up a new email failed', problem), 'Could not check'));
+	return said ? { fldVDkaSHXwNzY5To: said } : {};
+}
 // Field ids, so a renamed column keeps working.
 const TABLES: Record<string, Table> = {
 	reimbursement: {
@@ -81,7 +90,8 @@ const TABLES: Record<string, Table> = {
 	support: {
 		table: 'tblLe6zTPDwPW3oS1', name: 'fldUpwhNBa4k4bC17', email: 'fldK7QQshPDBQDzhI', preset: { fld8BkYU04H47N0BN: 'New' },
 		// Airtable refuses a row with a choice the request column doesn't have: add it there first.
-		fields: { request: 'fld8j9ZblwaPEhzod', details: 'fldsZjdc2cjhFkizQ', screenshot: 'fld6L8scwi0oj4Bdj' }
+		fields: { request: 'fld8j9ZblwaPEhzod', newEmail: 'fldB6nkPYqsJdlxAq', details: 'fldsZjdc2cjhFkizQ', screenshot: 'fld6L8scwi0oj4Bdj' },
+		worked: usedBy
 	}
 };
 

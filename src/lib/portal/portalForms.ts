@@ -27,6 +27,8 @@ export type FormField = {
 	from?: string;
 	/** Not needed once one of these other questions is answered. */
 	or?: string[];
+	/** Can be left out, given the other answers. */
+	spare?: (answers: Answers) => boolean;
 	/** Offers MAIA's live projects by name, in a dropdown that takes several (`withProjects`). */
 	projects?: boolean;
 	/** A heading above it, where a long form starts a new part. */
@@ -49,10 +51,13 @@ export type Answers = Record<string, string>;
 /** What was ticked in a `checks` answer. */
 export const ticked = (answer = '') => answer.split('\n').filter(Boolean);
 
+/** The topic picked already for someone who comes from their sign-in address on Account. */
+export const EMAIL_CHANGE = 'Account email change';
 /** What someone can ask Portal support for. The choices of the column in Airtable, spelled as they are there. */
 export const SUPPORT_TOPICS = [
-	'Wrong account information', 'Missing account information', 'Portal bug report', 'Account email change', 'Portal feature request/suggestion', 'Something else'
+	'Wrong/missing account information', 'Portal bug report', EMAIL_CHANGE, 'Portal feature request', 'Something else'
 ];
+const changesEmail = (answers: Answers) => ticked(answers.request).includes(EMAIL_CHANGE);
 
 // The spring check-in asks the rest only of members who are staying.
 export const STAYING = ['Yes', 'Taking the semester off', 'Leaving MAIA'];
@@ -202,7 +207,9 @@ export const PORTAL_FORMS: Record<string, PortalForm> = {
 			{ id: 'name', label: 'Name', type: 'line', guest: true, half: true },
 			{ id: 'email', label: 'Email', type: 'email', guest: true, half: true },
 			{ id: 'request', label: 'What you need help with', type: 'checks', options: SUPPORT_TOPICS },
-			{ id: 'details', label: 'Details', type: 'text' },
+			{ id: 'newEmail', label: 'New sign-in email', type: 'email', when: changesEmail },
+			// The new address says it all when that is the only thing asked for.
+			{ id: 'details', label: 'Details', type: 'text', spare: answers => answers.request === EMAIL_CHANGE },
 			{ id: 'screenshot', label: 'Screenshots', type: 'files', optional: true, recommended: true }
 		]
 	}
@@ -246,7 +253,7 @@ export function money(text: string): number | null {
 const realDate = (text: string) => /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(text)) && new Date(text).toISOString().startsWith(text);
 
 /** Whether a question has to be answered, given the other answers. */
-export const needed = (field: FormField, answers: Answers) => !field.optional && !field.or?.some(other => answers[other]?.trim());
+export const needed = (field: FormField, answers: Answers) => !field.optional && !field.spare?.(answers) && !field.or?.some(other => answers[other]?.trim());
 /** What `problems` says of a question left out. The page shows it as red, with no words. */
 export const MISSING = 'Missing';
 

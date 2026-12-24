@@ -1724,7 +1724,7 @@ test('promptness: the mean of answering and arriving on time, out of 100', async
 	assert.equal(promptness(asks.slice(0, 2), undefined).score, null);
 });
 
-const { PORTAL_FORMS, asked, fileType, mayFill, money, problems } = await import('../src/lib/portal/portalForms.ts');
+const { EMAIL_CHANGE, PORTAL_FORMS, SUPPORT_TOPICS, asked, fileType, mayFill, money, problems } = await import('../src/lib/portal/portalForms.ts');
 test('an amount of money is read as people type it', () => {
 	assert.deepEqual(['42.50', '$1,234.5', '.75', ' 12 '].map(money), [42.5, 1234.5, 0.75, 12]);
 	assert.deepEqual(['', '0', '-4', '1,23', '4.999', 'ten', '$', '€20', '100000'].map(money), Array(9).fill(null));
@@ -1765,8 +1765,13 @@ test('questions follow the answers before them, and dates and ticks are checked'
 	assert.ok(!ids(compute, { access: 'Claude API', cost: '1,000' }).some(id => ['key', 'credit'].includes(id)));
 	assert.ok(['key', 'credit'].every(id => ids(compute, { access: 'Claude API\nRunPod GPUs', cost: '1,000.50' }).includes(id)));
 	assert.ok(!ids(support, {}).includes('email') && ids(support, {}, true).includes('email'));
-	// Whatever is picked, the same questions follow.
-	for (const request of support.fields.find(field => field.id === 'request').options) assert.deepEqual(ids(support, { request }), ['request', 'details', 'screenshot']);
+	// A new sign-in address is asked for with that topic only, and is then enough without details.
+	for (const request of SUPPORT_TOPICS) assert.equal(ids(support, { request }).includes('newEmail'), request === EMAIL_CHANGE);
+	const left = answers => Object.keys(problems(support, answers, '2026-12-16'));
+	assert.deepEqual(left({ request: EMAIL_CHANGE }), ['newEmail']);
+	assert.deepEqual(left({ request: EMAIL_CHANGE, newEmail: 'nope' }), ['newEmail']);
+	assert.deepEqual(left({ request: EMAIL_CHANGE, newEmail: 'a@example.com' }), []);
+	assert.deepEqual(left({ request: `Portal bug report\n${EMAIL_CHANGE}`, newEmail: 'a@example.com' }), ['details']);
 	assert.ok(problems(support, { request: 'Something is broken' }, '2026-12-16').request);
 	const wrong = (form, answers, ...rest) => problems(form, answers, '2026-12-16', ...rest);
 	assert.ok(wrong(travel, { start: '2026-12-15' }).start && !wrong(travel, { start: '2026-12-15' }, false, '2026-12-15').start);
