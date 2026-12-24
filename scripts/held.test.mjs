@@ -130,6 +130,21 @@ test('a new server starts from the shared copy, and an old copy is brought up to
 	assert.ok(sent <= 4, `${sent} rows sent`);
 });
 
+test('copies fetched ahead are used, once each, and a table without one is read in full', withDatabase, async () => {
+	const cache = fakeCache();
+	await reader(sharedCopies('secret', cache))(sql, sources, false);
+	await saved(cache, 'items');
+	let asked = 0;
+	const read = reader(sharedCopies('secret', { ...cache, get: async key => (asked++, cache.get(key)) }));
+	read.prepare(['items', 'empty', 'not there']);
+	sent = 0;
+	const [rows] = await Promise.all([read(counting(sql), sources, false), read(sql, sources, false)]);
+	assert.deepEqual(list(rows), await plain(sql));
+	assert.ok(sent <= 1, `${sent} rows sent`);
+	read.prepare(['items', 'empty']);
+	assert.equal(asked, 3);
+});
+
 test('a source that is not a table is read again only when it changes', withDatabase, async () => {
 	const read = reader(), ids = { ids: '(select id, 0 as _seq from held_test.items)' };
 	const count = async () => { sent = 0; const rows = await read(counting(sql), ids, false); return [rows.get('ids').size, sent]; };

@@ -28,9 +28,9 @@ export function sql(): postgres.Sql {
 const quote = (name: string) => `"${name.replace(/"/g, '""')}"`;
 
 let reading: ReturnType<typeof reader> | undefined;
+const tables = () => (reading ??= reader(onVercel() ? sharedCopies(env.PORTAL_DATABASE_URL!) : undefined));
 function read(tx: Sql, sources: Record<string, string>) {
-	reading ??= reader(onVercel() ? sharedCopies(env.PORTAL_DATABASE_URL!) : undefined);
-	return reading(tx, sources, tx !== client);
+	return tables()(tx, sources, tx !== client);
 }
 /** The rows in order, read from JSON afresh each time: what one request does to its copy never reaches another's. */
 const parsed = <T>(rows: Rows, newestFirst = false): T[] => {
@@ -39,6 +39,8 @@ const parsed = <T>(rows: Rows, newestFirst = false): T[] => {
 };
 
 export async function load(tx: Sql): Promise<Database> {
+	// A new server fetches the shared copies while it is still connecting to the database.
+	tables().prepare(NAMES);
 	const known = await tableColumns(tx);
 	// Code can reach a deployment before its migration has run. A list still to be made reads as empty and a map is left out,
 	// so the portal stays up; Heart.svelte is not shown until `hearts` is there.

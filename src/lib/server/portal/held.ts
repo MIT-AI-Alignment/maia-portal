@@ -36,8 +36,12 @@ export function reader(copies?: Copies) {
 	const held = new Map<string, Held>();
 	let starting: Promise<unknown> | undefined;
 
-	async function begin(name: string): Promise<Held> {
-		return { rows: new Map(), stamp: '', ...(await copies?.get(name)), unsaved: 0 };
+	// The shared copies being fetched, each once however many requests arrive together.
+	const begun = new Map<string, Promise<Held>>();
+	function begin(name: string): Promise<Held> {
+		let one = begun.get(name);
+		if (!one) begun.set(name, (one = (async () => ({ rows: new Map(), stamp: '', ...(await copies?.get(name)), unsaved: 0 }))()));
+		return one;
 	}
 
 	async function check(tx: Sql, sources: Sources): Promise<Map<string, Rows>> {
@@ -83,7 +87,10 @@ export function reader(copies?: Copies) {
 			now.set(name, after);
 			read.push([name, got]);
 		}));
-		for (const [name, one] of now) held.set(name, one);
+		for (const [name, one] of now) {
+			held.set(name, one);
+			begun.delete(name);
+		}
 		noteRead(read);
 		// Which step was slow, for the logs.
 		if (Date.now() - started > 400) console.log(`Portal tables took ${Date.now() - started} ms: shared copies ${copied - started}, stamps ${stamped - copied}, ${differ.length} changed ${Date.now() - stamped}`);
@@ -91,7 +98,7 @@ export function reader(copies?: Copies) {
 	}
 
 	/** Each source's rows as they are now. `inside` says the caller is in a transaction. */
-	return async function read(tx: Sql, sources: Sources, inside: boolean): Promise<Map<string, Rows>> {
+	async function read(tx: Sql, sources: Sources, inside: boolean): Promise<Map<string, Rows>> {
 		// Requests that reach a new server together share its first full read. One inside a transaction never waits: it
 		// holds a connection that the read it would wait for may need.
 		if (!inside && starting) await starting.catch(() => {});
@@ -101,7 +108,10 @@ export function reader(copies?: Copies) {
 			try { return await first; } finally { if (starting === first) starting = undefined; }
 		}
 		return check(tx, sources);
-	};
+	}
+	/** Starts fetching the shared copies a new server lacks, for a `read` that has something to wait for first. */
+	const prepare = (names: string[]) => names.forEach(name => held.has(name) || begin(name).catch(() => {}));
+	return Object.assign(read, { prepare });
 }
 
 /** Large reads, for the logs: which tables, in KB. Never the contents. */

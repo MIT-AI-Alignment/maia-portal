@@ -123,7 +123,7 @@
 
 /* Type */
 .portal h1 { font-size: 22px; font-weight: 650; letter-spacing: -0.02em; margin: 0; }
-.portal h2 { font-size: 15px; font-weight: 650; margin: 0; }
+.portal h2 { font-size: 15px; line-height: 1.534; /* 23px, a whole number */ font-weight: 650; margin: 0; }
 .portal h3 { font-size: 14px; font-weight: 650; margin: 0; }
 .portal .p-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
 .portal .p-head p { margin: 4px 0 0; }
@@ -183,7 +183,7 @@
 .portal .p-seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; padding: 2px; border: 1px solid var(--d-field-line, var(--maia-border)); border-radius: var(--p-radius); background: var(--d-field, var(--maia-canvas)); }
 .portal .p-seg > :is(button, label) {
 	position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 28px; padding: 2px 12px; border-radius: 2px;
-	font-size: 13px; font-weight: 600; line-height: 1.25; text-align: center; color: var(--maia-muted); cursor: pointer; transition: background-color 140ms ease, color 140ms ease;
+	font-size: 13px; font-weight: 600; line-height: 17px; text-align: center; color: var(--maia-muted); cursor: pointer; transition: background-color 140ms ease, color 140ms ease;
 }
 .portal .p-seg > :is(button, label):hover { color: var(--maia-ink); }
 .portal .p-seg > :is(.on, [aria-pressed='true'], [aria-checked='true']) { color: var(--maia-ink); background: var(--p-mark); }
@@ -236,7 +236,7 @@
 
 /* Role and status labels: plain text with a hairline box, not pills. */
 .portal .p-tag {
-	display: inline-block; padding: 1px 6px; border: 1px solid var(--maia-border); border-radius: 4px;
+	display: inline-block; padding: 1px 6px; border: 1px solid var(--maia-border); border-radius: 4px; vertical-align: 1px;
 	font-size: 12px; font-weight: 600; line-height: 1.5; white-space: nowrap; color: var(--maia-muted);
 }
 .portal .p-tag.exec, .portal .p-tag.organizer, .portal .p-tag.live { color: var(--maia-accent); border-color: color-mix(in srgb, var(--maia-accent) 45%, transparent); }
@@ -338,6 +338,7 @@
 	.portal .p-user { padding: 4px; border: 0; }
 	.portal .p-user .p-avatar { width: 28px; height: 28px; font-size: 11px; }
 	.portal .p-side-foot { margin: 0; padding: 0; flex-direction: row; align-items: center; gap: 4px; }
+	.portal .p-tools { padding-top: 0; }
 	.portal .p-nav { overflow: visible; }
 	.portal .p-nav {
 		position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; flex-direction: row; gap: 0;

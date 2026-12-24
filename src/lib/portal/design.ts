@@ -149,7 +149,7 @@ export const FONT_GROUPS: Record<string, Record<string, string>> = {
 };
 const FONTS: Record<string, string> = Object.assign({}, ...Object.values(FONT_GROUPS));
 
-const loaded = new Set<string>(['Manrope', 'IBM Plex Mono']);
+const loaded = new Set<string>(['Manrope', 'IBM Plex Mono', 'Chakra Petch', 'Outfit']);
 export function loadFont(name: string) {
 	if (loaded.has(name) || !(name in FONTS) || typeof document === 'undefined') return;
 	loaded.add(name);
