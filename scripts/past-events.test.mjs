@@ -32,8 +32,9 @@ test('photos are linked only from a folder of that name inside MAIA Photos, and 
 	assert.deepEqual(links, { 'orientation-2026': 'https://drive.google.com/drive/folders/o', 'climbing-2026': 'https://drive.google.com/drive/folders/c' });
 });
 
-test('retreats are added to past events once', () => {
-	const ids = events => withUnlisted(events).map(event => event.id);
-	assert.deepEqual(ids([]), ['past:retreat-sp26', 'past:retreat-fa26']);
-	assert.deepEqual(ids([{ id: 'a', title: 'MAIA Retreat', start: '2026-02-06' }]), ['a', 'past:retreat-fa26']);
+test('an event no calendar has is added to past events, once', () => {
+	const retreats = events => withUnlisted(events).map(event => event.id).filter(id => /retreat|^a$/.test(id));
+	assert.deepEqual(retreats([]), ['past:retreat-sp26', 'past:retreat-fa26']);
+	assert.deepEqual(retreats([{ id: 'a', title: 'MAIA Retreat', start: '2026-02-06' }]), ['a', 'past:retreat-fa26']);
+	assert.deepEqual(withUnlisted([]).filter(event => event.audience === 'organizers').length, 2);
 });

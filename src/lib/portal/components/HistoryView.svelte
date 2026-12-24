@@ -123,7 +123,7 @@
 			const count = item.sessions ?? item.weeks?.length;
 			const [, what, role] = item.what.match(/^(AISF) (fellow|facilitator)$/i) ?? [, item.what, ''];
 			list.push({
-				id: `past:${index}`, term: item.when ?? '', group: PROGRAM, what: what!, note: [role && role[0].toUpperCase() + role.slice(1), item.status, count ? plural(count, 'session') : ''].filter(Boolean).join(', '),
+				id: `past:${index}`, term: item.when ?? '', group: PROGRAM, what: what!, note: [role && role[0].toUpperCase() + role.slice(1), count && item.status === 'Attended' ? '' : item.status, count ? plural(count, 'session') : ''].filter(Boolean).join(', '),
 				lines: [item.cohort ? `Cohort: ${item.cohort}` : '', item.weeks?.length ? `Weeks ${item.weeks.join(', ')}` : ''].filter(Boolean)
 			});
 		}
