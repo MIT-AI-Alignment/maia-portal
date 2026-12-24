@@ -3,6 +3,7 @@
 // them to Airtable (src/lib/server/portal/forms.ts, which says where each answer goes). Name and email are
 // not asked of anyone signed in. Support is also open to people who are not, and asks them.
 import { can, isExample, type Project, type Role } from './model.ts';
+import { MEETINGS_OPEN } from './opening.ts';
 
 export type FormField = {
 	id: string;
@@ -140,7 +141,7 @@ export const PORTAL_FORMS: Record<string, PortalForm> = {
 	feedback: {
 		title: 'Feedback', send: 'Send feedback', sent: 'Feedback sent', unsigned: answers => answers.from !== 'My name',
 		fields: [
-			{ id: 'about', label: 'About', type: 'pick', options: ['AISF', 'Events', 'Member meetings', 'Projects', 'Organizers and exec', 'Office', 'Portal or website', 'Something else'] },
+			{ id: 'about', label: 'About', type: 'pick', options: ['AISF', 'Events', ...(MEETINGS_OPEN ? ['Member meetings'] : []), 'Projects', 'Organizers and exec', 'Office', 'Portal or website', 'Something else'] },
 			{ id: 'subject', label: 'Subject', type: 'line' },
 			{ id: 'feedback', label: 'Feedback', type: 'text' },
 			{ id: 'change', label: 'What you would change', type: 'text', optional: true },

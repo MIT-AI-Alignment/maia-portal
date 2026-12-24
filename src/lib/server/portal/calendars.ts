@@ -12,6 +12,8 @@ import { env } from '$env/dynamic/private';
 import { CONFIG } from '$lib/config';
 import { eventLink } from '$lib/eventSources';
 import { can, type Audience, type Capability, type PortalEvent, type Role } from '$lib/portal/model';
+import { isMeeting } from '$lib/portal/meetings';
+import { MEETINGS_OPEN } from '$lib/portal/opening';
 import { besidePublic } from '$lib/portal/series';
 import { titleCase } from '$lib/portal/titleCase';
 import { readCalendarEvents } from '$lib/server/calendar';
@@ -87,7 +89,7 @@ export async function calendarsFor(fetch: typeof globalThis.fetch, role: Role | 
 	const read = await Promise.all(mine.map(calendar => (calendar.ics ? events(fetch, calendar.key, calendar.ics, calendar.audience) : { events: [], failed: false })));
 	const open = read.flatMap((result, i) => (mine[i].key === 'public' ? result.events : []));
 	return {
-		calendar: read.flatMap((result, i) => (mine[i].key === 'public' ? result.events : besidePublic(result.events, open))).filter(event => event.start >= since.slice(0, event.start.length)).filter(event => event.audience !== 'members' || (role && can(role, 'memberEvents'))),
+		calendar: read.flatMap((result, i) => (mine[i].key === 'public' ? result.events : besidePublic(result.events, open))).filter(event => event.start >= since.slice(0, event.start.length)).filter(event => event.audience !== 'members' || (role && can(role, 'memberEvents'))).filter(event => !isMeeting(event) || MEETINGS_OPEN || (role && can(role, 'approvals'))),
 		calendarFailed: read.some(result => result.failed),
 		calendars: mine.filter(calendar => calendar.id).map((calendar): CalendarLink => ({
 			key: calendar.key, name: calendar.name, who: calendar.who, shown: !!calendar.ics,

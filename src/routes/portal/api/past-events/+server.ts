@@ -9,7 +9,8 @@ import { getEventMedia } from '$lib/eventMedia';
 import eventPageMetadata from '$lib/eventPageMetadata.json';
 import { isDeadline, thisYear, type PastEvent } from '$lib/portal/feed';
 import { canSee } from '$lib/portal/actions';
-import { isExample, type Audience, type Role } from '$lib/portal/model';
+import { MEETINGS_OPEN } from '$lib/portal/opening';
+import { can, isExample, type Audience, type Role } from '$lib/portal/model';
 import { calendarsFor } from '$lib/server/portal/calendars';
 import { configured, sql } from '$lib/server/portal/db';
 import { sessionPerson } from '$lib/server/portal/session';
@@ -27,7 +28,7 @@ async function ownCheckedIn(role: Role, now: string): Promise<Record<string, num
 	const rows = await sql()<{ id: string; audience: Audience; kind: string | null; n: number }[]>`
 		select e.id, e.audience, e.kind, cardinality(c.people) as n from portal.checkins c join portal.events e on e.id = c.id
 		where e.start < ${now} and cardinality(c.people) > 0`;
-	return Object.fromEntries(rows.filter(row => canSee(row.kind === 'meeting' ? 'members' : row.audience, role) && !isExample(row.id)).map(row => [row.id, row.n]));
+	return Object.fromEntries(rows.filter(row => (row.kind === 'meeting' ? (MEETINGS_OPEN ? canSee('members', role) : can(role, 'approvals')) : canSee(row.audience, role)) && !isExample(row.id)).map(row => [row.id, row.n]));
 }
 
 /** The feed still shows, without these counts, if they cannot be read. */

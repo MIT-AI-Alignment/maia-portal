@@ -3,9 +3,9 @@
 	import { goto } from '$app/navigation';
 	import { confirm } from '$lib/portal/confirm';
 	import { page } from '$app/stores';
-	import { MEETINGS_PER_MONTH, lastMonths, monthRecord, seesMeetings } from '$lib/portal/meetings';
+	import { seesMeetings } from '$lib/portal/meetings';
 	import { db, live, me, signOut, updateProfile } from '$lib/portal/store';
-	import { CONTACT, ROLES, isAffiliate, notifiedBy, standing, type Contact, type PortalEvent } from '$lib/portal/model';
+	import { CONTACT, ROLES, isAffiliate, notifiedBy, standing, type Contact } from '$lib/portal/model';
 	import { PHONE, WHY_PHONE, phoneFormat } from '$lib/portal/profileFields';
 	import { handbookOpen, insider } from '$lib/portal/opening';
 	import { readOwnHistory } from '$lib/portal/ownHistory';
@@ -48,7 +48,6 @@
 	// The terms they held their current role, from MAIA People: "FA26, SP26".
 	$: terms = roleTerms(person).find(line => line.what === ROLES[person.role].label)?.when ?? '';
 	type Tone = 'ok' | 'warn' | 'bad' | 'muted';
-	$: month = monthRecord($db, person.id, lastMonths(1)[0], [...$db.events, ...(($page.data.calendar ?? []) as PortalEvent[])]);
 	// The projects this person leads, and those they help with; each links to its page.
 	$: active = $db.projects.filter(p => p.status === 'active');
 	$: leading = active.filter(p => p.leadIds.includes(person.id));
@@ -58,7 +57,7 @@
 	// Every activity they take part in: their AISF cohort and, for active members, member meetings.
 	$: participating = [
 		...(person.cohortId ? [{ label: `AISF, cohort ${person.cohortId}`, href: '/portal/aisf/' }] : []),
-		...(seesMeetings(person) ? [{ label: `Member Meetings (${month.attended} of ${MEETINGS_PER_MONTH} this month)`, href: '/portal/meetings/' }] : [])
+		...(seesMeetings(person) ? [{ label: 'Member Meetings', href: '/portal/meetings/' }] : [])
 	];
 	// Their role and the terms they held it, then what they lead, contribute to and take part in.
 	$: status = [

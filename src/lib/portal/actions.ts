@@ -8,7 +8,7 @@ import { ROUNDS, settled } from './rounds.ts';
 import { SCORE_FLOOR, scoreOf } from './karma.ts';
 import { readsFeedback } from './feedback.ts';
 import { AUDIENCES, FEEDBACK_LENGTH, UPDATE_LENGTH, NUDGE_DAYS, inAudience, mayAnswer, pollOpen, driveFolder, googleDoc, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, REVIEW_STAGES, MEASURES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, MAX_POST, can, directsAisf, editsPost, isExample } from './model.ts';
-import { notOpenFor } from './opening.ts';
+import { meetingsOpen, notOpenFor } from './opening.ts';
 import { didAisf, fewSessions, ownDecision, settleDecision } from './decisionRule.ts';
 import { pickStage, settleStage } from './reviewStage.ts';
 import { editsUpdate, newsKey, postsUpdates } from './updates.ts';
@@ -17,7 +17,7 @@ import { activity } from './activity.ts';
 import { publishedDay } from './articleDate.ts';
 import { PULSE_LENGTH, pulseNow, pulses, writesPulse } from './pulse.ts';
 import { ALL_MEMBERS, absentKey, addsForAll, canEditEvent, eventProjects, isKind, meetingProject } from './events.ts';
-import { seesMeetings } from './meetings.ts';
+import { seesMeetings, showsMeeting } from './meetings.ts';
 import { titleCase } from './titleCase.ts';
 import { topicsIn } from './topics.ts';
 import { FEATURES, featureOn } from './features.ts';
@@ -45,6 +45,7 @@ function channelsOff(asked: unknown, was: Contact[] | undefined): Contact[] | un
  * others on the event's own project. */
 export function runsCheckin(d: Database, me: Person, eventId: string): boolean {
 	const event = d.events.find(e => e.id === eventId);
+	if (event && !showsMeeting(event, me)) return false;
 	const project = d.projects.find(p => p.id === event?.projectId);
 	return can(me.role, 'checkin') || event?.createdBy === me.id || (!!project && onProject(project, me.id));
 }
@@ -246,7 +247,8 @@ export const ACTIONS = {
 	},
 
 	toggleRsvp({ d, me }: Ctx, eventId: string): Out {
-		if (!text(eventId, 200)) return;
+		const event = d.events.find(item => item.id === eventId);
+		if (!text(eventId, 200) || (event && !showsMeeting(event, me))) return;
 		return { ...d, rsvps: { ...d.rsvps, [eventId]: toggle(d.rsvps[eventId], me.id) } };
 	},
 
@@ -290,6 +292,7 @@ export const ACTIONS = {
 			return name ? [{ title: name, url: /^https?:\/\/\S+$/.test(link) ? link : undefined }] : [];
 		});
 		const kind = !runs ? old?.kind ?? 'meeting' : isKind(draft.kind) ? draft.kind : old?.kind ?? 'other';
+		if (kind === 'meeting' && !meetingsOpen(me)) return;
 		// One already on the schedule without a reading can still be changed.
 		if (kind === 'meeting' && !readings.length && !(old?.kind === 'meeting' && !old.readings?.length)) return 'A member meeting needs a reading.';
 		const invite = runs ? draft.invite === true : !!old?.invite;
@@ -324,7 +327,7 @@ export const ACTIONS = {
 	/** Register for one section of a meeting, move to another, or (with no section) drop out. A full section puts you on its waiting list. */
 	registerSection({ d, me, now }: Ctx, eventId: string, sectionId: string | null): Out {
 		const event = d.events.find(item => item.id === eventId);
-		if (!event?.sections?.length || !canSee(event.kind === 'meeting' ? 'members' : event.audience, me.role) || (event.end ?? event.start) < now()) return;
+		if (!event?.sections?.length || !showsMeeting(event, me) || !canSee(event.kind === 'meeting' ? 'members' : event.audience, me.role) || (event.end ?? event.start) < now()) return;
 		if (sectionId !== null && !event.sections.some(section => section.id === sectionId)) return;
 		const others = (event.signups ?? []).filter(item => item.personId !== me.id);
 		const signups = sectionId === null ? others : [...others, { personId: me.id, sectionId, at: now() }];
@@ -1114,7 +1117,7 @@ export const ACTIONS = {
 			const own = d.events.find(event => event.id === about?.event?.id);
 			const event = own ?? about?.event;
 			if (!event?.id || !event.title || !event.audience) return 'This event was not found. Reload the page and try again.';
-			if (!canSee(event.kind === 'meeting' ? 'members' : event.audience, me.role)) return;
+			if (!showsMeeting(event as PortalEvent, me) || !canSee(event.kind === 'meeting' ? 'members' : event.audience, me.role)) return;
 			on = { eventId: event.id, ...(own ? {} : { eventTitle: text(event.title, 200), audience: event.audience }) };
 		}
 		const item: Feedback = { id: uid(), ...on, ...(named === true ? { authorId: me.id } : {}), text: said, at: dayKey(now()), ...(isExample(me.id) ? { example: true as const } : {}) };

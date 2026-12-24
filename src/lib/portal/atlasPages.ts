@@ -12,7 +12,7 @@ import { facilitated, fellowWeeks, involvement } from './history.ts';
 import { MEETINGS_PER_MONTH, isMeeting, lastMonths, monthRecord, seesMeetings } from './meetings.ts';
 import { CARD, PAIRINGS, audienceOf, can, currentWeek, directsAisf, isExample, pollOpen, roleLabel, runsOperations, standing, tally, type Cohort, type Database, type Person, type WeeklyForm } from './model.ts';
 import { signed } from './scoring.ts';
-import { MEMBER_QUESTIONS, notOpen, postsOpen } from './opening.ts';
+import { MEETINGS_OPEN, MEMBER_QUESTIONS, meetingsOpen, notOpen, postsOpen } from './opening.ts';
 import { ROUNDS, answerOf, closing, forecasters, inRound, loose, roundBoard, settled } from './rounds.ts';
 import type { Promptness } from './promptness.ts';
 import { byPerson, spent, totals, type Usage } from './atlasUsage.ts';
@@ -201,7 +201,7 @@ export function profile({ d, person, scope, now, extra }: Ask, p: Person): strin
 		...(weeks.length ? [`AISF this term, cohort ${p.cohortId}: came to ${came} of ${weeks.length} weeks.`] : []),
 		...(organizer ? facilitated(d, p, now).map(one => `Ran ${one.sessions} sessions of AISF cohort ${one.cohortId}${one.own ? '' : ' as cover'}.`) : []),
 		...(past.length ? [`Earlier AISF: ${past.map(item => `${item.when ?? ''} ${item.what}${item.cohort ? `, ${item.cohort}` : ''}${item.status ? `, ${item.status}` : ''}${item.sessions ? `, ${item.sessions} sessions` : ''}`.trim()).join('; ')}.`] : []),
-		...(p.role === 'member' && standing(p) === 'active' && (organizer || p.id === person.id) ? [`Member meetings: ${months.map(m => `${m.month}: ${m.attended} of ${m.held} held`).join(', ')}. Members are expected at ${MEETINGS_PER_MONTH} a month.`] : []),
+		...(p.role === 'member' && standing(p) === 'active' && meetingsOpen(person) && (organizer || p.id === person.id) ? [`Member meetings: ${months.map(m => `${m.month}: ${m.attended} of ${m.held} held`).join(', ')}. Members are expected at ${MEETINGS_PER_MONTH} a month.`] : []),
 		...(big ? [`Their Big: ${big.name}.`] : []), ...(littles.length ? [`Their Littles: ${littles.map(one => one.name).join(', ')}.`] : []),
 		...(mine && p.phone ? [`Phone: ${p.phone}`] : []), ...(mine && p.dietary ? [`Dietary needs: ${p.dietary}`] : []), ...(mine && p.card ? [`Office card: ${CARD[p.card]}`] : []),
 		...(extra?.seen ? [`Last on the portal: ${extra.seen[p.id] ? longDay(extra.seen[p.id]) : 'never'}.`] : []),
@@ -212,7 +212,7 @@ export function profile({ d, person, scope, now, extra }: Ask, p: Person): strin
 /** Member meetings: what is coming, what was held and who came, and how members stand against two a month. */
 export function memberMeetings({ d, person, scope, origin, now }: Ask): string {
 	if (!inside(scope)) return ELSEWHERE;
-	if (!seesMeetings(person)) return 'The member meetings page is for active members and up.';
+	if (!seesMeetings(person)) return (MEETINGS_OPEN ? 'The member meetings page is for active members and up.' : 'Member meetings are for exec only for now.');
 	const all = d.events.filter(isMeeting).sort((a, b) => a.start.localeCompare(b.start));
 	const at = now.toISOString();
 	const organizer = can(person.role, 'register');

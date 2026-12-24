@@ -3,6 +3,8 @@
 // area it is about, or the project's own. Changing one changes its message, and deleting a session or an update
 // says so there. New posts, polls and sets of forecasts in the Forum go to #team-forum the same way. Sending is in server/portal/updatesChannel.ts.
 import { ALL_MEMBERS } from './events.ts';
+import { isMeeting } from './meetings.ts';
+import { MEETINGS_OPEN } from './opening.ts';
 import { shortDay, when } from './format.ts';
 import { heartButton, updateKey } from './hearts.ts';
 import { isExample, type Database, type Person, type Poll, type Post, type PortalEvent, type Project, type ProjectUpdate, type Pulse, type SlackChannel } from './model.ts';
@@ -22,7 +24,7 @@ export type Message = { text: string; blocks: Block[] };
 
 /** The channel is for organizers, so a project or event only exec can see stays out of it. */
 const open = (project: Project | undefined): project is Project => !!project && !isExample(project.id) && project.status === 'active' && project.visibility !== 'exec' && project.visibility !== 'private';
-const isSession = (event: PortalEvent) => event.invite === true && !!event.projectId && event.projectId !== ALL_MEMBERS && event.audience !== 'exec' && !isExample(event.id);
+const isSession = (event: PortalEvent) => event.invite === true && !!event.projectId && event.projectId !== ALL_MEMBERS && event.audience !== 'exec' && !isExample(event.id) && (MEETINGS_OPEN || !isMeeting(event));
 
 const escaped = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 // `verbatim` keeps Slack from turning names in what people wrote into mentions. A block holds 3,000 characters.

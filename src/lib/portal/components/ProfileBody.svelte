@@ -8,7 +8,6 @@
 	import { ago, day, oneLine, shortDay, time } from '../format';
 	import { roleLine } from '../history';
 	import { can, standing, type Person } from '../model';
-	import { MEETINGS_PER_MONTH, lastMonths, monthRecord } from '../meetings';
 	import { insider } from '../opening';
 	import Avatar from './Avatar.svelte';
 	import RoleTag from './RoleTag.svelte';
@@ -19,9 +18,6 @@
 	export let person: Person;
 	/** Shown on hover: the full history, which is read when asked for, stays on the clicked card. */
 	export let hover = false;
-	// Check-ins go to the person and to organizers, so the meeting count shows only to them.
-	$: counted = person.role === 'member' && standing(person) === 'active' && (person.id === $me?.id || can($me?.role, 'register'));
-	$: month = monthRecord($db, person.id, lastMonths(1)[0]);
 	// Which projects someone leads is shown to organizers and exec only.
 	// When they last opened the portal: sent to exec only.
 	$: seen = ($page.data.portal as { lastSeen?: Record<string, string> } | null)?.lastSeen;
@@ -46,7 +42,6 @@
 <dl class="p-small">
 	{#if leads.length}<div><dt>Leads</dt><dd>{#each leads as project, i}{i ? ', ' : ''}{#if insider($me)}<a class="p-link" href="/portal/projects/{project.id}/">{project.name}</a>{:else}{project.name}{/if}{/each}</dd></div>{/if}
 	{#if roles.length}<div><dt>Roles</dt><dd><ul class="past">{#each roles as item}<li>{item.what}{#if item.when}{' '}<span class="p-muted">{item.when}</span>{/if}</li>{/each}</ul></dd></div>{/if}
-	{#if counted}<div><dt>Meetings</dt><dd class="p-{month.met ? 'ok' : month.behind ? 'warn' : 'muted'}">{month.attended} of {MEETINGS_PER_MONTH} this month</dd></div>{/if}
 	{#if person.email}<div><dt>Email</dt><dd><a class="mail" href="mailto:{person.email}">{person.email}</a></dd></div>{/if}
 	{#if seen && hover}<div><dt>Last login</dt><dd>{seen[person.id] ? ago(seen[person.id]) : 'Never'}</dd></div>{/if}
 </dl>

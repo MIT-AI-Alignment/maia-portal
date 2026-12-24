@@ -1,6 +1,7 @@
 // What MAIA People holds about someone's own events and programs, for the History tab of their Account page: workshops,
 // retreats, talks and socials they were at, and what they organized, facilitated or spoke at. What the portal shows
 // from its own records is left out: AISF and the intro fellowships, member meetings this term, and events checked in here.
+import { MEMBER_MEETINGS } from './meetings.ts';
 import type { PastLine } from './applicantPast.ts';
 
 /** A day someone came to something, from MAIA People's Attendance table. */
@@ -23,7 +24,7 @@ const CAME = /^(Attended|Fellow|Facilitator|Organizer|Speaker)\b(?:, | )?(.*)$/;
 
 /** What may be sent to the person themselves: only the lines the page can list. Applying, being accepted or turned down
  * stays on the server, so a decision never reaches someone before its email does. */
-export const forThem = <T extends OwnPast>(past: T): T => ({ ...past, lines: past.lines.filter(line => CAME.test(line.note ?? '') && !ELSEWHERE.test(line.what)) });
+export const forThem = <T extends OwnPast>(past: T): T => ({ ...past, lines: past.lines.filter(line => CAME.test(line.note ?? '') && !ELSEWHERE.test(line.what) && !MEMBER_MEETINGS.test(line.what)), days: past.days.filter(day => !MEMBER_MEETINGS.test(day.what)) });
 
 /** What they were at or ran, in the order the lines come. `here` names what the portal itself shows, as "term|name" in lower case. */
 export function ownPast(past: OwnPast, here: Set<string> = new Set()): OwnLine[] {

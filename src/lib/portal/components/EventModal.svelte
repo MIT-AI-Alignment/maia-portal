@@ -14,6 +14,7 @@
 	import { db, me, removeEvent, saveEvent } from '../store';
 	import { EVENT_KINDS, can, type EventKind } from '../model';
 	import { ALL_MEMBERS, addsForAll, eventProjects, kindFor } from '../events';
+	import { meetingsOpen } from '../opening';
 	import { AUDIENCE_LABEL } from '../schedule';
 	import { clock24, dayKey, easternIso } from '../format';
 
@@ -62,6 +63,7 @@
 	// A new event takes its kind from the project until someone picks a kind themselves.
 	function fit() {
 		if (!kindChosen) draft.kind = kindFor(projects.find(p => p.id === draft.projectId));
+		if (draft.kind === 'meeting' && !meetingsOpen($me)) draft.kind = 'other';
 		if (draft.kind === 'meeting' && !draft.sections.length) draft.sections = [{ ...newSection(), name: 'Office' }];
 	}
 	const close = () => editing.set(null);
@@ -115,7 +117,7 @@
 				<Select bind:value={draft.projectId} label="Project" options={projectOptions} on:change={fit} />
 			</div>
 			<div class="p-field" data-must="done"><span>Kind</span>
-				<Select bind:value={draft.kind} label="Kind" options={Object.entries(EVENT_KINDS).map(([value, label]) => ({ value, label }))} on:change={() => { kindChosen = true; fit(); }} />
+				<Select bind:value={draft.kind} label="Kind" options={Object.entries(EVENT_KINDS).filter(([value]) => value !== 'meeting' || meetingsOpen($me)).map(([value, label]) => ({ value, label }))} on:change={() => { kindChosen = true; fit(); }} />
 			</div>
 			<div class="when wide">
 				<div class="p-field" data-must={draft.day ? 'done' : 'empty'}><span>Date</span><DateField bind:value={draft.day} label="Date" /></div>

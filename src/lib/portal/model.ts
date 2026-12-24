@@ -822,7 +822,7 @@ export const roleLabel = (role: Role, where: Standing) =>
 export function standingNote(role: Role, where: Standing): string {
 	if (where === 'alum') return 'Has graduated or left MAIA.';
 	if (role === 'fellow') return where === 'active' ? 'An active fellow: said at the start of the semester that they want to stay involved.' : 'A past fellow who is not active this semester. Becoming a member takes a membership application.';
-	if (role === 'member') return where === 'active' ? 'An active member: expected at two member meetings a month.' : 'A past member who is not active this semester. Saying they are staying on the spring check-in makes them a member again.';
+	if (role === 'member') return where === 'active' ? 'An active member.' : 'A past member who is not active this semester. Saying they are staying on the spring check-in makes them a member again.';
 	if (role === 'organizer') return where === 'active' ? '' : 'A past organizer who is not active this semester. Saying they are staying on the spring check-in makes them a member again.';
 	return where === 'active' ? '' : 'Not active as exec this semester.';
 }

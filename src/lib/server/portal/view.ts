@@ -5,7 +5,8 @@ import { curators, realMeetings, world } from './worlds.ts';
 import { canSee } from '../../portal/actions.ts';
 import { canSeeProject, listsProject, onProject, pagesFor } from '../../portal/projects.ts';
 import { readsFeedback } from '../../portal/feedback.ts';
-import { insider } from '../../portal/opening.ts';
+import { withoutMeetings } from '../../portal/meetings.ts';
+import { insider, meetingsOpen } from '../../portal/opening.ts';
 import { statusShown } from '../../portal/memberApps.ts';
 import { ownProjects } from '../../portal/history.ts';
 import { heartsFor } from '../../portal/hearts.ts';
@@ -22,7 +23,7 @@ export const EMPTY: Database = {
 export function view(all: Database, me: Person, looking = false, asking = false): Database {
 	// Real accounts and example accounts never see each other's records (worlds.ts), but an exec keeps the real
 	// member meetings, and the profile of whoever curated a forecast set, when they switch to an example account.
-	const d = world(all, isExample(me.id));
+	const d = withoutMeetings(world(all, isExample(me.id)), me);
 	const member = can(me.role, 'directory');
 	const organizer = can(me.role, 'register');
 	const exec = can(me.role, 'approvals');
@@ -80,7 +81,7 @@ export function view(all: Database, me: Person, looking = false, asking = false)
 			return member || facilitators.has(p.id) ? rest : { ...rest, email: '', contactEmail: undefined, year: '', gradYear: undefined, gradTerm: undefined, course: '' };
 		}),
 		// Operations sets up every event, so is sent every one.
-		events: [...d.events, ...(looking && isExample(me.id) ? realMeetings(all) : [])].filter(event => operations || canSee(event.kind === 'meeting' ? 'members' : event.audience, me.role)),
+		events: [...d.events, ...(looking && isExample(me.id) && meetingsOpen(me) ? realMeetings(all) : [])].filter(event => operations || canSee(event.kind === 'meeting' ? 'members' : event.audience, me.role)),
 		checkins: organizer ? d.checkins : Object.fromEntries(
 			Object.entries(d.checkins).filter(([, people]) => people.includes(me.id)).map(([id]) => [id, [me.id]])),
 		applications: director ? d.applications : [],

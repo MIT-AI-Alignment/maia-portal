@@ -1,6 +1,7 @@
 // Member meetings: which events count, who has the Member meetings page, and how each
 // member stands against the expectation of two a month.
 import { can, standing } from './model.ts';
+import { meetingsOpen } from './opening.ts';
 import type { Database, Person, PortalEvent } from './model.ts';
 
 /** How many member meetings a month a member is expected at to count as active. */
@@ -11,8 +12,20 @@ export const MEMBER_MEETINGS = /^(MAIA )?member meetings?\b/i;
 /** A member meeting: marked as one when it was added, or named as one on a MAIA calendar. */
 export const isMeeting = (event: PortalEvent) => event.kind === 'meeting' || (event.source === 'calendar' && /member meeting/i.test(event.title));
 
-/** Active members and everyone above them get the Member meetings page. */
-export const seesMeetings = (person: Person | undefined | null) => !!person && can(person.role, 'directory') && standing(person) === 'active';
+/** Whether someone may be shown this event, as far as member meetings go. */
+export const showsMeeting = (event: PortalEvent, person: Person | undefined | null) => !isMeeting(event) || meetingsOpen(person);
+
+/** The database without member meetings, their sign-ups, check-ins and comments, for whoever they are not open to. */
+export function withoutMeetings(d: Database, person: Person): Database {
+	if (meetingsOpen(person)) return d;
+	const hidden = new Set(d.events.filter(isMeeting).map(event => event.id));
+	if (!hidden.size) return d;
+	const kept = <T>(map: Record<string, T>) => Object.fromEntries(Object.entries(map).filter(([id]) => !hidden.has(id.replace(/^absent:/, ''))));
+	return { ...d, events: d.events.filter(event => !hidden.has(event.id)), rsvps: kept(d.rsvps), checkins: kept(d.checkins), feedback: d.feedback.filter(item => !hidden.has(item.eventId ?? '')) };
+}
+
+/** Active members and everyone above them get the Member meetings page, once it is open to them. */
+export const seesMeetings = (person: Person | undefined | null) => !!person && meetingsOpen(person) && can(person.role, 'directory') && standing(person) === 'active';
 
 /** "2026-11" for a date, in Eastern time. */
 export const monthOf = (value: string | Date) =>

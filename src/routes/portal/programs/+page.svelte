@@ -6,6 +6,7 @@
 	import { listsProject } from '$lib/portal/projects';
 	import { runsAisf } from '$lib/portal/aisf';
 	import { MEETINGS_PER_MONTH, seesMeetings } from '$lib/portal/meetings';
+	import { meetingsOpen } from '$lib/portal/opening';
 
 	import { runsOperations } from '$lib/portal/model';
 	import { SITE } from '$lib/portal/site';
@@ -21,13 +22,13 @@
 			href: cohort ? '/portal/aisf/' : runs ? '/portal/aisf/?view=attendance' : `${SITE}/aisf/`,
 			go: cohort ? 'Open your cohort' : runs ? 'Open attendance' : 'Read about AISF'
 		},
-		{
+		...(meetingsOpen(person) ? [{
 			id: 'meetings', label: 'Member Meetings', icon: 'fa-solid fa-calendar-check',
 			about: `Meetings for active members, ${MEETINGS_PER_MONTH} a month, in the office or a room on campus.`,
 			yours: seesMeetings(person) ? 'You are an active member.' : '',
 			href: seesMeetings(person) || runsOperations(person) ? '/portal/meetings/' : '',
 			go: 'Open member meetings'
-		},
+		}] : []),
 		...$db.projects.filter(p => p.tool === 'activity' && p.status === 'active' && listsProject(p, person)).map(project => {
 			const role = project.leadIds.includes(person.id) ? 'You facilitate.' : project.contributorIds.includes(person.id) ? 'You take part.' : '';
 			return { id: project.id, label: project.name, icon: project.icon, about: project.summary, yours: role, href: `/portal/projects/${project.id}/`, go: role ? 'Open' : 'Read more' };

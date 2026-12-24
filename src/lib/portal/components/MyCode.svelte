@@ -35,7 +35,7 @@
 	{#if button}
 		<button type="button" class="p-btn primary" title="Show your check-in code to whoever is checking people in" on:click={() => (big = true)}><i class="fa-solid fa-qrcode" aria-hidden="true"></i>{button}</button>
 	{:else}
-	<button type="button" class="small" title="Your check-in code. Show it at an AISF session or member meeting to be checked in." aria-label="Show your check-in code" on:click={() => (big = true)}>
+	<button type="button" class="small" title="Your check-in code. Show it at an AISF session or event to be checked in." aria-label="Show your check-in code" on:click={() => (big = true)}>
 		{@html svg}
 	</button>
 	{/if}

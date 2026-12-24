@@ -19,7 +19,8 @@ import { ROLES, can, currentWeek, directsAisf, isExample, slackUrl, roleLabel, s
 import { PORTAL_FORMS } from './portalForms.ts';
 import { areaOf, automatic, canSeeProject, channelsOf, leadsProject, onProject } from './projects.ts';
 import { hasPulse, pulseName, pulseNow, pulses } from './pulse.ts';
-import { eventsOpen, formOpenOutside, notOpen } from './opening.ts';
+import { isMeeting } from './meetings.ts';
+import { MEETINGS_OPEN, eventsOpen, formOpenOutside, notOpen } from './opening.ts';
 import { stageOf } from './reviewStage.ts';
 import { overTime, semesterName, type Asked } from './atlasHistory.ts';
 import { admin, aisfApplications, aisfFellows, aisfRatings, eventPeople, forum, hours, meetups, memberMeetings, profile, recentActivity, type Ask, type Extra } from './atlasPages.ts';
@@ -44,8 +45,10 @@ export function scopeOf(all: Database, person: Person | undefined, channel: Chan
 }
 
 /** The asker's view, cut down to what may be said where they asked. */
-export function narrow(d: Database, person: Person, scope: Scope): Database {
-	if (scope.kind === 'own') return d;
+export function narrow(all: Database, person: Person, scope: Scope): Database {
+	if (scope.kind === 'own') return all;
+	// Others than exec read every channel but exec's own.
+	const d = MEETINGS_OPEN || scope.kind === 'exec' ? all : { ...all, events: all.events.filter(event => !isMeeting(event)) };
 	// Never said in a channel, whoever asks: what is only the asker's.
 	const shared: Database = { ...d, thanks: [], meetings: [], rounds: [], forecasts: [], polls: [], people: d.people.map(({ phone: _phone, dietary: _dietary, card: _card, dismissed: _dismissed, inviteEmail: _invite, ...p }) => p) };
 	if (scope.kind === 'exec') return {

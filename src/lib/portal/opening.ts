@@ -1,7 +1,7 @@
 // What fellows, members and affiliates have on the portal (David, 23 Dec 2026): Home, the Forum's forecasting rounds, their account
 // with their own history, and AISF for whoever took part in it. Events and Community are grayed out until they open, Programs is not shown, and a page
 // that isn't open leads to home. Projects opens on a page that says it will open soon.
-// Organizers and exec keep everything else. The Forum's posts and polls are open to exec alone for now, and the questions members ask one
+// Organizers and exec keep everything else, but member meetings are for exec alone for now. The Forum's posts and polls are open to exec alone for now, and the questions members ask one
 // at a time to nobody.
 import { can, isAffiliate, runsOperations, standing, type Person, type Question } from './model.ts';
 
@@ -45,6 +45,12 @@ export const EVENTS_OPEN: boolean = false;
 export const eventsOpen = (person: Person | undefined | null) => EVENTS_OPEN || insider(person);
 const EVENTS_PAGE = '/portal/events/';
 
+/** Set to true to show member meetings to active members, organizers and Operations again (David, 24 Dec 2026: exec only for now). While
+ * false nobody else is sent them, reminded of them, or able to add, change or sign up for one (`withoutMeetings`, meetings.ts). */
+export const MEETINGS_OPEN: boolean = false;
+export const meetingsOpen = (person: Person | undefined | null) => MEETINGS_OPEN || can(person?.role, 'approvals');
+const MEETINGS_PAGE = '/portal/meetings/';
+
 export const notOpenFor = (person: Person | undefined | null) => !!person && !insider(person);
 
 /** Whether someone has the Forum's posts and polls. For everyone else those tabs are grayed out. */
@@ -54,6 +60,7 @@ export const postsOpen = (person: Person | undefined | null) => can(person?.role
 export function notOpen(person: Person | undefined | null, href: string): boolean {
 	const [path, query = ''] = href.split('#')[0].split('?');
 	if (`${path}/`.startsWith(EVENTS_PAGE)) return !!person && !eventsOpen(person) && new URLSearchParams(query).get('tab') !== 'checkin';
+	if (`${path}/`.startsWith(MEETINGS_PAGE) && person && !meetingsOpen(person)) return true;
 	return (!!person && !postsOpen(person) && path.startsWith(ROUNDS_PAGE) && path !== ROUNDS_PAGE) ||
 	(notOpenFor(person) && path !== ROUNDS_PAGE && path !== ROUNDS_PAGE.slice(0, -1) && (NOT_OPEN.some(prefix => path === prefix.slice(0, -1) || path.startsWith(prefix)) || (path.startsWith(PROJECTS_PAGE) && path !== PROJECTS_PAGE)));
 }

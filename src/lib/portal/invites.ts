@@ -1,5 +1,6 @@
 // Who is sent what when sessions with calendar invitations change (the sending is in server/portal/invites.ts).
 import { ALL_MEMBERS } from './events.ts';
+import { showsMeeting } from './meetings.ts';
 import { can, isExample, type Database, type Person, type PortalEvent } from './model.ts';
 
 export type Mailing = { event: PortalEvent; person: Person; method: 'REQUEST' | 'CANCEL'; sequence: number; update: boolean };
@@ -37,6 +38,7 @@ export function mailings(before: Database, after: Database, reached: (id: string
 		const ahead = Date.parse(event.end ?? event.start) > now;
 		for (const person of is) {
 			const had = was.some(p => p.id === person.id);
+			if (!showsMeeting(event, person)) continue;
 			if (!old || changed(old, event) || (!had && ahead)) out.push({ event, person, method: 'REQUEST', sequence, update: had });
 		}
 		if (ahead) for (const person of was) if (!is.some(p => p.id === person.id)) out.push({ event, person, method: 'CANCEL', sequence, update: false });

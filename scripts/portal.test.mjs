@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { MEETINGS_OPEN } from '../src/lib/portal/opening.ts';
 import test from 'node:test';
 import { brier, leaderboard, median, runningMean, scored } from '../src/lib/portal/brier.ts';
 
@@ -839,7 +840,7 @@ test('activity: hours are counted into weeks that start on Monday', async () => 
 	assert.deepEqual(weekly([entry('2026-11-23', 2), entry('2026-11-25', 1.5), entry('2026-11-15', 4), entry('2026-10-01', 9)], weeks), [4, 0, 3.5]);
 });
 
-test('events: people on a project add events for it, and a meeting fills its sections in order', async () => {
+test('events: people on a project add events for it, and one with sections fills its sections in order', async () => {
 	const { seats, signupOf, rsvpHost, kindFor } = await import('../src/lib/portal/events.ts');
 	const { easternIso, clock24 } = await import('../src/lib/portal/format.ts');
 	assert.equal(rsvpHost('https://lu.ma/abc'), 'Luma');
@@ -856,13 +857,13 @@ test('events: people on a project add events for it, and a meeting fills its sec
 	const lead = world.people.find(p => p.id === project.leadIds[0]);
 	const outsider = world.people.find(p => p.role === 'member' && !project.leadIds.includes(p.id) && !project.contributorIds.includes(p.id));
 	const draft = {
-		title: 'Member meeting', projectId: project.id, kind: 'meeting', start: '2026-12-01T23:00:00.000Z', audience: 'members', readings: [{ title: 'A paper' }],
+		title: 'Study night', projectId: project.id, kind: 'social', start: '2026-12-01T23:00:00.000Z', audience: 'members',
 		sections: [{ name: 'Office', place: 'office', capacity: 1 }, { name: 'Campus', place: 'campus', room: '4-149' }]
 	};
-	assert.equal(ACTIONS.saveEvent(ctx(outsider), { ...draft, kind: 'social' }), undefined);
+	assert.equal(ACTIONS.saveEvent(ctx(outsider), draft), undefined);
 	assert.equal(typeof ACTIONS.saveEvent(ctx(lead), { ...draft, url: 'http://insecure.example' }), 'string');
 	let d = ACTIONS.saveEvent(ctx(lead), draft);
-	const event = db => db.events.find(item => item.title === 'Member Meeting');
+	const event = db => db.events.find(item => item.title === 'Study Night');
 	const [office, campus] = event(d).sections;
 	assert.equal(campus.room, '4-149');
 
@@ -886,7 +887,8 @@ test('events: people on a project add events for it, and a meeting fills its sec
 	assert.equal(event(ACTIONS.removeEvent(ctx(lead, d), event(d).id)), undefined);
 });
 
-test('member meetings: any active member can add one with topics, and only a meeting', async () => {
+// Runs again once member meetings are open to more than exec; until then, outside.test.mjs has what exec alone can do.
+test('member meetings: any active member can add one with topics, and only a meeting', { skip: !MEETINGS_OPEN }, async () => {
 	const { meetingProject } = await import('../src/lib/portal/events.ts');
 	const base = world.projects.find(p => p.status === 'active');
 	const project = (id, createdAt, extra = {}) => ({ ...base, id, name: 'Member meetings', leadIds: [], contributorIds: [], createdAt, ...extra });
@@ -1022,7 +1024,8 @@ test('member meetings: two a month, counted from check-ins at meetings held so f
 	assert.equal(monthRecord(d, 'x', '2026-11', d.events, now).met, true);
 	assert.equal(monthRecord(d, 'y', '2026-11', d.events, now).met, false, 'a social does not count');
 	assert.equal(isMeeting({ ...event('k', '2026-11-03'), kind: undefined, source: 'calendar' }), true);
-	assert.equal(seesMeetings({ role: 'member' }), true);
+	assert.equal(seesMeetings({ role: 'exec' }), true);
+	assert.equal(seesMeetings({ role: 'member' }), MEETINGS_OPEN);
 	assert.equal(seesMeetings({ role: 'member', active: false }), false);
 	assert.equal(seesMeetings({ role: 'fellow' }), false);
 });
@@ -1295,7 +1298,8 @@ test('once topics are on, Atlas tells members who picked one about a meeting on 
 	const active = world.people.filter(p => p.role === 'member' && !p.id.startsWith('example-') && p.active !== false);
 	const [keen, bored, host] = active;
 	const fellow = world.people.find(p => p.role === 'fellow' && !p.id.startsWith('example-'));
-	const people = world.people.map(p => (p === keen || p === fellow ? { ...p, interests: ['geopolitics', 'control'] } : p === bored ? { ...p, interests: ['misuse'] } : p));
+	// Exec stand in for members, since member meetings are open to exec alone for now.
+	const people = world.people.map(p => (active.includes(p) ? { ...p, role: 'exec' } : p)).map((p, i) => [p, world.people[i]]).map(([p, was]) => (was === keen || was === fellow ? { ...p, interests: ['geopolitics', 'control'] } : was === bored ? { ...p, interests: ['misuse'] } : p));
 	const meeting = extra => ({ id: 'meet-1', title: 'Do chip export controls work?', start: '2030-01-06T00:00:00Z', audience: 'members', source: 'portal', kind: 'meeting', createdBy: host.id,
 		sections: [{ id: 's', name: 'Office', place: 'office' }], topics: ['governance', 'geopolitics'], readings: [{ title: 'Chip rules' }, { title: 'Distillation' }], ...extra });
 	const due = (extra, now = '2030-01-05T01:00:00Z', on = true) => reminders({ ...world, people, events: [meeting(extra)] }, new Date(now), undefined, undefined, undefined, on).filter(r => r.key.startsWith('meeting:meet-1:'));

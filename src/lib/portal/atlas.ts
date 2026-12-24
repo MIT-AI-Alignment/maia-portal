@@ -26,7 +26,7 @@
 // Each reminder has a key, and the server sends a key once.
 import { WEEKS, WEEK_TOPICS, attended, movement, sessionOf } from './aisf.ts';
 import { running } from './activity.ts';
-import { isMeeting, seesMeetings } from './meetings.ts';
+import { isMeeting, seesMeetings, showsMeeting } from './meetings.ts';
 import { featureOn } from './features.ts';
 import { TOPICS } from './topics.ts';
 import { organizersOf, photoFolder, seats, sectionPlace, signupOf, takesPhotos } from './events.ts';
@@ -104,8 +104,9 @@ const weekOf = (now: Date) => Math.floor(now.getTime() / (7 * DAY));
 export function reminders(d: Database, now = new Date(), seen: (person: Person) => Database = () => d, sent: ReadonlySet<string> = new Set(), calendar: PortalEvent[] = [], byInterest = featureOn(d, 'topics')): Reminder[] {
 	const people = new Map(d.people.filter(p => !isExample(p.id)).map(p => [p.id, p]));
 	const out: Reminder[] = [];
-	const add = (person: Person | undefined, reminder: Omit<Reminder, 'personId'>) => {
-		if (person) out.push({ ...reminder, personId: person.id });
+	/** `about` is the event a reminder is about, which goes only to people who may be shown it. */
+	const add = (person: Person | undefined, reminder: Omit<Reminder, 'personId'>, about?: PortalEvent) => {
+		if (person && (!about || showsMeeting(about, person))) out.push({ ...reminder, personId: person.id });
 	};
 	const soon = (start: string) => {
 		const ahead = new Date(start).getTime() - now.getTime();
@@ -251,7 +252,7 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 			if (!mine) continue;
 			const waiting = `waiting:${event.id}:${signup.personId}`;
 			const base = { kind: 'sessions' as const, href: '/portal/meetings/', action: 'Open meeting' };
-			if (mine.waiting) add(people.get(signup.personId), { ...base, key: waiting, silent: true, text: '' });
+			if (mine.waiting) add(people.get(signup.personId), { ...base, key: waiting, silent: true, text: '' }, event);
 			else if (sent.has(waiting)) {
 				const behind = seats(event, mine.section).waiting.length;
 				add(people.get(signup.personId), {
@@ -260,7 +261,7 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 						confirm: { title: 'Give up your seat?', text: `You will no longer be signed up for ${event.title}.`, yes: 'Give up my seat', no: 'Keep it' } } },
 					text: `A seat opened at ${event.title} and it is yours: ${at(event.start)} at ${sectionPlace(mine.section)}.`,
 					note: behind ? `${count(behind, 'person').replace('persons', 'people')} ${behind === 1 ? 'is' : 'are'} waiting behind you.` : undefined
-				});
+				}, event);
 			}
 		}
 	}
@@ -274,7 +275,7 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 		add(people.get(event.createdBy), {
 			key: `after:${event.id}`, kind: 'sessions', href: `/portal/events/?tab=checkin&event=${event.id}`, action: 'Open check-in',
 			text: expected ? `${came} of ${expected} who signed up checked in at ${event.title}.` : `${count(came, 'person').replace('persons', 'people')} checked in at ${event.title}.`
-		});
+		}, event);
 	}
 
 	// Photos, to the people who ran an event, from when it ends until three days after.
@@ -286,7 +287,7 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 				key: `photos:${event.id}:${id}`, kind: 'sessions', open: true, href: photoFolder(event), action: 'Add photos',
 				text: `Did anyone take photos at ${event.title}? Please add them to MAIA’s drive.`,
 				note: 'Make a folder with the event’s name and date, and put them in it.'
-			});
+			}, event);
 		}
 	}
 
@@ -404,7 +405,7 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 				key: `meeting:${event.id}:${person.id}`, kind: 'sessions', href: event.url ?? '/portal/meetings/', action: 'Register here',
 				text: `There’s a member meeting about ${said(topics)} ${when}, ${at(event.start)}! Join us${where ? ` at ${where}` : ''}${readings.length ? ` to talk about ${list(readings)}` : ''}.`,
 				note: `“${event.title}”. You picked ${said(picked)} on your Account page, where you can change your topics.`
-			});
+			}, event);
 		}
 		for (const id of invited) {
 			const others = signedUp.filter(other => other !== id);
@@ -414,7 +415,7 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 				note: !signedUp.length ? undefined
 					: signedUp.includes(id) ? (others.length ? `You are signed up with ${listed(others)}.` : 'You are the only one signed up so far.')
 					: `${count(signedUp.length, 'person').replace('persons', 'people')} signed up: ${listed(signedUp)}.`
-			});
+			}, event);
 		}
 	}
 

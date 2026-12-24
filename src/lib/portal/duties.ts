@@ -1,6 +1,7 @@
 // What someone has to be at soon: AISF sessions they run, cover or attend, events they said
 // they are going to or registered for, and confirmed one-on-ones. Listed under the bell in
 // the top right of the portal (components/DutyFlags.svelte).
+import { showsMeeting } from './meetings.ts';
 import { eventsOpen } from './opening.ts';
 import { TERM, weekRange } from './model.ts';
 import type { Database, Person, PortalEvent } from './model.ts';
@@ -52,7 +53,7 @@ export function duties(d: Database, person: Person, calendar: PortalEvent[] = []
 
 	const events = eventsOpen(person) ? '/portal/events/' : '/portal/';
 	for (const event of [...d.events, ...calendar]) {
-		if (event.source === 'aisf' || !soon(event.start, event.end)) continue;
+		if (event.source === 'aisf' || !showsMeeting(event, person) || !soon(event.start, event.end)) continue;
 		const signup = signupOf(event, person.id);
 		if (signup) {
 			list.push({

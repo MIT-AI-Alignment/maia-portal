@@ -5,6 +5,10 @@ import { ACTIONS, ids } from '../src/lib/portal/actions.ts';
 import { addsEvents } from '../src/lib/portal/events.ts';
 import { FORMS, formsFor } from '../src/lib/portal/forms.ts';
 import { notices } from '../src/lib/portal/notices.ts';
+import { narrow } from '../src/lib/portal/askAtlas.ts';
+import { reminders } from '../src/lib/portal/atlas.ts';
+import { mailings } from '../src/lib/portal/invites.ts';
+import { seesMeetings, showsMeeting } from '../src/lib/portal/meetings.ts';
 import { duties } from '../src/lib/portal/duties.ts';
 import { spaceFor } from '../src/lib/portal/welcome.ts';
 import { PROJECTS_OPEN, formClosed, handbookOpen, insider, notOpen } from '../src/lib/portal/opening.ts';
@@ -38,7 +42,7 @@ test('organizers and exec have every page; a past organizer, a member and a fell
 	assert.ok(insider({ ...of('exec'), active: false }), 'exec on leave stay exec');
 	for (const [who, me] of Object.entries(outside)) {
 		for (const path of ['/portal/forum/a-post/', '/portal/people/', '/portal/meet/', '/portal/programs/', `/portal/projects/${project.id}/`]) assert.ok(notOpen(me, path), `${who} ${path}`);
-		for (const path of ['/portal/', '/portal/events/?tab=checkin&event=e-one', '/portal/forum/', '/portal/projects/', '/portal/aisf/', '/portal/account/', '/portal/meetings/']) assert.ok(!notOpen(me, path), `${who} ${path}`);
+		for (const path of ['/portal/', '/portal/events/?tab=checkin&event=e-one', '/portal/forum/', '/portal/projects/', '/portal/aisf/', '/portal/account/']) assert.ok(!notOpen(me, path), `${who} ${path}`);
 	}
 	assert.ok(!notOpen(null, '/portal/people/'));
 });
@@ -82,7 +86,8 @@ test('nothing links them to the handbook, and organizers and exec keep it', () =
 		assert.ok(!handbookOpen(me));
 		assert.ok(!linked({ ...me, cohortId: base.cohorts[0].id }, '/portal/aisf/') && !linked(me, '/portal/meetings/'));
 	}
-	for (const role of ['organizer', 'exec']) assert.ok(handbookOpen(of(role)) && linked(of(role), '/portal/meetings/'), role);
+	for (const role of ['organizer', 'exec']) assert.ok(handbookOpen(of(role)), role);
+	assert.ok(linked(of('exec'), '/portal/meetings/'));
 	assert.ok(!handbookOpen(null), 'signed out');
 });
 
@@ -102,4 +107,49 @@ test('once projects open, they are listed the live ones, and Ask to join carries
 		for (const shut of [{ visibility: 'exec' }, { visibility: 'private' }, { status: 'closed' }, { status: 'proposed' }, { tool: 'activity' }]) assert.ok(!listsProject({ ...project, ...shut }, me, true));
 	}
 	assert.equal(helpForm(project), `/portal/forms/organizing/?project=${project.id}`);
+});
+
+test('member meetings are for exec alone: nobody else is sent, told of or able to change one', () => {
+	const now = new Date('2030-01-05T01:00:00Z');
+	const everyone = { ...outside, organizer: plain, 'someone in Operations': { ...plain, titles: ['Operations'] } };
+	for (const [who, me] of Object.entries({ ...everyone, exec: of('exec') })) {
+		const exec = who === 'exec';
+		// This person added the meeting, is signed up for it, on its project, and was checked in at an earlier one.
+		const meeting = (id, start) => ({ id, title: 'SECRET reading', kind: 'meeting', source: 'portal', audience: 'members', start, createdBy: me.id, projectId: project.id, invite: true,
+			sections: [{ id: 's', name: 'Office', place: 'office' }], signups: [{ personId: me.id, sectionId: 's', at: '1' }] });
+		const d = {
+			...world(me), events: [meeting('mm-soon', '2030-01-06T00:00:00Z'), meeting('mm-past', '2030-01-04T23:00:00Z')],
+			rsvps: { 'mm-soon': [me.id] }, checkins: { 'mm-past': [me.id], 'absent:mm-past': [of('fellow').id] },
+			feedback: [{ id: 'f1', eventId: 'mm-past', text: 'SECRET comment', at: '2030-01-05' }]
+		};
+		const seen = view(d, me);
+		assert.equal(seen.events.length, exec ? 2 : 0, who);
+		assert.equal(/SECRET (reading|comment)|mm-(soon|past)/.test(JSON.stringify(seen)), exec, who);
+		assert.equal(seesMeetings(me), exec, who);
+		assert.equal(notOpen(me, '/portal/meetings/?view=operations'), !exec, who);
+		assert.equal(spaceFor(d, me, new URL('http://portal.test/portal/meetings/')) !== null, exec, who);
+		// What Atlas sends by itself.
+		assert.equal(reminders(d, now, person => view(d, person), new Set(['waiting:mm-soon:' + me.id])).some(r => r.personId === me.id && /SECRET/.test(r.text)), exec, who);
+		// One on a MAIA calendar, which reaches the bell and Home beside the portal's own.
+		const listed = { id: 'cal', title: 'MAIA Member Meeting: chips', source: 'calendar', audience: 'everyone', start: '2030-01-06T00:00:00Z' };
+		assert.equal(showsMeeting(listed, me), exec, who);
+		assert.ok(!duties({ ...d, events: [] }, me, [listed], now).length || exec, who);
+		const ctx = { d, me, uid: ids('n'), now: () => now.toISOString() };
+		const draft = { title: 'Chips', kind: 'meeting', projectId: project.id, start: '2030-02-01T00:00:00Z', readings: [{ title: 'A paper' }] };
+		for (const [name, ...args] of [['saveEvent', draft], ['saveEvent', { ...draft, id: 'mm-soon' }], ['removeEvent', 'mm-soon'], ['registerSection', 'mm-soon', null], ['toggleRsvp', 'mm-soon'], ['toggleCheckin', 'mm-soon', me.id], ['leaveFeedback', { event: { id: 'mm-past' } }, 'Good', false]]) {
+			const did = ACTIONS[name](ctx, ...args);
+			assert.equal(!!did && typeof did === 'object', exec, `${who} ${name}`);
+		}
+		// Nor by an invitation from the exec who marks one to send them.
+		const sent = mailings({ ...d, events: [] }, { ...d, events: [d.events[0]] }, () => true, now.getTime()).map(mail => mail.person.role);
+		assert.ok(sent.every(role => role === 'exec'), who);
+	}
+});
+
+test('Atlas says nothing of member meetings in a channel others than exec read', () => {
+	const exec = of('exec');
+	const d = { ...base, events: [{ id: 'cal', title: 'Member Meeting: chips', source: 'calendar', audience: 'everyone', start: '2030-01-06T00:00:00Z' }, { id: 'talk', title: 'Talk', source: 'calendar', audience: 'everyone', start: '2030-01-06T00:00:00Z' }] };
+	const kept = scope => narrow(d, exec, scope).events.map(event => event.id);
+	assert.deepEqual([kept({ kind: 'public' }), kept({ kind: 'project', ids: [project.id], open: false })], [['talk'], ['talk']]);
+	assert.deepEqual([kept({ kind: 'own' }), kept({ kind: 'exec' })], [['cal', 'talk'], ['cal', 'talk']]);
 });

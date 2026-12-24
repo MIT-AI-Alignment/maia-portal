@@ -20,7 +20,7 @@
 	import { SITE } from '$lib/portal/site';
 	import { pastAisf } from '$lib/portal/history';
 	import { SUPPORT_FORM } from '$lib/portal/forms';
-	import { OPENS_SOON, notOpen, notOpenFor } from '$lib/portal/opening';
+	import { OPENS_SOON, meetingsOpen, notOpen, notOpenFor } from '$lib/portal/opening';
 	import { theme } from '$lib/stores/theme';
 	import { required } from '$lib/portal/required';
 	import { tips } from '$lib/portal/tips';
@@ -188,11 +188,11 @@
 	// What each page holds, shown beside a sidebar entry on hover.
 	const ABOUT: Record<string, string> = {
 		'/portal/': 'Your next events, and what happened at MAIA lately.',
-		'/portal/events/': 'Everything on MAIA’s calendars: talks, socials and member meetings. RSVP or register here.',
+		'/portal/events/': 'Everything on MAIA’s calendars: talks, socials and AISF sessions. RSVP here.',
 		'/portal/forum/': 'Posts to read and discuss, polls, and forecasting questions scored on a leaderboard.',
 		'/portal/projects/': 'Your projects, where you log hours, and every other MAIA project.',
-		'/portal/programs/': 'The AISF fellowship, member meetings and the other programs MAIA runs.',
-		'/portal/meetings/': 'Upcoming member meetings, and how many you have been to this month.',
+		'/portal/programs/': 'The AISF fellowship and the other programs MAIA runs.',
+		'/portal/meetings/': 'Upcoming member meetings, and who has been to them.',
 		'/portal/people/': 'The member directory, and meetups: one-on-ones, weekly pairs and dinners.',
 		'/portal/meet/': 'One-on-ones with your facilitators and members, weekly pairs and group dinners.',
 		'/portal/operations/': 'Reimbursement, conference travel and compute requests. For exec, also setup checks, logins, promptness and View as.',
@@ -227,7 +227,7 @@
 			id: 'aisf', href: '/portal/aisf/', label: 'AISF', icon: 'fa-solid fa-graduation-cap', phone: !jobs,
 			views: aisfPages, home: '', base: '', param: ''
 		} as Entry] : []),
-		...(!outside && (seesMeetings($me) || runsOperations($me ?? undefined)) ? [{ id: 'meetings', href: '/portal/meetings/', label: 'Member Meetings', short: 'Meetings', icon: 'fa-solid fa-calendar-check', phone: false, views: [], home: '', base: '', param: '' } as Entry] : []),
+		...(meetingsOpen($me) && (seesMeetings($me) || runsOperations($me ?? undefined)) ? [{ id: 'meetings', href: '/portal/meetings/', label: 'Member Meetings', short: 'Meetings', icon: 'fa-solid fa-calendar-check', phone: false, views: [], home: '', base: '', param: '' } as Entry] : []),
 		...joined.filter(p => !outside && p.tool === 'activity').map((project): Entry => ({
 			id: project.id, href: `/portal/projects/${project.id}/`, label: project.name, icon: project.icon, phone: false,
 			views: otherPages(project, person!).map(item => ({ id: item.id, label: item.title })), home: '', base: `/portal/projects/${project.id}/`, param: 'page'

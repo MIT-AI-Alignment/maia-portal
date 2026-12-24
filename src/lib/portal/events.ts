@@ -2,6 +2,7 @@
 // and how full each section of a meeting is.
 import { EVENT_KINDS, PLACES, can, isExample } from './model.ts';
 import type { Database, EventKind, EventSection, Person, PortalEvent, Project } from './model.ts';
+import { meetingsOpen } from './opening.ts';
 import { canSeeProject, onProject } from './projects.ts';
 
 /** Stands in for a project on an event meant for every member rather than one project. Organizers and exec can
@@ -25,6 +26,7 @@ export const meetingProject = (d: Pick<Database, 'projects'>, person?: Person): 
 export function canEditEvent(d: Database, person: Person, event: PortalEvent): boolean {
 	// An example account is shown the real member meetings (view.ts) and can change none of them.
 	if (event.source !== 'portal' || (isExample(person.id) && !isExample(event.createdBy))) return false;
+	if (event.kind === 'meeting' && !meetingsOpen(person)) return false;
 	const project = d.projects.find(p => p.id === event.projectId);
 	return can(person.role, 'approvals') || event.createdBy === person.id || (!!project && onProject(project, person.id) && canSeeProject(project, person));
 }
