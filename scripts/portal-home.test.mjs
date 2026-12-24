@@ -45,6 +45,8 @@ test('About you is done once all of it is filled in and saved on the setup page'
 	assert.equal(about({ dismissed: [BIO_READ] }), true);
 	assert.deepEqual(aboutGaps({ ...full, year: '', course: '', dietary: 'peanut allergy', bio: ' ' }), ['year', 'course', 'dietary', 'bio']);
 	assert.deepEqual(aboutGaps(full), []);
+	for (const year of ['Bachelor\'s', 'MEng']) assert.deepEqual(aboutGaps({ ...full, year }), ['year']);
+	for (const year of ['Bachelor\'s 2028', 'PhD', 'PhD 2028', 'Not at MIT']) assert.deepEqual(aboutGaps({ ...full, year }), []);
 	for (const gap of [{ year: '' }, { course: '' }, { dietary: undefined }, { bio: '' }]) assert.equal(about({ ...gap, dismissed: [BIO_READ] }), false);
 	// Whoever finished when only a bio and a major were asked for is not sent back.
 	assert.equal(about({ dietary: undefined, dismissed: [BIO_READ, 'calendar:public'] }), true);

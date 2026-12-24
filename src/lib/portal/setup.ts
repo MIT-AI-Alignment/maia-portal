@@ -6,6 +6,7 @@ import { dayKey } from './format.ts';
 import { standing, type Database, type Person } from './model.ts';
 import { featureOn } from './features.ts';
 import { termName } from './involvement.ts';
+import { yearGiven } from './studies.ts';
 import { memberTerm } from './reviewCycle.ts';
 import { ROUNDS, progress, type Round } from './rounds.ts';
 
@@ -29,7 +30,7 @@ export const BIO_READ = 'bio:confirmed';
 
 /** What is still missing from About you. All of it is mandatory but allergies; an undergraduate's graduation is their class year until they say otherwise. */
 export const aboutGaps = (person: Person): string[] => [
-	...(person.year.trim() ? [] : ['year']), ...(person.course.trim() ? [] : ['course']),
+	...(yearGiven(person.year) ? [] : ['year']), ...(person.course.trim() ? [] : ['course']),
 	...(splitDietary(person.dietary).choices.length ? [] : ['dietary']), ...(person.bio?.trim() ? [] : ['bio'])
 ];
 

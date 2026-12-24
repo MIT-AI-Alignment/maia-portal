@@ -9,7 +9,7 @@
 	import { seesMeetings } from '../meetings';
 	import { BIO, written } from '../profileFields';
 	import { db, me, updateProfile } from '../store';
-	import { classOf, plainYear } from '../studies';
+	import { classOf, plainYear, yearGiven } from '../studies';
 	import { TOPIC_LIST, type Topic } from '../topics';
 	import Select from './Select.svelte';
 	import TopicPill from './TopicPill.svelte';
@@ -34,13 +34,13 @@
 	$: if (loaded !== person.id) {
 		loaded = person.id;
 		const { choices, other } = splitDietary(person.dietary);
-		profile = { name: person.name, year: plainYear(person.year), grad: gradValue(person.gradYear ?? Number(classOf(person.year)), person.gradTerm), bio: oneLine(written(person.bio ?? '')), diet: choices, dietOther: other };
+		profile = { name: person.name, year: yearGiven(person.year) ? plainYear(person.year) : '', grad: gradValue(person.gradYear ?? Number(classOf(person.year)), person.gradTerm), bio: oneLine(written(person.bio ?? '')), diet: choices, dietOther: other };
 		courses = picksFrom(person.course);
 		options = optionsWith(courses);
 		interests = [...(person.interests ?? [])];
 	}
 	// A year from before there was a list stays among the choices for whoever has it.
-	$: years = (YEARS.includes(plainYear(person.year)) || !person.year ? YEARS : [plainYear(person.year), ...YEARS]).map(year => ({ value: year, label: year }));
+	$: years = (YEARS.includes(plainYear(person.year)) || !yearGiven(person.year) ? YEARS : [plainYear(person.year), ...YEARS]).map(year => ({ value: year, label: year }));
 	/** None and a restriction can't both be ticked: the last one ticked stays. */
 	function eat(choice: string) {
 		if (profile.diet.includes(choice)) profile.diet = choice === NO_DIET ? [NO_DIET] : profile.diet.filter(one => one !== NO_DIET);
