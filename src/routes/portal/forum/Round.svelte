@@ -4,8 +4,11 @@
 	import { onMount } from 'svelte';
 	import { cubicOut } from 'svelte/easing';
 	import { tweened } from 'svelte/motion';
+	import Beside from '$lib/portal/components/Beside.svelte';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import Faces from '$lib/portal/components/Faces.svelte';
+	import FeedbackBox from '$lib/portal/components/FeedbackBox.svelte';
+	import { feedbackCount } from '$lib/portal/feedback';
 	import Heart from '$lib/portal/components/Heart.svelte';
 	import DateField from '$lib/portal/components/DateField.svelte';
 	import RangeForecast from '$lib/portal/components/RangeForecast.svelte';
@@ -22,6 +25,7 @@
 	export let round: Round;
 
 	$: person = $me!;
+	$: said = feedbackCount($db, person, { setId: round.id });
 	$: canSettle = can(person.role, 'resolve');
 	$: asked = inRound($db.questions, round.id);
 	$: closed = Date.parse(round.closes) < Date.now();
@@ -63,10 +67,10 @@
 		const value = q.ask!.kind === 'date' ? dayNumberOf(typed) : Number(typed);
 		if (typed && Number.isFinite(value)) resolveQuestion(q.id, value);
 	}
-	const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' });
+	const go = (id: string, block: ScrollLogicalPosition = 'center') => document.getElementById(id)?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block });
 </script>
 
-<div class="named"><div class="top"><h2 class="name-of">{round.name}</h2><Heart on="round:{round.id}" />{#if round.by}<span class="p-small p-muted">Curated by <Who id={round.by.id} fallback={round.by.name} /></span>{/if}</div><a class="p-link p-small" href="/portal/forum/?tab=forecasts" title="Every set of forecasts">All forecasts</a></div>
+<div class="named"><div class="top"><h2 class="name-of">{round.name}</h2><Heart on="round:{round.id}" />{#if round.by}<span class="p-small p-muted">Curated by <Who id={round.by.id} fallback={round.by.name} /></span>{/if}</div><div class="top p-small"><a class="p-link" href="#feedback" title="Say what you think of this forecast set" on:click|preventDefault={() => go('feedback', 'start')}>Give feedback</a><a class="p-link" href="/portal/forum/?tab=forecasts" title="Every forecast set">All forecasts</a></div></div>
 {#if ranked}
 	<section class="p-card board">
 		<header>
@@ -124,23 +128,27 @@
 				{/if}
 			</article>
 		{/each}
+		<section class="p-card talk" id="feedback">
+			<header><h2>Feedback and suggestions</h2>{#if said}<span class="p-muted">{said}</span>{/if}</header>
+			<div class="p-pad"><FeedbackBox about={{ setId: round.id }} {person} /></div>
+		</section>
 	</div>
 
 	{#if !ranked}
-		<div class="p-stack side">
+		<Beside>
 			<section class="p-card">
 				<div class="p-pad">
 					<p class="tally"><strong class="p-num">{answered}</strong> of {asked.length} answered</p>
 					<div class="steps">
 						{#each asked as question}<button type="button" class:on={done.has(question.id)} title={question.title} aria-label="{question.title} {done.has(question.id) ? 'Answered' : 'Not answered'}" on:click={() => go(question.id)}></button>{/each}
 					</div>
-					<p class="p-small p-muted">{closed ? `Answers closed ${shortDay(round.closes)}. ${next ? `Scores come in on ${shortDay(next)}.` : ''}` : `${answered === asked.length ? '' : `Answer all ${asked.length} to be ranked. `}You can change your answers until this closes ${closing(round)}. Answers are scored on ${next ? shortDay(next) : 'the day they settle'}.`}</p>
+					<p class="p-small p-muted">{closed ? `Answers closed ${shortDay(round.closes)}. ${next ? `Scores come in on ${shortDay(next)}.` : ''}` : `${answered === asked.length ? '' : `Answer all ${asked.length} to be ranked. `}You can change your answers until this forecast set closes ${closing(round)}. Answers are scored on ${next ? shortDay(next) : 'the day they settle'}.`}</p>
 				</div>
 			</section>
 			<section class="p-card">
 				<header><h2>Forecasters</h2><span class="p-num p-muted">{started.length}</span></header>
 				<div class="p-pad who">
-					<Faces ids={started} />
+					<Faces apart ids={started} />
 					{#if !started.length}<span class="p-muted">Nobody has started yet.</span>{/if}
 				</div>
 			</section>
@@ -148,7 +156,7 @@
 				<header><h2>Scoring details</h2><button title="Show or hide the scoring rules" type="button" class="p-link p-small" aria-expanded={explain} on:click={() => (explain = !explain)}>{explain ? 'Hide' : 'Show'}</button></header>
 				{#if explain}<div class="p-pad"><Scoring /></div>{/if}
 			</section>
-		</div>
+		</Beside>
 	{/if}
 </div>
 
@@ -156,7 +164,7 @@
 	.named { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; margin: 4px 0 16px; }
 	.name-of { margin: 0; font-size: 24px; font-weight: 600; text-transform: none; letter-spacing: -0.01em; }
 	.top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
-	article { scroll-margin-top: 72px; }
+	article, .talk { scroll-margin-top: 72px; }
 	footer { display: flex; justify-content: flex-end; padding: 0 16px 10px; color: var(--maia-muted); }
 	details[open] { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 	summary { cursor: pointer; font-weight: 600; list-style: none; }
@@ -165,7 +173,6 @@
 	.typed { display: inline-flex; align-items: center; gap: 4px; }
 	.typed .p-input { width: 90px; min-height: 0; height: 26px; }
 
-	.side { position: sticky; top: 24px; max-height: calc(100vh - 48px); overflow-y: auto; }
 	.tally { margin: 0; }
 	.tally strong { font-size: 28px; font-weight: 600; letter-spacing: -0.03em; margin-right: 4px; }
 	.steps { display: flex; gap: 4px; margin: 10px 0; }
@@ -191,8 +198,7 @@
 	.total { position: relative; height: 8px; }
 	.total i { position: absolute; top: 0; height: 100%; min-width: 2px; border-radius: 2px; background: var(--maia-accent); }
 	.total i.lost { background: var(--p-bad); }
-	@media (min-width: 1100px) { .after .questions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; } }
-	@media (max-width: 900px) { .side { position: static; grid-row: 1; max-height: none; } }
+	@media (min-width: 1100px) { .after .questions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; } .after .talk { grid-column: 1 / -1; } }
 	@media (max-width: 640px) {
 		li { grid-template-columns: 20px auto minmax(0, 1fr) auto; gap: 6px 10px; padding: 9px 12px; }
 		.total { grid-column: 1 / -1; grid-row: 2; }

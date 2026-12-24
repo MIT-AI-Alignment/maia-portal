@@ -165,61 +165,6 @@ test('leads of the AISF projects get the fellowship permissions without being ex
 	assert.equal(ACTIONS.setRole(ctx(director, withDirector), organizer.id, 'exec'), undefined);
 });
 
-import { RANKED, fits, ownFellows, places, standings, steps, toRank } from '../src/lib/portal/ranking.ts';
-
-// Every quality ranked by one facilitator, with `firstId` at the front each time.
-function rankAll(d, me, firstId) {
-	const ids = ownFellows(d, me.id).map(p => p.id).sort((a, b) => Number(b === firstId) - Number(a === firstId));
-	const size = places(ids.length);
-	const given = standings(ids, { 50: ids.slice(0, size[50]), 25: ids.slice(0, size[25]), 10: ids.slice(0, size[10]) });
-	return RANKED.reduce((now, axis) => ACTIONS.rankFellows(ctx(me, now), axis, given), d);
-}
-const topOf = (d, me) => { const n = places(ownFellows(d, me.id).length); const top = n[10] ? 10 : n[25] ? 25 : 50; return Object.fromEntries(RANKED.map(axis => [axis, top])); };
-
-test('ranking fellows: each group holds its share, one inside the other', () => {
-	assert.deepEqual([46, 13, 4, 1].map(places), [{ 50: 23, 25: 12, 10: 5 }, { 50: 7, 25: 3, 10: 1 }, { 50: 2, 25: 1, 10: 0 }, { 50: 1, 25: 0, 10: 0 }]);
-	assert.deepEqual([46, 4, 5, 1].map(steps), [[50, 25, 10], [50, 25], [50, 25], [50]], 'a group that holds nobody, or the same people, is not asked');
-	const five = ['a', 'b', 'c', 'd', 'e'];
-	const given = standings(five, { 50: ['a', 'b', 'c'], 25: ['a'] });
-	assert.deepEqual(given, { a: 10, b: 50, c: 50, d: 100, e: 100 });
-	assert.equal(fits(five, given), true);
-	assert.equal(fits(five, { ...given, b: 10 }), false, 'too many in the top 10%');
-	assert.equal(fits(five, { ...given, c: 100 }), false, 'too few in the top half');
-	assert.equal(fits(five, { ...given, z: 100 }), false, 'someone who is not theirs');
-	assert.equal(fits(five, { ...given, e: 30 }), false, 'not a standing');
-});
-
-test('ranking fellows: a ranking corrects feedback already given, and only its facilitator is sent it', () => {
-	const application = world.membership[0];
-	const applicant = world.people.find(p => p.id === application.personId);
-	const me = world.people.find(p => p.id === world.cohorts.find(c => c.id === applicant.cohortId).facilitatorIds[0]);
-	const old = { by: me.id, ratings: { interest: 100 }, note: 'Kind', at: '2026-12-01', table: true };
-	const given = (status) => ({ ...world, membership: [{ ...application, status, context: [old] }] });
-	assert.equal(toRank(world, me.id).length, 3);
-	const ranked = rankAll(given('pending'), me, applicant.id);
-	assert.deepEqual(ranked.membership[0].context, [{ by: me.id, ratings: topOf(ranked, me), note: 'Kind', at: '2026-12-01' }], 'now the portal’s own, so the table follows it');
-	assert.deepEqual(rankAll(given('approved'), me, applicant.id).membership[0].context, [old], 'a decided application is left alone');
-	assert.deepEqual(toRank(ranked, me.id), []);
-	assert.equal(ranked.rankings.length, 1);
-	assert.equal(view(ranked, me).rankings.length, 1);
-	for (const other of ranked.people.filter(p => p.id !== me.id)) assert.equal(view(ranked, other).rankings.length, 0);
-	assert.equal(ACTIONS.rankFellows(ctx(applicant, world), 'interest', {}), undefined, 'nobody to rank');
-	assert.equal(typeof ACTIONS.rankFellows(ctx(me, world), 'interest', { [applicant.id]: 10 }), 'string');
-	// Someone who has since come to a first session is still to be placed.
-	const late = { ...ranked, people: [...ranked.people, { ...applicant, id: 'late' }], register: [...ranked.register, { personId: 'late', week: 8, status: 'present', by: me.id }] };
-	assert.equal(toRank(late, me.id).length, 3);
-});
-
-test('exec scores on a fellow go with the review, and leave the decision to the overall rating', () => {
-	const exec = as('exec');
-	const id = world.membership[0].id;
-	const weigh = (d, ...args) => ACTIONS.weighIn(ctx(exec, d), id, ...args);
-	const one = weigh(world, 'Accept', 'Good', { technical: 5, engagement: 3, thoughtfulness: 9, made_up: 2 });
-	assert.deepEqual(one.membership[0].reviews.find(r => r.by === exec.id).scores, { technical: 5, engagement: 3 });
-	assert.deepEqual(weigh(one, 'Reject', 'No').membership[0].reviews.find(r => r.by === exec.id).scores, { technical: 5, engagement: 3 }, 'kept when none are sent');
-	assert.equal(one.membership[0].airtable?.final, weigh(world, 'Accept', 'Good').membership[0].airtable?.final);
-});
-
 test('membership applications: exec review, facilitators give context on their own fellows and never see reviews', () => {
 	const application = world.membership[0];
 	const applicant = world.people.find(p => p.id === application.personId);
@@ -242,11 +187,10 @@ test('membership applications: exec review, facilitators give context on their o
 	const accepted = ACTIONS.weighIn(ctx(exec, both), application.id, 'Accept');
 	const undone = ACTIONS.weighIn(ctx(exec, accepted), application.id, '');
 	assert.deepEqual([accepted, undone].map(w => w.membership[0].airtable.final), ['Accept', undefined], 'the decision follows');
-	assert.equal(ACTIONS.giveContext(ctx(other, reviewed), application.id, 'x'), undefined, 'only their own facilitators');
-	assert.equal(ACTIONS.giveContext(ctx(organizer, reviewed), application.id, 'Always prepared'), 'Rank your fellows first');
-	const ranked = rankAll(reviewed, organizer, applicant.id);
-	const after = ACTIONS.giveContext(ctx(organizer, ranked), application.id, 'Always prepared');
-	assert.deepEqual(after.membership[0].context.map(c => [c.by, c.ratings, c.note]), [[organizer.id, topOf(ranked, organizer), 'Always prepared']]);
+	assert.equal(ACTIONS.giveContext(ctx(other, reviewed), application.id, { understanding: 10 }, 'x'), undefined, 'only their own facilitators');
+	assert.equal(ACTIONS.giveContext(ctx(organizer, reviewed), application.id, { understanding: 4 }, ''), undefined, 'a standing is one of the percentiles on offer');
+	const after = ACTIONS.giveContext(ctx(organizer, reviewed), application.id, { understanding: 10, made_up: 5 }, 'Always prepared');
+	assert.deepEqual(after.membership[0].context.map(c => [c.by, c.ratings, c.note]), [[organizer.id, { understanding: 10 }, 'Always prepared']]);
 	const seen = view(after, organizer).membership;
 	assert.equal(seen.length, 1);
 	assert.deepEqual(seen[0].reviews, [], 'no exec reviews, and not who said what');
@@ -254,8 +198,7 @@ test('membership applications: exec review, facilitators give context on their o
 	assert.equal(seen[0].status, application.status);
 	assert.equal(seen[0].context.length, 1);
 	assert.equal(view(after, other).membership.length, 0);
-	assert.deepEqual(view(after, applicant).membership[0].reviews, []);
-	assert.equal(view(after, applicant).membership[0].context, undefined);
+	assert.deepEqual(view(after, applicant).membership, [], 'the applicant is not sent their own');
 	assert.equal(view(after, exec).membership[0].context.length, 1);
 });
 
@@ -282,7 +225,7 @@ test('membership applications: a review that conflicts sets the status to Discus
 	assert.equal(ACTIONS.stageMembership(ctx(exec, base), id, 'Interview'), undefined, 'an old name');
 	const picked = ACTIONS.stageMembership(ctx(exec, base), id, 'Interviewing');
 	assert.equal(ACTIONS.weighIn(ctx(exec, picked), id, 'Reject').membership[0].airtable.stage, 'Interviewing', 'picked by hand, so it stays');
-	assert.equal(view(picked, picked.people.find(p => p.id === picked.membership[0].personId)).membership[0].airtable, undefined, 'the applicant is not shown it');
+	assert.deepEqual(view(picked, picked.people.find(p => p.id === picked.membership[0].personId)).membership, [], 'the applicant is not shown it');
 });
 
 test('standouts are marked by organizers and hidden from fellows; weekly pairs are public', () => {
@@ -656,12 +599,11 @@ test('home asks people to add MAIA calendars until they do, and to choose where 
 	assert.ok(!keys({ ...world, projects: [] }, person).includes('calendar:invites'));
 });
 
-test('a calendar said to be added, or going on without a photo, can be taken back, and nothing else can', () => {
-	const person = { ...world.people[0], dismissed: ['calendar:public', 'photo:unavailable', 'bio:confirmed'] };
+test('a calendar said to be added can be taken back, and nothing else can', () => {
+	const person = { ...world.people[0], dismissed: ['calendar:public', 'bio:confirmed'] };
 	const d = { ...world, people: [person, ...world.people.slice(1)] };
 	const left = key => ACTIONS.undoNotice(ctx(person, d), key)?.people[0].dismissed;
-	assert.deepEqual(left('calendar:public'), ['photo:unavailable', 'bio:confirmed']);
-	assert.deepEqual(left('photo:unavailable'), ['calendar:public', 'bio:confirmed']);
+	assert.deepEqual(left('calendar:public'), ['bio:confirmed']);
 	for (const key of ['bio:confirmed', 'calendar:organizers', undefined]) assert.equal(left(key), undefined);
 });
 
@@ -986,11 +928,11 @@ test('history: the same involvement in several terms is one line', async () => {
 	assert.equal(lines.filter(line => line.what === 'AISF facilitator').length, 1);
 });
 
-test('an earlier membership outcome kept on a person goes to them and to exec, nobody else', () => {
+test('an earlier membership outcome kept on a person goes to exec, nobody else', () => {
 	const fellow = { ...as('fellow'), applied: { at: '2025-12-31', status: 'declined' } };
 	const d = { ...world, people: world.people.map(p => (p.id === fellow.id ? fellow : p)) };
 	const of = viewer => view(d, viewer).people.find(p => p.id === fellow.id).applied;
-	assert.deepEqual(of(fellow), fellow.applied);
+	assert.equal(of(fellow), undefined);
 	assert.deepEqual(of(as('exec')), fellow.applied);
 	for (const role of ['member', 'organizer']) assert.equal(of(as(role)), undefined);
 	assert.equal(of(d.people.find(p => p.role === 'fellow' && p.id !== fellow.id)), undefined);
@@ -1380,11 +1322,6 @@ test('once topics are on, Atlas tells members who picked one about a meeting on 
 
 test('Atlas marks news and seats so the sender can tell old from new, and offers two answers where there are two', () => {
 	// News carries its flag; the sender records what is already true on its first run.
-	const member = world.people.find(p => p.cohortId);
-	const d = { ...world, membership: [...world.membership, { id: 'app-1', personId: member.id, name: member.name, email: member.email, answers: [], status: 'approved', at: '2026-01-01', reviews: [] }] };
-	const news = reminders(d).find(r => r.key === 'member:app-1');
-	assert.equal(news.news, true);
-	assert.equal(news.text, 'Your membership application is approved. Congratulations!');
 	assert.ok(reminders(world).filter(r => r.key.startsWith('joined:')).every(r => r.news));
 
 	// A seat: waiting is only recorded; once that record exists and they have a seat, they are told.
@@ -1553,12 +1490,12 @@ test('dietary restrictions go to the person, Operations and exec, and Operations
 	const withExec = { ...d, events: [...d.events, exec] };
 	assert.ok(view(withExec, who('kmensah')).events.some(e => e.id === 'exec-only'));
 	assert.ok(!view(withExec, who('tlindq')).events.some(e => e.id === 'exec-only'));
-	// Anyone sets their own, and clears it.
+	// Anyone sets their own. An answer is mandatory, so an empty one changes nothing and None is how to have no restrictions.
 	const act = me => ({ d, me: who(me), uid: () => 'x', now: () => '2026-12-03T12:00:00.000Z' });
 	const set = ACTIONS.updateProfile(act('emarch'), { name: 'Elena Marchetti', year: 'Sophomore', course: '6-3', dietary: '  Vegan  ' });
 	assert.equal(set.people.find(p => p.id === 'emarch').dietary, 'Vegan');
 	const cleared = ACTIONS.updateProfile({ ...act('emarch'), d: set, me: set.people.find(p => p.id === 'emarch') }, { name: 'Elena Marchetti', year: 'Sophomore', course: '6-3', dietary: '' });
-	assert.equal(cleared.people.find(p => p.id === 'emarch').dietary, undefined);
+	assert.equal(cleared.people.find(p => p.id === 'emarch').dietary, 'Vegan');
 });
 
 test('thanks always carry the sender\'s name, older ones sent without stay so, and Atlas passes them on', async () => {
@@ -1797,7 +1734,7 @@ test('Atlas keeps the first day away only when exec may know it', async () => {
 	assert.equal(typeof toKeep({ ...told, share: true, until: undefined }, 'dm', '2027-02-10'), 'string');
 });
 
-const { PORTAL_FORMS, asked, fileType, mayFill, money, problems } = await import('../src/lib/portal/portalForms.ts');
+const { EMAIL_CHANGE, NO_LOGIN, PORTAL_FORMS, SUPPORT_TOPICS, asked, fileType, mayFill, money, problems } = await import('../src/lib/portal/portalForms.ts');
 test('an amount of money is read as people type it', () => {
 	assert.deepEqual(['42.50', '$1,234.5', '.75', ' 12 '].map(money), [42.5, 1234.5, 0.75, 12]);
 	assert.deepEqual(['', '0', '-4', '1,23', '4.999', 'ten', '$', '€20', '100000'].map(money), Array(9).fill(null));
@@ -1838,11 +1775,17 @@ test('questions follow the answers before them, and dates and ticks are checked'
 	assert.ok(!ids(compute, { access: 'Claude API', cost: '1,000' }).some(id => ['key', 'credit'].includes(id)));
 	assert.ok(['key', 'credit'].every(id => ids(compute, { access: 'Claude API\nRunPod GPUs', cost: '1,000.50' }).includes(id)));
 	assert.ok(!ids(support, {}).includes('email') && ids(support, {}, true).includes('email'));
-	const requests = guest => asked(support, {}, guest).find(field => field.id === 'request').options;
-	assert.ok(requests(true).includes("I can't sign in") && !requests(false).some(one => /account|sign in/.test(one)));
-	for (const request of ["I can't sign in", 'Something is missing from my history']) assert.ok(ids(support, { request }).includes('involvement'));
-	assert.ok(problems(support, { request: "I can't sign in" }, '2026-12-16').request && !problems(support, { request: "I can't sign in" }, '2026-12-16', true).request);
-	assert.ok(!ids(support, { request: 'Something is broken' }).includes('involvement'));
+	// A new sign-in address is asked for with that topic only, and is then enough without details.
+	for (const request of SUPPORT_TOPICS) assert.equal(ids(support, { request }).includes('newEmail'), request === EMAIL_CHANGE);
+	const left = answers => Object.keys(problems(support, answers, '2026-12-16'));
+	// The address they log in with is asked for the same way, signed in or not.
+	for (const guest of [true, false]) for (const request of SUPPORT_TOPICS) assert.equal(ids(support, { request }, guest).includes('loginEmail'), request === NO_LOGIN);
+	assert.deepEqual(left({ request: NO_LOGIN, details: 'No code comes' }), ['loginEmail']);
+	assert.deepEqual(left({ request: EMAIL_CHANGE }), ['newEmail']);
+	assert.deepEqual(left({ request: EMAIL_CHANGE, newEmail: 'nope' }), ['newEmail']);
+	assert.deepEqual(left({ request: EMAIL_CHANGE, newEmail: 'a@example.com' }), []);
+	assert.deepEqual(left({ request: `Portal bug report\n${EMAIL_CHANGE}`, newEmail: 'a@example.com' }), ['details']);
+	assert.ok(problems(support, { request: 'Something is broken' }, '2026-12-16').request);
 	const wrong = (form, answers, ...rest) => problems(form, answers, '2026-12-16', ...rest);
 	assert.ok(wrong(travel, { start: '2026-12-15' }).start && !wrong(travel, { start: '2026-12-15' }, false, '2026-12-15').start);
 	assert.ok(wrong(travel, { start: '2027-01-05', end: '2027-01-04' }).end);
@@ -1878,7 +1821,7 @@ test('calendar invitations follow the session and who is on its project', () => 
 });
 
 test('dietary restrictions: any number of choices from the list, and anything else as written', async () => {
-	const { splitDietary, joinDietary, airtableChoices } = await import('../src/lib/portal/dietary.ts');
+	const { splitDietary, joinDietary, airtableChoices, fromPeople, tallyDietary } = await import('../src/lib/portal/dietary.ts');
 	// What people wrote on past forms fills the boxes where a part is exactly a choice.
 	assert.deepEqual(splitDietary('vegetarian, no eggs'), { choices: ['Vegetarian'], other: 'no eggs' });
 	assert.deepEqual(splitDietary('Halal; pescetarian; gluten free'), { choices: ['Pescatarian', 'Halal', 'Gluten-Free'], other: '' });
@@ -1890,7 +1833,18 @@ test('dietary restrictions: any number of choices from the list, and anything el
 	assert.equal(joinDietary(splitDietary(line).choices, splitDietary(line).other), line);
 	// MAIA People's field held one choice before it held several.
 	assert.deepEqual(airtableChoices('Vegan'), ['Vegan']);
-	assert.deepEqual(airtableChoices('None'), []);
+	assert.deepEqual(airtableChoices('None'), ['None']);
+	// None is an answer of its own, never beside a choice; an allergy can still be written with it.
+	assert.equal(joinDietary(['None'], ''), 'None');
+	assert.equal(joinDietary(['None', 'Vegan'], ''), 'Vegan');
+	assert.deepEqual(splitDietary('None, peanut allergy'), { choices: ['None'], other: 'peanut allergy' });
+	assert.deepEqual(splitDietary('None, Vegan').choices, ['Vegan']);
+	assert.deepEqual(tallyDietary([{ name: 'A', dietary: 'None' }]), { counts: [], notes: [] });
+	// None in MAIA People never takes away a restriction the portal holds.
+	assert.equal(fromPeople('None', 'Halal'), 'Halal');
+	assert.equal(fromPeople('None', null), 'None');
+	assert.equal(fromPeople('Vegan', 'None'), 'Vegan');
+	assert.equal(fromPeople('', 'Halal'), 'Halal');
 	assert.deepEqual(airtableChoices(['Halal', 'Kosher']), ['Halal', 'Kosher']);
 });
 
@@ -1985,4 +1939,28 @@ test('A project with roles: several at once, a channel for each, and links from 
 	assert.deepEqual([of(side(mixed, true)).parts[0].personIds, of(side(mixed, true)).parts[0].slack], [['example-x'], undefined]);
 	const merged = merge(mixed, ACTIONS.setProjectParts(ctx(lead, real), 'aisf', b.id, ['facilitator']), false);
 	assert.deepEqual(of(merged).parts[0].personIds.sort(), [a.id, b.id, 'example-x'].sort());
+});
+
+test('an applicant is sent neither their application nor how it stands, and their facilitator sees who is already a member', () => {
+	const base = world.membership.find(m => m.personId && m.status === 'pending');
+	const world2 = (role, final, status = 'pending') => ({ ...world, people: world.people.map(p => (p.id === base.personId ? { ...p, role, applied: { at: '2025-12-31', status: 'declined' } } : p)), membership: [{ ...base, status, airtable: { ...base.airtable, final, emailedAt: undefined } }] });
+	const own = d => view(d, d.people.find(p => p.id === base.personId));
+	const me = d => own(d).people.find(p => p.id === base.personId);
+	for (const role of ['fellow', 'member', 'organizer']) for (const status of ['pending', 'approved', 'declined']) {
+		const d = world2(role, 'Accept', status);
+		assert.deepEqual(own(d).membership.filter(m => m.personId === base.personId), []);
+		assert.equal(me(d).applied, undefined);
+		if (role !== 'member') assert.equal(me(d).confirmed, undefined);
+	}
+	// Only a member with nothing still open is told they are confirmed when they finish setting up.
+	assert.equal(me(world2('member', 'Accept')).confirmed, true);
+	assert.equal(me(world2('member', 'Reject')).confirmed, undefined);
+	assert.equal(me(world2('member', undefined)).confirmed, undefined);
+	assert.equal(me(world2('member', undefined, 'declined')).confirmed, undefined);
+	assert.equal(me({ ...world2('member'), membership: [] }).confirmed, true);
+	const cohort = world.cohorts.find(c => c.id === world.people.find(p => p.id === base.personId).cohortId);
+	const seen = (role, final) => { const d = world2(role, final); return view(d, d.people.find(p => p.id === cohort.facilitatorIds[0])).membership[0].status; };
+	assert.equal(seen('member', 'Accept'), 'approved');
+	assert.equal(seen('fellow', 'Accept'), 'pending');
+	assert.equal(seen('member', 'Reject'), 'pending');
 });

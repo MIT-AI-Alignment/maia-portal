@@ -6,12 +6,12 @@ import { formClosed } from './opening.ts';
 /** `id` is the form's in portalForms.ts, whichever page it links to. */
 export type FormLink = { id: string; label: string; about: string; url: string; members?: boolean };
 
-/** Portal support: bugs, missing history, a wrong profile, trouble signing in. Open without signing in, and linked from the sign-in page. */
+/** Portal support: wrong or missing account information, bugs, email changes, suggestions. Open without signing in, and linked from the sign-in page. */
 export const SUPPORT_FORM = '/portal/forms/support/';
 
 export const FORMS: FormLink[] = [
 	{ id: 'organizing', label: 'Help with MAIA', about: 'Offer to help with a project or suggest one', url: '/portal/forms/organizing/' },
-	{ id: 'support', label: 'Portal support', about: 'Report a bug, or something missing or wrong in your account', url: SUPPORT_FORM },
+	{ id: 'support', label: 'Portal support', about: 'Report a bug, fix your account information or suggest a feature', url: SUPPORT_FORM },
 	{ id: 'compute', label: 'Compute', about: 'GPUs or API credits for AI safety research, funded through CBAI', url: 'https://airtable.com/appTt9u5DVOpinDbq/pagUVhyhAV7K0nwyq/form', members: true },
 	{ id: 'reimbursement', label: 'Reimbursement', about: 'Repayment for MAIA expenses', url: '/portal/forms/reimbursement/', members: true },
 	{ id: 'travel', label: 'Conference travel', about: 'MAIA funding to attend an AI safety conference', url: '/portal/forms/travel/' },

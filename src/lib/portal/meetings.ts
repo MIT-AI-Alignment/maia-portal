@@ -6,6 +6,8 @@ import type { Database, Person, PortalEvent } from './model.ts';
 /** How many member meetings a month a member is expected at to count as active. */
 export const MEETINGS_PER_MONTH = 2;
 
+/** Member meetings by the name history has for them, which leaves them out. Another group's meetings are not these. */
+export const MEMBER_MEETINGS = /^(MAIA )?member meetings?\b/i;
 /** A member meeting: marked as one when it was added, or named as one on a MAIA calendar. */
 export const isMeeting = (event: PortalEvent) => event.kind === 'meeting' || (event.source === 'calendar' && /member meeting/i.test(event.title));
 

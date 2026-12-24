@@ -17,7 +17,7 @@
 //  - to add their photos to MAIA's drive, to the people who ran an event, once it is over;
 //  - a facilitator's fellows who applied for membership and are waiting on their feedback: one list, at most once a day,
 //    when an application has come in since the last one;
-//  - news: a membership application approved, being added to a project, a fellow placed in a cohort;
+//  - news: being added to a project, a fellow placed in a cohort;
 //  - the week's note for exec, on Monday: applications and proposals waiting, sessions without cover, new members.
 // Where one press can settle a reminder (I can run it, I'll cover it, Mark myself inactive, Accept), its button
 // carries what to do (`do`), and Slack does it without opening the portal.
@@ -308,15 +308,7 @@ export function reminders(d: Database, now = new Date(), seen: (person: Person) 
 		});
 	}
 
-	// News. A membership application approved, to the applicant.
-	for (const application of d.membership) {
-		const person = application.personId ? people.get(application.personId) : undefined;
-		if (application.status !== 'approved' || !person) continue;
-		add(person, {
-			key: `member:${application.id}`, news: true, kind: 'requests', href: '/portal/', action: 'Open the portal',
-			text: 'Your membership application is approved. Congratulations!'
-		});
-	}
+	// News.
 	// Added to a project by its leads.
 	for (const project of d.projects) {
 		if (project.status !== 'active' || project.tool || isExample(project.id)) continue;

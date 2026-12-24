@@ -378,7 +378,7 @@ ${d.floatSide ? `@media (min-width: 861px) {
 .portal .p-tree a { font-size: ${d.navSize - 1}px; padding-top: ${Math.max(2, d.navPad - 2)}px; padding-bottom: ${Math.max(2, d.navPad - 2)}px; }
 .portal :is(.p-input, .p-select) { min-height: ${d.hInput}px; font-size: ${d.sInput}px; }
 .portal :is(input, select).p-input { height: ${d.hInput}px; }
-${d.sideAsSub ? `@media (min-width: 861px) { .portal :is(.p-nav a, .p-tree a, .p-nav-head, .p-guide, .p-user strong) { font-family: ${font(d.fSub)}; font-weight: ${d.wSub};${d.upperSub ? ' text-transform: uppercase; letter-spacing: 0.06em;' : ''} } }` : ''}
+${d.sideAsSub ? `@media (min-width: 861px) { .portal :is(.p-nav a, .p-tree a, .p-nav-head, .p-guide) { font-family: ${font(d.fSub)}; font-weight: ${d.wSub};${d.upperSub ? ' text-transform: uppercase; letter-spacing: 0.06em;' : ''} } }` : ''}
 .portal .p-nav a i { color: ${iconColor}; }
 .portal .p-pill { ${pill[d.pill]} }
 ${d.sideLines ? '' : '.portal :is(.p-top, .p-user) { border-color: transparent!important; }'}

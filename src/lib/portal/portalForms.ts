@@ -10,8 +10,6 @@ export type FormField = {
 	/** `checks` takes several options, kept one to a line; `agree` is a box to tick, kept as "yes". */
 	type: 'money' | 'date' | 'pick' | 'switch' | 'checks' | 'agree' | 'line' | 'email' | 'link' | 'text' | 'files';
 	options?: string[];
-	/** The choices for someone who is not signed in, where they differ. */
-	guestOptions?: string[];
 	/** What it holds before anyone touches it. */
 	start?: string;
 	optional?: boolean;
@@ -29,6 +27,8 @@ export type FormField = {
 	from?: string;
 	/** Not needed once one of these other questions is answered. */
 	or?: string[];
+	/** Can be left out, given the other answers. */
+	spare?: (answers: Answers) => boolean;
 	/** Offers MAIA's live projects by name, in a dropdown that takes several (`withProjects`). */
 	projects?: boolean;
 	/** A heading above it, where a long form starts a new part. */
@@ -51,12 +51,17 @@ export type Answers = Record<string, string>;
 /** What was ticked in a `checks` answer. */
 export const ticked = (answer = '') => answer.split('\n').filter(Boolean);
 
-// These two support requests are about records MAIA is missing, so they come with when and what. Everyone signed in has an account, so only
-// someone signed out is asked whether they can't sign in.
-export const NO_SIGN_IN = "I can't sign in";
-export const NO_HISTORY = 'Something is missing from my history';
-export const WRONG_PROFILE = 'My profile is wrong';
-const missing = (answers: Answers) => [NO_SIGN_IN, NO_HISTORY].some(request => ticked(answers.request).includes(request));
+/** The topic picked already for someone who comes from their sign-in address on Account. */
+export const EMAIL_CHANGE = 'Account email change';
+/** Picked already for someone who comes from the sign-in page, or from the email saying an address has no account. */
+export const NO_LOGIN = "Can't log in";
+/** Picked already for someone who comes from setting up their account. */
+export const ONBOARDING = 'Trouble with onboarding';
+/** What someone can ask Portal support for. The choices of the column in Airtable, spelled as they are there. */
+export const SUPPORT_TOPICS = [
+	NO_LOGIN, ONBOARDING, 'Wrong/missing account information', 'Portal bug report', EMAIL_CHANGE, 'Portal feature request', 'Something else'
+];
+const about = (topic: string) => (answers: Answers) => ticked(answers.request).includes(topic);
 
 // The spring check-in asks the rest only of members who are staying.
 export const STAYING = ['Yes', 'Taking the semester off', 'Leaving MAIA'];
@@ -205,14 +210,12 @@ export const PORTAL_FORMS: Record<string, PortalForm> = {
 		fields: [
 			{ id: 'name', label: 'Name', type: 'line', guest: true, half: true },
 			{ id: 'email', label: 'Email', type: 'email', guest: true, half: true },
-			{ id: 'request', label: 'What you need help with', type: 'checks', options: ['Something is broken', NO_HISTORY, WRONG_PROFILE, 'Something else'], guestOptions: [NO_SIGN_IN, 'Something is broken', 'Something else'] },
-			{
-				id: 'involvement', label: 'What you did with MAIA', type: 'checks', when: missing,
-				options: ['AISF fellow', 'AISF facilitator', 'Member', 'Organizer or exec', 'Project or research', 'Events or workshops', 'Other']
-			},
-			{ id: 'term', label: 'Terms, such as FA25', type: 'line', when: missing, half: true },
-			{ id: 'others', label: 'Other emails you have used', type: 'line', when: missing, optional: true, half: true },
-			{ id: 'details', label: 'Details', type: 'text' },
+			{ id: 'request', label: 'What you need help with', type: 'checks', options: SUPPORT_TOPICS },
+			// Not always the address to answer at, which someone signed out gives above.
+			{ id: 'loginEmail', label: "Email you're logging in with", type: 'email', when: about(NO_LOGIN) },
+			{ id: 'newEmail', label: 'New sign-in email', type: 'email', when: about(EMAIL_CHANGE) },
+			// The new address says it all when that is the only thing asked for.
+			{ id: 'details', label: 'Details', type: 'text', spare: answers => answers.request === EMAIL_CHANGE },
 			{ id: 'screenshot', label: 'Screenshots', type: 'files', optional: true, recommended: true }
 		]
 	}
@@ -233,7 +236,7 @@ export const mayFill = (form: PortalForm, role: Role | undefined) =>
 
 /** The questions asked, given the answers so far. `guest`: they are not signed in. */
 export const asked = (form: PortalForm, answers: Answers, guest = false) =>
-	form.fields.filter(field => (guest || !field.guest) && (!field.when || field.when(answers))).map(field => (guest && field.guestOptions ? { ...field, options: field.guestOptions } : field));
+	form.fields.filter(field => (guest || !field.guest) && (!field.when || field.when(answers)));
 
 export const FILE_LIMIT = 4 * 1024 * 1024;
 export const FILES_MOST = 10;
@@ -255,6 +258,11 @@ export function money(text: string): number | null {
 
 const realDate = (text: string) => /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(text)) && new Date(text).toISOString().startsWith(text);
 
+/** Whether a question has to be answered, given the other answers. */
+export const needed = (field: FormField, answers: Answers) => !field.optional && !field.spare?.(answers) && !field.or?.some(other => answers[other]?.trim());
+/** What `problems` says of a question left out. The page shows it as red, with no words. */
+export const MISSING = 'Missing';
+
 /** What is wrong with the answers, by question. `today` is YYYY-MM-DD; files are checked where they are.
  * `earliest` is the first day that counts as today, for a server that cannot tell which day it is for them. */
 export function problems(form: PortalForm, answers: Answers, today: string, guest = false, earliest = today): Record<string, string> {
@@ -264,7 +272,7 @@ export function problems(form: PortalForm, answers: Answers, today: string, gues
 		const answer = (answers[field.id] ?? '').trim();
 		const from = field.from === 'today' ? earliest : field.from ? answers[field.from] ?? '' : '';
 		if (!answer) {
-			if (!field.optional && !field.or?.some(other => answers[other]?.trim())) found[field.id] = { date: 'Choose a date', pick: 'Choose one', switch: 'Choose one', checks: 'Choose at least one', agree: 'Tick this to send' }[field.type as string] ?? 'Fill this in';
+			if (needed(field, answers)) found[field.id] = MISSING;
 		} else if (field.type === 'money' && money(answer) === null) found[field.id] = 'Enter an amount, such as 42.50';
 		else if (field.type === 'date' && (!realDate(answer) || (field.past && answer > today))) found[field.id] = 'Choose a date up to today';
 		else if (field.type === 'date' && answer < from) found[field.id] = field.from === 'today' ? 'Choose a date from today on' : 'This is before the first day';

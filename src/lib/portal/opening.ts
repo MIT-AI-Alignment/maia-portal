@@ -8,8 +8,8 @@ import { can, isAffiliate, runsOperations, standing, type Person, type Question 
 /** The one switch: whether fellows, members and affiliates can browse projects, read their updates and offer to help. While this is false they are
  * sent no projects at all. Set to true, the Projects page lists them, with Ask to join opening the Help with MAIA form. */
 export const PROJECTS_OPEN: boolean = false;
-/** What stands in for the offer to help until then. */
-export const HELP_SOON = 'This will open soon. Be on the lookout for messages on Slack.';
+/** What people are told wherever something isn't open to them yet (David's words). */
+export const OPENS_SOON = 'This will open soon. Be on the lookout for announcements on Slack.';
 
 /** Set to true to bring back the forecasting questions members ask one at a time, beside the sets everyone answers.
  * Nobody is sent what others forecast (`sealed`, rounds.ts), so their leaderboard would first have to be worked out on the server. */

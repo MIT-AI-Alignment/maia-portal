@@ -10,7 +10,20 @@ export const ATLAS = 'UATLAS';
 export const channels = new Map();
 /** Messages Slack is holding to post later. */
 export const scheduled = [];
-export const log = { calls: [], usage: [] };
+export const log = { calls: [], usage: [], reading: [] };
+/** What Claude answered, put back together from the stream it came as. */
+function streamed(text) {
+	const answer = { content: [], usage: {} }, inputs = [];
+	for (const line of text.split('\n').filter(line => line.startsWith('data: {'))) {
+		const event = JSON.parse(line.slice(6));
+		if (event.type === 'message_start') Object.assign(answer.usage, event.message.usage);
+		if (event.type === 'message_delta') Object.assign(answer.usage, event.usage);
+		if (event.type === 'content_block_start') { answer.content[event.index] = event.content_block; inputs[event.index] = ''; }
+		if (event.delta?.type === 'input_json_delta') inputs[event.index] += event.delta.partial_json;
+	}
+	for (const [i, block] of answer.content.entries()) if (block?.type === 'tool_use') block.input = JSON.parse(inputs[i] || '{}');
+	return answer;
+}
 let clock = Date.parse('2026-11-24T21:00:00Z');
 const started = Date.now.call(Date);
 const RealDate = Date;
@@ -37,8 +50,9 @@ function slack(method, body) {
 		case 'conversations.history': return { ok: true, messages: channel.messages.filter(m => (!m.thread_ts || m.thread_ts === m.ts) && (!body.latest || m.ts < body.latest) && (!body.oldest || m.ts > body.oldest)).slice(-Number(body.limit ?? 100)).reverse() };
 		// Oldest first and in pages, as Slack gives a thread.
 		case 'conversations.replies': { const all = channel.messages.filter(m => m.ts === body.ts || m.thread_ts === body.ts), from = Number(body.cursor ?? 0), to = from + Number(body.limit ?? 100); return { ok: true, messages: all.slice(from, to), ...(to < all.length ? { response_metadata: { next_cursor: String(to) } } : {}) }; }
-		case 'chat.postMessage': { const message = { type: 'message', user: ATLAS, bot_id: 'BATLAS', text: body.text, ts: stamp(), ...(body.thread_ts ? { thread_ts: body.thread_ts } : {}), ...(body.blocks ? { blocks: JSON.parse(body.blocks) } : {}) }; channel.messages.push(message); return { ok: true, ts: message.ts }; }
-		case 'chat.update': { const message = find(); Object.assign(message, { text: body.text, blocks: JSON.parse(body.blocks) }); return { ok: true }; }
+		case 'chat.postMessage': { const message = { type: 'message', user: ATLAS, bot_id: 'BATLAS', text: body.text, ts: stamp(), at: Date.now(), ...(body.thread_ts ? { thread_ts: body.thread_ts } : {}), ...(body.blocks ? { blocks: JSON.parse(body.blocks) } : {}) }; channel.messages.push(message); return { ok: true, ts: message.ts }; }
+		case 'chat.update': { const message = find(); if (!message) return { ok: false, error: 'message_not_found' }; (message.drafts ??= []).push(message.text); message.text = body.text; if (body.blocks) message.blocks = JSON.parse(body.blocks); else delete message.blocks; return { ok: true }; }
+		case 'chat.delete': { channel.messages.splice(channel.messages.indexOf(find()), 1); return { ok: true }; }
 		case 'chat.getPermalink': return { ok: true, permalink: `https://maia.slack.com/archives/${body.channel}/p${body.message_ts.replace('.', '')}` };
 		case 'chat.scheduleMessage': { const one = { id: `Q${++tick}`, channel_id: body.channel, post_at: Number(body.post_at), text: body.text }; scheduled.push(one); return { ok: true, scheduled_message_id: one.id }; }
 		case 'chat.scheduledMessages.list': return { ok: true, scheduled_messages: scheduled.filter(one => !body.channel || one.channel_id === body.channel) };
@@ -52,24 +66,24 @@ function slack(method, body) {
 
 // MAIA People: everyone in the portal's example data, and some who are only on file there.
 const OPERATIONS = 'app1M6JuPzwIFSo00';
-const TABLES = { tblNp7yj8b90SOEXk: 'People', tblJkAJFjLUfOyBLt: 'History', tblJ6u9Y7XQgLeXni: 'Involvement', tblxNhGmooRhl4Bkg: 'Prospects', History: 'History', People: 'People' };
-const base = { People: [], History: [], Involvement: [], Prospects: [] };
+const TABLES = { tblNp7yj8b90SOEXk: 'People', tblJkAJFjLUfOyBLt: 'History', tblxNhGmooRhl4Bkg: 'Prospects', History: 'History', People: 'People' };
+const base = { People: [], History: [], Prospects: [] };
 export const airtable = base;
 /** Set to make reading a person's history fail, as when Airtable is down for a moment. */
 export const failing = { history: false };
 let made = 0;
-const insert = (table, fields) => { const row = { id: `rec${String(++made).padStart(14, '0')}`, createdTime: new Date().toISOString(), fields }; base[table].push(row); return row; };
+const insert = (table, fields) => { const row = { id: `rec${String(++made).padStart(14, '0')}`, createdTime: new Date().toISOString(), fields }; for (const old of fields.Replaces ?? []) base[table].find(one => one.id === old).fields['Replaced By'] = [row.id]; base[table].push(row); return row; };
 for (const [i, p] of [...people().map(p => ({ name: p.name, email: p.email, year: Number(p.year.match(/\d{4}/)?.[0]) || undefined, major: p.course, roles: [[p.role[0].toUpperCase() + p.role.slice(1), 'FA26']], history: p.role === 'fellow' ? [['Applied', 'AISF', 'FA26', '2026-09-15'], ['Accepted', 'AISF', 'FA26', '2026-09-24']] : [] })), ...extra].entries()) {
 	const [first, ...rest] = p.name.split(' ');
 	const id = `M${String(4001 + i).padStart(5, '0')}`;
 	const row = insert('People', { 'MAIA ID': id, 'Full Name': p.name, 'First Name': first, 'Last Name': rest.join(' '), 'MIT Email': p.email, Kerberos: p.email.split('@')[0], ...(p.year ? { 'Class Year': p.year } : {}), 'Field of Study': p.major });
-	for (const [Role, Term] of p.roles) insert('Involvement', { Person: [row.id], Role, Term, 'MAIA ID': id });
-	for (const [Kind, Program, Term, Date] of p.history) insert('History', { 'MAIA ID': id, Kind, Program, Term, Date });
+	for (const [Role, Term] of p.roles) insert('History', { Person: [row.id], Kind: 'Role', Program: { Fellow: 'AISF', Member: 'Membership' }[Role] ?? 'Organizing', Term, Role, Detail: Role });
+	for (const [Kind, Program, Term, Date] of p.history) insert('History', { Person: [row.id], Kind, Program, Term, Date });
 }
 /** Airtable's formulas, as far as the portal writes them. A record link reads as its MAIA ID. */
 function fits(row, formula) {
 	const script = formula.split(/('(?:\\.|[^'\\])*')/).map((part, i) => (i % 2 ? part : part.replace(/\{([^}]+)\}/g, (_, name) => `f(${JSON.stringify(name)})`).replace(/!=/g, '\u0001').replace(/(?<![<>])=/g, '===').replace(/\u0001/g, '!==').replace(/&/g, '+'))).join('');
-	const f = name => { const value = row.fields[name]; return Array.isArray(value) ? value.map(id => base.People.find(p => p.id === id)?.fields['MAIA ID'] ?? id) : (value ?? ''); };
+	const f = name => { const value = row.fields[name]; return Array.isArray(value) ? value.map(id => base.People.find(p => p.id === id)?.fields['MAIA ID'] ?? id).join(', ') : (value ?? ''); };
 	return new Function('f', 'AND', 'OR', 'NOT', 'FIND', 'LOWER', 'ARRAYJOIN', 'BLANK', 'IS_AFTER', 'IS_BEFORE', 'TRUE', `return ${script}`)(f, (...all) => all.every(Boolean), (...all) => all.some(Boolean), one => !one, (word, text) => String(text).indexOf(word) + 1, text => String(text).toLowerCase(), list => [].concat(list).join(', '), () => '', (a, b) => !!a && a > b, (a, b) => !!a && a < b, () => true);
 }
 function airtableCall(url, init) {
@@ -125,8 +139,13 @@ globalThis.fetch = async (input, init = {}) => {
 	const url = new URL(input instanceof Request ? input.url : input);
 	if (url.hostname === 'api.anthropic.com') {
 		const response = await real(input, init);
-		const copy = await response.clone().json().catch(() => undefined);
-		if (copy?.content) { log.calls.push(...copy.content.filter(block => block.type === 'tool_use').map(({ name, input }) => ({ name, input }))); log.usage.push(copy.usage); }
+		const live = response.headers.get('content-type')?.includes('event-stream');
+		const read = response.clone().text().then(text => {
+			const copy = live ? streamed(text) : JSON.parse(text);
+			if (copy?.content) { log.calls.push(...copy.content.filter(block => block.type === 'tool_use').map(({ name, input }) => ({ name, input }))); log.usage.push(copy.usage); }
+		}).catch(() => {});
+		log.reading.push(read);
+		if (!live) await read;
 		return response;
 	}
 	if (url.hostname === 'slack.com') return json(slack(url.pathname.split('/').at(-1), Object.fromEntries(new URLSearchParams(init.body ?? url.search))));

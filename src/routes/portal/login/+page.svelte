@@ -5,11 +5,13 @@
 	import { page } from '$app/stores';
 	import { db, isMitEmail, me, signIn } from '$lib/portal/store';
 	import { ROLES, type Role } from '$lib/portal/model';
+	import { SITE } from '$lib/portal/site';
 	import { theme } from '$lib/stores/theme';
 	import RoleTag from '$lib/portal/components/RoleTag.svelte';
 	import CodeBoxes from '$lib/portal/components/CodeBoxes.svelte';
 	import { googleInApp, inApp } from '$lib/portal/native';
 	import { SUPPORT_FORM } from '$lib/portal/forms';
+	import { NO_LOGIN } from '$lib/portal/portalForms';
 
 	const PROBLEMS: Record<string, string> = {
 		google: 'Google sign-in did not finish. Try again.',
@@ -107,7 +109,7 @@
 <svelte:head><title>Sign in | MAIA portal</title></svelte:head>
 
 <div class="login">
-	<a href="/" class="logo">
+	<a href="{SITE}/" class="logo">
 		<img
 			src={$theme === 'dark' ? '/images/brand/maia-horizontal-size-5-dark-transparent.svg' : '/images/brand/maia-horizontal-size-5-light-transparent.svg'}
 			alt="MAIA home"
@@ -118,25 +120,27 @@
 		<div class="p-card p-pad p-stack">
 			<div>
 				<h1>MAIA portal</h1>
-				<p class="p-muted">We send you a 6-digit code{server.codeBy && !choice ? ` by ${server.codeBy}` : ''} once. After that you stay signed in on this browser.</p>
+				{#if !sent}
+					<p class="p-muted">Use the same email you've used elsewhere with MAIA. We'll send you a 6-digit code{server.google ? ', or you can sign in with Google' : ''}.</p>
+				{/if}
 			</div>
 			{#if problem}<p class="p-error" role="alert">{problem}</p>{/if}
 			{#if sent}
 				<p role="status">If {email.trim()} is on the MAIA roster, a code is on its way{choice ? ` by ${by === 'slack' ? 'Slack' : 'email'}` : ''}. It works for 15 minutes.</p>
 				<form class="p-stack" on:submit|preventDefault={useCode}>
-					<div class="p-field">
+					<div class="p-field" data-must={code.length === 6 ? 'done' : 'empty'}>
 						<span>6-digit code</span>
 						<CodeBoxes bind:value={code} on:complete={useCode} />
 					</div>
 					{#if codeError}<p class="p-error" role="alert">{codeError}</p>{/if}
-					<button title="Sign in with the code we sent you" class="p-btn primary" type="submit" disabled={code.length !== 6 || checking}>Sign in</button>
+					<button title="Sign in with the code we sent you" class="p-btn primary" type="submit" disabled={checking}>Sign in</button>
 				</form>
 				<button title="Go back and type a different email address" type="button" class="p-btn" on:click={() => (sent = false)}>Use another address</button>
 				<p class="p-small p-muted">Nothing after a few minutes? Check your spam folder, or try the email you used for AISF.</p>
 			{:else}
 				<form class="p-stack" on:submit|preventDefault={sendLink}>
 					<label class="p-field">
-						<span>Email MAIA has for you</span>
+						<span>Email</span>
 						<input class="p-input" type="email" bind:value={email} autocomplete="email" required />
 					</label>
 					{#if choice}
@@ -152,14 +156,14 @@
 					<button title="We send a 6-digit code that signs you in. You do not need a password." class="p-btn primary" type="submit">Send sign-in code</button>
 				</form>
 				{#if server.google}
-					<a title="Sign in with the Google account for the email MAIA has for you, such as your MIT account" class="p-btn" href="/portal/auth/google" data-sveltekit-reload on:click={event => { if (inApp()) { event.preventDefault(); googleInApp(); } }}>
+					<a title="Sign in with the Google account for the email you use with MAIA" class="p-btn" href="/portal/auth/google" data-sveltekit-reload on:click={event => { if (inApp()) { event.preventDefault(); googleInApp(); } }}>
 						<i class="fa-brands fa-google" aria-hidden="true"></i>Sign in with Google
 					</a>
 				{/if}
 			{/if}
 		</div>
 
-		<a class="help" href={SUPPORT_FORM}>Can't sign in?</a>
+		<a class="help" href="{SUPPORT_FORM}?topic={encodeURIComponent(NO_LOGIN)}{email.trim() ? `#email=${encodeURIComponent(email.trim())}` : ''}">Can't sign in?</a>
 
 		{#if server.devPeople}
 			<div class="examples">
@@ -185,10 +189,10 @@
 		<form class="p-card p-pad p-stack" on:submit|preventDefault={submit}>
 			<div>
 				<h1>MAIA portal</h1>
-				<p class="p-muted">Sign in with your MIT email.</p>
+				<p class="p-muted">Use the same email you've used elsewhere with MAIA.</p>
 			</div>
 			<label class="p-field">
-				<span>MIT email</span>
+				<span>Email</span>
 				<input class="p-input" type="email" bind:value={email} autocomplete="email" required />
 			</label>
 			{#if isNew}

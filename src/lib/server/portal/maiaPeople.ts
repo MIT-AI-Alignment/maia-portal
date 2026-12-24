@@ -1,14 +1,17 @@
 // Dietary restrictions, class year and graduation year live in MAIA People (Airtable), which is the ground truth for them.
 // How someone wants to be notified is set in the portal and copied to MAIA People's Notifications field.
+// Phone numbers stay in the portal and are never written there.
 // A change made on the Account page is written there straight away; what the base holds is
 // brought into the portal at most every ten minutes, when someone opens it.
 //   PORTAL_PEOPLE_TOKEN  a personal access token that can read and write records in MAIA People
 // Without it nothing is sent or read, and the portal keeps what people typed.
 import { env } from '$env/dynamic/private';
-import { airtableChoices, joinDietary, splitDietary } from '$lib/portal/dietary';
+import { airtableChoices, fromPeople, joinDietary, splitDietary } from '$lib/portal/dietary';
 import { CONTACT, isExample, type Contact } from '$lib/portal/model';
-import { applicantPast, termCode, type HistoryFields, type PastLine } from '$lib/portal/applicantPast';
+import { applicantPast, programName, termCode, type HistoryFields, type PastLine } from '$lib/portal/applicantPast';
 import { studyFields } from '$lib/portal/studies';
+import type { DayAt } from '$lib/portal/ownPast';
+import { CURRENT } from '$lib/portal/roleRows';
 import type { DecisionEmails } from '$lib/portal/memberApps';
 import { sql } from './db';
 
@@ -120,7 +123,7 @@ export function pullDietary(): Promise<void> | undefined {
 			}
 			for (const row of said) {
 				const person = [row.fields.Kerberos?.toLowerCase(), ...addresses(row)].map(key => key && byKey.get(key)).find(Boolean);
-				const line = joinDietary(airtableChoices(row.fields['Dietary Restrictions']), row.fields['Other Dietary Restrictions'] ?? '');
+				const line = fromPeople(joinDietary(airtableChoices(row.fields['Dietary Restrictions']), row.fields['Other Dietary Restrictions'] ?? ''), person ? person.dietary : null);
 				if (person && line && line !== (person.dietary ?? '')) await db`update portal.people set dietary = ${line} where id = ${person.id}`;
 			}
 		} catch (problem) {
@@ -149,7 +152,7 @@ export async function decisionEmails(): Promise<DecisionEmails> {
 }
 
 /** One row of MAIA People's History table: something that happened to a person, from the old bases or since. */
-export type HistoryRow = { kind: string; program?: string; term?: string; date?: string; detail?: string; source?: string; link?: string };
+export type HistoryRow = { kind: string; program?: string; term?: string; date?: string; detail?: string; weeks?: string; source?: string; link?: string };
 
 /** The MAIA People record that has this address. Null when it matches no record, or more than one. */
 async function recordAt(email: string, extra: string[] = []): Promise<Row | null> {
@@ -212,9 +215,9 @@ async function picked(table: string, formula: string, fields: string[]): Promise
 
 /** Everything the History table holds under one MAIA ID, oldest first. */
 export async function historyOf(maiaId: string): Promise<HistoryRow[]> {
-	const found = await picked('History', `{MAIA ID} = ${quote(maiaId)}`, ['Kind', 'Program', 'Term', 'Date', 'Detail', 'Source Base', 'Source Table', 'Source Record']);
+	const found = await picked('History', `AND({Person} = ${quote(maiaId)}, ${CURRENT})`, ['Kind', 'Program', 'Term', 'Date', 'Detail', 'Weeks Attended', 'Source Base', 'Source Table', 'Source Record']);
 	return found.filter(f => !leftOut(f)).map(f => ({
-		kind: f.Kind ?? 'Other', program: f.Program, term: f.Term, date: f.Date, detail: plainDetail(f.Detail),
+		kind: f.Kind ?? 'Other', program: f.Program, term: f.Term, date: f.Date, detail: plainDetail(f.Detail), weeks: f['Weeks Attended'],
 		// Which base or table a row came from is not shown; a document it points to is, by its name.
 		...(docName(f) && f['Source Record'] ? { source: docName(f), link: f['Source Record'] } : {})
 	}));
@@ -226,16 +229,16 @@ export async function applicantHistory(email: string, applied: string): Promise<
 	const record = await recordAt(email, ['Degree Type', 'Class Year', 'Expected Grad Year']);
 	const maiaId = record?.fields['MAIA ID'];
 	if (!record || !maiaId) return null;
-	const found = (await picked('History', `{MAIA ID} = ${quote(maiaId)}`, ['Kind', 'Program', 'Term', 'Date', 'Detail', 'Source Base', 'Source Table', 'Source Key'])).filter(f => !leftOut(f));
+	const found = (await picked('History', `AND({Person} = ${quote(maiaId)}, ${CURRENT})`, ['Kind', 'Program', 'Term', 'Date', 'Detail', 'Weeks Attended', 'Source Base', 'Source Table', 'Source Key'])).filter(f => !leftOut(f));
 	const keys = found.map(f => f['Source Key']).filter((key): key is string => !!key);
 	const review = keys.length ? await picked('Match review', `AND({Status} != 'Confirmed same person', OR(${keys.map(key => `{Source Key} = ${quote(key)}`).join(', ')}))`, ['Source Key']) : [];
 	return applicantPast(record, found as HistoryFields[], termCode(applied), new Set(review.map(f => f['Source Key'] ?? ''))).past;
 }
 
-/** The days someone came to organizer coworking, from MAIA People's Attendance table. Empty when no one record has the address. */
-export async function coworkingDays(email: string): Promise<string[]> {
+/** The days someone came to an event or meeting, from MAIA People's Attendance table; AISF sessions are told elsewhere. Empty when no one record has the address. */
+export async function daysAttended(email: string): Promise<DayAt[]> {
 	const maiaId = await maiaIdOf(email);
 	if (!maiaId) return [];
-	const found = await picked('Attendance', `AND({MAIA ID} = ${quote(maiaId)}, {Program} = 'Organizer coworking')`, ['Date']);
-	return found.map(f => f.Date).filter((day): day is string => !!day);
+	const found = await picked('Attendance', `AND(FIND(${quote(maiaId)}, ARRAYJOIN({Person})), {Kind} != 'AISF session')`, ['Program', 'Date', 'Term']);
+	return found.flatMap(f => (f.Program && f.Date ? [{ what: programName(f.Program), when: f.Term ?? termCode(f.Date), day: f.Date }] : []));
 }

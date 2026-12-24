@@ -1,8 +1,8 @@
 <script lang="ts">
-	import SlackLink from '$lib/portal/components/SlackLink.svelte';
-	import Who from '$lib/portal/components/Who.svelte';
+	import Cohort from './Cohort.svelte';
+	import History from './History.svelte';
 	import Select from '$lib/portal/components/Select.svelte';
-	import { cancelMakeup, db, me, peopleById, requestMakeup, submitWeeklyForm } from '$lib/portal/store';
+	import { cancelMakeup, db, me, requestMakeup, submitWeeklyForm } from '$lib/portal/store';
 	import { TERM, currentWeek, weekRange } from '$lib/portal/model';
 	import { WEEKDAYS, clock, shortDay } from '$lib/portal/format';
 
@@ -16,7 +16,6 @@
 
 	$: person = $me!;
 	$: cohort = $db.cohorts.find(c => c.id === person.cohortId)!;
-	$: mates = $db.people.filter(p => p.cohortId === cohort.id && p.id !== person.id);
 
 	let week = currentWeek();
 	$: existing = $db.forms.find(f => f.personId === person.id && f.week === week);
@@ -33,7 +32,6 @@
 	function blank() {
 		return { session: 0, readings: 0, facilitation: 0, takeaway: '', improve: '', vibes: '' };
 	}
-	$: complete = form.session && form.readings && form.facilitation && form.takeaway.trim();
 	function submit() {
 		submitWeeklyForm({ ...form, week, cohortId: cohort.id });
 		saved = true;
@@ -69,7 +67,7 @@
 							<span class="p-small p-muted">Lowest</span>
 							{#each SCALE as n}
 								<label class:on={form[key] === n}>
-									<input type="radio" name={key} value={n} bind:group={form[key]} />{n}
+									<input type="radio" name={key} value={n} bind:group={form[key]} required />{n}
 								</label>
 							{/each}
 							<span class="p-small p-muted">Best</span>
@@ -78,14 +76,14 @@
 				{/each}
 				<label class="p-field">
 					<span>What was your biggest update today (what did you learn or now see in a different way)?</span>
-					<textarea class="p-input" bind:value={form.takeaway}></textarea>
+					<textarea class="p-input" bind:value={form.takeaway} required></textarea>
 				</label>
 				<label class="p-field">
-					<span>Any feedback on the curriculum or for your facilitators? (optional)</span>
+					<span>Any feedback on the curriculum or for your facilitators?</span>
 					<textarea class="p-input" bind:value={form.improve}></textarea>
 				</label>
 				<label class="p-field">
-					<span>Vibes box (optional)</span>
+					<span>Vibes box</span>
 					<textarea class="p-input" bind:value={form.vibes}></textarea>
 				</label>
 				<div class="p-row">
@@ -94,36 +92,28 @@
 						{:else if existing}Submitted {shortDay(existing.at)}. You can edit it.
 						{:else}Facilitators see average ratings. They see what you wrote without your name.{/if}
 					</span>
-					<button title="Send your attendance and feedback for the week. You can edit it afterwards." class="p-btn primary" type="submit" disabled={!complete}>{existing ? 'Update' : 'Submit'}</button>
+					<button title="Send your attendance and feedback for the week. You can edit it afterwards." class="p-btn primary" type="submit">{existing ? 'Update' : 'Submit'}</button>
 				</div>
 			</form>
 		</section>
+		<History earlier />
 	</div>
 
 	<div class="p-stack">
-		<section class="p-card">
-			<header><h2>Cohort {cohort.id}</h2><span class="p-small p-muted">{cohort.track}</span></header>
-			<ul class="p-list">
-				<li class="p-row"><span class="p-muted">Meets</span><span>{WEEKDAYS[cohort.day]}s, {clock(cohort.time)}</span></li>
-				<li class="p-row"><span class="p-muted">Room</span><span>{cohort.room}</span></li>
-				{#if cohort.channels?.cohort}<li class="p-row"><span class="p-muted">Slack</span><span><SlackLink {...cohort.channels.cohort} /></span></li>{/if}
-				<li class="p-row"><span class="p-muted">Facilitated by</span><span>{#each cohort.facilitatorIds as id, i}{i ? ', ' : ''}<Who {id} />{/each}</span></li>
-				<li><span class="p-muted">With</span> <span>{#each mates as mate, i (mate.id)}{i ? ', ' : ''}<Who id={mate.id} />{/each}</span></li>
-			</ul>
-		</section>
+		<Cohort {cohort} {person} />
 
 		<section class="p-card">
 			<header><h2>Going to another session?</h2></header>
 			<form class="p-pad p-stack" on:submit|preventDefault={sendMakeup}>
 				<div class="makeup">
-					<div class="p-field"><span>Week</span>
+					<div class="p-field" data-must="done"><span>Week</span>
 						<Select bind:value={makeupWeek} label="Week" options={Array.from({ length: TERM.weeks }, (_, i) => ({ value: i + 1, label: `Week ${i + 1}` }))} />
 					</div>
-					<div class="p-field"><span>Session</span>
+					<div class="p-field" data-must={to ? 'done' : 'empty'}><span>Session</span>
 						<Select bind:value={to} label="Session" placeholder="Choose a session" options={others.map(other => ({ value: other.id, label: label(other.id) }))} />
 					</div>
 				</div>
-				<div><button title="Record that you will join this session for the week, so both facilitators know" class="p-btn primary" type="submit" disabled={!to}>Tell the facilitators</button></div>
+				<div><button title="Record that you will join this session for the week, so both facilitators know" class="p-btn primary" type="submit">Tell the facilitators</button></div>
 			</form>
 			{#if makeups.length}
 				<ul class="p-list requests">
@@ -144,6 +134,7 @@
 	fieldset { border: 0; padding: 0; margin: 0; }
 	legend { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
 	.scale { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+	:global([data-missed]) .scale label { border-color: var(--p-required) !important; }
 	.scale label {
 		display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 32px; border: 1px solid var(--maia-border);
 		border-radius: var(--p-radius); cursor: pointer; font-size: 14px;

@@ -1,9 +1,11 @@
 <script lang="ts">
 	// Exec only: everything MAIA People's History table holds for one person, by term (fullHistory.ts), read
-	// when opened. It covers the old bases from before MAIA IDs, the exec mailbox and Involvement.
+	// when opened. It covers the old bases from before MAIA IDs and the exec mailbox.
 	import type { Person } from '../model';
 	import { db } from '../store';
 	import { fullHistory, type HistoryRow } from '../fullHistory';
+	import { rank } from '../applicantHistory';
+	import { rolesByTerm, roleTermsShown } from '../history';
 	import HistoryTerms from './HistoryTerms.svelte';
 
 	export let person: Person;
@@ -13,7 +15,9 @@
 	let read = '';
 	// The panel stays open when another name is clicked: whoever it shows next starts closed.
 	$: if (person.id !== read) { read = person.id; open = false; state = 'idle'; rows = []; }
-	$: terms = state === 'done' ? fullHistory($db, person.id, rows) : [];
+	$: roles = rolesByTerm($db, person);
+	$: listed = state === 'done' ? fullHistory($db, person.id, rows) : [];
+	$: terms = state === 'done' ? [...listed, ...roleTermsShown(roles).filter(when => !listed.some(term => term.when === when)).map(when => ({ when, lines: [] }))].sort((a, b) => rank(b.when) - rank(a.when)) : [];
 
 	async function show() {
 		open = !open;
@@ -36,7 +40,7 @@
 	{#if open}
 		{#if state === 'loading'}<p class="p-small p-muted" role="status">Loading history</p>
 		{:else if state === 'failed'}<p class="p-small p-bad" role="alert">Their history could not be read. <button type="button" class="p-link" on:click={load}>Try again</button></p>
-		{:else if terms.length}<div class="terms"><HistoryTerms {terms} /></div>
+		{:else if terms.length}<div class="terms"><HistoryTerms {terms} {roles} /></div>
 		{:else}<p class="p-small p-muted">Nothing on record.</p>{/if}
 	{/if}
 </div>

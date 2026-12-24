@@ -47,3 +47,9 @@ test('requests and role changes read plainly, with nobody named', () => {
 	assert.deepEqual(one('Accepted', 'AISF', 'Did not take part'), ['Accepted, did not take part', undefined]);
 	assert.deepEqual(one('Other', 'Event: Raffle', 'Raffle winner'), ['', 'Raffle winner']);
 });
+
+test('projects are listed by term, with their hours from Spring 2027 on', () => {
+	const log = [['2026-10-01', 3], ['2027-02-10', 4], ['2027-03-01', 1.5]].map(([date, hours]) => ({ id: date, authorId: 'x', date, at: date, hours, text: 'Work' }));
+	const d = { ...none, people: [{ id: 'x', name: 'Ana Example', role: 'organizer' }], projects: [{ id: 'p', name: 'Website', status: 'active', createdAt: '2026-09-01', inactiveIds: [], leadIds: ['x'], contributorIds: [], log }] };
+	assert.deepEqual(fullHistory(d, 'x', []).flatMap(term => term.lines.map(line => [term.when, line.what, line.note])), [['SP27', 'Website', 'Lead, 5.5 h'], ['FA26', 'Website', 'Lead']]);
+});

@@ -8,7 +8,7 @@
 	import Scoring from '../forum/Scoring.svelte';
 
 	export let round: Round;
-	const dispatch = createEventDispatcher<{ close: void }>();
+	const dispatch = createEventDispatcher<{ close: void; later: void }>();
 
 	$: asked = inRound($db.questions, round.id);
 	$: answered = new Set($db.forecasts.filter(f => f.personId === $me?.id).map(f => f.questionId));
@@ -47,6 +47,7 @@
 			{#if all}<button type="button" class="p-btn small primary" on:click={() => dispatch('close')}>Done</button>{/if}
 		</span>
 	</div>
+	{#if !all}<button type="button" class="p-btn small later" title="Your answers so far are saved" on:click={() => dispatch('later')}>I’ll finish later</button>{/if}
 </div>
 
 <style>
@@ -54,9 +55,11 @@
 	.marks { display: flex; gap: 4px; }
 	.marks button { flex: 1; height: 24px; padding: 0; border: 0; cursor: pointer; background: linear-gradient(var(--maia-border), var(--maia-border)) center / 100% 8px no-repeat; }
 	.marks button.on { background-image: linear-gradient(var(--maia-accent), var(--maia-accent)); }
-	.marks button.now:not(.on) { background-image: linear-gradient(var(--maia-muted), var(--maia-muted)); }
-	.marks button.now, .marks button:hover { background-size: 100% 16px; }
+	/* The one that is open is told apart by colour alone: every bar keeps one height. */
+	.marks button.now { background-image: linear-gradient(var(--maia-ink), var(--maia-ink)); }
+	.marks button:hover:not(.now) { opacity: 0.7; }
 	.how { margin: 14px 0 8px; }
+	.later { justify-self: end; }
 	.on { display: inline-flex; gap: 6px; }
 	.turn { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 </style>

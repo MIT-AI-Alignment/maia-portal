@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { COURSES, COURSE_OPTIONS, majorLabel, settleMajors } from '../src/lib/portal/courses.ts';
+import { COURSES, COURSE_OPTIONS, majorLabel, optionsWith, picksFrom, settleMajors } from '../src/lib/portal/courses.ts';
 import { graduates, yearLabel } from '../src/lib/portal/studies.ts';
 
 test('a major is shown as its course numbers', () => {
@@ -48,3 +48,22 @@ test('graduation is the expected year, the class standing in when there is none'
 	assert.equal(graduates({ year: "Bachelor's 2028", gradYear: 2027, gradTerm: 'December' }), 'Dec 2027');
 });
 
+
+test('a major on file fills the picker, however it was written', () => {
+	assert.deepEqual(picksFrom('6-4 + 18'), ['6-4', '18']);
+	assert.deepEqual(picksFrom('6-4, 18'), ['6-4', '18']);
+	assert.deepEqual(picksFrom('IDS + 6'), ['IDS', '6']);
+	assert.deepEqual(picksFrom('CSE'), ['CSE']);
+	assert.deepEqual(picksFrom('Undeclared'), ['Undecided']);
+	assert.deepEqual(picksFrom(''), []);
+	const options = COURSE_OPTIONS.map(option => option.value);
+	for (const course of ['6', '14', '15', '24', '6-4 + 18']) for (const pick of picksFrom(course)) assert.ok(options.includes(pick), pick);
+	assert.deepEqual(options.slice(0, 4), ['Undecided', '1', '2', '2-A']);
+	assert.ok(options.indexOf('6-14') > options.indexOf('6-9') && options.indexOf('6-14') < options.indexOf('7'));
+	// What names nothing on the list is kept as one selection until another takes its place.
+	assert.deepEqual(picksFrom('Operations Research'), ['Operations Research']);
+	assert.equal(optionsWith(['Operations Research'])[0].label, 'Operations Research');
+	assert.equal(optionsWith(['6-4', '18']).length, COURSE_OPTIONS.length);
+	assert.deepEqual(settleMajors(['Operations Research', '18']), ['18']);
+	assert.deepEqual(settleMajors(['Operations Research']), ['Operations Research']);
+});

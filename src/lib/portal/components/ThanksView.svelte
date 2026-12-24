@@ -59,7 +59,7 @@
 	</div>
 {:else}
 	<form class="p-card p-pad p-stack write" on:submit|preventDefault={send}>
-		<div class="p-field">
+		<div class="p-field" data-must={toId ? 'done' : 'empty'}>
 			<span>Who</span>
 			<Select searchable bind:value={toId} label="Who" options={options} />
 		</div>
@@ -77,8 +77,8 @@
 
 <section class="p-card">
 	<div class="p-tabs panes" role="tablist" aria-label="Appreciation">
-		<button role="tab" type="button" aria-selected={pane === 'received'} on:click={() => (pane = 'received')}>Received</button>
-		<button role="tab" type="button" aria-selected={pane === 'given'} on:click={() => (pane = 'given')}>Given</button>
+		<button role="tab" type="button" aria-selected={pane === 'received'} on:click={() => (pane = 'received')}>Received ({received.length})</button>
+		<button role="tab" type="button" aria-selected={pane === 'given'} on:click={() => (pane = 'given')}>Given ({given.length})</button>
 	</div>
 	<ul class="p-list">
 		{#if pane === 'received'}

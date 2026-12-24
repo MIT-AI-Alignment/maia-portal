@@ -4,7 +4,8 @@
 import { isMeeting } from './meetings.ts';
 import { TERM, type Database, type RegisterStatus } from './model.ts';
 import { shortTerm } from './history.ts';
-import { termCode, type PastLine } from './applicantPast.ts';
+import { fellowDetail } from './roleRows.ts';
+import { termCode, whichSessions, type PastLine } from './applicantPast.ts';
 
 const SEASONS = ['IAP', 'SP', 'SU', 'FA'];
 /** Puts terms written short ("FA26") in order. */
@@ -34,12 +35,15 @@ export function applicantHistory(d: Pick<Database, 'people' | 'register' | 'form
 	if (person) {
 		const term = shortTerm(TERM.label);
 		if (person.cohortId) {
-			const came = [...aisfMarks(d, person.id, person.cohortId).values()].filter(mark => mark === 'present' || mark === 'makeup').length;
-			const line = { what: 'AISF', when: term, note: `Fellow${came ? `, ${came} ${came === 1 ? 'session' : 'sessions'}` : ''}` };
+			const weeks = [...aisfMarks(d, person.id, person.cohortId)].filter(([, mark]) => mark === 'present' || mark === 'makeup').map(([week]) => week);
+			const came = weeks.length;
+			const note = fellowDetail(came);
+			const more = whichSessions(weeks, note);
+			const line: PastLine = { what: 'AISF', when: term, note, ...(more ? { more } : {}) };
 			const held = lines.find(item => same(item, line));
 			// Whoever ran AISF in a term was not a fellow in it.
 			if (!held) lines.unshift(line);
-			else if (came && !/Facilitator/.test(held.note ?? '')) held.note = line.note;
+			else if (came && !/Facilitator/.test(held.note ?? '')) Object.assign(held, { note, more });
 		}
 		// Programs that take attendance at their own events, such as a reading group: how many they came to of those
 		// where anyone was checked in.

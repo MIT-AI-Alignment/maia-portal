@@ -41,5 +41,6 @@ db.begin = async work => work(db);
 db.unsafe = async () => [];
 export const sql = () => db;
 export const load = async () => structuredClone(data);
+export const sentKeys = async () => new Set();
 export const save = async (_tx, _before, after) => { data = after; };
 export const transact = async change => change(db, structuredClone(data));

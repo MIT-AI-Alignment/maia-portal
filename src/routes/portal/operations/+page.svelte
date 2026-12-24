@@ -2,16 +2,15 @@
 	// Admin: requests for money and compute, for exec and Operations; for exec alone, the setup checks, logins, promptness, what Atlas costs, which features are on and View as. Food is on each program's own Operations tab.
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
-	import Who from '$lib/portal/components/Who.svelte';
 	import { db, me } from '$lib/portal/store';
 	import { pickPeople } from '$lib/portal/pickPeople';
 	import { ROLES, can, isExample, runsOperations, type Role } from '$lib/portal/model';
 	import { seesChecks } from '$lib/portal/checks';
-	import { ago, day, time } from '$lib/portal/format';
 	import ChecksView from './ChecksView.svelte';
 	import RequestsView from './RequestsView.svelte';
 	import PromptnessView from './PromptnessView.svelte';
 	import AtlasView from './AtlasView.svelte';
+	import LoginsView from './LoginsView.svelte';
 	import FeaturesView from './FeaturesView.svelte';
 
 	$: person = $me!;
@@ -26,14 +25,15 @@
 		: [];
 	// When each person last opened the portal, newest first: sent to exec only (seen.ts).
 	$: seen = ($page.data.portal as { lastSeen?: Record<string, string> } | null)?.lastSeen;
-	$: logins = $db.people.filter(p => seen?.[p.id]).sort((a, b) => seen![b.id].localeCompare(seen![a.id]));
 	$: tabs = [{ id: 'requests', label: 'Requests' }, ...(seesChecks(person) ? [{ id: 'checks', label: 'Checks' }] : []), ...(seen ? [{ id: 'logins', label: 'Logins' }] : []), ...(can(person.role, 'approvals') ? [{ id: 'promptness', label: 'Promptness' }, { id: 'atlas', label: 'Atlas' }, { id: 'features', label: 'Features' }] : []), ...(viewAs ? [{ id: 'view', label: 'View as' }] : [])];
 
-	// One example account per role, and a new member for going through setup. They belong to nobody and see only example records (worlds.ts).
+	// One example account per role, and a new member, a returning member and a returning organizer for going through setup (settingUp in setup.ts). They belong to nobody and see only example records (worlds.ts).
 	const AS = [
 		{ id: 'example-fellow', role: 'fellow' },
 		{ id: 'example-newcomer', role: 'member', label: 'New member', summary: 'Starts at the first setup step every time you open it.' },
+		{ id: 'example-returning-member', role: 'member', label: 'Returning member', summary: 'Has an old bio and hasn’t done setup. Starts over every time you open it.' },
 		{ id: 'example-member', role: 'member' },
+		{ id: 'example-returning-organizer', role: 'organizer', label: 'Returning organizer', summary: 'Has an old bio and hasn’t done setup. Starts over every time you open it.' },
 		{ id: 'example-facilitator', role: 'organizer' },
 		{ id: 'example-exec', role: 'exec' }
 	].map(account => ({ label: ROLES[account.role as Role].label, summary: ROLES[account.role as Role].summary, ...account }));
@@ -71,21 +71,7 @@
 	{:else if tab === 'checks'}
 		<ChecksView />
 	{:else if tab === 'logins'}
-		<section class="p-card">
-			<header><h2>Most recent logins</h2><span class="p-muted">{logins.length} {logins.length === 1 ? 'person has' : 'people have'} signed in</span></header>
-			<div class="p-table-wrap">
-				<table class="p-table logins">
-					<thead><tr><th>Person</th><th>Role</th><th>Last login</th></tr></thead>
-					<tbody>
-						{#each logins as p (p.id)}
-							<tr><td><Who id={p.id} /></td><td class="p-muted">{ROLES[p.role].label}</td><td title="{day(seen?.[p.id] ?? '')}, {time(seen?.[p.id] ?? '')}">{ago(seen?.[p.id] ?? '')}</td></tr>
-						{:else}
-							<tr><td colspan="3" class="p-muted">Nobody has signed in yet.</td></tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
-		</section>
+		<LoginsView seen={seen ?? {}} />
 	{:else if tab === 'promptness'}
 		<PromptnessView />
 	{:else if tab === 'atlas'}
@@ -139,7 +125,6 @@
 	.person { margin-top: 20px; }
 	.person .find { padding-bottom: 4px; }
 	.scroll .p-table :is(th, td) { text-align: left; vertical-align: middle; }
-	.logins :is(th, td) { text-align: left; }
 	.find { padding: 12px 16px 0; display: flex; flex-wrap: wrap; gap: 8px; }
 	.find input { flex: 1; min-width: 140px; }
 	.find select { width: auto; }

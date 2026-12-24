@@ -95,7 +95,7 @@ test('an applicant’s panel adds this term’s attendance as the portal has it'
 	const now = new Date('2026-12-01');
 	assert.deepEqual(applicantHistory(d, 'example-a', past, now), [
 		{ when: 'FA26', lines: [
-			{ what: 'AISF', when: 'FA26', note: 'Fellow, 2 sessions' },
+			{ what: 'AISF', when: 'FA26', note: 'Fellow, 2 sessions', more: 'Sessions 1, 3' },
 			// Two sessions took attendance; the third did not, so it is not counted against them.
 			{ what: 'Example reading group', when: 'FA26', note: 'Attended 1 of 2 sessions' },
 			{ what: 'Talk', when: 'FA26', note: 'Attended' }

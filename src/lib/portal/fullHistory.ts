@@ -1,16 +1,19 @@
 // Everything MAIA People holds about one person, for the Full history on their profile (exec only), put as an
-// application's history is: by term, each thing once, with what they were in it. Nothing is left out here, only said
+// application's history is: by term, each thing once, with what they were in it. Only member meetings are left out; the rest is said
 // once: an RSVP gives way to having come, and an application to how it ended.
 import { applicantHistory } from './applicantHistory.ts';
-import { programName, status, termCode, KINDS, type PastLine } from './applicantPast.ts';
+import { programName, status, termCode, whichSessions, KINDS, type PastLine } from './applicantPast.ts';
+import { hours } from './activity.ts';
+import { hoursShown, ownProjects, shortTerm } from './history.ts';
+import { MEMBER_MEETINGS } from './meetings.ts';
 import type { Database } from './model.ts';
 
-export type HistoryRow = { kind: string; program?: string; term?: string; date?: string; detail?: string };
+export type HistoryRow = { kind: string; program?: string; term?: string; date?: string; detail?: string; weeks?: string };
 /** `more` is said under the name: the teams an organizer was on, the book someone asked for. */
 type Line = PastLine & { more?: string; group: number };
 
-/** Roles first, then programs, then events, then requests. */
-const ROLE = 0, PROGRAM = 1, EVENT = 2, REQUEST = 3;
+/** Roles first, then programs, projects, events and requests. */
+const ROLE = 0, PROGRAM = 1, PROJECT = 2, EVENT = 3, REQUEST = 4;
 function groupOf(row: HistoryRow) {
 	if (['Role', 'Organized', 'Facilitated'].includes(row.kind)) return ROLE;
 	if (/^Event:|^Organizer (?!Hermes)|\bRetreat\b/.test(row.program ?? '')) return EVENT;
@@ -38,7 +41,7 @@ function said(row: HistoryRow): { note?: string; more?: string } {
 		const [role, ...teams] = detail.replace(/, was \w+, changed by .*$/, '').split(', ');
 		if (row.program === 'Organizing') return { note: role, more: teams.join(', ') || undefined };
 		const note = status(row.kind, detail);
-		return { note: note === 'Took part' && role ? role : note };
+		return { note: note === 'Took part' && role ? role : note, more: whichSessions(row.weeks, note) };
 	}
 	if (row.kind === 'Withdrew' && detail) return { note: detail };
 	const note = status(row.kind, detail);
@@ -71,9 +74,19 @@ export function fullLines(rows: HistoryRow[]): Line[] {
 	return lines.sort((a, b) => a.line.group - b.line.group || (a.line.group === EVENT ? 0 : a.kind - b.kind) || b.day.localeCompare(a.day)).map(item => item.line);
 }
 
-/** Their terms, newest first, with this term's attendance and check-ins added from the portal. */
+/** The projects they were on, by term. */
+function projectLines(d: Pick<Database, 'people' | 'projects'>, personId: string): Line[] {
+	const person = d.people.find(one => one.id === personId);
+	return (person ? ownProjects(d, person) : []).map(item => {
+		const worked = hoursShown(item.term) ? hours(item.log) : 0;
+		return { what: item.name, when: shortTerm(item.term), note: `${item.place}${worked ? `, ${worked} h` : ''}`, group: PROJECT };
+	});
+}
+
+/** Their terms, newest first, with their projects and this term's attendance and check-ins added from the portal. */
 export function fullHistory(d: Parameters<typeof applicantHistory>[0], personId: string, rows: HistoryRow[], now = new Date()): { when: string; lines: PastLine[] }[] {
 	const programs = new Set((d.projects as Database['projects']).filter(project => project.tool === 'activity').map(project => project.name));
 	const group = (line: PastLine) => (line as Partial<Line>).group ?? (line.what === 'AISF' ? ROLE : programs.has(line.what) ? PROGRAM : EVENT);
-	return applicantHistory(d, personId, fullLines(rows), now).map(term => ({ ...term, lines: [...term.lines].sort((a, b) => group(a) - group(b)) }));
+	return applicantHistory(d, personId, [...fullLines(rows), ...projectLines(d, personId)], now)
+		.map(term => ({ ...term, lines: term.lines.filter(line => !MEMBER_MEETINGS.test(line.what)).sort((a, b) => group(a) - group(b)) })).filter(term => term.lines.length);
 }

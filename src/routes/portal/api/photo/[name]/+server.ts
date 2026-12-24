@@ -1,15 +1,16 @@
 // A profile photo brought over from Airtable or the website (scripts/portal-photos.mjs). They are real
-// people's faces, so they are kept out of the repository and handed only to real people who are signed in.
+// people's faces, so they are kept out of the repository and handed only to real people who are signed in, also while they look
+// through an example account.
 import { error } from '@sveltejs/kit';
 import { configured, sql } from '$lib/server/portal/db';
-import { sessionPerson } from '$lib/server/portal/session';
+import { signedIn } from '$lib/server/portal/session';
 import { isExample } from '$lib/portal/model';
 
 const TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' };
 
 export async function GET({ params, cookies }) {
 	if (!configured() || !/^[\w.-]+$/.test(params.name)) error(404);
-	const personId = await sessionPerson(cookies);
+	const personId = await signedIn(cookies);
 	if (!personId || isExample(personId)) error(404);
 
 	// The folder on this machine first (static/portal-photos, how a local portal keeps them), then the

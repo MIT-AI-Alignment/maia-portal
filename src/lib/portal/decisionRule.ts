@@ -1,7 +1,9 @@
 // The decision a membership application's ratings give it, and when it gives way to one picked by hand. The decision
 // goes to the Decision column of the Airtable table (server/portal/sync.ts). It sends no email.
+import { aisfMarks } from './applicantHistory.ts';
+import { shortTerm } from './history.ts';
 import { stageOf } from './reviewStage.ts';
-import type { Database, MembershipApplication, Stance } from './model.ts';
+import { TERM, type Database, type MembershipApplication, type Stance } from './model.ts';
 
 /** What each rating counts for in the average. One Strong accept accepts without an average. */
 const RATING_POINTS: Record<Exclude<Stance, 'Strong accept'>, number> = { Accept: 1, Indifferent: 0, 'Weak reject': -1, Reject: -2 };
@@ -10,8 +12,10 @@ const RATINGS_NEEDED = 2;
 const RATINGS_SETTLE = 3;
 /** From here up is Accept. */
 const ACCEPT_FROM = 0.5;
-/** Anything lower is AISF apply, or Reject for someone who has done AISF. From here up to ACCEPT_FROM is in between. */
+/** Anything lower is Reject. From here up to ACCEPT_FROM is in between. */
 const TURN_DOWN_BELOW = -0.5;
+/** A fellow who came to this many AISF sessions or fewer gets AISF accept where they would be turned down. */
+const FEW_SESSIONS = 3;
 
 type Reviews = Pick<MembershipApplication, 'reviews'>;
 
@@ -32,13 +36,18 @@ function between(m: Reviews) {
 	return !strong(m) && count >= RATINGS_NEEDED && count < RATINGS_SETTLE && mean !== undefined && mean >= TURN_DOWN_BELOW && mean < ACCEPT_FROM;
 }
 
-/** The decision the ratings give, or undefined while there are too few. */
-export function ruledDecision(m: Reviews, didAisf: boolean): string | undefined {
+/** The decision the ratings give, or undefined while there are too few. `few`: they came to only a few AISF sessions (fewSessions). */
+export function ruledDecision(m: Reviews, didAisf: boolean, few = false): string | undefined {
+	const decision = byRatings(m, didAisf);
+	return few && decision === 'Reject' ? 'AISF accept' : decision;
+}
+
+function byRatings(m: Reviews, didAisf: boolean): string | undefined {
 	if (strong(m)) return 'Accept';
 	if (points(m).length < RATINGS_NEEDED || between(m)) return undefined;
 	const mean = average(m)!;
 	if (mean >= ACCEPT_FROM) return 'Accept';
-	if (mean < TURN_DOWN_BELOW) return didAisf ? 'Reject' : 'AISF apply';
+	if (mean < TURN_DOWN_BELOW) return 'Reject';
 	// In between with three or more ratings.
 	if (mean > 0) return 'Accept';
 	return mean > TURN_DOWN_BELOW && !didAisf ? 'AISF accept' : 'Reject';
@@ -60,15 +69,37 @@ export function didAisf(d: Pick<Database, 'people' | 'cohorts' | 'register' | 'f
 		|| d.forms.some(f => f.personId === person.id);
 }
 
+/** How many AISF sessions they came to as a fellow, in every term, when that is FEW_SESSIONS or fewer. 0 is for
+ * whoever was accepted this term and never came. Undefined for anyone else with none on record, and for anyone who came
+ * to more, has facilitated, or has a term with no count on record. */
+export function fewSessions(d: Pick<Database, 'people' | 'cohorts' | 'register' | 'forms'>, m: MembershipApplication): number | undefined {
+	const person = d.people.find(p => (m.personId ? p.id === m.personId : p.email === m.email));
+	const past = (m.airtable?.past ?? []).filter(line => /AISF/i.test(line.what)), history = person?.history ?? [];
+	if (past.some(line => /^(Facilitator|Organizer)/.test(line.note ?? '')) || history.some(item => /AISF facilitator/i.test(item.what))) return;
+	if (person && d.cohorts.some(c => c.facilitatorIds.includes(person.id))) return;
+	// The same term can be on record in more than one place, so each term takes the highest count.
+	const terms = new Map<string, number>();
+	const note = (when: string, count: number) => terms.set(shortTerm(when), Math.max(terms.get(shortTerm(when)) ?? 0, count));
+	for (const line of past) if (/^(Fellow|Took part|Attended)/.test(line.note ?? '')) note(line.when, Number(line.note!.match(/(\d+) sessions?/)?.[1] ?? 0));
+	for (const item of history) if (/AISF fellow/i.test(item.what)) note(item.when ?? '', item.sessions ?? 0);
+	if (person) {
+		const came = [...aisfMarks(d, person.id, person.cohortId ?? '').values()].filter(mark => mark === 'present' || mark === 'makeup').length;
+		if (came) note(TERM.label, came);
+	}
+	const counts = [...terms.values()], total = counts.reduce((sum, n) => sum + n, 0);
+	if (!counts.length && past.some(line => shortTerm(line.when) === shortTerm(TERM.label) && line.note === 'Accepted, did not take part')) return 0;
+	return total && counts.every(n => n > 0) && total <= FEW_SESSIONS ? total : undefined;
+}
+
 /** The decision the portal gives by itself: the ratings' one, and none while the applicant is being interviewed. */
-export const ownDecision = (m: MembershipApplication, did: boolean) => (stageOf(m) === 'Interviewing' ? undefined : ruledDecision(m, did));
+export const ownDecision = (m: MembershipApplication, did: boolean, few = false) => (stageOf(m) === 'Interviewing' ? undefined : ruledDecision(m, did, few));
 
 /** The application with its decision brought up to date, marked to be written to the table if it changed. One picked
  * or cleared by hand stays, and so does every decision whose email has gone out. */
-export function settleDecision(m: MembershipApplication, did: boolean): MembershipApplication {
+export function settleDecision(m: MembershipApplication, did: boolean, few = false): MembershipApplication {
 	const a = m.airtable;
 	if (a?.emailedAt || m.status !== 'pending' || a?.finalAuto === false || (a?.final && !a.finalAuto)) return m;
-	const final = ownDecision(m, did);
+	const final = ownDecision(m, did, few);
 	if (a?.final === final) return m;
 	return { ...m, airtable: { ...a, final, finalAuto: true, finalPending: true } };
 }

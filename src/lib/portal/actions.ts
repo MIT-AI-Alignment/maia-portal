@@ -7,10 +7,9 @@ import { originalPost } from './sameArticle.ts';
 import { ROUNDS, settled } from './rounds.ts';
 import { SCORE_FLOOR, scoreOf } from './karma.ts';
 import { readsFeedback } from './feedback.ts';
-import { AUDIENCES, FEEDBACK_LENGTH, UPDATE_LENGTH, NUDGE_DAYS, inAudience, mayAnswer, pollOpen, driveFolder, googleDoc, slackId, slackName, CARD, CONTEXT_AXES, EXEC_AXES, MAX_SCORE, TERM, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, REVIEW_STAGES, MEASURES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, MAX_POST, can, directsAisf, editsPost, isExample } from './model.ts';
+import { AUDIENCES, FEEDBACK_LENGTH, UPDATE_LENGTH, NUDGE_DAYS, inAudience, mayAnswer, pollOpen, driveFolder, googleDoc, slackId, slackName, CARD, CONTEXT_AXES, PERCENTILES, COLUMN_TYPES, CONTACT, DECISIONS, FINAL_DECISIONS, REVIEW_STAGES, MEASURES, PAGE_KINDS, PAIRINGS, REACTIONS, ROLES, STANCES, MAX_POST, can, directsAisf, editsPost, isExample } from './model.ts';
 import { notOpenFor } from './opening.ts';
-import { didAisf, ownDecision, settleDecision } from './decisionRule.ts';
-import { fits, ownFellows, rankingOf, standingsOf, toRank } from './ranking.ts';
+import { didAisf, fewSessions, ownDecision, settleDecision } from './decisionRule.ts';
 import { pickStage, settleStage } from './reviewStage.ts';
 import { editsUpdate, newsKey, postsUpdates } from './updates.ts';
 import { GRACE_DAYS, areaOf, areasOf, automatic, countedFor, placesOf, withoutParts, canSeeProject, daysQuiet, editsEntry, iconFor, leadsProject, listsProject, onProject, PROJECT_ICONS } from './projects.ts';
@@ -30,7 +29,7 @@ import { dinnerGroups, encode, matchByAvailability, pairFellows, pairUp, sharedS
 import type {
 	PollAudience,
 	Standing,
-	Annotation, Audience, CardStatus, Cell, ChartSpec, ContextAxis, Column, ColumnType, Comment, Contact, Database, Decision, FeatureId, Feedback, LogEntry, Meeting, PageKind, PairingKind, Person,
+	Annotation, Audience, CardStatus, Cell, ChartSpec, Column, ColumnType, Comment, Contact, Database, Decision, FeatureId, Feedback, LogEntry, Meeting, PageKind, PairingKind, Person,
 	PortalEvent, Post, Project, ProjectFacts, ProjectPage, ProjectUpdate, Question, ReactionKey, RegisterStatus, Role, Row, Stance, WeeklyForm
 } from './model.ts';
 
@@ -227,15 +226,18 @@ export const ACTIONS = {
 		// Only an undergraduate has a graduation year beside their class; within a few years of it, or it is the class year.
 		const klass = Number(classOf(year));
 		const grad = Number(patch.gradYear === undefined ? me.gradYear : patch.gradYear);
+		// A bio, a course and an answer on dietary restrictions are mandatory: one sent empty leaves what is on file.
+		const bio = patch.bio === undefined ? me.bio : text(typeof patch.bio === 'string' ? oneLine(patch.bio) : '', 500) || me.bio;
 		const next = {
 			name, year, gradYear: !klass ? undefined : Number.isInteger(grad) && Math.abs(grad - klass) <= 2 ? grad : klass,
 			gradTerm: !klass ? undefined : (patch.gradTerm === undefined ? me.gradTerm : patch.gradTerm) === 'December' ? 'December' as const : null,
-			course: patch.course === me.course ? me.course : courses.join(', '),
+			course: patch.course === me.course ? me.course : courses.join(', ') || me.course,
 			phone: patch.phone === undefined ? me.phone : text(patch.phone, 24).replace(/[^0-9+() -]/g, '') || undefined,
 			channelsOff: channelsOff(patch.channelsOff, me.channelsOff),
-			bio: patch.bio === undefined ? me.bio : text(typeof patch.bio === 'string' ? oneLine(patch.bio) : '', 500) || undefined,
+			// Saving the rest of the profile leaves the bio's day as it was.
+			bio, bioAt: bio === me.bio || bio === oneLine(me.bio ?? '') ? me.bioAt : dayKey(new Date()),
 			interests: patch.interests === undefined ? me.interests : topicsIn(patch.interests),
-			dietary: patch.dietary === undefined ? me.dietary : text(patch.dietary, 200) || undefined,
+			dietary: patch.dietary === undefined ? me.dietary : text(patch.dietary, 200) || me.dietary,
 			contactEmail: patch.contactEmail === undefined ? me.contactEmail : address(patch.contactEmail),
 			inviteEmail: patch.inviteEmail === undefined ? me.inviteEmail : address(patch.inviteEmail)
 		};
@@ -623,48 +625,28 @@ export const ACTIONS = {
 		return { ...d, applications: d.applications.map(a => (a.id === applicationId ? { ...a, decision: decision ?? undefined } : a)) };
 	},
 
-	applyForMembership({ d, me, uid, now }: Ctx, why: string): Out {
-		if (me.role !== 'fellow' || !text(why) || d.membership.some(m => m.personId === me.id && m.status === 'pending')) return;
-		return {
-			...d,
-			membership: [{
-				id: uid(), personId: me.id, name: me.name, email: me.email, status: 'pending', at: now().slice(0, 10), reviews: [],
-				answers: [{ label: 'What do you want to work on or learn as a member?', text: text(why) }]
-			}, ...d.membership]
-		};
-	},
-
 	reviewMembership({ d, me, now }: Ctx, id: string, approve: boolean): Out {
 		if (!can(me.role, 'approvals')) return;
 		const application = d.membership.find(m => m.id === id);
 		if (!application) return;
-		return {
-			...d,
-			membership: d.membership.map(m => (m.id === id ? { ...m, status: approve ? 'approved' : 'declined' } : m)),
-			// Approval promotes a fellow to member; their cohort assignment is kept.
-			people: approve ? d.people.map(p => (p.id === application.personId && p.role === 'fellow' ? { ...p, role: 'member', terms: withRole(p.terms, 'member', termName(memberTerm(dayKey(now())).term)) } : p)) : d.people
-		};
+		// Accepting someone doesn't make them a member: an exec changes their role in Community once that is signed off (roleSignOff.ts).
+		return { ...d, membership: d.membership.map(m => (m.id === id ? { ...m, status: approve ? 'approved' : 'declined' } : m)) };
 	},
 
 	/** An exec member's stance on a membership application. Facilitators give context instead (giveContext).
 	 * An empty stance takes theirs back. It is marked as not yet in the Airtable table; the server writes it there and takes the mark off (sync.ts). */
-	weighIn({ d, me, now }: Ctx, id: string, stance: Stance | '', note?: string | null, scores?: Record<string, unknown> | null): Out {
+	weighIn({ d, me, now }: Ctx, id: string, stance: Stance | '', note?: string | null): Out {
 		const application = d.membership.find(m => m.id === id);
 		if (!application || (stance && !(STANCES as readonly string[]).includes(stance))) return;
 		if (!can(me.role, 'approvals')) return;
 		const others = application.reviews.filter(r => r.by !== me.id);
 		const withdrawn = (application.airtable?.withdrawn ?? []).filter(w => w.by !== me.id);
-		const settled = (m: typeof application) => ({ ...d, membership: d.membership.map(item => (item.id === id ? settleDecision(settleStage(m), didAisf(d, m)) : item)) });
+		const settled = (m: typeof application) => ({ ...d, membership: d.membership.map(item => (item.id === id ? settleDecision(settleStage(m), didAisf(d, m), fewSessions(d, m) !== undefined) : item)) });
 		if (!stance) {
 			if (others.length === application.reviews.length) return;
 			return settled({ ...application, reviews: others, airtable: { ...application.airtable, withdrawn: [...withdrawn, { by: me.id, note: text(note, 2000) || undefined, pending: true }] } });
 		}
-		// Without any sent, the ones given before stay.
-		const given = scores ? Object.fromEntries(Object.keys(EXEC_AXES).flatMap(axis => {
-			const value = Number(scores[axis]);
-			return whole(value) && value >= 1 && value <= MAX_SCORE ? [[axis, value]] : [];
-		})) : application.reviews.find(r => r.by === me.id)?.scores ?? {};
-		const review = { by: me.id, stance, note: text(note, 2000) || undefined, ...(Object.keys(given).length ? { scores: given } : {}), at: now().slice(0, 10), pending: true as const };
+		const review = { by: me.id, stance, note: text(note, 2000) || undefined, at: now().slice(0, 10), pending: true as const };
 		return settled({ ...application, reviews: [...others, review], ...(application.airtable ? { airtable: { ...application.airtable, withdrawn: withdrawn.length ? withdrawn : undefined } } : {}) });
 	},
 
@@ -676,7 +658,7 @@ export const ACTIONS = {
 		const application = d.membership.find(m => m.id === id);
 		const value = decision ? String(decision) : '';
 		if (!application || (value && !(FINAL_DECISIONS as readonly string[]).includes(value))) return;
-		const airtable = { ...application.airtable, final: value || undefined, finalAuto: (value || undefined) === ownDecision(application, didAisf(d, application)), finalPending: true as const };
+		const airtable = { ...application.airtable, final: value || undefined, finalAuto: (value || undefined) === ownDecision(application, didAisf(d, application), fewSessions(d, application) !== undefined), finalPending: true as const };
 		return { ...d, membership: d.membership.map(m => (m.id === id ? { ...m, airtable } : m)) };
 	},
 
@@ -686,40 +668,20 @@ export const ACTIONS = {
 		if (!can(me.role, 'approvals')) return;
 		const application = d.membership.find(m => m.id === id);
 		if (!application || !(REVIEW_STAGES as readonly string[]).includes(stage)) return;
-		return { ...d, membership: d.membership.map(m => (m.id === id ? settleDecision(pickStage(m, stage), didAisf(d, m)) : m)) };
+		return { ...d, membership: d.membership.map(m => (m.id === id ? settleDecision(pickStage(m, stage), didAisf(d, m), fewSessions(d, m) !== undefined) : m)) };
 	},
 
-	/** Where a facilitator puts every one of their own fellows on one axis (ranking.ts). Feedback they already gave on a
-	 * fellow still awaiting a decision takes the new standing. */
-	rankFellows({ d, me, now }: Ctx, axis: string, given: Record<string, unknown>): Out {
-		const fellows = ownFellows(d, me.id).map(p => p.id);
-		if (!has(CONTEXT_AXES, axis) || !fellows.length || !given || typeof given !== 'object') return;
-		if (!fits(fellows, given)) return 'Your fellows have changed since you opened this page. Reload it and rank them again';
-		const at = now().slice(0, 10);
-		const ranking = { by: me.id, term: TERM.label, ranks: { ...rankingOf(d, me.id)?.ranks, [axis]: given }, at };
-		return {
-			...d,
-			rankings: [...(d.rankings ?? []).filter(r => !(r.by === me.id && r.term === TERM.label)), ranking],
-			membership: d.membership.map(m => {
-				const standing = m.status === 'pending' && m.personId ? given[m.personId] : undefined;
-				if (!standing || !m.context?.some(c => c.by === me.id && c.ratings[axis as ContextAxis] !== standing)) return m;
-				// Feedback entered in Airtable becomes the portal's own, so the table takes the new standing and does not undo it.
-				return { ...m, context: m.context.map(c => (c.by === me.id ? { by: c.by, ratings: { ...c.ratings, [axis]: standing }, note: c.note, at: c.at } : c)) };
-			})
-		};
-	},
-
-	/** A facilitator's read of one of their own fellows who has applied: a note, with where the fellow stands in their
-	 * ranking, which comes first. A fellow who never came to a session is not ranked. It is context for exec, not a decision. */
-	giveContext({ d, me, now }: Ctx, id: string, note?: string | null): Out {
+	/** A facilitator's read of one of their own fellows who has applied: a percentile among their own fellows who came to at least one session on each axis, and a note. It is context for exec, not a decision. */
+	giveContext({ d, me, now }: Ctx, id: string, ratings: Record<string, unknown>, note?: string | null): Out {
 		const application = d.membership.find(m => m.id === id);
-		const personId = application?.personId;
-		const cohortId = d.people.find(p => p.id === personId)?.cohortId;
-		if (!application || !personId || !cohortId || !d.cohorts.find(c => c.id === cohortId)?.facilitatorIds.includes(me.id)) return;
-		if (toRank(d, me.id).length) return 'Rank your fellows first';
-		const ratings = standingsOf(rankingOf(d, me.id), personId);
-		if (!Object.keys(ratings).length && !text(note, 2000)) return;
-		const entry = { by: me.id, ratings, note: text(note, 2000) || undefined, at: now().slice(0, 10) };
+		const cohortId = d.people.find(p => p.id === application?.personId)?.cohortId;
+		if (!application || !cohortId || !d.cohorts.find(c => c.id === cohortId)?.facilitatorIds.includes(me.id)) return;
+		const kept = Object.fromEntries(Object.keys(CONTEXT_AXES).flatMap(axis => {
+			const value = Number(ratings?.[axis]);
+			return Object.hasOwn(PERCENTILES, value) ? [[axis, value]] : [];
+		}));
+		if (!Object.keys(kept).length && !text(note, 2000)) return;
+		const entry = { by: me.id, ratings: kept, note: text(note, 2000) || undefined, at: now().slice(0, 10) };
 		return { ...d, membership: d.membership.map(m => (m.id === id ? { ...m, context: [...(m.context ?? []).filter(c => c.by !== me.id), entry] } : m)) };
 	},
 
@@ -1117,7 +1079,7 @@ export const ACTIONS = {
 			const item = d.feedback.find(f => f.id === id);
 			if (!item) return 'This was deleted from the portal.';
 			if (item.authorId === me.id) return 'You wrote this one.';
-			if (!readsFeedback(d, item, me)) return item.projectId ? 'Only people on this project in the portal, and exec, can heart its feedback.' : 'You can’t see this event in the portal.';
+			if (!readsFeedback(d, item, me)) return item.setId ? 'Only exec can heart feedback on forecasts.' : item.projectId ? 'Only people on this project in the portal, and exec, can heart its feedback.' : 'You can’t see this event in the portal.';
 		}
 		if (kind === 'event') {
 			// Calendar events are not in the database: theirs is the calendar's id and the day, "abc@google.com/2026-11-23".
@@ -1129,11 +1091,11 @@ export const ACTIONS = {
 		return { ...d, hearts: { ...d.hearts, [on]: toggle(d.hearts?.[on], me.id) } };
 	},
 
-	// --- Feedback on projects and events (feedback.ts) --------------------
+	// --- Feedback on projects, events and sets of forecasts (feedback.ts) --
 
-	/** Anyone who can see a project or an event can leave feedback on it. Unless `named` is true, nothing about who wrote it is
+	/** Anyone who can see a project, an event or a set of forecasts can leave feedback on it. Unless `named` is true, nothing about who wrote it is
 	 * kept. An event that is not the portal's own comes with its details, which the server fills in from the calendar itself. */
-	leaveFeedback({ d, me, uid, now }: Ctx, about: { projectId?: string; part?: string; event?: Pick<PortalEvent, 'id'> & Partial<PortalEvent> }, words: string, named: boolean): Out {
+	leaveFeedback({ d, me, uid, now }: Ctx, about: { projectId?: string; part?: string; setId?: string; event?: Pick<PortalEvent, 'id'> & Partial<PortalEvent> }, words: string, named: boolean): Out {
 		const said = text(words, FEEDBACK_LENGTH);
 		if (!said) return;
 		let on: Partial<Feedback>;
@@ -1143,6 +1105,9 @@ export const ACTIONS = {
 			const area = areaOf(project, about.part);
 			if (project.parts?.length && !area) return `Choose what it is about: ${areasOf(project).map(one => one.name.toLowerCase()).join(', ')}.`;
 			on = { projectId: project.id, ...(area ? { part: area.id } : {}) };
+		} else if (about?.setId) {
+			if (!ROUNDS.some(round => round.id === about.setId)) return;
+			on = { setId: about.setId };
 		} else {
 			const own = d.events.find(event => event.id === about?.event?.id);
 			const event = own ?? about?.event;
@@ -1291,9 +1256,9 @@ export const ACTIONS = {
 		return { ...d, people: d.people.map(p => (p.id === me.id ? { ...p, dismissed: [...(p.dismissed ?? []).slice(-280), key] } : p)) };
 	},
 
-	/** Take back what was said in setting up: a calendar added, or going on without a photo. */
+	/** Take back what was said in setting up: a calendar added. */
 	undoNotice({ d, me }: Ctx, key: string): Out {
-		if (!/^(calendar:[\w-]{1,80}|photo:unavailable)$/i.test(key ?? '') || !me.dismissed?.includes(key)) return;
+		if (!/^calendar:[\w-]{1,80}$/i.test(key ?? '') || !me.dismissed?.includes(key)) return;
 		return { ...d, people: d.people.map(p => (p.id === me.id ? { ...p, dismissed: (p.dismissed ?? []).filter(one => one !== key) } : p)) };
 	},
 

@@ -8,6 +8,7 @@
 	import { MEETINGS_PER_MONTH, seesMeetings } from '$lib/portal/meetings';
 
 	import { runsOperations } from '$lib/portal/model';
+	import { SITE } from '$lib/portal/site';
 
 	$: person = $me!;
 	$: cohort = $db.cohorts.find(c => c.id === person.cohortId);
@@ -17,7 +18,7 @@
 			id: 'aisf', label: 'AISF', icon: 'fa-solid fa-graduation-cap',
 			about: 'The AI Safety Fundamentals fellowship: eight weeks of weekly cohort sessions on the curriculum, each led by a facilitator.',
 			yours: cohort ? `You are in cohort ${cohort.id}.` : runs ? 'You run sessions.' : '',
-			href: cohort ? '/portal/aisf/' : runs ? '/portal/aisf/?view=attendance' : '/aisf/',
+			href: cohort ? '/portal/aisf/' : runs ? '/portal/aisf/?view=attendance' : `${SITE}/aisf/`,
 			go: cohort ? 'Open your cohort' : runs ? 'Open attendance' : 'Read about AISF'
 		},
 		{

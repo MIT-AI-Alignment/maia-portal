@@ -127,7 +127,7 @@
 						{#if entry.event.summary}<p class="p-clamp">{entry.event.summary}</p>{/if}
 						<div class="acts">
 							<Heart on="event:{entry.event.id}" />
-							{#if host}<a class="out" href={entry.event.url} target="_blank" rel="noopener" title="Open {entry.event.title} on {host}">{host}<i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>{/if}
+							{#if host}<a class="out" href={entry.event.url} target="_blank" rel="noopener" title="Open {entry.event.title} on {host}">{host}</a>{/if}
 						</div>
 					</div>
 				</li>
@@ -140,7 +140,7 @@
 						{#if entry.post.source}
 							{@const day = entry.post.source.date ?? dates[entry.post.source.url]}
 							<a class="article" href="/portal/forum/{entry.post.id}/" title="Read and discuss it on the forum">
-								<span class="from"><span><i class="fa-solid fa-link" aria-hidden="true"></i> {site(entry.post.source.url)}</span>{#if day}<time datetime={day}>Published {shortDay(day)}</time>{/if}</span>
+								<span class="from"><span>{site(entry.post.source.url)}</span>{#if day}<time datetime={day}>Published {shortDay(day)}</time>{/if}</span>
 								<span class="excerpt">{entry.post.paragraphs[0]}</span>
 							</a>
 						{:else}<p class="excerpt">{entry.post.paragraphs[0]}</p>{/if}
@@ -152,8 +152,9 @@
 					<div class="words">
 						<div class="kind"><i class="fa-solid fa-chart-line" aria-hidden="true"></i><span>Forecasts</span><time datetime={entry.at}>{ago(entry.at)}</time></div>
 						<h3><a href="/portal/forum/?tab=forecasts&set={entry.round.id}" title="Open the questions">{entry.round.name}</a></h3>
-						<p>{entry.total} forecasts for the end of March, from the next Claude and GPT to OpenAI’s IPO. Answer all of them to be ranked. You can change your answers until it closes {closing(entry.round)}.</p>
-						<div class="acts"><a class="p-btn {entry.done < entry.total ? 'primary' : ''}" href="/portal/forum/?tab=forecasts&set={entry.round.id}" title="Open the questions">{entry.done === entry.total ? 'Change answers' : 'Forecast'}</a><span class="said">{entry.done} of {entry.total} answered</span></div>
+						{#if entry.round.by}<span class="said">Curated by <Who id={entry.round.by.id} fallback={entry.round.by.name} /></span>{/if}
+						<p>{entry.total} forecasts for the end of March, from the next Claude and GPT to OpenAI’s IPO. Answer all of them to be ranked. You can change your answers until this forecast set closes {closing(entry.round)}.</p>
+						<div class="acts"><Heart on="round:{entry.round.id}" /><a class="p-btn {entry.done < entry.total ? 'primary' : ''}" href="/portal/forum/?tab=forecasts&set={entry.round.id}" title="Open the questions">{entry.done === entry.total ? 'Change answers' : entry.done ? 'Continue' : 'Forecast'}</a><span class="said">{entry.done} of {entry.total} answered</span></div>
 					</div>
 				</li>
 			{:else}
@@ -187,7 +188,7 @@
 </section>
 
 <style>
-	.feed { min-width: 0; }
+	.feed { min-width: 0; container-type: inline-size; }
 	h2 { margin: 0 0 12px; }
 	ul { display: flex; flex-direction: column; gap: 12px; list-style: none; margin: 0; padding: 0; }
 	li { min-width: 0; overflow: hidden; }
@@ -209,7 +210,6 @@
 	.acts { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-top: 10px; }
 	.out { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; line-height: 1; color: var(--maia-muted); transition: color 140ms ease; }
 	.out:hover { color: var(--maia-accent); }
-	.out .fa-arrow-up-right-from-square { font-size: 10px; }
 
 	/* Pictures run to the edge of the card: a photo across the top, a cover or a portrait down the side. */
 	.art { position: relative; background: color-mix(in srgb, var(--maia-ink) 6%, transparent); }
@@ -218,9 +218,9 @@
 	.photo img { object-position: center 45%; }
 	.beside { display: grid; grid-template-columns: minmax(0, 1fr) 170px; }
 	.beside .art { order: 1; min-height: 150px; }
-	/* Where the page is wide, a photo goes down the side too: across the top it would fill the screen. */
-	@media (min-width: 900px) {
-		.photo { display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
+	/* Where there is room, a photo goes down the side too: across the top it would fill the screen. */
+	@container (min-width: 560px) {
+		.photo { display: grid; grid-template-columns: minmax(0, 1fr) 38%; }
 		.photo .art { order: 1; aspect-ratio: auto; min-height: 180px; }
 		.photo img { position: absolute; inset: 0; }
 	}
@@ -229,7 +229,6 @@
 	.article { display: block; margin-top: 10px; padding: 10px 12px; border-radius: 4px; color: inherit; background: color-mix(in srgb, var(--maia-ink) 5%, transparent); transition: background-color 140ms ease; }
 	.article:hover { background: color-mix(in srgb, var(--maia-accent) 12%, transparent); }
 	.from { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; font-size: 13px; color: var(--maia-muted); }
-	.from i { font-size: 11px; }
 	.excerpt { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 	.article .excerpt { margin-top: 6px; color: color-mix(in srgb, var(--maia-ink) 86%, transparent); }
 

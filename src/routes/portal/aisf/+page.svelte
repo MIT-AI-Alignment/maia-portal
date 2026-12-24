@@ -4,9 +4,11 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { db, me } from '$lib/portal/store';
-	import { TERM, currentWeek } from '$lib/portal/model';
+	import { TERM, currentWeek, termOver } from '$lib/portal/model';
+	import { SITE } from '$lib/portal/site';
 	import { aisfHome, aisfViews, leadsAisf } from '$lib/portal/aisf';
 	import Fellowship from './Fellowship.svelte';
+	import Past from './Past.svelte';
 	import Sessions from './Sessions.svelte';
 	import Board from './Board.svelte';
 	import Overview from './Overview.svelte';
@@ -15,7 +17,7 @@
 	import Feedback from './Feedback.svelte';
 	import Insights from './Insights.svelte';
 	import FoodList from '$lib/portal/components/FoodList.svelte';
-	import { pastAisf, shortTerm } from '$lib/portal/history';
+	import { pastAisf } from '$lib/portal/history';
 	import { WEEKDAYS, clock } from '$lib/portal/format';
 
 	// Fellows see their own cohort. Facilitators and exec see the whole fellowship: Attendance,
@@ -74,9 +76,9 @@
 	<div class="p-head">
 		<div>
 			<h1>AI Safety Fundamentals<PageHelp /></h1>
-			<p class="p-muted">{TERM.label}, {$db.people.filter(p => p.cohortId).length} fellows in {$db.cohorts.length} cohorts</p>
+			{#if tabs.length}<p class="p-muted">{TERM.label}, {$db.people.filter(p => p.cohortId).length} fellows in {$db.cohorts.length} cohorts</p>{/if}
 		</div>
-		<a class="p-link out p-small" href="/aisf/">Curriculum</a>
+		<a class="p-link p-small" href="{SITE}/aisf/">Curriculum</a>
 	</div>
 
 	{#if tabs.length > 1}
@@ -89,7 +91,7 @@
 
 	{#key tab}
 		<div in:fly={{ y: 8, duration: 200 }}>
-			{#if tab === 'mine'}<Fellowship />
+			{#if tab === 'mine'}{#if termOver()}<Past />{:else}<Fellowship />{/if}
 			{:else if tab === 'attendance'}
 				<div class="p-tabs" role="tablist" aria-label="Attendance">
 					{#each PARTS as item}<button role="tab" aria-selected={part === item.id} on:click={() => showPart(item.id)}>{item.label}</button>{/each}
@@ -109,19 +111,10 @@
 				{#if feedbackPart === 'sessions'}<Feedback />{:else}<Term bind:cohortId />{/if}
 			{:else if tab === 'insights'}<Insights />
 			{:else if tab === 'operations'}<FoodList {sittings} empty="No cohorts this term." />
+			{:else if past.length}<Past />
 			{:else}
-				<div class="p-stack">
-				{#if past.length}
-					<section class="p-card">
-						<header><h2>Your earlier terms</h2></header>
-						<ul class="p-list">
-							{#each past as item}<li class="p-row"><span>{item.what}{#if item.cohort}<span class="p-small p-muted">, cohort {item.cohort}</span>{/if}</span><span class="p-muted">{shortTerm(item.when ?? '')}</span></li>{/each}
-						</ul>
-					</section>
-				{/if}
 				<div class="p-card p-pad">
-					<p>You are not in a cohort this term. The <a class="p-link" href="/aisf/">curriculum</a> is public.</p>
-				</div>
+					<p>You are not in a cohort this term. The <a class="p-link" href="{SITE}/aisf/">curriculum</a> is public.</p>
 				</div>
 			{/if}
 		</div>

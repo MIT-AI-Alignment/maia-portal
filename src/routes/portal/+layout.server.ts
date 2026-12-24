@@ -21,6 +21,7 @@ import { waitUntil } from '$lib/server/portal/later';
 import { canMessage } from '$lib/server/portal/atlas';
 import { world } from '$lib/server/portal/worlds';
 import { lastSeen, markSeen } from '$lib/server/portal/seen';
+import { shareFolders } from '$lib/server/portal/driveShares';
 import { can } from '$lib/portal/model';
 
 export type PortalServer = {
@@ -63,7 +64,12 @@ async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): P
 	const id = as ?? own;
 	const person = d.people.find(p => p.id === id);
 	// The person themselves is on the portal, whichever account they are looking through.
-	if (own && d.people.some(p => p.id === own)) waitUntil(markSeen(own).catch(error => console.error('Could not note a visit', error)));
+	const self = d.people.find(p => p.id === own);
+	if (self) {
+		waitUntil(markSeen(self.id).catch(error => console.error('Could not note a visit', error)));
+		// An organizer is given MAIA's project and photo folders in Drive the first time they are here.
+		waitUntil(shareFolders(self).catch(error => console.error('Could not share the Drive folders', error)));
+	}
 	const execHere = !!person && !isExample(person.id) && can(person.role, 'approvals');
 	const [slack, qrKey, seen] = await Promise.all([
 		// MAIA's real Slack channels are not for example accounts.
@@ -105,7 +111,7 @@ async function portal(cookies: Parameters<typeof sessionPerson>[0], url: URL): P
 // on every click, and this one sends the whole of the portal's data.
 export async function load({ fetch, cookies, request }) {
 	const server = await portal(cookies, new URL(request.url));
-	// MAIA's Google Calendars this person may see. Unlike /events, the portal carries on
+	// MAIA's Google Calendars this person may see. The portal carries on
 	// with its own events when a calendar cannot be reached.
 	// Example accounts get the public calendar only: the private ones hold real plans.
 	const role = isExample(server?.meId ?? undefined) ? null : server?.state.people.find(p => p.id === server.meId)?.role ?? null;

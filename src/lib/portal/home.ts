@@ -1,12 +1,31 @@
 // Home's list of what is coming up: the next events, and forecasts and polls that close soon on the day they close.
 import { loose, roundsDue } from './rounds.ts';
 import { dayKey } from './format.ts';
+import { isMeeting } from './meetings.ts';
+import { kindOf } from './events.ts';
 import { firstOfEach } from './series.ts';
+import { WEEK_TOPICS } from './aisf.ts';
 import { pollOpen } from './model.ts';
 import type { Database, Person, PortalEvent } from './model.ts';
 import type { Notice } from './notices.ts';
 
 const DAYS = 14;
+
+/** Where the screen has room for Home's side column beside the feed. The same width is in its styles. */
+export const SIDE_BY_SIDE = '(min-width: 1080px)';
+
+/** The ticket's small label and its title: "Member meeting: Scalable oversight" has the topic large and the kind small. */
+export function posterOf(event: PortalEvent): { label: string; title: string } {
+	if (event.source === 'aisf') {
+		const week = Number(event.id.split('-').pop());
+		return { label: `AISF week ${week}`, title: WEEK_TOPICS[week] ?? event.title };
+	}
+	const [head, ...rest] = event.title.split(/:\s+/);
+	if (rest.length && head.length <= 24) return { label: head, title: rest.join(': ') };
+	const kind = isMeeting(event) ? 'meeting' : kindOf(event);
+	const label = { meeting: 'Member meeting', speaker: 'Talk', social: 'Social', other: '' }[kind] ?? '';
+	return { label: event.title.toLowerCase().includes(label.toLowerCase()) ? '' : label, title: event.title };
+}
 
 export type Due = { at: string; text: string; note?: string; href: string; action: string; dismiss?: string };
 

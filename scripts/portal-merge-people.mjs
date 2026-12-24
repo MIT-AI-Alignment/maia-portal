@@ -17,7 +17,7 @@ if (!pairs.length) throw new Error('Name the merges as keep=drop.');
 
 const RANK = { fellow: 0, member: 1, organizer: 2, exec: 3 };
 // Sign-in and reminder bookkeeping for the dropped account is simply removed.
-const FORGET = ['sessions', 'login_links', 'atlas_sent', 'atlas_asks', 'slack_people'];
+const FORGET = ['sessions', 'login_links', 'atlas_sent', 'atlas_asks', 'slack_people', 'drive_shares'];
 
 const sql = postgres(url, { ssl: local ? false : 'require', max: 1 });
 const columns = await sql`select c.table_name, c.column_name, c.data_type from information_schema.columns c
@@ -33,7 +33,7 @@ try {
 			if (!k || !d) throw new Error(`Not found: ${!k ? keep : drop}`);
 			const touched = [];
 			for (const table of FORGET) {
-				const column = table === 'slack_people' || table.startsWith('atlas') || table === 'sessions' || table === 'login_links' ? 'person_id' : 'personId';
+				const column = table === 'slack_people' || table.startsWith('atlas') || table === 'sessions' || table === 'login_links' || table === 'drive_shares' ? 'person_id' : 'personId';
 				const gone = await tx`delete from portal.${tx(table)} where ${tx(column)} = ${drop}`;
 				if (gone.count) touched.push(`${table} −${gone.count}`);
 			}

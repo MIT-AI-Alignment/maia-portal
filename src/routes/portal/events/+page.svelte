@@ -12,11 +12,15 @@
 	import { dayKey, daySpan, longDay, plusDays, relativeDay, shortDay, weekOf } from '$lib/portal/format';
 	import EventCalendar from '$lib/portal/components/EventCalendar.svelte';
 	import EventRow from '$lib/portal/components/EventRow.svelte';
+	import UndatedRow from '$lib/portal/components/UndatedRow.svelte';
+	import { undated, withUndated } from '$lib/portal/undated';
 	import { eventsOpen, insider } from '$lib/portal/opening';
 	import { addsEvents } from '$lib/portal/events';
 	import { pulseEvents } from '$lib/portal/pulse';
 	import { firstOfEach } from '$lib/portal/series';
 	import { editing } from '$lib/portal/eventEdit';
+	import { eventHistory, eventHistoryState, readEventHistory } from '$lib/portal/eventHistory';
+	import { withUnlisted } from '$lib/portal/pastEvents';
 
 	export let data;
 
@@ -32,7 +36,15 @@
 	// The dates project updates are due sit among the events, for everyone who sees projects.
 	$: schedule = [...scheduleFor($db, person, data.calendar), ...(insider(person) ? pulseEvents($db.projects, person) : [])].sort((a, b) => a.start.localeCompare(b.start));
 	$: upcoming = schedule.filter(event => (event.end ?? event.start) >= nowIso);
-	$: past = schedule.filter(event => event.source !== 'updates' && (event.end ?? event.start) < nowIso).reverse();
+	// The calendars come with the last 45 days; Past reads the rest when it is opened, and has the retreats, which are on none.
+	$: if (tab === 'past' && insider(person)) readEventHistory();
+	$: recent = schedule.filter(event => event.source !== 'updates' && (event.end ?? event.start) < nowIso);
+	$: recentIds = new Set(recent.map(event => event.id));
+	$: past = insider(person)
+		? withUnlisted([...recent, ...$eventHistory.events.filter(event => !recentIds.has(event.id))]).sort((a, b) => b.start.localeCompare(a.start))
+		: [...recent].reverse();
+	/** How many past events are listed, until more are asked for. A chosen week or month is listed whole. */
+	let atMost = 30;
 	$: going = new Set(schedule.filter(event => ($db.rsvps[event.id] ?? []).includes(person.id) || event.source === 'aisf').map(event => event.id));
 
 	// Organizers check people in to any event; people on an event's project to that event. Member meetings
@@ -85,13 +97,15 @@
 	};
 	$: oneDay = !!range && range.from === range.to;
 	$: groupName = (key: string) => (!range ? monthName(key) : oneDay ? (/^To/.test(relativeDay(key)) ? `${relativeDay(key)}, ${shortDay(key)}` : longDay(key)) : weekName(key));
-	$: groups = listed.reduce((all, event) => {
-		const label = groupName(dayKey(event.start));
+	// Events with no date yet are in the full list, and in a month they could fall in.
+	$: planned = isPast ? [] : undated(schedule).filter(item => !range || (!!item.from && range.from <= item.from && range.to >= item.to));
+	$: groups = withUndated(isPast && !range ? listed.slice(0, atMost) : listed, planned).reduce((all, row) => {
+		const label = row.event ? groupName(dayKey(row.event.start)) : range || !row.tba.from ? 'TBA' : monthName(row.tba.from);
 		const last = all[all.length - 1];
-		if (last?.label === label) last.events.push(event);
-		else all.push({ label, events: [event] });
+		if (last?.label === label) last.rows.push(row);
+		else all.push({ label, rows: [row] });
 		return all;
-	}, [] as { label: string; events: typeof upcoming }[]);
+	}, [] as { label: string; rows: ReturnType<typeof withUndated<(typeof upcoming)[number]>> }[]);
 	// Under a week, month or day with nothing in it, the first event after it.
 	$: next = range && !isPast && !listed.length ? schedule.find(event => dayKey(event.start) > range!.to) : undefined;
 </script>
@@ -123,7 +137,7 @@
 				{#each groups as group (group.label)}
 					<section>
 						<h2 class="group">{group.label}</h2>
-						<ul class="p-card p-list">{#each group.events as event (event.id)}<li><EventRow {event} faces comments opened={event.id === commentsOn} /></li>{/each}</ul>
+						<ul class="p-card p-list">{#each group.rows as row (row.id)}<li>{#if row.event}<EventRow event={row.event} faces comments opened={row.event.id === commentsOn} old={isPast && !recentIds.has(row.event.id)} />{:else}<UndatedRow item={row.tba} />{/if}</li>{/each}</ul>
 					</section>
 				{:else}
 					<section>
@@ -137,6 +151,9 @@
 						</section>
 					{/if}
 				{/each}
+				{#if isPast && !range && listed.length > atMost}<button type="button" class="p-btn earlier" on:click={() => (atMost += 30)}>Show earlier events</button>{/if}
+				{#if isPast && $eventHistoryState === 'loading'}<p class="p-small p-muted" role="status">Loading earlier events</p>
+				{:else if isPast && $eventHistoryState === 'failed'}<p class="p-small p-bad" role="alert">Earlier events could not be read. <button type="button" class="p-link" on:click={readEventHistory}>Try again</button></p>{/if}
 			</div>
 			<aside>
 				<section class="p-card cal">
@@ -186,6 +203,8 @@
 	.split { display: grid; grid-template-columns: minmax(0, 1fr) 308px; gap: 24px; align-items: start; }
 	.list { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 	.group { margin-bottom: 8px; }
+	.earlier { align-self: flex-start; }
+	.list > p { margin: 0; }
 	aside { position: sticky; top: 24px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 	/* Level with the first card, below its heading. */
 	.cal { margin-top: 31px; }

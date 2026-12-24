@@ -4,9 +4,8 @@
 	import { onDestroy } from 'svelte';
 	import AreaPick from './AreaPick.svelte';
 	import Select from './Select.svelte';
-	import SlackLink from './SlackLink.svelte';
 	import { UPDATE_LENGTH, type Person, type Project } from '../model';
-	import { areaFor, areasOf, channelFor } from '../projects';
+	import { areaFor, areasOf } from '../projects';
 	import { postUpdate } from '../store';
 
 	/** The projects this person can post on. With one, there is nothing to choose. */
@@ -30,7 +29,6 @@
 		startedOn = project?.id ?? '';
 		part = project && areaFor(project, person.id);
 	}
-	$: channel = project && channelFor(project, part);
 	$: ready = !!project && !!words.trim() && (!areas.length || !!part);
 
 	function post() {
@@ -55,7 +53,6 @@
 	<textarea class="p-input" aria-label="Your update" bind:value={words} on:keydown={keys} maxlength={UPDATE_LENGTH} rows="2"></textarea>
 	{#if problem}<p class="p-error" role="alert">{problem}</p>{/if}
 	<div class="row">
-		<span class="p-small p-muted">{#if channel?.id}Also posted on Slack in <SlackLink name={channel.name} id={channel.id} />{/if}</span>
 		<button type="submit" class="p-btn small primary" disabled={sent || !ready} title={!project ? 'Choose the project first' : areas.length && !part ? 'Choose what it is about first' : 'Post it for organizers to read'}>{#if sent}<i class="fa-solid fa-check" aria-hidden="true"></i>Posted{:else}Post update{/if}</button>
 	</div>
 </form>

@@ -17,16 +17,18 @@
 	import { notices, unchecked } from '$lib/portal/notices';
 	import { aisfHome, aisfViews, runsAisf } from '$lib/portal/aisf';
 	import { can, directsAisf, isExample, roleLabel, runsOperations, standing } from '$lib/portal/model';
+	import { SITE } from '$lib/portal/site';
 	import { pastAisf } from '$lib/portal/history';
 	import { SUPPORT_FORM } from '$lib/portal/forms';
-	import { notOpen, notOpenFor } from '$lib/portal/opening';
+	import { OPENS_SOON, notOpen, notOpenFor } from '$lib/portal/opening';
 	import { theme } from '$lib/stores/theme';
+	import { required } from '$lib/portal/required';
 	import { tips } from '$lib/portal/tips';
 	import { inApp, offerPush, platform, ready, startApp, tick } from '$lib/portal/native';
 	import PullRefresh from '$lib/portal/components/PullRefresh.svelte';
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import ProfileCard from '$lib/portal/components/ProfileCard.svelte';
-	import { setupSteps, stepsLeft } from '$lib/portal/setup';
+	import { settingUp, setupSteps, stepsLeft } from '$lib/portal/setup';
 	import Tour from '$lib/portal/components/Tour.svelte';
 	import Welcome from '$lib/portal/components/Welcome.svelte';
 	import ConfirmModal from '$lib/portal/components/ConfirmModal.svelte';
@@ -314,8 +316,8 @@
 	let welcomes = false;
 	afterNavigate(() => {
 		more = false;
-		// Setting up comes first: until every step is done, any page leads there and then back to itself. Under View as only the example new member does it.
-		if ($me && !onLogin && !bare && $page.route.id && !$page.url.pathname.startsWith(SUPPORT_FORM) && (!data.portal?.viewingAs || data.portal.viewingAs === 'example-newcomer') && stepsLeft(setupSteps($db, $me, data.calendars)).length)
+		// Setting up comes first: until every step is done, any page leads there and then back to itself. Under View as only the example accounts for it do (settingUp).
+		if ($me && !onLogin && !bare && $page.route.id && !$page.url.pathname.startsWith(SUPPORT_FORM) && (!data.portal?.viewingAs || settingUp(data.portal.viewingAs)) && stepsLeft(setupSteps($db, $me, data.calendars, undefined, false, undefined, !!data.portal)).length)
 			goto(`/portal/setup/?next=${encodeURIComponent($page.url.pathname + $page.url.search + $page.url.hash)}`, { replaceState: true });
 	});
 	// Inside a tab (a project's page under Projects) that tab is lit, not More.
@@ -336,7 +338,7 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="portal" use:tips>
+<div class="portal" use:tips use:required>
 	<DesignPanel />
 	{#if /^\/portal\/(projects\/.*|setup\/?)?$/.test($page.url.pathname)}<UpdateTrial />{/if}
 	{#if onLogin || ($me && bare)}
@@ -356,7 +358,7 @@
 			<aside class="p-side">
 				{#if !fold.rail}<div class="p-resize" role="separator" aria-orientation="vertical" aria-label="Resize the sidebar" title="Drag to resize the sidebar. Double-click to reset." on:pointerdown|preventDefault={resize} on:dblclick={() => setFold({ width: WIDTH.start })}></div>{/if}
 				<div class="p-top">
-					<a class="p-brand" href="/" title="Back to mitaialignment.org">
+					<a class="p-brand" href="{SITE}/" title="Go to mitaialignment.org">
 						<img
 							src={$theme === 'dark' ? '/images/brand/maia-horizontal-size-5-dark-transparent.svg' : '/images/brand/maia-horizontal-size-5-light-transparent.svg'}
 							alt="MAIA"
@@ -371,7 +373,7 @@
 					{#each general as item}
 						{#if item.closed}
 							<!-- No href: a grayed entry that can't be opened. -->
-							<a class="p-closed" class:extra={!item.phone} role="link" aria-disabled="true" title="{item.label} isn't open yet" data-tip-label="{item.label} isn't open yet" data-tip-side="right">
+							<a class="p-closed" class:extra={!item.phone} role="link" aria-disabled="true" title={OPENS_SOON} data-tip-label={item.label} data-tip-side="right">
 								<i class={item.icon} aria-hidden="true"></i><span class="long">{item.label}</span><span class="short">{item.short ?? item.label}</span>
 							</a>
 						{:else}

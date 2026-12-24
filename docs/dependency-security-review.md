@@ -63,5 +63,5 @@ a separate compatibility-tested maintenance PR. Do not run `npm audit fix --forc
 
 Build, static-output checks, built-server success/failure/XSS fixture tests,
 cookie regression test and existing logic tests pass. Vercel CDN cache behavior
-and isolated upstream-failure retention still require the hosted preview checks
-in `vercel-migration.md`; local server tests do not verify the CDN.
+and isolated upstream-failure retention still require the hosted preview checks;
+local server tests do not verify the CDN.

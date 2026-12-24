@@ -3,7 +3,7 @@
 // except a broken /portal-photos/ path; one taken from Slack is kept up to date. Runs at most every six hours
 // after a sync that worked, when someone opens the portal or the Atlas cron calls.
 //   ATLAS_SLACK_TOKEN     the Atlas bot token (scopes users:read, users:read.email)
-//   PORTAL_SLACK_PHOTOS   "all", or a comma-separated list of people's ids; unset means none.
+//   PORTAL_SLACK_PHOTOS   whose photos the sync takes: "all", or a comma-separated list of people's ids; unset means none.
 //                         A database of invented people must never be set to "all": an invented
 //                         email can belong to a real person in Slack.
 import { env } from '$env/dynamic/private';
@@ -11,6 +11,8 @@ import { isExample } from '$lib/portal/model';
 import { slackMatch, type SlackMember } from '$lib/portal/slackMatch';
 import { sql } from './db';
 import { photoAccount } from './slackPeople';
+import { exampleSlackPhoto } from './exampleSlack';
+import { settingUp } from '$lib/portal/setup';
 
 const EVERY = 6 * 60 * 60 * 1000;
 const FROM_SLACK = /^https:\/\/avatars\.slack-edge\.com\//;
@@ -51,13 +53,20 @@ const allowed = () => (env.PORTAL_SLACK_PHOTOS || '').split(',').map(id => id.tr
 /** One person's picture, taken from Slack now. `none`: their Slack account has no picture. `missing`: no Slack account
  * is certainly theirs. `off`: the portal does not take this person's photo from Slack. `error`: Slack did not answer. */
 type Found = { photo: 'added' | 'none' | 'missing' | 'off' | 'error'; /** The picture on their Slack profile now, for someone changing the one they have. */ slack?: string };
-/** `look`: what their Slack profile shows now, saving nothing. `was`: they are changing their photo, and Slack showed this one before,
+/** Whoever asks is signed in and waiting on their own photo, so this works for them wherever PORTAL_SLACK_PHOTOS is set, whoever it lists.
+ * `look`: what their Slack profile shows now, saving nothing. `was`: they are changing their photo, and Slack showed this one before,
  * so whatever differs from it is theirs to use here too, even over a photo that did not come from Slack. */
 export async function checkPhoto(personId: string, { look = false, was }: { look?: boolean; was?: string } = {}): Promise<Found> {
 	const [person] = await sql()<{ photo: string | null }[]>`select photo from portal.people where id = ${personId}`;
 	if (person?.photo && !look && was === undefined) return { photo: 'added' };
+	if (person && settingUp(personId)) {
+		const slack = await exampleSlackPhoto();
+		if (look || !slack || slack === was) return { photo: 'none', slack };
+		await sql()`update portal.people set photo = ${slack} where id = ${personId}`;
+		return { photo: 'added', slack };
+	}
 	const who = allowed();
-	if (!person || isExample(personId) || !env.ATLAS_SLACK_TOKEN || !(who.includes('all') || who.includes(personId))) return { photo: 'off' };
+	if (!person || isExample(personId) || !env.ATLAS_SLACK_TOKEN || !who.length) return { photo: 'off' };
 	try {
 		const slackId = await photoAccount(personId);
 		if (!slackId) return { photo: 'missing' };

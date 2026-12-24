@@ -5,7 +5,7 @@
 	import { majorLabel } from '$lib/portal/courses';
 	import { page } from '$app/stores';
 	import { db, me } from '../store';
-	import { ago, day, oneLine, time } from '../format';
+	import { ago, day, oneLine, shortDay, time } from '../format';
 	import { roleLine } from '../history';
 	import { can, standing, type Person } from '../model';
 	import { MEETINGS_PER_MONTH, lastMonths, monthRecord } from '../meetings';
@@ -28,6 +28,7 @@
 	$: leads = can($me?.role, 'register') ? $db.projects.filter(p => p.status === 'active' && p.leadIds.includes(person.id)) : [];
 	// Phone numbers are sent to organizers and exec only, and left off the cards opened in Community.
 	$: community = /^\/portal\/(people|meet)\//.test($page.url.pathname);
+	$: roles = roleLine($db, person);
 	$: phone = !community && can($me?.role, 'register') ? person.phone : undefined;
 </script>
 
@@ -41,30 +42,35 @@
 	</div>
 	<RoleTag role={person.role} standing={standing(person)} />
 </div>
-{#if person.bio}<p class="bio">{oneLine(person.bio)}</p>{/if}
-{#if can($me?.role, 'approvals') && !hover}<ExecNotes {person} />{/if}
-{#if leads.length}
-	<p class="p-small"><span class="p-muted">Leads</span> {#each leads as project, i}{i ? ', ' : ''}{#if insider($me)}<a class="p-link" href="/portal/projects/{project.id}/">{project.name}</a>{:else}{project.name}{/if}{/each}</p>
+{#if person.bio}
+	<p class="bio">{oneLine(person.bio)}</p>
+	{#if person.bioAt}<p class="written">Bio updated {shortDay(person.bioAt)}</p>{/if}
 {/if}
-{#if counted}<p class="p-small"><span class="p-muted">Member meetings</span> <span class="p-{month.met ? 'ok' : month.behind ? 'warn' : 'muted'}">{month.attended} of {MEETINGS_PER_MONTH} this month</span></p>{/if}
-<ul class="p-small past">
-	{#each roleLine($db, person) as item}<li>{item.what}{#if item.when}{' '}<span class="p-muted">{item.when}</span>{/if}</li>{/each}
-</ul>
-{#if seen}<p class="p-small"><span class="p-muted">Last login</span> {#if seen[person.id]}<span title="{day(seen[person.id])}, {time(seen[person.id])}">{ago(seen[person.id])}</span>{:else}<span class="p-muted">never</span>{/if}</p>{/if}
-{#if can($me?.role, 'approvals') && !hover}<FullHistory {person} />{/if}
-<div class="foot">
-	{#if person.email || phone}
-		<span class="reach">
-			{#if person.email}<a class="mail" href="mailto:{person.email}">{person.email}</a>{/if}
-			{#if phone}<a class="mail" href="tel:{phone.replace(/[^0-9+]/g, '')}">{phone}</a>{/if}
-		</span>
-	{/if}
-	{#if $me && person.id !== $me.id}<a class="p-btn small" href="/portal/account/?tab=appreciation&to={person.id}" title="Send {person.name.split(' ')[0]} a note of thanks for their work">Send thanks</a>{/if}
-	{#if person.id === $me?.id}
-		<a class="p-btn small" href="/portal/account/?tab=history" title="See your programs, projects and events">History</a>
-		<a class="p-btn small" href="/portal/account/" title="Change your bio, year, course and contact details">Edit profile</a>
-	{/if}
-</div>
+<dl class="p-small">
+	{#if leads.length}<div><dt>Leads</dt><dd>{#each leads as project, i}{i ? ', ' : ''}{#if insider($me)}<a class="p-link" href="/portal/projects/{project.id}/">{project.name}</a>{:else}{project.name}{/if}{/each}</dd></div>{/if}
+	{#if roles.length}<div><dt>Roles</dt><dd><ul class="past">{#each roles as item}<li>{item.what}{#if item.when}{' '}<span class="p-muted">{item.when}</span>{/if}</li>{/each}</ul></dd></div>{/if}
+	{#if counted}<div><dt>Meetings</dt><dd class="p-{month.met ? 'ok' : month.behind ? 'warn' : 'muted'}">{month.attended} of {MEETINGS_PER_MONTH} this month</dd></div>{/if}
+	{#if person.email}<div><dt>Email</dt><dd><a class="mail" href="mailto:{person.email}">{person.email}</a></dd></div>{/if}
+	{#if phone}<div><dt>Phone</dt><dd><a class="mail" href="tel:{phone.replace(/[^0-9+]/g, '')}">{phone}</a></dd></div>{/if}
+	{#if seen && hover}<div><dt>Last login</dt><dd>{seen[person.id] ? ago(seen[person.id]) : 'Never'}</dd></div>{/if}
+</dl>
+{#if $me && !hover}
+	<div class="foot">
+		{#if person.id !== $me.id}<a class="p-btn small" href="/portal/account/?tab=appreciation&to={person.id}" title="Send {person.name.split(' ')[0]} a note of thanks for their work">Send thanks</a>
+		{:else}
+			<a class="p-btn small" href="/portal/account/?tab=history" title="See your programs, projects and events">History</a>
+			<a class="p-btn small" href="/portal/account/" title="Change your bio, year, course and contact details">Edit profile</a>
+		{/if}
+	</div>
+{/if}
+{#if can($me?.role, 'approvals') && !hover}
+	<section class="exec">
+		<h3>Exec only</h3>
+		<ExecNotes {person} />
+		{#if seen}<p class="p-small"><span class="p-muted">Last login</span> {#if seen[person.id]}<span title="{day(seen[person.id])}, {time(seen[person.id])}">{ago(seen[person.id])}</span>{:else}<span class="p-muted">never</span>{/if}</p>{/if}
+		<FullHistory {person} />
+	</section>
+{/if}
 {#if $me && person.id !== $me.id && !hover}<Together {person} />{/if}
 
 <style>
@@ -72,14 +78,21 @@
 	.head > :global(.p-avatar) { width: 36px; height: 36px; font-size: 13px; }
 	.head > div { flex: 1; min-width: 0; }
 	.bio { margin: 10px 0 0; font-size: 14px; }
-	p.p-small { margin: 10px 0 0; }
+	.written { margin: 3px 0 0; font-size: 12.5px; color: var(--maia-muted); }
+	dl { margin: 12px 0 0; display: grid; gap: 6px; }
+	dl:empty { display: none; }
+	dl > div { display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 10px; }
+	dt { color: var(--maia-muted); }
+	dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 	/* Roles run on in one line with a thin rule between them, and wrap only where the card is too narrow. The rule before
 	   the first on a line falls outside the list, which hides it. */
-	.past { display: flex; flex-wrap: wrap; gap: 4px 0; list-style: none; margin: 10px 0 0; padding: 0; overflow: hidden; font-size: 12.5px; line-height: 1.3; }
-	.past:empty { display: none; }
-	.past li { position: relative; left: -7px; margin-right: 6px; padding-left: 6px; border-left: 1px solid color-mix(in srgb, var(--maia-muted) 55%, transparent); }
-	.foot { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
-	.reach { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-	.mail { font-size: 12.5px; color: var(--maia-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.past { display: flex; flex-wrap: wrap; list-style: none; margin: 0; padding: 0; overflow: hidden; }
+	.past li { position: relative; left: -7px; margin-right: 6px; padding-left: 7px; }
+	.past li::before { content: ''; position: absolute; left: 0; top: 0.3em; bottom: 0.3em; border-left: 1px solid color-mix(in srgb, var(--maia-muted) 55%, transparent); }
+	.mail { color: inherit; }
 	.mail:hover { color: var(--maia-accent); }
+	.foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+	.exec { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--maia-border); }
+	h3 { margin: 0; font-size: 13px; }
+	.exec p { margin: 8px 0 0; }
 </style>

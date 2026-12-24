@@ -25,9 +25,9 @@
 </script>
 
 <div class="asks"><h3>{question.title}</h3><Heart on="question:{question.id}" /></div>
-<p class="p-small detail">{#each parts(question.detail, links) as { text, url }}{#if url}<a class="p-link bare" href={url} target="_blank" rel="noopener">{text}</a>{:else}{text}{/if}{/each}</p>
-{#if question.today && !closed}<p class="p-small p-muted detail">{#each parts(question.today, links.filter(([words]) => !question.detail.includes(words))) as { text, url }}{#if url}<a class="p-link bare" href={url} target="_blank" rel="noopener">{text}</a>{:else}{text}{/if}{/each}</p>{/if}
-{#if SOURCES[question.id] && !closed}<p class="p-small sources">{#each SOURCES[question.id] as [name, url] (url)}<a class="p-link bare" href={url} target="_blank" rel="noopener">{name}</a>{/each}</p>{/if}
+<p class="p-small detail">{#each parts(question.detail, links) as { text, url }}{#if url}<a class="p-link" href={url} target="_blank" rel="noopener">{text}</a>{:else}{text}{/if}{/each}</p>
+{#if question.today && !closed}<p class="p-small p-muted detail">{#each parts(question.today, links.filter(([words]) => !question.detail.includes(words))) as { text, url }}{#if url}<a class="p-link" href={url} target="_blank" rel="noopener">{text}</a>{:else}{text}{/if}{/each}</p>{/if}
+{#if SOURCES[question.id] && !closed}<p class="p-small sources">{#each SOURCES[question.id] as [name, url] (url)}<a class="p-link" href={url} target="_blank" rel="noopener">{name}</a>{/each}</p>{/if}
 
 <style>
 	.asks { display: flex; align-items: center; justify-content: space-between; gap: 16px; }

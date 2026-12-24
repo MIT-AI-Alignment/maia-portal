@@ -36,12 +36,14 @@
 	import { hasPulse } from '$lib/portal/pulse';
 	import { postsUpdates } from '$lib/portal/updates';
 	import FeedbackBox from '$lib/portal/components/FeedbackBox.svelte';
+	import { feedbackCount } from '$lib/portal/feedback';
 	import FoodList from '$lib/portal/components/FoodList.svelte';
 	import { fromHtml } from '$lib/portal/rich';
 
 	const today = dayKey(new Date());
 
 	$: person = $me!;
+	$: said = feedbackCount($db, person, { projectId: project?.id ?? '' });
 	$: project = $db.projects.find(p => p.id === $page.params.id);
 	// A project folded into another opens there, on the same page of it.
 	$: if (browser && !project && MOVED[$page.params.id ?? '']) goto(`/portal/projects/${MOVED[$page.params.id ?? '']}/${$page.url.search}${$page.url.hash}`, { replaceState: true });
@@ -416,7 +418,7 @@
 				{/if}
 
 				{#if project.status === 'active'}{#key project.id}<section class="p-card" id="feedback">
-					<header><h2>Feedback and suggestions</h2></header>
+					<header><h2>Feedback and suggestions</h2>{#if said}<span class="p-muted">{said}</span>{/if}</header>
 					<div class="p-pad"><FeedbackBox about={{ projectId: project.id }} {person} /></div>
 				</section>{/key}{/if}
 				</div>
@@ -436,10 +438,10 @@
 								<label class="p-field"><span>Short description</span><input class="p-input" bind:value={entry.text} required maxlength="2000" /></label>
 								<div class="logrow">
 									<label class="p-field"><span>Hours</span><input class="p-input" type="number" min="0" max="100" step="0.25" bind:value={entry.hours} required /></label>
-									<div class="p-field"><span>Date</span><DateField max={today} bind:value={entry.date} label="Date" /></div>
+									<div class="p-field" data-must="done"><span>Date</span><DateField max={today} bind:value={entry.date} label="Date" /></div>
 								</div>
 								{#if project.tool === 'aisf'}<p class="p-small p-muted counted">Sessions you facilitate are counted for you, {SESSION_HOURS} hours each.</p>{/if}
-								<button title="Add this to the project’s activity with the hours it took" type="submit" class="p-btn primary save" class:done={logged} disabled={logged || !entry.text.trim()}>
+								<button title="Add this to the project’s activity with the hours it took" type="submit" class="p-btn primary save" class:done={logged} disabled={logged}>
 									{#if logged}<i class="fa-solid fa-check" aria-hidden="true"></i>Logged{:else}Log activity{/if}
 								</button>
 							</div>
@@ -457,11 +459,11 @@
 											<label class="p-field"><span>Short description</span><input class="p-input" bind:value={editing.text} required maxlength="2000" /></label>
 											<div class="logrow">
 												<label class="p-field"><span>Hours</span><input class="p-input" type="number" min="0" max="100" step="0.25" bind:value={editing.hours} required /></label>
-												<div class="p-field"><span>Date</span><DateField max={today} bind:value={editing.date} label="Date" /></div>
+												<div class="p-field" data-must="done"><span>Date</span><DateField max={today} bind:value={editing.date} label="Date" /></div>
 											</div>
 											<div class="buttons">
 												<button title="Keep the entry as it was" type="button" class="p-btn small" on:click={() => (editing = null)}>Cancel</button>
-												<button title="Save the changes to this entry" type="submit" class="p-btn small primary" disabled={!editing.text.trim()}>Save</button>
+												<button title="Save the changes to this entry" type="submit" class="p-btn small primary">Save</button>
 											</div>
 										</form>
 									{:else}

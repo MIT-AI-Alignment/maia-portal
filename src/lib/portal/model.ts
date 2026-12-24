@@ -91,20 +91,24 @@ export type Person = {
 	unlisted?: boolean;
 	/** When they took their current role, if the portal recorded it; otherwise `joined` stands in. */
 	roleSince?: string;
-	/** When they first became a member, an organizer and exec, from MAIA People's Involvement rows (scripts/portal-sync-people.mjs). */
+	/** When they first became a member, an organizer and exec, from the roles in MAIA People's History (scripts/portal-sync-people.mjs). */
 	since?: Partial<Record<'member' | 'organizer' | 'exec', string>>;
-	/** The terms they were a member, an organizer and exec ("Fall 2026"), one Involvement row each in MAIA People. */
+	/** The terms they were a member, an organizer and exec ("Fall 2026"), from the same rows. */
 	terms?: Partial<Record<'member' | 'organizer' | 'exec', string[]>>;
 	/** Involvement from earlier terms that the roster cannot show: what it was, and the term when known. */
 	/** Earlier terms. An AISF line can carry the cohort, how the records mark it (Attended, Completed) and the sessions counted. */
 	history?: { what: string; when?: string; cohort?: string; status?: string; sessions?: number; weeks?: number[] }[];
 	/** The projects they are or were on, by name, for the history of someone who is not sent projects (opening.ts). Worked out by view.ts, never stored. */
 	wasOn?: ProjectLine[];
+	/** Sent to a member themselves when no membership application of theirs is still waiting or was only declined. Worked out by view.ts, never stored. */
+	confirmed?: true;
 	/** The outcome of a membership application from a term before fall 2026, for a fellow who has none since. Those
-	 * applications are no longer kept as records (their history is in MAIA People). For the person and exec only. */
+	 * applications are no longer kept as records (their history is in MAIA People). For exec only. */
 	applied?: { at: string; status: 'pending' | 'approved' | 'declined' };
 	/** A few lines about themselves, shown in the directory. */
 	bio?: string;
+	/** The day they last wrote it (YYYY-MM-DD). Unset when that is not known. */
+	bioAt?: string | null;
 	/** Notices they dismissed (see notices.ts). */
 	dismissed?: string[];
 	/** Named responsibilities on top of the role, e.g. "Operations". */
@@ -433,11 +437,11 @@ export type SwitchRequest = {
 export const STANCES = ['Strong accept', 'Accept', 'Indifferent', 'Weak reject', 'Reject'] as const;
 export type Stance = (typeof STANCES)[number];
 export const RENAMED_STANCES: Record<string, Stance> = { Defer: 'Weak reject', 'AISF accept': 'Indifferent', 'AISF apply': 'Indifferent', Distance: 'Accept' };
-// The decision on a membership application: one option per decision email, in the order of the Airtable
+// The decision on a membership application: one option per decision email written. They go to the Airtable
 // table's Decision column. Older rows keep the decision they were given (Do AISF, Non-local reject and so on).
 // The ratings set it until someone picks one by hand (decisionRule.ts).
 // Setting one sends nothing: the decision email goes out only when someone ticks "Send decision email" in the table.
-export const FINAL_DECISIONS = ['Accept', 'Accept (not local)', 'AISF accept', 'AISF apply', 'Reject'] as const;
+export const FINAL_DECISIONS = ['Accept', 'AISF accept', 'Reject'] as const;
 // Where a review stands: the options of the table's Review status column. An application starts In review. It moves
 // to Interviewing when a reviewer asked for an interview, to Discussing when its reviews conflict and to Finalized once its decision email has gone out, unless someone has
 // picked a status by hand (reviewStage.ts).
@@ -453,10 +457,6 @@ export const CONTEXT_AXES = {
 	understanding: 'Understanding of the material', participation: 'Contribution to discussions', interest: 'Interest in AI safety'
 } as const;
 export type ContextAxis = keyof typeof CONTEXT_AXES;
-/** What each exec scores an applicant who is a fellow on, from 1 to MAX_SCORE, beside their overall rating. The decision still follows the overall ratings alone (decisionRule.ts). */
-export const EXEC_AXES = { technical: 'Technical excellence', engagement: 'Engagement', thoughtfulness: 'Thoughtfulness and vibes' } as const;
-export type ExecAxis = keyof typeof EXEC_AXES;
-export const MAX_SCORE = 5;
 /** The standings on offer, stored as the share of fellows at or above them: 10 is the top 10%, 100 the bottom half. */
 export const PERCENTILES = { 10: 'Top 10%', 25: 'Top 25%', 50: 'Top half', 100: 'Bottom half' } as const;
 
@@ -475,11 +475,10 @@ export type MembershipApplication = {
 	/** Each reviewer's rating: one of STANCES, or an older option on a review from before. `pending` marks one
 	 * saved in the portal that has not reached the reviewer's columns in Airtable yet. */
 	// `older` marks one from the columns used before each reviewer had their own.
-	// `scores` are on EXEC_AXES and are kept in the portal only: the table has no columns for them.
-	reviews: { by: string; stance: string; note?: string; scores?: Partial<Record<ExecAxis, number>>; at: string; pending?: true; older?: true }[];
+	reviews: { by: string; stance: string; note?: string; at: string; pending?: true; older?: true }[];
 	/** The résumé and anything else attached to the form. */
 	files?: FileRef[];
-	/** What the fellow's facilitators say about them: a percentile on each axis, from their ranking (ranking.ts), and a note. Context for exec, not a vote.
+	/** What the fellow's facilitators say about them: a percentile on each axis and a note. Context for exec, not a vote.
 	 * `table` marks feedback entered in Airtable, which follows the table. */
 	context?: { by: string; ratings: Partial<Record<ContextAxis, number>>; note?: string; at: string; table?: true }[];
 	/** What the Airtable table holds besides the reviews: shared notes, interview notes, the initial and final decisions. */
@@ -523,9 +522,6 @@ export type MembershipApplication = {
 		task?: string;
 	};
 };
-
-/** Where a facilitator puts each of their own fellows, one row a term (ranking.ts). Sent only to that facilitator. */
-export type Ranking = { by: string; term: string; ranks: Partial<Record<ContextAxis, Record<string, number>>>; at: string };
 
 /** A fellow a facilitator singled out for a week's session. */
 export type Standout = { personId: string; week: number; by: string; note?: string };
@@ -571,10 +567,10 @@ export type ProjectUpdate = {
 /** The most one holds, in characters. */
 export const UPDATE_LENGTH = 2000;
 
-/** Feedback on a project or a comment on an event (feedback.ts). Without a name there is no `authorId`, and `at` is only the day,
+/** Feedback on a project, an event or a set of forecasts (feedback.ts; `setId` is the round's id in rounds.ts). Without a name there is no `authorId`, and `at` is only the day,
  * so that nothing kept says who wrote it. `eventTitle` and `audience` are copied from an event on MAIA's calendars. */
 export type Feedback = {
-	id: string; projectId?: string; eventId?: string; eventTitle?: string; audience?: Audience;
+	id: string; projectId?: string; eventId?: string; setId?: string; eventTitle?: string; audience?: Audience;
 	authorId?: string; text: string; at: string;
 	/** The area of the project it is about, as on ProjectUpdate. */
 	part?: string;
@@ -627,7 +623,8 @@ export type ChartSpec = {
 export const NUDGE_DAYS = 7;
 
 // Where a project talks. The portal keeps records; conversation happens in Slack.
-// People added to a project are added to its Slack channel. Its Drive folder is only a link: sharing is done in Drive.
+// People added to a project are added to its Slack channel. Its Drive folder is only a link: organizers are given
+// each year's whole projects folder when they open the portal (driveShares.ts).
 export const PROJECT_FACTS = { slack: 'Slack channel', drive: 'Google Drive folder' } as const;
 /** The id in a Drive folder's address, or empty when the address is not a folder's. */
 export const driveFolder = (value: string) => value.trim().match(/^https:\/\/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/([A-Za-z0-9_-]{10,})/)?.[1] ?? '';
@@ -679,8 +676,6 @@ export type Project = {
 	links: { label: string; url: string; organizersOnly?: boolean }[];
 	/** Standing facts shown on the project page. An empty one is not shown. */
 	facts?: ProjectFacts;
-	/** Never stored: view.ts tells whoever is not sent `facts` that the project has a Slack channel, without saying which. */
-	inSlack?: true;
 	pages: ProjectPage[];
 	/** A built-in workspace that belongs to this project, e.g. the AISF pages. 'activity': a programme people take
 	 *  part in (its leads facilitate, its contributors are the participants), listed under Programs, not Projects. */
@@ -773,7 +768,6 @@ export type Database = {
 	register: RegisterEntry[];
 	standouts: Standout[];
 	reflections: Reflection[];
-	rankings: Ranking[];
 	switches: SwitchRequest[];
 	membership: MembershipApplication[];
 	projects: Project[];

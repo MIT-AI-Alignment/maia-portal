@@ -1,7 +1,14 @@
 // The guide for each page: a few steps, each pointing at one part of the screen.
 // A step's `at` is a CSS selector, or `card:Heading` for the card under that heading.
 // A step whose part is not on the screen (no access, nothing there yet) is skipped.
-export type Step = { at: string; title: string; text: string };
+import { writable } from 'svelte/store';
+import { termOver } from './model.ts';
+
+/** `answer` is shown on the first forecast of its kind while the step is up, if it has none yet, as places on its scale. Nothing is saved. */
+export type Step = { at: string; title: string; text: string; answer?: { kind: 'chance' | 'number'; at: number[] } };
+/** The example answer on show. */
+export const example = writable<Step['answer']>(undefined);
+const SAMPLE: Step['answer'] = { kind: 'number', at: [0.25, 0.4, 0.68] };
 export type Tour = { id: string; on: (path: string, search: URLSearchParams) => boolean; steps: Step[] };
 
 const side = (href: string) => `.p-side nav a[href="${href}"]`;
@@ -10,7 +17,9 @@ export const TOURS: Tour[] = [
 	{
 		id: 'dashboard', on: path => path === '/portal/',
 		steps: [
-			{ at: '.home .upcoming', title: 'Upcoming', text: 'The next events and anything due, with who is going and where to sign up.' },
+			{ at: '.home .next', title: 'Next event', text: 'When and where it is, who is going, and where to sign up.' },
+			{ at: '.home .todo', title: 'To do', text: 'What is waiting on you.' },
+			{ at: '.home .coming', title: 'Coming up', text: 'The events after that.' },
 			{ at: '.p-main .feed', title: 'Feed', text: 'What happened at MAIA, newest first. Keep scrolling for older ones.' },
 			{ at: side('/portal/projects/'), title: 'Projects', text: 'What MAIA is working on.' },
 			{ at: '.p-user', title: 'Account', text: 'Your bio, year, course and contact details, your check-in QR code, and Sign out at the bottom.' },
@@ -35,7 +44,7 @@ export const TOURS: Tour[] = [
 	{
 		id: 'updates', on: (path, search) => path === '/portal/projects/' && ['updates', 'recent'].includes(search.get('view') ?? ''),
 		steps: [
-			{ at: '[data-tour="updates"] .write', title: 'Post an update', text: 'Pick a project and say what happened. For AISF and Member Meetings, pick what it is about too. Atlas posts it in that Slack channel and copies it into the project’s Google Doc.' },
+			{ at: '[data-tour="updates"] .write', title: 'Post an update', text: 'Pick a project and say what happened. For AISF and Member Meetings, pick what it is about too. Atlas copies it into the project’s Google Doc.' },
 			{ at: '.p-main .p-tabs', title: 'Tabs', text: 'Briefs has the summary every project writes twice a month. Updates is this page.' }
 		]
 	},
@@ -45,7 +54,7 @@ export const TOURS: Tour[] = [
 			{ at: '.p-main .p-head', title: 'Project', text: 'Its name, and buttons to join, leave or archive it.' },
 			{ at: 'card:Overview', title: 'Overview', text: 'What the project is, its Slack channels, Drive folders and Google Docs, and its notes. Its Edit button changes the name, description, notes, symbol and links. Talk about the project in that channel.' },
 			{ at: 'card:Biweekly Briefs', title: 'Biweekly Briefs', text: 'A short brief from the project’s leads, due on the 7th and 21st. Anyone can heart one, and anyone on the project can write it. Atlas posts in the project’s Slack channel when one is late.' },
-			{ at: 'card:Updates', title: 'Updates', text: 'Anything the project’s people want to say on any day. Atlas posts each one in the team’s Slack channel and copies it into the project’s Google Doc.' },
+			{ at: 'card:Updates', title: 'Updates', text: 'Anything the project’s people want to say on any day. Atlas copies each one into the project’s Google Doc.' },
 			{ at: 'card:People', title: 'People', text: 'Leads, then contributors, with hours logged. Click a name for their profile. Leads and exec add people, answer requests to join, and choose who leads and who is the point of contact.' },
 			{ at: 'card:Log activity', title: 'Log activity', text: 'A few words, the hours and the date. “week 7 curriculum” is enough. AISF facilitation has no form: its hours are counted automatically.' },
 			{ at: 'card:Activity', title: 'Activity', text: 'Everything logged on this project, newest first.' },
@@ -53,12 +62,12 @@ export const TOURS: Tour[] = [
 		]
 	},
 	{
-		id: 'fellowship', on: (path, search) => path === '/portal/aisf/' && !search.get('view'),
+		id: 'fellowship', on: (path, search) => path === '/portal/aisf/' && !search.get('view') && !termOver(),
 		steps: [
 			{ at: 'card:Weekly attendance and feedback', title: 'Each week', text: 'After each session, rate it and say what you took away. Pick the week at the top to answer for an earlier one.' },
 			{ at: 'card:Cohort', title: 'Your cohort', text: 'When and where it meets, and who runs it.' },
 			{ at: 'card:Going to another session', title: 'Another session', text: 'If you can’t make your own session, pick another cohort’s that week. Its facilitators are told.' },
-			{ at: '.p-main a.out[href="/aisf/"]', title: 'Curriculum', text: 'The readings for every week.' }
+			{ at: '.p-main a.out[href$="/aisf/"]', title: 'Curriculum', text: 'The readings for every week.' }
 		]
 	},
 	{
@@ -121,8 +130,11 @@ export const TOURS: Tour[] = [
 	{
 		id: 'forum', on: (path, search) => path === '/portal/forum/' && search.has('set'),
 		steps: [
-			{ at: '.p-main .questions .p-card', title: 'Forecasts', text: 'Give a probability, or a median and an 80% confidence interval. You can change your answers until the set closes.' },
-			{ at: '.p-main .side .p-card', title: 'How far you are', text: 'Answer every question to be ranked.' }
+			{ at: '.answer[data-kind="chance"]', title: 'Yes or no', text: 'Drag the knob to the probability you give to yes. The curves show your points if the answer is yes and if it is no.', answer: { kind: 'chance', at: [0, 0.72, 0] } },
+			{ at: '.answer[data-kind="number"] .track', title: 'Numbers', text: 'Drag the round knob to your median, then set the two ends so that you are 80% sure the answer falls between them.', answer: SAMPLE },
+			{ at: '.answer[data-kind="number"] .three', title: 'Exact values', text: 'You can also click an underlined number and type.', answer: SAMPLE },
+			{ at: '.answer[data-kind="number"] .plot', title: 'Your points', text: 'The curve shows the points you would get for each possible answer. Point at it to read them. You gain points above the dashed line and lose them below it.', answer: SAMPLE },
+			{ at: '.p-main .beside .p-card', title: 'How far you are', text: 'Answers save when you let go, and you can change them until this forecast set closes. Answer every question to be ranked.' }
 		]
 	},
 	{
@@ -137,8 +149,8 @@ export const TOURS: Tour[] = [
 	{
 		id: 'history', on: (path, search) => path === '/portal/account/' && search.get('tab') === 'history',
 		steps: [
-			{ at: '.p-main .term', title: 'Terms', text: 'Newest first. The current term is marked “now”.' },
-			{ at: '.p-main .entry', title: 'Entries', text: 'One for each program, and one for the events you were at that term. Click one to see its details.' }
+			{ at: '.p-main .term > h2', title: 'Terms', text: 'Newest first.' },
+			{ at: '.p-main .term .tile', title: 'Entries', text: 'Your programs, projects and events that term. Click a purple one to see more about it.' }
 		]
 	},
 	{
