@@ -1,7 +1,7 @@
 // Setting up an account: the steps shown on their own page after sign-in (/portal/setup/). Every step but the
 // phone number and the photo, and the forecasts once someone says they will finish them later, is required, so the rest of the portal opens once those are done (+layout.svelte sends people here until then).
 // Google does not say who has added a calendar, so a calendar step is done only once the person says so.
-import { COURSES } from './courses.ts';
+import { splitDietary } from './dietary.ts';
 import { dayKey } from './format.ts';
 import { standing, type Database, type Person } from './model.ts';
 import { featureOn } from './features.ts';
@@ -24,8 +24,14 @@ export type Step = {
 	confirm?: string;
 };
 
-/** Recorded when someone saves their bio here. Many were filled in from old forms, so even a written one is read over once. */
+/** Recorded when someone saves About you here. Much of it was filled in from old forms, so even a full one is read over once. */
 export const BIO_READ = 'bio:confirmed';
+
+/** What is still missing from About you. All of it is mandatory but allergies; an undergraduate's graduation is their class year until they say otherwise. */
+export const aboutGaps = (person: Person): string[] => [
+	...(person.year.trim() ? [] : ['year']), ...(person.course.trim() ? [] : ['course']),
+	...(splitDietary(person.dietary).choices.length ? [] : ['dietary']), ...(person.bio?.trim() ? [] : ['bio'])
+];
 
 /** Recorded when someone saves the topics they want to hear about, even none. Asked of everyone once. */
 export const TOPICS_PICKED = 'topics:picked';
@@ -46,9 +52,11 @@ export const stillNew = (steps: Step[]) => stepsLeft(steps).some(step => step.ke
 /** `keepPhoto`: the photo step stays, ticked, for someone who has just done it. Otherwise whoever has a photo is not asked. */
 export function setupSteps(d: Pick<Database, 'questions' | 'forecasts'> & Partial<Pick<Database, 'features'>>, person: Person, calendars: { key: string; name: string; addUrl: string }[], topics = featureOn(d, 'topics'), keepPhoto = false, now = new Date()): Step[] {
 	const dismissed = new Set(person.dismissed ?? []);
+	const gaps = aboutGaps(person);
+	// Setup used to ask only for a bio and a major. Whoever had finished it then is not sent back for the rest; the setup page clears BIO_READ for whoever had not.
+	const before = !gaps.includes('bio') && !gaps.includes('course') && calendars.every(c => dismissed.has(`calendar:${c.key}`));
 	const steps: Step[] = [
-		{ key: 'bio', title: 'Your bio', done: !!person.bio?.trim() && dismissed.has(BIO_READ), action: 'Save', confirm: BIO_READ },
-		{ key: 'major', title: 'Your major', done: person.course.split(', ').some(code => Object.hasOwn(COURSES, code)), action: 'Save' },
+		{ key: 'about', title: 'About you', done: dismissed.has(BIO_READ) && (!gaps.length || before), action: 'Save', confirm: BIO_READ },
 		{ key: 'phone', title: 'Phone number', done: !!person.phone, action: 'Save', optional: true },
 		...(topics ? [{ key: 'topics', title: 'Topics you’re interested in', done: dismissed.has(TOPICS_PICKED), action: 'Save', confirm: TOPICS_PICKED }] : []),
 		// The portal takes photos from Slack, so the step says where to put one. It is done once the portal finds the photo there.

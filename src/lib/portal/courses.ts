@@ -5,24 +5,25 @@
 export const COURSES: Record<string, string> = {
 	'1': 'Civil and Environmental Engineering', '2': 'Mechanical Engineering', '2-A': 'Engineering (Mechanical)',
 	'3': 'Materials Science and Engineering', '4': 'Architecture', '5': 'Chemistry', '5-7': 'Chemistry and Biology',
-	'6-1': 'Electrical Engineering', '6-2': 'Electrical Engineering and Computer Science', '6-3': 'Computer Science and Engineering',
+	'6': 'Electrical Engineering and Computer Science', '6-1': 'Electrical Engineering', '6-2': 'Electrical Engineering and Computer Science', '6-3': 'Computer Science and Engineering',
 	'6-4': 'Artificial Intelligence and Decision Making', '6-5': 'Electrical Engineering with Computing',
 	'6-7': 'Computer Science and Molecular Biology', '6-9': 'Computation and Cognition',
 	'6-14': 'Computer Science, Economics and Data Science', '7': 'Biology', '8': 'Physics', '9': 'Brain and Cognitive Sciences',
 	'10': 'Chemical Engineering', '10-B': 'Chemical-Biological Engineering', '11': 'Urban Studies and Planning',
 	'11-6': 'Urban Science and Planning with Computer Science', '12': 'Earth, Atmospheric and Planetary Sciences',
-	'14-1': 'Economics', '14-2': 'Mathematical Economics', '15-1': 'Management', '15-2': 'Business Analytics', '15-3': 'Finance',
+	'14': 'Economics', '14-1': 'Economics', '14-2': 'Mathematical Economics', '15': 'Management', '15-1': 'Management', '15-2': 'Business Analytics', '15-3': 'Finance',
 	'16': 'Aeronautics and Astronautics', '17': 'Political Science', '18': 'Mathematics', '18-C': 'Mathematics with Computer Science',
 	'20': 'Biological Engineering', '21': 'Humanities', '21A': 'Anthropology', '21G': 'Global Languages', '21H': 'History',
 	'21L': 'Literature', '21M': 'Music and Theater Arts', '21W': 'Writing', '22': 'Nuclear Science and Engineering',
-	'24-1': 'Philosophy', '24-2': 'Linguistics and Philosophy', 'CMS': 'Comparative Media Studies', 'STS': 'Science, Technology and Society',
+	'24': 'Linguistics and Philosophy', '24-1': 'Philosophy', '24-2': 'Linguistics and Philosophy', 'CMS': 'Comparative Media Studies', 'STS': 'Science, Technology and Society',
 	'MAS': 'Media Arts and Sciences', 'IDS': 'Data, Systems and Society', 'CSE': 'Computational Science and Engineering',
 	'HST': 'Health Sciences and Technology', 'Undecided': 'Undecided', 'Undeclared': 'Undecided', 'Not MIT': 'Studying or working elsewhere'
 };
-/** What someone picks from, Undecided first. Undeclared is its older name: still read where it is on file, and shown as Undecided. */
-export const COURSE_OPTIONS = [['Undecided', 'Undecided'], ...Object.entries(COURSES).filter(([code]) => !['Undecided', 'Undeclared'].includes(code))].map(([code, name]) => ({ value: code, label: /^[0-9]/.test(code) ? `${code}, ${name}` : code === name ? code : `${code}, ${name}` }));
-/** Undecided stands alone: picking it clears the majors, and picking a major clears it. The latest pick is last. */
-export const settleMajors = (codes: string[]) => (codes.at(-1) === 'Undecided' ? ['Undecided'] : codes.filter(code => code !== 'Undecided'));
+const order = new Intl.Collator('en', { numeric: true });
+/** What someone picks from, Undecided first and then by number. Undeclared is its older name: still read where it is on file, and shown as Undecided. */
+export const COURSE_OPTIONS = [['Undecided', 'Undecided'], ...Object.entries(COURSES).filter(([code]) => !['Undecided', 'Undeclared'].includes(code)).sort(([a], [b]) => order.compare(a, b))].map(([code, name]) => ({ value: code, label: /^[0-9]/.test(code) ? `${code}, ${name}` : code === name ? code : `${code}, ${name}` }));
+/** Undecided stands alone: picking it clears the majors, and picking a major clears it, or whatever was written in before there was a list. The latest pick is last. */
+export const settleMajors = (codes: string[]) => (codes.length < 2 ? codes : codes.at(-1) === 'Undecided' ? ['Undecided'] : codes.filter(code => code !== 'Undecided' && Object.hasOwn(COURSES, code)));
 
 const CLASSES = [2026, 2027, 2028, 2029, 2030];
 /** Degree and class year together, so neither half can be left out. */
@@ -63,6 +64,9 @@ const named = (part: string) => NAMED[part] ?? NAMED[part.replace(/^(?:course|ma
 
 /** The MIT course numbers a major names, in the order written. */
 export function majorCodes(course: string): string[] {
+	// Codes from the list, as the picker ("6-4, 18") and MAIA People ("6-4 + 18") write them.
+	const listed = course.split(/\s*[,+]\s*/).filter(Boolean);
+	if (listed.length && listed.every(code => Object.hasOwn(COURSES, code))) return [...new Set(listed.map(code => (code === 'Undeclared' ? 'Undecided' : code)))];
 	const text = course.replace(/[–—]/g, '-').replace(/\s*\([^)]*\)/g, m => (codesIn(m).length ? ` ${m.replace(/[()]/g, '')}` : ''));
 	const whole = named(text.toLowerCase().trim());
 	if (whole) return [whole];
@@ -75,3 +79,11 @@ export function majorCodes(course: string): string[] {
 
 /** A major as the directory shows it: course numbers where they can be read ("6-4 + 18"), else the text as written. */
 export const majorLabel = (course: string) => majorCodes(course).join(' + ') || course.trim();
+
+/** A major on file as selections in the picker. What names nothing on the list is one selection as it was written, so it is kept until another is picked. */
+export const picksFrom = (course: string): string[] => {
+	const codes = majorCodes(course).filter(code => Object.hasOwn(COURSES, code));
+	return codes.length ? codes : course.trim() ? [course] : [];
+};
+/** The picker's options for someone with these picks: the list, and their own written major when it isn't on it. */
+export const optionsWith = (picks: string[]) => [...picks.filter(pick => !Object.hasOwn(COURSES, pick)).map(pick => ({ value: pick, label: pick })), ...COURSE_OPTIONS];

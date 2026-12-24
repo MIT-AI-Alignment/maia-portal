@@ -623,17 +623,6 @@ export const ACTIONS = {
 		return { ...d, applications: d.applications.map(a => (a.id === applicationId ? { ...a, decision: decision ?? undefined } : a)) };
 	},
 
-	applyForMembership({ d, me, uid, now }: Ctx, why: string): Out {
-		if (me.role !== 'fellow' || !text(why) || d.membership.some(m => m.personId === me.id && m.status === 'pending')) return;
-		return {
-			...d,
-			membership: [{
-				id: uid(), personId: me.id, name: me.name, email: me.email, status: 'pending', at: now().slice(0, 10), reviews: [],
-				answers: [{ label: 'What do you want to work on or learn as a member?', text: text(why) }]
-			}, ...d.membership]
-		};
-	},
-
 	reviewMembership({ d, me, now }: Ctx, id: string, approve: boolean): Out {
 		if (!can(me.role, 'approvals')) return;
 		const application = d.membership.find(m => m.id === id);
