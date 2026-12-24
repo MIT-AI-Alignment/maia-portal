@@ -23,9 +23,12 @@
 // title keeps their role. Nobody is removed from the portal; people missing from either side are listed.
 //
 //   PORTAL_PEOPLE_TOKEN=… node --experimental-strip-types scripts/portal-sync-people.mjs [--write] [--add] [--not-local]
+//     [--approve id,id]
 // Without --write it only prints what would change. --add also puts this term's people the portal lacks into it.
-// It refuses to write when more than five organizers or exec would lose their role, as when a new term has no rows yet;
-// --demote allows it. --terms changes only `terms` and leaves everything else as it is.
+// --terms looks only at `terms` and leaves everything else as it is.
+// Roles wait for David (src/lib/portal/roleSignOff.ts): a change to someone's role, their terms, or whether they are active or
+// an alum is listed under "Waiting for David" and never written by --write alone. Show David the list, then name the
+// people they said yes to after --approve. The same goes for whoever --add would put in.
 import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
 import { airtableChoices, fromPeople, joinDietary } from '../src/lib/portal/dietary.ts';
@@ -33,6 +36,7 @@ import { CURRENT, ROLES_HELD, rolesHeld } from '../src/lib/portal/roleRows.ts';
 import { gradTermOf, studiesOf } from '../src/lib/portal/studies.ts';
 import { oneRoleATerm, termName } from '../src/lib/portal/involvement.ts';
 import { memberTerm } from '../src/lib/portal/reviewCycle.ts';
+import { approvedIn, splitForSignOff } from '../src/lib/portal/roleSignOff.ts';
 import { leadRow, roleChange, settledRole, settledRows, termOrder } from '../src/lib/portal/roleSync.ts';
 
 const BASE = 'https://api.airtable.com/v0/appsXTn00J4MHSPWb';
@@ -45,6 +49,7 @@ if (!local && !process.argv.includes('--not-local')) throw new Error('That is no
 const write = process.argv.includes('--write');
 const add = process.argv.includes('--add');
 const termsOnly = process.argv.includes('--terms');
+const approved = approvedIn(process.argv);
 
 // MIT terms as MAIA People names them: IAP in January, spring to May, summer to August, fall to December.
 const now = new Date();
@@ -196,15 +201,19 @@ for (const p of portal) {
 	if (diff.length) changes.push({ p, diff: Object.fromEntries(diff) });
 }
 
-const summary = new Map();
-for (const { p, diff } of changes) {
+const split = changes.map(({ p, diff }) => ({ p, ...splitForSignOff(p.id, diff, approved) }));
+const summary = new Map(), waiting = new Map();
+function note(into, p, diff) {
 	for (const [key, value] of Object.entries(diff)) {
 		const shown = v => (v && typeof v === 'object' ? Object.entries(v).map(([k, d]) => `${k} ${d}`).join(', ') : v) ?? '—';
 		const label = key === 'dietary' ? 'dietary filled' : key === 'history' ? 'history: a fellowship MAIA People does not hold is removed' : `${key}: ${shown(p[key])} → ${shown(value)}`;
-		summary.set(label, [...(summary.get(label) ?? []), key === 'dietary' ? p.id : `${p.name} (${p.id})`]);
+		into.set(label, [...(into.get(label) ?? []), key === 'dietary' ? p.id : `${p.name} (${p.id})`]);
 	}
 }
-for (const [label, who] of [...summary].sort()) console.log(`${label}: ${who.length}${label === 'dietary filled' ? '' : `\n  ${who.join('\n  ')}`}`);
+for (const one of split) { note(summary, one.p, one.write); note(waiting, one.p, one.waiting); }
+const list = found => { for (const [label, who] of [...found].sort()) console.log(`${label}: ${who.length}${label === 'dietary filled' ? '' : `\n  ${who.join('\n  ')}`}`); };
+list(summary);
+if (waiting.size) { console.log('\nWaiting for David, not written:'); list(waiting); console.log(''); }
 const dupes = [...twice].filter(([, ids]) => ids.length > 1);
 if (dupes.length) console.log(`One MAIA People record, more than one portal account: ${dupes.length}\n  ${dupes.map(([id, ids]) => `${record.get(id)['MAIA ID']}: ${ids.join(', ')}`).join('\n  ')}`);
 if (unmatched.length) console.log(`In the portal, not found in MAIA People: ${unmatched.length}\n  ${unmatched.join('\n  ')}`);
@@ -224,21 +233,19 @@ const fresh = !add || termsOnly ? [] : missing.flatMap(([id]) => {
 	const derived = derive(id);
 	return [{ id: pid, name: f['Full Name'].trim(), email, role: derived.role, roleSince: derived.roleSince, since: derived.since ? sql.json(derived.since) : null, terms: derived.terms ? sql.json(derived.terms) : null, ...studiesOf(f), course: String(f['Field of Study'] ?? ''), joined: '' }];
 });
-if (fresh.length) console.log(`${write ? 'Adding' : 'Would add'}: ${fresh.map(p => `${p.name} (${p.id}, ${p.role})`).join(', ')}`);
+const added = fresh.filter(p => approved.has(p.id));
+const says = people => people.map(p => `${p.name} (${p.id}, ${p.role})`).join(', ');
+if (added.length) console.log(`${write ? 'Adding' : 'Would add'}: ${says(added)}`);
+if (fresh.length > added.length) console.log(`Waiting for David, not added: ${says(fresh.filter(p => !approved.has(p.id)))}`);
 
-const RANK = { fellow: 0, member: 1, organizer: 2, exec: 3 };
-const demoted = changes.filter(({ p, diff }) => diff.role && RANK[p.role] >= 2 && RANK[diff.role] < RANK[p.role]);
-if (write && demoted.length > 5 && !process.argv.includes('--demote')) {
-	await sql.end();
-	throw new Error(`${demoted.length} organizers and exec would lose their role. Does ${TERM} have its roles in History? Pass --demote to write it anyway.`);
-}
+const writes = split.filter(one => Object.keys(one.write).length);
 if (write) {
 	await sql.begin(async tx => {
-		for (const p of fresh) await tx`insert into portal.people ${tx(p)}`;
-		for (const { p, diff } of changes) {
+		for (const p of added) await tx`insert into portal.people ${tx(p)}`;
+		for (const { p, write: diff } of writes) {
 			for (const [key, value] of Object.entries(diff)) await tx`update portal.people set ${tx(key)} = ${(key === 'since' || key === 'terms' || key === 'history') && value ? tx.json(value) : value} where id = ${p.id}`;
 		}
 	});
-	console.log(`Wrote ${changes.length} people.`);
-} else console.log(`${changes.length} people would change. Run with --write to apply.`);
+	console.log(`Wrote ${writes.length} people.`);
+} else console.log(`${writes.length} people would change with --write; ${split.filter(one => Object.keys(one.waiting).length).length} have a change waiting for David.`);
 await sql.end();
