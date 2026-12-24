@@ -42,6 +42,7 @@
 	// Set when the site has a portal database; otherwise this page is the browser-only demo.
 	$: server = $page.data.portal as import('../+layout.server').PortalServer | null;
 	$: choice = !!server?.codeBy.includes(' and ');
+	$: via = choice ? (by === 'slack' ? 'Slack' : 'email') : server?.codeBy;
 	$: problem = PROBLEMS[$page.url.searchParams.get('problem') ?? ''] ?? '';
 	// The page they were on their way to, when it is one of the portal's own; home otherwise.
 	$: wanted = $page.url.searchParams.get('next') ?? '';
@@ -126,7 +127,7 @@
 			</div>
 			{#if problem}<p class="p-error" role="alert">{problem}</p>{/if}
 			{#if sent}
-				<p role="status">If {email.trim()} is on the MAIA roster, a code is on its way{choice ? ` by ${by === 'slack' ? 'Slack' : 'email'}` : ''}. It works for 15 minutes.</p>
+				<p role="status">If {email.trim()} is on the MAIA roster, we'll send a code{via ? ` via ${via}` : ''}. It works for 15 minutes.</p>
 				<form class="p-stack" on:submit|preventDefault={useCode}>
 					<div class="p-field" data-must={code.length === 6 ? 'done' : 'empty'}>
 						<span>6-digit code</span>
@@ -136,7 +137,6 @@
 					<button title="Sign in with the code we sent you" class="p-btn primary" type="submit" disabled={checking}>Sign in</button>
 				</form>
 				<button title="Go back and type a different email address" type="button" class="p-btn" on:click={() => (sent = false)}>Use another address</button>
-				<p class="p-small p-muted">Nothing after a few minutes? Check your spam folder, or try the email you used for AISF.</p>
 			{:else}
 				<form class="p-stack" on:submit|preventDefault={sendLink}>
 					<label class="p-field">
