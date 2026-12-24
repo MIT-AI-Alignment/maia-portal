@@ -5,7 +5,7 @@
 //
 // Needs a Slack app named Atlas with a bot token in ATLAS_SLACK_TOKEN (scopes chat:write, users:read,
 // users:read.email). Nothing is sent unless ATLAS_SEND=true: otherwise a run only says what it would send.
-// Reminders wait out the night: nothing is sent between 9 pm and 9 am Eastern (QUIET), and what came due goes
+// Reminders wait out the night: nothing but a thank-you is sent between 9 pm and 9 am Eastern (QUIET), and what came due goes
 // in the first run of the morning. Sign-in codes are not reminders and go at any hour.
 // Once the thing a message asked for is done, Atlas edits the message: "Done." in place of its buttons.
 // Each person's Home tab in Slack lists what is waiting on them, redrawn when it changes.
@@ -13,7 +13,7 @@
 // can settle (I can run it, I'll cover it) does it in Slack: `pressed` makes the change as that person, through the
 // same rules as the portal, and puts what happened in the buttons' place. Without it every button opens the portal.
 // REMINDERS (gate.ts) turns all of them off at once, except a thank-you (`personal`): one person's words to another, which goes
-// to anyone on the roster, on Slack alone, and by itself in its message.
+// to anyone on the roster, on Slack alone, by itself in its message, and at any hour.
 // ATLAS_ALERT, people's ids, are told (once a day) when a run fails.
 // PORTAL_ONLY (gate.ts), a comma-separated list of people's ids, limits sending to them for testing. Everyone else's
 // reminders are recorded as held, not kept: someone let in later is sent what comes due from then on, not a backlog.
@@ -588,9 +588,7 @@ export async function runAtlas({ send, drawn }: { send: boolean; drawn?: string 
 			list.splice(0, list.length, ...open);
 		}
 		// Night: nothing is recorded as sent, so the first run of the morning sends it.
-		// This one night, thank-yous from before it are let through (David, 24 Dec). To be taken out once they are sent.
-		const tonight = words && now.getTime() < Date.parse('2026-12-24T14:00:00Z') && d.thanks.some(item => `thanks:${item.id}` === list[0].key && Date.parse(item.at) < Date.parse('2026-12-24T05:30:00Z'));
-		if (night && !tonight) {
+		if (night && !words) {
 			run.skipped.night++;
 			continue;
 		}
