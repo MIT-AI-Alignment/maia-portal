@@ -14,7 +14,7 @@
 	import { SUPPORT_FORM } from '$lib/portal/forms';
 	import { TOPICS, TOPIC_LIST, type Topic } from '$lib/portal/topics';
 	import { seesMeetings } from '$lib/portal/meetings';
-	import { BIO_READ, TOPICS_PICKED, afterSetup, ending, roundAsked, roundLater, setupRound, setupSteps, stepsLeft, stillNew, type Step } from '$lib/portal/setup';
+	import { BIO_READ, TOPICS_PICKED, afterSetup, ending, roundAsked, roundLater, settingUp, setupRound, setupSteps, stepsLeft, stillNew, type Step } from '$lib/portal/setup';
 	import { closing, progress } from '$lib/portal/rounds';
 	import Finished from './Finished.svelte';
 	import ExampleSlack from './ExampleSlack.svelte';
@@ -126,7 +126,7 @@
 		scrollTo(0, 0);
 	}
 
-	// An exec going through setup as the example new member goes back to their own account; signing out would end their own session.
+	// An exec going through setup as an example account goes back to their own account; signing out would end their own session.
 	async function back() {
 		await fetch('/portal/auth/as', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: null }) });
 		location.assign('/portal/operations/?tab=view');
@@ -154,8 +154,8 @@
 		: 'Once it’s on your Slack profile, it syncs here within about 15 seconds.';
 	// Someone who went to Slack to change the photo they have: it is read again when they come back.
 	$: fromSlack = /^https:\/\/avatars\.slack-edge\.com\//.test(person.photo ?? '');
-	// The example new member has no Slack: a stand-in profile opens here in its place.
-	$: standIn = !!data.portal && person.id === 'example-newcomer';
+	// The example accounts have no Slack: a stand-in profile opens here in its place.
+	$: standIn = !!data.portal && settingUp(person.id);
 	let slackOpen = false;
 	/** The photo Slack showed when they set out to change it. */
 	let was: string | undefined;
@@ -200,7 +200,7 @@
 	}
 	onMount(() => {
 		// Someone still setting up answers the open round too. Looking through a real person's account records nothing on it.
-		const real = data.portal?.viewingAs && data.portal.viewingAs !== 'example-newcomer';
+		const real = data.portal?.viewingAs && !settingUp(data.portal.viewingAs);
 		if (round && stillNew(steps) && !real && !person.dismissed?.includes(roundAsked(round))) dismissNotice(roundAsked(round));
 		look();
 		const every = setInterval(look, LOOK_EVERY);

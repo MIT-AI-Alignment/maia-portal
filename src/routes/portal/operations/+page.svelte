@@ -32,11 +32,13 @@
 	$: prompt = ($page.data.portal as { promptness?: Record<string, Promptness> } | null)?.promptness;
 	$: tabs = [{ id: 'requests', label: 'Requests' }, ...(seesChecks(person) ? [{ id: 'checks', label: 'Checks' }] : []), ...(seen ? [{ id: 'logins', label: 'Logins' }] : []), ...(prompt ? [{ id: 'promptness', label: 'Promptness' }] : []), ...(can(person.role, 'approvals') ? [{ id: 'atlas', label: 'Atlas' }, { id: 'features', label: 'Features' }] : []), ...(viewAs ? [{ id: 'view', label: 'View as' }] : [])];
 
-	// One example account per role, and a new member for going through setup. They belong to nobody and see only example records (worlds.ts).
+	// One example account per role, and a new member, a returning member and a returning organizer for going through setup (settingUp in setup.ts). They belong to nobody and see only example records (worlds.ts).
 	const AS = [
 		{ id: 'example-fellow', role: 'fellow' },
 		{ id: 'example-newcomer', role: 'member', label: 'New member', summary: 'Starts at the first setup step every time you open it.' },
+		{ id: 'example-returning-member', role: 'member', label: 'Returning member', summary: 'Has an old bio and hasn’t done setup. Starts over every time you open it.' },
 		{ id: 'example-member', role: 'member' },
+		{ id: 'example-returning-organizer', role: 'organizer', label: 'Returning organizer', summary: 'Has an old bio and hasn’t done setup. Starts over every time you open it.' },
 		{ id: 'example-facilitator', role: 'organizer' },
 		{ id: 'example-exec', role: 'exec' }
 	].map(account => ({ label: ROLES[account.role as Role].label, summary: ROLES[account.role as Role].summary, ...account }));

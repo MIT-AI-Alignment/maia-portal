@@ -1,5 +1,5 @@
 <script lang="ts">
-	// A stand-in for the example new member's Slack profile, to put a photo on and watch the setup page sync it. Real people never have it.
+	// A stand-in for an example account's Slack profile, to put a photo on and watch the setup page sync it. Real people never have it.
 	import { onMount } from 'svelte';
 	export let name: string;
 

@@ -1,6 +1,6 @@
-// The Slack profile photo of the example new member. That account has no Slack, so its setup page has a stand-in profile to put
+// The Slack profile photo of the example accounts that go through setup. They have no Slack, so their setup page has a stand-in profile to put
 // a photo on (setup/ExampleSlack.svelte), and the photo check reads it from here as it reads everyone else's from Slack.
-// Nothing reaches the real Slack, and it is cleared each time the account is opened (session.ts).
+// Nothing reaches the real Slack, and it is cleared each time one of them is opened (session.ts).
 import { sql } from './db';
 import { hash } from './session';
 

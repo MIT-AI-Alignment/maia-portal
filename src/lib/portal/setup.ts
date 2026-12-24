@@ -79,5 +79,8 @@ export function ending(d: Pick<Database, 'membership'>, person: Person, now = ne
 	return { kind: member && held.length && held.every(one => one === termName(term)) ? 'new' : 'back', soon: member && today < '2027-02-01' };
 }
 
+/** The example accounts for going through setup, new or returning: each starts it again every time it is opened, and has a stand-in for Slack. */
+export const settingUp = (id: string | null | undefined): boolean => !!id && ['example-newcomer', 'example-returning-member', 'example-returning-organizer'].includes(id);
+
 /** Where to go once set up: the portal page someone was on their way to, or home. */
 export const afterSetup = (next: string | null) => (next && /^\/portal\/(?!setup)/.test(next) ? next : '/portal/');

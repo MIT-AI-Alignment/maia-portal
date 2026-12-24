@@ -1,13 +1,14 @@
-// The example new member's stand-in Slack photo (server/portal/exampleSlack.ts): seen by the example accounts, changed by that one alone.
+// The stand-in Slack photo of the example accounts that go through setup (server/portal/exampleSlack.ts): seen by the example accounts, changed by those alone.
 import { error, json } from '@sveltejs/kit';
 import { isExample } from '$lib/portal/model';
+import { settingUp } from '$lib/portal/setup';
 import { configured } from '$lib/server/portal/db';
 import { MAX, clearExampleSlack, exampleSlackImage, exampleSlackPhoto, setExampleSlack } from '$lib/server/portal/exampleSlack';
-import { NEWCOMER, sessionPerson } from '$lib/server/portal/session';
+import { sessionPerson } from '$lib/server/portal/session';
 import type { Cookies } from '@sveltejs/kit';
 
 const owner = async (cookies: Cookies) => {
-	if (!configured() || (await sessionPerson(cookies)) !== NEWCOMER) error(404);
+	if (!configured() || !settingUp(await sessionPerson(cookies))) error(404);
 };
 
 export async function GET({ cookies }) {
