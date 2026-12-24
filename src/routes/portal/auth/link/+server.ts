@@ -49,7 +49,7 @@ export async function POST({ request, url }) {
 			method: 'POST',
 			headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
 			body: JSON.stringify({
-				from: env.PORTAL_MAIL_FROM, to: address, ...signInEmail({ name: person.name, code, link, minutes: MINUTES })
+				from: env.PORTAL_MAIL_FROM, to: address, ...signInEmail({ code, link })
 			})
 		});
 		if (!sent.ok) console.error('Portal sign-in email failed', sent.status);
