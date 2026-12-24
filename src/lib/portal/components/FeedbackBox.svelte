@@ -4,16 +4,13 @@
 	import { onDestroy } from 'svelte';
 	import AreaPick from './AreaPick.svelte';
 	import Heart from './Heart.svelte';
-	import SlackLink from './SlackLink.svelte';
 	import Who from './Who.svelte';
 	import { confirm } from '../confirm';
 	import { db, leaveFeedback, removeFeedback } from '../store';
 	import { shortDay } from '../format';
-	import { heardBy, readsFeedback, removesFeedback } from '../feedback';
-	import { insider } from '../opening';
-	import { areaOf, areasOf, channelFor } from '../projects';
-	import { TEAM_FORUM } from '../updatesChannel';
-	import { FEEDBACK_LENGTH, can, type Feedback, type Person, type PortalEvent } from '../model';
+	import { readsFeedback, removesFeedback } from '../feedback';
+	import { areaOf, areasOf } from '../projects';
+	import { FEEDBACK_LENGTH, type Feedback, type Person, type PortalEvent } from '../model';
 
 	/** The project, the event or the set of forecasts it is about. */
 	export let about: { projectId: string; event?: undefined; setId?: undefined } | { event: PortalEvent; projectId?: undefined; setId?: undefined } | { setId: string; projectId?: undefined; event?: undefined };
@@ -30,12 +27,9 @@
 	onDestroy(() => clearTimeout(timer));
 
 	$: list = $db.feedback.filter(item => (about.projectId ? item.projectId === about.projectId : about.setId ? item.setId === about.setId : item.eventId === about.event?.id) && readsFeedback($db, item, person));
-	$: team = about.setId ? undefined : heardBy($db.projects, about);
-	$: exec = can(person.role, 'approvals');
-	// On a project with areas it goes to the channel of the one it is about.
+	// On a project with areas it says which one it is about, which decides the Slack channel it goes to.
 	$: project = about.projectId ? $db.projects.find(p => p.id === about.projectId) : undefined;
 	$: areas = project ? areasOf(project) : [];
-	$: channel = team && channelFor(team, part);
 	$: shown = all ? list : list.slice(0, FIRST);
 
 	function send() {
@@ -59,11 +53,6 @@
 		{#if areas.length}<AreaPick {areas} bind:value={part} name="feedback-{about.projectId}" />{/if}
 		<textarea class="p-input" aria-label="Your feedback" bind:value={words} maxlength={FEEDBACK_LENGTH} rows="2" required></textarea>
 		{#if problem}<p class="p-error" role="alert">{problem}</p>{/if}
-		{#if about.setId}<p class="p-small p-muted slack">{#if exec}Also posted on Slack in <SlackLink {...TEAM_FORUM} />{:else}Read by exec, and also posted in a private Slack channel{/if}</p>
-		{:else if team && areas.length && !part}<!-- Which channel depends on the area. -->
-		{:else if team}<p class="p-small p-muted slack">Also posted on Slack in {#if channel}<SlackLink name={channel.name} id={channel.id} />{:else}the team’s channel{/if}</p>
-		<!-- Whoever isn't sent the projects (opening.ts) can't be told which channel, only that there may be one. -->
-		{:else if !insider(person)}<p class="p-small p-muted slack">May also be posted in the team’s Slack channel</p>{/if}
 		<div class="row">
 			<div class="p-seg" role="radiogroup" aria-label="Send as">
 				<label class:on={named}><input type="radio" name="as-{about.projectId ?? about.setId ?? about.event?.id}" value={true} bind:group={named} />Include my name</label>
@@ -90,7 +79,6 @@
 <style>
 	form { display: flex; flex-direction: column; gap: 10px; }
 	textarea { min-height: 60px; }
-	.slack { margin: 0; }
 	.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 	@media (max-width: 480px) { .row .p-seg { flex: 1 1 100%; } .row .p-btn { margin-left: auto; } }
 	ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }

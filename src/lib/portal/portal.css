@@ -130,8 +130,7 @@
 .portal .p-small { font-size: 13px; }
 /* Numbers share the text face, with digits of equal width so columns line up. */
 .portal .p-num { font-variant-numeric: tabular-nums; }
-/* Links look like links: accent colour with a faint underline that firms up on hover.
-   One that leaves the portal (a new tab, or class "out") carries a small link mark in front, unless it is "bare". */
+/* Links look like links: accent colour with a faint underline that firms up on hover, with no icon. */
 .portal a.p-link {
 	color: var(--maia-accent); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px;
 	text-decoration-color: color-mix(in srgb, var(--maia-accent) 35%, transparent); transition: text-decoration-color 140ms ease;
@@ -142,9 +141,6 @@
 .portal .p-back:hover { color: color-mix(in srgb, var(--maia-accent) 70%, var(--maia-ink)); }
 /* A link is never set smaller than the text around it. */
 .portal a.p-link.p-small { font-size: inherit; }
-.portal a.p-link:is([target='_blank'], .out):not(.bare)::before {
-	content: '\f0c1'; font: var(--fa-font-solid); font-size: 0.72em; margin-right: 0.45em; display: inline-block; text-decoration: none; opacity: 0.8;
-}
 
 /* Surfaces */
 .portal .p-card { background: var(--maia-card); border: 1px solid var(--maia-border); border-radius: var(--p-radius); }

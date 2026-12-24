@@ -60,7 +60,7 @@
 				<strong>{help.title}</strong>
 				<p>{help.intro}</p>
 				{#if help.notes?.length}<ul>{#each help.notes as note}<li>{note}</li>{/each}</ul>{/if}
-				{#if book}<a href={docUrl(book.doc)} target="_blank" rel="noopener" on:click={() => (open = false)}>{book.title} <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>{/if}
+				{#if book}<a href={docUrl(book.doc)} target="_blank" rel="noopener" on:click={() => (open = false)}>{book.title}</a>{/if}
 			</div>
 		{/if}
 	</span>
@@ -87,6 +87,5 @@
 	ul { margin: 0 0 10px; padding-left: 18px; list-style: disc; color: var(--maia-muted); }
 	li { margin-bottom: 4px; }
 	a { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--maia-accent); text-decoration: none; }
-	a i { font-size: 10px; }
 	a:hover { text-decoration: underline; text-underline-offset: 3px; }
 </style>

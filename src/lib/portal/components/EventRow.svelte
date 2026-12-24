@@ -146,7 +146,7 @@
 	.date span { font-size: 12px; }
 	.date strong { font-size: 18px; font-weight: 600; color: var(--maia-ink); }
 	.title { font-weight: 600; }
-	/* Links in a row are plain accent words, with no underline or link mark, that light up under the pointer. */
+	/* Links in a row are plain accent words, with no underline, that light up under the pointer. */
 	.lit { color: var(--maia-accent); text-decoration: none; transition: color 180ms ease, text-shadow 180ms ease; }
 	.lit:is(:hover, :focus-visible) {
 		color: color-mix(in srgb, var(--maia-accent) 70%, var(--maia-ink));

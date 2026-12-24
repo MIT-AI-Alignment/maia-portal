@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ACTIONS, ids } from '../src/lib/portal/actions.ts';
 import { lookUp, narrow } from '../src/lib/portal/askAtlas.ts';
-import { feedbackMessage, heardBy, postedIn, teamFor } from '../src/lib/portal/feedback.ts';
+import { feedbackMessage, postedIn, teamFor } from '../src/lib/portal/feedback.ts';
 import { seed } from '../src/lib/portal/seed.ts';
 import { merge, world } from '../src/lib/server/portal/worlds.ts';
 import { view } from '../src/lib/server/portal/view.ts';
@@ -94,16 +94,9 @@ test('the channel is the team’s own, or that of the team running events of its
 	assert.equal(goes({ title: 'Hackathon' }), undefined);
 });
 
-test('the box says Slack only where it will be posted, and a fellow or member is sent no channel', () => {
-	const d = { ...all, projects: all.projects.map(p => (p.id === project.id ? { ...p, facts: { slack: 'team-x', slackId: 'C012345678' } } : { ...p, facts: undefined })) };
+test('a fellow or member is sent no channel', () => {
+	const d = { ...all, projects: all.projects.map(p => ({ ...p, facts: { slack: 'team-x', slackId: 'C012345678' } })) };
 	for (const outside of [fellow, member]) assert.ok(!JSON.stringify(view(d, outside)).includes('C012345678'));
-	const seen = view(d, visitor).projects;
-	assert.equal(heardBy(seen, { projectId: project.id })?.facts.slack, 'team-x');
-	const other = d.projects.find(p => p.id !== project.id && p.status === 'active' && !p.tool);
-	assert.equal(heardBy(seen, { projectId: other.id }), undefined);
-	const event = { id: 'e', title: 'Talk', start: NOW, audience: 'everyone', source: 'portal' };
-	assert.equal(heardBy(seen, { event: { ...event, projectId: project.id } })?.id, project.id);
-	assert.equal(heardBy(seen, { event: { ...event, projectId: 'gone' } }), undefined);
 });
 
 test('the Slack message says who and where, and its words cannot mention anyone', () => {

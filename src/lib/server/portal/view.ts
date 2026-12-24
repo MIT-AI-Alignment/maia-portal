@@ -94,8 +94,7 @@ export function view(all: Database, me: Person, looking = false): Database {
 			return m.personId === me.id ? [{ ...m, reviews: [], ai: undefined, airtable: undefined, context: undefined }] : [];
 		}),
 		// Only organizers and exec are sent a project's updates, hours and logbook, Slack channel, Drive folder, links, pages and join requests, whoever is
-		// on it. Everyone else is sent no projects until they open to them (opening.ts), then every live one's name, description, people and briefs,
-		// and whether it has a channel, so the feedback box can say where feedback goes.
+		// on it. Everyone else is sent no projects until they open to them (opening.ts), then every live one's name, description, people and briefs.
 		projects: d.projects.flatMap(project => {
 			// Member applications are not a project any more: exec review them under Applications.
 			if (project.tool === 'membership') return [];
@@ -107,7 +106,7 @@ export function view(all: Database, me: Person, looking = false): Database {
 				const own = (ids: string[]) => ids.filter(id => id === me.id);
 				return [{ ...project, summary: '', leadIds: own(project.leadIds), contributorIds: own(project.contributorIds), log: [], links: [], pages: [], requestIds: [], inactiveIds: [], facts: undefined, parts: undefined, pulse: undefined, updates: undefined, contactId: undefined }];
 			}
-			return listsProject(project, me) ? [{ ...project, log: [], links: [], pages: [], requestIds: [], inactiveIds: [], facts: undefined, updates: undefined, ...(project.parts ? { parts: project.parts.map(part => ({ id: part.id, name: part.name, personIds: part.personIds })) } : {}), ...(project.facts?.slackId ? { inSlack: true as const } : {}) }] : [];
+			return listsProject(project, me) ? [{ ...project, log: [], links: [], pages: [], requestIds: [], inactiveIds: [], facts: undefined, updates: undefined, ...(project.parts ? { parts: project.parts.map(part => ({ id: part.id, name: part.name, personIds: part.personIds })) } : {}) }] : [];
 		}),
 		// One sent without a name has none stored, so there is none to leave out here.
 		feedback,

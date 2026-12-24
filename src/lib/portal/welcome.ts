@@ -19,7 +19,7 @@ export type Space = { id: string; icon: string; name: string; about: string; rol
 const PAGE_ICONS: Record<string, string> = { notes: 'fa-regular fa-file-lines', table: 'fa-solid fa-table', form: 'fa-regular fa-rectangle-list', chart: 'fa-solid fa-chart-simple' };
 const host = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } };
 const linkIcon = (url: string) =>
-	/docs\.google\.com\/spreadsheets/.test(url) ? 'fa-solid fa-table' : /docs\.google\.com/.test(url) ? 'fa-regular fa-file-lines' : /airtable\.com/.test(url) ? 'fa-solid fa-table-cells' : 'fa-solid fa-link';
+	/docs\.google\.com\/spreadsheets/.test(url) ? 'fa-solid fa-table' : /docs\.google\.com/.test(url) ? 'fa-regular fa-file-lines' : /airtable\.com/.test(url) ? 'fa-solid fa-table-cells' : 'fa-solid fa-globe';
 /** The handbook, for whoever is shown it. */
 const handbook = (person: Person): Place[] => (handbookOpen(person) ? [{ icon: 'fa-solid fa-book', title: 'Handbook', detail: 'Programs and events', href: bookUrl('programs') }] : []);
 function member(d: Database, id: string, part: string): Member | undefined {
