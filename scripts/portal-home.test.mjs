@@ -5,7 +5,7 @@ import { coming, dues, posterOf } from '../src/lib/portal/home.ts';
 import { QUESTIONS } from '../src/lib/portal/rounds/welcome-2027.ts';
 import { ROUNDS } from '../src/lib/portal/rounds.ts';
 import { merge, world } from '../src/lib/server/portal/worlds.ts';
-import { BIO_READ, TOPICS_PICKED, afterSetup, confirmation, roundAsked, roundLater, setupRound, setupSteps, stepsLeft } from '../src/lib/portal/setup.ts';
+import { BIO_READ, TOPICS_PICKED, afterSetup, ending, roundAsked, roundLater, setupRound, setupSteps, stepsLeft } from '../src/lib/portal/setup.ts';
 
 const d = seed();
 const someone = d.people.find(p => p.role === 'member');
@@ -114,20 +114,32 @@ test('example accounts have the round’s questions and nobody’s answers but t
 	assert.deepEqual(after.forecasts, [...all.forecasts, mine]);
 });
 
-test('only an active member is told they are confirmed, and until February about January’s announcements', () => {
+test('only a new member is told they are confirmed, and everyone else is welcomed back', () => {
 	const now = new Date('2026-12-23T17:00:00Z');
-	const told = (person, membership = []) => confirmation({ membership }, { ...someone, role: 'member', active: true, alum: undefined, terms: undefined, ...person }, now);
-	assert.deepEqual(told({}), { soon: true });
-	assert.deepEqual(confirmation({ membership: [] }, { ...someone, role: 'member', active: true, alum: undefined }, new Date('2027-02-01T17:00:00Z')), { soon: false });
-	for (const role of ['fellow', 'organizer', 'exec']) assert.equal(told({ role }), null);
-	assert.equal(told({ active: false }), null);
-	assert.equal(told({ alum: true }), null);
-	// Not before their decision email: until it goes out their application reads as pending.
-	assert.equal(told({}, [{ personId: someone.id, status: 'pending' }]), null);
-	assert.ok(told({}, [{ personId: someone.id, status: 'approved' }, { personId: 'another', status: 'pending' }]));
-	// Nor when the roster has them as a member but the only decision on their application was no.
-	assert.equal(told({}, [{ personId: someone.id, status: 'declined' }]), null);
-	assert.ok(told({}, [{ personId: someone.id, status: 'declined' }, { personId: someone.id, status: 'approved' }]));
+	const told = (person, membership = [], at = now) => ending({ membership }, { ...someone, role: 'member', active: true, alum: undefined, history: undefined, terms: { member: ['Spring 2027'] }, ...person }, at);
+	const back = { kind: 'back', soon: false };
+	assert.deepEqual(told({}), { kind: 'new', soon: true });
+	assert.deepEqual(told({}, [], new Date('2027-02-01T17:00:00Z')), { kind: 'new', soon: false });
+	assert.deepEqual(told({}, [], new Date('2027-10-01T17:00:00Z')), back);
+	// Members from before, and organizers who are members again.
+	for (const terms of [undefined, { member: ['Fall 2026'] }, { member: ['Spring 2027', 'Fall 2026'] }, { member: ['Spring 2027'], organizer: ['Spring 2026'] }]) assert.deepEqual(told({ terms }), { kind: 'back', soon: true });
+	for (const role of ['fellow', 'organizer', 'exec']) assert.deepEqual(told({ role }), back);
+	assert.deepEqual(told({ active: false }), back);
+	assert.deepEqual(told({ alum: true }), back);
+	// Not before their decision email: until it goes out their application reads as pending. Nor when the only decision was no.
+	assert.deepEqual(told({}, [{ personId: someone.id, status: 'pending' }]), back);
+	assert.deepEqual(told({}, [{ personId: someone.id, status: 'declined' }]), back);
+	for (const other of [{ personId: 'another', status: 'pending' }, { personId: someone.id, status: 'declined' }]) assert.equal(told({}, [{ personId: someone.id, status: 'approved' }, other]).kind, 'new');
+	// A fellow is welcomed for the first time only in the term they join in.
+	const fellow = { role: 'fellow', terms: undefined, joined: '2027-02-10' };
+	assert.equal(told(fellow, [], new Date('2027-02-15T17:00:00Z')).kind, 'first');
+	assert.equal(told({ ...fellow, history: [{ what: 'AISF fellow', when: 'Summer 2026' }] }, [], new Date('2027-02-15T17:00:00Z')).kind, 'back');
+	assert.equal(told({ ...fellow, joined: '2026-09-28' }).kind, 'back');
+});
+
+test('everyone who has not finished is held, whatever their role, and a bio from old records is read over first', () => {
+	for (const role of ['fellow', 'member', 'organizer', 'exec']) for (const active of [true, false])
+		assert.deepEqual(stepsLeft(setupSteps(d, { ...someone, role, active, bio: 'I work on evals.', course: '6-3', dismissed: [] }, [])).map(s => s.key).slice(0, 1), ['bio']);
 });
 
 test('setup goes on to the portal page someone was after, and nowhere else', () => {

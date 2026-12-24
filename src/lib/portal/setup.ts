@@ -5,6 +5,8 @@ import { COURSES } from './courses.ts';
 import { dayKey } from './format.ts';
 import { standing, type Database, type Person } from './model.ts';
 import { featureOn } from './features.ts';
+import { termName } from './involvement.ts';
+import { memberTerm } from './reviewCycle.ts';
 import { ROUNDS, progress, type Round } from './rounds.ts';
 
 export type Step = {
@@ -60,14 +62,21 @@ export function setupSteps(d: Pick<Database, 'questions' | 'forecasts'> & Partia
 /** The steps still holding someone on the setup page. */
 export const stepsLeft = (steps: Step[]) => steps.filter(step => !step.done && !step.optional);
 
-/** What an active member is told once they finish: that they are confirmed as one and, until February 2027, to look out for January's
- * announcements (`soon`). Null for everyone else, who goes straight to the portal, and for anyone whose own application still
- * reads as pending (its decision email has not gone out, so the portal does not say it first) or was only ever declined, whatever the roster says. */
-export function confirmation(d: Pick<Database, 'membership'>, person: Person, now = new Date()): { soon: boolean } | null {
-	if (person.role !== 'member' || standing(person) !== 'active') return null;
+/** What someone reads once they finish: `new` members that they are confirmed as one, someone in their first program at MAIA that they are welcome (`first`),
+ * and everyone else welcome back. `soon`: active members are also told, until February 2027, to look out for January's announcements. */
+export type Ending = { kind: 'new' | 'first' | 'back'; soon: boolean };
+export function ending(d: Pick<Database, 'membership'>, person: Person, now = new Date()): Ending {
+	const today = dayKey(now);
+	// Accepted at the end of a term, someone is a member from the next, so that is the term a new member's roles all belong to.
+	const { term, start } = memberTerm(today);
+	const active = standing(person) === 'active';
+	if (person.role === 'fellow' && active && !person.history?.length && person.joined >= start) return { kind: 'first', soon: false };
+	// Nobody is told they are a member while their own application still reads as pending (its decision email has not gone out)
+	// or was only ever declined, whatever the roster says.
 	const own = d.membership.filter(m => m.personId === person.id);
-	if (own.some(m => m.status === 'pending') || (own.length && !own.some(m => m.status === 'approved'))) return null;
-	return { soon: dayKey(now) < '2027-02-01' };
+	const member = person.role === 'member' && active && !own.some(m => m.status === 'pending') && (!own.length || own.some(m => m.status === 'approved'));
+	const held = Object.values(person.terms ?? {}).flat();
+	return { kind: member && held.length && held.every(one => one === termName(term)) ? 'new' : 'back', soon: member && today < '2027-02-01' };
 }
 
 /** Where to go once set up: the portal page someone was on their way to, or home. */

@@ -14,9 +14,9 @@
 	import { SUPPORT_FORM } from '$lib/portal/forms';
 	import { TOPICS, TOPIC_LIST, type Topic } from '$lib/portal/topics';
 	import { seesMeetings } from '$lib/portal/meetings';
-	import { BIO_READ, TOPICS_PICKED, afterSetup, confirmation, roundAsked, roundLater, setupRound, setupSteps, stepsLeft, stillNew, type Step } from '$lib/portal/setup';
+	import { BIO_READ, TOPICS_PICKED, afterSetup, ending, roundAsked, roundLater, setupRound, setupSteps, stepsLeft, stillNew, type Step } from '$lib/portal/setup';
 	import { closing, progress } from '$lib/portal/rounds';
-	import Confirmed from './Confirmed.svelte';
+	import Finished from './Finished.svelte';
 	import ExampleSlack from './ExampleSlack.svelte';
 	import Forecasts from './Forecasts.svelte';
 	import { db, dismissNotice, me, refresh, signOut, undoNotice, updateProfile } from '$lib/portal/store';
@@ -114,17 +114,14 @@
 	}
 
 	const onward = () => goto(afterSetup($page.url.searchParams.get('next')));
-	// A member sees that they are confirmed before going on.
-	$: member = confirmation($db, person);
-	let confirmed = false;
+	let finished = false;
 	async function enter() {
 		// What is typed but not saved is kept.
 		if (editing.has('bio')) saveBio();
 		if (editing.has('major')) saveMajor();
 		if (editing.has('topics')) saveTopics();
 		if (editing.has('phone') || (phoneOk && !person.phone)) savePhone();
-		if (!member) return onward();
-		confirmed = true;
+		finished = true;
 		await tick();
 		scrollTo(0, 0);
 	}
@@ -219,8 +216,8 @@
 <svelte:head><title>Set up | MAIA portal</title></svelte:head>
 
 <main class="setup">
-	{#if confirmed && member}
-		<Confirmed soon={member.soon} {onward} />
+	{#if finished}
+		<Finished ending={ending($db, person)} {onward} />
 	{:else}
 	<div class="box">
 		<img class="brand" src={$theme === 'dark' ? '/images/brand/maia-horizontal-size-5-dark-transparent.svg' : '/images/brand/maia-horizontal-size-5-light-transparent.svg'} alt="MIT AI Alignment" />
@@ -247,6 +244,7 @@
 					<li data-step={step.key} class:done={!asks} class:ticked={step.done} class:asks class:tall={(['bio', 'phone', 'topics'].includes(step.key) && asks) || (step.key === 'photo' && asks) || (step.key === 'forecasts' && forecasting)}>
 						<span class="tick" aria-hidden="true">{#if step.done}<i class="fa-solid fa-check"></i>{/if}</span>
 						<span class="title">{step.title}{#if ['phone', 'photo'].includes(step.key) && asks}{' '}<span class="p-muted">(optional but recommended)</span>{/if}<span class="sr-only">{step.done ? ', done' : ''}</span>
+							{#if step.key === 'bio' && !step.done && person.bio}<span class="p-small p-muted note">This is the bio we have for you. Keep it or write a new one.</span>{/if}
 							{#if step.key === 'phone' && asks}<span class="p-small p-muted note">{WHY_PHONE}</span>{/if}
 							{#if step.key === 'topics' && asks}<span class="p-small p-muted note">{seesMeetings(person) ? 'We’ll message you the day before a member meeting on one of these.' : 'Members get a message the day before a meeting on one of these.'}</span>{/if}
 							{#if !asks && step.key !== 'forecasts'}<span class="p-small answer" class:p-clamp={step.key === 'bio'}>{answer(step, person)}</span>{/if}
@@ -265,7 +263,7 @@
 									on:keydown={event => event.key === 'Enter' && event.preventDefault()} on:input={() => (bio = bio.replace(/\s*\n\s*/g, ' '))}></textarea>
 								<span class="acts">
 									{#if step.done}<button type="button" class="p-btn small" on:click={() => shut(step.key)}>Cancel</button>{/if}
-									<button type="submit" class="p-btn small primary" disabled={!bio.trim()}>{step.action}</button>
+									<button type="submit" class="p-btn small primary" disabled={!bio.trim()}>{!step.done && person.bio && bio === oneLine(written(person.bio)) ? 'Keep' : step.action}</button>
 								</span>
 							</form>
 						{:else if step.key === 'topics'}
@@ -313,7 +311,7 @@
 			</ul>
 			<div class="go">
 				{#if data.portal?.viewingAs}<button type="button" class="p-btn quiet" on:click={back}>Back to my account</button>{:else}<button type="button" class="p-btn quiet" on:click={signOut}>Sign out</button>{/if}
-				<button type="button" class="p-btn primary" disabled={left > 0} title={left > 0 ? 'Finish the required steps first' : undefined} on:click={enter}>{member ? 'Finish' : 'Go to the portal'}</button>
+				<button type="button" class="p-btn primary" disabled={left > 0} title={left > 0 ? 'Finish the required steps first' : undefined} on:click={enter}>Finish</button>
 			</div>
 	</div>
 	{/if}
