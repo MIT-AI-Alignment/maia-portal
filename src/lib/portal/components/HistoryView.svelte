@@ -1,7 +1,7 @@
 <script lang="ts">
 	// One person's own history, by term, newest first. Events with pictures are shown by
-	// them; programs (AISF, member meetings, reading groups), projects and events without a picture are tiles. The
-	// role held in a term is beside its name. A purple name opens in place (HistoryDetail). Photos come from the event's folder in Drive and go only to those
+	// them; programs (AISF, reading groups), projects and events without a picture are tiles. Member
+	// meetings are left out (David, 24 Dec 2026). The role held in a term is beside its name. A purple name opens in place (HistoryDetail). Photos come from the event's folder in Drive and go only to those
 	// it is shared with (api/event-photo); anyone else sees the picture the website has. Workshops, retreats and other events
 	// from before the portal, and who ran them, come from MAIA People (ownPast.ts). The History tab of the Account page.
 	import { onMount } from 'svelte';
@@ -14,7 +14,7 @@
 	import { hours } from '$lib/portal/activity';
 	import { eventHistory, photoUrl, readEventHistory } from '$lib/portal/eventHistory';
 	import { facilitated, fellowWeeks, hoursShown, ownProjects, pastAisf, rank, roleTermsShown, rolesByTerm, shortTerm, termOf } from '$lib/portal/history';
-	import { MEETINGS_PER_MONTH, isMeeting, lastMonths, monthRecord } from '$lib/portal/meetings';
+	import { MEMBER_MEETINGS, isMeeting } from '$lib/portal/meetings';
 	import { insider } from '$lib/portal/opening';
 	import { ownHistory, readOwnHistory } from '$lib/portal/ownHistory';
 	import { longTerm, ownPast, type OwnPast } from '$lib/portal/ownPast';
@@ -94,15 +94,6 @@
 			});
 		}
 
-		if (p.role !== 'fellow' && seesMarks) {
-			const months = lastMonths(4).map(month => monthRecord(d, p.id, month, all));
-			list.push({
-				id: 'meetings', term: now, group: PROGRAM, what: 'Member Meetings', note: `${months[0].attended} of ${MEETINGS_PER_MONTH} this month`,
-				links: mine && standing(p) === 'active' ? [{ href: '/portal/meetings/', label: 'Member Meetings page' }] : [], months,
-				pips: Array.from({ length: Math.max(MEETINGS_PER_MONTH, months[0].held) }, (_, n) => n < months[0].attended)
-			});
-		}
-
 		const went = all.filter(event => event.source !== 'aisf' && (d.checkins[event.id] ?? []).includes(p.id)).sort((a, b) => b.start.localeCompare(a.start));
 		const termIn = (event: PortalEvent) => termOf(dayKey(event.start)) || now;
 
@@ -155,20 +146,20 @@
 				...(days.length > 1 && !entry ? { events: days.map(day => ({ id: day, title: what, start: day })) } : {})
 			};
 		};
-		// Member meetings and programs have entries of their own.
+		// Programs have entries of their own.
 		const events = went.filter(event => !isMeeting(event) && !programs.some(program => program.id === event.projectId));
 		const here = new Set([
-			...went.map(event => [termIn(event), event.title]), ...list.map(item => [item.term, item.what]), [now, 'Member meetings']
+			...went.map(event => [termIn(event), event.title]), ...list.map(item => [item.term, item.what])
 		].map(both => both.join('|').toLowerCase()));
 		const at = events.map(event => eventLine(event.id, termIn(event), event.title, '', '', [dayKey(event.start)], entryOf(event.title, { day: dayKey(event.start) })));
 		// The same event can go by another name in MAIA People.
 		const others = ownPast(before, here).map(line => eventLine(`own:${line.term}:${line.what}`, line.term, line.what, line.role, line.came, line.days, entryOf(line.what, line)))
 			.filter(line => !line.past || !at.some(other => other.past?.id === line.past!.id));
 		// Those with no day on record come last.
-		return [...list, ...[...at, ...others].sort((a, b) => (b.day ?? '').localeCompare(a.day ?? ''))];
+		return [...list, ...[...at, ...others].sort((a, b) => (b.day ?? '').localeCompare(a.day ?? ''))].filter(item => !MEMBER_MEETINGS.test(item.what));
 	}
 
-	const opens = (item: Entry) => !!(item.about || item.lines?.length || item.links?.length || item.weeks?.length || item.cohorts?.length || item.months?.length || item.log?.length || item.events?.length);
+	const opens = (item: Entry) => !!(item.about || item.lines?.length || item.links?.length || item.weeks?.length || item.cohorts?.length || item.log?.length || item.events?.length);
 
 	/** The most pictures an event has beside others, and on a row of its own. */
 	const FEW = 3, MANY = 5;
@@ -270,15 +261,15 @@
 {:else}{#if !reading}<p class="p-muted">Nothing on record yet.</p>{/if}{/each}
 
 <style>
-	.term { display: grid; gap: 20px; }
-	.term + .term { margin-top: 52px; }
-	.term > h2 { font-size: 34px; line-height: 1.1; letter-spacing: -0.02em; }
-	.term > h2 { display: flex; align-items: center; gap: 14px; }
-	.role { font-size: 20px; letter-spacing: 0; color: var(--maia-muted); }
-	h3 { font-family: inherit; font-weight: 600; text-transform: none; letter-spacing: 0; font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+	.term { display: grid; gap: 14px; }
+	.term + .term { margin-top: 40px; }
+	.term > h2 { font-size: 20px; line-height: 1.1; letter-spacing: -0.02em; }
+	.term > h2 { display: flex; align-items: center; gap: 10px; }
+	.role { font-size: 14px; letter-spacing: 0; color: var(--maia-muted); }
+	h3 { font-family: inherit; font-weight: 600; text-transform: none; letter-spacing: 0; font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
 	.name { padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; text-transform: none; text-align: left; color: var(--maia-accent); cursor: pointer; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; text-decoration-color: color-mix(in srgb, var(--maia-accent) 35%, transparent); transition: text-decoration-color 140ms ease; }
 	.name:hover, .name[aria-expanded='true'] { text-decoration-color: var(--maia-accent); }
-	.photos { font-size: 14px; }
+	.photos { font-size: 13px; }
 
 	.events { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 28px 20px; }
 	article { grid-column: span var(--span); min-width: 0; }
@@ -293,24 +284,22 @@
 	.n4 { grid-template: 1fr 1fr / 2fr 1fr 1fr; }
 	.n5 { grid-template: 1fr 1fr / 2fr 1fr 1fr; }
 	.n3 img:first-child, .n4 img:first-child, .n5 img:first-child, .n4 img:nth-child(2) { grid-row: 1 / 3; }
-	.caption { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 12px; margin-top: 10px; }
+	.caption { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 12px; margin-top: 8px; font-size: 13px; }
 	.caption .photos { margin-left: auto; }
 	.detail { margin-top: 8px; }
 
 	.tiles { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 	.row { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--count), minmax(0, 1fr)); gap: 12px; }
-	.tile { padding: 16px; }
-	.tile p { margin: 3px 0 0; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 12px; font-size: 14px; }
-	.top { display: flex; align-items: center; height: 30px; margin-bottom: 14px; }
-	.date { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-	.icon { font-size: 24px; color: var(--maia-muted); }
+	.tile { padding: 14px; }
+	.tile p { margin: 3px 0 0; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; }
+	.top { display: flex; align-items: center; height: 20px; margin-bottom: 10px; }
+	.date { font-size: 16px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+	.icon { font-size: 17px; color: var(--maia-muted); }
 	.pips { display: flex; flex-wrap: wrap; gap: 5px; }
-	.pips i { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--maia-accent) 50%, var(--maia-border)); }
+	.pips i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--maia-accent) 50%, var(--maia-border)); }
 	.pips i.on { background: var(--maia-accent); border-color: var(--maia-accent); }
 
 	@media (max-width: 700px) {
-		.term { gap: 16px; }
-		.term > h2 { font-size: 28px; }
 		.events { grid-template-columns: minmax(0, 1fr); gap: 24px; }
 		article { grid-column: auto; }
 		.pictures, .pictures.wide { aspect-ratio: 4 / 3; }
@@ -325,9 +314,6 @@
 		.tiles, .row { gap: 10px; }
 		.row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 		.tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
-		.tile { padding: 14px; }
-		.date { font-size: 20px; }
 		.pips { gap: 4px; }
-		.pips i { width: 11px; height: 11px; }
 	}
 </style>
