@@ -588,7 +588,9 @@ export async function runAtlas({ send, drawn }: { send: boolean; drawn?: string 
 			list.splice(0, list.length, ...open);
 		}
 		// Night: nothing is recorded as sent, so the first run of the morning sends it.
-		if (night) {
+		// This one night, thank-yous from before it are let through (David, 24 Dec). To be taken out once they are sent.
+		const tonight = words && now.getTime() < Date.parse('2026-12-24T14:00:00Z') && d.thanks.some(item => `thanks:${item.id}` === list[0].key && Date.parse(item.at) < Date.parse('2026-12-24T05:30:00Z'));
+		if (night && !tonight) {
 			run.skipped.night++;
 			continue;
 		}
