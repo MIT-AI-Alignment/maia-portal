@@ -51,6 +51,10 @@ npm run preview -- --host 127.0.0.1 --port 4173
 
 Run `node --experimental-strip-types --test scripts/*.test.mjs` and `node scripts/verify-built-site.mjs` after building. While `npm run dev` runs on 5199, `node scripts/preview-sizes.mjs` shows the same site full screen at phone width on 5200 and tablet width on 5201, with the same data and sign-in. Check desktop/mobile for layout changes, image loading, and link destinations. Restart the preview server after rebuilding if newly added assets return 404. Follow the user's current browser instructions; use Aside for browser tasks in this session and reuse existing tabs.
 
+## Builds cost money
+
+Vercel builds every push to `main`, and pauses the portal and the public website when the team's monthly budget runs out. Put related commits in one push. Pushes to `david-portal` and `claude/` branches are not built (`git.deploymentEnabled` in `vercel.json`).
+
 ## Fonts and vertical centering
 
 Chakra Petch and Outfit are served from `src/fonts/`, and `src/fonts.css` sets their height so that capitals sit in the middle of a line. Don't load them from Google Fonts: Google's copies sit up to 1.5px high beside icons, photos and buttons. In a row that mixes text sizes, use a flex row with `align-items: center` and give each part a line height in whole pixels.
