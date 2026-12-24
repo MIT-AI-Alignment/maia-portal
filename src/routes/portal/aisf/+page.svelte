@@ -77,7 +77,7 @@
 			<h1>AI Safety Fundamentals<PageHelp /></h1>
 			<p class="p-muted">{TERM.label}, {$db.people.filter(p => p.cohortId).length} fellows in {$db.cohorts.length} cohorts</p>
 		</div>
-		<a class="p-link out p-small" href="{SITE}/aisf/">Curriculum</a>
+		<a class="p-link p-small" href="{SITE}/aisf/">Curriculum</a>
 	</div>
 
 	{#if tabs.length > 1}

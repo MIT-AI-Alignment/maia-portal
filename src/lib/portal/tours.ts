@@ -43,7 +43,7 @@ export const TOURS: Tour[] = [
 	{
 		id: 'updates', on: (path, search) => path === '/portal/projects/' && ['updates', 'recent'].includes(search.get('view') ?? ''),
 		steps: [
-			{ at: '[data-tour="updates"] .write', title: 'Post an update', text: 'Pick a project and say what happened. For AISF and Member Meetings, pick what it is about too. Atlas posts it in that Slack channel and copies it into the project’s Google Doc.' },
+			{ at: '[data-tour="updates"] .write', title: 'Post an update', text: 'Pick a project and say what happened. For AISF and Member Meetings, pick what it is about too. Atlas copies it into the project’s Google Doc.' },
 			{ at: '.p-main .p-tabs', title: 'Tabs', text: 'Briefs has the summary every project writes twice a month. Updates is this page.' }
 		]
 	},
@@ -53,7 +53,7 @@ export const TOURS: Tour[] = [
 			{ at: '.p-main .p-head', title: 'Project', text: 'Its name, and buttons to join, leave or archive it.' },
 			{ at: 'card:Overview', title: 'Overview', text: 'What the project is, its Slack channels, Drive folders and Google Docs, and its notes. Its Edit button changes the name, description, notes, symbol and links. Talk about the project in that channel.' },
 			{ at: 'card:Biweekly Briefs', title: 'Biweekly Briefs', text: 'A short brief from the project’s leads, due on the 7th and 21st. Anyone can heart one, and anyone on the project can write it. Atlas posts in the project’s Slack channel when one is late.' },
-			{ at: 'card:Updates', title: 'Updates', text: 'Anything the project’s people want to say on any day. Atlas posts each one in the team’s Slack channel and copies it into the project’s Google Doc.' },
+			{ at: 'card:Updates', title: 'Updates', text: 'Anything the project’s people want to say on any day. Atlas copies each one into the project’s Google Doc.' },
 			{ at: 'card:People', title: 'People', text: 'Leads, then contributors, with hours logged. Click a name for their profile. Leads and exec add people, answer requests to join, and choose who leads and who is the point of contact.' },
 			{ at: 'card:Log activity', title: 'Log activity', text: 'A few words, the hours and the date. “week 7 curriculum” is enough. AISF facilitation has no form: its hours are counted automatically.' },
 			{ at: 'card:Activity', title: 'Activity', text: 'Everything logged on this project, newest first.' },
@@ -133,7 +133,7 @@ export const TOURS: Tour[] = [
 			{ at: '.answer[data-kind="number"] .track', title: 'Numbers', text: 'Drag the round knob to your median, then the two ends so that you are 80% sure the answer falls between them.', answer: SAMPLE },
 			{ at: '.answer[data-kind="number"] .three', title: 'Exact values', text: 'Or click an underlined number and type it.', answer: SAMPLE },
 			{ at: '.answer[data-kind="number"] .plot', title: 'Your curve', text: 'Point at the curve to see the points you would get for each answer. Above the dashed line you gain points, and below it you lose them.', answer: SAMPLE },
-			{ at: '.p-main .side .p-card', title: 'How far you are', text: 'Answers save when you let go. Answer all of them to be ranked. You can change them until this forecast set closes.' }
+			{ at: '.p-main .beside .p-card', title: 'How far you are', text: 'Answers save when you let go. Answer all of them to be ranked. You can change them until this forecast set closes.' }
 		]
 	},
 	{

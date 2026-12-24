@@ -26,11 +26,11 @@ export const removesFeedback = (item: Feedback, person: Person) => item.authorId
 export const takesComments = (event: PortalEvent) => event.source !== 'aisf' && event.source !== 'updates';
 
 type About = { name: string; start?: string; area?: string };
-type Channelled = Pick<Project, 'id' | 'name' | 'status' | 'facts' | 'inSlack'>;
+type Channelled = Pick<Project, 'id' | 'name' | 'status' | 'facts'>;
 /** The project whose Slack channel hears about an event: its own, or for one without a project (from a MAIA calendar, or
  * for all members) the one that runs events of its kind, or one the title names. */
 export function teamFor<P extends Channelled>(projects: P[], event: PortalEvent): P | undefined {
-	const live = projects.filter(p => p.status === 'active' && (p.facts?.slackId || p.inSlack) && !isExample(p.id));
+	const live = projects.filter(p => p.status === 'active' && p.facts?.slackId && !isExample(p.id));
 	const own = projects.find(p => p.id === event.projectId);
 	if (own) return live.find(p => p.id === own.id);
 	const kind = kindOf(event);
@@ -50,13 +50,6 @@ export function postedIn(projects: Project[], item: Feedback, event?: PortalEven
 	const team = item.projectId ? projects.find(p => p.id === item.projectId) : event && teamFor(projects, event);
 	const channel = team && channelFor(team, item.part);
 	return channel?.id ? { channel: { id: channel.id, name: channel.name }, about: item.projectId ? { name: team!.name, area: areaOf(team!, item.part)?.name } : { name: event!.title, start: event!.start } } : undefined;
-}
-
-/** What the feedback box says about Slack before anything is sent: which team's channel gets it (its name only for whoever is
- * sent it), or undefined when none does. An event of a project this person is not sent says nothing. */
-export function heardBy<P extends Channelled>(projects: P[], about: { projectId?: string; event?: PortalEvent }): P | undefined {
-	if (about.event) return about.event.projectId && about.event.projectId !== ALL_MEMBERS && !projects.some(p => p.id === about.event!.projectId) ? undefined : teamFor(projects, about.event);
-	return projects.find(p => p.id === about.projectId && (p.facts?.slackId || p.inSlack));
 }
 
 const escaped = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
