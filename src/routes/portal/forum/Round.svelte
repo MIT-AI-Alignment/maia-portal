@@ -8,6 +8,7 @@
 	import Avatar from '$lib/portal/components/Avatar.svelte';
 	import Faces from '$lib/portal/components/Faces.svelte';
 	import FeedbackBox from '$lib/portal/components/FeedbackBox.svelte';
+	import { feedbackCount } from '$lib/portal/feedback';
 	import Heart from '$lib/portal/components/Heart.svelte';
 	import DateField from '$lib/portal/components/DateField.svelte';
 	import RangeForecast from '$lib/portal/components/RangeForecast.svelte';
@@ -24,6 +25,7 @@
 	export let round: Round;
 
 	$: person = $me!;
+	$: said = feedbackCount($db, person, { setId: round.id });
 	$: canSettle = can(person.role, 'resolve');
 	$: asked = inRound($db.questions, round.id);
 	$: closed = Date.parse(round.closes) < Date.now();
@@ -127,7 +129,7 @@
 			</article>
 		{/each}
 		<section class="p-card talk" id="feedback">
-			<header><h2>Feedback and suggestions</h2></header>
+			<header><h2>Feedback and suggestions</h2>{#if said}<span class="p-muted">{said}</span>{/if}</header>
 			<div class="p-pad"><FeedbackBox about={{ setId: round.id }} {person} /></div>
 		</section>
 	</div>

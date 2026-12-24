@@ -76,9 +76,12 @@
 {/if}
 
 <section class="p-card">
+	<div class="strip">
 	<div class="p-tabs panes" role="tablist" aria-label="Appreciation">
 		<button role="tab" type="button" aria-selected={pane === 'received'} on:click={() => (pane = 'received')}>Received</button>
 		<button role="tab" type="button" aria-selected={pane === 'given'} on:click={() => (pane = 'given')}>Given</button>
+	</div>
+	<span class="p-small p-muted p-num">{received.length} received, {given.length} given</span>
 	</div>
 	<ul class="p-list">
 		{#if pane === 'received'}
@@ -109,6 +112,8 @@
 	.write { margin-bottom: 16px; }
 	.buttons { display: flex; gap: 8px; }
 	/* Tabs inside a card, inset like the rows below. */
+	.strip { position: relative; }
+	.strip > span { position: absolute; right: 16px; top: 50%; translate: 0 -50%; }
 	.panes { margin: 0; padding: 0 16px; }
 	.item { display: flex; flex-direction: column; gap: 4px; }
 	.foot { display: flex; align-items: center; gap: 12px; }

@@ -21,6 +21,9 @@ export function readsFeedback(d: Pick<Database, 'projects' | 'events'>, item: Fe
 }
 /** Whoever signed it, and exec, can delete it. */
 export const removesFeedback = (item: Feedback, person: Person) => item.authorId === person.id || can(person.role, 'approvals');
+/** How many of these one person may read: the number beside the heading. */
+export const feedbackCount = (d: Database, me: Person, about: Pick<Feedback, 'projectId'> | Pick<Feedback, 'setId'>) =>
+	d.feedback.filter(item => Object.entries(about).every(([key, id]) => item[key as keyof Feedback] === id) && readsFeedback(d, item, me)).length;
 
 /** An AISF session has the weekly form instead. */
 export const takesComments = (event: PortalEvent) => event.source !== 'aisf' && event.source !== 'updates';

@@ -36,12 +36,14 @@
 	import { hasPulse } from '$lib/portal/pulse';
 	import { postsUpdates } from '$lib/portal/updates';
 	import FeedbackBox from '$lib/portal/components/FeedbackBox.svelte';
+	import { feedbackCount } from '$lib/portal/feedback';
 	import FoodList from '$lib/portal/components/FoodList.svelte';
 	import { fromHtml } from '$lib/portal/rich';
 
 	const today = dayKey(new Date());
 
 	$: person = $me!;
+	$: said = feedbackCount($db, person, { projectId: project?.id ?? '' });
 	$: project = $db.projects.find(p => p.id === $page.params.id);
 	// A project folded into another opens there, on the same page of it.
 	$: if (browser && !project && MOVED[$page.params.id ?? '']) goto(`/portal/projects/${MOVED[$page.params.id ?? '']}/${$page.url.search}${$page.url.hash}`, { replaceState: true });
@@ -416,7 +418,7 @@
 				{/if}
 
 				{#if project.status === 'active'}{#key project.id}<section class="p-card" id="feedback">
-					<header><h2>Feedback and suggestions</h2></header>
+					<header><h2>Feedback and suggestions</h2>{#if said}<span class="p-muted">{said}</span>{/if}</header>
 					<div class="p-pad"><FeedbackBox about={{ projectId: project.id }} {person} /></div>
 				</section>{/key}{/if}
 				</div>
