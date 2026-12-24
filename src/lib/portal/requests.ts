@@ -1,13 +1,13 @@
-// Requests people send exec for money or compute (Admin > Requests): reimbursements, conference travel and compute.
+// What people ask of exec (Admin > Requests): reimbursements, conference travel, compute and Portal support.
 // They live in Airtable, not in the portal's database: src/lib/server/portal/requests.ts reads the rows and writes
 // the decisions back. This file says who may work through them and which changes each kind takes.
-import { runsOperations, type Person } from './model.ts';
+import { can, runsOperations, type Person } from './model.ts';
 
-export type Kind = 'reimbursement' | 'travel' | 'compute';
-export const KINDS: Record<Kind, string> = { reimbursement: 'Reimbursement', travel: 'Conference travel', compute: 'Compute' };
+export type Kind = 'reimbursement' | 'travel' | 'compute' | 'support';
+export const KINDS: Record<Kind, string> = { reimbursement: 'Reimbursement', travel: 'Conference travel', compute: 'Compute', support: 'Portal support' };
 
-/** What is left to do: someone has to decide, the money has to go out, or nothing. */
-export type Stage = 'decide' | 'pay' | 'done';
+/** What is left to do: someone has to decide, the money has to go out, someone needs help with the portal, or nothing. */
+export type Stage = 'decide' | 'pay' | 'help' | 'done';
 
 export type Request = {
 	id: string;
@@ -34,6 +34,9 @@ export type Request = {
 
 /** Exec, and whoever holds the Operations title. */
 export const handlesRequests = (person: Person | undefined) => runsOperations(person);
+/** The kinds someone works through. Portal support is about people's accounts, so it is for exec alone. */
+export const kindsFor = (person: Person | undefined) =>
+	(Object.keys(KINDS) as Kind[]).filter(kind => handlesRequests(person) && (kind !== 'support' || can(person!.role, 'approvals')));
 
 export type Move = {
 	id: string;
@@ -63,6 +66,11 @@ export const MOVES: Record<Kind, Move[]> = {
 		{ id: 'approve', label: 'Approve', to: 'Yes', from: ['decide'], look: 'primary', title: 'Approve it' },
 		{ id: 'decline', label: 'Decline', to: 'No', from: ['decide'], look: 'danger', title: 'Decline it' },
 		reopen('')
+	],
+	support: [
+		{ id: 'done', label: 'Mark as done', to: 'Done', from: ['help'], look: 'primary', title: 'It has been dealt with' },
+		{ id: 'start', label: 'Mark in progress', to: 'In progress', from: ['help'], title: 'Someone is on it' },
+		{ ...reopen('New'), title: 'Put it back under Portal support' }
 	]
 };
 
@@ -70,10 +78,11 @@ const DONE = ['Paid', 'Rejected', 'Declined', 'Withdrawn', 'Partially approved',
 /** CBAI's table says Yes and No, which reads as an answer to nothing on its own. */
 export const statusLabel = (status: string) => ({ Yes: 'Approved', No: 'Declined', Rejected: 'Declined' })[status] ?? status;
 export function stageOf({ kind, status }: Pick<Request, 'kind' | 'status'>): Stage {
+	if (kind === 'support') return status === 'Done' ? 'done' : 'help';
 	if (status === 'Approved') return kind === 'reimbursement' ? 'pay' : 'done';
 	return DONE.includes(status) ? 'done' : 'decide';
 }
-export const movesFor = (request: Request) => MOVES[request.kind].filter(move => move.from.includes(stageOf(request)));
+export const movesFor = (request: Request) => MOVES[request.kind].filter(move => move.from.includes(stageOf(request)) && move.to !== request.status);
 
 /** The status a change leaves: approving part of what was asked for travel has its own. */
 export const statusAfter = (request: Pick<Request, 'kind' | 'amount'>, move: Move, approved: number | null) =>
@@ -133,5 +142,13 @@ export const EXAMPLES: Request[] = [
 	{
 		id: 'example-5', kind: 'reimbursement', name: 'Hana Sato', email: 'hsato@mit.edu', what: 'Snacks for the office', amount: 31.75, sent: '2026-11-20T18:00:00Z', status: 'Paid', notes: '2026-11-21, Daniel Reyes: Approved\n2026-11-24, Kofi Mensah: Marked as paid',
 		details: [{ label: 'Event', value: 'Office Supplies and Snacks' }, { label: 'Payment', value: 'Bank transfer' }], files: []
+	},
+	{
+		id: 'example-7', kind: 'support', name: 'Priya Raman', email: 'praman@mit.edu', what: 'Portal bug report', amount: null, sent: '2026-12-21T15:05:00Z', status: 'New', notes: '',
+		details: [{ label: 'Details', value: 'The Events page stays blank on my phone until I reload it.\niPhone 13, Safari.' }], files: [{ name: 'screenshot.svg', url: '/images/maia.svg' }]
+	},
+	{
+		id: 'example-8', kind: 'support', name: 'Theo Lindqvist', email: 'tlindq@mit.edu', what: 'Account email change, Portal feature request', amount: null, sent: '2026-12-19T20:40:00Z', status: 'In progress', notes: '',
+		details: [{ label: 'New sign-in email', value: 'tlindq@example.org' }, { label: 'Details', value: 'Could events show which room they are in on the list itself?' }], files: []
 	}
 ];

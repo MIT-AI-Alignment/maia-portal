@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { EXAMPLES, KINDS, MOVES, handlesRequests, inOrder, linesOf, movesFor, noteLine, readableNotes, stageOf, statusAfter, statusLabel } from '../src/lib/portal/requests.ts';
+import { EXAMPLES, KINDS, MOVES, handlesRequests, inOrder, kindsFor, linesOf, movesFor, noteLine, readableNotes, stageOf, statusAfter, statusLabel } from '../src/lib/portal/requests.ts';
 
 const move = (kind, id) => MOVES[kind].find(one => one.id === id);
 
@@ -11,6 +11,19 @@ test('Exec and the Operations title handle requests, and nobody else', () => {
 	assert.equal(handlesRequests(undefined), false);
 });
 
+test('Portal support is for exec alone', () => {
+	assert.deepEqual(kindsFor({ role: 'exec' }), Object.keys(KINDS));
+	assert.deepEqual(kindsFor({ role: 'organizer', titles: ['Operations'] }), ['reimbursement', 'travel', 'compute']);
+	for (const role of ['fellow', 'member', 'organizer']) assert.deepEqual(kindsFor({ role }), []);
+	assert.deepEqual(kindsFor(undefined), []);
+});
+
+test('A support request waits until it is done, and can be reopened', () => {
+	const at = status => movesFor({ kind: 'support', status }).map(one => one.id);
+	assert.deepEqual(['New', 'In progress', '', 'Done'].map(status => stageOf({ kind: 'support', status })), ['help', 'help', 'help', 'done']);
+	assert.deepEqual([at('New'), at('In progress'), at('Done')], [['done', 'start'], ['done'], ['reopen']]);
+});
+
 test('Each status in Airtable lands in one list', () => {
 	const stages = (kind, statuses) => statuses.map(status => stageOf({ kind, status }));
 	assert.deepEqual(stages('reimbursement', ['New', 'Processing', 'Approved', 'Paid', 'Rejected']), ['decide', 'decide', 'pay', 'done', 'done']);
@@ -19,7 +32,7 @@ test('Each status in Airtable lands in one list', () => {
 });
 
 test('Every decision can be taken back, and nothing decided can be decided again without that', () => {
-	for (const kind of Object.keys(KINDS)) {
+	for (const kind of Object.keys(KINDS).filter(kind => kind !== 'support')) {
 		for (const id of ['approve', 'decline']) {
 			const after = { kind, amount: 100, status: move(kind, id).to };
 			assert.ok(movesFor(after).some(one => one.id === 'reopen'));

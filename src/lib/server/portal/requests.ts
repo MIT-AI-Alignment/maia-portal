@@ -1,5 +1,6 @@
 // The rows behind Admin > Requests (lib/portal/requests.ts), read from Airtable and written back when someone
-// decides. The server holds its last reading in memory, so the page has something to show while it reads again. Reimbursements and Conference Travel Requests are in MAIA Operations 2026-27. Compute
+// acts on one. The server holds its last reading in memory, so the page has something to show while it reads again. Reimbursements,
+// Conference Travel Requests and Portal Support are in MAIA Operations 2026-27. Compute
 // Requests is CBAI's table, shared with AISST, so only the rows marked MAIA are read or changed.
 //   PORTAL_FORMS_TOKEN, PORTAL_REVIEW_TOKEN, PORTAL_PEOPLE_TOKEN  tried in that order, as each opens different bases
 import { env } from '$env/dynamic/private';
@@ -24,6 +25,8 @@ type Source = {
 	read: (row: Row) => Omit<Request, 'id' | 'kind' | 'sent' | 'status' | 'notes' | 'approved'>;
 };
 
+type Attached = { filename: string; url: string }[] | undefined;
+const attached = (value: unknown) => ((value as Attached) ?? []).map(file => ({ name: file.filename, url: file.url }));
 const text = (value: unknown) => (Array.isArray(value) ? value.join(', ') : value === undefined || value === null ? '' : String(value)).trim();
 const amount = (value: unknown) => (typeof value === 'number' ? value : null);
 const cash = (value: unknown) => (typeof value === 'number' ? dollars(value) : '');
@@ -41,7 +44,7 @@ const SOURCES: Record<Kind, Source> = {
 				['Event', text(f.fldtq0YU4cIA9iInE) || text(f.fldziDiPObxv8Nrpa)], ['Expense date', text(f.fld7sSsJan6s15vkZ)], ['Payment', text(f.fld88w3aCKooAulEh)],
 				['PayPal email', text(f.fldLLIqMNyzZgbZKz)], ['Approved by', text(f.fldtkzoNKaKVjfm4c)], ['Notes', text(f.fldJS0ahlJXVYKFIc)]
 			]),
-			files: ((f.fld2PXEpxQB1IRPnl as { filename: string; url: string }[] | undefined) ?? []).map(file => ({ name: file.filename, url: file.url }))
+			files: attached(f.fld2PXEpxQB1IRPnl)
 		})
 	},
 	travel: {
@@ -73,6 +76,18 @@ const SOURCES: Record<Kind, Source> = {
 				files: []
 			};
 		}
+	},
+	support: {
+		base: OPERATIONS_BASE, table: 'tblLe6zTPDwPW3oS1', status: 'fld8BkYU04H47N0BN',
+		read: ({ fields: f }) => ({
+			name: text(f.fldUpwhNBa4k4bC17), email: text(f.fldK7QQshPDBQDzhI), what: text(f.fld8j9ZblwaPEhzod), amount: null,
+			details: filled([
+				['Assigned to', text((f.fldP24dMrHfOaf9pD as { name?: string } | undefined)?.name)], ['Email they log in with', text(f.fldT5V0skGbLM22Iq)],
+				['New sign-in email', text(f.fldB6nkPYqsJdlxAq)], ['Already used by', text(f.fldVDkaSHXwNzY5To)], ['Other emails', text(f.fld00QhnfkycrO7K1)],
+				['Details', text(f.fldsZjdc2cjhFkizQ)]
+			]),
+			files: attached(f.fld6L8scwi0oj4Bdj)
+		})
 	}
 };
 
@@ -149,7 +164,7 @@ export async function decide(who: string, asked: Decision): Promise<Request> {
 	const row = (await ask(path)) as Row;
 	if (source.ours && !source.ours(row.fields)) throw new Refused(404, 'That request is not MAIA’s');
 	const now = shaped(asked.kind, row);
-	if (now.status !== asked.seen) throw new Refused(409, `Someone has already set this to ${statusLabel(now.status) || 'undecided'}`);
+	if (now.status !== asked.seen) throw new Refused(409, `Someone has already set this to ${statusLabel(now.status) || 'new'}`);
 	const move = MOVES[asked.kind].find(one => one.id === asked.move);
 	if (!move || !move.from.includes(stageOf(now))) throw new Refused(400, 'That change is not possible here');
 	const approving = move.id === 'approve';

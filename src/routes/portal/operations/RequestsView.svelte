@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Admin > Requests: reimbursements, conference travel and compute, in three lists by what is left to do.
+	// Admin > Requests: reimbursements, conference travel, compute and Portal support, in lists by what is left to do.
 	// A row opens in place to the whole request and the buttons that settle it (lib/portal/requests.ts).
 	import { keepDraft, keptDraft } from '$lib/portal/drafts';
 	import { onMount } from 'svelte';
@@ -11,11 +11,14 @@
 	import { isExample } from '$lib/portal/model';
 	import { money } from '$lib/portal/portalForms';
 	import { first, keep, latest, type Copy } from '$lib/portal/requestsCopy';
-	import { EXAMPLES, KINDS, dated, dollars, fitsRow, inOrder, linesOf, movesFor, noteLine, readableNotes, stageOf, statusAfter, statusLabel, type Kind, type Move, type Request, type Stage } from '$lib/portal/requests';
+	import { EXAMPLES, KINDS, dated, dollars, fitsRow, inOrder, kindsFor, linesOf, movesFor, noteLine, readableNotes, stageOf, statusAfter, statusLabel, type Kind, type Move, type Request, type Stage } from '$lib/portal/requests';
 
 	// With no server, or in an example account, the made-up requests stand in and changes stay in this tab.
 	$: pretend = !$page.data.portal || isExample($me!.id);
 
+	const theirs = kindsFor($me);
+	// The kinds whose table has a place for exec's notes.
+	const noted = ({ kind }: Request) => kind === 'reimbursement' || kind === 'travel';
 	let requests: Request[] = [];
 	let unread: Kind[] = [];
 	let state: 'reading' | 'ready' | 'failed' = 'reading';
@@ -28,7 +31,7 @@
 	async function read() {
 		behind = false;
 		if (pretend) {
-			requests = EXAMPLES;
+			requests = EXAMPLES.filter(one => theirs.includes(one.kind));
 			state = 'ready';
 			return;
 		}
@@ -65,9 +68,10 @@
 	const LISTS: { stage: Stage; title: string; none: string }[] = [
 		{ stage: 'decide', title: 'To decide', none: 'Nothing to decide.' },
 		{ stage: 'pay', title: 'To pay', none: 'Nothing to pay.' },
+		...(theirs.includes('support') ? [{ stage: 'help' as const, title: 'Portal support', none: 'Nobody needs help.' }] : []),
 		{ stage: 'done', title: 'Done', none: 'Nothing here yet.' }
 	];
-	const FILTER = [{ value: 'all', label: 'All requests' }, ...Object.entries(KINDS).map(([value, label]) => ({ value, label }))];
+	const FILTER = [{ value: 'all', label: 'All requests' }, ...theirs.map(value => ({ value, label: KINDS[value] }))];
 	let kind = 'all';
 	$: wanted = requests.filter(request => kind === 'all' || request.kind === kind);
 	// Done grows all year, so it starts with the latest.
@@ -97,7 +101,7 @@
 		let changed: Request | undefined;
 		if (pretend) {
 			const status = statusAfter(request, move, amount);
-			changed = { ...request, status, approved: amount ?? undefined, notes: [request.notes, noteLine(dayKey(new Date()), $me!.name, move.id === 'reopen' ? 'Reopened' : move.id === 'paid' ? 'Marked as paid' : statusLabel(status), note)].filter(Boolean).join('\n') };
+			changed = { ...request, status, approved: amount ?? undefined, notes: !noted(request) ? '' : [request.notes, noteLine(dayKey(new Date()), $me!.name, move.id === 'reopen' ? 'Reopened' : move.id === 'paid' ? 'Marked as paid' : statusLabel(status), note)].filter(Boolean).join('\n') };
 		} else {
 			const response = await fetch('/portal/api/requests/', {
 				method: 'POST', headers: { 'content-type': 'application/json' },
@@ -156,9 +160,9 @@
 						<li class:open={open === request.id}>
 							<button type="button" class="row" aria-expanded={open === request.id} title={open === request.id ? 'Close this request' : 'Open this request'} on:click={() => toggle(request)}>
 								<span class="what"><strong class="p-cut" class:whole={open === request.id && fitsRow(request)}>{request.what || KINDS[request.kind]}</strong><span class="p-cut p-small p-muted">{request.name}</span></span>
-								<span class="kind p-muted p-cut">{KINDS[request.kind]}</span>
+								<span class="kind p-muted p-cut">{list.stage === 'help' ? '' : KINDS[request.kind]}</span>
 								<span class="date p-muted" title="{request.spent ? 'Spent' : 'Sent'} {datedDay(dated(request))}">{shortDay(dated(request))}</span>
-								<span class="status p-cut {tone(request)}">{#if list.stage === 'decide' && request.by}Needed by {shortDay(request.by)}{:else if request.status && request.status !== 'New'}{statusLabel(request.status)}{:else}<span class="narrow p-muted">{KINDS[request.kind]}</span>{/if}</span>
+								<span class="status p-cut {tone(request)}">{#if list.stage === 'decide' && request.by}Needed by {shortDay(request.by)}{:else if request.status && request.status !== 'New'}{statusLabel(request.status)}{:else if list.stage !== 'help'}<span class="narrow p-muted">{KINDS[request.kind]}</span>{/if}</span>
 								<span class="amount p-num">{(request.approved ?? request.amount) === null ? '' : dollars(request.approved ?? request.amount ?? 0)}</span>
 								<i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
 							</button>
@@ -171,7 +175,7 @@
 										{#each linesOf(request) as line}
 											<div><dt>{line.label}</dt><dd>{#if /^https?:\/\/\S+$/.test(line.value)}<a class="p-link" href={line.value} target="_blank" rel="noreferrer">{line.value}</a>{:else}{isDay(line.value) ? datedDay(line.value) : line.value.replace(/^(\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2})$/, (_, from, to) => `${datedDay(from)} to ${datedDay(to)}`)}{/if}</dd></div>
 										{/each}
-										{#if request.files.length}<div><dt>{request.files.length === 1 ? 'Receipt' : 'Receipts'}</dt><dd class="files">{#each request.files as file}<a class="p-link" href={file.url} target="_blank" rel="noreferrer">{file.name}</a>{/each}</dd></div>{/if}
+										{#if request.files.length}<div><dt>{request.kind === 'support' ? 'Screenshot' : 'Receipt'}{request.files.length === 1 ? '' : 's'}</dt><dd class="files">{#each request.files as file}<a class="p-link" href={file.url} target="_blank" rel="noreferrer">{file.name}</a>{/each}</dd></div>{/if}
 										{#if !request.spent}<div class="sent"><dt>Sent</dt><dd>{datedDay(request.sent)}</dd></div>{/if}
 										{#if readableNotes(request.notes)}<div><dt>Exec notes</dt><dd>{readableNotes(request.notes).replace(/^\d{4}-\d{2}-\d{2}(?=, )/gm, date => shortDay(date))}</dd></div>{/if}
 									</dl>
@@ -179,7 +183,7 @@
 										{#if request.kind === 'travel' && list.stage === 'decide'}
 											<label class="p-field money"><span>Amount to approve (USD)</span><input class="p-input" inputmode="decimal" bind:value={approved} /></label>
 										{/if}
-										{#if request.kind !== 'compute'}
+										{#if noted(request)}
 											<label class="p-field note"><span>Note for exec</span><input class="p-input" bind:value={note} maxlength="2000" /></label>
 										{/if}
 										<div class="moves">

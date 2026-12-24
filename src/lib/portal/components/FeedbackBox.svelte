@@ -60,8 +60,8 @@
 				<label class:on={named}><input type="radio" name="as-{about.projectId ?? about.setId ?? about.event?.id}" value={true} bind:group={named} />Include my name</label>
 				<label class:on={!named} title="Your name is not stored anywhere, so you can’t delete it later"><input type="radio" name="as-{about.projectId ?? about.setId ?? about.event?.id}" value={false} bind:group={named} />Anonymous</label>
 			</div>
-			<button type="submit" class="p-btn small primary" class:done={sent} disabled={sent || !words.trim() || (areas.length > 0 && !part)} title={areas.length && !part ? 'Choose what it is about first' : about.projectId ? 'The people on the project and exec read it here' : about.setId ? 'Exec read it here' : 'Everyone who can see the event reads it here'}>
-				{#if sent}<i class="fa-solid fa-check" aria-hidden="true"></i>Sent{:else}{about.projectId ? 'Send to the team' : 'Send feedback'}{/if}
+			<button type="submit" class="p-btn small primary" class:done={sent} disabled={sent || !words.trim() || (areas.length > 0 && !part)} title={areas.length && !part ? 'Choose what it is about first' : about.projectId ? 'Everyone who can open the project reads it here' : about.setId ? 'Everyone who can open the forecast set reads it here' : 'Everyone who can see the event reads it here'}>
+				{#if sent}<i class="fa-solid fa-check" aria-hidden="true"></i>Sent{:else}Send feedback{/if}
 			</button>
 		</div>
 	</form>

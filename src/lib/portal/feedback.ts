@@ -6,16 +6,15 @@ import { ALL_MEMBERS, kindFor, kindOf } from './events.ts';
 import { shortDay } from './format.ts';
 import { EVENT_KINDS, can, isExample, type Database, type Feedback, type Person, type PortalEvent, type Project } from './model.ts';
 import { heartButton } from './hearts.ts';
-import { areaOf, canSeeProject, channelFor, onProject } from './projects.ts';
+import { areaOf, canSeeProject, channelFor } from './projects.ts';
 import { ROUNDS } from './rounds.ts';
 import { TEAM_FORUM } from './updatesChannel.ts';
 
-/** A project's feedback is read by the people on it, exec and whoever signed it; an event's by everyone who can see the event;
- * a set of forecasts' by exec and whoever signed it. */
+/** Feedback is read where it was left, by everyone who can open that project, event or set of forecasts, and by whoever signed it. */
 export function readsFeedback(d: Pick<Database, 'projects' | 'events'>, item: Feedback, person: Person): boolean {
 	if (item.authorId === person.id) return true;
-	if (item.projectId) return can(person.role, 'approvals') || d.projects.some(p => p.id === item.projectId && onProject(p, person.id) && canSeeProject(p, person));
-	if (item.setId) return can(person.role, 'approvals');
+	if (item.projectId) return can(person.role, 'approvals') || d.projects.some(p => p.id === item.projectId && canSeeProject(p, person));
+	if (item.setId) return ROUNDS.some(round => round.id === item.setId) || can(person.role, 'approvals');
 	const event = d.events.find(e => e.id === item.eventId);
 	return canSee(event?.kind === 'meeting' ? 'members' : event?.audience ?? item.audience ?? 'exec', person.role);
 }

@@ -39,12 +39,13 @@ test('without a name, nothing about the writer is kept', () => {
 	assert.equal(leave(all, visitor, { projectId: project.id }, 'Hi', true).feedback[0].authorId, visitor.id);
 });
 
-test('project feedback is read by the people on it, exec and whoever signed it', () => {
+test('project feedback is read by everyone who can open the project', () => {
 	const signed = leave(all, visitor, { projectId: project.id }, 'Signed', true);
 	const both = leave(signed, visitor, { projectId: project.id }, 'Nameless', false);
-	for (const reader of [lead, exec]) assert.deepEqual(reads(both, reader), ['Nameless', 'Signed']);
-	assert.deepEqual(reads(both, visitor), ['Signed']);
-	assert.deepEqual(reads(both, passer), []);
+	for (const reader of [lead, exec, visitor, passer]) assert.deepEqual(reads(both, reader), ['Nameless', 'Signed']);
+	for (const outside of [fellow, member]) assert.deepEqual(reads(both, outside), []);
+	const closed = { ...both, projects: all.projects.map(p => ({ ...p, visibility: 'exec' })) };
+	assert.deepEqual([reads(closed, passer), reads(closed, exec)], [[], ['Nameless', 'Signed']]);
 	assert.equal(leave(all, visitor, { projectId: 'nope' }, 'Hi', true), undefined);
 	assert.equal(leave({ ...all, projects: all.projects.map(p => ({ ...p, visibility: 'exec' })) }, visitor, { projectId: project.id }, 'Hi', true), undefined);
 	assert.equal(leave(all, visitor, { projectId: project.id }, '   ', true), undefined);
@@ -121,11 +122,12 @@ test('Atlas says it only where the team reads it, and has no name for a nameless
 	assert.match(lookUp(d, exec, { kind: 'own' }, { what: 'past_events', name: 'capstone' }, 'https://p', new Date(NOW)), /anonymous: EVENT/);
 });
 
-test('feedback on a set of forecasts: anyone leaves it, exec read it, and it goes to #team-forum', () => {
+test('feedback on a set of forecasts: anyone leaves it and reads it, and it goes to #team-forum', () => {
 	const on = { setId: 'welcome-2027' };
 	const d = leave(leave(all, fellow, on, 'Mine', true), member, on, 'NAMELESS', false);
 	assert.deepEqual(Object.keys(d.feedback[0]).sort(), ['at', 'id', 'setId', 'text']);
-	assert.deepEqual([reads(d, exec), reads(d, fellow), reads(d, member), reads(d, visitor)], [['NAMELESS', 'Mine'], ['Mine'], [], []]);
+	for (const reader of [exec, fellow, member, visitor]) assert.deepEqual(reads(d, reader), ['NAMELESS', 'Mine']);
+	assert.ok(!JSON.stringify(view(d, fellow).feedback).includes(member.id));
 	assert.equal(leave(all, fellow, { setId: 'nope' }, 'Hi', true), undefined);
 	const { channel, about } = postedIn(d.projects, d.feedback[0]);
 	assert.equal(channel.name, 'team-forum');
@@ -133,8 +135,7 @@ test('feedback on a set of forecasts: anyone leaves it, exec read it, and it goe
 	assert.equal(blocks[0].text.text, 'Anonymous feedback on *Welcome to 2027* forecasts');
 	assert.equal(blocks[2].elements[0].url, 'https://p/portal/forum/?tab=forecasts&set=welcome-2027#feedback');
 	const heart = me => ACTIONS.heart({ d, me, uid: ids('n'), now: () => NOW }, `feedback:${d.feedback[0].id}`);
-	assert.equal(typeof heart(member), 'string');
-	assert.equal(typeof heart(exec), 'object');
+	for (const reader of [member, exec]) assert.equal(typeof heart(reader), 'object');
 	const questions = [{ id: 'q-set', round: 'welcome-2027', title: 'Will it?', detail: '', topic: 'AI', closes: '2027-01-15', at: '2026-12-22' }];
 	const ask = (person, scope) => lookUp(narrow(view({ ...d, questions }, person), person, scope), person, scope, { what: 'forum' }, 'https://p', new Date(NOW));
 	assert.match(ask(exec, { kind: 'own' }), /anonymous: NAMELESS/);

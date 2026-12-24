@@ -2,7 +2,7 @@
 // (server/portal/requests.ts). For exec and whoever holds the Operations title.
 import { error, json, type Cookies } from '@sveltejs/kit';
 import { isExample, type Person } from '$lib/portal/model';
-import { KINDS, handlesRequests } from '$lib/portal/requests';
+import { handlesRequests, kindsFor } from '$lib/portal/requests';
 import { Refused } from '$lib/server/portal/act';
 import { configured, sql } from '$lib/server/portal/db';
 import { decide, lastRequests, readRequests, type Decision } from '$lib/server/portal/requests';
@@ -21,8 +21,9 @@ const fresh = { headers: { 'cache-control': 'private, no-store' } };
 
 /** With `?last`, the server's last reading if it has one, marked old. The page then asks again without it. */
 export async function GET({ cookies, url }) {
-	await handler(cookies);
-	return json((url.searchParams.has('last') && lastRequests()) || (await readRequests()), fresh);
+	const theirs = kindsFor(await handler(cookies));
+	const copy = (url.searchParams.has('last') && lastRequests()) || (await readRequests());
+	return json({ ...copy, requests: copy.requests.filter(one => theirs.includes(one.kind)), unread: copy.unread.filter(kind => theirs.includes(kind)) }, fresh);
 }
 
 export async function POST({ cookies, request }) {
@@ -31,7 +32,7 @@ export async function POST({ cookies, request }) {
 	if (raw.length > 10_000) error(413, 'Too long');
 	const body = (() => { try { return JSON.parse(raw) as Partial<Record<keyof Decision, unknown>> | null; } catch { return null; } })();
 	const said = (key: keyof Decision) => String(body?.[key] ?? '');
-	if (!Object.hasOwn(KINDS, said('kind')) || !/^rec\w{14}$/.test(said('id'))) error(400, 'That request could not be found');
+	if (!kindsFor(person).some(kind => kind === said('kind')) || !/^rec\w{14}$/.test(said('id'))) error(400, 'That request could not be found');
 	const asked: Decision = { kind: said('kind') as Decision['kind'], id: said('id'), move: said('move'), seen: said('seen'), note: said('note').slice(0, 2000), approved: said('approved') };
 	try {
 		return json({ request: await decide(person.name, asked) }, fresh);

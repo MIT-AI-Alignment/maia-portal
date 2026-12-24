@@ -1084,7 +1084,7 @@ export const ACTIONS = {
 			const item = d.feedback.find(f => f.id === id);
 			if (!item) return 'This was deleted from the portal.';
 			if (item.authorId === me.id) return 'You wrote this one.';
-			if (!readsFeedback(d, item, me)) return item.setId ? 'Only exec can heart feedback on forecasts.' : item.projectId ? 'Only people on this project in the portal, and exec, can heart its feedback.' : 'You can’t see this event in the portal.';
+			if (!readsFeedback(d, item, me)) return item.eventId ? 'You can’t see this event in the portal.' : 'You can’t see this feedback in the portal.';
 		}
 		if (kind === 'event') {
 			// Calendar events are not in the database: theirs is the calendar's id and the day, "abc@google.com/2026-11-23".
