@@ -35,6 +35,3 @@ export function ownPast(past: OwnPast, here: Set<string> = new Set()): OwnLine[]
 		return [{ what: line.what, term, role: part === 'Attended' ? '' : part, came, days: [...new Set(days)].sort().reverse() }];
 	});
 }
-
-/** Whether it has an entry of its own. Other events they attended are listed together, by term. */
-export const standsAlone = (line: OwnLine) => !!(line.role || line.came || line.days.length > 1) || /\b(workshops?|retreat|hackathon|fellowship|residency)\b/i.test(line.what);
