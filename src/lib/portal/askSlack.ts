@@ -25,8 +25,8 @@ export type Where = { user: string; channel: string; scope: Scope; projects: Pro
 const DAY = 24 * 60 * 60 * 1000;
 /** How far back it looks when no day is given: reading one channel, and looking for words. */
 const BACK = { read: 14, search: 180 };
-/** Pages of 200 messages for each channel, threads opened in one look-up, and the time it may take. */
-const LIMIT = { pages: 6, threads: 40, time: 25_000 };
+/** Pages of 200 messages for each channel, threads asked Slack for in one look-up, and the time it may take. */
+const LIMIT = { pages: 6, threads: 150, time: 25_000 };
 /** Threads started up to two weeks before the first day are read too, for replies written since. In seconds. */
 const EARLIER = 14 * 24 * 60 * 60;
 /** What one answer holds: characters in all, in one message, and messages found by words. */
@@ -79,34 +79,57 @@ const starts = (day: string) => Date.parse(`${day}T00:00:00-04:00`) / 1000;
 const ends = (day: string) => Date.parse(`${day}T23:59:59-05:00`) / 1000;
 const isDay = (day: string | undefined): day is string => !!day && /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(day));
 
-type Read = { room: Room; messages: Message[]; short: boolean; failed: boolean; unopened: number };
-/** One channel between two days, oldest first, each thread under the message that started it. */
-async function history(call: Call, room: Room, from: string, to: string, left: { threads: number; until: number }): Promise<Read> {
-	const read: Read = { room, messages: [], short: false, failed: false, unopened: 0 };
-	const inDays = (message: Message) => { const day = dayKey(new Date(Number(message.ts) * 1000)); return day >= from && day <= to; };
-	const says = (message: Message) => !!message.text?.trim() && !/^(channel|group)_/.test(message.subtype ?? '');
-	const top: Message[] = [];
+/** Replies already read, by channel and thread, for as long as the thread has no newer one. Whoever is answered from
+ * them, the channel has been checked first (`readable`). */
+const kept = new Map<string, { latest: string; replies: Message[] }>();
+const KEPT = 3000;
+
+type Read = { room: Room; top: Message[]; messages: Message[]; short: boolean; failed: boolean; unopened: number };
+/** The messages of one channel between two days, newest first and without replies. */
+async function history(call: Call, room: Room, from: string, to: string, until: number): Promise<Read> {
+	const read: Read = { room, top: [], messages: [], short: false, failed: false, unopened: 0 };
 	let cursor: string | undefined;
 	for (let page = 0; ; page++) {
-		if (page === LIMIT.pages || Date.now() > left.until) { read.short = true; break; }
+		if (page === LIMIT.pages || Date.now() > until) { read.short = true; break; }
 		const got = await call('conversations.history', { channel: room.id, oldest: String(starts(from) - EARLIER), latest: String(ends(to)), inclusive: 'true', limit: '200', ...(cursor ? { cursor } : {}) }).catch(failed);
 		if (!got.ok) { console.error('Atlas could not read a channel', got.error); read.failed = true; break; }
-		top.push(...(got.messages ?? []));
+		read.top.push(...(got.messages ?? []));
 		cursor = got.response_metadata?.next_cursor;
 		if (!cursor) break;
 	}
-	// Newest first, as Slack gives them, so the threads left unopened are the oldest.
-	const replies = new Map<string, Message[]>();
-	const threads = top.filter(message => message.reply_count && Number(message.latest_reply ?? message.ts) >= starts(from));
-	for (let at = 0; at < threads.length; at += 5) await Promise.all(threads.slice(at, at + 5).map(async thread => {
-		if (left.threads <= 0 || Date.now() > left.until) { read.unopened += 1; return; }
-		left.threads -= 1;
-		const got = await call('conversations.replies', { channel: room.id, ts: thread.ts, limit: '200' }).catch(failed);
-		if (!got.ok) read.unopened += 1;
-		replies.set(thread.ts, (got.messages ?? []).filter(message => message.ts !== thread.ts));
-	}));
-	read.messages = top.reverse().flatMap(message => [message, ...(replies.get(message.ts) ?? [])]).filter(message => says(message) && inDays(message));
 	return read;
+}
+
+/** Puts the replies under the messages they answer, in every channel read. The newest threads of all are opened first,
+ * and when Slack asks for a pause no more are, so that Atlas can still read the threads it is asked in. */
+async function openThreads(call: Call, reads: Read[], from: string, to: string, until: number) {
+	const inDays = (message: Message) => { const day = dayKey(new Date(Number(message.ts) * 1000)); return day >= from && day <= to; };
+	const says = (message: Message) => !!message.text?.trim() && !/^(channel|group)_/.test(message.subtype ?? '');
+	const last = (thread: Message) => thread.latest_reply ?? thread.ts;
+	const queue = reads.flatMap(read => read.top.filter(message => message.reply_count && Number(last(message)) >= starts(from)).map(thread => ({ read, thread, key: `${read.room.id}/${thread.ts}` })))
+		.sort((a, b) => Number(last(b.thread)) - Number(last(a.thread)));
+	const replies = new Map<string, Message[]>();
+	let left = LIMIT.threads;
+	await Promise.all(Array.from({ length: 10 }, async () => {
+		for (let one = queue.shift(); one; one = queue.shift()) {
+			const { read, thread, key } = one, had = kept.get(key);
+			if (had && had.latest === last(thread)) { replies.set(key, had.replies); continue; }
+			if (left <= 0 || Date.now() > until) { read.unopened += 1; continue; }
+			left -= 1;
+			const got = await call('conversations.replies', { channel: read.room.id, ts: thread.ts, limit: '200' }).catch(failed);
+			if (!got.ok) {
+				if (got.error === 'ratelimited') left = 0;
+				else console.error('Atlas could not read a thread', got.error);
+				read.unopened += 1;
+				continue;
+			}
+			const said = (got.messages ?? []).filter(message => message.ts !== thread.ts);
+			replies.set(key, said);
+			if (kept.size >= KEPT) kept.delete(kept.keys().next().value!);
+			kept.set(key, { latest: last(thread), replies: said });
+		}
+	}));
+	for (const read of reads) read.messages = [...read.top].reverse().flatMap(message => [message, ...(replies.get(`${read.room.id}/${message.ts}`) ?? [])]).filter(message => says(message) && inDays(message));
 }
 
 const time = (ts: string) => new Date(Number(ts) * 1000).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -128,10 +151,11 @@ export async function readSlack(call: Call, asked: SlackAsked, where: Where): Pr
 	const from = isDay(asked.from) ? asked.from : dayKey(new Date(Math.min(Date.parse(`${to}T12:00:00Z`), where.now.getTime()) - (words.length ? BACK.search : BACK.read) * DAY));
 	if (from > to) return 'The first day is after the last one. Ask again with the two the right way round.';
 
-	const left = { threads: LIMIT.threads, until: Date.now() + LIMIT.time };
+	const until = Date.now() + LIMIT.time;
 	const reads: Read[] = [];
 	const queue = [...chosen];
-	await Promise.all(Array.from({ length: 4 }, async () => { for (let room = queue.shift(); room; room = queue.shift()) reads.push(await history(call, room, from, to, left)); }));
+	await Promise.all(Array.from({ length: 4 }, async () => { for (let room = queue.shift(); room; room = queue.shift()) reads.push(await history(call, room, from, to, until)); }));
+	await openThreads(call, reads, from, to, until);
 
 	const known = new Map<string, Promise<string>>();
 	const nameOf = (user: string) => { if (!known.has(user)) known.set(user, user === where.atlas ? Promise.resolve('Atlas') : where.nameOf(user)); return known.get(user)!; };
@@ -143,10 +167,10 @@ export async function readSlack(call: Call, asked: SlackAsked, where: Where): Pr
 	const missing = [
 		...reads.filter(read => read.failed).map(read => `#${read.room.name} could not be read just now.`),
 		...reads.filter(read => read.short).map(read => `#${read.room.name} has more, older messages in this period than were read.`),
-		...(reads.some(read => read.unopened) ? [`${reads.reduce((n, read) => n + read.unopened, 0)} older threads were not opened.`] : [])
+		...(reads.some(read => read.unopened) ? [`${reads.reduce((n, read) => n + read.unopened, 0)} older threads were not opened, so a reply in one can be missed.`] : [])
 	];
 	const period = `${from} to ${to}`;
-	const note = `${missing.length ? ` Not everything was read: ${missing.join(' ')} Say so if it matters, or ask for fewer days.` : ''} Direct messages are never read.`;
+	const note = `${missing.length ? ` Not everything was read: ${missing.join(' ')} Say so if it matters, or look again in one channel or a shorter, earlier period.` : ''} Direct messages are never read.`;
 
 	if (words.length) {
 		const found = (await Promise.all(reads.flatMap(read => read.messages.map(async message => ({ room: read.room, message, ...(await said(message)) })))))
