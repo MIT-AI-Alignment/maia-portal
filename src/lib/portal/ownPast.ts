@@ -21,6 +21,10 @@ const ELSEWHERE = /^(AISF|Membership|MAIA|(MAIA )?Organizing)$|\bIntro\b.*\bFell
 // A role, how much of it they came to, or both: "Attended", "Fellow, 6 sessions", "Attended 5 of 8 sessions". Applying, being accepted or confirmed is not having come.
 const CAME = /^(Attended|Fellow|Facilitator|Organizer|Speaker)\b(?:, | )?(.*)$/;
 
+/** What may be sent to the person themselves: only the lines the page can list. Applying, being accepted or turned down
+ * stays on the server, so a decision never reaches someone before its email does. */
+export const forThem = <T extends OwnPast>(past: T): T => ({ ...past, lines: past.lines.filter(line => CAME.test(line.note ?? '') && !ELSEWHERE.test(line.what)) });
+
 /** What they were at or ran, in the order the lines come. `here` names what the portal itself shows, as "term|name" in lower case. */
 export function ownPast(past: OwnPast, here: Set<string> = new Set()): OwnLine[] {
 	return past.lines.flatMap(line => {

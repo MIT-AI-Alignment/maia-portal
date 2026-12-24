@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { longTerm, ownPast, standsAlone } from '../src/lib/portal/ownPast.ts';
+import { forThem, longTerm, ownPast, standsAlone } from '../src/lib/portal/ownPast.ts';
 import { pastLines } from '../src/lib/portal/applicantPast.ts';
 import { rank } from '../src/lib/portal/history.ts';
 
@@ -39,4 +39,18 @@ test('workshops, retreats and anything they ran stand alone; a talk or social go
 test('terms are named and ordered as on the page', () => {
 	assert.deepEqual(['IAP26', 'SP26', 'SU26', 'FA26', ''].map(longTerm), ['Winter 2026', 'Spring 2026', 'Summer 2026', 'Fall 2026', '']);
 	assert.ok(rank('Winter 2026') < rank('Spring 2026') && rank('Fall 2025') < rank('Winter 2026'));
+});
+
+test('no application or decision is sent to the person, and the page lists the same without it', () => {
+	const past = { whole: true, days: [], lines: [
+		{ what: 'Membership', when: 'SP27', note: 'Accepted' },
+		{ what: 'Membership', when: 'FA26', note: 'Not accepted' },
+		{ what: 'Membership', when: 'FA26', note: 'Member' },
+		{ what: 'Technical workshop', when: 'FA26', note: 'Accepted' },
+		{ what: 'Technical workshop', when: 'SP26', note: 'Attended' }
+	] };
+	const sent = forThem(past);
+	assert.deepEqual(sent.lines, [{ what: 'Technical workshop', when: 'SP26', note: 'Attended' }]);
+	assert.equal(sent.whole, true);
+	assert.deepEqual(ownPast(sent), ownPast(past));
 });
