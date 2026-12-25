@@ -3,7 +3,7 @@
 	// when opened. It covers the old bases from before MAIA IDs and the exec mailbox.
 	import type { Person } from '../model';
 	import { db } from '../store';
-	import { fullHistory, type HistoryRow } from '../fullHistory';
+	import { PARTS, fullHistory, type HistoryRow } from '../fullHistory';
 	import { rank } from '../applicantHistory';
 	import { rolesByTerm, roleTermsShown } from '../history';
 	import HistoryTerms from './HistoryTerms.svelte';
@@ -40,7 +40,7 @@
 	{#if open}
 		{#if state === 'loading'}<p class="p-small p-muted" role="status">Loading history</p>
 		{:else if state === 'failed'}<p class="p-small p-bad" role="alert">Their history could not be read. <button type="button" class="p-link" on:click={load}>Try again</button></p>
-		{:else if terms.length}<div class="terms"><HistoryTerms {terms} {roles} /></div>
+		{:else if terms.length}<div class="terms"><HistoryTerms {terms} {roles} parts={PARTS} /></div>
 		{:else}<p class="p-small p-muted">Nothing on record.</p>{/if}
 	{/if}
 </div>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fullHistory, fullLines } from '../src/lib/portal/fullHistory.ts';
+import { PARTS, fullHistory, fullLines } from '../src/lib/portal/fullHistory.ts';
 
 const none = { people: [], register: [], forms: [], projects: [], events: [], checkins: {} };
 const rows = [
@@ -19,14 +19,33 @@ const rows = [
 	{ kind: 'Other', program: 'Office access', term: 'FA25', date: '2025-12-15', detail: 'CIC office access application; decision Yes' }
 ];
 
-test('terms are newest first, a dated row is in the term of its day, and roles come before programs, events and requests', () => {
-	const terms = fullHistory(none, 'x', rows).map(term => [term.when, term.lines.map(line => [line.what, line.note, line.more].filter(Boolean).join(' | '))]);
+test('terms are newest first, a dated row is in the term of its day and a role in its own, and programs come before events and applications', () => {
+	const terms = fullHistory(none, 'x', rows).map(term => [term.when, term.lines.map(line => [PARTS[line.group], line.what, line.note, line.more].filter(Boolean).join(' | '))]);
 	assert.deepEqual(terms, [
-		['FA26', ['Organizing | Organizer, exec | Website: AISF pages, AISF co-lead', 'AISF | Facilitator', 'Workshop 2 (Nov 13-15) | Confirmed', 'Organizer Coworking | Attended', 'Fall Organizer Kickoff | Attended']],
-		['SP26', ['Organizing | Organizer', 'Workshops | Withdrew', 'Compute Request | No decision recorded']],
-		['IAP26', ['Safety Team Talk | RSVP']],
-		['FA25', ['AISF | Fellow, 7 sessions', 'Membership | Accepted', 'Office Access | Approved']]
+		['SP27', ['Projects | Organizing | Exec']],
+		['FA26', ['Programs | AISF | Facilitator', 'Projects | Organizing | Organizer | Website: AISF pages, AISF co-lead', 'Events | Workshop 2 (Nov 13-15) | Confirmed', 'Events | Organizer Coworking | Attended', 'Events | Fall Organizer Kickoff | Attended']],
+		['SP26', ['Projects | Organizing | Organizer', 'Applications | Workshops | Withdrew', 'Applications | Compute Request | No decision recorded']],
+		['IAP26', ['Events | Safety Team Talk | RSVP']],
+		['FA25', ['Programs | AISF | Fellow, 7 sessions', 'Applications | Membership | Accepted', 'Applications | Office Access | Approved']]
 	]);
+});
+
+test('a role the portal shows beside the term is not listed again, only its teams', () => {
+	const d = { ...none, cohorts: [], people: [{ id: 'x', name: 'Ana Example', role: 'exec', terms: { exec: ['Spring 2027'], organizer: ['Fall 2026', 'Spring 2026'] } }] };
+	const lines = fullHistory(d, 'x', rows).flatMap(term => term.lines.filter(line => line.what === 'Organizing').map(line => [term.when, line.note, line.more]));
+	assert.deepEqual(lines, [['FA26', 'Website: AISF pages, AISF co-lead', undefined]]);
+});
+
+test('an RSVP sent in the summer goes with the fall event it was for, and gives way to having come', () => {
+	const summer = { kind: 'RSVP', program: 'Organizer Retreat', term: 'SU26', date: '2026-06-23' }, came = { kind: 'Attended', program: 'Organizer Retreat', term: 'FA26', date: '2026-09-18' };
+	assert.deepEqual(fullLines([summer, came]).map(line => [line.when, line.note]), [['FA26', 'Attended']]);
+	assert.deepEqual(fullLines([summer]).map(line => [line.when, line.note]), [['FA26', 'RSVP']]);
+	assert.deepEqual(fullLines([{ ...summer, program: 'Event: Something Else' }]).map(line => line.when), ['SU26']);
+});
+
+test('a summer someone facilitated, which only the portal has, is listed once', () => {
+	const d = { ...none, cohorts: [], people: [{ id: 'x', name: 'Ana Example', role: 'organizer', history: [{ what: 'AISF facilitator', when: 'Summer 2026' }, { what: 'AISF facilitator', when: 'Fall 2026' }] }] };
+	assert.deepEqual(fullHistory(d, 'x', rows).flatMap(term => term.lines.filter(line => line.what === 'AISF').map(line => [term.when, line.note])), [['FA26', 'Facilitator'], ['SU26', 'Facilitator'], ['FA25', 'Fellow, 7 sessions']]);
 });
 
 test('each thing is said once: coming replaces the RSVP, a decision the application', () => {
@@ -34,7 +53,7 @@ test('each thing is said once: coming replaces the RSVP, a decision the applicat
 		{ kind: 'RSVP', program: 'Event: Hackathon', term: 'FA26' }, { kind: 'Attended', program: 'Event: Hackathon', term: 'FA26' },
 		{ kind: 'Applied', program: 'Membership', term: 'SP26', date: '2026-05-13' }, { kind: 'Not accepted', program: 'Membership', term: 'SP26', date: '2026-05-18' }
 	]);
-	assert.deepEqual(lines.map(line => [line.what, line.when, line.note]), [['Membership', 'SP26', 'Not accepted'], ['Hackathon', 'FA26', 'Attended']]);
+	assert.deepEqual(lines.map(line => [line.what, line.when, line.note]), [['Hackathon', 'FA26', 'Attended'], ['Membership', 'SP26', 'Not accepted']]);
 });
 
 test('requests and role changes read plainly, with nobody named', () => {
@@ -50,6 +69,6 @@ test('requests and role changes read plainly, with nobody named', () => {
 
 test('projects are listed by term, with their hours from Spring 2027 on', () => {
 	const log = [['2026-10-01', 3], ['2027-02-10', 4], ['2027-03-01', 1.5]].map(([date, hours]) => ({ id: date, authorId: 'x', date, at: date, hours, text: 'Work' }));
-	const d = { ...none, people: [{ id: 'x', name: 'Ana Example', role: 'organizer' }], projects: [{ id: 'p', name: 'Website', status: 'active', createdAt: '2026-09-01', inactiveIds: [], leadIds: ['x'], contributorIds: [], log }] };
+	const d = { ...none, people: [{ id: 'x', name: 'Ana Example', role: 'organizer' }], cohorts: [], projects: [{ id: 'p', name: 'Website', status: 'active', createdAt: '2026-09-01', inactiveIds: [], leadIds: ['x'], contributorIds: [], log }] };
 	assert.deepEqual(fullHistory(d, 'x', []).flatMap(term => term.lines.map(line => [term.when, line.what, line.note])), [['SP27', 'Website', 'Lead, 5.5 h'], ['FA26', 'Website', 'Lead']]);
 });

@@ -99,7 +99,7 @@ export function ownProjects(d: Pick<Database, 'projects'>, person: Person): (Pro
 	return d.projects.filter(project => (project.status === 'active' || project.status === 'closed') && isTeam(project)).flatMap(project => {
 		const log = project.log.filter(entry => entry.authorId === person.id && !entry.hidden && !entry.id.startsWith('auto:')).sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at));
 		const on = onProject(project, person.id);
-		const part = on ? placeLine(project, person.id) : log.length ? 'Earlier contributor' : '';
+		const part = on ? placeLine(project, person.id) : log.length ? 'Contributor' : '';
 		if (!part) return [];
 		const live = project.status === 'active' && on;
 		const worked = log.filter(entry => !entry.status).map(entry => termOf(entry.date)).filter(Boolean);
@@ -109,7 +109,8 @@ export function ownProjects(d: Pick<Database, 'projects'>, person: Person): (Pro
 			id: project.id, name: project.name, icon: project.icon, live: live && !n, term,
 			// Joining and leaving, which have no term of their own to stand in, go with the newest.
 			log: log.filter(entry => { const when = termOf(entry.date); return when === term || (!n && !terms.includes(when)); }),
-			place: `${part}${project.inactiveIds.includes(person.id) ? ', inactive' : ''}${project.status === 'closed' ? ', archived' : ''}`
+			// What they were on it. Whether they, or it, are still active is for the project's page: this is a history (David, 25 Dec 2026).
+			place: part
 		}));
 	}).sort((a, b) => hours(b.log) - hours(a.log) || a.name.localeCompare(b.name));
 }

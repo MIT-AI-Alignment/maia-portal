@@ -4,20 +4,34 @@
 import { applicantHistory } from './applicantHistory.ts';
 import { programName, status, termCode, whichSessions, KINDS, type PastLine } from './applicantPast.ts';
 import { hours } from './activity.ts';
-import { hoursShown, ownProjects, shortTerm } from './history.ts';
+import { hoursShown, ownProjects, rolesByTerm, shortTerm } from './history.ts';
 import { MEMBER_MEETINGS } from './meetings.ts';
 import type { Database } from './model.ts';
+import { PAST_EVENTS } from './pastEvents.ts';
 
 export type HistoryRow = { kind: string; program?: string; term?: string; date?: string; detail?: string; weeks?: string };
 /** `more` is said under the name: the teams an organizer was on, the book someone asked for. */
 type Line = PastLine & { more?: string; group: number };
 
-/** Roles first, then programs, projects, events and requests. */
-const ROLE = 0, PROGRAM = 1, PROJECT = 2, EVENT = 3, REQUEST = 4;
+/** The parts a term is set out in, in this order. */
+export const PARTS = ['Programs', 'Projects', 'Events', 'Applications'];
+const PROGRAM = 0, PROJECT = 1, EVENT = 2, APPLICATION = 3;
+const ASKED = ['Applied', 'Waitlisted', 'Not accepted', 'Withdrew', 'Other'];
 function groupOf(row: HistoryRow) {
-	if (['Role', 'Organized', 'Facilitated'].includes(row.kind)) return ROLE;
-	if (/^Event:|^Organizer (?!Hermes)|\bRetreat\b/.test(row.program ?? '')) return EVENT;
-	return row.kind === 'Other' ? REQUEST : PROGRAM;
+	const program = row.program ?? '';
+	// The teams an organizer was on.
+	if (program === 'Organizing') return PROJECT;
+	if (/^Event:|^Organizer (?!Hermes)|\bRetreat\b/.test(program)) return EVENT;
+	if (ASKED.includes(row.kind) || (program === 'Membership' && row.kind !== 'Role')) return APPLICATION;
+	return /^Workshop:/.test(program) ? EVENT : PROGRAM;
+}
+
+/** The day a row is about. An RSVP is dated when it was sent, which can be a term before the event: it goes with the next one held. */
+function dayOf(row: HistoryRow): string {
+	if (row.kind !== 'RSVP' || !row.date) return row.date ?? '';
+	const sent = row.date, name = programName(row.program ?? '');
+	const until = new Date(Date.parse(sent) + 120 * 86_400_000).toISOString().slice(0, 10);
+	return PAST_EVENTS.filter(event => event.title === name && (event.to ?? event.from) >= sent && event.from <= until).map(event => event.from).sort()[0] ?? sent;
 }
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -51,11 +65,12 @@ function said(row: HistoryRow): { note?: string; more?: string } {
 const WEAK = ['RSVP', 'Applied', 'Confirmed'];
 const strength = (kind: string) => (KINDS.includes(kind) ? KINDS.indexOf(kind) : KINDS.length);
 
-/** The rows as lines, one for each thing in a term. A dated row goes in the term of its day. */
+/** The rows as lines, one for each thing in a term. A dated row goes in the term of its day, and a role in the term it was held. */
 export function fullLines(rows: HistoryRow[]): Line[] {
 	const things = new Map<string, HistoryRow[]>();
-	for (const row of rows) {
-		const term = row.date ? termCode(row.date) : row.term ?? '';
+	for (const given of rows) {
+		const row = { ...given, date: dayOf(given) };
+		const term = (row.kind === 'Role' && row.term) || (row.date ? termCode(row.date) : row.term ?? '');
 		const key = `${programName(row.program ?? '', term) || row.kind}|${term}`;
 		things.set(key, [...(things.get(key) ?? []), row]);
 	}
@@ -85,9 +100,13 @@ function projectLines(d: Pick<Database, 'people' | 'projects'>, personId: string
 }
 
 /** Their terms, newest first, with their projects and this term's attendance and check-ins added from the portal. */
-export function fullHistory(d: Parameters<typeof applicantHistory>[0], personId: string, rows: HistoryRow[], now = new Date()): { when: string; lines: PastLine[] }[] {
+export function fullHistory(d: Parameters<typeof applicantHistory>[0], personId: string, rows: HistoryRow[], now = new Date()): { when: string; lines: (PastLine & { group: number })[] }[] {
 	const programs = new Set((d.projects as Database['projects']).filter(project => project.tool === 'activity').map(project => project.name));
-	const group = (line: PastLine) => (line as Partial<Line>).group ?? (line.what === 'AISF' ? ROLE : programs.has(line.what) ? PROGRAM : EVENT);
-	return applicantHistory(d, personId, [...fullLines(rows), ...projectLines(d, personId)], now)
-		.map(term => ({ ...term, lines: term.lines.filter(line => !MEMBER_MEETINGS.test(line.what)).sort((a, b) => group(a) - group(b)) })).filter(term => term.lines.length);
+	const group = (line: PastLine) => (line as Partial<Line>).group ?? (line.what === 'AISF' || programs.has(line.what) ? PROGRAM : EVENT);
+	const person = d.people.find(one => one.id === personId);
+	const roles = person ? rolesByTerm(d as Database, person) : {};
+	// The role held in a term stands beside the term, so Organizing is listed only for the teams, or where the role is not said there.
+	const lines = fullLines(rows).flatMap(line => (line.what !== 'Organizing' || line.note !== roles[line.when] ? [line] : line.more ? [{ ...line, note: line.more, more: undefined }] : []));
+	return applicantHistory(d, personId, [...lines, ...projectLines(d, personId)], now)
+		.map(term => ({ ...term, lines: term.lines.filter(line => !MEMBER_MEETINGS.test(line.what)).map(line => ({ ...line, group: group(line) })).sort((a, b) => a.group - b.group) })).filter(term => term.lines.length);
 }

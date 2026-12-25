@@ -45,6 +45,11 @@ export function applicantHistory(d: Pick<Database, 'people' | 'register' | 'form
 			if (!held) lines.unshift(line);
 			else if (came && !/Facilitator/.test(held.note ?? '')) Object.assign(held, { note, more });
 		}
+		// Facilitating is on the portal's roster for terms MAIA People has no row for, such as summer 2026.
+		for (const item of person.history ?? []) {
+			const line = { what: 'AISF', when: shortTerm(item.when ?? ''), note: 'Facilitator' };
+			if (item.what === 'AISF facilitator' && item.when && !lines.some(other => same(other, line))) lines.push(line);
+		}
 		// Programs that take attendance at their own events, such as a reading group: how many they came to of those
 		// where anyone was checked in.
 		const taken = d.events.filter(event => event.start <= now.toISOString() && event.source !== 'aisf' && d.checkins[event.id]?.length);

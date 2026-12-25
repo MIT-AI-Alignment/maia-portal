@@ -1,4 +1,4 @@
-import { localDate, type CalendarEvent } from './events';
+import { localDate, type CalendarEvent } from './events.ts';
 
 export const ORIENTATION_2026_RSVP_EVENTS: { name: string; href: string; note: string; calendarId?: string }[] = [
  {
