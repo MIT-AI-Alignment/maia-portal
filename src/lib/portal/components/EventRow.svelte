@@ -62,7 +62,7 @@
 	$: start = time(event.start);
 	$: hours = event.source === 'updates' ? 'by midnight' : start ? start + (event.end ? '–' + time(event.end) : '') : 'All day';
 	$: details = [
-		entry?.to ? datesOf(entry) : lead === 'date' ? `${event.weekly ? 'Every ' : ''}${day(event.start).split(',')[0]} ${hours}` : event.end && start ? `until ${time(event.end)}` : '',
+		entry?.to && !entry.several ? datesOf(entry) : lead === 'date' ? `${event.weekly ? 'Every ' : ''}${day(event.start).split(',')[0]} ${hours}` : event.end && start ? `until ${time(event.end)}` : '',
 		placeName(event.location) || places,
 		event.audience !== 'everyone' && event.source !== 'aisf' ? AUDIENCE_LABEL[event.audience] : ''
 	].filter(Boolean);

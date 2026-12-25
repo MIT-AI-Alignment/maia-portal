@@ -32,10 +32,31 @@ export type PastEntry = {
 	calendarId?: string;
 	/** Not on any calendar, so Past lists it from here. */
 	unlisted?: boolean;
+	/** Several events in one line, such as a term's workshops, whose photos share a folder and do not say which one they are
+	 * from. Each keeps its own dates in someone's history, and the photos are shown with one of them. */
+	several?: boolean;
 };
 
 export const PAST_EVENTS: PastEntry[] = [
-	{ id: 'retreat-sp26', names: /\bretreat\b/i, title: 'Organizer Retreat', from: '2026-02-06', to: '2026-02-08', organizers: true, unlisted: true },
+	{ id: 'picnic-2023', names: /\bpicnic\b/i, title: 'Picnic', from: '2023-04-16', folder: 'Picnic 4/16/23', shots: ['IMG_5094.jpg'], unlisted: true },
+	{ id: 'summer-outing-2023', names: /\bouting\b/i, title: 'Summer Outing', from: '2023-06-19', folder: 'Summer Outing 6/19/23', shots: ['Summer Outing 3.jpg', 'Summer Outing 1.jpg', 'Summer Outing 5.jpg'], unlisted: true },
+	{ id: 'board-games-2023', names: /\bboard games?\b/i, title: 'Board Game Social', from: '2023-12-03', folder: 'Board Game Social 12/3/23', shots: ['IMG_1368.jpg'], unlisted: true },
+	{ id: 'sipb-debate-2025', names: /\bdebate\b/i, title: 'SIPB AI Debate', from: '2025-01-21', folder: 'SIPB AI Debate 1/21/25', shots: ['PXL_20250122_020450104.jpg'], unlisted: true },
+	{ id: 'caip-2025', names: /\bCAIP\b|\bcongressional exhibition\b/i, title: 'CAIP DC Trip', from: '2025-02-23', to: '2025-02-24', place: 'Washington, DC', folder: 'CAIP DC Trip', shots: ['PXL_20250224_185835809.jpg', 'PXL_20250224_185847566.jpg', 'IMG_4404.jpeg', 'PXL_20250224_185915491.jpg', 'IMG_9115.JPG'], unlisted: true },
+	{ id: 'workshops-sp25', names: /\bworkshops?\b/i, title: 'Spring Workshops', from: '2025-03-28', to: '2025-04-13', place: 'Essex Woods', folder: 'AISST x MAIA Workshops Spring 2025', shots: ['workshop-group.jpg', 'speaker-session.jpg', 'workshop-discussion.jpg', 'campfire.jpg', 'nature.jpg'], several: true },
+	{ id: 'board-games-2025', names: /\bboard games?\b/i, title: 'Board Game Social', from: '2025-10-01', folder: 'Member Socials Fall 2025', shots: ['Board Games 10/1 IMG_3807.jpg'], unlisted: true },
+	{ id: 'ice-cream-2025', names: /\bice cream\b/i, title: 'Ice Cream Social', from: '2025-10-10', folder: 'Member Socials Fall 2025', shots: ['Ice Cream 10/10 IMG_3908.jpg'], unlisted: true },
+	{ id: 'workshops-fa25', names: /\bworkshops?\b/i, title: 'Fall Workshops', from: '2025-11-07', to: '2025-11-16', place: 'Essex Woods', folder: 'AISST x MAIA Workshops Fall 2025', shots: ['2025workshop.JPG'], several: true },
+	{ id: 'retreat-sp26', names: /\bretreat\b/i, title: 'Organizer Retreat', from: '2026-02-06', to: '2026-02-08', folder: 'Organizer Retreat Feb 2026', shots: ['IMG_0166.jpg', 'IMG_0171.jpg', 'Retreat 2026-02-06 1.jpg', 'IMG_0158.jpg', '20260206_232117.jpg'], organizers: true, unlisted: true },
+	{ id: 'bostrom-2026', names: /\bbostrom\b/i, title: 'Nick Bostrom and Max Tegmark', from: '2026-02-12', folder: 'Nick Bostrom Talk 2/12', shots: ['PXL_20260212_222822612.jpg', 'PXL_20260212_215536816.jpg', 'PXL_20260212_222849316.jpg'], calendarId: '5lq1ffguo8nlpvv6vfn4a1nn44' },
+	{ id: 'tabling-2026', names: /\btabling\b/i, title: 'Tabling in Lobby 10', from: '2026-02-18', folder: 'AISF Tabling 2/18', shots: ['20260218_125135.jpg', 'IMG_1803.jpg'], calendarId: 'f5lhnv8of6pgjn7vqria8psllc' },
+	// Its folder holds videos only. A member meeting in April had Tegmark too, under another name.
+	{ id: 'tegmark-2026', names: /^(talk with )?max tegmark( talk)?$/i, title: 'Max Tegmark', from: '2026-02-19', folder: 'Max Tegmark Talk 2/19', calendarId: '4gkbk3ftq8peoqse7jio33eaa9' },
+	{ id: 'transluce-2026', names: /\btransluce\b/i, title: 'Transluce Party', from: '2026-02-27', folder: 'Transluce Party 2/27', shots: ['IMG_5284.jpg'], unlisted: true },
+	{ id: 'cpw-bagels-2026', names: /\bbagels\b/i, title: 'Bagels on Kresge', from: '2026-04-16', folder: 'CPW 2026', shots: ['IMG_0328.jpg'], calendarId: 'up63jilcdd95uijsr8omes9v9k' },
+	{ id: 'cpw-bon-me-2026', names: /\bbon me\b/i, title: 'Bon Me Food Truck at CPW', from: '2026-04-17', folder: 'CPW 2026', shots: ['PXL_20260417_203552880.jpg', 'PXL_20260417_203609486.jpg', 'PXL_20260417_203527675.jpg'], calendarId: '10npmtes54dj298dqlmks4f49k' },
+	{ id: 'cpw-midway-2026', names: /\bmidway\b/i, title: 'CPW Midway', from: '2026-04-18', folder: 'CPW 2026', shots: ['IMG_2417.jpg', 'PXL_20260418_171643663.jpg', 'IMG_2410.jpg'], calendarId: 'ihbf247eorb6sscc2g5lmfiqsc' },
+	{ id: 'bobu-2026', names: /\bbobu\b/i, title: 'Andreea Bobu', from: '2026-04-22', folder: 'Andreea Bobu Talk 4/22', shots: ['PXL_20260422_220929247.jpg', 'PXL_20260422_220927069.jpg'], calendarId: 'maia-archive-2f07819f618e0d9abb5e3cb65b650ad3' },
 	{ id: 'summer-workshop-2026', names: /\bworkshop\b/i, title: 'Summer Workshop', from: '2026-08-28', to: '2026-08-30', place: 'Essex Woods', folder: 'AISST x MAIA Workshop 8/28', shots: ['0fe4faed-f511-4f58-bb40-12cef6fe87ed.jpg', 'P1013233.JPG', 'IMG_6243.jpg', '9ce10080-e83c-4f45-becb-157cf4456de3.jpg', 'IMG_6134.jpg'], calendarId: 'maia-archive-ca2869a6e8b429f9d52e4757a70b52dd' },
 	{ id: 'orientation-2026', names: /^orientation\b/i, title: 'Orientation 2026', from: '2026-09-02', to: '2026-09-08', folder: 'Orientation 2026' },
 	{ id: 'midway-2026', names: /\bmidway\b|^club fair\b/i, title: 'Midway', from: '2026-09-04', part: 'orientation-2026', folder: 'Midway 9/4', shots: ['IMG_4433.HEIC', 'IMG_4423.HEIC', 'IMG_5056.HEIC', 'IMG_4466.HEIC', 'IMG_4441.HEIC'], calendarId: '2imhqm5t4ptse1lu2r1t0q423p' },
@@ -54,10 +75,10 @@ export const PAST_EVENTS: PastEntry[] = [
 	{ id: 'workshop-1-fa26', names: /\bworkshop 1\b/i, title: 'Workshop 1', from: '2026-11-06', to: '2026-11-08', unlisted: true },
 	{ id: 'carson-2026', names: /\bbrad carson\b/i, title: 'Brad Carson', from: '2026-11-12', folder: 'Brad Carson 2026-11-12', shots: ['IMG_6617.jpg', 'IMG_6622.jpg'] },
 	{ id: 'cbai-mixer-2026', names: /\bcbai\b/i, title: 'MAIA x CBAI Mixer', from: '2026-11-12', folder: 'MAIA x CBAI Mixer 11/12/26', shots: ['IMG_7265.JPG', 'IMG_7268.JPG', 'IMG_7263.JPG'], unlisted: true },
-	{ id: 'workshop-2-fa26', names: /\bworkshop 2\b/i, title: 'Workshop 2', from: '2026-11-13', to: '2026-11-15', unlisted: true },
+	{ id: 'workshop-2-fa26', names: /\bworkshop 2\b/i, title: 'Workshop 2', from: '2026-11-13', to: '2026-11-15', folder: 'AISST x MAIA Workshop 2 11/13', shots: ['Workshop 2 2026-11-15 17.13.36.jpg', 'Workshop 2 2026-11-15 16.20.02.jpg', 'Workshop 2 2026-11-14 16.32.47.jpg', 'Workshop 2 2026-11-15 16.42.01.jpg', 'Workshop 2 2026-11-15 16.45.18.jpg'], unlisted: true },
 	{ id: 'steinhardt-2026', names: /\bsteinhardt\b/i, title: 'Jacob Steinhardt', from: '2026-11-17', folder: 'Jacob Steinhardt 2026-11-17', shots: ['IMG_6758.jpg'], unlisted: true },
 	{ id: 'jurkovic-2026', names: /\bjurkovic\b/i, title: 'Nikola Jurkovic', from: '2026-11-20', folder: 'Nikola Jurkovic 2026-11-20', shots: ['1000055858.jpg', 'IMG_6781.jpg'], unlisted: true },
-	{ id: 'workshop-3-fa26', names: /\bworkshop 3\b/i, title: 'Workshop 3', from: '2026-11-20', to: '2026-11-22', unlisted: true }
+	{ id: 'workshop-3-fa26', names: /\bworkshop 3\b/i, title: 'Workshop 3', from: '2026-11-20', to: '2026-11-22', folder: 'AISST x MAIA Workshop 3 11/20', shots: ['Workshop 3 Group Photo.jpg', 'Workshop 3 Talk 1.jpg', 'Workshop 3 Shore.jpg', 'Workshop 3 Talk 2.jpg', 'Workshop 3 Fire Pit.jpg'], unlisted: true }
 ];
 
 /** The term of a day, as history writes it: "Fall 2026". */

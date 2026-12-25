@@ -138,12 +138,12 @@
 			const whole = entry && partOf(entry), run = whole && d.projects.find(project => insider(reader) && entryOf(project.name, { day: whole.from })?.id === whole.id);
 			// An event's own dates are surer than the day on record, which may be the day a form was filled in. Some names say them: "Workshop 2 (Nov 13-15)".
 			const [, name = what, said] = what.match(/^(.*?) \((\w{3} \d[^)]*)\)$/) ?? [];
-			const when = entry ? datesOf(entry) : said ? said.replace(/\s*-\s*/, ' – ') : days.length === 1 ? shortDay(days[0]) : '';
+			const own = entry && !entry.several, when = own ? datesOf(entry) : said ? said.replace(/\s*-\s*/, ' – ') : days.length === 1 ? shortDay(days[0]) : '';
 			return {
-				id, term, group: EVENT, what: name, when: days.length > 1 && !entry ? `${days.length} days` : when, note: [role, came, entry?.place].filter(Boolean).join(', '), day: entry?.from ?? days[0] ?? '', past: entry,
+				id, term, group: EVENT, what: name, when: days.length > 1 && !own ? `${days.length} days` : when, note: [role, came, entry?.place].filter(Boolean).join(', '), day: (own ? undefined : days[0]) ?? entry?.from ?? '', past: entry,
 				icon: 'fa-regular fa-calendar', pictures: picturesOf(entry), about: entry && entryDetail(entry).about,
 				photos: photosOf(entry), links: run ? [{ href: `/portal/projects/${run.id}/`, label: whole!.title }] : [],
-				...(days.length > 1 && !entry ? { events: days.map(day => ({ id: day, title: what, start: day })) } : {})
+				...(days.length > 1 && !own ? { events: days.map(day => ({ id: day, title: what, start: day })) } : {})
 			};
 		};
 		// Programs have entries of their own.
@@ -156,7 +156,10 @@
 		const others = ownPast(before, here).map(line => eventLine(`own:${line.term}:${line.what}`, line.term, line.what, line.role, line.came, line.days, entryOf(line.what, line)))
 			.filter(line => !line.past || !at.some(other => other.past?.id === line.past!.id));
 		// Those with no day on record come last.
-		return [...list, ...[...at, ...others].sort((a, b) => (b.day ?? '').localeCompare(a.day ?? ''))].filter(item => !MEMBER_MEETINGS.test(item.what));
+		const lines = [...at, ...others].sort((a, b) => (b.day ?? '').localeCompare(a.day ?? ''));
+		// Two of a term's workshops share their photos, which are shown once.
+		for (const [n, line] of lines.entries()) if (line.past?.several && lines.findIndex(other => other.past?.id === line.past!.id) < n) line.pictures = [];
+		return [...list, ...lines].filter(item => !MEMBER_MEETINGS.test(item.what));
 	}
 
 	const opens = (item: Entry) => !!(item.about || item.lines?.length || item.links?.length || item.weeks?.length || item.cohorts?.length || item.log?.length || item.events?.length);

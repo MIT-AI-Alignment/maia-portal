@@ -11,6 +11,9 @@ test('a name finds its event only on its days or in its term', () => {
 	assert.equal(entryOf('Organizer Retreat', { term: 'Fall 2026' }).id, 'retreat-fa26');
 	assert.equal(entryOf('Organizer Retreat', { term: 'Fall 2025' }), undefined);
 	assert.equal(entryOf('Workshop 2 (Nov 13-15)', { term: 'Fall 2026' }).id, 'workshop-2-fa26');
+	assert.equal(entryOf('Workshop 1 (Nov 7-9)', { term: 'Fall 2025' }).id, 'workshops-fa25');
+	assert.equal(entryOf('Nick Bostrom and Max Tegmark: Fireside Chat', { term: 'Spring 2026' }).id, 'bostrom-2026');
+	assert.equal(entryOf('Max Tegmark: Member Discussion on AI Safety', { term: 'Spring 2026' }), undefined);
 	assert.equal(entryOf('End-of-year Rooftop Social', { day: '2026-05-08' }), undefined);
 	assert.equal(entryOf('Sunset Cruise Ride', { day: '2026-09-07' }).id, 'cruise-2026');
 });
@@ -37,6 +40,12 @@ test('an event no calendar has is added to past events, once', () => {
 	assert.deepEqual(retreats([]), ['past:retreat-sp26', 'past:retreat-fa26']);
 	assert.deepEqual(retreats([{ id: 'a', title: 'MAIA Retreat', start: '2026-02-06' }]), ['a', 'past:retreat-fa26']);
 	assert.deepEqual(withUnlisted([]).filter(event => event.audience === 'organizers').length, 3);
+});
+
+test('events whose photos share a folder are both linked to it', () => {
+	const links = photoLinks([{ id: 'y', name: 'MAIA Photos 2025-26' }, { id: 'c', name: 'CPW 2026', parent: 'y' }]);
+	assert.equal(links['cpw-midway-2026'], 'https://drive.google.com/drive/folders/c');
+	assert.equal(links['cpw-bagels-2026'], links['cpw-midway-2026']);
 });
 
 test('photos come from the folder of their own event, or one inside it, in the order given', () => {
