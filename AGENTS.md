@@ -61,7 +61,7 @@ Vercel builds every push to `main`, and pauses the portal and the public website
 
 ## Fonts and vertical centering
 
-Chakra Petch and Outfit are served from `src/fonts/`, and `src/fonts.css` sets their height so that capitals sit in the middle of a line. Don't load them from Google Fonts: Google's copies sit up to 1.5px high beside icons, photos and buttons. In a row that mixes text sizes, use a flex row with `align-items: center` and give each part a line height in whole pixels.
+Chakra Petch and Outfit are served from `src/fonts/`, and `src/fonts.css` sets their height so that capitals sit in the middle of a line. Parentheses and brackets in Chakra Petch text are Outfit's, so that `:)` looks like a smile. Don't load them from Google Fonts: Google's copies sit up to 1.5px high beside icons, photos and buttons. In a row that mixes text sizes, use a flex row with `align-items: center` and give each part a line height in whole pixels.
 
 ## Svelte whitespace
 
