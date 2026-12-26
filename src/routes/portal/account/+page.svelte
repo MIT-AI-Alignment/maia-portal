@@ -196,11 +196,12 @@
 			</form>
 		</section>
 	</div>
-	{/if}
 
+	<!-- Sign out is on Profile only, not on the other tabs. -->
 	<div class="out">
 		<button title="Sign out of the portal on this browser" type="button" class="p-btn danger" on:click={async () => { if (!(await confirm({ title: 'Sign out?', text: 'To come back on this browser, you sign in again with a new code.' + (hasDrafts() ? ' Anything you were writing and have not sent is deleted.' : ''), yes: 'Sign out', danger: true }))) return; signOut(); goto('/portal/login/'); }}>Sign out</button>
 	</div>
+	{/if}
 </div>
 
 <style>
