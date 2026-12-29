@@ -1,10 +1,10 @@
 // Everything MAIA People holds about one person, for the Full history on their profile (exec only), put as an
 // application's history is: by term, each thing once, with what they were in it. Only member meetings are left out; the rest is said
 // once: an RSVP gives way to having come, and an application to how it ended.
-import { applicantHistory } from './applicantHistory.ts';
+import { applicantHistory, rank } from './applicantHistory.ts';
 import { programName, status, termCode, whichSessions, KINDS, type PastLine } from './applicantPast.ts';
 import { hours } from './activity.ts';
-import { hoursShown, ownProjects, rolesByTerm, shortTerm } from './history.ts';
+import { AISF_PROJECT, hoursShown, ownProjects, rolesByTerm, shortTerm, withParts } from './history.ts';
 import { MEMBER_MEETINGS } from './meetings.ts';
 import type { Database } from './model.ts';
 import { PAST_EVENTS } from './pastEvents.ts';
@@ -91,11 +91,11 @@ export function fullLines(rows: HistoryRow[]): Line[] {
 }
 
 /** The projects they were on, by term. */
-function projectLines(d: Pick<Database, 'people' | 'projects'>, personId: string): Line[] {
+function projectLines(d: Pick<Database, 'people' | 'projects'>, personId: string): (Line & { id: string; place: string; worked: string })[] {
 	const person = d.people.find(one => one.id === personId);
 	return (person ? ownProjects(d, person) : []).map(item => {
 		const worked = hoursShown(item.term) ? hours(item.log) : 0;
-		return { what: item.name, when: shortTerm(item.term), note: `${item.place}${worked ? `, ${worked} h` : ''}`, group: PROJECT };
+		return { id: item.id, place: item.place, worked: worked ? `${worked} h` : '', what: item.name, when: shortTerm(item.term), note: `${item.place}${worked ? `, ${worked} h` : ''}`, group: PROJECT };
 	});
 }
 
@@ -105,8 +105,36 @@ export function fullHistory(d: Parameters<typeof applicantHistory>[0], personId:
 	const group = (line: PastLine) => (line as Partial<Line>).group ?? (line.what === 'AISF' || programs.has(line.what) ? PROGRAM : EVENT);
 	const person = d.people.find(one => one.id === personId);
 	const roles = person ? rolesByTerm(d as Database, person) : {};
+	const projects = person ? projectLines(d, personId) : [];
+	// What they did to run AISF, by term: their part in its project, and the AISF teams an organizer's row names ("AISF co-lead").
+	// It is said with the program, so that AISF is there once.
+	const running = new Map<string, { places: string[]; worked: string }>();
+	const runs = (when: string, place: string, worked = '') => {
+		const held = running.get(when);
+		running.set(when, { places: [...(held?.places ?? []), place], worked: held?.worked || worked });
+	};
+	for (const project of projects) if (project.id === AISF_PROJECT) runs(project.when, project.place, project.worked);
 	// The role held in a term stands beside the term, so Organizing is listed only for the teams, or where the role is not said there.
-	const lines = fullLines(rows).flatMap(line => (line.what !== 'Organizing' || line.note !== roles[line.when] ? [line] : line.more ? [{ ...line, note: line.more, more: undefined }] : []));
-	return applicantHistory(d, personId, [...lines, ...projectLines(d, personId)], now)
-		.map(term => ({ ...term, lines: term.lines.filter(line => !MEMBER_MEETINGS.test(line.what)).map(line => ({ ...line, group: group(line) })).sort((a, b) => a.group - b.group) })).filter(term => term.lines.length);
+	const lines = fullLines(rows).flatMap(line => {
+		if (line.what !== 'Organizing') return [line];
+		const teams = (line.more?.split(', ') ?? []).filter(team => {
+			const [, place] = team.match(/^AISF\b:?\s*(.*)$/) ?? [];
+			if (place !== undefined) runs(line.when, place || 'Contributor');
+			// Nor is a project listed below said here as well.
+			return place === undefined && !projects.some(one => one.when === line.when && [one.what, `${one.what}: ${one.place}`].some(name => name.toLowerCase() === team.toLowerCase()));
+		});
+		const more = teams.join(', ') || undefined;
+		return line.note !== roles[line.when] ? [{ ...line, more }] : more ? [{ ...line, note: more, more: undefined }] : [];
+	});
+	const terms: { when: string; lines: (PastLine & { group: number })[] }[] = applicantHistory(d, personId, [...lines, ...projects.filter(project => project.id !== AISF_PROJECT).map(({ what, when, note, group }) => ({ what, when, note, group }))], now)
+		.map(term => ({ ...term, lines: term.lines.filter(line => !MEMBER_MEETINGS.test(line.what)).map(line => ({ ...line, group: group(line) })) }));
+	for (const [when, { places, worked }] of running) {
+		let term = terms.find(one => one.when === when);
+		if (!term) terms.push(term = { when, lines: [] });
+		const program = term.lines.find(line => line.what === 'AISF' && line.group === PROGRAM);
+		const note = [withParts(program?.note ?? '', places), worked].filter(Boolean).join(', ');
+		if (program) program.note = note;
+		else term.lines.unshift({ what: 'AISF', when, note, group: PROGRAM });
+	}
+	return terms.map(term => ({ ...term, lines: term.lines.sort((a, b) => a.group - b.group) })).filter(term => term.lines.length).sort((a, b) => rank(b.when) - rank(a.when));
 }

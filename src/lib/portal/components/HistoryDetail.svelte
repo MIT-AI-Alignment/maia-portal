@@ -56,7 +56,8 @@
 				<li><span>{row.cohortId}<span class="p-muted">{row.own ? '' : ', covering'}</span></span><span class="p-muted">{plural(row.sessions, 'session')}{hoursShown(item.term) ? `, ${row.sessions * SESSION_HOURS} h` : ''}</span></li>
 			{/each}
 		</ul>
-	{:else if item.log?.length}
+	{/if}
+	{#if item.log?.length}
 		<ActivityStream entries={item.log} named={false} step={15} timed={hoursShown(item.term)} />
 	{:else if item.events?.length}
 		<ul class="rows">{#each item.events as event (event.id)}<li><span>{event.title}</span>{#if event.start}<span class="p-muted">{shortDay(event.start)}</span>{/if}</li>{/each}</ul>

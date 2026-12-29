@@ -115,6 +115,19 @@ export function ownProjects(d: Pick<Database, 'projects'>, person: Person): (Pro
 	}).sort((a, b) => hours(b.log) - hours(a.log) || a.name.localeCompare(b.name));
 }
 
+/** The AISF project, which has the name of the program it runs. A history says both in one line, under Programs. */
+export const AISF_PROJECT = 'aisf';
+/** What someone was in AISF ("Facilitator, 6 sessions") with their part in running it ("Lead", "Curriculum") put first:
+ * "Lead & Facilitator, 6 sessions". Contributor adds nothing to another part, nor co-lead to lead. */
+export function withParts(note: string, places: string[]): string {
+	const [part, ...rest] = note.split(', ');
+	const role = /^(Fellow|Facilitator)$/.test(part) ? part : '';
+	const all = [...new Set([...places.flatMap(place => place.split(' & ')), role].filter(Boolean).map(one => one[0].toUpperCase() + one.slice(1)))];
+	const said = all.filter(one => (one !== 'Contributor' || all.length === 1) && (one !== 'Co-lead' || !all.includes('Lead')));
+	const left = role ? rest.join(', ') : note.charAt(0).toLowerCase() + note.slice(1);
+	return [said.join(' & '), left].filter(Boolean).join(', ');
+}
+
 /** Earlier terms of AISF and the intro fellowships someone took or ran, newest first. */
 export const pastAisf = (person: Person) =>
 	(person.history ?? []).filter(item => /AISF|fellowship/i.test(item.what) && item.when).sort((a, b) => rank(b.when) - rank(a.when));
