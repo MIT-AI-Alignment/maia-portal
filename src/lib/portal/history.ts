@@ -93,13 +93,24 @@ export const roleTermsShown = (roles: Record<string, string>): string[] =>
 /** Hours of project work are recorded in every term, and history gives them from Spring 2027 on (David, 24 Dec 2026). */
 export const hoursShown = (term: string) => rank(term) >= rank('Spring 2027');
 
+/** The AISF project. Its sessions are the program of the same name. */
+export const AISF_PROJECT = 'aisf';
+/** Someone's part in the AISF project, for the projects in a history: "Lead", "Curriculum". Facilitating is left out, since the program says it
+ * (David, 30 Dec 2026), and Contributor and Co-lead where there is more to say. Empty for whoever only facilitated. */
+export function aisfPart(places: string[], facilitated = false): string {
+	const all = [...new Set(places.flatMap(place => place.split(' & ')).map(one => one.charAt(0).toUpperCase() + one.slice(1)))];
+	const parts = all.filter(one => one && !/^(Facilitator|Contributor)$/.test(one) && (one !== 'Co-lead' || !all.includes('Lead')));
+	return parts.join(' & ') || (all.includes('Contributor') && !all.includes('Facilitator') && !facilitated ? 'Contributor' : '');
+}
+
 /** The projects someone is on or logged work for, most hours first, once for each term they worked on it, with that term's logbook entries of
  * theirs newest first. A live project they are on is listed under this term too; one with no work logged that has ended, under the term it was added in. */
-export function ownProjects(d: Pick<Database, 'projects'>, person: Person): (ProjectLine & { live: boolean; log: LogEntry[] })[] {
+export function ownProjects(d: Pick<Database, 'projects'> & Partial<Pick<Database, 'cohorts'>>, person: Person): (ProjectLine & { live: boolean; log: LogEntry[] })[] {
 	return d.projects.filter(project => (project.status === 'active' || project.status === 'closed') && isTeam(project)).flatMap(project => {
 		const log = project.log.filter(entry => entry.authorId === person.id && !entry.hidden && !entry.id.startsWith('auto:')).sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at));
 		const on = onProject(project, person.id);
-		const part = on ? placeLine(project, person.id) : log.length ? 'Contributor' : '';
+		const place = on ? placeLine(project, person.id) : log.length ? 'Contributor' : '';
+		const part = project.id === AISF_PROJECT ? aisfPart([place], d.cohorts?.some(cohort => cohort.facilitatorIds.includes(person.id))) : place;
 		if (!part) return [];
 		const live = project.status === 'active' && on;
 		const worked = log.filter(entry => !entry.status).map(entry => termOf(entry.date)).filter(Boolean);
@@ -113,19 +124,6 @@ export function ownProjects(d: Pick<Database, 'projects'>, person: Person): (Pro
 			place: part
 		}));
 	}).sort((a, b) => hours(b.log) - hours(a.log) || a.name.localeCompare(b.name));
-}
-
-/** The AISF project, which has the name of the program it runs. A history says both in one line, under Programs. */
-export const AISF_PROJECT = 'aisf';
-/** What someone was in AISF ("Facilitator, 6 sessions") with their part in running it ("Lead", "Curriculum") put first:
- * "Lead & Facilitator, 6 sessions". Contributor adds nothing to another part, nor co-lead to lead. */
-export function withParts(note: string, places: string[]): string {
-	const [part, ...rest] = note.split(', ');
-	const role = /^(Fellow|Facilitator)$/.test(part) ? part : '';
-	const all = [...new Set([...places.flatMap(place => place.split(' & ')), role].filter(Boolean).map(one => one[0].toUpperCase() + one.slice(1)))];
-	const said = all.filter(one => (one !== 'Contributor' || all.length === 1) && (one !== 'Co-lead' || !all.includes('Lead')));
-	const left = role ? rest.join(', ') : note.charAt(0).toLowerCase() + note.slice(1);
-	return [said.join(' & '), left].filter(Boolean).join(', ');
 }
 
 /** Earlier terms of AISF and the intro fellowships someone took or ran, newest first. */

@@ -13,7 +13,7 @@
 	import { TERM, can, standing, type PortalEvent } from '$lib/portal/model';
 	import { hours } from '$lib/portal/activity';
 	import { eventHistory, photoUrl, readEventHistory } from '$lib/portal/eventHistory';
-	import { AISF_PROJECT, facilitated, fellowWeeks, hoursShown, ownProjects, pastAisf, rank, roleTermsShown, rolesByTerm, shortTerm, termOf, withParts } from '$lib/portal/history';
+	import { facilitated, fellowWeeks, hoursShown, ownProjects, pastAisf, rank, roleTermsShown, rolesByTerm, shortTerm, termOf } from '$lib/portal/history';
 	import { MEMBER_MEETINGS, isMeeting } from '$lib/portal/meetings';
 	import { insider } from '$lib/portal/opening';
 	import { ownHistory, readOwnHistory } from '$lib/portal/ownHistory';
@@ -122,23 +122,17 @@
 			});
 		}
 
-		// AISF is a program and the project that runs it: one tile, with the program.
-		const addProject = (item: Entry, place: string, worked = '') => {
-			const program = item.id.startsWith(`project:${AISF_PROJECT}:`) && list.find(one => one.group === PROGRAM && one.what === 'AISF' && one.term === item.term);
-			if (!program) return void list.push(item.id.startsWith(`project:${AISF_PROJECT}:`) ? { ...item, group: PROGRAM } : item);
-			Object.assign(program, { note: [withParts(program.note ?? '', [place]), worked].filter(Boolean).join(', '), links: [...(program.links ?? []), ...(item.links ?? [])], log: item.log });
-		};
 		// Fellows, members and affiliates cannot open a project, so theirs is a plain line.
 		if (insider(reader)) for (const item of ownProjects(d, p)) {
 			const project = d.projects.find(one => one.id === item.id)!;
 			const worked = hoursShown(item.term) ? hours(item.log) : 0;
-			addProject({
+			list.push({
 				id: `project:${item.id}:${item.term}`, term: item.term, group: PROJECT, what: item.name, note: `${item.place}${worked ? `, ${worked} h` : ''}`,
 				links: [{ href: `/portal/projects/${item.id}/`, label: 'Project page' }], photos: photosOf(entryOf(item.name, { term: item.term })), icon: item.icon,
 				log: item.log.map(entry => ({ ...entry, project }))
-			}, item.place, worked ? `${worked} h` : '');
+			});
 		}
-		else for (const item of p.wasOn ?? ownProjects(d, p)) addProject({ id: `project:${item.id}:${item.term}`, term: item.term, group: PROJECT, what: item.name, note: item.place, icon: item.icon }, item.place);
+		else for (const item of p.wasOn ?? ownProjects(d, p)) list.push({ id: `project:${item.id}:${item.term}`, term: item.term, group: PROJECT, what: item.name, note: item.place, icon: item.icon });
 
 		const eventLine = (id: string, term: string, what: string, role: string, came: string, days: string[], entry?: PastEntry): Entry => {
 			const whole = entry && partOf(entry), run = whole && d.projects.find(project => insider(reader) && entryOf(project.name, { day: whole.from })?.id === whole.id);

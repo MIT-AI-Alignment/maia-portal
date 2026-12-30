@@ -4,9 +4,9 @@
 import { applicantHistory, rank } from './applicantHistory.ts';
 import { programName, status, termCode, whichSessions, KINDS, type PastLine } from './applicantPast.ts';
 import { hours } from './activity.ts';
-import { AISF_PROJECT, hoursShown, ownProjects, rolesByTerm, shortTerm, withParts } from './history.ts';
+import { AISF_PROJECT, aisfPart, facilitated, hoursShown, ownProjects, rolesByTerm, shortTerm } from './history.ts';
 import { MEMBER_MEETINGS } from './meetings.ts';
-import type { Database } from './model.ts';
+import { TERM, type Database } from './model.ts';
 import { PAST_EVENTS } from './pastEvents.ts';
 
 export type HistoryRow = { kind: string; program?: string; term?: string; date?: string; detail?: string; weeks?: string };
@@ -91,7 +91,7 @@ export function fullLines(rows: HistoryRow[]): Line[] {
 }
 
 /** The projects they were on, by term. */
-function projectLines(d: Pick<Database, 'people' | 'projects'>, personId: string): (Line & { id: string; place: string; worked: string })[] {
+function projectLines(d: Pick<Database, 'people' | 'projects'> & Partial<Pick<Database, 'cohorts'>>, personId: string): (Line & { id: string; place: string; worked: string })[] {
 	const person = d.people.find(one => one.id === personId);
 	return (person ? ownProjects(d, person) : []).map(item => {
 		const worked = hoursShown(item.term) ? hours(item.log) : 0;
@@ -107,7 +107,7 @@ export function fullHistory(d: Parameters<typeof applicantHistory>[0], personId:
 	const roles = person ? rolesByTerm(d as Database, person) : {};
 	const projects = person ? projectLines(d, personId) : [];
 	// What they did to run AISF, by term: their part in its project, and the AISF teams an organizer's row names ("AISF co-lead").
-	// It is said with the program, so that AISF is there once.
+	// The two are one line under Projects. Facilitating is the program's.
 	const running = new Map<string, { places: string[]; worked: string }>();
 	const runs = (when: string, place: string, worked = '') => {
 		const held = running.get(when);
@@ -128,13 +128,19 @@ export function fullHistory(d: Parameters<typeof applicantHistory>[0], personId:
 	});
 	const terms: { when: string; lines: (PastLine & { group: number })[] }[] = applicantHistory(d, personId, [...lines, ...projects.filter(project => project.id !== AISF_PROJECT).map(({ what, when, note, group }) => ({ what, when, note, group }))], now)
 		.map(term => ({ ...term, lines: term.lines.filter(line => !MEMBER_MEETINGS.test(line.what)).map(line => ({ ...line, group: group(line) })) }));
-	for (const [when, { places, worked }] of running) {
+	const linesOf = (when: string) => {
 		let term = terms.find(one => one.when === when);
 		if (!term) terms.push(term = { when, lines: [] });
-		const program = term.lines.find(line => line.what === 'AISF' && line.group === PROGRAM);
-		const note = [withParts(program?.note ?? '', places), worked].filter(Boolean).join(', ');
-		if (program) program.note = note;
-		else term.lines.unshift({ what: 'AISF', when, note, group: PROGRAM });
+		return term.lines;
+	};
+	const ledSessions = (when: string) => terms.find(term => term.when === when)?.lines.find(line => line.what === 'AISF' && /^Facilitator$/.test(line.note ?? ''));
+	for (const [when, { places, worked }] of running) {
+		const part = aisfPart(places, !!ledSessions(when));
+		if (part) linesOf(when).unshift({ what: 'AISF', when, note: [part, worked].filter(Boolean).join(', '), group: PROJECT });
 	}
+	// How many sessions a facilitator ran: the portal knows it for the term on its roster.
+	const ran = person && 'cohorts' in d ? facilitated(d as Database, person, now).reduce((sum, row) => sum + row.sessions, 0) : 0;
+	const led = ran && ledSessions(shortTerm(TERM.label));
+	if (led) led.note = `Facilitator, ${ran} ${ran === 1 ? 'session' : 'sessions'}`;
 	return terms.map(term => ({ ...term, lines: term.lines.sort((a, b) => a.group - b.group) })).filter(term => term.lines.length).sort((a, b) => rank(b.when) - rank(a.when));
 }
