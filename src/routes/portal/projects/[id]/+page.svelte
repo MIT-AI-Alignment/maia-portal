@@ -158,8 +158,8 @@
 	let factsProblem = '';
 	let aboutFor = '';
 	$: stored = project ? { name: project.name, summary: project.summary, notes: overview?.body ?? '', slack: project.facts?.slack ?? '', slackId: project.facts?.slackId ? slackUrl(project.facts.slackId) : '', drive: project.facts?.drive ?? '', doc: project.facts?.doc ?? '', plan: project.facts?.plan ?? '', ran: project.facts?.ran ?? '', parts: Object.fromEntries((project.parts ?? []).map(part => [part.id, { name: part.slack?.name ?? '', link: part.slack?.id ? slackUrl(part.slack.id) : '', drive: part.drive ?? '' }])) as Channels } : { name: '', summary: '', notes: '', slack: '', slackId: '', drive: '', doc: '', plan: '', ran: '', parts: {} as Channels };
-	// Pasting a channel's link fills in its name: from a channel the portal already knows
-	// (a cohort's, another project's), otherwise from Slack. Only if neither knows it is the name asked for.
+	// Pasting a channel's link fills in its name: from Slack, so a channel renamed there gets its new name, otherwise
+	// from a channel the portal already knows (a cohort's, a project's). Only if neither knows it is the name asked for.
 	$: channel = slackId(about.slackId);
 	let named = '';
 	let looking = false;
@@ -167,8 +167,8 @@
 		...$db.cohorts.flatMap(c => [c.channels?.cohort, c.channels?.facilitators]),
 		...$db.projects.flatMap(channelsOf)
 	].filter(item => !!item?.id && !!item.name) as { id: string; name: string }[];
-	const nameOf = async (id: string): Promise<string> => known.find(item => item.id === id)?.name
-		?? (await fetch(`/portal/api/slack-channel/?id=${id}`).then(r => (r.ok ? r.json() : { name: '' })).catch(() => ({ name: '' }))).name ?? '';
+	const nameOf = async (id: string): Promise<string> => (await fetch(`/portal/api/slack-channel/?id=${id}`).then(r => (r.ok ? r.json() : { name: '' })).catch(() => ({ name: '' }))).name
+		|| (known.find(item => item.id === id)?.name ?? '');
 	async function lookUpPart(part: string) {
 		const id = slackId(about.parts[part].link);
 		const found = id ? await nameOf(id) : '';
@@ -177,12 +177,11 @@
 	async function lookUp() {
 		const id = slackId(about.slackId);
 		if (!id) return void (named = '');
-		if (id === slackId(stored.slackId) && stored.slack) return void ((about.slack = stored.slack), (named = id));
-		looking = !known.some(item => item.id === id);
+		looking = true;
 		const found = await nameOf(id);
 		looking = false;
 		if (slackId(about.slackId) !== id) return;
-		about.slack = found ?? '';
+		about.slack = found;
 		named = found ? id : '';
 	}
 	$: if (project && channel && !named && stored.slack && channel === slackId(stored.slackId)) named = channel;
